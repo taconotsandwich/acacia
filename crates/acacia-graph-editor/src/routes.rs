@@ -225,6 +225,47 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph],
         notes: ["Framing changes transient editor view state only."],
     }
+    AUTHORING_GRAPH_LIVE_STATE => LiveState {
+        api: "Acacia.Editor.Authoring.Graph.LiveState",
+        kind: CommandValue,
+        binding: acacia_editor_protocol::routes::RouteBinding::Host(
+            acacia_editor_protocol::routes::HostRoute::Package(
+                acacia_editor_protocol::routes::PackageRoute {
+                    package: "acacia-graph",
+                    operation: "LiveState",
+                },
+            ),
+        ),
+        description: "Read live runtime state of the open Graph from the active Play or remote inspection session.",
+        arguments: [],
+        result: "object: { active, frame, targets, target, pinnedTarget, stale, nodes, edges, diagnostic }",
+        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        refresh: [],
+        notes: [
+            "Reads the active inspection transport, so a published snapshot cannot answer it.",
+            "Returns inactive state outside Play/remote inspection or when no live adapter is registered.",
+        ],
+    }
+    AUTHORING_GRAPH_SET_DEBUG_TARGET => SetDebugTarget {
+        api: "Acacia.Editor.Authoring.Graph.SetDebugTarget",
+        kind: Command,
+        binding: acacia_editor_protocol::routes::RouteBinding::Host(
+            acacia_editor_protocol::routes::HostRoute::Package(
+                acacia_editor_protocol::routes::PackageRoute {
+                    package: "acacia-graph",
+                    operation: "SetDebugTarget",
+                },
+            ),
+        ),
+        description: "Choose the running entity whose live state the Graph panel overlays, or clear to follow default.",
+        arguments: [
+            ("entity", "string|null", false, "Running entity UUID, or null/omitted to restore default selection."),
+        ],
+        result: "command result",
+        requirements: [acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph")],
+        refresh: [acacia_editor_protocol::routes::RefreshTarget::Graph],
+        notes: ["Debug target selection is transient view state and never serializes the authored Graph."],
+    }
 }
 
 const SHADER_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =

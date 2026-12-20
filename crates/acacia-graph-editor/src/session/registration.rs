@@ -20,7 +20,9 @@ const GRAPH_LIFECYCLE: SessionLifecycleHooks = SessionLifecycleHooks {
                 }
             }
             SessionEvent::SelectionChanged => {
-                graphs.clear_graph_session();
+                if !graphs.live_inspection_active() {
+                    graphs.clear_graph_session();
+                }
             }
             SessionEvent::AssetsChanged => graphs.sync_graph_session_after_assets_changed(),
             SessionEvent::HistoryReplayed(replay) => graphs.reload_graph_after_history_replay(replay),

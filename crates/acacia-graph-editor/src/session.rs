@@ -23,6 +23,7 @@ mod edges;
 mod editing;
 mod lifecycle;
 mod lists;
+mod live;
 mod nodes;
 mod references;
 mod regions;
@@ -42,6 +43,8 @@ struct GraphDomain {
     session: Option<GraphEditorSession>,
     clipboard: Option<acacia_graph::GraphFragment>,
     schemas: schemas::GraphSchemas,
+    debug_target: Option<uuid::Uuid>,
+    last_live_session: Option<acacia_inspection::PlaySessionId>,
 }
 
 impl SessionDomain for GraphDomain {
@@ -51,12 +54,15 @@ impl SessionDomain for GraphDomain {
             graph_editor: graphs.graph_snapshot(),
             graph_node_create_options: graphs.graph_node_create_options(),
             graph_templates: graphs.graph_templates(),
+            live_inspection_active: graphs.live_inspection_active(),
         });
     }
 
     fn reset_project(&mut self) -> bool {
         self.session = None;
         self.clipboard = None;
+        self.debug_target = None;
+        self.last_live_session = None;
         true
     }
 }

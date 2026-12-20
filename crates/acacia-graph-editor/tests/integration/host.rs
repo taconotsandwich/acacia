@@ -2,6 +2,9 @@ use acacia_editor::{host::EditorHost, session::EditorSession};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue, routes::route_spec};
 use acacia_graph_editor::routes::api;
 
+#[path = "host_live.rs"]
+mod live;
+
 #[test]
 fn the_linked_graph_query_agrees_with_session_dispatch_without_a_graph() {
     crate::initialize_editor_registry();
@@ -25,6 +28,14 @@ fn graph_commands_reach_the_linked_handler_and_keep_argument_validation() {
     assert!(close.is_success(), "{close:?}");
     let open = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_OPEN));
     assert_eq!(open.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
+    let live = host.dispatch(&mut session, EditorHostRequest::new(api::AUTHORING_GRAPH_LIVE_STATE));
+    assert!(live.is_success(), "{live:?}");
+    let set_target = host.dispatch(
+        &mut session,
+        EditorHostRequest::new(api::AUTHORING_GRAPH_SET_DEBUG_TARGET)
+            .with_argument("entity", EditorHostValue::String("not-a-uuid".to_owned())),
+    );
+    assert_eq!(set_target.error.unwrap().kind, EditorHostErrorKind::Validation);
 }
 
 #[test]

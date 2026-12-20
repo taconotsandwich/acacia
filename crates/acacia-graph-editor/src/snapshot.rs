@@ -7,6 +7,7 @@ pub struct GraphPanelSnapshot {
     pub graph_editor: Option<GraphEditorSnapshot>,
     pub graph_node_create_options: Vec<GraphNodeCreateOption>,
     pub graph_templates: Vec<GraphTemplateOption>,
+    pub live_inspection_active: bool,
 }
 pub trait GraphSnapshot {
     fn graph_panel(&self) -> &GraphPanelSnapshot;
