@@ -18,6 +18,8 @@ use acacia_graph::{
 };
 use uuid::Uuid;
 
+use crate::live::{GraphEdgeLiveState, GraphLiveState, GraphNodeLiveState};
+
 mod bounds;
 mod document;
 mod interaction;
@@ -74,6 +76,7 @@ pub struct GraphNodeProjection {
     /// contiguously per node exactly like `port_start`/`port_count`.
     pub prop_start: usize,
     pub prop_count: usize,
+    pub live: Option<GraphNodeLiveState>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -107,6 +110,7 @@ pub struct GraphWireProjection {
     /// Inherited from the source (output) port so a wire reads as the data type
     /// it carries.
     pub tint: [u8; 3],
+    pub live: Option<GraphEdgeLiveState>,
 }
 
 /// The card a selected edge's property fields stand on, beside its wire.
@@ -212,6 +216,28 @@ pub struct GraphProjection {
     pub variables: Range<usize>,
 }
 
+impl GraphProjection {
+    /// Overlay live runtime state onto projected nodes and wires without
+    /// modifying document geometry or ids.
+    pub fn apply_live_state(&mut self, live: &GraphLiveState) {
+        if !live.active {
+            for node in &mut self.nodes {
+                node.live = None;
+            }
+            for wire in &mut self.wires {
+                wire.live = None;
+            }
+            return;
+        }
+        for node in &mut self.nodes {
+            node.live = live.nodes.get(&node.id).cloned();
+        }
+        for wire in &mut self.wires {
+            wire.live = live.edges.get(&wire.id).cloned();
+        }
+    }
+}
+
 /// Projects a Graph, showing the property fields its domain's schema declares
 /// when it has one.
 #[derive(Default)]
@@ -295,6 +321,7 @@ impl<'a> GraphProjector<'a> {
                 port_count,
                 prop_start,
                 prop_count,
+                live: None,
             });
         }
 

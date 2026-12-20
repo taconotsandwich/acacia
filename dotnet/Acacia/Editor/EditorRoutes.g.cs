@@ -202,6 +202,8 @@ internal static class EditorRoutes
     internal const string AUTHORING_GRAPH_FIND_DOCUMENT = "Acacia.Editor.Authoring.Graph.FindDocument";
     internal const string AUTHORING_GRAPH_REVEAL_NODE = "Acacia.Editor.Authoring.Graph.RevealNode";
     internal const string AUTHORING_GRAPH_FRAME_SELECTION = "Acacia.Editor.Authoring.Graph.FrameSelection";
+    internal const string AUTHORING_GRAPH_LIVE_STATE = "Acacia.Editor.Authoring.Graph.LiveState";
+    internal const string AUTHORING_GRAPH_SET_DEBUG_TARGET = "Acacia.Editor.Authoring.Graph.SetDebugTarget";
     internal const string SESSION_JOBS_ENQUEUE_IMPORT_ASSET = "Acacia.Editor.Session.Jobs.EnqueueImportAsset";
     internal const string SESSION_JOBS_RUN_NEXT = "Acacia.Editor.Session.Jobs.RunNext";
     internal const string SESSION_JOBS_RUN = "Acacia.Editor.Session.Jobs.Run";

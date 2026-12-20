@@ -14,6 +14,8 @@ mod animation_inspector;
 pub mod authoring_draft;
 #[cfg(feature = "host")]
 pub mod clip_preview;
+#[cfg(feature = "graph")]
+mod graph_live;
 #[cfg(all(feature = "host", feature = "graph"))]
 mod host;
 #[cfg(all(feature = "host", feature = "graph"))]

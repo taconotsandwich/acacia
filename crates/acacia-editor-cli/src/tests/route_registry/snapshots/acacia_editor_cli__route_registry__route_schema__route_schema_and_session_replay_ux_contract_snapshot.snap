@@ -4,8 +4,8 @@ assertion_line: 101
 expression: value
 ---
 {
-  "describedRouteCount": 215,
-  "registeredRouteCount": 215,
+  "describedRouteCount": 218,
+  "registeredRouteCount": 218,
   "replay": {
     "entryCount": 7,
     "formatVersion": 0,
@@ -1043,9 +1043,9 @@ expression: value
           "type": "string"
         },
         {
-          "name": "headless",
+          "name": "role",
           "required": false,
-          "type": "bool"
+          "type": "string"
         },
         {
           "name": "outputPath",
@@ -4468,6 +4468,40 @@ expression: value
       ]
     },
     {
+      "api": "Acacia.Editor.Authoring.Graph.LiveState",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "object: { active, frame, targets, target, pinnedTarget, stale, nodes, edges, diagnostic }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.SetDebugTarget",
+      "arguments": [
+        {
+          "name": "entity",
+          "required": false,
+          "type": "string|null"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "graph"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
       "api": "Acacia.Editor.Session.Jobs.EnqueueImportAsset",
       "arguments": [
         {
@@ -4627,6 +4661,29 @@ expression: value
         "open-project"
       ],
       "result": "BuildReport",
+      "surfaces": [
+        "live"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Build.BuildPipeline.Clean",
+      "arguments": [
+        {
+          "name": "id",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "project",
+        "console"
+      ],
+      "requirements": [
+        "visible-editor",
+        "open-project"
+      ],
+      "result": "command result",
       "surfaces": [
         "live"
       ]

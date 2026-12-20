@@ -20,10 +20,13 @@ graph = [
     "dep:acacia-graph",
     "dep:acacia-graph-editor",
     "acacia-graph-editor/inspector",
+    "dep:acacia-inspection",
     "dep:acacia-paths",
     "dep:acacia-script-rs",
     "dep:base64",
+    "dep:linkme",
     "dep:serde_json",
+    "dep:uuid",
 ]
 
 [dependencies]
@@ -34,16 +37,20 @@ acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", default-features = false, optional = true }
+acacia-inspection = { path = "../acacia-inspection", optional = true }
 acacia-paths = { path = "../acacia-paths", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 base64 = { workspace = true, optional = true }
+linkme = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
 
 [build-dependencies]
 acacia-editor-build = { path = "../acacia-editor-build", optional = true }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }

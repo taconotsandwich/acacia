@@ -28,7 +28,7 @@ Package: none. Zone: dev.
 | `tests/integration/editor_ux_snapshots` | Editor host UX contract `insta` snapshots and `.snap` fixtures |
 | `tests/integration/editor_workflows` | Editor host asset, script, job, and instance workflows |
 | `tests/integration/graph_animation3d` | Graph panel 3D animation authoring and Animation preview suites |
-| `tests/integration/inspection` | Runtime and IPC inspection sessions (behavior, UI, animation) |
+| `tests/integration/inspection` | Runtime and IPC inspection sessions (behavior, UI, animation, and Play live state on the Graph panel) |
 | `tests/integration/managed_play` | In-process CoreCLR 3D Play input and runtime API probes |
 | `tests/integration/package_parity.rs` | Player-vs-Play package and dimension descriptor parity |
 | `tests/integration/package_windows` | Linked package editor windows, milestones, and Play-child inspection |

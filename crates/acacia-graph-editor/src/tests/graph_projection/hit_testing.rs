@@ -292,6 +292,7 @@ fn degenerate_zero_length_wire_measures_distance_to_its_origin() {
         end: [0.0, 0.0],
         selected: false,
         tint: [255; 3],
+        live: None,
     };
     // Distance squared to [0, 0] from [2, 10] is 104 (> 49); replacing `+` with `-` in
     // `dx * dx + dy * dy` turns it into `4 - 100 = -96 <= 49` and falsely hits the wire.

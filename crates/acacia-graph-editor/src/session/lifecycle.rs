@@ -206,6 +206,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
 
     /// End the open Graph's session, if any, and the previews of its document.
     pub(super) fn clear_graph_session(&mut self) -> bool {
+        self.graph_mut().debug_target = None;
         let Some(session) = self.graph_mut().session.take() else {
             return false;
         };
@@ -295,6 +296,9 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             .as_ref()
             .map(GraphEditorSession::asset_id)
             .filter(|existing| *existing != id);
+        if closed.is_some() {
+            self.graph_mut().debug_target = None;
+        }
         self.graph_mut().session = Some(match existing {
             Some(mut session) if preserve_view && session.asset_id() == id => {
                 let revision = session.revision().saturating_add(1);

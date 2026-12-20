@@ -21,16 +21,17 @@ Package: `acacia-graph`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
+| `live` | `GraphLiveState`, `GraphNodeLiveState`, `GraphEdgeLiveState`, `GraphLiveStatus`, `GraphLiveAdapter`, `GRAPH_LIVE_ADAPTERS`: engine-internal live runtime state and domain adapter registry |
 | `geometry` | `GraphViewport`, `GraphNodeBoxMetrics`: pan/zoom clamping and node port anchor layout (crate-private) |
 | `graph_authoring` | `GraphEditorSnapshot`, `GraphViewState`, `GraphImportState`, `GraphEditOutcome`, palette and template options, `GraphAuthoringError`; the open graph's source, view, diagnostics and import feedback |
-| `session` | `GraphEditing` and `GraphSession` on `EditorSession`: open, reload, close, `apply_graph_commands`, nodes, edges, regions, lists, references, clipboard; `session::schemas` holds the declared domains and `GraphSchemaHookError` |
+| `session` | `GraphEditing` and `GraphSession` on `EditorSession`: open, reload, close, `apply_graph_commands`, nodes, edges, regions, lists, references, clipboard, live inspection capture and debug target selection; `session::schemas` holds the declared domains and `GraphSchemaHookError` |
 | `project` | `open_graph_asset_source`, `create_graph_asset`, `commit_graph_edit_journaled` |
-| `graph_projection` | `GraphProjector`: nodes, ports, wires, groups, notes, hit rects and `GraphPropertyProjection` rows |
-| `graph_surface`, `frame`, `snapshot` | `GraphSurfaceState`, gestures, menus, `GraphPanel` and `GraphProjectionError`; `GraphFrame` through `GraphSessionHandle`; `GraphPanelSnapshot` |
+| `graph_projection` | `GraphProjector`: nodes, ports, wires, groups, notes, hit rects, `GraphPropertyProjection` rows and `apply_live_state` live overlay attachment |
+| `graph_surface`, `frame`, `snapshot` | `GraphSurfaceState`, gestures, menus, `GraphPanel` and `GraphProjectionError`; `GraphFrame` (with optional live state) through `GraphSessionHandle`; `GraphPanelSnapshot` |
 | `routes`, `host` | `ROUTES` (`GraphRoute`), in a shader group and a package group; the `acacia-graph` package route handler |
 | `extension_hooks` | Installs the schemas running Rust editors declare, with hooks for connections and validation |
 | `inspector_lines` | Shared inspector window helper (`InspectorWindowCore`, `InspectorModel`, `InspectorLine`, `InspectorRouteError`, `InspectorRoutes`) and `editor-assets/inspector.css` used by domain editor crates |
-| `shell` (private) | `GRAPH_PANEL` in `SHELL_PANELS`, `GRAPH_ASSETS` in `ASSET_CREATE_ITEMS` |
+| `shell` (private) | `GRAPH_PANEL` in `SHELL_PANELS`, `GRAPH_ASSETS` in `ASSET_CREATE_ITEMS`; `shell::live` drives the toolbar debug-target picker and per-frame live overlay capture while Play or remote inspection runs |
 
 ## Key types
 
@@ -39,6 +40,9 @@ Package: `acacia-graph`. Zone: tooling.
 - `GraphEditorSnapshot`: a clone of the open graph for projection, so a
   render cannot reach authoring state behind the transaction boundary.
 - `GraphImportState`: whether the last commit imported or failed.
+- `GraphLiveState` and `GraphLiveAdapter`: live runtime state overlay and the
+  `linkme` adapter contract (`GRAPH_LIVE_ADAPTERS`) domain editor crates
+  implement.
 
 ## Flow
 
@@ -72,13 +76,14 @@ Package: `acacia-graph`. Zone: tooling.
 
 ## Dependencies
 
-- Always `acacia-graph`, `acacia-editor-protocol`, `linkme`.
+- Always `acacia-graph`, `acacia-core`, `acacia-inspection`,
+  `acacia-editor-protocol`, `linkme`, `serde`, `uuid`.
 - `host`: `acacia-editor`, `acacia-editor-host`, `acacia-import`,
   `acacia-asset`, `acacia-api-desc`, `acacia-shader`.
 - `inspector`: `acacia-editor-rs`, `serde_json`.
   `shell`: `acacia-editor-ui`, the `acacia-ui-*` crates, `acacia-window`.
-- Dev: `acacia-paths`, for the shared editor driver the integration tests
-  include, which finds the editor UI under the engine source root.
+- Dev: `acacia-node` and `acacia-paths`, for Play live-state route tests and
+  the shared editor driver the integration tests include.
 - Dependents: `acacia-editor-app` (`host`, `shell`), `acacia-editor-cli`
   (`host`, no default features), `acacia-animation3d-editor`,
   `acacia-behavior-editor`, `acacia-audio-media-editor`,
@@ -97,8 +102,9 @@ Package: `acacia-graph`. Zone: tooling.
   properties), surface gestures and menus, the session (clipboard,
   connections, hierarchy, previews, properties, schemas and an empty
   domain).
-- `tests/integration/main.rs` (needs `host`): route dispatch; with `shell`,
-  the mounted panel's drags, sliders, fields, menus, navigation and zoom.
+- `tests/integration/main.rs` (needs `host`): route dispatch and Play/remote
+  live-state contracts; with `shell`, the mounted panel's drags, sliders,
+  fields, menus, navigation, zoom, live overlay and debug-target picker.
 - Steps: `breadth.acacia-graph-editor` (features `host`, `shell`);
   `fast.graph-editor-tests` (the integration tests, with `host`, `shell`).
 

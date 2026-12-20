@@ -128,6 +128,8 @@ impl Elements {
             "graph-create-filter",
             "graph-create-options",
             "graph-enum-popup",
+            "graph-debug-target",
+            "graph-debug-target-popup",
             "graph-context",
             "graph-surface",
             "graph-grid",

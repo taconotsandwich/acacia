@@ -123,7 +123,10 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
     pointer_frame(&mut app, end, true);
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
     run_until_idle(&mut app);
-    let frame = thread.handle().graph_frame(None, None, Some(OUTPUT.into())).unwrap();
+    let frame = thread
+        .handle()
+        .graph_frame(None, None, Some(OUTPUT.into()), false)
+        .unwrap();
     assert_eq!(frame.compatible_ports, vec![INPUT.to_owned()]);
     // Opacity paints only the box that carries it, so the dim must land on
     // the dot and the label that `node.slint` fades with its port cell.

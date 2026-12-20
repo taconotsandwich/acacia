@@ -11,6 +11,16 @@ mod behavior;
 ))]
 mod animation_sessions;
 
+#[cfg(all(
+    unix,
+    feature = "acacia-graph",
+    feature = "acacia-animation3d",
+    feature = "acacia-behavior",
+    feature = "import-worker-fixtures",
+    feature = "inspection-test-support"
+))]
+mod graph_live;
+
 #[cfg(all(unix, feature = "acacia-ui", feature = "import-worker-fixtures"))]
 mod ui_sessions;
 

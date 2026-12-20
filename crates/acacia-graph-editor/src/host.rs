@@ -27,6 +27,7 @@ use acacia_graph::GraphElementId;
 use crate::graph_authoring::{
     GraphEditOutcome, GraphEditorSnapshot, GraphImportState, GraphNodeCreateOption, GraphViewState,
 };
+use crate::live::{GraphEdgeLiveState, GraphLiveState, GraphLiveTarget, GraphNodeLiveState};
 use acacia_editor::{
     host::{
         command_response, object,
@@ -69,6 +70,8 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
             let result = session.graphs_mut().frame_graph_selection();
             session.graph_view_command_response(result)
         }
+        GraphRoute::LiveState => session.graph_live_state_route(),
+        GraphRoute::SetDebugTarget => session.graph_set_debug_target_route(request),
     }
 }
 
@@ -96,6 +99,10 @@ trait GraphRoutes {
     fn graph_set_node_property_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
 
     fn graph_set_viewport_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+
+    fn graph_live_state_route(&mut self) -> EditorHostResponse;
+
+    fn graph_set_debug_target_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
 
     fn graph_snapshot_command_response(&self, result: EditorCommandResult) -> EditorHostResponse;
 
@@ -294,6 +301,20 @@ impl GraphRoutes for EditorSession {
         self.graph_view_command_response(result)
     }
 
+    fn graph_live_state_route(&mut self) -> EditorHostResponse {
+        let state = self.graphs_mut().graph_live_state();
+        EditorHostResponse::success(Some(graph_live_state_value(state)))
+    }
+
+    fn graph_set_debug_target_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match nullable_string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let result = self.graphs_mut().set_graph_debug_target(entity.as_deref());
+        command_response(result, None)
+    }
+
     fn graph_snapshot_command_response(&self, result: EditorCommandResult) -> EditorHostResponse {
         if result.status == EditorCommandStatus::Failed {
             return command_response(result, None);
@@ -433,6 +454,103 @@ fn graph_node_create_option_value(option: GraphNodeCreateOption) -> EditorHostVa
         ("label", option.label.into()),
         ("category", option.category.into()),
     ])
+}
+
+fn graph_live_state_value(state: GraphLiveState) -> EditorHostValue {
+    let nodes = state
+        .nodes
+        .into_iter()
+        .map(|(id, node)| (id.to_string(), graph_node_live_state_value(node)))
+        .collect();
+    let edges = state
+        .edges
+        .into_iter()
+        .map(|(id, edge)| (id.to_string(), graph_edge_live_state_value(edge)))
+        .collect();
+    object([
+        ("active", EditorHostValue::Bool(state.active)),
+        ("frame", EditorHostValue::U64(state.frame)),
+        (
+            "targets",
+            EditorHostValue::List(state.targets.into_iter().map(graph_live_target_value).collect()),
+        ),
+        (
+            "target",
+            state
+                .target
+                .map(|id| EditorHostValue::String(id.to_string()))
+                .unwrap_or(EditorHostValue::Null),
+        ),
+        (
+            "pinnedTarget",
+            state
+                .pinned_target
+                .map(|id| EditorHostValue::String(id.to_string()))
+                .unwrap_or(EditorHostValue::Null),
+        ),
+        ("stale", EditorHostValue::Bool(state.stale)),
+        (
+            "runningRevision",
+            state
+                .running_revision
+                .map(EditorHostValue::U64)
+                .unwrap_or(EditorHostValue::Null),
+        ),
+        (
+            "authoredRevision",
+            state
+                .authored_revision
+                .map(EditorHostValue::U64)
+                .unwrap_or(EditorHostValue::Null),
+        ),
+        ("nodes", EditorHostValue::Object(nodes)),
+        ("edges", EditorHostValue::Object(edges)),
+        (
+            "diagnostic",
+            state
+                .diagnostic
+                .map(EditorHostValue::String)
+                .unwrap_or(EditorHostValue::Null),
+        ),
+    ])
+}
+
+fn graph_live_target_value(target: GraphLiveTarget) -> EditorHostValue {
+    object([
+        ("entity", target.entity.to_string().into()),
+        ("label", target.label.into()),
+    ])
+}
+
+fn graph_node_live_state_value(node: GraphNodeLiveState) -> EditorHostValue {
+    object([
+        ("status", node.status.as_str().into()),
+        ("progress", finite_progress_value(node.progress)),
+        (
+            "value",
+            node.value.map(EditorHostValue::String).unwrap_or(EditorHostValue::Null),
+        ),
+        (
+            "diagnostic",
+            node.diagnostic
+                .map(EditorHostValue::String)
+                .unwrap_or(EditorHostValue::Null),
+        ),
+    ])
+}
+
+fn graph_edge_live_state_value(edge: GraphEdgeLiveState) -> EditorHostValue {
+    object([
+        ("active", EditorHostValue::Bool(edge.active)),
+        ("progress", finite_progress_value(edge.progress)),
+    ])
+}
+
+fn finite_progress_value(progress: Option<f32>) -> EditorHostValue {
+    progress
+        .filter(|value| value.is_finite())
+        .map(|value| EditorHostValue::F64(f64::from(value.clamp(0.0, 1.0))))
+        .unwrap_or(EditorHostValue::Null)
 }
 
 fn nullable_string_arg(request: &EditorHostRequest, name: &str) -> Result<Option<String>, EditorHostResponse> {
