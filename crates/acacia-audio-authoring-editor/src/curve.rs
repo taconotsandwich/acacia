@@ -15,6 +15,10 @@ use acacia_editor_rs::{
 const OPEN_RANGE: f64 = 100.0;
 /// How much one zoom button multiplies the view's zoom by.
 const ZOOM_STEP: f64 = 2.0;
+/// The side of a curve handle, in pixels; drives both `CurveSurface::handle`
+/// and the surface's CSS custom property bindings so layout and hit-testing
+/// share one source of truth.
+const HANDLE_SIZE: f32 = 10.0;
 
 pub(crate) const CURVE_SHAPES: [CurveShape; 5] = [
     CurveShape::Linear,
@@ -76,7 +80,7 @@ pub(crate) fn curve_surface<D: PanelCurveDomain>() -> CurveSurface {
         id: D::ID.to_string(),
         size: D::SIZE,
         capacity: D::CAPACITY,
-        handle: 10.0,
+        handle: HANDLE_SIZE,
     }
 }
 
@@ -148,10 +152,13 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
         let id = format!("{}-surface", D::ID);
         let surface = ui.find_element(&id)?.ok_or(CurvePresentError::MissingElement { id })?;
         ui.set_visible(surface, self.editor.is_some())?;
-        match &mut self.editor {
-            Some(editor) => editor.present(ui),
-            None => Ok(()),
+        if let Some(editor) = &mut self.editor {
+            ui.set_binding(&format!("{}-handle", D::ID), f64::from(HANDLE_SIZE))?;
+            ui.set_binding(&format!("{}-plot-w", D::ID), f64::from(D::SIZE[0]))?;
+            ui.set_binding(&format!("{}-plot-h", D::ID), f64::from(D::SIZE[1]))?;
+            editor.present(ui)?;
         }
+        Ok(())
     }
 
     /// Answer the action of the element `id`, as the window-bound control would.

@@ -28,7 +28,7 @@ Package: `acacia-audio`. Zone: tooling.
 | `music` | Timeline, transitions, segment, playlist (`src/music/playlist/tree.rs`), transition matrix (`src/music/matrix/rows.rs`, `src/music/matrix/order.rs`) and stinger panels; `marker_strip` puts markers on the curve control; `timeline_rows` and `transition_rows` hold the row grammars |
 | `sync` | Parameter, automation (`src/sync/curve.rs`), modulator (`modulator_form`) and concurrency panels; `manager` is the Game Syncs window over `catalog` (every sync of the project) and `names` (where documents hold each name) |
 | `delivery` | The Audio Delivery window (`DeliveryTemplateError`); conversion profile, language, dialogue (`src/delivery/dialogue/resolver.rs`) and output (`src/delivery/output/engine.rs`, `src/delivery/output/plans.rs`) panels; `banks` is the Audio Banks window: content groups and their closures (`groups`, `ContentGroupError`), what loading one costs (`residency`, `BankResidencyError`) |
-| `curve` | `PanelCurve`: the curve control of a mounted panel, which has no window to bind it to |
+| `curve` | `PanelCurve`: the curve control of a mounted panel, publishing handle size and plot dimensions as CSS bindings |
 | `editor-assets/` | One HTML document per panel or window, a folder per module |
 
 ## Key types
