@@ -129,11 +129,6 @@ pub fn authoring_components() -> AuthoringComponents {
         acacia_ui::register_text_renderer_descriptor(registry);
     });
 
-    #[cfg(feature = "acacia-graph")]
-    register_owned(&mut registry, &mut owners, &["acacia-graph"], |registry| {
-        acacia_graph_view_ui::register_graph_view_descriptor(registry);
-    });
-
     #[cfg(feature = "acacia-audio")]
     register_owned(&mut registry, &mut owners, &["acacia-audio"], |registry| {
         #[cfg(feature = "dimension-3d")]

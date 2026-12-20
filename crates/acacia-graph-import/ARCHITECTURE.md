@@ -1,8 +1,7 @@
 # acacia-graph-import
 
 The import worker's typed-data importer for authored graphs: it compiles a
-`type = "Graph"` `.acaciadata` source with the compiler of its domain and
-bakes the immutable `GraphView` the editor and games show.
+`type = "Graph"` `.acaciadata` source with the compiler of its domain.
 
 Package: `acacia-graph`. Zone: tooling.
 
@@ -12,8 +11,7 @@ Package: `acacia-graph`. Zone: tooling.
   compilers whose packages are both compiled in and enabled: shader,
   animation, audio and behavior graphs.
 - Analyzes a source (action variant, asset dependencies) and imports it:
-  the domain's runtime outputs plus a `view.acaciadata` subasset baked
-  with `acacia-graph-view-build`.
+  the domain's runtime outputs.
 - Holds no graph language or domain rules: the document and the compiler
   contract come from `acacia-graph`, each compiler from its domain crate.
 
@@ -22,7 +20,6 @@ Package: `acacia-graph`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `acaciadata_graph` | `GraphImporter`: parse, `graph_action_variant`, dependency analysis, compile, output checks, and staged install of the outputs |
-| `acaciadata_graph::view` | `append_graph_view_output`: a `GraphViewSnapshot` of the source, encoded as the `view.acaciadata` output |
 | `fixture_compilers` (with `import-worker-fixtures`) | Test-only domains for the editor's import worker fixtures |
 
 ## Key types
@@ -34,10 +31,10 @@ Package: `acacia-graph`. Zone: tooling.
 ## Flow
 
 1. `analyze` parses the source once, builds the action variant (handler
-   version, domain, compiler version, `GRAPH_VIEW_ENCODER_VERSION`) and
-   compiles to collect the asset dependencies the graph resolves.
-2. `execute` compiles again against the declared dependencies, appends the
-   baked view, checks the outputs and installs them.
+   version, domain, compiler version) and compiles to collect the asset
+   dependencies the graph resolves.
+2. `execute` compiles again against the declared dependencies, checks the
+   outputs and installs them.
 3. Outputs are staged beside the cache files, committed together, and
    rolled back on failure.
 
@@ -54,13 +51,13 @@ Package: `acacia-graph`. Zone: tooling.
    dependency must be an asset of the project registry.
 5. Every subasset is stored at the standard per-id cache location, like
    any other imported asset.
-6. A change to a compiler's version or to the view encoder changes the
-   action variant, so the graph reimports.
+6. A change to a compiler's version changes the action variant, so the
+   graph reimports.
 
 ## Dependencies
 
-- `acacia-graph`, `acacia-graph-view-build`, `acacia-import-core`,
-  `acacia-asset` (`authoring`), `acacia-core`.
+- `acacia-graph`, `acacia-import-core`, `acacia-asset` (`authoring`),
+  `acacia-core`.
 - Optional compilers, each with its `graph-authoring` feature:
   `acacia-shader` (`rendering`), `acacia-animation3d` (`animation3d`),
   `acacia-audio-source-graph` (`audio`), `acacia-behavior` (`behavior`).
@@ -85,8 +82,8 @@ Package: `acacia-graph`. Zone: tooling.
   only when its package is enabled.
 - `tests/integration/graph_animation3d_import.rs` (`animation3d` feature)
   and `tests/integration/graph_audio.rs` (`test-audio` feature): end-to-end
-  graph compilation, `GraphView` subasset emission, `AnimationGraphLoader`
-  and `SourceGraphLoader` runtime round-trips, and invalid graph refusal.
+  graph compilation, `AnimationGraphLoader` and `SourceGraphLoader`
+  runtime round-trips, and invalid graph refusal.
 - Steps: `breadth.acacia-graph-import`.
 
 ## Entry points

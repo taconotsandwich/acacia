@@ -38,7 +38,6 @@ dependencies = [
  "acacia-environment",
  "acacia-gizmos",
  "acacia-gpu",
- "acacia-graph-view-ui",
  "acacia-http-server",
  "acacia-input",
  "acacia-light2d",
@@ -1402,7 +1401,6 @@ dependencies = [
  "acacia-environment-shader-aot",
  "acacia-file-lock",
  "acacia-fs",
- "acacia-graph-view-ui",
  "acacia-import",
  "acacia-input",
  "acacia-light2d",
@@ -2910,7 +2908,6 @@ dependencies = [
  "acacia-editor-ui",
  "acacia-events",
  "acacia-graph",
- "acacia-graph-view",
  "acacia-import",
  "acacia-input",
  "acacia-loader",
@@ -2952,62 +2949,12 @@ dependencies = [
  "acacia-behavior",
  "acacia-core",
  "acacia-graph",
- "acacia-graph-view",
- "acacia-graph-view-build",
  "acacia-import-core",
  "acacia-import-test-support",
  "acacia-loader",
  "acacia-shader",
  "tempfile",
  "toml",
- "uuid",
-]
-
-[[package]]
-name = "acacia-graph-view"
-version = "0.1.0"
-dependencies = [
- "acacia-app",
- "acacia-binary",
- "acacia-core",
- "acacia-ecs",
- "acacia-loader",
- "serde",
- "thiserror 2.0.21",
- "uuid",
-]
-
-[[package]]
-name = "acacia-graph-view-build"
-version = "0.1.0"
-dependencies = [
- "acacia-binary",
- "acacia-core",
- "acacia-graph-view",
- "thiserror 2.0.21",
- "uuid",
-]
-
-[[package]]
-name = "acacia-graph-view-ui"
-version = "0.1.0"
-dependencies = [
- "acacia-api-desc",
- "acacia-app",
- "acacia-binary",
- "acacia-core",
- "acacia-ecs",
- "acacia-events",
- "acacia-graph-view",
- "acacia-loader",
- "acacia-node",
- "acacia-ui-api",
- "acacia-ui-compiler",
- "acacia-ui-core",
- "acacia-ui-mount",
- "acacia-ui-style",
- "acacia-window",
- "tracing",
  "uuid",
 ]
 
@@ -3086,8 +3033,6 @@ dependencies = [
  "acacia-gltf",
  "acacia-graph",
  "acacia-graph-import",
- "acacia-graph-view",
- "acacia-graph-view-ui",
  "acacia-image",
  "acacia-import-core",
  "acacia-import-protocol",
@@ -5085,7 +5030,6 @@ dependencies = [
  "acacia-gizmos",
  "acacia-gizmos-ffi",
  "acacia-gpu",
- "acacia-graph-view-ui",
  "acacia-http-server",
  "acacia-http-server-ffi",
  "acacia-image",

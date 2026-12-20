@@ -142,7 +142,6 @@ files = [
   "GameplayAssemblyLoader.cs",
   "GameplayAssemblyLoader.Testing.cs",
   "GameplayRegistrationOwner.cs",
-  "Graph/GraphViewAsset.cs",
   "GroupAttribute.cs",
   "HelpUrlAttribute.cs",
   "HideInAddComponentMenuAttribute.cs",

@@ -127,7 +127,7 @@ fn graph_compiler_output_is_installed_as_domain_runtime_assets() {
     });
 
     let result = import_graph(&importer, &context).unwrap();
-    assert_eq!(result.outputs.len(), 3);
+    assert_eq!(result.outputs.len(), 2);
     assert_eq!(result.outputs[0].type_name, "acacia.shader.shader");
     assert_eq!(fs::read(&result.outputs[0].output_path).unwrap(), b"compiled-wgsl");
     assert_eq!(result.outputs[1].type_name, "ShaderReflection");
@@ -136,11 +136,6 @@ fn graph_compiler_output_is_installed_as_domain_runtime_assets() {
         Some("graph/reflection.shader-reflection")
     );
     assert_eq!(fs::read(&result.outputs[1].output_path).unwrap(), b"reflection");
-    assert_eq!(result.outputs[2].type_name, "acacia.graphview.graphview");
-    assert_eq!(result.outputs[2].subasset.as_deref(), Some("graph/view.acaciadata"));
-    let view_bytes = fs::read(&result.outputs[2].output_path).unwrap();
-    let view = acacia_graph_view::decode_graph_view_asset(&view_bytes).unwrap();
-    assert_eq!(view.domain().key(), "acacia.test");
 }
 
 #[test]
@@ -168,6 +163,7 @@ fn graph_action_variant_includes_selected_domain_compiler_version() {
     let two_salt = two_analysis.action_variant();
     assert!(one_salt.contains("domain:acacia.test"));
     assert!(one_salt.contains("compiler:fake-1"));
+    assert!(!one_salt.contains("graph-view:"));
     assert_ne!(one_salt, two_salt);
 }
 

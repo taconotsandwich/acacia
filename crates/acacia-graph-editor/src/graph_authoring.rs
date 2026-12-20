@@ -112,7 +112,7 @@ impl GraphViewState {
     }
 
     pub fn set_viewport(&mut self, pan: [f32; 2], zoom: f32) {
-        let mut viewport = acacia_graph_view::geometry::GraphViewport::new(self.pan, self.zoom);
+        let mut viewport = crate::geometry::GraphViewport::new(self.pan, self.zoom);
         viewport.set_clamped(pan, zoom, 0.2, 4.0);
         self.pan = viewport.pan;
         self.zoom = viewport.zoom;

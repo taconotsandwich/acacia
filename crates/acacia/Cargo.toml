@@ -51,7 +51,6 @@ acacia-collections = { path = "../acacia-collections", optional = true }
 acacia-environment = { path = "../acacia-environment", default-features = false, optional = true }
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
-acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-http-server = { path = "../acacia-http-server", optional = true }
 # default-features = false keeps the gilrs choice at the game-compile boundary;
 # native-plugin scripts consume the provider-agnostic input API.
@@ -194,10 +193,6 @@ acacia-audio = [
     "acacia-core",
     "dep:acacia-audio",
     "acacia-tween?/audio",
-]
-acacia-graph = [
-    "acacia-ui",
-    "dep:acacia-graph-view-ui",
 ]
 acacia-video = [
     "acacia-ui",

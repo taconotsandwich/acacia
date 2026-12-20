@@ -12,7 +12,6 @@ use acacia::{
     ecs::Transform3D,
     environments::Atmosphere,
     gizmos::GizmoAsset3D,
-    graph::GraphViewUI,
     http::HttpServer,
     input::InputResource,
     lighting2d::PointLight2D,
@@ -67,7 +66,6 @@ fn main() {
     existing_public_symbol::<Atmosphere>();
     existing_public_symbol::<GizmoAsset3D>();
     existing_public_symbol::<ComputeBufferType>();
-    existing_public_symbol::<GraphViewUI>();
     existing_public_symbol::<HttpServer>();
     existing_public_symbol::<InputResource>();
     existing_public_symbol::<PointLight2D>();

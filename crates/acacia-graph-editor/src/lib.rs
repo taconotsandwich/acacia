@@ -5,6 +5,8 @@
 #![forbid(unsafe_code)]
 
 #[cfg(feature = "host")]
+mod geometry;
+#[cfg(feature = "host")]
 pub mod graph_authoring;
 #[cfg(feature = "host")]
 pub mod project;

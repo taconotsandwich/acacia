@@ -172,8 +172,6 @@ pub mod editor {
 pub use acacia_environment::script as environments;
 #[cfg(feature = "acacia-rendering")]
 pub use acacia_gizmos::script as gizmos;
-#[cfg(feature = "acacia-graph")]
-pub use acacia_graph_view_ui as graph;
 #[cfg(feature = "acacia-http-server")]
 pub use acacia_http_server::script as http;
 #[cfg(feature = "acacia-input")]

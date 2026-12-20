@@ -175,7 +175,6 @@ acacia-audio = [
 acacia-graph = [
     "acacia-ui",
     "acacia-import/acacia-graph",
-    "dep:acacia-graph-view-ui",
 ]
 acacia-video = [
     "acacia-ui",
@@ -341,7 +340,6 @@ acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-audio = { path = "../acacia-audio", features = ["dimension-2d", "dimension-3d"], optional = true }
 acacia-cloth = { path = "../acacia-cloth", features = ["runtime"], optional = true }
 acacia-environment = { path = "../acacia-environment", features = ["runtime"], optional = true }
-acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }

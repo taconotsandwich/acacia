@@ -359,11 +359,11 @@ fn a_crate_the_facade_exposes_whole_names_its_module() {
         "runtime",
         ", importers = false",
         "",
-        &[("game", "[dependencies]\nacacia-graph-view-ui = { path = \"x\" }\n")],
+        &[("game", "[dependencies]\nacacia-ui = { path = \"x\" }\n")],
     );
     let (_, _, dependency, use_instead) = refusal(&project, &manifest);
-    assert_eq!(dependency, "acacia-graph-view-ui");
-    assert_eq!(use_instead, "`acacia::graph` with feature `acacia-graph`");
+    assert_eq!(dependency, "acacia-ui");
+    assert_eq!(use_instead, "`acacia::ui` with feature `acacia-ui`");
 }
 
 #[test]

@@ -435,23 +435,24 @@ build_feature_entries = ["dep:acacia-audio"]
 [[packages]]
 id = "acacia-graph"
 display_name = "Graph"
-description = "Immutable runtime graph presentation assets and telemetry, plus build/editor graph authoring support."
+description = "Editor graph authoring and import compilation support."
 kind = "optional"
 domain = "feature"
 server_runtime_features = []
 requires = ["acacia-ui"]
-crates = ["acacia-graph", "acacia-graph-view", "acacia-graph-view-build", "acacia-graph-view-ui", "acacia-graph-editor", "acacia-graph-import"]
+crates = ["acacia-graph", "acacia-graph-editor", "acacia-graph-import"]
 editor_crates = ["acacia-graph-editor"]
-runtime_features = ["acacia-graph"]
+runtime_features = []
+import_features = ["acacia-graph"]
 editor_features = ["editor-package-acacia-graph"]
-runtime_feature_entries = ["dep:acacia-graph-view-ui"]
-import_feature_entries = ["dep:acacia-graph-import", "dep:acacia-graph-view-ui"]
+runtime_feature_entries = []
+import_feature_entries = ["dep:acacia-graph-import"]
 editor_manifest_feature_entries = []
 editor_cli_feature_entries = ["dep:acacia-graph-editor", "acacia-graph-editor/host", "acacia-animation3d-editor?/graph"]
 editor_app_feature_entries = ["acacia-graph-editor/host", "acacia-graph-editor/shell", "acacia-animation3d-editor?/graph", "acacia-audio-workspace-editor?/graph", "acacia-audio-media-editor?/graph"]
-facade_features = ["acacia-graph"]
-facade_feature_entries = ["dep:acacia-graph-view-ui"]
-build_feature_entries = ["dep:acacia-graph-view-ui"]
+facade_features = []
+facade_feature_entries = []
+build_feature_entries = []
 
 [[packages]]
 id = "acacia-video"

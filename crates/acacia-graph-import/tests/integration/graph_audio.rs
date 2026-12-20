@@ -143,6 +143,7 @@ fn authored_audio_graph_imports_as_the_programmatic_runtime_graph() {
     let result = import_graph(&importer(), &request(&temp, &authored_audio_graph()))
         .unwrap_or_else(|error| panic!("authored Audio Graph import failed: {error}"));
 
+    assert_eq!(result.outputs.len(), 1);
     let primary = result.outputs.first().expect("primary graph output");
     assert_eq!(primary.type_name, AudioSourceGraphDefinition::TYPE_NAME);
     assert!(primary.dependencies.contains(&clip_id()));
@@ -164,12 +165,6 @@ fn authored_audio_graph_imports_as_the_programmatic_runtime_graph() {
         )
         .output("audio", GraphPin::new(1, "audio"));
     assert_eq!(loaded, programmatic);
-
-    let view_output = result.outputs.last().expect("baked graph view output");
-    assert_eq!(view_output.type_name, "acacia.graphview.graphview");
-    let view_bytes = fs::read(&view_output.output_path).unwrap();
-    let view = acacia_graph_view::decode_graph_view_asset(&view_bytes).unwrap();
-    assert_eq!(view.domain().key(), "acacia.audio");
 }
 
 #[test]

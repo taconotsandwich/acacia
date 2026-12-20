@@ -125,7 +125,7 @@ Package: `acacia-ui`. Zone: runtime.
 - `dependency_contract` (`runtime_facing_crates_exclude_the_editor`) keeps out `acacia-editor`, `acacia-editor-host`
   and `acacia-editor-app`.
 - Dependents: `acacia-ui`, `acacia-ui-draw`, `acacia-ui-input`, `acacia-ui-script`, `acacia-ui-ffi`,
-  `acacia-ui-editor`, `acacia-runtime`, `acacia-tween`, `acacia-vfx`, `acacia-video`, `acacia-graph-view-ui`.
+  `acacia-ui-editor`, `acacia-runtime`, `acacia-tween`, `acacia-vfx`, `acacia-video`.
 
 ## Features
 

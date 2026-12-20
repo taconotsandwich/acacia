@@ -88,16 +88,14 @@ Package: `acacia-ui`. Zone: runtime.
 - Dependents: `acacia-ui`, `acacia-ui-compiler`, `acacia-ui-mount`,
   `acacia-ui-draw`, `acacia-ui-input`, `acacia-ui-import`,
   `acacia-ui-ffi`, `acacia-ui-editor`; also `acacia-runtime`,
-  `acacia-build`, `acacia-import`, `acacia-editor-app`,
-  `acacia-graph-view-ui` (also at build time), `acacia-tween`,
+  `acacia-build`, `acacia-import`, `acacia-editor-app`, `acacia-tween`,
   `acacia-vfx` and `acacia-dev-docs`.
 
 ## Features
 
 - `authoring`: adds `CompiledUIDocument` and `UIVectorImage` encoding
-  (`acacia-binary/authoring`). Turned on by `acacia-ui-compiler`,
-  `acacia-ui-import` and `acacia-graph-view-ui`,
-  and by test-only dependencies.
+  (`acacia-binary/authoring`). Turned on by `acacia-ui-compiler` and
+  `acacia-ui-import`, and by test-only dependencies.
 
 ## Testing
 

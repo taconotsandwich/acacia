@@ -87,7 +87,6 @@ test-graph = [
     "acacia-rendering",
     "shader-compiler",
     "dep:acacia-graph",
-    "dep:acacia-graph-view",
     "dep:acacia-shader",
     "acacia-shader/graph-authoring",
 ]
@@ -119,7 +118,6 @@ acacia-ui = [
 acacia-graph = [
     "acacia-ui",
     "dep:acacia-graph-import",
-    "dep:acacia-graph-view-ui",
 ]
 acacia-video = [
     "acacia-ui",
@@ -274,7 +272,6 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"], optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-import = { path = "../acacia-graph-import", optional = true }
-acacia-graph-view = { path = "../acacia-graph-view", optional = true }
 acacia-rendering-import = { path = "../acacia-rendering-import", optional = true }
 acacia-animation3d-import = { path = "../acacia-animation3d-import", optional = true }
 acacia-audio-import = { path = "../acacia-audio-import", optional = true }
@@ -315,7 +312,6 @@ acacia-animation2d = { path = "../acacia-animation2d", features = ["authoring"],
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", features = ["runtime"], optional = true }
 acacia-environment = { path = "../acacia-environment", features = ["runtime"], optional = true }
-acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }

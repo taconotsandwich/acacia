@@ -285,17 +285,17 @@ fn edge_purity_leaves_a_root_tooling_or_test_feature_to_its_own_builds() {
                 "acacia-runtime",
                 r#"
 [features]
-editor-host = ["acacia-api-desc/authoring", "acacia-graph-view-ui?/authoring", "dep:acacia-editor-bridge"]
-test-support = ["acacia-graph-view-ui?/authoring"]
+editor-host = ["acacia-api-desc/authoring", "acacia-ui?/authoring", "dep:acacia-editor-bridge"]
+test-support = ["acacia-ui?/authoring"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
+acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-editor-bridge = { path = "../acacia-editor-bridge", optional = true }
 "#,
             ),
             ("acacia-api-desc", AUTHORING),
-            ("acacia-graph-view-ui", AUTHORING),
+            ("acacia-ui", AUTHORING),
             (
                 "acacia-editor-bridge",
                 r#"

@@ -208,13 +208,6 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-graph-editor build script compiles acacia-graph editor-assets HTML and local CSS into embedded OUT_DIR assets and exports acacia_* native symbols from Linux test executables; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
     },
     ExclusionRow {
-        package: "acacia-graph-view-ui",
-        target: "build-script-build",
-        target_kind: "custom-build",
-        target_class: "custom-build",
-        rationale: "acacia-graph-view-ui build script compiles the embedded HTML and CSS into graph-view.uic during Cargo package builds; it has no independent target selector and is excluded from target-level test coverage.",
-    },
-    ExclusionRow {
         package: "acacia-import",
         target: "build-script-build",
         target_kind: "custom-build",

@@ -72,12 +72,7 @@ fn package_ffi_links_for(specs: &[EnginePackageSpec]) -> String {
         }
     }
     source.push_str(
-        "    #[cfg(feature = \"acacia-graph\")]\n    \
-         {\n        \
-         struct GraphPackage;\n        \
-         acacia_scripting_core::requested_assets::register::<GraphPackage>(&[\"acacia.graphview.graphview\"]);\n    \
-         }\n\
-         }\n\n\
+        "}\n\n\
          /// Run the package FFI registration an engine host runs when it builds\n\
          /// its scripting stack. The managed engine tests load the runtime\n\
          /// library without building an app, so they call this once on load.\n\
