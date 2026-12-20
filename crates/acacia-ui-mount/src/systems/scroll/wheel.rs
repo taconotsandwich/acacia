@@ -1,5 +1,5 @@
-//! What a wheel does to the boxes it turns over, the way Slint's Flickable
-//! does it.
+//! What a wheel does to the boxes it turns over, with glide, fling, and smooth
+//! scroll motion driven by `UIMotionPort` (backed by `acacia-tween`).
 //!
 //! Every report arrives with the phase of the gesture that sent it. A wheel
 //! that clicks through notches reports each notch as `Moved` with no gesture
@@ -9,31 +9,12 @@
 //! follows each `Moved` as it comes, and flings on `Ended` at the speed the
 //! fingers last moved, slowing by [`DECELERATION`] until it rests or reaches
 //! its end. `Cancelled`, which is what a host that knows no phases sends, puts
-//! the box there at once. A `Started` that already moves is the notch the
-//! Slint editor hands on as `Cancelled`, and here the box that takes it also
-//! holds the gesture it opens, where Slint's hook left that gesture unheld.
+//! the box there at once. A `Started` that already moves opens and holds the
+//! gesture.
 //!
-//! Which box takes a report is decided the way Slint decides it. An outer box
-//! that moved for the wheel within [`INTERCEPT`] keeps it from the boxes
-//! inside while the pointer stays put. Otherwise the innermost box under the
-//! pointer is offered it first and every box holding that one after it. A box
-//! takes a report it moves for, and goes on taking reports for [`HOLD`] after
-//! it last moved, so a wheel that runs a box into its end does not spill onto
-//! the box behind at once; a report along an axis the box cannot scroll at all
-//! leaves it straight away. Slint's Flickable refreshes that hold on every
-//! report, moved or not, so a box at its end keeps the wheel for as long as
-//! the wheel turns; here only a movement refreshes it, which is what Slint's
-//! own comment says the hold is for. `overscroll-behavior` still decides
-//! whether a report a box refused carries on to the boxes holding it.
-//!
-//! A canvas mounted at an element of another is drawn inside the boxes that
-//! hold the element, the way a component embedded in a Flickable is inside
-//! it, so those boxes come after its own on the way out, and all of them are
-//! asked as one path.
-//!
-//! A bar the wheel turns over takes the movement along its own axis at once,
-//! as the platform reported it, before Shift turns it across. Anything else
-//! falls through to the box the bar belongs to.
+//! Which box takes a report is decided by [`INTERCEPT`] and [`HOLD`] windows.
+//! `overscroll-behavior` still decides whether a report a box refused carries
+//! on to the boxes holding it.
 //!
 //! A touch pan that lifts while it drags flings its box on the same curve
 //! ([`touch`]), and a box that moved says once when it comes to rest
@@ -42,6 +23,9 @@
 use std::collections::BTreeMap;
 
 use acacia_core::Entity;
+use acacia_curve::Ease;
+use acacia_ecs::World;
+use acacia_ui_api::motion::{UIMotionHost, UIMotionPort, UIScrollAxisCurve, UIScrollMotion};
 use acacia_window::WindowWheelPhase;
 
 use crate::mounted::{MountedUIInstance, UIDocumentStore};
@@ -72,6 +56,20 @@ const FLING_WINDOW: f64 = 0.1;
 /// How many of a gesture's latest movements its fling is measured over.
 const SAMPLES: usize = 5;
 
+/// Queued scroll motion command waiting to be flushed into `UIMotionPort`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum PendingScrollMotion {
+    Start {
+        node: u32,
+        motion: UIScrollMotion,
+        /// Target offset to jump to immediately if no `UIMotionPort` is installed.
+        jump_if_no_host: Option<[f32; 2]>,
+    },
+    Stop {
+        node: u32,
+    },
+}
+
 /// One wheel report, in the terms a box reads it in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WheelTurn {
@@ -93,22 +91,18 @@ pub struct Reach {
 /// What the boxes on one canvas remember between wheel reports, by node.
 pub(crate) type WheelBoxes = BTreeMap<u32, WheelBox>;
 
-/// What one box remembers between wheel reports, touch pans, and the frames
-/// it moves on.
+/// What one box remembers between wheel reports and touch pans.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct WheelBox {
     /// Whether the box holds a trackpad gesture until the fingers lift.
     captured: bool,
-    /// Whether the box holds a touch pan that moved it until its finger
-    /// lifts.
+    /// Whether the box holds a touch pan that moved it until its finger lifts.
     panned: bool,
     /// When and where the box last took the wheel.
     latch: Option<(f64, [f32; 2])>,
     /// The gesture's latest movements, oldest first: when each arrived and
     /// how far it moved the offset.
     recent: Vec<(f64, [f32; 2])>,
-    /// The glide or fling the box is in.
-    motion: Option<Motion>,
     /// Whether the box moved after it last said it came to rest.
     unsettled: bool,
     /// Whether the box has a deferred scroll-snap adjustment pending gesture end.
@@ -123,7 +117,6 @@ impl WheelBox {
             && !self.needs_snap
             && self.latch.is_none()
             && self.recent.is_empty()
-            && self.motion.is_none()
     }
 
     /// Remember that the gesture holding the box moved its offset by `moved`
@@ -161,97 +154,6 @@ impl WheelBox {
     }
 }
 
-/// A box moving on its own, along each axis that has a curve.
-#[derive(Clone, Copy, Debug)]
-struct Motion {
-    start: f64,
-    from: [f32; 2],
-    curves: [Option<AxisMotion>; 2],
-    /// The offset the motion last put the box at. A box found anywhere else
-    /// was moved by something else, which ends the motion.
-    wrote: [f32; 2],
-    /// Whether a notch arriving mid-motion adds what the motion has left: a
-    /// glide does, until the box refuses a report.
-    merges: bool,
-    /// Whether this motion is a CSS `scroll-behavior: smooth` animation that
-    /// also ticks during `ui_motion_frame_system` when input isn't routing.
-    smooth: bool,
-}
-
-impl Motion {
-    fn new(now: f64, from: [f32; 2], curves: [Option<AxisMotion>; 2], merges: bool, smooth: bool) -> Option<Self> {
-        curves.iter().any(Option::is_some).then_some(Self {
-            start: now,
-            from,
-            curves,
-            wrote: from,
-            merges,
-            smooth,
-        })
-    }
-
-    /// When the longest of its curves comes to rest.
-    fn end(&self) -> f64 {
-        self.curves
-            .iter()
-            .flatten()
-            .map(|curve| self.start + curve.duration())
-            .fold(self.start, f64::max)
-    }
-}
-
-/// How one axis of a motion covers ground, in offset pixels.
-#[derive(Clone, Copy, Debug)]
-struct AxisMotion {
-    duration: f64,
-    distance: f32,
-}
-
-impl AxisMotion {
-    /// Covers `distance` over [`GLIDE`], slowing quadratically to rest.
-    fn glide(distance: f32) -> Self {
-        Self {
-            duration: GLIDE,
-            distance,
-        }
-    }
-
-    /// Covers `distance` over [`SMOOTH_DURATION`], slowing quadratically to rest.
-    fn smooth(distance: f32) -> Self {
-        Self {
-            duration: SMOOTH_DURATION,
-            distance,
-        }
-    }
-
-    /// Leaves at `velocity` and slows by [`DECELERATION`] until at rest.
-    fn fling(velocity: f32) -> Self {
-        let duration = f64::from(velocity.abs() / DECELERATION);
-        Self {
-            duration,
-            distance: 0.5 * velocity * duration as f32,
-        }
-    }
-
-    fn duration(self) -> f64 {
-        self.duration
-    }
-
-    /// How far the motion has carried the offset `elapsed` seconds in.
-    fn covered(self, elapsed: f64) -> f32 {
-        if self.duration <= 0.0 {
-            return 0.0;
-        }
-        let u = (elapsed / self.duration).clamp(0.0, 1.0) as f32;
-        self.distance * acacia_curve::Ease::OutQuad.evaluate(u)
-    }
-
-    /// How far the motion still has to go `elapsed` seconds in.
-    fn remaining(self, elapsed: f64) -> f32 {
-        self.distance - self.covered(elapsed)
-    }
-}
-
 /// One report as a box is offered it.
 #[derive(Clone, Copy)]
 struct Report {
@@ -263,40 +165,127 @@ struct Report {
     now: f64,
 }
 
-/// Carry every gliding or flung box on `state` to where its motion has
-/// reached at `now`, and report the pixels each moved by. A motion ends once
-/// it has run its course, once its box can go no further, or once something
-/// else has moved its box.
-pub fn tick(state: &mut MountedUIInstance, now: f64) -> Vec<(u32, [f32; 2])> {
-    tick_matching(state, now, false)
+fn motion_host(world: &World) -> Option<&'static dyn UIMotionHost> {
+    world.resources().borrow::<UIMotionPort>().map(|port| port.host())
 }
 
-/// Step active CSS `scroll-behavior: smooth` animations during `ui_motion_frame_system`.
-pub(crate) fn tick_smooth(state: &mut MountedUIInstance, now: f64) -> Vec<(u32, [f32; 2])> {
-    tick_matching(state, now, true)
+fn glide_curve(distance: f32) -> UIScrollAxisCurve {
+    UIScrollAxisCurve::new(GLIDE, distance, Ease::OutQuad)
 }
 
-fn tick_matching(state: &mut MountedUIInstance, now: f64, only_smooth: bool) -> Vec<(u32, [f32; 2])> {
+fn smooth_curve(distance: f32) -> UIScrollAxisCurve {
+    UIScrollAxisCurve::new(SMOOTH_DURATION, distance, Ease::OutQuad)
+}
+
+fn fling_curve(velocity: f32) -> UIScrollAxisCurve {
+    let duration = f64::from(velocity.abs() / DECELERATION);
+    UIScrollAxisCurve::new(duration, 0.5 * velocity * duration as f32, Ease::OutQuad)
+}
+
+/// Flush any queued scroll motion commands on `state` into `UIMotionPort`,
+/// falling back to immediate `scroll_to` when no motion host is installed.
+pub fn flush_pending(world: &World, canvas: Entity, state: &mut MountedUIInstance) -> Vec<(u32, [f32; 2])> {
     let mut moved = Vec::new();
-    let running: Vec<(u32, Motion)> = state
-        .wheel_boxes
-        .iter()
-        .filter_map(|(&node, held)| {
-            let motion = held.motion?;
-            (!only_smooth || motion.smooth).then_some((node, motion))
-        })
-        .collect();
-    for (node, mut motion) in running {
-        let goes_on = advance(state, node, &mut motion, now, &mut moved);
-        if let Some(held) = state.wheel_boxes.get_mut(&node) {
-            held.motion = goes_on.then_some(motion);
+    if state.pending_scroll_motions.is_empty() {
+        return moved;
+    }
+    let host = motion_host(world);
+    let clock = state.clock;
+    let commands = std::mem::take(&mut state.pending_scroll_motions);
+    for command in commands {
+        match command {
+            PendingScrollMotion::Start {
+                node,
+                motion,
+                jump_if_no_host,
+            } => {
+                if let Some(host) = host {
+                    host.start_scroll_motion(world, canvas, clock, node, motion);
+                } else if let Some(target) = jump_if_no_host {
+                    put(state, node, target, &mut moved);
+                }
+            }
+            PendingScrollMotion::Stop { node } => {
+                if let Some(host) = host {
+                    host.stop_scroll_motion(world, canvas, node);
+                }
+            }
+        }
+    }
+    moved
+}
+
+pub(crate) fn has_motion(world: &World, canvas: Entity, state: &MountedUIInstance, node: u32) -> bool {
+    for command in state.pending_scroll_motions.iter().rev() {
+        match *command {
+            PendingScrollMotion::Start { node: n, .. } if n == node => return true,
+            PendingScrollMotion::Stop { node: n } if n == node => return false,
+            _ => {}
+        }
+    }
+    motion_host(world).is_some_and(|host| host.scroll_motion(world, canvas, node).is_some())
+}
+
+fn queue_start(state: &mut MountedUIInstance, node: u32, motion: UIScrollMotion, jump_if_no_host: Option<[f32; 2]>) {
+    state.pending_scroll_motions.push(PendingScrollMotion::Start {
+        node,
+        motion,
+        jump_if_no_host,
+    });
+}
+
+fn queue_stop(state: &mut MountedUIInstance, node: u32) {
+    state.pending_scroll_motions.push(PendingScrollMotion::Stop { node });
+}
+
+/// Carry every gliding or flung box on `state` to where its tween track has
+/// reached at `now`, and report the pixels each moved by.
+pub fn tick(world: &World, canvas: Entity, state: &mut MountedUIInstance, now: f64) -> Vec<(u32, [f32; 2])> {
+    let mut moved = flush_pending(world, canvas, state);
+    tick_matching(world, canvas, state, now, false, &mut moved);
+    moved
+}
+
+/// Step active CSS `scroll-behavior: smooth` tween tracks during `ui_motion_frame_system`.
+pub(crate) fn tick_smooth(
+    world: &World,
+    canvas: Entity,
+    state: &mut MountedUIInstance,
+    now: f64,
+) -> Vec<(u32, [f32; 2])> {
+    let mut moved = flush_pending(world, canvas, state);
+    tick_matching(world, canvas, state, now, true, &mut moved);
+    moved
+}
+
+fn tick_matching(
+    world: &World,
+    canvas: Entity,
+    state: &mut MountedUIInstance,
+    now: f64,
+    only_smooth: bool,
+    moved: &mut Vec<(u32, [f32; 2])>,
+) {
+    if let Some(host) = motion_host(world) {
+        let mut running = Vec::new();
+        host.collect_scroll_motions(world, canvas, only_smooth, &mut running);
+        for (node, motion) in running {
+            let goes_on = advance(state, node, &motion, now, moved);
+            if goes_on {
+                let wrote = state
+                    .view()
+                    .live_node(node)
+                    .map_or(motion.wrote, |live| live.state().scroll_offset);
+                host.set_scroll_motion_wrote(world, canvas, node, wrote);
+            } else {
+                host.stop_scroll_motion(world, canvas, node);
+            }
         }
     }
     state.wheel_boxes.retain(|_, held| {
         held.latch = held.latch.filter(|(when, _)| now - when < INTERCEPT);
         !held.idle()
     });
-    moved
 }
 
 /// Mark `node` as needing scroll-snap settlement once any active drag/pan ends.
@@ -306,29 +295,30 @@ pub(crate) fn mark_needs_snap(state: &mut MountedUIInstance, node: u32) {
     }
 }
 
-/// Start a CSS `scroll-behavior: smooth` animation on `node` from `from` to `wanted`.
+/// Queue a CSS `scroll-behavior: smooth` tween on `node` from `from` to `wanted`.
 pub(crate) fn start_smooth(state: &mut MountedUIInstance, node: u32, from: [f32; 2], wanted: [f32; 2]) {
     let curves = AXES.map(|axis| {
         let distance = wanted[axis] - from[axis];
-        (distance.abs() > 0.01).then_some(AxisMotion::smooth(distance))
+        (distance.abs() > 0.01).then_some(smooth_curve(distance))
     });
     let now = state.scroll_clock_secs;
-    if let Some(motion) = Motion::new(now, from, curves, false, true) {
+    if let Some(motion) = UIScrollMotion::new(now, from, curves, false, true) {
+        queue_start(state, node, motion, Some(wanted));
         let held = state.wheel_boxes.entry(node).or_default();
-        held.motion = Some(motion);
         held.needs_snap = false;
         held.unsettled = true;
     }
 }
 
 /// Snap any box whose drag/pan/trackpad gesture has ended and is no longer held.
-pub(crate) fn snap_idle(state: &mut MountedUIInstance) -> Vec<(u32, [f32; 2])> {
+pub(crate) fn snap_idle(world: &World, canvas: Entity, state: &mut MountedUIInstance) -> Vec<(u32, [f32; 2])> {
     let grabbed = state.scrollbar_grab.map(|grab| grab.node);
     let pending: Vec<u32> = state
         .wheel_boxes
         .iter()
         .filter_map(|(&node, held)| {
-            let holding = held.captured || held.panned || held.motion.is_some() || grabbed == Some(node);
+            let holding =
+                held.captured || held.panned || has_motion(world, canvas, state, node) || grabbed == Some(node);
             (!holding && held.needs_snap).then_some(node)
         })
         .collect();
@@ -355,6 +345,7 @@ pub(crate) fn snap_idle(state: &mut MountedUIInstance) -> Vec<(u32, [f32; 2])> {
             }
         }
     }
+    moved.extend(flush_pending(world, canvas, state));
     moved
 }
 
@@ -363,7 +354,7 @@ pub(crate) fn snap_idle(state: &mut MountedUIInstance) -> Vec<(u32, [f32; 2])> {
 fn advance(
     state: &mut MountedUIInstance,
     node: u32,
-    motion: &mut Motion,
+    motion: &UIScrollMotion,
     now: f64,
     moved: &mut Vec<(u32, [f32; 2])>,
 ) -> bool {
@@ -373,52 +364,47 @@ fn advance(
     if area.offset != motion.wrote {
         return false;
     }
-    let elapsed = now - motion.start;
-    let wanted = AXES.map(|axis| match motion.curves[axis] {
-        Some(curve) => motion.from[axis] + curve.covered(elapsed),
-        None => area.offset[axis],
-    });
+    let wanted = motion.sample(now, area.offset);
     put(state, node, wanted, moved);
-    motion.wrote = state
+    let wrote = state
         .view()
         .live_node(node)
         .map_or(motion.wrote, |live| live.state().scroll_offset);
     let blocked = AXES
         .iter()
-        .all(|&axis| motion.curves[axis].is_none() || motion.wrote[axis] != wanted[axis]);
+        .all(|&axis| motion.curves[axis].is_none() || wrote[axis] != wanted[axis]);
     now < motion.end() && !blocked
 }
 
-/// Whether a box on `state` is still gliding or flung at `now`.
-pub fn moving(state: &MountedUIInstance, now: f64) -> bool {
-    state
-        .wheel_boxes
-        .values()
-        .any(|held| held.motion.is_some_and(|motion| now < motion.end()))
+/// Whether a box on `state` is still gliding, flung, or smoothing at `now`.
+pub fn moving(world: &World, canvas: Entity, state: &MountedUIInstance, now: f64) -> bool {
+    if state.pending_scroll_motions.iter().any(|command| match *command {
+        PendingScrollMotion::Start { motion, .. } => now < motion.end(),
+        PendingScrollMotion::Stop { .. } => false,
+    }) {
+        return true;
+    }
+    motion_host(world).is_some_and(|host| host.has_moving_scroll_tracks(world, canvas, now))
 }
 
-/// Stop every box holding `from` where its glide or fling has got to, the way
-/// a press stops Slint's Flickable.
-pub fn stop(state: &mut MountedUIInstance, from: u32) {
+/// Stop every box holding `from` where its glide, fling, or smooth scroll has
+/// got to.
+pub fn stop(world: &World, canvas: Entity, state: &mut MountedUIInstance, from: u32) {
     for node in boxes(state, from) {
+        queue_stop(state, node);
         if let Some(held) = state.wheel_boxes.get_mut(&node) {
-            held.motion = None;
             held.recent.clear();
         }
     }
+    let _ = flush_pending(world, canvas, state);
 }
 
 /// Hand one wheel report to what it landed on, and report each box it moved
 /// at once: the canvas it is on, the box, and the pixels it took. A glide it
-/// starts moves nothing yet: [`tick`] carries it from the next frame on.
-///
-/// `reach` is what the report landed on, first, and then, outwards, the
-/// element each host the canvas is mounted through holds it at. `bar` is the
-/// axis of the first one's bar when the report landed on that bar rather than
-/// inside its box. `swapped` is the report as a box reads it, with Shift
-/// turning it across; a bar reads `turn` as it came. `now` is the frame's time
-/// in seconds.
+/// starts moves nothing yet when `UIMotionPort` is installed: [`tick`] carries
+/// it from the next frame on.
 pub fn turn(
+    world: &World,
     store: &mut UIDocumentStore,
     reach: &[Reach],
     bar: Option<usize>,
@@ -438,8 +424,6 @@ pub fn turn(
         position: at.position,
         now,
     };
-    // Every box the report may go to, innermost first, each with where the
-    // pointer is on its own canvas.
     let path: Vec<Reach> = reach
         .iter()
         .flat_map(|at| {
@@ -447,9 +431,6 @@ pub fn turn(
             nodes.into_iter().flatten().map(move |node| Reach { node, ..*at })
         })
         .collect();
-    // Boxes are asked outermost first whether they keep the report from the
-    // boxes inside them. A bar stands beside its own box rather than inside
-    // it, so only the boxes holding that one are asked before the bar is.
     let first = usize::from(bar.is_some()).min(path.len());
     let keeper = (first..path.len()).rev().find(|&index| {
         let at = path[index];
@@ -462,7 +443,15 @@ pub fn turn(
     {
         if let Some(state) = store.get_mut(landed.canvas) {
             let mut here = Vec::new();
-            jump(state, landed.node, axis, turn.travel[axis], &mut here);
+            jump(
+                world,
+                landed.canvas,
+                state,
+                landed.node,
+                axis,
+                turn.travel[axis],
+                &mut here,
+            );
             moved.extend(here.into_iter().map(|(node, took)| (landed.canvas, node, took)));
         }
         return moved;
@@ -473,13 +462,16 @@ pub fn turn(
             continue;
         };
         let mut here = Vec::new();
-        let taken = take(state, at.node, report(at, travel), opens, &mut here);
+        let target = Target {
+            world,
+            canvas: at.canvas,
+            node: at.node,
+        };
+        let taken = take(target, state, report(at, travel), opens, &mut here);
         moved.extend(here.into_iter().map(|(node, took)| (at.canvas, node, took)));
         if taken {
             break;
         }
-        // A box that refused the report lets it carry on only along the axes
-        // its `overscroll-behavior` chains.
         let asked = travel;
         let view = state.scroll_view();
         let overflow = view.dom.style(at.node).overflow();
@@ -511,8 +503,6 @@ fn boxes(state: &MountedUIInstance, from: u32) -> Vec<u32> {
     path
 }
 
-/// Whether `node` keeps `report` from the boxes inside it, as Slint's
-/// Flickable filters a wheel event on its way down.
 fn intercepts(state: &mut MountedUIInstance, node: u32, report: Report) -> bool {
     let Some(area) = area(state.scroll_view(), node) else {
         return false;
@@ -534,64 +524,67 @@ fn intercepts(state: &mut MountedUIInstance, node: u32, report: Report) -> bool 
     }
 }
 
-/// Offer `report` to `node`, and say whether it took it. A box that takes the
-/// report a gesture `opens` with holds that gesture.
-fn take(
-    state: &mut MountedUIInstance,
+#[derive(Clone, Copy)]
+struct Target<'a> {
+    world: &'a World,
+    canvas: Entity,
     node: u32,
+}
+
+fn take(
+    target: Target<'_>,
+    state: &mut MountedUIInstance,
     report: Report,
     opens: bool,
     moved: &mut Vec<(u32, [f32; 2])>,
 ) -> bool {
-    let Some(area) = area(state.scroll_view(), node) else {
+    let Some(area) = area(state.scroll_view(), target.node) else {
         return false;
     };
-    let mut held = state.wheel_boxes.remove(&node).unwrap_or_default();
-    let taken = offer(state, node, &area, &mut held, report, moved);
+    let mut held = state.wheel_boxes.remove(&target.node).unwrap_or_default();
+    let taken = offer(target, state, &area, &mut held, report, moved);
     if taken && opens {
         held.captured = true;
         held.recent.clear();
         held.latch = Some((report.now, report.position));
     }
     if !held.idle() {
-        state.wheel_boxes.insert(node, held);
+        state.wheel_boxes.insert(target.node, held);
     }
+    moved.extend(flush_pending(target.world, target.canvas, state));
     taken
 }
 
-/// What Slint's Flickable does with one wheel event, with the hold refreshed
-/// only by a movement.
 fn offer(
+    target: Target<'_>,
     state: &mut MountedUIInstance,
-    node: u32,
     area: &ScrollArea,
     held: &mut WheelBox,
     report: Report,
     moved: &mut Vec<(u32, [f32; 2])>,
 ) -> bool {
+    let Target { world, canvas, node } = target;
     let Report {
         phase,
         travel,
         position,
         now,
     } = report;
-    // The offset moves against the travel.
+    let host = motion_host(world);
     let mut delta = travel.map(|travel| -travel);
     if phase != WindowWheelPhase::Started && delta != [0.0, 0.0] && !allowed(area, delta) {
-        // The report is along an axis this box cannot scroll at all, so the
-        // box lets go of the wheel at once. A glide it is in runs on, but a
-        // later notch no longer adds to it.
         held.captured = false;
         held.latch = None;
         held.recent.clear();
-        if let Some(motion) = held.motion.as_mut() {
-            motion.merges = false;
+        if let Some(host) = host {
+            host.disable_scroll_motion_merge(world, canvas, node);
         }
         return false;
     }
     if !held.captured
         && phase == WindowWheelPhase::Moved
-        && let Some(motion) = held.motion.filter(|motion| motion.merges)
+        && let Some(motion) = host.and_then(|host| host.scroll_motion(world, canvas, node))
+        && motion.merges
     {
         for axis in AXES {
             if let Some(curve) = motion.curves[axis] {
@@ -604,8 +597,7 @@ fn offer(
     let delta = [wanted[0] - current[0], wanted[1] - current[1]];
     let moves = delta != [0.0, 0.0];
     if phase != WindowWheelPhase::Ended {
-        // A new report stops whatever the box was doing where it has got to.
-        held.motion = None;
+        queue_stop(state, node);
     }
     match phase {
         WindowWheelPhase::Cancelled => {
@@ -638,16 +630,19 @@ fn offer(
                 super::snap::SnapIntent::Directional { origin: current },
             );
             let glide_delta = [snapped[0] - current[0], snapped[1] - current[1]];
-            let curves = glide_delta.map(|distance| (distance != 0.0).then_some(AxisMotion::glide(distance)));
-            held.motion = Motion::new(now, current, curves, true, false);
+            let curves = glide_delta.map(|distance| (distance != 0.0).then_some(glide_curve(distance)));
+            if let Some(motion) = UIScrollMotion::new(now, current, curves, true, false) {
+                queue_start(state, node, motion, Some(snapped));
+            }
             held.needs_snap = false;
         }
         WindowWheelPhase::Ended => {
+            let mut started_fling = false;
             if held.captured {
-                fling(state, node, area, held, current, now);
+                started_fling = fling(state, node, area, held, current, now);
             }
             held.captured = false;
-            if held.motion.is_none() && held.needs_snap {
+            if !started_fling && held.needs_snap {
                 held.needs_snap = false;
                 let snapped = super::snap::snap_offset(
                     state.scroll_view(),
@@ -673,18 +668,24 @@ fn offer(
     false
 }
 
-/// Fling the box from `from` at the speed the gesture last moved, if it was
-/// still moving when the fingers lifted, snapping the projected landing spot
-/// when `scroll-snap-type` is active.
-fn fling(state: &MountedUIInstance, node: u32, area: &ScrollArea, held: &mut WheelBox, from: [f32; 2], now: f64) {
+/// Queue a fling tween on `node` from `from` at the speed the gesture last
+/// moved, snapping the projected landing spot when `scroll-snap-type` is active.
+fn fling(
+    state: &mut MountedUIInstance,
+    node: u32,
+    area: &ScrollArea,
+    held: &mut WheelBox,
+    from: [f32; 2],
+    now: f64,
+) -> bool {
     let Some(&(last, _)) = held.recent.last() else {
-        return;
+        return false;
     };
     let velocity = held.velocity();
     if now - last >= FLING_WINDOW || velocity == [0.0, 0.0] {
-        return;
+        return false;
     }
-    let mut curves = velocity.map(|speed| (speed != 0.0).then_some(AxisMotion::fling(speed)));
+    let mut curves = velocity.map(|speed| (speed != 0.0).then_some(fling_curve(speed)));
     if super::snap::snap_axes(state.view().style(node)).is_some() {
         let projected = AXES.map(|axis| from[axis] + curves[axis].map_or(0.0, |c| c.distance));
         let snapped = super::snap::snap_offset(
@@ -698,34 +699,39 @@ fn fling(state: &MountedUIInstance, node: u32, area: &ScrollArea, held: &mut Whe
             let delta = snapped[axis] - from[axis];
             curves[axis] = if delta.abs() > 0.01 {
                 let duration = curves[axis].map_or(GLIDE, |c| c.duration.max(GLIDE));
-                Some(AxisMotion {
-                    duration,
-                    distance: delta,
-                })
+                Some(UIScrollAxisCurve::new(duration, delta, Ease::OutQuad))
             } else {
                 None
             };
         }
     }
-    held.motion = Motion::new(now, from, curves, false, false);
-    if held.motion.is_some() {
-        held.needs_snap = false;
-    }
+    let Some(motion) = UIScrollMotion::new(now, from, curves, false, false) else {
+        return false;
+    };
+    queue_start(state, node, motion, None);
+    held.needs_snap = false;
+    true
 }
 
-/// Whether the box has any room at all along an axis `delta` moves on.
 fn allowed(area: &ScrollArea, delta: [f32; 2]) -> bool {
     let limit = area.limit();
     AXES.iter().any(|&axis| delta[axis] != 0.0 && limit[axis] > 0.0)
 }
 
-/// Move `node` along `axis` by what a wheel over its bar reported, at once.
-fn jump(state: &mut MountedUIInstance, node: u32, axis: usize, travel: f32, moved: &mut Vec<(u32, [f32; 2])>) {
+fn jump(
+    world: &World,
+    canvas: Entity,
+    state: &mut MountedUIInstance,
+    node: u32,
+    axis: usize,
+    travel: f32,
+    moved: &mut Vec<(u32, [f32; 2])>,
+) {
     let Some(area) = area(state.scroll_view(), node) else {
         return;
     };
+    queue_stop(state, node);
     if let Some(held) = state.wheel_boxes.get_mut(&node) {
-        held.motion = None;
         held.needs_snap = false;
     }
     let mut wanted = area.offset;
@@ -738,6 +744,7 @@ fn jump(state: &mut MountedUIInstance, node: u32, axis: usize, travel: f32, move
         super::snap::SnapIntent::Directional { origin: area.offset },
     );
     put(state, node, snapped, moved);
+    let _ = flush_pending(world, canvas, state);
 }
 
 fn put(state: &mut MountedUIInstance, node: u32, wanted: [f32; 2], moved: &mut Vec<(u32, [f32; 2])>) {

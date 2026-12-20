@@ -11,6 +11,7 @@ use acacia_input::gesture::{
 };
 use acacia_input::ui_bridge::InputDeviceKind;
 use acacia_ui_api::{UIPointerButton, UIPointerButtons, UIPointerFacts, UIUnitScalar};
+use acacia_ui_mount::systems::push_scroll;
 use acacia_ui_mount::systems::window_hit::{UICanvasTarget, UIPointerSample, UIWindowPointing, canvas_target_at};
 use acacia_window::TextInputPurpose;
 
@@ -154,7 +155,7 @@ pub(super) fn route_step(
                 .zip(&stopped)
                 .map(|(position, &stopped)| position.filter(|_| !stopped))
                 .collect();
-            let mut scrolling = Scrolling::read(state, &reachable, popups.modal(), entity, &mut carried, now);
+            let mut scrolling = Scrolling::read(world, state, &reachable, popups.modal(), entity, &mut carried, now);
             let hit = |state: &MountedUIInstance, scrolling: &Scrolling<'_>| -> Vec<Option<u32>> {
                 reachable
                     .iter()
@@ -223,7 +224,7 @@ pub(super) fn route_step(
 
             scrolling.bar(state, &pointer, pointers.primary, canvas_position);
             scrolling.hover(state, pointers.primary);
-            Scrolling::press(state, &pointer, hovered_node.or(host_hover));
+            scrolling.press(state, &pointer, hovered_node.or(host_hover));
 
             for (frame, target) in pointers.all.iter().zip(&targets) {
                 let (Some(_), Some(target)) = (frame.down, *target) else {
@@ -375,6 +376,12 @@ pub(super) fn route_step(
             reduce::refresh_slider_thumb_part_states(state, hovered_node, held_pressed, canvas_position);
 
             scrolling.pan(state, panned, now);
+            let flushed = scroll::wheel::flush_pending(world, entity, state);
+            if !flushed.is_empty() {
+                for (node, delta) in flushed {
+                    push_scroll(stream.as_mut(), entity, state, node, window, modifiers, delta);
+                }
+            }
             answer.hover_stale |= scrolling.publish(state, stream.as_mut(), entity, window, modifiers);
 
             if let Some(focused) = state.focused_node

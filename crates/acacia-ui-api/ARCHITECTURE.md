@@ -15,9 +15,10 @@ Package: none. Zone: runtime.
 - Publishes the ABI manifest (`abi/manifest.txt`) generated from the
   declarations themselves.
 - Holds the authoring inventory types and `merge_authoring_fragments`.
-- Defines the CSS-only motion port other systems fill without linking the
+- Defines the UI motion port other systems fill without linking the
   UI (`UIMotionPort`, `UIPropertyPort`, `UIPropertyBackend` for CSS
-  transitions and `@keyframes`), plus its schedule set names.
+  transitions, `@keyframes`, and scroll motion), plus its schedule set
+  names.
 - Owns no renderer, platform backend or document model.
 
 ## Layout
@@ -37,7 +38,7 @@ Package: none. Zone: runtime.
 | `src/navigation.rs` | focus, scrolling, selection and popup vocabulary |
 | `src/authoring.rs`, `src/authoring/` | fragments, entries, manifest merge and digest |
 | `src/listener.rs` | listener options, owners and the callback a listener slot owns |
-| `src/motion.rs` | motion port, property backend traits, schedule set names |
+| `src/motion.rs` | motion port, scroll motion tracks (`UIScrollMotion`, `UIScrollAxisCurve`), property backend traits, schedule set names |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types

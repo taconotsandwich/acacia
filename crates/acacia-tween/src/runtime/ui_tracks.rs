@@ -9,7 +9,7 @@ use acacia_ecs::World;
 use acacia_ui_api::action::{UIEventKey, UIEventPhase};
 use acacia_ui_api::motion::{
     UIAnimTarget, UICssPropertyWrite, UIFillMode, UIIterationCount, UIKeyframeTrackInput, UIMotionHost, UIPlayState,
-    UIPlaybackDirection, UIPropertyBackend, UIPropertyPort, UIPropertyTrackCurve, UIPropertyWriteLayer,
+    UIPlaybackDirection, UIPropertyBackend, UIPropertyPort, UIPropertyTrackCurve, UIPropertyWriteLayer, UIScrollMotion,
     UITransitionCandidate,
 };
 use acacia_ui_api::{UIElementId, UIPropertyId};
@@ -115,6 +115,60 @@ impl UIMotionHost for TweenUIMotionHost {
         world
             .get_resource::<TweenRuntime>()
             .is_some_and(|runtime| runtime.ui_tracks.has_moving_tracks(canvas))
+    }
+
+    fn start_scroll_motion(&self, world: &World, canvas: Entity, clock: ClockId, node: u32, motion: UIScrollMotion) {
+        if let Some(mut runtime) = world.resources().borrow_mut::<TweenRuntime>() {
+            runtime
+                .ui_tracks
+                .start_scroll_motion(canvas, TweenClock::Clock(clock), node, motion);
+        }
+    }
+
+    fn stop_scroll_motion(&self, world: &World, canvas: Entity, node: u32) {
+        if let Some(mut runtime) = world.resources().borrow_mut::<TweenRuntime>() {
+            runtime.ui_tracks.stop_scroll_motion(canvas, node);
+        }
+    }
+
+    fn scroll_motion(&self, world: &World, canvas: Entity, node: u32) -> Option<UIScrollMotion> {
+        world
+            .resources()
+            .borrow::<TweenRuntime>()?
+            .ui_tracks
+            .scroll_motion(canvas, node)
+    }
+
+    fn set_scroll_motion_wrote(&self, world: &World, canvas: Entity, node: u32, wrote: [f32; 2]) {
+        if let Some(mut runtime) = world.resources().borrow_mut::<TweenRuntime>() {
+            runtime.ui_tracks.set_scroll_motion_wrote(canvas, node, wrote);
+        }
+    }
+
+    fn disable_scroll_motion_merge(&self, world: &World, canvas: Entity, node: u32) {
+        if let Some(mut runtime) = world.resources().borrow_mut::<TweenRuntime>() {
+            runtime.ui_tracks.disable_scroll_motion_merge(canvas, node);
+        }
+    }
+
+    fn collect_scroll_motions(
+        &self,
+        world: &World,
+        canvas: Entity,
+        only_smooth: bool,
+        out: &mut Vec<(u32, UIScrollMotion)>,
+    ) {
+        out.clear();
+        if let Some(runtime) = world.resources().borrow::<TweenRuntime>() {
+            runtime.ui_tracks.collect_scroll_motions(canvas, only_smooth, out);
+        }
+    }
+
+    fn has_moving_scroll_tracks(&self, world: &World, canvas: Entity, now: f64) -> bool {
+        world
+            .resources()
+            .borrow::<TweenRuntime>()
+            .is_some_and(|runtime| runtime.ui_tracks.has_moving_scroll_tracks(canvas, now))
     }
 }
 
@@ -296,6 +350,7 @@ pub(crate) struct CanvasTracks {
     pub(crate) clock: TweenClock,
     pub(crate) animations: HashMap<ElementKey, Vec<UIAnimationTrack>>,
     pub(crate) transitions: HashMap<ElementKey, Vec<UITransitionTrack>>,
+    pub(crate) scrolls: HashMap<u32, UIScrollMotion>,
     pub(crate) pending_finalize: Vec<UIElementId>,
     pub(crate) needs_flush_elements: Vec<UIElementId>,
 }
@@ -344,7 +399,7 @@ impl UITrackBank {
         tracks.transitions.remove(&key);
         tracks.pending_finalize.retain(|el| *el != element);
         tracks.needs_flush_elements.retain(|el| *el != element);
-        if tracks.animations.is_empty() && tracks.transitions.is_empty() {
+        if tracks.animations.is_empty() && tracks.transitions.is_empty() && tracks.scrolls.is_empty() {
             self.canvases.remove(&canvas);
         }
     }
@@ -359,7 +414,71 @@ impl UITrackBank {
         let Some(tracks) = self.canvases.get(&canvas) else {
             return false;
         };
-        !tracks.transitions.is_empty() || tracks.animations.values().flatten().any(UIAnimationTrack::moving)
+        !tracks.transitions.is_empty()
+            || tracks.animations.values().flatten().any(UIAnimationTrack::moving)
+            || !tracks.scrolls.is_empty()
+    }
+
+    pub(crate) fn start_scroll_motion(&mut self, canvas: Entity, clock: TweenClock, node: u32, motion: UIScrollMotion) {
+        let tracks = self.canvases.entry(canvas).or_default();
+        tracks.clock = clock;
+        tracks.scrolls.insert(node, motion);
+    }
+
+    pub(crate) fn stop_scroll_motion(&mut self, canvas: Entity, node: u32) {
+        let Some(tracks) = self.canvases.get_mut(&canvas) else {
+            return;
+        };
+        tracks.scrolls.remove(&node);
+        if tracks.animations.is_empty() && tracks.transitions.is_empty() && tracks.scrolls.is_empty() {
+            self.canvases.remove(&canvas);
+        }
+    }
+
+    pub(crate) fn scroll_motion(&self, canvas: Entity, node: u32) -> Option<UIScrollMotion> {
+        self.canvases.get(&canvas)?.scrolls.get(&node).copied()
+    }
+
+    pub(crate) fn set_scroll_motion_wrote(&mut self, canvas: Entity, node: u32, wrote: [f32; 2]) {
+        if let Some(motion) = self
+            .canvases
+            .get_mut(&canvas)
+            .and_then(|tracks| tracks.scrolls.get_mut(&node))
+        {
+            motion.wrote = wrote;
+        }
+    }
+
+    pub(crate) fn disable_scroll_motion_merge(&mut self, canvas: Entity, node: u32) {
+        if let Some(motion) = self
+            .canvases
+            .get_mut(&canvas)
+            .and_then(|tracks| tracks.scrolls.get_mut(&node))
+        {
+            motion.merges = false;
+        }
+    }
+
+    pub(crate) fn collect_scroll_motions(
+        &self,
+        canvas: Entity,
+        only_smooth: bool,
+        out: &mut Vec<(u32, UIScrollMotion)>,
+    ) {
+        if let Some(tracks) = self.canvases.get(&canvas) {
+            for (&node, &motion) in &tracks.scrolls {
+                if !only_smooth || motion.smooth {
+                    out.push((node, motion));
+                }
+            }
+            out.sort_unstable_by_key(|&(node, _)| node);
+        }
+    }
+
+    pub(crate) fn has_moving_scroll_tracks(&self, canvas: Entity, now: f64) -> bool {
+        self.canvases
+            .get(&canvas)
+            .is_some_and(|tracks| tracks.scrolls.values().any(|motion| now < motion.end()))
     }
 
     pub(crate) fn append_custom_clocks(&self, out: &mut smallvec::SmallVec<[ClockId; 4]>) {
@@ -490,7 +609,7 @@ impl UITrackBank {
                 tracks.animations.remove(&k);
                 tracks.transitions.remove(&k);
             }
-            if tracks.animations.is_empty() && tracks.transitions.is_empty() {
+            if tracks.animations.is_empty() && tracks.transitions.is_empty() && tracks.scrolls.is_empty() {
                 self.canvases.remove(&canvas);
             }
         }

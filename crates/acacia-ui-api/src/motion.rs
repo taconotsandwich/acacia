@@ -179,6 +179,99 @@ pub struct UICssPropertyWrite {
     pub damage: bool,
 }
 
+/// One axis of a scroll motion curve (glide, fling, or smooth scroll), in offset pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UIScrollAxisCurve {
+    pub duration: f64,
+    pub distance: f32,
+    pub ease: Ease,
+}
+
+impl UIScrollAxisCurve {
+    /// Covers `distance` over `duration` seconds using `ease`.
+    pub const fn new(duration: f64, distance: f32, ease: Ease) -> Self {
+        Self {
+            duration,
+            distance,
+            ease,
+        }
+    }
+
+    /// How far the motion has carried the offset `elapsed` seconds in.
+    pub fn covered(self, elapsed: f64) -> f32 {
+        if self.duration <= 0.0 {
+            return 0.0;
+        }
+        let u = (elapsed / self.duration).clamp(0.0, 1.0) as f32;
+        self.distance * self.ease.evaluate(u)
+    }
+
+    /// How far the motion still has to go `elapsed` seconds in.
+    pub fn remaining(self, elapsed: f64) -> f32 {
+        self.distance - self.covered(elapsed)
+    }
+}
+
+/// Active scroll motion track owned by the tween runtime for one `(canvas, node)`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UIScrollMotion {
+    pub start: f64,
+    pub from: [f32; 2],
+    pub curves: [Option<UIScrollAxisCurve>; 2],
+    /// The offset the motion last wrote. If the container is found elsewhere,
+    /// another actor moved it and the motion terminates.
+    pub wrote: [f32; 2],
+    /// Whether a subsequent wheel notch adds the remaining distance of this motion.
+    pub merges: bool,
+    /// Whether this motion is a CSS `scroll-behavior: smooth` animation that
+    /// ticks during `ui_motion_frame_system` even when input is not routing.
+    pub smooth: bool,
+}
+
+impl UIScrollMotion {
+    /// Build a scroll motion when at least one axis has a curve.
+    pub fn new(
+        start: f64,
+        from: [f32; 2],
+        curves: [Option<UIScrollAxisCurve>; 2],
+        merges: bool,
+        smooth: bool,
+    ) -> Option<Self> {
+        curves.iter().any(Option::is_some).then_some(Self {
+            start,
+            from,
+            curves,
+            wrote: from,
+            merges,
+            smooth,
+        })
+    }
+
+    /// When the longest active axis curve comes to rest.
+    pub fn end(&self) -> f64 {
+        self.curves
+            .iter()
+            .flatten()
+            .map(|curve| self.start + curve.duration)
+            .fold(self.start, f64::max)
+    }
+
+    /// Target scroll offset at `now`, keeping axes without a curve at `current`.
+    pub fn sample(&self, now: f64, current: [f32; 2]) -> [f32; 2] {
+        let elapsed = now - self.start;
+        [
+            match self.curves[0] {
+                Some(curve) => self.from[0] + curve.covered(elapsed),
+                None => current[0],
+            },
+            match self.curves[1] {
+                Some(curve) => self.from[1] + curve.covered(elapsed),
+                None => current[1],
+            },
+        ]
+    }
+}
+
 #[cfg(feature = "ecs")]
 mod ecs_ports {
     use super::*;
@@ -263,6 +356,50 @@ mod ecs_ports {
         fn prune_element(&self, world: &mut World, canvas: Entity, element: UIElementId);
 
         fn has_moving_tracks(&self, world: &World, canvas: Entity) -> bool;
+
+        fn start_scroll_motion(
+            &self,
+            world: &World,
+            canvas: Entity,
+            clock: ClockId,
+            node: u32,
+            motion: UIScrollMotion,
+        ) {
+            let _ = (world, canvas, clock, node, motion);
+        }
+
+        fn stop_scroll_motion(&self, world: &World, canvas: Entity, node: u32) {
+            let _ = (world, canvas, node);
+        }
+
+        fn scroll_motion(&self, world: &World, canvas: Entity, node: u32) -> Option<UIScrollMotion> {
+            let _ = (world, canvas, node);
+            None
+        }
+
+        fn set_scroll_motion_wrote(&self, world: &World, canvas: Entity, node: u32, wrote: [f32; 2]) {
+            let _ = (world, canvas, node, wrote);
+        }
+
+        fn disable_scroll_motion_merge(&self, world: &World, canvas: Entity, node: u32) {
+            let _ = (world, canvas, node);
+        }
+
+        fn collect_scroll_motions(
+            &self,
+            world: &World,
+            canvas: Entity,
+            only_smooth: bool,
+            out: &mut Vec<(u32, UIScrollMotion)>,
+        ) {
+            let _ = (world, canvas, only_smooth);
+            out.clear();
+        }
+
+        fn has_moving_scroll_tracks(&self, world: &World, canvas: Entity, now: f64) -> bool {
+            let _ = (world, canvas, now);
+            false
+        }
     }
 
     /// World resource registering the active UI motion/track host.

@@ -66,6 +66,7 @@ Package: `acacia-ui`. Zone: runtime.
    and `UIFocusModality` is kept apart from which element holds focus.
 6. `src/systems/scroll.rs` owns all scroll offsets, clamped to content
    extent minus viewport; virtual-list extent spans all rows plus inset.
+   Scroll glide, fling, and smooth scroll motion run through `UIMotionPort`.
 7. Input and presentation share one hit test: a box is hit where it is
    drawn, inside every clip above it, on the canvas `window_hit` names.
 8. Container queries, then `anchor()` insets, settle by repeated layout passes;
