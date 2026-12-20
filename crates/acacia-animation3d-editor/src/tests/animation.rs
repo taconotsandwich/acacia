@@ -5,7 +5,7 @@ use acacia_script_host::{editor::EDITOR_DECLARATIONS, editor::EditorDeclarationK
 #[test]
 fn the_package_editor_declares_the_animation_graph_domain() {
     assert!(EDITOR_DECLARATIONS.iter().any(|entry| {
-        entry.plugin == "acacia_graph_editor"
+        entry.plugin == "acacia_animation3d_editor"
             && entry.kind
                 == EditorDeclarationKind::GraphSchema(EditorGraphSchema {
                     domain: "acacia.animation3d",

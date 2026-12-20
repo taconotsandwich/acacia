@@ -330,7 +330,6 @@ acacia-animation3d = [
     "dep:acacia-curve",
     "dep:acacia-animation3d-editor",
     "acacia-animation3d-editor/routes",
-    "acacia-graph-editor?/animation3d",
     "acacia-fbx?/animation",
 ]
 acacia-timeline = [

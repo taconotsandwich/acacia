@@ -15,7 +15,7 @@ use acacia_editor::play::backend_contract::{minimal_node, minimal_world};
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
 use acacia_editor::session::EditorSession;
 use acacia_graph::GraphDocument;
-use acacia_graph_editor::{AnimationInspection, EntrySelection};
+use acacia_animation3d_editor::{AnimationInspection, EntrySelection};
 use acacia_node::file::{NodeData, NodeFile};
 use serde_json::Value;
 use uuid::Uuid;

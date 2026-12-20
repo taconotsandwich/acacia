@@ -24,7 +24,8 @@ use acacia_core::AssetId;
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
 use acacia_editor_manifest::build_project_component_manifest;
 use acacia_graph::GraphElementId;
-use acacia_graph_editor::{AnimationInspection, AnimationRow, BehaviorInspection, EntrySelection, RowSelection};
+use acacia_animation3d_editor::{AnimationInspection, AnimationRow, EntrySelection};
+use acacia_graph_editor::{BehaviorInspection, RowSelection};
 use serde_json::Value;
 
 use super::animation_inspection::{play_child, routed, row as animation_row, short};

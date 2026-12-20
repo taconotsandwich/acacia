@@ -17,7 +17,8 @@ use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_graph::{GraphElementId, GraphSourceDocument};
-use acacia_graph_editor::{AnimationInspection, AnimationRow, EntrySelection, InspectorRouteError};
+use acacia_animation3d_editor::{AnimationInspection, AnimationRow, EntrySelection};
+use acacia_graph_editor::inspector_lines::InspectorRouteError;
 use serde_json::Value;
 
 use super::graph_schemas::{GRAPH_EDITOR, services};

@@ -24,35 +24,25 @@ pub mod graph_projection;
 #[cfg(feature = "host")]
 pub mod graph_surface;
 
-#[cfg(feature = "animation3d")]
-mod animation;
-#[cfg(feature = "animation3d")]
-mod animation_inspector;
 #[cfg(feature = "behavior")]
 mod behavior;
 #[cfg(feature = "behavior")]
 mod behavior_inspector;
-#[cfg(any(feature = "animation3d", feature = "behavior"))]
-mod inspector_lines;
+#[cfg(any(feature = "inspector", feature = "behavior"))]
+pub mod inspector_lines;
 #[cfg(feature = "schemas")]
 mod shader;
 // The Graph panel in the editor shell.
 #[cfg(feature = "shell")]
 mod shell;
 
-#[cfg(feature = "animation3d")]
-pub use animation::AnimationGraph;
-#[cfg(feature = "animation3d")]
-pub use animation_inspector::model::{
-    AnimationInspection, AnimationInspectorError, AnimationRow, EntrySelection, PreviewState,
-};
 #[cfg(feature = "behavior")]
 pub use behavior::BehaviorGraph;
 #[cfg(feature = "behavior")]
 pub use behavior_inspector::model::{
     BehaviorInspection, BehaviorInspectorError, InspectorCondition, InspectorRow, RowSelection,
 };
-#[cfg(any(feature = "animation3d", feature = "behavior"))]
+#[cfg(feature = "behavior")]
 pub use inspector_lines::{InspectorLine, InspectorRouteError, InspectorRoutes};
 #[cfg(feature = "schemas")]
 pub use shader::ShaderGraphSchema;
@@ -61,9 +51,6 @@ pub use shader::ShaderGraphSchema;
 #[path = "tests/shader.rs"]
 mod shader_tests;
 
-#[cfg(all(test, feature = "animation3d"))]
-#[path = "tests/animation.rs"]
-mod animation_tests;
 #[cfg(feature = "host")]
 mod host;
 #[cfg(feature = "routes")]

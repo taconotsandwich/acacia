@@ -24,7 +24,9 @@ use acacia_editor::session::{EditorSession, InspectorFieldEdit};
 use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_graph::{GraphDocument, GraphElementId, GraphSourceDocument, NodeId};
-use acacia_graph_editor::{AnimationInspection, AnimationRow, BehaviorInspection, EntrySelection, InspectorRouteError};
+use acacia_animation3d_editor::{AnimationInspection, AnimationRow, EntrySelection};
+use acacia_graph_editor::BehaviorInspection;
+use acacia_graph_editor::inspector_lines::InspectorRouteError;
 use serde_json::{Value, json};
 
 use super::super::behavior_graphs::{errors, field, imported, set_text};

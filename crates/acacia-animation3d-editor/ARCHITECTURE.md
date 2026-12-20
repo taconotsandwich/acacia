@@ -32,6 +32,7 @@ Package: `acacia-animation3d`. Zone: tooling.
 | `presentation` | Panel text: clip preview rows, montage, motion database and retarget captions, skeleton structure, the sprite preview player, viewport markers |
 | `routes`, `host` | `AnimationRoute` (`ROUTES`) and its `PackageRouteHandler` for the `acacia-animation3d` package |
 | `shell` | The asset preview's skeleton panel and, with `animation2d`, the Animation panel |
+| `animation`, `animation_inspector` | `AnimationGraph` (`graph_schema` provider for `acacia.animation3d`); `AnimationInspector` window and `AnimationInspection` model (document in `editor-assets/animation-inspector.html`, compiled by `build.rs`) |
 | `world_view`, `imported_assets` | The World View app stage and asset hydration; the imported-asset hydrator for worlds outside the World View |
 
 ## Key types
@@ -90,9 +91,10 @@ Package: `acacia-animation3d`. Zone: tooling.
   `acacia-core`, `acacia-binary`, `acacia-curve`; per feature
   `acacia-editor`, `acacia-asset`, `acacia-import`, `acacia-loader`,
   `acacia-graph-editor`, `acacia-graph`, `acacia-animation2d`,
-  `acacia-editor-runtime`, `acacia-editor-host`, `acacia-editor-ui` and
+  `acacia-editor-runtime`, `acacia-editor-host`, `acacia-editor-ui`,
+  `acacia-editor-rs`, `acacia-script-rs`, `acacia-value`, and
   the `acacia-ui-script`, `acacia-ui-mount`, `acacia-ui-api`,
-  `acacia-ui-controls` crates.
+  `acacia-ui-controls` crates; `acacia-editor-build` to build.
 - Dev: `acacia-paths`, for the shared editor driver the integration tests
   include, which finds the editor UI under the engine source root.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`,
@@ -107,7 +109,9 @@ Package: `acacia-animation3d`. Zone: tooling.
 - `graph`: animator and pose previews, IK, pose masks and the route
   handler, over `acacia-graph-editor` and `graph-authoring`.
 - `animation2d`: the sprite clip preview and the shell's Animation panel.
-- `shell`: the editor shell panels; turned on by `acacia-editor-app`.
+- `shell`: the editor shell panels, and with `graph` the `AnimationGraph`
+  schema and `AnimationInspector` window (reusing `inspector_lines` from
+  `acacia-graph-editor`); turned on by `acacia-editor-app`.
 - `world-view`: the World View stage and hydration; `rendering3d` adds
   `AnimationPlugin3D` there instead of `AnimationRuntimePlugin`.
 - `runtime`: the imported-asset hydrator, over `acacia-loader`'s
@@ -115,10 +119,10 @@ Package: `acacia-animation3d`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/` mirrors `session`, `project`, `presentation` and the
-  authoring documents; `tests/integration/` (needs `runtime`) holds
-  `host`, `shell` and `world_view` suites, and checks that the image
-  links the animator inspection provider.
+- `src/tests/` mirrors `session`, `project`, `presentation`, `animation`,
+  `animation_inspector`, and the authoring documents; `tests/integration/`
+  (needs `runtime`) holds `host`, `shell` and `world_view` suites, and
+  checks that the image links the animator inspection provider.
 - Steps: `breadth.acacia-animation3d-editor` (features `runtime`, `host`,
   `graph`, `animation2d`, `shell`, `world-view`, `rendering3d`; the
   `import-worker-managed-editor` fixture and a .NET toolchain).
@@ -128,3 +132,4 @@ Package: `acacia-animation3d`. Zone: tooling.
 - `register`, called by the package editor lists of `acacia-editor-app`,
   `acacia-editor-cli` and `acacia-play-child`.
 - The session traits re-exported from `session`, used by the shell.
+- `open_animation_inspector`, the Window menu item of the Animation Inspector.
