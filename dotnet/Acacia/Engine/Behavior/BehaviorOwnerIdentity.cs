@@ -24,11 +24,6 @@ internal readonly struct BehaviorOwnerIdentity
     {
         ArgumentNullException.ThrowIfNull(owner);
         ScriptOwnerKey key = owner.PacketOwnerKey;
-        return new BehaviorOwnerIdentity(
-            owner.GetType(),
-            new Entity(key.EntityBits),
-            key.TypeId,
-            key.TableOwnerId
-        );
+        return new BehaviorOwnerIdentity(owner.GetType(), new Entity(key.EntityBits), key.TypeId, key.TableOwnerId);
     }
 }

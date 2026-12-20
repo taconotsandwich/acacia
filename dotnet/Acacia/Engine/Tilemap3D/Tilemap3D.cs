@@ -157,14 +157,7 @@ public sealed partial class Tilemap3D : Component3D
     {
         CellValues.RequireTileId(tileId);
         ThrowIfFailed(
-            NativeMethods.acacia_tilemap3d_set_tile(
-                Entity,
-                cell.X,
-                cell.Y,
-                cell.Z,
-                tileId,
-                (byte)orientation.Index
-            )
+            NativeMethods.acacia_tilemap3d_set_tile(Entity, cell.X, cell.Y, cell.Z, tileId, (byte)orientation.Index)
         );
     }
 
@@ -212,9 +205,7 @@ public sealed partial class Tilemap3D : Component3D
         ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_used_cells(Entity, IntPtr.Zero, 0, (IntPtr)(&count)));
         int[] cells = new int[count * 3];
         fixed (int* ptr = cells)
-            ThrowIfFailed(
-                NativeMethods.acacia_tilemap3d_get_used_cells(Entity, (IntPtr)ptr, count, (IntPtr)(&count))
-            );
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_used_cells(Entity, (IntPtr)ptr, count, (IntPtr)(&count)));
         CellValues.Fill(results, cells, count);
     }
 
@@ -226,13 +217,7 @@ public sealed partial class Tilemap3D : Component3D
         ArgumentNullException.ThrowIfNull(results);
         int count;
         ThrowIfFailed(
-            NativeMethods.acacia_tilemap3d_get_used_cells_by_tile(
-                Entity,
-                tileId,
-                IntPtr.Zero,
-                0,
-                (IntPtr)(&count)
-            )
+            NativeMethods.acacia_tilemap3d_get_used_cells_by_tile(Entity, tileId, IntPtr.Zero, 0, (IntPtr)(&count))
         );
         int[] cells = new int[count * 3];
         fixed (int* ptr = cells)
@@ -265,9 +250,7 @@ public sealed partial class Tilemap3D : Component3D
     public unsafe Vector3 TileToWorld(Vector3Int tile)
     {
         Vec3 world;
-        ThrowIfFailed(
-            NativeMethods.acacia_tilemap3d_tile_to_world(Entity, tile.X, tile.Y, tile.Z, (IntPtr)(&world))
-        );
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_to_world(Entity, tile.X, tile.Y, tile.Z, (IntPtr)(&world)));
         return new Vector3(world.X, world.Y, world.Z);
     }
 
@@ -286,9 +269,7 @@ public sealed partial class Tilemap3D : Component3D
     public unsafe Vector3 TileToLocal(Vector3Int tile)
     {
         Vec3 local;
-        ThrowIfFailed(
-            NativeMethods.acacia_tilemap3d_tile_to_local(Entity, tile.X, tile.Y, tile.Z, (IntPtr)(&local))
-        );
+        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_to_local(Entity, tile.X, tile.Y, tile.Z, (IntPtr)(&local)));
         return new Vector3(local.X, local.Y, local.Z);
     }
 

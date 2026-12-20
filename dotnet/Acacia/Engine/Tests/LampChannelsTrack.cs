@@ -7,6 +7,5 @@ namespace Acacia.Engine.Tests;
 [AnimationProperty(typeof(PropertyTrackLamp), nameof(PropertyTrackLamp.Channels))]
 public sealed partial class LampChannelsTrack
 {
-    void ITrackBinder<Vector4>.Apply(Entity entity, Vector4 value) =>
-        Apply(PropertyTrackLamps.Placed[entity], value);
+    void ITrackBinder<Vector4>.Apply(Entity entity, Vector4 value) => Apply(PropertyTrackLamps.Placed[entity], value);
 }

@@ -103,9 +103,7 @@ public sealed class LineRenderer : Renderer3D
     public Color EndColor
     {
         set =>
-            ThrowIfFailed(
-                NativeMethods.acacia_line_renderer_set_end_color(Entity, value.R, value.G, value.B, value.A)
-            );
+            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_end_color(Entity, value.R, value.G, value.B, value.A));
     }
 
     /// <summary>Number of smoothing subdivisions at corners. Default 0.</summary>
@@ -133,10 +131,7 @@ public sealed class LineRenderer : Renderer3D
     /// <summary>If true, points are in world space; if false, in local space. Default true.</summary>
     public bool UseWorldSpace
     {
-        set =>
-            ThrowIfFailed(
-                NativeMethods.acacia_line_renderer_set_use_world_space(Entity, value ? (byte)1 : (byte)0)
-            );
+        set => ThrowIfFailed(NativeMethods.acacia_line_renderer_set_use_world_space(Entity, value ? (byte)1 : (byte)0));
     }
 
     /// <summary>How the ribbon is oriented relative to the camera.</summary>

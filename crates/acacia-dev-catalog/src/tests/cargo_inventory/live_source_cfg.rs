@@ -42,6 +42,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             "acacia-play-child:integration:+play-backend",
             "acacia-process-supervisor:integration:none",
             "acacia-script-cs:dotnet_hosting:+dotnet",
+            "acacia-script-cs:managed_exports:+test-harness",
             "acacia-script-cs:script_lifecycle:none",
             "acacia-terrain3d-ffi:terrain_scripting:none",
             "acacia-tween:admission_storage:+dimension-3d",

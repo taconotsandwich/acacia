@@ -321,11 +321,7 @@ public sealed partial class Rigidbody3D : Component3D
                 Y = position.Y,
                 Z = position.Z,
             };
-            NativeMethods.acacia_rigidbody3d_add_impulse_at_point(
-                Entity,
-                (nint)(&ffiImpulse),
-                (nint)(&ffiPosition)
-            );
+            NativeMethods.acacia_rigidbody3d_add_impulse_at_point(Entity, (nint)(&ffiImpulse), (nint)(&ffiPosition));
         }
     }
 

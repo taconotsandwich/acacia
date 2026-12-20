@@ -11,9 +11,8 @@ Package: none. Zone: tooling.
 - Reads the descriptors of every source in `API_SOURCE_DIRS` (the core
   catalog in `api/` and the `api/` directory of each domain FFI crate)
   and merges and checks them into one `ApiModel`.
-- Emits every committed binding from that model; the `acacia-bindgen`
-  binary writes them, or with `--check` names each committed file that
-  drifted.
+- Emits every committed binding from that model; the `acacia-bindgen` binary
+  writes them, or with `--check` names each committed file that drifted.
 - Generates a native plugin's bindings from its own API file.
 - Serves `acacia-build` the web bridge, and it and the audio editors
   the audio bus config.
@@ -67,10 +66,9 @@ sources), an unknown type, inconsistent enablement or a bad Rust owner.
   `crates/acacia-physics3d-ffi/src/ffi_types_physics3d.rs`, split into
   numbered part files above 640 lines.
 - C# into `dotnet/Acacia/Engine`, with timeline output in
-  `dotnet/Acacia/Engine/Timeline/Generated`, and
-  `ComponentDescriptorKeys.g.cs` into `dotnet/Acacia/Shared`. Writing
-  first deletes each `.cs` file that starts with the generated header,
-  except the timeline output.
+  `dotnet/Acacia/Engine/Timeline/Generated`, and `ComponentDescriptorKeys.g.cs`
+  into `dotnet/Acacia/Shared`. Writing first deletes each `.cs` file that
+  starts with the generated header, except the timeline output.
 
 `--check` emits the same set in process, compares each byte for byte with
 the committed file, and flags any `.g.cs` under the two C# folders that no

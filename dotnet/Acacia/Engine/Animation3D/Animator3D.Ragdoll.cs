@@ -100,11 +100,7 @@ public sealed partial class Animator3D
         if (blendSeconds < 0f)
             throw new ArgumentOutOfRangeException(nameof(blendSeconds));
         ThrowIfFailed(
-            NativeMethods.acacia_animator3d_ragdoll_transition(
-                Entity,
-                simulate ? (byte)1 : (byte)0,
-                blendSeconds
-            ),
+            NativeMethods.acacia_animator3d_ragdoll_transition(Entity, simulate ? (byte)1 : (byte)0, blendSeconds),
             "Ragdoll transition failed"
         );
     }

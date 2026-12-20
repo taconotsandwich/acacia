@@ -57,11 +57,7 @@ public sealed partial class ShadowCaster : Component2D
         {
             fixed (Vector2* ptr = destination)
             {
-                nuint written = NativeMethods.acacia_shadow_caster_get(
-                    Entity,
-                    (nint)ptr,
-                    (nuint)destination.Length
-                );
+                nuint written = NativeMethods.acacia_shadow_caster_get(Entity, (nint)ptr, (nuint)destination.Length);
                 ThrowIfNativeError(written, "Native ShadowCaster vertex read failed");
                 return (int)written;
             }

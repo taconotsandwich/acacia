@@ -249,12 +249,7 @@ public sealed partial class Animator3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_is_montage_active(
-                        Entity,
-                        (nint)ptr,
-                        bytes.Length,
-                        (nint)(&result)
-                    ),
+                    NativeMethods.acacia_animator3d_is_montage_active(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Montage active query failed"
                 );
             }
@@ -332,10 +327,7 @@ public sealed partial class Animator3D
     public void ReleasePlayback(PlaybackHandle handle)
     {
         RequireHandle(handle, nameof(handle));
-        ThrowIfFailed(
-            NativeMethods.acacia_animator3d_release_playback(Entity, Ffi(handle)),
-            "Playback release failed"
-        );
+        ThrowIfFailed(NativeMethods.acacia_animator3d_release_playback(Entity, Ffi(handle)), "Playback release failed");
     }
 
     /// <summary>
@@ -440,13 +432,7 @@ public sealed partial class Animator3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_owned_int(
-                        Entity,
-                        owner.Value,
-                        (nint)ptr,
-                        bytes.Length,
-                        value
-                    ),
+                    NativeMethods.acacia_animator3d_set_owned_int(Entity, owner.Value, (nint)ptr, bytes.Length, value),
                     $"Animation parameter '{name}' override failed"
                 );
             }

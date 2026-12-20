@@ -127,12 +127,7 @@ internal static class Ecs
             throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
 
         var typeId = ResolveTypeId<T>();
-        var status = NativeMethods.acacia_entity_add_component(
-            entity,
-            typeId,
-            (IntPtr)(&value),
-            (UIntPtr)sizeof(T)
-        );
+        var status = NativeMethods.acacia_entity_add_component(entity, typeId, (IntPtr)(&value), (UIntPtr)sizeof(T));
 
         if (status != StatusCode.Ok)
             throw new InvalidOperationException($"WriteData failed with status {status}.");

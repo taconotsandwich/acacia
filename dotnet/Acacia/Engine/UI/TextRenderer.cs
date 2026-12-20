@@ -79,11 +79,7 @@ public sealed partial class TextRenderer : Component
             byte[] bytes = new byte[length];
             fixed (byte* pointer = bytes)
             {
-                int actual = NativeMethods.acacia_ui_text_renderer_text_read(
-                    Entity,
-                    (IntPtr)pointer,
-                    bytes.Length
-                );
+                int actual = NativeMethods.acacia_ui_text_renderer_text_read(Entity, (IntPtr)pointer, bytes.Length);
                 if (actual != length)
                     throw new InvalidOperationException("TextRenderer text changed while being read.");
             }
@@ -93,9 +89,7 @@ public sealed partial class TextRenderer : Component
         {
             byte[] bytes = TextBytes(value);
             fixed (byte* pointer = bytes)
-                ThrowIfFailed(
-                    NativeMethods.acacia_ui_text_renderer_text_set(Entity, (IntPtr)pointer, bytes.Length)
-                );
+                ThrowIfFailed(NativeMethods.acacia_ui_text_renderer_text_set(Entity, (IntPtr)pointer, bytes.Length));
         }
     }
 

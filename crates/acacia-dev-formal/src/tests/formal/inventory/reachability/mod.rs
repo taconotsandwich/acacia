@@ -241,6 +241,7 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
             "acacia-net:integration-test:test:managed_play_admission:source=+script-replication",
             "acacia-play-child:integration-test:test:integration:source=+play-backend",
             "acacia-script-cs:integration-test:test:dotnet_hosting:source=+dotnet",
+            "acacia-script-cs:integration-test:test:managed_exports:source=+test-harness",
             "acacia-tween:integration-test:test:admission_storage:source=+dimension-3d",
             "acacia-tween:integration-test:test:camera_allocations:source=any(+camera-2d,+camera-3d)",
             "acacia-tween:integration-test:test:hierarchy_reprovisioning:source=+dimension-3d",

@@ -144,11 +144,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain3d_get_resolutions(
-                Entity,
-                (nint)(&heightmap),
-                (nint)(&splatmap)
-            );
+            status = NativeMethods.acacia_terrain3d_get_resolutions(Entity, (nint)(&heightmap), (nint)(&splatmap));
         }
         ThrowIfContentFailed(status, "Resolutions");
         return (checked((int)heightmap), checked((int)splatmap));

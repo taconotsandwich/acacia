@@ -22,9 +22,7 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
             {
                 Canvas = canvas;
                 Cursor = null;
-                Gui.Present(
-                    new UIPresentation(new Acacia.Engine.Entity(canvas))
-                );
+                Gui.Present(new UIPresentation(new Acacia.Engine.Entity(canvas)));
             }
 
             var actions = EditorActionReads.Unread(Gui.Presentation.ReadActions, Cursor, failure =>

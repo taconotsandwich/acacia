@@ -44,9 +44,7 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
         RuntimeReferenceGuards.StrictUtf8.GetBytes(id, bytes);
 
         fixed (byte* ptr = bytes)
-            return new VideoSurface(
-                NativeMethods.acacia_video_surface_token(canvas.Bits, (nint)ptr, bytes.Length)
-            );
+            return new VideoSurface(NativeMethods.acacia_video_surface_token(canvas.Bits, (nint)ptr, bytes.Length));
     }
 
     public bool Equals(VideoSurface other) => Id == other.Id;

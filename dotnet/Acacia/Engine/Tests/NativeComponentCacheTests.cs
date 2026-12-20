@@ -200,9 +200,7 @@ public class NativeComponentCacheTests
         var destroyedRigidbody = NativeComponentCache.GetOrCreate(destroyed, ManagedComponentKind.Rigidbody3D, () =>
             new Rigidbody3D(destroyed)
         );
-        NativeComponentCache.GetOrCreate(destroyed, ManagedComponentKind.Camera3D, () =>
-            new Camera3D(destroyed)
-        );
+        NativeComponentCache.GetOrCreate(destroyed, ManagedComponentKind.Camera3D, () => new Camera3D(destroyed));
         var survivorRigidbody = NativeComponentCache.GetOrCreate(survivor, ManagedComponentKind.Rigidbody3D, () =>
             new Rigidbody3D(survivor)
         );
