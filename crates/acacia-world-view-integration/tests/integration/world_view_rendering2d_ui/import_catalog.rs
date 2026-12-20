@@ -81,6 +81,9 @@ FaceCamera = false
     let mut renderer = ViewportRenderer::new(64, 64);
     assert!(renderer.gpu_ready());
     acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
+    renderer
+        .apply_authored_renderer(&acacia_loader::RendererManifest::default())
+        .unwrap();
     renderer.set_world(&test_world(vec![sprite, canvas])).unwrap();
     let capture = |renderer: &mut ViewportRenderer| {
         let pixels = renderer
