@@ -45,7 +45,7 @@ fn decide(output: &GraphNode, from: usize, input: &GraphNode, to: usize) -> Conn
 #[test]
 fn the_package_editor_declares_the_shader_graph_domain() {
     assert!(EDITOR_DECLARATIONS.iter().any(|entry| {
-        entry.plugin == "acacia_graph_editor"
+        entry.plugin == "acacia_rendering_editor"
             && entry.kind
                 == EditorDeclarationKind::GraphSchema(EditorGraphSchema {
                     domain: "acacia.shader",

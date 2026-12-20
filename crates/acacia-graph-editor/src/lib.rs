@@ -26,18 +26,9 @@ pub mod graph_surface;
 
 #[cfg(feature = "inspector")]
 pub mod inspector_lines;
-#[cfg(feature = "schemas")]
-mod shader;
 // The Graph panel in the editor shell.
 #[cfg(feature = "shell")]
 mod shell;
-
-#[cfg(feature = "schemas")]
-pub use shader::ShaderGraphSchema;
-
-#[cfg(all(test, feature = "schemas"))]
-#[path = "tests/shader.rs"]
-mod shader_tests;
 
 #[cfg(feature = "host")]
 mod host;
