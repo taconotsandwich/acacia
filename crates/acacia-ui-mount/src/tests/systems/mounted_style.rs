@@ -429,12 +429,10 @@ fn a_type_write_restyles_default_readers() {
     assert_eq!(state.style(boxed).opacity, 1.0);
 }
 
-/// The hint a `title` owns is styled as its owner's `::-acacia-tooltip`, and
-/// the user-agent sheet hides it by that owner's `:open` like any other closed
-/// popup: a page that sets its `display` shows it, and opening and closing
-/// the hint shows and hides it.
+/// The hint a `title` owns uses the built-in UA tooltip style and opens/closes
+/// with `:open`.
 #[test]
-fn a_closed_title_hint_is_hidden_by_the_user_agent_sheet_and_an_author_rule_shows_it() {
+fn a_closed_title_hint_is_hidden_by_the_user_agent_sheet() {
     use crate::{UIPopupAnchor, UIPopupBehavior};
     use acacia_ui_api::{UILengthPercentage, UIPopupAlignment, UIPopupPlacement, UIPopupSide};
     use acacia_ui_style::Display;
@@ -445,28 +443,26 @@ fn a_closed_title_hint_is_hidden_by_the_user_agent_sheet_and_an_author_rule_show
         offset: UILengthPercentage::ZERO,
     };
     let mut state = resolved(
-        r#"<!DOCTYPE html><html><head><style>
-#shown::-acacia-tooltip { display: flex; }
-</style></head><body>
+        r#"<!DOCTYPE html><html><body>
   <button id="plain" title="Plain">Plain</button>
-  <button id="shown" title="Shown">Shown</button>
 </body></html>"#,
     );
-    let [plain, shown] = ["#plain", "#shown"].map(|query| state.dom().query_selector(query).unwrap());
-    let [plain_hint, shown_hint] = [plain, shown].map(|owner| state.tooltip_node(owner).expect("a title owns a hint"));
+    let plain = state.dom().query_selector("#plain").unwrap();
+    let plain_hint = state.tooltip_node(plain).expect("a title owns a hint");
     assert_eq!(state.style(plain_hint).display, Display::None);
-    assert_eq!(state.style(shown_hint).display, Display::Flex, "a rule of the page shows it closed");
 
-    for (owner, hint, up) in [(plain, plain_hint, Display::Block), (shown, shown_hint, Display::Flex)] {
-        assert!(state.open_popup(hint, UIPopupAnchor::Element(owner), placement, UIPopupBehavior::menu()));
-        resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-        assert_eq!(state.style(hint).display, up);
-    }
+    assert!(state.open_popup(
+        plain_hint,
+        UIPopupAnchor::Element(plain),
+        placement,
+        UIPopupBehavior::menu()
+    ));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(plain_hint).display, Display::Block);
+
     assert!(state.close_popup(plain_hint));
-    assert!(state.close_popup(shown_hint));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(plain_hint).display, Display::None);
-    assert_eq!(state.style(shown_hint).display, Display::Flex);
 }
 
 /// Opening a popup sets its `open` attribute and closing takes it away, as

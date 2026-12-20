@@ -1,12 +1,7 @@
 <!DOCTYPE html>
 <html><head><style>
 .slider-host { position: relative; height: 22px; }
-input[type="range"].flat-slider { appearance: base; position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; border-width: 0; background-color: transparent; cursor: ew-resize; }
-input[type="range"].flat-slider::slider-track { height: 4px; border-radius: 999px; background-color: var(--bg-inset, #13141a); }
-input[type="range"].flat-slider::slider-fill { height: 4px; border-radius: 999px; background-color: var(--accent, #82b0e8); background-image: var(--accent-gradient-h, linear-gradient(90deg, #82b0e8 0%, #7c92d8 52%, #a882e0 100%)); }
-input[type="range"].flat-slider::slider-thumb { width: 12px; height: 12px; border-width: 0; border-radius: 999px; background-color: var(--text, #ececf2); box-shadow: var(--shadow-1, 0 2px 6px rgba(0, 0, 0, 0.34)); }
-input[type="range"].flat-slider:hover::slider-thumb, input[type="range"].flat-slider:focus::slider-thumb { background-color: #ffffff; }
-input[type="range"].flat-slider:disabled::slider-thumb, input[type="range"].flat-slider:disabled::slider-fill { background-color: var(--text-3, #6f6c7a); background-image: none; }
+input[type="range"].flat-slider { position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; border-width: 0; background-color: transparent; accent-color: var(--accent, #82b0e8); cursor: ew-resize; }
 input[type="range"].flat-slider:disabled { cursor: default; }
 input.slider-input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; text-align: center; background-color: var(--bg-inset, #13141a); border-width: 0; border-radius: 4px; color: var(--text, #ececf2); }
 </style></head><body>

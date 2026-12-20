@@ -41,7 +41,6 @@ include!("white_space.rs");
 include!("letter_spacing.rs");
 include!("word_spacing.rs");
 include!("text_overflow.rs");
-pub mod text_fit;
 include!("text_direction.rs");
 include!("text_transform.rs");
 include!("font_style.rs");

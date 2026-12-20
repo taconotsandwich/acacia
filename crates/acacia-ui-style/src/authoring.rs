@@ -71,17 +71,11 @@ const PSEUDO_ELEMENTS: &[&str] = &[
     "selection",
     "placeholder",
     "backdrop",
-    "-acacia-tooltip",
     "marker",
     "details-content",
     "picker(select)",
     "picker-icon",
     "checkmark",
-    "slider-track",
-    "slider-fill",
-    "slider-thumb",
-    "-acacia-picker",
-    "color-swatch",
     "file-selector-button",
 ];
 

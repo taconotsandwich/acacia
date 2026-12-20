@@ -1,35 +1,20 @@
 #[test]
-fn an_input_picker_layers_author_rules_over_its_user_agent_box() {
-    let sheet = parse_stylesheet(
-        r#"
-        input::-acacia-picker { background-color: #112233; padding: 3px; }
-        "#,
-    )
-    .unwrap();
+fn an_input_picker_uses_its_user_agent_box() {
     let dom = TestDom::single("input");
     let input_style = StyleResolver::resolve(
         &dom,
         0,
         None,
-        std::slice::from_ref(&sheet),
+        &[],
         StyleContext::on(MediaEnvironment::default()),
     );
-    let resolve = |sheets: &[crate::Stylesheet]| {
-        StyleResolver::resolve_owned_box(
-            &dom,
-            0,
-            PseudoElement::InputPicker,
-            true,
-            &input_style,
-            sheets,
-            StyleContext::on(MediaEnvironment::default()),
-        )
-    };
-    let authored = resolve(std::slice::from_ref(&sheet));
-    assert!((authored.background_color.r - (0x11 as f32 / 255.0)).abs() < 1e-3);
-    assert_eq!(authored.padding.top, LengthPercentage::Px(3.0));
-
-    let default = resolve(&[]);
+    let default = StyleResolver::resolve_builtin_picker(
+        &dom,
+        0,
+        true,
+        &input_style,
+        StyleContext::on(MediaEnvironment::default()),
+    );
     assert_eq!(default.display, crate::Display::Flex);
     assert_eq!(default.padding.top, LengthPercentage::Px(8.0));
     assert!((default.background_color.r - 1.0).abs() < 1e-4, "a white box by default");
@@ -69,28 +54,14 @@ fn what_a_picker_holds_is_styled_by_the_user_agent_alone() {
 }
 
 #[test]
-fn the_picker_and_the_color_swatch_are_pseudo_elements_an_author_can_name() {
-    let sheet = parse_stylesheet(
-        r#"
-        input::color-swatch { border-radius: 4px; }
-        "#,
-    )
-    .unwrap();
-    let swatch = StyleResolver::resolve_pseudo_element(
-        &TestDom::single("input"),
-        0,
-        PseudoElement::ColorSwatch,
-        PseudoState::empty(),
-        &ComputedStyle::default(),
-        std::slice::from_ref(&sheet),
-        StyleContext::on(MediaEnvironment::default()),
-    )
-    .expect("::color-swatch must resolve");
-    assert_eq!(swatch.border_radius.top_left, LengthPercentage::Px(4.0));
-    assert_eq!(PseudoElement::InputPicker.css_name(), "::-acacia-picker");
-    assert_eq!(PseudoElement::ColorSwatch.css_name(), "::color-swatch");
-    assert!(PseudoElement::PARTS.contains(&PseudoElement::ColorSwatch));
-    assert!(!PseudoElement::PARTS.contains(&PseudoElement::InputPicker));
+fn the_picker_and_color_swatch_pseudo_elements_are_refused() {
+    for css in [
+        "input::-acacia-picker { padding: 4px; }",
+        "input::color-swatch { border-radius: 4px; }",
+    ] {
+        let (_, diags) = parse_stylesheet_with_diagnostics(css);
+        assert_eq!(diags.len(), 1, "{css}");
+    }
 }
 
 #[test]

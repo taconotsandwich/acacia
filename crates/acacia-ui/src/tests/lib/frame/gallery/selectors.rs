@@ -71,16 +71,8 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         ],
     },
     Scenario {
-        assert: a_slider_and_a_progress_bar_draw_their_parts,
-        entries: &[
-            (PseudoElement, "slider-track"),
-            (PseudoElement, "slider-fill"),
-            (PseudoElement, "slider-thumb"),
-        ],
-    },
-    Scenario {
-        assert: a_title_shows_its_text_in_a_hint_styled_as_its_tooltip,
-        entries: &[(Attribute, "title"), (PseudoElement, "-acacia-tooltip")],
+        assert: a_title_shows_its_text_in_a_hint_popover,
+        entries: &[(Attribute, "title")],
     },
 ];
 
@@ -443,64 +435,11 @@ fn an_anchor_with_an_href_matches_link_and_any_link() {
     }
 }
 
-/// A range input draws its track, fill and thumb from `::slider-track`,
-/// `::slider-fill` and `::slider-thumb`, and a progress bar its track and fill
-/// from the first two.
-fn a_slider_and_a_progress_bar_draw_their_parts() {
-    let markup = r#"<!DOCTYPE html><html><head><style>
-        html, body { margin: 0; display: flex; }
-        #s, #p { width: 100px; height: 10px; }
-        input::slider-track, progress::slider-track { background-color: #ff0000; }
-        input::slider-fill, progress::slider-fill { background-color: #00ff00; }
-        input::slider-thumb { width: 6px; height: 6px; background-color: #0000ff; }
-    </style></head><body>
-        <input id="s" type="range" min="0" max="100" value="25">
-        <progress id="p" max="100" value="75"></progress>
-    </body></html>"#;
-    let near = |color: [f32; 4], want: [f32; 4]| color.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-3);
-    let (mut world, entity) = input_canvas(markup, 300, 100);
-    let slider = node_index(&world, entity, "#s");
-    let progress = node_index(&world, entity, "#p");
-    ui_paint_system(&mut world);
-    let state = canvas(&world, entity);
-    let colored = |node: u32, want: [f32; 4]| {
-        let geo = state.geometry_cache.get(node).unwrap();
-        geo.control_rects
-            .iter()
-            .filter(|rect| near(rect.color, want))
-            .map(|rect| rect.size)
-            .chain(
-                geo.control_parts
-                    .iter()
-                    .flat_map(|part| &part.geometry.rects)
-                    .filter(|rect| near(rect.color, want))
-                    .map(|rect| rect.size),
-            )
-            .collect::<Vec<_>>()
-    };
-    let red = [1.0, 0.0, 0.0, 1.0];
-    let green = [0.0, 1.0, 0.0, 1.0];
-    // The slider fills up to its 6px thumb's centre, which travels 3..97 of
-    // the 100px track; the bar has no thumb and fills its fraction.
-    for (node, fill_width) in [(slider, 3.0 + 94.0 * 0.25), (progress, 100.0 * 0.75)] {
-        let track = colored(node, red);
-        let fill = colored(node, green);
-        assert_eq!((track.len(), fill.len()), (1, 1));
-        assert_eq!(track[0][0], 100.0);
-        assert!((fill[0][0] - fill_width).abs() < 0.5, "{fill:?}");
-    }
-    assert_eq!(colored(slider, [0.0, 0.0, 1.0, 1.0]), vec![[6.0, 6.0]]);
-    assert!(colored(progress, [0.0, 0.0, 1.0, 1.0]).is_empty());
-}
-
-/// A `title` shows its text in an internal hint that takes the style of its
-/// owner's `::-acacia-tooltip`, and a runtime write to the `title` rewrites
-/// the hint.
-fn a_title_shows_its_text_in_a_hint_styled_as_its_tooltip() {
+/// A `title` shows its text in an internal hint popover, and a runtime write
+/// to the `title` rewrites the hint.
+fn a_title_shows_its_text_in_a_hint_popover() {
     let (mut world, entity) = input_canvas(
-        r##"<!DOCTYPE html><html><head><style>
-#save::-acacia-tooltip { color: #ff0000; }
-</style></head>
+        r##"<!DOCTYPE html><html>
 <body><button id="save" title="Save the scene">Save</button><button id="plain">Plain</button></body></html>"##,
         400,
         200,
@@ -512,12 +451,6 @@ fn a_title_shows_its_text_in_a_hint_styled_as_its_tooltip() {
     let hint = state.tooltip_node(save).expect("a title owns a hint");
     assert_eq!(state.tooltip_node(plain), None, "no title, no hint");
     assert_eq!(state.view().text(hint), Some("Save the scene"));
-    let color = state.view().style(hint).color;
-    assert_eq!(
-        [color.r, color.g, color.b],
-        [1.0, 0.0, 0.0],
-        "the owner's ::-acacia-tooltip rule"
-    );
     assert!(state.live_node_mut(save).unwrap().set_value("title", "Store the scene"));
     assert_eq!(state.view().text(hint), Some("Store the scene"));
 }

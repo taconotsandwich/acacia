@@ -14,7 +14,7 @@
 //! outside the element's colour space is clipped into it.
 
 use acacia_core::{Color, Rect};
-use acacia_ui_style::{BorderStyle, LengthPercentage, PseudoElement, Sides, WideColor, parse_wide_color};
+use acacia_ui_style::{BorderStyle, LengthPercentage, Sides, WideColor, parse_wide_color};
 
 use super::parts::ControlPartBox;
 use super::picker::{self, PickerSection};
@@ -199,25 +199,24 @@ pub fn swatch_color(view: MountedDom<'_>, input: u32) -> Color {
     well_color(view.value(input, VALUE).unwrap_or_default(), mode).draw_color(mode)
 }
 
-/// `input`'s `::color-swatch`: a box filling its content box in the colour
-/// it holds. An authored `::color-swatch` rule styles everything but the
-/// fill, which is the value's to say.
+/// Built-in colour swatch box for `<input type="color">`.
 pub fn swatch_box(view: MountedDom<'_>, input: u32, content: &Rect, opacity: f32) -> Option<ControlPartBox> {
-    if content.width <= 0.0 || content.height <= 0.0 {
+    if content.width <= 0.0
+        || content.height <= 0.0
+        || view.style(input).appearance == acacia_ui_style::Appearance::None
+    {
         return None;
     }
-    let authored = view.parts.get(input, PseudoElement::ColorSwatch);
-    let mut style = authored.cloned().unwrap_or_default();
-    if authored.is_none() {
-        style.border_width = Sides::all(LengthPercentage::Px(1.0));
-        style.border_style = Sides::all(BorderStyle::Solid);
-        style.border_color = Sides::all(SWATCH_BORDER);
-    }
-    style.background_color = swatch_color(view, input);
+    let mut style = acacia_ui_style::ComputedStyle {
+        background_color: swatch_color(view, input),
+        ..acacia_ui_style::ComputedStyle::default()
+    };
+    style.border_width = Sides::all(LengthPercentage::Px(1.0));
+    style.border_style = Sides::all(BorderStyle::Solid);
+    style.border_color = Sides::all(SWATCH_BORDER);
     Some(ControlPartBox {
-        slot: PseudoElement::ColorSwatch,
         layout: *content,
-        opacity: opacity * style.opacity,
+        opacity,
         style,
     })
 }

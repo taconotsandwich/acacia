@@ -10,8 +10,6 @@ use crate::test_support::popup_tooltip::*;
 
 use super::*;
 
-mod arrow;
-
 /// Whether `selector` is open.
 fn open(world: &World, canvas: acacia_core::Entity, selector: &str) -> bool {
     up(world, canvas, node_index(world, canvas, selector))
@@ -79,19 +77,13 @@ fn a_tooltip_takes_no_room_from_the_words_it_is_written_among() {
     assert_eq!(rect(&world, canvas, "#play")[2], plain, "open");
 }
 
-/// A hint with no room on its side stays there and is shifted into view, and
-/// its caret is moved back by the shift so it still points at the control.
+/// A hint with no room on its side stays there and is shifted into view.
 #[test]
-fn a_tooltip_shifted_into_view_keeps_its_side_and_its_caret_on_the_control() {
+fn a_tooltip_shifted_into_view_keeps_its_side() {
     let (mut world, canvas) = world();
     rest(&mut world, [380.0, 30.0]);
     let bubble = rect(&world, canvas, "#edge-tip");
-    let caret = rect(&world, canvas, "#edge-tip-caret");
     assert_eq!(bubble[0] + bubble[2], WINDOW[0] as f32, "against the right edge");
-    assert!(
-        (middle(caret) - 380.0).abs() <= 0.5,
-        "still under the control: {caret:?}"
-    );
 
     rest(&mut world, [210.0, 140.0]);
     let bubble = rect(&world, canvas, "#low-tip");
@@ -100,13 +92,6 @@ fn a_tooltip_shifted_into_view_keeps_its_side_and_its_caret_on_the_control() {
         WINDOW[1] as f32 - 24.0,
         "kept below and shifted up rather than flipped above"
     );
-}
-
-/// A caret drawn off a hint's top edge slides across that edge even when the
-/// hint opened to the side of its control.
-#[test]
-pub(crate) fn a_caret_slides_along_the_edge_it_hangs_off() {
-    crate::test_support::popup_tooltip::a_caret_slides_along_the_edge_it_hangs_off();
 }
 
 /// A hint stands in front of the document without covering it: a press on

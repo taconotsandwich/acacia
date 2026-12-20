@@ -101,8 +101,7 @@ Package: `acacia-editor`. Zone: tooling.
     inspector foldout depths (`--foldout-depth`) — are published as numeric
     bindings or collection fields bound with `acacia-bind-style`; range
     inputs and task `<progress>` elements bind their numeric values
-    directly with `acacia-bind-value` and style `::slider-track`,
-    `::slider-fill` and `::slider-thumb`; finite states and pointer
+    directly with `acacia-bind-value`; finite states and pointer
     cursors use classes.
 11. The asset browser requests each asset's tile (`asset-entry`) into
     the presentation snapshot: `AssetDrag` cancels a drag whose source

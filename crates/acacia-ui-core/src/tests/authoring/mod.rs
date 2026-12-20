@@ -178,7 +178,6 @@ fn every_attribute_the_popup_manager_reads_is_authorable() {
         "interestfor",
         "closedby",
         "acacia-contextmenu",
-        "acacia-popover-arrow",
         "open",
         "command",
         "commandfor",

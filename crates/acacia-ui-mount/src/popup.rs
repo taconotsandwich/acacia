@@ -22,7 +22,6 @@
 //! module acts on it -- the router reads it, because a press and a key are
 //! things only the router sees.
 
-mod arrow;
 pub mod authored;
 mod place;
 
@@ -132,9 +131,6 @@ pub struct OpenPopup {
     origin: Option<[f32; 2]>,
     /// The side the last placement pass settled on.
     side: UIPopupSide,
-    /// The element inside it that points at the anchor, and how far the last
-    /// placement pass moved that element to keep it pointing there.
-    arrow: Option<(u32, [f32; 2])>,
 }
 
 impl OpenPopup {
@@ -228,27 +224,16 @@ impl UIPopupLayer {
         self.entry(node).and_then(OpenPopup::origin)
     }
 
-    /// How far `node` is moved from where its parent laid it out, while it is
-    /// the arrow of an open popup. Like [`Self::origin`], this is asked of
-    /// every box and answers `None` for nearly all of them.
-    pub(crate) fn nudge(&self, node: u32) -> Option<[f32; 2]> {
-        self.open
-            .iter()
-            .find_map(|popup| popup.arrow.filter(|(arrow, _)| *arrow == node))
-            .map(|(_, nudge)| nudge)
-    }
-
-    /// Record where a placement pass put `node` and its arrow, and report
-    /// whether that moved either. A popup that did not move keeps its cached
+    /// Record where a placement pass put `node`, and report
+    /// whether that moved it. A popup that did not move keeps its cached
     /// geometry.
-    fn place(&mut self, node: u32, placed: PlacedPopup, arrow: Option<(u32, [f32; 2])>) -> bool {
+    fn place(&mut self, node: u32, placed: PlacedPopup) -> bool {
         let Some(popup) = self.open.iter_mut().find(|popup| popup.node == node) else {
             return false;
         };
-        let moved = popup.origin != Some(placed.origin) || popup.arrow != arrow;
+        let moved = popup.origin != Some(placed.origin);
         popup.origin = Some(placed.origin);
         popup.side = placed.side;
-        popup.arrow = arrow;
         moved
     }
 
@@ -257,9 +242,8 @@ impl UIPopupLayer {
         let Some(popup) = self.open.iter_mut().find(|popup| popup.node == node) else {
             return false;
         };
-        let moved = popup.origin.is_some() || popup.arrow.is_some();
+        let moved = popup.origin.is_some();
         popup.origin = None;
-        popup.arrow = None;
         moved
     }
 }
@@ -345,7 +329,6 @@ impl MountedUIInstance {
             owner,
             origin: None,
             side: placement.side,
-            arrow: None,
         });
         if let Some(mut live) = self.live_node_mut(node) {
             live.set_value(authored::OPEN, "true");
@@ -473,8 +456,7 @@ impl MountedUIInstance {
             } else {
                 place_popup_on_side(anchor, size, viewport, popup.placement)
             };
-            let arrow = self.arrow_nudge(popup.node, placed, anchor);
-            if self.popups.place(popup.node, placed, arrow) {
+            if self.popups.place(popup.node, placed) {
                 mark_subtree_repaint(self, popup.node);
             }
         }

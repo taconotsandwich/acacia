@@ -16,8 +16,7 @@ use layers::LayerRankTable;
 pub use structure::{StructuralMatches, structural_matches};
 use user_agent::{
     UA_BASE_SELECT_STYLESHEET, UA_CONTROL_DEFAULTS_STYLESHEET, UA_ENGINE_ELEMENTS_STYLESHEET,
-    UA_FILE_SELECTOR_BUTTON_STYLESHEET, UA_PICKER_PARTS_STYLESHEET, UA_PICKER_STYLESHEET, UA_STYLESHEET,
-    UA_TOOLTIP_STYLESHEET, ua_stylesheets,
+    UA_FILE_SELECTOR_BUTTON_STYLESHEET, UA_PICKER_PARTS_STYLESHEET, UA_STYLESHEET, ua_stylesheets,
 };
 
 use acacia_text::{Direction, FontMetrics, FontUnitMetrics};
@@ -397,9 +396,7 @@ impl StyleResolver {
     /// `element_style`, the element it belongs to.
     ///
     /// `open` is whether the box is up. It is what `:open` answers for the
-    /// owner while the box is resolved, so a closed box is hidden by
-    /// `:not(:open)::-acacia-tooltip` and its picker twin, and a page shows
-    /// or hides it with a rule of its own.
+    /// owner while the box is resolved.
     pub fn resolve_owned_box(
         dom: &dyn DomAccess,
         node_index: u32,
@@ -419,8 +416,6 @@ impl StyleResolver {
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
         let defaults = match slot {
-            PseudoElement::Tooltip => Some(&*UA_TOOLTIP_STYLESHEET),
-            PseudoElement::InputPicker => Some(&*UA_PICKER_STYLESHEET),
             PseudoElement::FileSelectorButton => Some(&*UA_FILE_SELECTOR_BUTTON_STYLESHEET),
             _ => None,
         };
@@ -461,8 +456,7 @@ impl StyleResolver {
     /// Resolve one node inside an input's picker popup. What the popup holds
     /// is the runtime's own, as a browser's picker is: only the user-agent
     /// sheets reach it, never an author rule, and it inherits from the node
-    /// it sits in, so an author styles it through the `::-acacia-picker` box
-    /// around it. Declarations the runtime writes on the node itself, such
+    /// it sits in. Declarations the runtime writes on the node itself, such
     /// as where a thumb stands, apply last.
     pub fn resolve_picker_part(
         dom: &dyn DomAccess,

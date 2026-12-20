@@ -136,3 +136,70 @@ impl DomAccess for OwnerOpen<'_> {
         self.dom.auto_directionality(idx)
     }
 }
+
+impl super::StyleResolver {
+    /// Resolve the built-in `title` hint tooltip box with its fixed UA look.
+    pub fn resolve_builtin_tooltip(
+        dom: &dyn DomAccess,
+        owner: u32,
+        open: bool,
+        element_style: &crate::computed::ComputedStyle,
+        scope: super::StyleContext<'_>,
+    ) -> crate::computed::ComputedStyle {
+        Self::resolve_builtin_box(
+            &super::user_agent::UA_TOOLTIP_STYLESHEET,
+            dom,
+            owner,
+            open,
+            element_style,
+            scope,
+        )
+    }
+
+    /// Resolve the built-in input picker popup box with its fixed UA look.
+    pub fn resolve_builtin_picker(
+        dom: &dyn DomAccess,
+        owner: u32,
+        open: bool,
+        element_style: &crate::computed::ComputedStyle,
+        scope: super::StyleContext<'_>,
+    ) -> crate::computed::ComputedStyle {
+        Self::resolve_builtin_box(
+            &super::user_agent::UA_PICKER_STYLESHEET,
+            dom,
+            owner,
+            open,
+            element_style,
+            scope,
+        )
+    }
+
+    fn resolve_builtin_box(
+        sheet: &crate::parser::Stylesheet,
+        dom: &dyn DomAccess,
+        owner: u32,
+        open: bool,
+        element_style: &crate::computed::ComputedStyle,
+        scope: super::StyleContext<'_>,
+    ) -> crate::computed::ComputedStyle {
+        let dom = &OwnerOpen { dom, owner, open };
+        let ua_layers = super::layers::LayerRankTable::empty();
+        let mut matched: Vec<super::MatchedDeclaration<'_>> = Vec::new();
+        let mut order = 0usize;
+        Self::collect_matches(
+            sheet,
+            0,
+            &ua_layers,
+            super::CascadeOrigin::UserAgent,
+            super::AppearanceGate::Always,
+            dom,
+            owner,
+            None,
+            scope,
+            &mut matched,
+            &mut order,
+        );
+        let container = scope.containers.query_container(owner, None);
+        super::cascade_with_container(matched, Some(element_style), scope, container).0
+    }
+}

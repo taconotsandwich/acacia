@@ -22,10 +22,6 @@ pub enum Appearance {
     /// authored one, its options show `::checkmark`, and everything else
     /// keeps what `Auto` draws. On any other element it is `Auto`.
     BaseSelect,
-    /// Interoperable base appearance: renders controls from styleable
-    /// pseudo-element parts (`::slider-track`, `::slider-fill`,
-    /// `::slider-thumb`, `::checkmark`, `::picker-icon`, `::picker(select)`).
-    Base,
 }
 
 /// Whether the pointer may hit this element's own box.

@@ -1,4 +1,4 @@
-//! What `-webkit-text-stroke`, `text-shadow`, `text-fit`, text ranges and a
+//! What `-webkit-text-stroke`, `text-shadow`, text ranges and a
 //! script's selection put on screen: the stroke colour along each glyph's
 //! outline, reaching past the fill and drawn over its edge, a copy of the
 //! glyphs moved behind them, hard or fading out from them, a line shrunk into
@@ -264,44 +264,6 @@ fn transparent_and_translucent_text_cast_full_blurred_shadows() {
             }
         }
     }
-}
-
-#[test]
-fn a_fitted_line_shrinks_into_its_box() {
-    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
-        return;
-    };
-    let line = "width: 24px; white-space: nowrap;";
-    let unfitted = label(&gpu, "HHH", line);
-    let fitted = label(&gpu, "HHH", &format!("{line} text-fit: shrink;"));
-    let side = SIZE as usize;
-    // The rightmost column any glyph lights.
-    let right_edge = |pixels: &[u8]| {
-        pixels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .enumerate()
-            .filter(|(_, pixel)| pixel[..3] != [0, 0, 0])
-            .map(|(index, _)| index % side)
-            .max()
-    };
-    let unfitted = right_edge(&unfitted).expect("the unfitted line is drawn");
-    let fitted = right_edge(&fitted).expect("the fitted line is drawn");
-    // The box spans columns 4 to 27.
-    assert!(
-        unfitted > 27,
-        "at 44px the line runs past its box: its ink ends at column {unfitted}"
-    );
-    assert!(
-        fitted <= 27,
-        "the fitted line stays in its box: its ink ends at column {fitted}"
-    );
-    assert!(
-        fitted >= 20,
-        "the fitted line takes the largest size that fits, not the smallest: \
-         its ink ends at column {fitted}"
-    );
 }
 
 #[test]

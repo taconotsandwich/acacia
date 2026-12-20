@@ -8,6 +8,7 @@ use crate::parser::Stylesheet;
 const UA_CSS: &str = r#"
 html, body, div, p, h1, h2, h3, h4, h5, h6, ul, ol, dl, dt, dd,
 section, article, nav, aside, header, footer, main, figure, figcaption,
+hgroup, search,
 blockquote, pre, form, fieldset, legend, hr, address, details, summary,
 optgroup, dialog,
 path, circle, line, rect, option, menu { display: block; }
@@ -59,10 +60,14 @@ fieldset {
     border-color: #c0c0c0;
 }
 strong, b { font-weight: 700; }
-em, i { font-style: italic; }
-u { text-decoration-line: underline; }
-s { text-decoration-line: line-through; }
-bdi { unicode-bidi: isolate; }
+em, i, cite, dfn, var { font-style: italic; }
+u, ins { text-decoration-line: underline; }
+s, del { text-decoration-line: line-through; }
+abbr[title] { text-decoration-line: underline; text-decoration-style: dotted; }
+mark { background-color: #ffff00; color: #000000; }
+q::before { content: "\201C"; }
+q::after { content: "\201D"; }
+bdi, output { unicode-bidi: isolate; }
 bdo { unicode-bidi: bidi-override; }
 [dir]:dir(ltr), bdi:dir(ltr), input[type="tel" i]:dir(ltr) { direction: ltr; }
 [dir]:dir(rtl), bdi:dir(rtl) { direction: rtl; }
@@ -70,7 +75,7 @@ bdo { unicode-bidi: bidi-override; }
 small { font-size: 0.83em; }
 sub { font-size: 0.83em; vertical-align: sub; }
 sup { font-size: 0.83em; vertical-align: super; }
-code, pre { font-family: monospace; }
+code, pre, samp { font-family: monospace; }
 pre { white-space: pre; }
 a[href] { color: #0000ee; text-decoration-line: underline; cursor: pointer; }
 hr { border-style: solid; border-width: 1px; margin: 0.5em 0; }
@@ -187,7 +192,7 @@ pub(super) static UA_BASE_SELECT_STYLESHEET: LazyLock<Stylesheet> = LazyLock::ne
 });
 
 const UA_TOOLTIP_CSS: &str = r#"
-*::-acacia-tooltip {
+* {
     display: block;
     position-area: top;
     position-try-fallbacks: flip-block;
@@ -203,16 +208,15 @@ const UA_TOOLTIP_CSS: &str = r#"
     border-radius: 4px;
     pointer-events: none;
 }
-*:not(:open)::-acacia-tooltip { display: none; }
+*:not(:open) { display: none; }
 "#;
 
 pub(super) static UA_TOOLTIP_STYLESHEET: LazyLock<Stylesheet> =
     LazyLock::new(|| crate::parser::parse_stylesheet(UA_TOOLTIP_CSS).expect("UA tooltip stylesheet must parse"));
 
-/// The popup a color or date-like input picks its value in, styled as the
-/// input's `::-acacia-picker`.
+/// The popup a color or date-like input picks its value in.
 const UA_PICKER_CSS: &str = r#"
-*::-acacia-picker {
+* {
     display: flex;
     flex-direction: row;
     align-items: flex-start;
@@ -232,7 +236,7 @@ const UA_PICKER_CSS: &str = r#"
     cursor: default;
     user-select: none;
 }
-*:not(:open)::-acacia-picker { display: none; }
+*:not(:open) { display: none; }
 "#;
 
 pub(super) static UA_PICKER_STYLESHEET: LazyLock<Stylesheet> =

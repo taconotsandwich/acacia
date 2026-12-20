@@ -1,6 +1,5 @@
 const TITLE_HTML: &str = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
-#save::-acacia-tooltip { color: #ff0000; }
 </style></head><body>
 <button id="save" title="Save the scene">Save</button>
 <button id="blank" title="  ">Blank</button>
@@ -26,7 +25,6 @@ fn a_title_owns_one_hint_popover_styled_as_its_tooltip_pseudo_element() {
         acacia_ui_api::UIPopupSide::Top
     );
     let style = state.view().style(hint);
-    assert!((style.color.r - 1.0).abs() < 1e-4, "the owner's ::-acacia-tooltip rule");
     assert_eq!(style.pointer_events, acacia_ui_style::PointerEvents::None);
 
     // The root is `html`: `body` is the last child it was written with, and

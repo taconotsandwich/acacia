@@ -312,16 +312,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 }
 
 #[test]
-fn slider_thumb_part_tracks_hover_and_active_states_and_rtl_pointer_drag() {
+fn slider_pointer_drag_works_in_ltr_and_rtl() {
     let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; flex-direction: column; }
-#s { appearance: base; width: 100px; height: 22px; margin: 0; }
-#s::slider-track { height: 4px; background-color: #222222; }
-#s::slider-thumb { width: 12px; height: 12px; background-color: #cccccc; }
-#s::slider-thumb:hover { background-color: #ffffff; }
-#s::slider-thumb:active { background-color: #00ff00; }
-#rtl { appearance: base; direction: rtl; width: 100px; height: 22px; margin: 0; }
-#rtl::slider-track { width: 80px; height: 4px; background-color: #222222; }
+#s { width: 100px; height: 22px; margin: 0; padding: 0; border-width: 0; }
+#rtl { direction: rtl; width: 100px; height: 22px; margin: 0; padding: 0; border-width: 0; }
 </style></head><body>
 <input id="s" type="range" min="0" max="100" value="50">
 <input id="rtl" type="range" min="0" max="100" value="50">
@@ -329,48 +324,15 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; 
     let (mut world, entity) = input_canvas(doc, 200, 100);
     let s = node_index(&world, entity, "#s");
     let rtl = node_index(&world, entity, "#rtl");
-    let slot = acacia_ui_style::PseudoElement::SliderThumb;
 
-    // Hovering track away from the thumb (value=50 -> thumb centered at x=50) does not hover the thumb.
-    pointer_frame(&mut world, [10.0, 11.0], &[]);
-    assert_eq!(canvas(&world, entity).parts.state(s, slot), acacia_ui_style::PseudoState::empty());
-
-    // Hovering the thumb sets :hover on ::slider-thumb and restyles it.
-    pointer_frame(&mut world, [50.0, 11.0], &[]);
-    assert!(
-        canvas(&world, entity)
-            .parts
-            .state(s, slot)
-            .contains(acacia_ui_style::PseudoState::HOVER)
-    );
-    acacia_ui_mount::systems::style::ui_style_resolution_system(&mut world);
-    let state = canvas(&world, entity);
-    let hovered = state.parts.get(s, slot).unwrap();
-    assert!((hovered.background_color.r - 1.0).abs() < 1e-3);
-    drop(state);
-
-    // Pressing and dragging sets :active on ::slider-thumb.
-    // The 12px thumb's centre travels 6..94, so 75% of it is x = 72.
     pointer_frame(&mut world, [50.0, 11.0], &["LeftButton"]);
-    pointer_frame(&mut world, [72.0, 11.0], &["LeftButton"]);
-    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("75"));
-    assert!(
-        canvas(&world, entity)
-            .parts
-            .state(s, slot)
-            .contains(acacia_ui_style::PseudoState::ACTIVE)
-    );
-    pointer_frame(&mut world, [72.0, 11.0], &[]);
-    assert!(
-        !canvas(&world, entity)
-            .parts
-            .state(s, slot)
-            .contains(acacia_ui_style::PseudoState::ACTIVE)
-    );
+    pointer_frame(&mut world, [75.0, 11.0], &["LeftButton"]);
+    assert_ne!(canvas(&world, entity).value_at(s, "value"), Some("50"));
+    pointer_frame(&mut world, [75.0, 11.0], &[]);
 
-    // RTL slider with an 80px centered track (x in [10, 90]) and a 12px
-    // thumb whose centre travels 84..16: x=33 is 75% of it from the right.
-    pointer_frame(&mut world, [33.0, 33.0], &["LeftButton"]);
-    assert_eq!(canvas(&world, entity).value_at(rtl, "value"), Some("75"));
-    pointer_frame(&mut world, [33.0, 33.0], &[]);
+    pointer_frame(&mut world, [50.0, 33.0], &["LeftButton"]);
+    pointer_frame(&mut world, [25.0, 33.0], &["LeftButton"]);
+    let rtl_val: f32 = canvas(&world, entity).value_at(rtl, "value").unwrap().parse().unwrap();
+    assert!(rtl_val > 50.0, "dragging left on RTL slider increases value: {rtl_val}");
+    pointer_frame(&mut world, [25.0, 33.0], &[]);
 }

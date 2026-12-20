@@ -373,7 +373,6 @@ pub(super) fn route_step(
                 .node_on(window, pointer.pointer, entity)
                 .filter(|_| pointer.any_held);
             reduce::refresh_pseudo_states(state, hovered_node.or(host_hover).or(bar_owner), held_pressed);
-            reduce::refresh_slider_thumb_part_states(state, hovered_node, held_pressed, canvas_position);
 
             scrolling.pan(state, panned, now);
             let flushed = scroll::wheel::flush_pending(world, entity, state);

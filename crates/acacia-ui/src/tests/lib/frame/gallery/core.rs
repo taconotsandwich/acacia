@@ -30,6 +30,8 @@ pub(super) fn document_structure() {
         "legend",
         "figure",
         "figcaption",
+        "hgroup",
+        "search",
     ] {
         let markup = format!(
             r#"<!DOCTYPE html><html><head><style>.box {{ width: 81px; height: 24px; padding: 0; border-width: 0; margin: 0; }}</style></head><body><{tag} id="box" acacia-id="identity" class="box" style="height: 32px"></{tag}></body></html>"#
@@ -113,8 +115,30 @@ pub(super) fn document_structure() {
 }
 
 pub(super) fn document_text() {
+    {
+        let markup = concat!(
+            r#"<!DOCTYPE html><html><head><title>Doc</title><meta name="description"></head><body>"#,
+            r#"<title id="t">Inline</title><meta id="m" name="inline">"#,
+            r#"<output id="out">42</output>"#,
+            r#"</body></html>"#,
+        );
+        let (world, entity) = input_canvas(markup, 200, 100);
+        let state = canvas(&world, entity);
+        assert_eq!(
+            state.style(node_index(&world, entity, "#t")).display,
+            acacia_ui_style::Display::None
+        );
+        assert_eq!(
+            state.style(node_index(&world, entity, "#m")).display,
+            acacia_ui_style::Display::None
+        );
+        let out = node_index(&world, entity, "#out");
+        assert_eq!(state.style(out).unicode_bidi, acacia_text::UnicodeBidi::Isolate);
+        assert_eq!(state.direct_text_content(out).as_deref(), Some("42"));
+    }
     for tag in [
-        "label", "p", "h1", "h2", "h3", "a", "b", "strong", "i", "em", "u", "s", "small", "code", "sub", "sup",
+        "label", "p", "h1", "h2", "h3", "a", "b", "strong", "i", "em", "u", "s", "small", "code", "sub", "sup", "abbr",
+        "bdi", "bdo", "cite", "data", "del", "dfn", "ins", "mark", "q", "samp", "time", "var",
     ] {
         let markup = format!(
             r#"<!DOCTYPE html><html><body><{tag} id="text" style="width: 160px; height: 32px; font-size: 16px">Ab</{tag}></body></html>"#
@@ -421,7 +445,6 @@ pub(super) fn popups() {
     escape_closes_the_topmost_popup_that_asked_for_it();
     acacia_ui_input::test_support::popup_authored::a_menu_without_room_is_clamped_into_the_window_rather_than_flipped();
     acacia_ui_input::test_support::popup_authored::an_element_keeping_its_secondary_press_raises_no_menu_around_it();
-    popup_tooltip::a_caret_slides_along_the_edge_it_hangs_off();
 }
 
 pub(super) fn collections() {

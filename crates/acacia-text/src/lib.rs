@@ -7,7 +7,6 @@ pub mod edit;
 mod editing;
 pub mod ellipsis;
 pub mod error;
-pub mod fit;
 mod font_asset;
 pub mod font_metrics;
 pub mod font_system;
@@ -35,7 +34,6 @@ pub use editing::{
 };
 pub use ellipsis::LineOverflow;
 pub use error::TextError;
-pub use fit::fitted_size;
 pub use font_asset::{Font, FontLoader};
 pub use font_metrics::{FontMetrics, FontMetricsSource, FontUnitMetrics};
 pub use font_system::FontSystem;

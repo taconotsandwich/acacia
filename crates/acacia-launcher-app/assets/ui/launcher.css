@@ -129,14 +129,14 @@ option:checked { background-color: var(--bg-selected); font-weight: 700; }
 .choice-card { min-height: 52px; }
 .choice-card .icon { opacity: 0.58; }
 .choice-card.is-selected .icon { opacity: 1; }
-input[type="radio"].choice-card-radio { appearance: base; width: 14px; height: 14px; flex-shrink: 0; border-width: 1px; border-style: solid; border-color: var(--border-strong); border-radius: 50%; background-color: var(--bg-inset); cursor: pointer; }
+input[type="radio"].choice-card-radio { appearance: none; position: relative; width: 14px; height: 14px; flex-shrink: 0; border-width: 1px; border-style: solid; border-color: var(--border-strong); border-radius: 50%; background-color: var(--bg-inset); cursor: pointer; }
 input[type="radio"].choice-card-radio:checked { border-color: var(--accent); background-color: var(--accent); color: var(--text-on-accent); }
-input[type="radio"].choice-card-radio::checkmark { width: 6px; height: 6px; background-color: var(--text-on-accent); border-radius: 50%; }
+input[type="radio"].choice-card-radio:checked::after { content: ""; position: absolute; left: 3px; top: 3px; width: 6px; height: 6px; background-color: var(--text-on-accent); border-radius: 50%; }
 .git-toggle { display: inline-flex; align-items: center; align-self: flex-start; flex-shrink: 0; height: 20px; padding: 0 6px 0 0; gap: 7px; border-radius: var(--r-sm); font-size: var(--fs-body); cursor: pointer; }
-input[type="checkbox"].git-check { appearance: base; width: 14px; height: 14px; flex-shrink: 0; padding: 0; border-width: 0; border-radius: var(--r-xs); background-color: var(--bg-inset); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); color: var(--text-on-accent); cursor: pointer; }
+input[type="checkbox"].git-check { appearance: none; position: relative; width: 14px; height: 14px; flex-shrink: 0; padding: 0; border-width: 0; border-radius: var(--r-xs); background-color: var(--bg-inset); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); color: var(--text-on-accent); cursor: pointer; }
 input[type="checkbox"].git-check::before, input[type="checkbox"].git-check::after { display: none; }
 input[type="checkbox"].git-check:checked { background-color: var(--accent); box-shadow: none; }
-input[type="checkbox"].git-check::checkmark { color: var(--text-on-accent); }
+input[type="checkbox"].git-check:checked::after { content: ""; display: block; position: absolute; left: 4px; top: 4px; width: 6px; height: 6px; border-radius: 1px; background-color: var(--text-on-accent); }
 .sheet-packages { display: flex; flex-direction: column; flex: 1; min-height: 0; border-radius: var(--r-md); background-color: var(--bg-subpanel); overflow: hidden; }
 .packages-bar { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px; background-color: var(--bg-header); flex-shrink: 0; }
 .packages-bar-title { font-size: var(--fs-body); font-weight: 600; color: var(--text); }
