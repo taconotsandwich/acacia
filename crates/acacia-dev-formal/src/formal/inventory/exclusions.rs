@@ -111,6 +111,17 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-audio-spatial-editor build script compiles the spatial audio panel HTML and gizmo image into embedded OUT_DIR assets when shell is enabled; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
     },
     ExclusionRow {
+        package: "acacia-behavior-editor",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: concat!(
+            "acacia-behavior-editor build script compiles behavior graph editor assets into embedded ",
+            "OUT_DIR assets when graph is enabled; it has no independent Cargo target selector and ",
+            "only this implementation target is excluded from target-level correctness mapping.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-behavior-ffi",
         target: "build-script-build",
         target_kind: "custom-build",
