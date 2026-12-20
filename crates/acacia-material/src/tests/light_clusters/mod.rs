@@ -20,6 +20,7 @@ fn config_is_sanitized() {
 fn feature_metadata() {
     let feature = AcaciaLightClustersFeature::new();
     assert_eq!(feature.id(), "acacia::light_clusters");
+    assert!(feature.clusters_lights());
     assert_eq!(feature.requires(), vec![PipelineSlot::Buffer("light_buffer".into())]);
     assert!(
         feature

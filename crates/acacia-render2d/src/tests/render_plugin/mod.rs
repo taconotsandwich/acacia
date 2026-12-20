@@ -356,3 +356,170 @@ fn assembling_a_2d_default_applies_its_sort_settings_through_the_camera2d_settin
     let axis = app.world.resource::<crate::IsometricProjection>().axis;
     assert_eq!(axis, crate::IsometricProjection::from_angle_degrees(30.0).axis);
 }
+
+fn feature_signature(pipeline: &AcaciaRenderer) -> Vec<(&'static str, bool, Vec<PipelineSlot>)> {
+    pipeline
+        .feature_info()
+        .into_iter()
+        .map(|feature| (feature.id, feature.enabled, feature.produces))
+        .collect()
+}
+
+#[test]
+fn assembly_reconciles_2d_post_target_when_render2d_registers_before_post() {
+    let build = |render2d_first: bool| {
+        let mut app = App::new();
+        app.add_resource(AcaciaRenderer::new());
+        if render2d_first {
+            app.add_plugin(RenderPlugin2D);
+            let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+            pipeline.add_feature(Box::new(TestFeature { id: "acacia::tonemap" }));
+            pipeline.add_feature(Box::new(TestFeature {
+                id: "acacia::composite",
+            }));
+        } else {
+            let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+            pipeline.add_feature(Box::new(TestFeature { id: "acacia::tonemap" }));
+            pipeline.add_feature(Box::new(TestFeature {
+                id: "acacia::composite",
+            }));
+            app.add_plugin(RenderPlugin2D);
+        }
+        acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
+        app
+    };
+
+    let render2d_first = build(true);
+    let post_first = build(false);
+
+    let sig_first = feature_signature(&render2d_first.world.resource::<AcaciaRenderer>());
+    let sig_second = feature_signature(&post_first.world.resource::<AcaciaRenderer>());
+    assert_eq!(sig_first, sig_second);
+    let ids: Vec<&'static str> = sig_first.iter().map(|(id, _, _)| *id).collect();
+    assert_eq!(ids, vec!["acacia::sprites", "acacia::tonemap", "acacia::composite"]);
+    assert!(sig_first[0].2.contains(&PipelineSlot::Color("hdr".to_owned())));
+}
+
+#[test]
+fn assembly_reconciles_3d_world_sprites_and_ldr_layer_when_render2d_registers_before_3d() {
+    let build = |render2d_first: bool| {
+        let mut app = App::new();
+        app.add_resource(AcaciaRenderer::new());
+        let add_3d = |app: &mut App| {
+            let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+            for id in [
+                "acacia::opaque",
+                "acacia::transparent",
+                "acacia::tonemap",
+                "acacia::composite",
+            ] {
+                pipeline.add_feature(Box::new(TestFeature { id }));
+            }
+        };
+        if render2d_first {
+            app.add_plugin(RenderPlugin2D);
+            add_3d(&mut app);
+        } else {
+            add_3d(&mut app);
+            app.add_plugin(RenderPlugin2D);
+        }
+        acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
+        app
+    };
+
+    let render2d_first = build(true);
+    let three_d_first = build(false);
+
+    let sig_first = feature_signature(&render2d_first.world.resource::<AcaciaRenderer>());
+    let sig_second = feature_signature(&three_d_first.world.resource::<AcaciaRenderer>());
+    assert_eq!(sig_first, sig_second);
+    let ids: Vec<&'static str> = sig_first.iter().map(|(id, _, _)| *id).collect();
+    assert_eq!(
+        ids,
+        vec![
+            "acacia::opaque",
+            "acacia::transparent",
+            "acacia::world_sprites",
+            "acacia::tonemap",
+            "acacia::sprites",
+            "acacia::composite",
+        ]
+    );
+    let sprites = sig_first.iter().find(|(id, _, _)| *id == "acacia::sprites").unwrap();
+    assert!(sprites.2.contains(&PipelineSlot::Color("ldr".to_owned())));
+}
+
+#[cfg(feature = "lighting-2d")]
+#[test]
+fn assembly_reconciles_render2d_and_light2d_in_live_and_camera2d_renderers_in_any_order() {
+    let build = |reversed: bool| {
+        let mut app = App::new();
+        app.add_resource(AcaciaRenderer::new());
+        let add_3d = |app: &mut App| {
+            let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+            for id in ["acacia::opaque", "acacia::tonemap", "acacia::composite"] {
+                pipeline.add_feature(Box::new(TestFeature { id }));
+            }
+        };
+        if reversed {
+            app.add_plugin(RenderPlugin2D);
+            app.add_plugin(InterleavedCamera2DPlugin);
+            app.add_plugin(acacia_light2d::LightPlugin2D);
+            add_3d(&mut app);
+        } else {
+            add_3d(&mut app);
+            app.add_plugin(acacia_light2d::LightPlugin2D);
+            app.add_plugin(RenderPlugin2D);
+            app.add_plugin(InterleavedCamera2DPlugin);
+        }
+        acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
+        app
+    };
+
+    let standard = build(false);
+    let reversed = build(true);
+
+    let live_standard = standard.world.resource::<AcaciaRenderer>();
+    let live_reversed = reversed.world.resource::<AcaciaRenderer>();
+    assert_eq!(feature_signature(&live_standard), feature_signature(&live_reversed));
+    assert!(live_reversed.validate().is_ok());
+
+    let standard_renderers = standard.world.resource::<CameraRenderers>();
+    let kind_standard = standard_renderers.kind_renderer(CameraSourceKind::Camera2D).unwrap();
+    let reversed_renderers = reversed.world.resource::<CameraRenderers>();
+    let kind_reversed = reversed_renderers.kind_renderer(CameraSourceKind::Camera2D).unwrap();
+    assert_eq!(feature_signature(kind_standard), feature_signature(kind_reversed));
+    assert!(kind_reversed.validate().is_ok());
+
+    let live_ids: Vec<&'static str> = live_reversed.feature_info().iter().map(|f| f.id).collect();
+    assert_eq!(
+        live_ids,
+        vec![
+            "acacia::opaque",
+            "acacia::world_sprites",
+            "acacia::tonemap",
+            "acacia::sprites",
+            "acacia::light2d",
+            "acacia::composite",
+        ]
+    );
+    let live_light = live_reversed
+        .feature_info()
+        .into_iter()
+        .find(|f| f.id == "acacia::light2d")
+        .unwrap();
+    assert_eq!(live_light.produces, vec![PipelineSlot::Color("ldr".to_owned())]);
+
+    let kind_ids: Vec<&'static str> = kind_reversed.feature_info().iter().map(|f| f.id).collect();
+    assert_eq!(kind_ids, vec!["acacia::sprites", "acacia::light2d"]);
+    let kind_sprites = kind_reversed
+        .feature_info()
+        .into_iter()
+        .find(|f| f.id == "acacia::sprites")
+        .unwrap();
+    assert!(
+        kind_sprites
+            .produces
+            .contains(&PipelineSlot::Color(SPRITE_COLOR_TARGET.to_owned()))
+    );
+}

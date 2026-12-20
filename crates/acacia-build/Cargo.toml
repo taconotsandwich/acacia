@@ -387,6 +387,10 @@ uuid = { workspace = true }
 [build-dependencies]
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 
+[dev-dependencies]
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-rhi = { path = "../acacia-rhi" }
+
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 

@@ -15,7 +15,8 @@ Package: `acacia-rendering`. Zone: tooling.
 - Publishes frames as textures the editor UI samples (`PublishedFrames`)
   and answers explicit captures through a GPU-to-CPU readback.
 - Bakes the project's renderers (`compile_project_renderers` against
-  `acacia_runtime::render_feature_registry`), assembles them
+  `acacia_runtime::render_feature_registry`, mapping missing editor target
+  manifests to `MissingEditorImportManifest`), assembles them
   (`assemble_renderers`), syncs project shaders onto `editor_shader_library()`
   via `ShaderVariantCache::replace_library`, runs
   `acacia_node::ScenePreparers::prepare` on library changes and hydrated

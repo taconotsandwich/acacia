@@ -452,3 +452,82 @@ fn a_renderer_naming_every_feature_draws_each_at_its_event() {
         )
     );
 }
+
+/// Assembling a 2D+post or mixed 3D+2D+light2d player produces the same live
+/// and Camera2D feature order whether 2D/light2d plugins register before or
+/// after post and 3D plugins.
+#[test]
+fn assembling_reconciles_render2d_and_light2d_order_regardless_of_plugin_order() {
+    use acacia_render::config::assemble_default_renderers;
+
+    // 2D + post (unlit): render2d before post vs post before render2d.
+    let config_2d = runtime_config_with_packages(&[&BASE[..], &["acacia-rendering2d", "acacia-post"]].concat());
+    let mut standard_2d = App::new();
+    standard_2d.add_plugins(MinimalPlugins);
+    plugins::base::add_platform_plugins_before_gpu(&mut standard_2d, &config_2d);
+    plugins::render::add_post_plugins(&mut standard_2d, &config_2d);
+    plugins::packages::apply_runtime_config(&mut standard_2d, &config_2d);
+    assemble_default_renderers(&mut standard_2d.world).unwrap();
+
+    let mut reversed_2d = App::new();
+    reversed_2d.add_plugins(MinimalPlugins);
+    plugins::base::add_platform_plugins_before_gpu(&mut reversed_2d, &config_2d);
+    plugins::packages::apply_runtime_config(&mut reversed_2d, &config_2d);
+    plugins::render::add_post_plugins(&mut reversed_2d, &config_2d);
+    assemble_default_renderers(&mut reversed_2d.world).unwrap();
+
+    assert_eq!(live(&reversed_2d), live(&standard_2d));
+    assert_eq!(
+        live(&reversed_2d),
+        listed("sprites tonemap composite immediate_overlay")
+    );
+
+    // Mixed 3D + 2D + light2d (without UI): 2D+light2d plugins before 3D vs after 3D.
+    let config_mixed = runtime_config_with_packages(
+        &[
+            &BASE[..],
+            &[
+                "acacia-rendering2d",
+                "acacia-rendering3d",
+                "acacia-post",
+                "acacia-lighting2d",
+            ],
+        ]
+        .concat(),
+    );
+    let mut standard_mixed = App::new();
+    standard_mixed.add_plugins(MinimalPlugins);
+    plugins::base::add_platform_plugins_before_gpu(&mut standard_mixed, &config_mixed);
+    plugins::render::add_platform_plugins_after_gpu(&mut standard_mixed, &config_mixed);
+    assemble_default_renderers(&mut standard_mixed.world).unwrap();
+
+    let mut reversed_mixed = App::new();
+    reversed_mixed.add_plugins(MinimalPlugins);
+    plugins::base::add_platform_plugins_before_gpu(&mut reversed_mixed, &config_mixed);
+    reversed_mixed.add_plugin(acacia_render2d::RenderPlugin2D);
+    reversed_mixed.add_plugin(acacia_render2d::InterleavedCamera2DPlugin);
+    reversed_mixed.add_plugin(acacia_light2d::LightPlugin2D);
+    reversed_mixed.add_plugin(acacia_material::UnlitPlugin);
+    reversed_mixed.add_plugin(acacia_material::LitPlugin);
+    reversed_mixed.add_plugin(acacia_material::PbrPlugin);
+    reversed_mixed.add_plugin(acacia_line::LinePlugin);
+    assemble_default_renderers(&mut reversed_mixed.world).unwrap();
+
+    assert_eq!(live(&reversed_mixed), live(&standard_mixed));
+    assert_eq!(
+        drawn(
+            reversed_mixed
+                .world
+                .resource::<CameraRenderers>()
+                .kind_renderer(CameraSourceKind::Camera2D)
+                .unwrap()
+        ),
+        drawn(
+            standard_mixed
+                .world
+                .resource::<CameraRenderers>()
+                .kind_renderer(CameraSourceKind::Camera2D)
+                .unwrap()
+        )
+    );
+}

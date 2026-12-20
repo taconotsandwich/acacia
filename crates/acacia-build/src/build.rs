@@ -273,9 +273,22 @@ pub fn build_project_report_outcome(
     acacia_editor_protocol::build::BuildReport,
     Result<BuildPaths, BuildError>,
 ) {
-    use acacia_editor_protocol::build::{BuildConfiguration, BuildProfileId, BuildReport, BuildResultKind};
     let started = std::time::Instant::now();
     let execution = build_project_outcome(project_dir, profile, target, role, options);
+    build_report_from_execution(profile, target, role, started.elapsed(), execution)
+}
+
+fn build_report_from_execution(
+    profile: BuildProfile,
+    target: TargetPlatform,
+    role: RuntimeRole,
+    duration: std::time::Duration,
+    execution: BuildExecution,
+) -> (
+    acacia_editor_protocol::build::BuildReport,
+    Result<BuildPaths, BuildError>,
+) {
+    use acacia_editor_protocol::build::{BuildConfiguration, BuildProfileId, BuildReport, BuildResultKind};
     let profile_id = BuildProfileId::new(
         protocol_target(target),
         match profile {
@@ -284,7 +297,6 @@ pub fn build_project_report_outcome(
         },
         role,
     );
-    let duration = started.elapsed();
     let report = match &execution.paths {
         Ok(paths) => BuildReport {
             profile: profile_id,
@@ -493,7 +505,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
             progress.run(BuildStage::BuildNativePlugins, || step_build_native_plugins(&mut ctx))?;
             let (renderers, renderer_warnings) =
                 progress.run(BuildStage::WriteRuntimeManifest, || step_write_runtime_manifest(&ctx))?;
-            warnings = renderer_warnings;
+            warnings.extend(renderer_warnings);
             warnings.extend(material_pass_tag_warnings(&ctx, &renderers, &shaders));
             for warning in &warnings {
                 eprintln!("warning: {warning}");

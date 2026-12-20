@@ -105,15 +105,21 @@ pub(crate) fn assemble_on(
         let renderers = world.get_resource::<CameraRenderers>();
         match renderers.as_deref().and_then(CameraRenderers::baseline) {
             Some(baseline) => baseline.clone(),
-            None => AssemblyBaseline {
-                live: world
-                    .get_resource::<AcaciaRenderer>()
-                    .map(|live| AcaciaRenderer::clone(&live)),
-                kinds: renderers
-                    .as_deref()
-                    .map(|renderers| renderers.kind_renderers().clone())
-                    .unwrap_or_default(),
-            },
+            None => {
+                let mut baseline = AssemblyBaseline {
+                    live: world
+                        .get_resource::<AcaciaRenderer>()
+                        .map(|live| AcaciaRenderer::clone(&live)),
+                    kinds: renderers
+                        .as_deref()
+                        .map(|renderers| renderers.kind_renderers().clone())
+                        .unwrap_or_default(),
+                };
+                if let Some(renderers) = renderers.as_deref() {
+                    renderers.apply_baseline_hooks(&mut baseline);
+                }
+                baseline
+            }
         }
     };
     let level = quality_level(world, manifest, capabilities);

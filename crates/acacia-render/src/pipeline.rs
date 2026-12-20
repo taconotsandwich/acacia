@@ -454,6 +454,14 @@ impl AcaciaRenderer {
         self.features.iter().any(|entry| entry.feature.id() == id)
     }
 
+    /// Whether the shaped pipeline draws a feature that clusters lights.
+    pub(crate) fn has_light_clusters(&self) -> bool {
+        self.features
+            .iter()
+            .zip(self.drawn())
+            .any(|(entry, drawn)| drawn && entry.feature.clusters_lights())
+    }
+
     pub fn feature_index(&self, id: &str) -> Option<usize> {
         self.features.iter().position(|entry| entry.feature.id() == id)
     }
@@ -505,6 +513,8 @@ impl Default for AcaciaRenderer {
 type KindRendererInitializer = fn(&mut AcaciaRenderer);
 
 type KindRendererSettings = fn(&mut World, &AcaciaRendererConfig);
+
+type PipelineBaselineHook = fn(&mut AcaciaRenderer);
 
 /// The renderers [`assemble_renderers`](crate::config::assemble_renderers)
 /// composes from: the live renderer and each kind's renderer as the plugins
@@ -573,6 +583,7 @@ pub struct CameraRenderers {
     renderers: HashMap<AssetId, AcaciaRenderer>,
     kinds: HashMap<CameraSourceKind, AcaciaRenderer>,
     initializers: HashMap<CameraSourceKind, Vec<KindRendererInitializer>>,
+    baseline_hooks: Vec<PipelineBaselineHook>,
     settings: HashMap<CameraSourceKind, Vec<KindRendererSettings>>,
     defaults: HashMap<CameraSourceKind, AssetId>,
     cameras: HashMap<CameraSourceKind, KindCameras>,
@@ -609,6 +620,51 @@ struct QualitySelection {
 /// Log that `id` was registered after the renderers were assembled.
 pub(crate) fn log_registered_after_assembly(id: String) {
     tracing::error!("{}", RenderConfigError::RegisteredAfterAssembly { id });
+}
+
+type PipelineHookSnapshot = Vec<(&'static str, bool, Option<RenderPassEvent>, i32, Vec<PipelineSlot>)>;
+
+fn hook_snapshot(pipeline: &AcaciaRenderer) -> PipelineHookSnapshot {
+    pipeline
+        .feature_info()
+        .into_iter()
+        .map(|info| (info.id, info.enabled, info.event, info.order, info.produces))
+        .collect()
+}
+
+/// Run `hooks` on `pipeline` until a full pass leaves feature ids, placement
+/// and outputs unchanged (bounded by `hooks.len() + 1` passes), so mutually
+/// dependent hooks converge regardless of registration order.
+fn run_hooks_to_fixed_point(hooks: &[PipelineBaselineHook], pipeline: &mut AcaciaRenderer) {
+    if hooks.is_empty() {
+        return;
+    }
+    let max_passes = hooks.len() + 1;
+    for _ in 0..max_passes {
+        let before = hook_snapshot(pipeline);
+        for hook in hooks {
+            hook(pipeline);
+        }
+        if hook_snapshot(pipeline) == before {
+            break;
+        }
+    }
+}
+
+fn apply_hooks_to_baseline(hooks: &[PipelineBaselineHook], baseline: &mut AssemblyBaseline) {
+    if hooks.is_empty() {
+        return;
+    }
+    if let Some(live) = &mut baseline.live {
+        run_hooks_to_fixed_point(hooks, live);
+    }
+    let mut kinds: Vec<CameraSourceKind> = baseline.kinds.keys().copied().collect();
+    kinds.sort_unstable();
+    for kind in kinds {
+        if let Some(pipeline) = baseline.kinds.get_mut(&kind) {
+            run_hooks_to_fixed_point(hooks, pipeline);
+        }
+    }
 }
 
 impl CameraRenderers {
@@ -711,15 +767,61 @@ impl CameraRenderers {
         if registered {
             initializers.push(initialize);
         }
-        if let Some(pipeline) = self.kinds.get_mut(&kind) {
-            initialize(pipeline);
-        }
-        if registered && let Some(baseline) = &mut self.baseline {
-            log_registered_after_assembly(format!("{kind:?}"));
-            if let Some(pipeline) = baseline.kinds.get_mut(&kind) {
+        if self.kinds.contains_key(&kind) {
+            let reconciled = self.baseline.is_some();
+            if let Some(pipeline) = self.kinds.get_mut(&kind) {
                 initialize(pipeline);
             }
+            if reconciled && let Some(mut pipeline) = self.kinds.remove(&kind) {
+                self.run_baseline_hooks_on(&mut pipeline);
+                self.kinds.insert(kind, pipeline);
+            }
         }
+        if registered && self.baseline.is_some() {
+            log_registered_after_assembly(format!("{kind:?}"));
+            let hooks = self.baseline_hooks.clone();
+            if let Some(pipeline) = self.baseline.as_mut().and_then(|b| b.kinds.get_mut(&kind)) {
+                initialize(pipeline);
+                run_hooks_to_fixed_point(&hooks, pipeline);
+            }
+        }
+    }
+
+    /// Register a baseline reconciliation hook called on the live renderer and
+    /// each camera kind's renderer when building the assembly baseline, before
+    /// baked renderers merge. Hooks let features whose target or placement
+    /// depends on sibling features resolve against the full set of registered
+    /// plugins regardless of plugin registration order.
+    ///
+    /// Registering the same hook twice is a no-op. Registering a hook after
+    /// assembly logs [`RenderConfigError::RegisteredAfterAssembly`] and applies
+    /// the hook to the stored baseline.
+    pub fn register_baseline_hook(&mut self, hook: fn(&mut AcaciaRenderer)) {
+        if self
+            .baseline_hooks
+            .iter()
+            .any(|&registered| std::ptr::fn_addr_eq(registered, hook))
+        {
+            return;
+        }
+        self.baseline_hooks.push(hook);
+        if self.baseline.is_some() {
+            log_registered_after_assembly("baseline_hook".to_owned());
+            let hooks = self.baseline_hooks.clone();
+            if let Some(baseline) = &mut self.baseline {
+                apply_hooks_to_baseline(&hooks, baseline);
+            }
+        }
+    }
+
+    /// Run every registered baseline hook on `baseline`'s live renderer and
+    /// each kind renderer in deterministic kind order.
+    pub(crate) fn apply_baseline_hooks(&self, baseline: &mut AssemblyBaseline) {
+        apply_hooks_to_baseline(&self.baseline_hooks, baseline);
+    }
+
+    fn run_baseline_hooks_on(&self, pipeline: &mut AcaciaRenderer) {
+        run_hooks_to_fixed_point(&self.baseline_hooks, pipeline);
     }
 
     pub fn insert_kind(&mut self, kind: CameraSourceKind, mut pipeline: AcaciaRenderer) {
@@ -728,9 +830,12 @@ impl CameraRenderers {
                 initialize(&mut pipeline);
             }
         }
-        if let Some(baseline) = &mut self.baseline {
+        if self.baseline.is_some() {
             log_registered_after_assembly(format!("{kind:?}"));
-            baseline.kinds.insert(kind, pipeline.clone());
+            self.run_baseline_hooks_on(&mut pipeline);
+            if let Some(baseline) = &mut self.baseline {
+                baseline.kinds.insert(kind, pipeline.clone());
+            }
         }
         self.kinds.insert(kind, pipeline);
     }

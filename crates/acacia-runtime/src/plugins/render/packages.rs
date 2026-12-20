@@ -45,8 +45,8 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
 /// Wire the shared post effects from their own package: the authored feature
 /// constructors, the fullscreen pipelines they draw with, the zone overrides
 /// of their looks, and — for a 2D-only composition — the `hdr -> ldr -> frame`
-/// chain a 3D build inherits from `UnlitPlugin`. Runs before any package render
-/// plugin so the 2D features pick their target knowing the chain is there.
+/// chain a 3D build inherits from `UnlitPlugin`. 2D and light2d features also
+/// reconcile their targets against the assembled baseline during assembly.
 #[cfg(all(feature = "acacia-post", not(feature = "server")))]
 pub(super) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-post") {

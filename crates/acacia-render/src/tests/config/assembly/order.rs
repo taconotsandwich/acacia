@@ -153,3 +153,70 @@ fn a_second_assembly_rebuilds_from_the_registrations_and_the_manifest() {
         "a call with another manifest composes as if it were the first"
     );
 }
+
+#[test]
+fn baseline_hooks_reconcile_live_and_kind_renderers_regardless_of_registration_order() {
+    fn reconcile_pair(pipeline: &mut AcaciaRenderer) {
+        if pipeline.has_feature("acacia::sprites")
+            && pipeline.has_feature("acacia::tonemap")
+            && !pipeline.has_feature("acacia::reconciled")
+        {
+            pipeline.add_feature(presence("acacia::reconciled"));
+        }
+    }
+
+    let build_world = |sprites_first: bool| {
+        let mut world = World::new();
+        let mut live = AcaciaRenderer::new();
+        let mut renderers = CameraRenderers::default();
+        if sprites_first {
+            live.add_feature(presence("acacia::sprites"));
+            renderers.register_baseline_hook(reconcile_pair);
+            renderers.register_baseline_hook(reconcile_pair);
+            live.add_feature(presence("acacia::tonemap"));
+        } else {
+            live.add_feature(presence("acacia::tonemap"));
+            live.add_feature(presence("acacia::sprites"));
+            renderers.register_baseline_hook(reconcile_pair);
+        }
+        let mut kind_2d = AcaciaRenderer::new();
+        kind_2d.add_feature(presence("acacia::sprites"));
+        kind_2d.add_feature(presence("acacia::tonemap"));
+        renderers.insert_kind(CameraSourceKind::Camera2D, kind_2d);
+        world.insert_resource(live);
+        world.insert_resource(renderers);
+        world
+    };
+
+    let mut sprites_first = build_world(true);
+    let mut tonemap_first = build_world(false);
+    assemble_default_renderers(&mut sprites_first).unwrap();
+    assemble_default_renderers(&mut tonemap_first).unwrap();
+
+    assert_eq!(
+        ids(&sprites_first.resource::<AcaciaRenderer>()),
+        ids(&tonemap_first.resource::<AcaciaRenderer>())
+    );
+    assert!(
+        sprites_first
+            .resource::<AcaciaRenderer>()
+            .has_feature("acacia::reconciled")
+    );
+    assert_eq!(
+        ids(sprites_first
+            .resource::<CameraRenderers>()
+            .kind_renderer(CameraSourceKind::Camera2D)
+            .unwrap()),
+        ids(tonemap_first
+            .resource::<CameraRenderers>()
+            .kind_renderer(CameraSourceKind::Camera2D)
+            .unwrap())
+    );
+    assert!(
+        sprites_first
+            .resource::<CameraRenderers>()
+            .kind_renderer(CameraSourceKind::Camera2D)
+            .unwrap()
+            .has_feature("acacia::reconciled")
+    );
+}

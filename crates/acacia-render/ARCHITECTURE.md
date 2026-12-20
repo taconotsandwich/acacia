@@ -47,7 +47,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - `RenderGraph`: rebuilt for every output. A frame graph
   (`RenderGraph::frame_scoped`) has no output and keeps every pass.
 - `AcaciaRenderFeature`: adds passes (`build`, `build_frame`), `requires` and
-  `produces` slots, jitter, `reads_motion`, per-frame and on-demand flags.
+  `produces` slots, jitter, `reads_motion`, `clusters_lights`, per-frame and on-demand flags.
 - `AcaciaRenderer`: one renderer's features, each placed once, when added, by its
   `RenderPassEvent`, then order, then id; one with no event draws where it was added.
   `CameraRenderers` holds baked and camera-kind renderers and the quality level; outputs pick renderer, else kind, else live.
@@ -88,7 +88,7 @@ Package: `acacia-rendering`. Zone: runtime.
    one topological order, the same as serial recording.
 3. Sampling multisampled depth inserts a nearest-sample resolve before
    it; missing `DepthResolveGpu` fails with `DepthResolveUnavailable`.
-4. Features live downstream: packages register descriptors with constructors, kind renderers, renderer settings schemas and settings hooks; players and World Views call `assemble_renderers`, replaying `CameraRenderers::record_kind_post_assembly` edits and runtime feature overrides on each call. Later registrations log `RegisteredAfterAssembly`. An entry's `event` and `order` override its feature's; missing events fail with `MissingFeatureEvent`. Present single-kind descriptors decide construction kind and 2D hosting (`MissingCamera2DHost`); defaults yield via `with_yields_to`. Assembly runs at `CameraRenderers::set_quality_level`, else automatically at the last qualifying level or none; levels only override set defaults, substitutions and target values.
+4. Features live downstream: packages register descriptors with constructors, kind renderers, baseline hooks (`CameraRenderers::register_baseline_hook`), renderer settings schemas and settings hooks; players and World Views call `assemble_renderers`, reconciling baseline pipelines before merging and replaying `CameraRenderers::record_kind_post_assembly` edits and runtime feature overrides on each call. Later registrations log `RegisteredAfterAssembly`. An entry's `event` and `order` override its feature's; missing events fail with `MissingFeatureEvent`. Present single-kind descriptors decide construction kind and 2D hosting (`MissingCamera2DHost`); defaults yield via `with_yields_to`. Assembly runs at `CameraRenderers::set_quality_level`, else automatically at the last qualifying level or none; levels only override set defaults, substitutions and target values.
 5. A setting outside its schema's keys, kinds, ranges or members is a `FeatureSettingError`; a valid block reaches the feature through `apply_settings`. A zone override holds only its feature's blendable fields (`with_zone_override`).
 6. A failed output records its error on the `FrameTarget` and a lost
    device skips the work; neither panics.
@@ -142,5 +142,5 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Entry points
 
-- `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`, `install_render_pipeline`, `install_render_pipeline_host`, `clear_render_pipeline_host`, `config::{assemble_default_renderers, assemble_renderers, apply_authored_config}`; `RenderFeatureConstructorRegistry::{ensure_in, register_feature, register_renderer_settings}`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::{renderer_mut, is_assembled, record_kind_post_assembly, register_kind_cameras, register_kind_settings, set_quality_level}`; `script_feature::{install_script_feature_host, register_script_feature, submit_script_feature_passes}`.
+- `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`, `install_render_pipeline`, `install_render_pipeline_host`, `clear_render_pipeline_host`, `config::{assemble_default_renderers, assemble_renderers, apply_authored_config}`; `RenderFeatureConstructorRegistry::{ensure_in, register_feature, register_renderer_settings}`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::{renderer_mut, is_assembled, register_baseline_hook, record_kind_post_assembly, register_kind_cameras, register_kind_settings, set_quality_level}`; `script_feature::{install_script_feature_host, register_script_feature, submit_script_feature_passes}`.
 - `script`: opt-in script surface re-exporting camera, sampler, `ScreenSize`, `RenderPassEvent`, `MaterialPassTag`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, `AcaciaRenderTarget`, `AcaciaRenderCamera`, `AcaciaRenderPasses`, pass descriptors and `AcaciaRenderFeatureScript`.

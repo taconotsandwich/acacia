@@ -18,7 +18,7 @@ pub const LIGHT_FLAG_CONTACT_SHADOWS: u32 = 1 << 1;
 pub const LIGHT_PARAM_NONE: u32 = u32::MAX;
 
 /// Buffer size: 16-byte header + MAX_LIGHTS_3D lights.
-const BUFFER_SIZE: u64 = 16 + (MAX_LIGHTS_3D * std::mem::size_of::<GpuLight3D>()) as u64;
+pub(crate) const BUFFER_SIZE: u64 = 16 + (MAX_LIGHTS_3D * std::mem::size_of::<GpuLight3D>()) as u64;
 
 /// GPU-side light data. Must match `GpuLight3D` in `light/types.wgsl` and
 /// `AcaciaGpuLight` in `public/render/lighting.wgsl`.
@@ -105,6 +105,9 @@ impl LightBuffer3D {
                     | acacia_rhi::BufferUsages::COPY_SRC,
             ),
         );
+        buffers
+            .write(gpu, buffer, 0, &vec![0u8; BUFFER_SIZE as usize])
+            .expect("failed to zero-initialize light buffer");
 
         let bind_group_layout = bind_groups.create_layout(
             gpu,

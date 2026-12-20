@@ -37,8 +37,9 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 - `LightPlugin2D`: registers the components and descriptors, inserts the
   resources, schedules `prepare_shadow_frame` in `PreRender`, creates the
-  GPU resources when a `GpuDevice` exists, and adds the light pass to a
-  `AcaciaRenderer` it finds.
+  GPU resources when a `GpuDevice` exists, adds the light pass to
+  `AcaciaRenderer` and `CameraSourceKind::Camera2D`, and registers a
+  baseline hook on `CameraRenderers` to reconcile its target at assembly.
 - `LightViewport2D`: the camera's world rectangle and viewport, used to
   cull point lights and to rebuild world positions in the shader.
 - `GpuLight2D`: the 64-byte light record; the point light's falloff and
@@ -117,7 +118,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 - `LightPlugin2D`, added by `acacia-runtime` for the `acacia-lighting2d`
   package and by `acacia-editor-manifest`.
-- `add_light_2d_render_features`, called by `acacia-render2d`'s
+- `add_light_2d_render_features`, registered on `CameraSourceKind::Camera2D`
+  by `LightPlugin2D` and also called by `acacia-render2d`'s
   `InterleavedCamera2DPlugin`.
 - `prepare_lights_2d`, called by `acacia-render2d` per output.
 - `script`: opt-in script surface re-exporting 2D light and shadow caster components.
