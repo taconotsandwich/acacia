@@ -30,7 +30,7 @@ Package: `acacia-graph`. Zone: tooling.
 | `routes`, `host` | `ROUTES` (`GraphRoute`), in a shader group and a package group; the `acacia-graph` package route handler |
 | `extension_hooks` | Installs the schemas running Rust editors declare, with hooks for connections and validation |
 | `shader` | `ShaderGraphSchema`: `graph_schema` provider for `acacia.shader` |
-| `inspector_lines` | Shared inspector window helper (`InspectorWindowCore`, `InspectorModel`, `InspectorLine`, `InspectorRouteError`, `InspectorRoutes`) used by domain editor crates |
+| `inspector_lines` | Shared inspector window helper (`InspectorWindowCore`, `InspectorModel`, `InspectorLine`, `InspectorRouteError`, `InspectorRoutes`) and `editor-assets/inspector.css` used by domain editor crates |
 | `shell` (private) | `GRAPH_PANEL` in `SHELL_PANELS`, `GRAPH_ASSETS` in `ASSET_CREATE_ITEMS` |
 
 ## Key types

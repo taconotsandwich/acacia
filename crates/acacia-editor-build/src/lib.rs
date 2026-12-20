@@ -171,17 +171,34 @@ fn inline_stylesheets(root: &Path, document: &str, markup: &str) -> Result<Strin
     let source = acacia_ui_compiler::parse_ui_source(markup);
     let mut inlined = markup.to_owned();
     for href in source.stylesheet_links() {
-        if href.contains("://")
-            || href.starts_with('/')
-            || href.contains('\\')
-            || href.split('/').any(|part| matches!(part, "" | "." | ".."))
-        {
-            return Err(PrepareAssetsError::InvalidStylesheetHref {
-                document: document.to_owned(),
-                href: href.to_owned(),
-            });
-        }
-        let stylesheet = read(&root.join(folder).join(href))?;
+        let path = if let Some(rel) = href.strip_prefix("package://acacia-graph/") {
+            if rel.is_empty() || rel.contains('\\') || rel.split('/').any(|part| matches!(part, "" | "." | "..")) {
+                return Err(PrepareAssetsError::InvalidStylesheetHref {
+                    document: document.to_owned(),
+                    href: href.to_owned(),
+                });
+            }
+            let shared = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .expect("acacia-editor-build lives under crates/")
+                .join("acacia-graph-editor/editor-assets")
+                .join(rel);
+            println!("cargo:rerun-if-changed={}", shared.display());
+            shared
+        } else {
+            if href.contains("://")
+                || href.starts_with('/')
+                || href.contains('\\')
+                || href.split('/').any(|part| matches!(part, "" | "." | ".."))
+            {
+                return Err(PrepareAssetsError::InvalidStylesheetHref {
+                    document: document.to_owned(),
+                    href: href.to_owned(),
+                });
+            }
+            root.join(folder).join(href)
+        };
+        let stylesheet = read(&path)?;
         let tag = link_tag(&inlined, href)
             .ok_or_else(|| PrepareAssetsError::MissingStylesheetLink {
                 document: document.to_owned(),
