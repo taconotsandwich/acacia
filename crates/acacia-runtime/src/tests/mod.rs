@@ -47,7 +47,7 @@ fn runtime_config_with_packages(packages: &[&str]) -> RuntimeConfig {
     }
 }
 
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
 fn runtime_2d_config() -> RuntimeConfig {
     runtime_config_with_packages(&[
         "acacia-core",
