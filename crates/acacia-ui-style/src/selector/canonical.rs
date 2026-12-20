@@ -1,17 +1,25 @@
-use acacia_ui_api::UIStateId;
-use serde::{Deserialize, Deserializer, Serialize};
+use std::fmt;
 
-use super::{PseudoClass, PseudoElement};
+use acacia_ui_api::UIStateId;
+use cssparser::{Parser, ToCss};
+use selectors::SelectorList;
+use selectors::attr::NamespaceConstraint;
+use selectors::parser::{Combinator, Component, ParseRelative, RelativeSelector, Selector};
+use selectors::visitor::{SelectorListKind, SelectorVisitor};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use super::atoms::AcaciaSelector;
+use super::{AtomIdent, PseudoClass, PseudoElement, SelectorParser};
 
 /// Counts of ID, class, and type selectors in cascade order.
 pub type Specificity = [usize; 3];
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+const MAX_10BIT: u32 = (1 << 10) - 1;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CanonicalSelector {
-    pub(super) compounds: Vec<Compound>,
+    pub(super) selector: Selector<AcaciaSelector>,
     pub(super) pseudo: Option<PseudoElement>,
-    pub(super) pseudo_states: Vec<Simple>,
-    #[serde(skip)]
     specificity: Specificity,
 }
 
@@ -21,128 +29,39 @@ pub(crate) enum SelectorKey<'a> {
     Tag(&'a str),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct Compound {
-    pub simple: Vec<Simple>,
-    pub relation: Option<Relation>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) enum Relation {
-    Child,
-    Descendant,
-    NextSibling,
-    LaterSibling,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) enum Simple {
-    Type(String),
-    Universal,
-    AnyNamespace,
-    NoNamespace,
-    Id(String),
-    Class(String),
-    Attribute {
-        name: String,
-        wildcard_namespace: bool,
-        operation: AttributeOperation,
-    },
-    Root,
-    Empty,
-    Scope,
-    Nth {
-        kind: NthKind,
-        a: i32,
-        b: i32,
-        function: bool,
-    },
-    State(PseudoClass),
-    Not(Vec<CanonicalSelector>),
-    Is(Vec<CanonicalSelector>),
-    Where(Vec<CanonicalSelector>),
-    Has(Vec<RelativeHas>),
-    NthOf {
-        kind: NthKind,
-        a: i32,
-        b: i32,
-        of: Vec<CanonicalSelector>,
-    },
-    RelativeAnchor,
-    Invalid(String),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct RelativeHas {
-    pub hint: HasHint,
-    pub selector: CanonicalSelector,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) enum HasHint {
-    Subtree,
-    Child,
-    NextSibling,
-    NextSiblingSubtree,
-    Sibling,
-    SiblingSubtree,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) enum AttributeOperation {
-    Exists,
-    Value {
-        operator: AttributeOperator,
-        value: String,
-        case: AttributeCase,
-    },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) enum AttributeOperator {
-    Equal,
-    Includes,
-    DashMatch,
-    Prefix,
-    Substring,
-    Suffix,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) enum AttributeCase {
-    Sensitive,
-    ExplicitSensitive,
-    AsciiInsensitive,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) enum NthKind {
-    Child,
-    LastChild,
-    OnlyChild,
-    OfType,
-    LastOfType,
-    OnlyOfType,
+pub(crate) fn parse_selectors<'i>(input: &mut Parser<'i>) -> Result<Vec<CanonicalSelector>, ()> {
+    let parsed = SelectorList::parse(&SelectorParser, input, ParseRelative::No).map_err(|_| ())?;
+    Ok(parsed
+        .slice()
+        .iter()
+        .cloned()
+        .map(CanonicalSelector::from_selector)
+        .collect())
 }
 
 impl CanonicalSelector {
+    pub(super) fn from_selector(selector: Selector<AcaciaSelector>) -> Self {
+        let pseudo = selector.pseudo_element().copied();
+        let specificity = specificity_of(&selector);
+        Self {
+            selector,
+            pseudo,
+            specificity,
+        }
+    }
+
+    pub fn specificity(&self) -> Specificity {
+        self.specificity
+    }
+
+    pub fn pseudo_element(&self) -> Option<PseudoElement> {
+        self.pseudo
+    }
+
     pub(crate) fn reads_structure(&self) -> bool {
-        self.compounds.iter().any(|compound| {
-            matches!(compound.relation, Some(Relation::NextSibling | Relation::LaterSibling))
-                || compound.simple.iter().any(|simple| match simple {
-                    Simple::Root
-                    | Simple::Scope
-                    | Simple::Empty
-                    | Simple::Nth { .. }
-                    | Simple::NthOf { .. }
-                    | Simple::Has(_) => true,
-                    Simple::State(PseudoClass::FirstChild | PseudoClass::LastChild) => true,
-                    Simple::Not(selectors) | Simple::Is(selectors) | Simple::Where(selectors) => {
-                        selectors.iter().any(Self::reads_structure)
-                    }
-                    _ => false,
-                })
-        })
+        let mut visitor = StructureVisitor { found: false };
+        self.selector.visit(&mut visitor);
+        visitor.found
     }
 
     /// Whether this selector reads any element's `style` attribute, including
@@ -153,242 +72,244 @@ impl CanonicalSelector {
         reads
     }
 
-    /// Every condition the selector holds at its top level, the ones written
-    /// after its pseudo-element included.
-    fn simple_selectors(&self) -> impl Iterator<Item = &Simple> {
-        self.compounds
-            .iter()
-            .flat_map(|compound| &compound.simple)
-            .chain(&self.pseudo_states)
-    }
-
     pub(crate) fn visit_attribute_reads(&self, visit: &mut impl FnMut(&str)) {
-        for simple in self.simple_selectors() {
-            match simple {
-                Simple::Attribute { name, .. } => visit(name),
-                Simple::State(state) => {
-                    for name in state.attribute_inputs() {
-                        visit(name);
-                    }
-                }
-                Simple::Not(selectors)
-                | Simple::Is(selectors)
-                | Simple::Where(selectors)
-                | Simple::NthOf { of: selectors, .. } => {
-                    for selector in selectors {
-                        selector.visit_attribute_reads(visit);
-                    }
-                }
-                Simple::Has(rels) => {
-                    for rel in rels {
-                        rel.selector.visit_attribute_reads(visit);
-                    }
-                }
-                _ => {}
-            }
-        }
+        let mut visitor = AttributeVisitor { visit };
+        self.selector.visit(&mut visitor);
     }
 
     /// One necessary condition on the element itself, never on an ancestor
     /// or inside a negation. A selector without one stays in the unkeyed set.
     pub(crate) fn key(&self) -> Option<SelectorKey<'_>> {
-        let simple = &self.compounds[0].simple;
-        simple
-            .iter()
-            .find_map(|part| match part {
-                Simple::Id(id) => Some(SelectorKey::Id(id)),
-                _ => None,
-            })
-            .or_else(|| {
-                simple.iter().find_map(|part| match part {
-                    Simple::Class(class) => Some(SelectorKey::Class(class)),
-                    _ => None,
-                })
-            })
-            .or_else(|| {
-                simple.iter().find_map(|part| match part {
-                    Simple::Type(tag) => Some(SelectorKey::Tag(tag)),
-                    _ => None,
-                })
-            })
-    }
-
-    pub(super) fn new(
-        compounds: Vec<Compound>,
-        pseudo: Option<PseudoElement>,
-        pseudo_states: Vec<Simple>,
-    ) -> Result<Self, &'static str> {
-        if compounds.is_empty() {
-            return Err("empty selector");
+        let mut iter = self.selector.iter_raw_match_order();
+        if self.pseudo.is_some()
+            && !iter.any(|component| matches!(component, Component::Combinator(Combinator::PseudoElement)))
+        {
+            return None;
         }
-        if pseudo.is_none() && !pseudo_states.is_empty() {
-            return Err("pseudo states require a pseudo-element");
-        }
-        let mut specificity = [0, 0, usize::from(pseudo.is_some())];
-        if let Some(slot) = pseudo {
-            for state in &pseudo_states {
-                let value = state.pseudo_specificity(slot).ok_or("invalid pseudo-element state")?;
-                for (total, count) in specificity.iter_mut().zip(value) {
-                    *total += count;
-                }
+        let mut class = None;
+        let mut tag = None;
+        for component in iter {
+            match component {
+                Component::Combinator(_) => break,
+                Component::ID(id) => return Some(SelectorKey::Id(id.as_str())),
+                Component::Class(value) if class.is_none() => class = Some(value.as_str()),
+                Component::LocalName(name) if tag.is_none() => tag = Some(name.lower_name.as_str()),
+                _ => {}
             }
         }
-        for (index, compound) in compounds.iter().enumerate() {
-            if compound.simple.is_empty() || compound.relation.is_some() != (index + 1 < compounds.len()) {
-                return Err("invalid selector compound");
-            }
-            for simple in &compound.simple {
-                let value = match simple {
-                    Simple::Type(name) | Simple::Id(name) | Simple::Class(name) if name.is_empty() => {
-                        return Err("empty selector name");
-                    }
-                    Simple::Type(_) => [0, 0, 1],
-                    Simple::Id(_) => [1, 0, 0],
-                    Simple::Universal
-                    | Simple::AnyNamespace
-                    | Simple::NoNamespace
-                    | Simple::RelativeAnchor
-                    | Simple::Invalid(_) => [0; 3],
-                    Simple::Not(nested) => {
-                        if nested.is_empty() || nested.iter().any(|selector| selector.pseudo.is_some()) {
-                            return Err("invalid negation");
-                        }
-                        nested.iter().map(Self::specificity).max().unwrap_or_default()
-                    }
-                    Simple::Is(nested) => {
-                        if nested.iter().any(|selector| selector.pseudo.is_some()) {
-                            return Err("invalid :is() selector");
-                        }
-                        nested.iter().map(Self::specificity).max().unwrap_or_default()
-                    }
-                    Simple::Where(nested) => {
-                        if nested.iter().any(|selector| selector.pseudo.is_some()) {
-                            return Err("invalid :where() selector");
-                        }
-                        [0; 3]
-                    }
-                    Simple::Has(nested) => {
-                        if nested.is_empty()
-                            || nested.iter().any(|rel| {
-                                rel.selector.pseudo.is_some()
-                                    || rel
-                                        .selector
-                                        .compounds
-                                        .last()
-                                        .is_none_or(|c| c.simple.as_slice() != [Simple::RelativeAnchor])
-                            })
-                        {
-                            return Err("invalid :has() selector");
-                        }
-                        nested
-                            .iter()
-                            .map(|rel| rel.selector.specificity())
-                            .max()
-                            .unwrap_or_default()
-                    }
-                    Simple::NthOf { of, .. } => {
-                        if of.is_empty() || of.iter().any(|selector| selector.pseudo.is_some()) {
-                            return Err("invalid :nth-child(of) selector");
-                        }
-                        let [ids, classes, types] = of.iter().map(Self::specificity).max().unwrap_or_default();
-                        [ids, classes + 1, types]
-                    }
-                    Simple::Attribute { name, .. } if name.is_empty() => {
-                        return Err("empty attribute name");
-                    }
-                    _ => [0, 1, 0],
-                };
-                for (total, count) in specificity.iter_mut().zip(value) {
-                    *total += count;
-                }
-            }
-        }
-        Ok(Self {
-            compounds,
-            pseudo,
-            pseudo_states,
-            specificity,
-        })
-    }
-
-    pub fn specificity(&self) -> Specificity {
-        self.specificity
+        class.map(SelectorKey::Class).or_else(|| tag.map(SelectorKey::Tag))
     }
 
     /// The class this selector names when it names nothing else: one compound
     /// holding one class and no pseudo-element, as `.keyword` is.
     pub(crate) fn bare_class(&self) -> Option<&str> {
-        match (self.compounds.as_slice(), self.pseudo) {
-            ([Compound { simple, relation: None }], None) => match simple.as_slice() {
-                [Simple::Class(class)] => Some(class),
-                _ => None,
-            },
+        if self.pseudo.is_some() {
+            return None;
+        }
+        let mut iter = self.selector.iter_raw_match_order();
+        match (iter.next(), iter.next()) {
+            (Some(Component::Class(class)), None) => Some(class.as_str()),
             _ => None,
         }
-    }
-
-    pub fn pseudo_element(&self) -> Option<PseudoElement> {
-        self.pseudo
     }
 
     pub(crate) fn collect_custom_states(&self, states: &mut Vec<UIStateId>) {
-        for simple in self.simple_selectors() {
-            match simple {
-                Simple::State(PseudoClass::State(state)) if !states.contains(state) => states.push(*state),
-                Simple::Not(nested) | Simple::Is(nested) | Simple::Where(nested) | Simple::NthOf { of: nested, .. } => {
-                    for selector in nested {
-                        selector.collect_custom_states(states);
-                    }
-                }
-                Simple::Has(nested) => {
-                    for rel in nested {
-                        rel.selector.collect_custom_states(states);
-                    }
-                }
-                _ => {}
-            }
-        }
+        let mut visitor = CustomStateVisitor { states };
+        self.selector.visit(&mut visitor);
     }
 }
 
-impl Simple {
-    /// The specificity of a condition written after `slot`, or `None` when it
-    /// may not follow that pseudo-element: user action pseudo-classes and
-    /// logical combinations of them follow any one, and every pseudo-class
-    /// follows an element-backed one.
-    fn pseudo_specificity(&self, slot: PseudoElement) -> Option<Specificity> {
-        use selectors::parser::PseudoElement as _;
+impl fmt::Display for CanonicalSelector {
+    fn fmt(&self, dest: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.selector.to_css(dest)
+    }
+}
 
-        match self {
-            Self::State(state) if state.interaction().is_some() || slot.parses_as_element_backed() => Some([0, 1, 0]),
-            Self::Not(nested) | Self::Is(nested) | Self::Where(nested) => {
-                let mut max = [0; 3];
-                for selector in nested {
-                    let [compound] = selector.compounds.as_slice() else {
-                        return None;
-                    };
-                    for state in &compound.simple {
-                        state.pseudo_specificity(slot)?;
-                    }
-                    max = max.max(selector.specificity());
-                }
-                Some(if matches!(self, Self::Where(_)) { [0; 3] } else { max })
-            }
-            Self::Invalid(_) => Some([0; 3]),
-            _ => None,
-        }
+impl ToCss for CanonicalSelector {
+    fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
+        self.selector.to_css(dest)
+    }
+}
+
+impl Serialize for CanonicalSelector {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.selector.to_css_string())
     }
 }
 
 impl<'de> Deserialize<'de> for CanonicalSelector {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        struct Data {
-            compounds: Vec<Compound>,
-            pseudo: Option<PseudoElement>,
-            pseudo_states: Vec<Simple>,
+        let source = String::deserialize(deserializer)?;
+        let mut selectors = super::parse_selector_list(&source).map_err(serde::de::Error::custom)?;
+        if selectors.len() != 1 {
+            return Err(serde::de::Error::custom(format!(
+                "expected one selector in `{source}`, found {}",
+                selectors.len()
+            )));
         }
-        let data = Data::deserialize(deserializer)?;
-        Self::new(data.compounds, data.pseudo, data.pseudo_states).map_err(serde::de::Error::custom)
+        Ok(selectors.remove(0))
+    }
+}
+
+/// Unpack `selectors`'s 10-bit-packed specificity, falling back to an exact
+/// count when any bucket saturates at 1023 so counts above 1023 still compare
+/// lexicographically without clamping.
+fn specificity_of(selector: &Selector<AcaciaSelector>) -> Specificity {
+    let packed = selector.specificity();
+    let ids = packed >> 20;
+    let classes = (packed >> 10) & MAX_10BIT;
+    let types = packed & MAX_10BIT;
+    if ids < MAX_10BIT && classes < MAX_10BIT && types < MAX_10BIT {
+        return [ids as usize, classes as usize, types as usize];
+    }
+    exact_specificity(selector)
+}
+
+fn exact_specificity(selector: &Selector<AcaciaSelector>) -> Specificity {
+    let mut total = [0usize; 3];
+    for component in selector.iter_raw_match_order() {
+        let add = match component {
+            Component::ID(_) => [1, 0, 0],
+            Component::LocalName(_) | Component::PseudoElement(_) => [0, 0, 1],
+            Component::Class(_)
+            | Component::AttributeInNoNamespace { .. }
+            | Component::AttributeInNoNamespaceExists { .. }
+            | Component::AttributeOther(_)
+            | Component::Root
+            | Component::Empty
+            | Component::Scope
+            | Component::Nth(_)
+            | Component::NonTSPseudoClass(_) => [0, 1, 0],
+            Component::Negation(list) | Component::Is(list) => {
+                list.slice().iter().map(exact_specificity).max().unwrap_or([0; 3])
+            }
+            Component::Where(_) => [0; 3],
+            Component::Has(rels) => rels
+                .iter()
+                .map(|rel| exact_specificity(&rel.selector))
+                .max()
+                .unwrap_or([0; 3]),
+            Component::NthOf(nth_of) => {
+                let [a, b, c] = nth_of.selectors().iter().map(exact_specificity).max().unwrap_or([0; 3]);
+                [a, b + 1, c]
+            }
+            _ => [0; 3],
+        };
+        total[0] += add[0];
+        total[1] += add[1];
+        total[2] += add[2];
+    }
+    total
+}
+
+struct StructureVisitor {
+    found: bool,
+}
+
+impl SelectorVisitor for StructureVisitor {
+    type Impl = AcaciaSelector;
+
+    fn visit_complex_selector(&mut self, combinator_to_right: Option<Combinator>) -> bool {
+        if matches!(
+            combinator_to_right,
+            Some(Combinator::NextSibling | Combinator::LaterSibling)
+        ) {
+            self.found = true;
+            return false;
+        }
+        true
+    }
+
+    fn visit_simple_selector(&mut self, component: &Component<AcaciaSelector>) -> bool {
+        if matches!(
+            component,
+            Component::Root
+                | Component::Scope
+                | Component::ImplicitScope
+                | Component::Empty
+                | Component::Nth(_)
+                | Component::NthOf(_)
+                | Component::Has(_)
+                | Component::NonTSPseudoClass(PseudoClass::FirstChild | PseudoClass::LastChild)
+        ) {
+            self.found = true;
+            return false;
+        }
+        true
+    }
+
+    fn visit_selector_list(&mut self, list_kind: SelectorListKind, list: &[Selector<AcaciaSelector>]) -> bool {
+        if !list_kind.intersects(SelectorListKind::NEGATION | SelectorListKind::IS | SelectorListKind::WHERE) {
+            return true;
+        }
+        for nested in list {
+            if !nested.visit(self) {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+struct AttributeVisitor<'a, F> {
+    visit: &'a mut F,
+}
+
+impl<F: FnMut(&str)> SelectorVisitor for AttributeVisitor<'_, F> {
+    type Impl = AcaciaSelector;
+
+    fn visit_attribute_selector(
+        &mut self,
+        _namespace: &NamespaceConstraint<&super::AtomNs>,
+        local_name: &AtomIdent,
+        _local_name_lower: &AtomIdent,
+    ) -> bool {
+        let name = local_name.as_str();
+        if name.bytes().any(|b| b.is_ascii_uppercase()) {
+            (self.visit)(&name.to_ascii_lowercase());
+        } else {
+            (self.visit)(name);
+        }
+        true
+    }
+
+    fn visit_simple_selector(&mut self, component: &Component<AcaciaSelector>) -> bool {
+        if let Component::NonTSPseudoClass(state) = component {
+            for name in state.attribute_inputs() {
+                (self.visit)(name);
+            }
+        }
+        true
+    }
+
+    fn visit_relative_selector_list(&mut self, list: &[RelativeSelector<AcaciaSelector>]) -> bool {
+        for rel in list {
+            rel.selector.visit(self);
+        }
+        true
+    }
+}
+
+struct CustomStateVisitor<'a> {
+    states: &'a mut Vec<UIStateId>,
+}
+
+impl SelectorVisitor for CustomStateVisitor<'_> {
+    type Impl = AcaciaSelector;
+
+    fn visit_simple_selector(&mut self, component: &Component<AcaciaSelector>) -> bool {
+        if let Component::NonTSPseudoClass(PseudoClass::State(state)) = component
+            && !self.states.contains(state)
+        {
+            self.states.push(*state);
+        }
+        true
+    }
+
+    fn visit_relative_selector_list(&mut self, list: &[RelativeSelector<AcaciaSelector>]) -> bool {
+        for rel in list {
+            rel.selector.visit(self);
+        }
+        true
     }
 }
