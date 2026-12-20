@@ -36,7 +36,7 @@ Package: `acacia-core`. Zone: runtime.
 | `asset_state` | `AssetState`, a runtime handle's residency and loading state |
 | `aabb2d`, `aabb3d`, `rect`, `rect_int`, `bounds_int`, `frustum`, `ray` | Float and integer bounds; `Frustum`, `Plane` and `Ray` |
 | `node_pose`, `skin` | `NodePose2D` and `NodePose3D`; `SkinInfluence` (four joints and weights) |
-| `color` | `Color` (sRGB floats with linear conversion) and `Color32` (bytes) |
+| `color` | `Color` (sRGB floats with clamped linear conversion), `Color32` (bytes), signed `f32`/`f64` sRGB transfer functions and Oklab conversions (`libm`) |
 | `clock` | `ClockId`, a validated clock name of at most `MAX_CLOCK_NAME_LEN` bytes |
 | `entity` | `Entity`, `EntityId`, `ArchetypeId`, `EntityMeta` |
 | `slot_map` | `SlotTable<T>`, generational slot storage |

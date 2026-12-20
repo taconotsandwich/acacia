@@ -3,6 +3,10 @@
 use std::ops::Range;
 
 use acacia_core::Color;
+use acacia_core::color::{
+    linear_srgb_to_oklab, linear_to_srgb, linear_to_srgb_f64, oklab_to_linear_srgb, srgb_to_linear,
+    srgb_to_linear_f64, srgb_to_oklab,
+};
 use cssparser::{ParseError, Parser, Token};
 
 use crate::property::{ColorOrCurrent, GradientColorSpace, HueInterpolation, SvgPaint};
@@ -77,14 +81,14 @@ impl WideColor {
     /// A colour from gamma-encoded sRGB components.
     pub fn from_srgb(rgb: [f64; 3], alpha: f32) -> Self {
         Self {
-            linear_srgb: rgb.map(srgb_decode_f64),
+            linear_srgb: rgb.map(srgb_to_linear_f64),
             alpha,
         }
     }
 
     /// A colour from gamma-encoded `display-p3` components.
     pub fn from_display_p3(rgb: [f64; 3], alpha: f32) -> Self {
-        let xyz = mul3(&LINEAR_P3_TO_XYZ, rgb.map(srgb_decode_f64));
+        let xyz = mul3(&LINEAR_P3_TO_XYZ, rgb.map(srgb_to_linear_f64));
         Self {
             linear_srgb: mul3(&XYZ_TO_LINEAR_SRGB, xyz),
             alpha,
@@ -93,12 +97,12 @@ impl WideColor {
 
     /// Its gamma-encoded sRGB components, unclamped.
     pub fn srgb(self) -> [f64; 3] {
-        self.linear_srgb.map(srgb_encode_f64)
+        self.linear_srgb.map(linear_to_srgb_f64)
     }
 
     /// Its gamma-encoded `display-p3` components, unclamped.
     pub fn display_p3(self) -> [f64; 3] {
-        mul3(&XYZ_TO_LINEAR_P3, mul3(&LINEAR_SRGB_TO_XYZ, self.linear_srgb)).map(srgb_encode_f64)
+        mul3(&XYZ_TO_LINEAR_P3, mul3(&LINEAR_SRGB_TO_XYZ, self.linear_srgb)).map(linear_to_srgb_f64)
     }
 }
 
@@ -187,24 +191,6 @@ const D50_TO_D65: Matrix3 = [
 
 fn mul3(matrix: &Matrix3, v: [f64; 3]) -> [f64; 3] {
     matrix.map(|row| row[0] * v[0] + row[1] * v[1] + row[2] * v[2])
-}
-
-/// The sRGB transfer function, which `display-p3` shares, extended to
-/// negative components by symmetry as CSS Color 4 does.
-fn srgb_decode_f64(v: f64) -> f64 {
-    if v.abs() <= 0.04045 {
-        v / 12.92
-    } else {
-        v.signum() * ((v.abs() + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-fn srgb_encode_f64(v: f64) -> f64 {
-    if v.abs() <= 0.0031308 {
-        12.92 * v
-    } else {
-        v.signum() * (1.055 * v.abs().powf(1.0 / 2.4) - 0.055)
-    }
 }
 
 /// `currentcolor | <color>`.
@@ -501,8 +487,8 @@ fn mix_colors(
             )
         }
         GradientColorSpace::Oklab => {
-            let (l1, a1_ok, b1_ok) = srgb_to_oklab(c1.r, c1.g, c1.b);
-            let (l2, a2_ok, b2_ok) = srgb_to_oklab(c2.r, c2.g, c2.b);
+            let [l1, a1_ok, b1_ok] = srgb_to_oklab(c1.r, c1.g, c1.b);
+            let [l2, a2_ok, b2_ok] = srgb_to_oklab(c2.r, c2.g, c2.b);
             oklab_to_srgb(
                 interp_channel(l1, l2),
                 interp_channel(a1_ok, a2_ok),
@@ -716,63 +702,18 @@ fn rgb_to_hwb(r: f32, g: f32, b: f32) -> (Option<f32>, f32, f32) {
     (h, w, bl)
 }
 
-fn srgb_to_linear(v: f32) -> f32 {
-    if v.abs() <= 0.04045 {
-        v / 12.92
-    } else {
-        v.signum() * ((v.abs() + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-fn linear_to_srgb(v: f32) -> f32 {
-    if v.abs() <= 0.0031308 {
-        12.92 * v
-    } else {
-        v.signum() * (1.055 * v.abs().powf(1.0 / 2.4) - 0.055)
-    }
-}
-
-fn srgb_to_oklab(r: f32, g: f32, b: f32) -> (f32, f32, f32) {
-    linear_srgb_to_oklab(srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b))
-}
-
-fn linear_srgb_to_oklab(r: f32, g: f32, b: f32) -> (f32, f32, f32) {
-    let l = (0.412_221_47 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
-    let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
-    let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
-    (
-        0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s,
-        1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
-        0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s,
-    )
-}
-
-fn oklab_to_linear_srgb(l: f32, a: f32, b: f32) -> (f32, f32, f32) {
-    let l_ = l + 0.396_337_78 * a + 0.215_803_76 * b;
-    let m_ = l - 0.105_561_346 * a - 0.063_854_17 * b;
-    let s_ = l - 0.089_484_18 * a - 1.291_485_5 * b;
-    let lc = l_ * l_ * l_;
-    let mc = m_ * m_ * m_;
-    let sc = s_ * s_ * s_;
-    (
-        4.076_741_7 * lc - 3.307_711_6 * mc + 0.230_969_94 * sc,
-        -1.268_438 * lc + 2.609_757_4 * mc - 0.341_319_4 * sc,
-        -0.004_196_086 * lc - 0.703_418_6 * mc + 1.707_614_7 * sc,
-    )
-}
-
-fn in_unit_gamut((r, g, b): (f32, f32, f32)) -> bool {
+fn in_unit_gamut([r, g, b]: [f32; 3]) -> bool {
     (0.0..=1.0).contains(&r) && (0.0..=1.0).contains(&g) && (0.0..=1.0).contains(&b)
 }
 
-fn clip_linear_srgb((r, g, b): (f32, f32, f32)) -> (f32, f32, f32) {
-    (r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0))
+fn clip_linear_srgb([r, g, b]: [f32; 3]) -> [f32; 3] {
+    [r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0)]
 }
 
-fn delta_e_ok(a: (f32, f32, f32), b: (f32, f32, f32)) -> f32 {
-    let dl = a.0 - b.0;
-    let da = a.1 - b.1;
-    let db = a.2 - b.2;
+fn delta_e_ok(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let dl = a[0] - b[0];
+    let da = a[1] - b[1];
+    let db = a[2] - b[2];
     (dl * dl + da * da + db * db).sqrt()
 }
 
@@ -780,9 +721,9 @@ fn oklab_to_srgb(l: f32, a: f32, b: f32) -> (f32, f32, f32) {
     let lin = oklab_to_linear_srgb(l, a, b);
     if in_unit_gamut(lin) {
         return (
-            linear_to_srgb(lin.0).clamp(0.0, 1.0),
-            linear_to_srgb(lin.1).clamp(0.0, 1.0),
-            linear_to_srgb(lin.2).clamp(0.0, 1.0),
+            linear_to_srgb(lin[0]).clamp(0.0, 1.0),
+            linear_to_srgb(lin[1]).clamp(0.0, 1.0),
+            linear_to_srgb(lin[2]).clamp(0.0, 1.0),
         );
     }
     if l <= 0.0 {
@@ -793,11 +734,11 @@ fn oklab_to_srgb(l: f32, a: f32, b: f32) -> (f32, f32, f32) {
     }
     const JND: f32 = 0.02;
     let clipped = clip_linear_srgb(lin);
-    if delta_e_ok((l, a, b), linear_srgb_to_oklab(clipped.0, clipped.1, clipped.2)) < JND {
+    if delta_e_ok([l, a, b], linear_srgb_to_oklab(clipped[0], clipped[1], clipped[2])) < JND {
         return (
-            linear_to_srgb(clipped.0).clamp(0.0, 1.0),
-            linear_to_srgb(clipped.1).clamp(0.0, 1.0),
-            linear_to_srgb(clipped.2).clamp(0.0, 1.0),
+            linear_to_srgb(clipped[0]).clamp(0.0, 1.0),
+            linear_to_srgb(clipped[1]).clamp(0.0, 1.0),
+            linear_to_srgb(clipped[2]).clamp(0.0, 1.0),
         );
     }
     // Gamut-map into sRGB along constant lightness & hue using CSS Color 4 MINDE.
@@ -811,8 +752,8 @@ fn oklab_to_srgb(l: f32, a: f32, b: f32) -> (f32, f32, f32) {
         } else {
             let clip_cand = clip_linear_srgb(cand);
             if delta_e_ok(
-                (l, a * mid, b * mid),
-                linear_srgb_to_oklab(clip_cand.0, clip_cand.1, clip_cand.2),
+                [l, a * mid, b * mid],
+                linear_srgb_to_oklab(clip_cand[0], clip_cand[1], clip_cand[2]),
             ) < JND
             {
                 lo = mid;
@@ -823,26 +764,26 @@ fn oklab_to_srgb(l: f32, a: f32, b: f32) -> (f32, f32, f32) {
     }
     let mapped = clip_linear_srgb(oklab_to_linear_srgb(l, a * lo, b * lo));
     (
-        linear_to_srgb(mapped.0).clamp(0.0, 1.0),
-        linear_to_srgb(mapped.1).clamp(0.0, 1.0),
-        linear_to_srgb(mapped.2).clamp(0.0, 1.0),
+        linear_to_srgb(mapped[0]).clamp(0.0, 1.0),
+        linear_to_srgb(mapped[1]).clamp(0.0, 1.0),
+        linear_to_srgb(mapped[2]).clamp(0.0, 1.0),
     )
 }
 
 fn linear_rgb_gamut_to_srgb((r, g, b): (f32, f32, f32)) -> (f32, f32, f32) {
-    if in_unit_gamut((r, g, b)) {
+    if in_unit_gamut([r, g, b]) {
         return (
             linear_to_srgb(r).clamp(0.0, 1.0),
             linear_to_srgb(g).clamp(0.0, 1.0),
             linear_to_srgb(b).clamp(0.0, 1.0),
         );
     }
-    let (l, a, bk) = linear_srgb_to_oklab(r, g, b);
+    let [l, a, bk] = linear_srgb_to_oklab(r, g, b);
     oklab_to_srgb(l, a, bk)
 }
 
 fn srgb_to_oklch(r: f32, g: f32, b: f32) -> (f32, f32, Option<f32>) {
-    let (l, a, bk) = srgb_to_oklab(r, g, b);
+    let [l, a, bk] = srgb_to_oklab(r, g, b);
     let c = a.hypot(bk);
     if c <= 1e-4 {
         (l, 0.0, None)

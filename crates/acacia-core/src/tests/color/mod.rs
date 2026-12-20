@@ -112,3 +112,46 @@ fn color_matches_c_abi_layout() {
     assert_eq!(core::mem::offset_of!(Color, b), 8);
     assert_eq!(core::mem::offset_of!(Color, a), 12);
 }
+
+#[test]
+fn signed_srgb_transfer_round_trips_wide_values() {
+    for value in [
+        -1.5_f64, -0.5, -0.04045, -0.01, 0.0, 0.01, 0.04045, 0.25, 0.5, 1.0, 1.75,
+    ] {
+        let encoded = linear_to_srgb_f64(value);
+        let back = srgb_to_linear_f64(encoded);
+        assert!((back - value).abs() <= 1e-12, "f64 {value} -> {encoded} -> {back}");
+        let encoded_f32 = linear_to_srgb(value as f32);
+        let back_f32 = srgb_to_linear(encoded_f32);
+        assert!(
+            (back_f32 - value as f32).abs() <= 1e-5,
+            "f32 {value} -> {encoded_f32} -> {back_f32}"
+        );
+    }
+    assert_eq!(srgb_to_linear_f64(0.0), 0.0);
+    assert_eq!(linear_to_srgb_f64(0.0), 0.0);
+    assert!(srgb_to_linear(-0.5) < 0.0);
+    assert!(linear_to_srgb(-0.5) < 0.0);
+}
+
+#[test]
+fn oklab_round_trips_srgb_primaries_and_gray() {
+    for (r, g, b) in [
+        (0.0_f32, 0.0, 0.0),
+        (1.0, 1.0, 1.0),
+        (1.0, 0.0, 0.0),
+        (0.0, 1.0, 0.0),
+        (0.0, 0.0, 1.0),
+        (0.25, 0.5, 0.75),
+    ] {
+        let [l, a, bk] = srgb_to_oklab(r, g, b);
+        let lin = oklab_to_linear_srgb(l, a, bk);
+        let back = [linear_to_srgb(lin[0]), linear_to_srgb(lin[1]), linear_to_srgb(lin[2])];
+        assert!(
+            (back[0] - r).abs() <= 1e-4 && (back[1] - g).abs() <= 1e-4 && (back[2] - b).abs() <= 1e-4,
+            "({r}, {g}, {b}) -> ({l}, {a}, {bk}) -> {back:?}"
+        );
+    }
+    let white = linear_srgb_to_oklab(1.0, 1.0, 1.0);
+    assert!((white[0] - 1.0).abs() <= 1e-5 && white[1].abs() <= 1e-5 && white[2].abs() <= 1e-5);
+}
