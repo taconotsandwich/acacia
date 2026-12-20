@@ -292,7 +292,7 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
 
     /// Whether this feature draws in only the outputs a planned frame picks
     /// for it, rather than in every output. See
-    /// [`AcaciaRenderPipelineFrame::plan`](crate::AcaciaRenderPipelineFrame::plan).
+    /// [`RenderFrame::plan`](crate::RenderFrame::plan).
     fn draws_once_per_frame(&self) -> bool {
         false
     }

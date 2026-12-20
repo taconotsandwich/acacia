@@ -86,7 +86,7 @@ fn captures_keep_the_scene_at_native_size_without_post_or_its_dependants() {
         sample_count: 4,
         ..Default::default()
     };
-    let mut frame = AcaciaRenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+    let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
     frame.render_output(&mut world, RenderOutputDescriptor::default());
     assert_eq!(
         *world.resource::<Built>().0.lock().unwrap(),
@@ -150,7 +150,7 @@ fn partial_capture_keeps_the_authored_scene_clear() {
         b: 0.5,
         a: 1.0,
     };
-    let mut frame = AcaciaRenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+    let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
     frame.render_output(
         &mut world,
         RenderOutputDescriptor {

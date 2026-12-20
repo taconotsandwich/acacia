@@ -71,8 +71,11 @@ pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use convergence::{RenderConvergence, camera_is_converged};
 pub use depth_resolve::{DepthResolveGpu, prepare_depth_resolve_gpu};
 pub use driver::{
-    AcaciaRenderPipelineFrame, KindCameras, PrepareRenderFrame, PrepareRenderOutput, RenderBeforeCameras,
-    RenderGraphExecuteError, RenderOutputDescriptor, RenderOutputPreparers, drive_render_pipeline,
+    AcaciaRenderPipeline, AcaciaRenderPipelineFrame, KindCameras, PrepareRenderFrame, PrepareRenderOutput,
+    RenderBeforeCameras, RenderFrame, RenderGraphExecuteError, RenderOutputDescriptor, RenderOutputPreparers,
+    RenderPipelineCallback, RenderPipelineDiagnostics, RenderPipelineHost, RenderPipelineOverrideDiagnostic,
+    RenderPipelineOverrideError, RenderPipelineOverridePolicy, clear_render_pipeline_host, drive_render_pipeline,
+    frame_execute_pass_buffer, frame_render_camera_by_address, install_render_pipeline, install_render_pipeline_host,
     output_render_extent, render_pipeline_system,
 };
 pub use error::RenderGraphError;

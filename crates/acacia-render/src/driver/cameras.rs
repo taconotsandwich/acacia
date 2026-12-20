@@ -7,7 +7,7 @@ use super::*;
 #[derive(Clone, Copy, Debug)]
 pub struct KindCameras {
     cameras: fn(&World) -> Vec<(i32, RenderOutputDescriptor)>,
-    render: fn(&mut World, &mut AcaciaRenderPipelineFrame<'_>, RenderOutputDescriptor),
+    render: fn(&mut World, &mut RenderFrame<'_>, RenderOutputDescriptor),
 }
 
 impl KindCameras {
@@ -16,7 +16,7 @@ impl KindCameras {
     /// decrease. `render` renders one of those outputs.
     pub fn new(
         cameras: fn(&World) -> Vec<(i32, RenderOutputDescriptor)>,
-        render: fn(&mut World, &mut AcaciaRenderPipelineFrame<'_>, RenderOutputDescriptor),
+        render: fn(&mut World, &mut RenderFrame<'_>, RenderOutputDescriptor),
     ) -> Self {
         Self { cameras, render }
     }
@@ -26,7 +26,7 @@ impl KindCameras {
 /// default output has none.
 pub(crate) struct FrameCamera {
     pub(crate) output: RenderOutputDescriptor,
-    pub(crate) render: Option<fn(&mut World, &mut AcaciaRenderPipelineFrame<'_>, RenderOutputDescriptor)>,
+    pub(crate) render: Option<fn(&mut World, &mut RenderFrame<'_>, RenderOutputDescriptor)>,
 }
 
 /// Every output the frame renders, in order.

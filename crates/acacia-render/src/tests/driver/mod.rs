@@ -2,6 +2,7 @@ use super::*;
 
 mod cameras;
 mod frame_passes;
+mod pipeline_frame;
 mod preparation;
 
 #[test]
@@ -108,7 +109,7 @@ fn an_output_draws_through_its_camera_kinds_pipeline_unless_its_renderer_has_one
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
-    let mut frame = AcaciaRenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+    let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
 
     for (kind, renderer, pass) in [
         (Some(CameraSourceKind::Camera2D), None, "camera2d"),
@@ -177,7 +178,7 @@ fn a_frame_knows_each_target_an_output_drew_into() {
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
-    let mut frame = AcaciaRenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+    let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
     assert!(!frame.has_drawn(None));
 
     frame.render_output(&mut world, RenderOutputDescriptor::default());
@@ -240,7 +241,7 @@ fn each_output_is_prepared_for_its_camera_before_its_graph_is_built() {
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
-    let mut frame = AcaciaRenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+    let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
     let camera = Entity::new(3, 1);
 
     for output in [
@@ -368,7 +369,7 @@ fn draws_once(world: &mut World, outputs: &[RenderOutputDescriptor], planned: bo
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
-    let mut frame = AcaciaRenderPipelineFrame::begin(world, &mut graph, &target, &settings);
+    let mut frame = RenderFrame::begin(world, &mut graph, &target, &settings);
     if planned {
         frame.plan(world, outputs.iter().map(PlannedOutput::from));
     }
@@ -458,7 +459,7 @@ fn a_partial_viewport_keeps_the_target_but_clears_the_textures_its_graph_allocat
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
-    let mut frame = AcaciaRenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+    let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
 
     for (viewport, clears_target) in [(CameraViewport::FULL, true), (half(0.5), false)] {
         frame.render_output(
@@ -513,7 +514,7 @@ fn dont_clear_loads_imported_output_but_initializes_its_scratch_attachments() {
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
-    let mut frame = AcaciaRenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+    let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
     for viewport in [CameraViewport::FULL, half(0.5)] {
         frame.render_output(
             &mut world,
@@ -546,7 +547,7 @@ fn inter_output_work_compiles_without_an_output_and_restores_the_view_graph_afte
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
-    let mut frame = AcaciaRenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+    let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
     let mut compiled = None;
     let result = frame.execute_graph(&mut world, |graph, _| {
         graph.add_compute_pass("inter_output", |builder| {
@@ -658,7 +659,7 @@ fn feature_gated_output_preparers_run_only_when_their_feature_draws() {
     let mut run_with_pipeline = |pipeline: AcaciaRenderer| {
         world.insert_resource(pipeline);
         let mut graph = RenderGraph::new(64, 64);
-        let mut frame = AcaciaRenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+        let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
         frame.render_output(&mut world, RenderOutputDescriptor::default());
         world.resource::<GuardedPrepareCount>().0
     };

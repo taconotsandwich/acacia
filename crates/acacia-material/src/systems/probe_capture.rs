@@ -1,7 +1,7 @@
 use super::*;
 use acacia_ecs::{Resource, World};
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::{AcaciaRenderPipelineFrame, CurrentRenderCamera, CurrentRenderZones, CurrentViewHistory};
+use acacia_render::{RenderFrame, CurrentRenderCamera, CurrentRenderZones, CurrentViewHistory};
 use acacia_render3d::{CaptureCamera3D, ProjectionType};
 use glam::{Mat3, Quat};
 
@@ -140,7 +140,7 @@ pub(crate) fn plan_probe_face(
 
 pub(crate) fn render_probe_face(
     world: &mut World,
-    frame: &mut AcaciaRenderPipelineFrame<'_>,
+    frame: &mut RenderFrame<'_>,
     face: &ProbeFace,
     target: u64,
 ) -> bool {

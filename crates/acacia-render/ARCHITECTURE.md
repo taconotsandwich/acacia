@@ -31,7 +31,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `timestamp_frame`, `gpu_profiler` | Per-pass GPU timestamps; `GpuProfiler` with `profiler-gpu` |
 | `feature`, `pipeline` | `AcaciaRenderFeature`, `RenderPassEvent`, `PipelineSlot`, `RenderingPath`, `PipelineWarmupError`; `AcaciaRenderer`, `CameraRenderers`, renderer warm-up |
 | `config` | `AcaciaRendererConfig` (with its kind's `settings`), `RenderConfigError`, `FeatureSettingError`, `RenderFeatureDescriptor`, `RenderFeatureConstructorRegistry`, `settings`, `compile_authored_renderer`, merging, `apply_authored_pipeline`, `apply_authored_config`, `assemble_default_renderers`, `assemble_renderers`, `apply_renderer_settings`, `RenderFeatureDiagnostic`, runtime overrides (`renderer_feature_count`, `renderer_feature_info`, `renderer_setting_schema`, `set_renderer_feature_enabled`, `set_renderer_feature_setting`, `insert_renderer_feature`, `remove_renderer_feature`, `move_renderer_feature`); with `authoring`: `compile_project_renderers`, `ProjectRendererCompileError`, `check_renderers_on_webgpu` (`src/config/target_check.rs`) |
-| `driver`, `frame_passes`, `frame_target`, `frame_views` | `render_pipeline_system`, `drive_render_pipeline`, `AcaciaRenderPipelineFrame`, `RenderGraphExecuteError`, `RenderOutputDescriptor` (`#[non_exhaustive]`, `new` plus `with_*`, `src/driver/output.rs`), `KindCameras` and the frame's camera plan (`src/driver/cameras.rs`); `FrameTarget`, `FrameTargetError`; `FrameRenderViews` |
+| `driver`, `frame_passes`, `frame_target`, `frame_views` | `render_pipeline_system`, `drive_render_pipeline`, `RenderFrame`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, `RenderPipelineCallback`, `RenderPipelineHost`, `RenderPipelineOverridePolicy`, `RenderPipelineDiagnostics`, `RenderGraphExecuteError`, `RenderOutputDescriptor` (`#[non_exhaustive]`, `new` plus `with_*`, `src/driver/output.rs`), `KindCameras` and the frame's camera plan (`src/driver/cameras.rs`), `src/driver/pipeline_frame.rs`; `FrameTarget`, `FrameTargetError`; `FrameRenderViews` |
 | `camera`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and the current camera and view; `CameraSourceKind`; the output's zone query (`CurrentRenderZones`); `ScreenSize`; `MultiviewSupport` |
 | `view_history`, `jitter`, `motion`, `reactive`, `convergence` | What a view carries between frames; projection jitter; the motion and reactive textures; `RenderConvergence` |
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
@@ -51,8 +51,8 @@ Package: `acacia-rendering`. Zone: runtime.
 - `AcaciaRenderer`: one renderer's features, each placed once, when added, by its
   `RenderPassEvent`, then order, then id; one with no event draws where it was added.
   `CameraRenderers` holds baked and camera-kind renderers and the quality level; outputs pick renderer, else kind, else live.
-- `AcaciaRenderPipelineFrame`: one frame of a render system; `render_output`
-  draws one camera output.
+- `RenderFrame`: internal frame driver whose `render_output` draws one camera output.
+- `AcaciaRenderPipeline` / `AcaciaRenderPipelineFrame`: narrow script frame trait and handle (`cameras`, `render_cameras`, `render_camera`, `execute_passes`) invoked through `RenderPipelineHost`, with `RenderPipelineOverridePolicy` fallback and `RenderPipelineDiagnostics`.
 - `FrameTarget`: the texture a frame draws into (`FrameTargetKind`) and
   the record of whether it rendered or why it failed.
 - `ViewHistoryStore`: per `ViewKey` (camera, kind, target) state across
@@ -65,7 +65,7 @@ Package: `acacia-rendering`. Zone: runtime.
    set since the last frame and prepares the depth resolve, filter and
    immediate GPU state once a device exists; `PreRender` begins the
    frame target and prepares zones after `PropagateTransforms`.
-2. `render_pipeline_system` calls `drive_render_pipeline` (skips without `FrameTarget`; records missing device, graph, renderer or unassembled `CameraRenderers`). Prepare plans zones, `CameraRenderers::register_kind_cameras` cameras and frame steps. `begin` runs frame passes; `render_cameras` plans outputs, runs before-camera steps, then renders each camera through its kind.
+2. `render_pipeline_system` calls `drive_render_pipeline` (skips without `FrameTarget`; records missing device, graph, renderer or unassembled `CameraRenderers`). Prepare plans zones, `CameraRenderers::register_kind_cameras` cameras and frame steps. `begin` runs frame passes; when `RenderPipelineHost` is installed its `AcaciaRenderPipeline::render` drives `AcaciaRenderPipelineFrame` (falling back to `render_cameras` with a `RenderPipelineDiagnostics` record under `FallbackToDefault`), else `render_cameras` plans outputs, runs before-camera steps and renders each camera through its kind.
 3. Per output, `render_output` validates the renderer against the target,
    sets extents, sample count and clears, begins the view history (with
    jitter), installs the zones, runs the `RenderOutputPreparers` of the
@@ -142,5 +142,5 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Entry points
 
-- `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`, `config::{assemble_default_renderers, assemble_renderers, apply_authored_config}`; `RenderFeatureConstructorRegistry::{ensure_in, register_feature, register_renderer_settings}`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::{renderer_mut, is_assembled, record_kind_post_assembly, register_kind_cameras, register_kind_settings, set_quality_level}`; `script_feature::{install_script_feature_host, register_script_feature, submit_script_feature_passes}`.
-- `script`: opt-in script surface re-exporting camera, sampler, `ScreenSize`, `RenderPassEvent`, `MaterialPassTag`, `AcaciaRenderTarget`, `AcaciaRenderCamera`, `AcaciaRenderPasses`, pass descriptors and `AcaciaRenderFeatureScript`.
+- `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`, `install_render_pipeline`, `install_render_pipeline_host`, `clear_render_pipeline_host`, `config::{assemble_default_renderers, assemble_renderers, apply_authored_config}`; `RenderFeatureConstructorRegistry::{ensure_in, register_feature, register_renderer_settings}`, `RenderOutputPreparers::{register, register_frame, register_before_cameras}`, `CameraRenderers::{renderer_mut, is_assembled, record_kind_post_assembly, register_kind_cameras, register_kind_settings, set_quality_level}`; `script_feature::{install_script_feature_host, register_script_feature, submit_script_feature_passes}`.
+- `script`: opt-in script surface re-exporting camera, sampler, `ScreenSize`, `RenderPassEvent`, `MaterialPassTag`, `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, `AcaciaRenderTarget`, `AcaciaRenderCamera`, `AcaciaRenderPasses`, pass descriptors and `AcaciaRenderFeatureScript`.

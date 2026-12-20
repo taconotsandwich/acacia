@@ -2,7 +2,7 @@ use super::*;
 use acacia_ecs::{Resource, World};
 use acacia_render::camera::CameraRenderType;
 use acacia_render::{
-    AcaciaRenderFeature, AcaciaRenderPipelineFrame, AcaciaRenderer, CameraRenderers, CameraSourceKind,
+    AcaciaRenderFeature, RenderFrame, AcaciaRenderer, CameraRenderers, CameraSourceKind,
     CurrentRenderCamera, CurrentRenderView, CurrentViewHistory, KindCameras, RenderGraph, RenderOutputDescriptor,
     ViewKey,
 };
@@ -71,7 +71,7 @@ fn cameras(world: &World) -> Vec<(i32, RenderOutputDescriptor)> {
     vec![(0, output(world))]
 }
 
-fn render(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>, _: RenderOutputDescriptor) {
+fn render(world: &mut World, frame: &mut RenderFrame<'_>, _: RenderOutputDescriptor) {
     let state = *world.resource::<RetainedOutput>();
     let camera = world.get_component::<Camera3D>(state.camera).unwrap().clone();
     let pose = *world.get_component::<WorldTransform3D>(state.camera).unwrap();
