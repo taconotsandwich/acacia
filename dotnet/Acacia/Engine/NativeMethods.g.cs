@@ -36328,6 +36328,30 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Validate and submit a versioned per-camera declared pass buffer for a script render feature on the addressed renderer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_submit_script_feature_passes")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_pipeline_submit_script_feature_passes_native(uint kind, IntPtr renderer_id_ptr, IntPtr feature_id_ptr, int feature_id_len, IntPtr event_ptr, int event_len, int order, ulong camera_entity, IntPtr passes_ptr, int passes_len);
+
+    internal static StatusCode acacia_render_pipeline_submit_script_feature_passes(uint kind, IntPtr renderer_id_ptr, IntPtr feature_id_ptr, int feature_id_len, IntPtr event_ptr, int event_len, int order, ulong camera_entity, IntPtr passes_ptr, int passes_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_submit_script_feature_passes_native(kind, renderer_id_ptr, feature_id_ptr, feature_id_len, event_ptr, event_len, order, camera_entity, passes_ptr, passes_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_submit_script_feature_passes_native(kind, renderer_id_ptr, feature_id_ptr, feature_id_len, event_ptr, event_len, order, camera_entity, passes_ptr, passes_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_submit_script_feature_passes", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Acquire the active render output's frozen zone query handle and optional selected anchor.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_zones_get")]

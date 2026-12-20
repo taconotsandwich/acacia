@@ -17,8 +17,10 @@ Package: `acacia-rendering`. Zone: runtime.
 - Exports runtime renderer feature control (`acacia_renderer_*`), addressed
   by `(kind, renderer)`, `acacia_renderer_get_setting_info` (native
   `SettingSchema`), `acacia_render_pipeline_apply_config` (routed through
-  `assemble_renderers`), and the quality level (`acacia_render_pipeline_get_quality_level`,
-  `_set_quality_level`, with -1 for automatic selection).
+  `assemble_renderers`), `acacia_render_pipeline_submit_script_feature_passes`
+  (versioned per-camera script pass buffers) and the quality level
+  (`acacia_render_pipeline_get_quality_level`, `_set_quality_level`, with -1
+  for automatic selection).
 - Exports `acacia_render_zones_get` for the output being drawn, and
   `acacia_graphics_snapshot`, the active backend and adapter as JSON.
 - Answers loaded-asset queries for `Texture` handles.
@@ -33,7 +35,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `src/lib.rs` | The `domain_ffi_exports!` table; `register` |
 | `texture` | RuntimeTexture lifecycle, pixels, properties, image upload; render textures; blit |
 | `screen_capture`, `render_zones`, `graphics` | Captures, zone query handles, adapter snapshot |
-| `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, quality level (`src/render_pipeline/quality.rs`) |
+| `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, quality level (`src/render_pipeline/quality.rs`), script pass submission (`src/render_pipeline/script_feature.rs`) |
 | `gpu_resources` | `GpuResourcesMask` and `RemovedGpuResources` |
 | `particle_system`, `particle_system_testkit` | Shared particle exports; their shared test suite |
 | `registration`, `loaded_asset` | `register` and the `Texture` loaded-asset query |
