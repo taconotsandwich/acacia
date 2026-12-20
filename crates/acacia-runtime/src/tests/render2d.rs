@@ -204,6 +204,7 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
     });
     app.add_resource(preparers);
     plugins::render::add_core_render_pipeline(&mut app, &config);
+    acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
     let cameras = [10, -10].map(|priority| {
         let entity = app.world.spawn();
         app.world.add_component(
