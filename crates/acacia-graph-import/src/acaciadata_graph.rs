@@ -2,13 +2,9 @@
 //!
 //! An authored `type = "Graph"` source is never catalogued as a runtime asset.
 //! It is compiled by the registered domain compiler into a runtime artifact
-//! (for the built-in shader domain, a WGSL `Shader`) plus a baked, immutable
-//! `…#graph/view.acaciadata` [`GraphView`](acacia_graph_view) subasset that
-//! the editor loads for authoring. When the source's domain has no registered
-//! compiler the import fails explicitly rather than copying the topology
-//! through.
-
-mod view;
+//! (for the built-in shader domain, a WGSL `Shader`). When the source's domain
+//! has no registered compiler the import fails explicitly rather than copying
+//! the topology through.
 
 use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
@@ -25,16 +21,12 @@ use acacia_graph::{
     GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileError, GraphCompileOutput,
     GraphCompilerRegistry, GraphDiagnostics, GraphSourceDocument, GraphTargetProfile,
 };
-use acacia_graph_view_build::GRAPH_VIEW_ENCODER_VERSION;
-
-use view::append_graph_view_output;
 
 use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed_data::{TypedDataImporter, import_analysis};
 
 const GRAPH_SOURCE_TYPE_NAME: &str = "Graph";
 const GRAPH_HANDLER_VERSION: &str = "0";
-const GRAPH_VIEW_OUTPUT_NAME: &str = "view.acaciadata";
 
 /// Bakes authored `type = "Graph"` sources with the compiler of each source's
 /// domain.
@@ -76,9 +68,9 @@ impl TypedDataImporter for GraphImporter {
 }
 
 /// Source-sensitive action variant for a `Graph` source: the handler version,
-/// the authored domain, the selected domain compiler's version, and the baked
-/// view encoder version. Missing compilers surface the same explicit error as
-/// import so action evaluation never silently accepts an un-compilable graph.
+/// the authored domain, and the selected domain compiler's version. Missing
+/// compilers surface the same explicit error as import so action evaluation
+/// never silently accepts an un-compilable graph.
 fn graph_action_variant(
     compilers: &GraphCompilerRegistry,
     source_path: &str,
@@ -91,7 +83,7 @@ fn graph_action_variant(
         ))
     })?;
     Ok(format!(
-        "{GRAPH_HANDLER_VERSION}|domain:{domain}|compiler:{}|graph-view:{GRAPH_VIEW_ENCODER_VERSION}",
+        "{GRAPH_HANDLER_VERSION}|domain:{domain}|compiler:{}",
         compiler.version()
     ))
 }
@@ -224,7 +216,7 @@ fn import_graph(
     let compile_result = compiler.compile(source.graph(), &mut compile_context);
     let (context_dependencies, context_diagnostics) = compile_context.finish();
 
-    let mut output = match compile_result {
+    let output = match compile_result {
         Ok(output) => output,
         Err(failure) => {
             return Err(graph_compile_failure(
@@ -243,8 +235,6 @@ fn import_graph(
             graph_diagnostics_summary(&context_diagnostics)
         )));
     }
-
-    append_graph_view_output(&source, ctx.source_path(), &mut output)?;
 
     validate_graph_compile_output(ctx.source_path(), &output)?;
 

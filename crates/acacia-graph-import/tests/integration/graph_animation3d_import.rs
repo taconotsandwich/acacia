@@ -145,6 +145,7 @@ fn authored_animation_graph_imports_as_a_loadable_runtime_graph() {
 
     let result = import_graph(&importer, &context)
         .unwrap_or_else(|error| panic!("authored Animation Graph import failed: {error}"));
+    assert_eq!(result.outputs.len(), 1);
     let primary = result.outputs.first().expect("primary graph output");
     assert_eq!(primary.type_name, "acacia.animation3d.animationgraph");
     assert!(primary.dependencies.contains(&clip_id));
@@ -157,11 +158,4 @@ fn authored_animation_graph_imports_as_a_loadable_runtime_graph() {
         .unwrap_or_else(|error| panic!("imported Animation Graph failed to load: {error}"));
     assert_eq!(graph.skeleton_id, skeleton_id);
     assert!(graph.clip_references.contains(&clip_id));
-
-    let view_output = result.outputs.last().expect("baked graph view output");
-    assert_eq!(view_output.type_name, "acacia.graphview.graphview");
-    assert_eq!(view_output.subasset.as_deref(), Some("graph/view.acaciadata"));
-    let view_bytes = fs::read(&view_output.output_path).unwrap();
-    let view = acacia_graph_view::decode_graph_view_asset(&view_bytes).unwrap();
-    assert_eq!(view.domain().key(), "acacia.animation3d");
 }

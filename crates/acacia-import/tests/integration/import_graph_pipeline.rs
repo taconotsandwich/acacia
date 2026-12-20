@@ -3,7 +3,6 @@ use acacia_graph::{
     EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphSourceDocument, GraphValue,
     NodeId, PortId, descriptor,
 };
-use acacia_graph_view::{GraphViewNodeId, decode_graph_view_asset};
 use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, Shader, ShaderGraphDescriptorKeys as Keys, shader_graph_domain};
 
 use crate::support;
@@ -88,8 +87,6 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
     std::fs::create_dir_all(&asset_dir).unwrap();
     let source_path = asset_dir.join("lit.acaciadata");
     let source = shader_graph_source();
-    let graph_id = source.graph().id;
-    let node_ids = source.graph().nodes.iter().map(|node| node.id).collect::<Vec<_>>();
     std::fs::write(&source_path, source.source_bytes()).unwrap();
 
     let target = acacia_asset::ImportTarget::default();
@@ -108,31 +105,12 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
     assert_eq!(shader.key().shader, format!("project://{asset_id}"));
 
     assert_eq!(entry.type_name(), "acacia.shader.shader");
-
-    let view_entry = transaction
-        .registry()
-        .lookup_by_path("assets/lit.acaciadata#graph/view.acaciadata")
-        .expect("baked immutable GraphView subasset");
-    assert_eq!(view_entry.type_name(), "acacia.graphview.graphview");
-    let view_bytes = std::fs::read(
-        transaction
-            .output_path(view_entry.id())
-            .expect("resolve GraphView artifact path")
-            .expect("recorded GraphView artifact path"),
-    )
-    .expect("GraphView bytes");
-    let view = decode_graph_view_asset(&view_bytes).expect("GraphView cache decodes");
-    assert_eq!(view.graph_id().value(), graph_id.value());
-    assert_eq!(view.domain().key(), shader_graph_domain().key.as_str());
-    assert_eq!(view.title(), "lit");
-    assert_eq!(view.nodes().len(), node_ids.len());
-    for id in node_ids {
-        assert!(view.node(GraphViewNodeId::from_uuid(id.value())).is_some());
-    }
     assert!(
-        !view_bytes
-            .windows(b"type = \"Graph\"".len())
-            .any(|window| window == b"type = \"Graph\"")
+        transaction
+            .registry()
+            .lookup_by_path("assets/lit.acaciadata#graph/view.acaciadata")
+            .is_none(),
+        "Graph import must not publish a baked view.acaciadata subasset"
     );
     drop(transaction);
 
@@ -144,6 +122,90 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
     let wgsl = String::from_utf8(raw_wgsl).expect("raw Stage 1 WGSL is UTF-8");
     assert!(wgsl.contains("fn fs_main"));
     assert!(!wgsl.contains("type = \"Graph\""));
+}
+
+#[test]
+fn reimporting_graph_drops_legacy_view_subasset_from_cache() {
+    let project = tempfile::tempdir().unwrap();
+    let asset_dir = project.path().join("assets");
+    std::fs::create_dir_all(&asset_dir).unwrap();
+    let source_path = asset_dir.join("lit.acaciadata");
+    let source = shader_graph_source();
+    std::fs::write(&source_path, source.source_bytes()).unwrap();
+
+    let target = acacia_asset::ImportTarget::default();
+    let service = support::import_service(project.path(), target.clone(), &["acacia-graph", "acacia-rendering"]);
+    let asset_id = service.import_file(&source_path).expect("initial Graph import").asset_id;
+
+    let stale_fragment = "graph/view.acaciadata";
+    let stale_key = format!("assets/lit.acaciadata#{stale_fragment}");
+
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).expect("begin write");
+    let savepoint = write.begin_savepoint().expect("begin savepoint");
+    let stale_file = savepoint.output_dir().join("legacy-view.acaciadata");
+    std::fs::write(&stale_file, b"legacy-baked-view").unwrap();
+    let prepared = savepoint.prepare(&[stale_file]).expect("prepare legacy view object");
+    let stale_sha = prepared.outputs().next().expect("prepared output").object_sha256().clone();
+    write.publish_savepoint(prepared).expect("publish legacy view object");
+
+    let stale_id = write
+        .registry_mut()
+        .register_generated_subasset(asset_id, stale_fragment, "acacia.graphview.graphview")
+        .expect("seed legacy view registry entry");
+    let source_key = write
+        .manifest(&target)
+        .expect("manifest")
+        .record_for_output(asset_id)
+        .expect("record for graph")
+        .action
+        .primary()
+        .source_key()
+        .clone();
+    let mut record = write
+        .manifest(&target)
+        .expect("manifest")
+        .get(&source_key)
+        .expect("initial import record")
+        .clone();
+    record.outputs.push(acacia_asset::ManifestOutput {
+        asset_id: stale_id,
+        subasset: Some(stale_fragment.to_owned()),
+        type_name: "acacia.graphview.graphview".to_owned(),
+        object_sha256: stale_sha,
+        dependencies: Vec::new(),
+    });
+    let old_importer = record.action.importer();
+    let old_action = acacia_asset::ImportActionIdentity::new(
+        record.action.primary().clone(),
+        record.action.source_inputs().to_vec(),
+        record.action.asset_dependencies().to_vec(),
+        record.action.settings().clone(),
+        record.action.target().clone(),
+        acacia_asset::ImporterActionIdentity::new(
+            old_importer.importer_id(),
+            old_importer.algorithm_version(),
+            format!("{}|graph-view:1", old_importer.action_variant()),
+            old_importer.package_identity(),
+            old_importer.engine_identity(),
+            old_importer.implementation().clone(),
+        )
+        .expect("legacy importer identity"),
+    )
+    .expect("legacy action identity");
+    record.action = old_action;
+    write
+        .manifest_mut(&target)
+        .upsert(record)
+        .expect("seed legacy view output");
+    write.commit().expect("commit seeded legacy state");
+
+    let reimported = service.import_file(&source_path).expect("reimport Graph");
+    assert_eq!(reimported.asset_id, asset_id);
+
+    let transaction = service.begin().expect("inspect reimport");
+    assert!(transaction.registry().lookup(asset_id).is_some());
+    assert!(transaction.registry().lookup(stale_id).is_none());
+    assert!(transaction.registry().lookup_by_path(&stale_key).is_none());
 }
 
 #[test]
