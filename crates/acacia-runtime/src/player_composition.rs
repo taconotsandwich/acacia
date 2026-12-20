@@ -1,5 +1,13 @@
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(feature = "acacia-rendering", feature = "internal-window", not(feature = "server"))
+))]
 use acacia_app::App;
 
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(feature = "acacia-rendering", feature = "internal-window", not(feature = "server"))
+))]
 use crate::RuntimeConfig;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::StartupError;
@@ -47,10 +55,18 @@ pub enum PlayerCompositionError {
 /// a packed player of the same project adds, in the same order, and the camera
 /// renderers its build would bake. Every player assembles its camera
 /// renderers through [`PlayerComposition::apply_renderers`].
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(feature = "acacia-rendering", feature = "internal-window", not(feature = "server"))
+))]
 pub struct PlayerComposition {
     pub(crate) config: RuntimeConfig,
 }
 
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    all(feature = "acacia-rendering", feature = "internal-window", not(feature = "server"))
+))]
 impl PlayerComposition {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn new(engine_packages: Vec<String>, renderers: acacia_loader::RendererManifest, output: PlayerOutput) -> Self {
