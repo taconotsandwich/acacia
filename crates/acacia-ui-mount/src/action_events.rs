@@ -249,7 +249,6 @@ impl<'a> UIActionSink<'a> {
         }
         let dom = instance.dom();
         let origin = instance.identify(node);
-        instance.note_cue_target(origin, key);
         let action = UIAction {
             canvas,
             window,
@@ -379,7 +378,6 @@ impl<'a> UIActionSink<'a> {
             self.pending = cancelable.then_some(id);
             return true;
         }
-        instance.note_cue_target(source.element, key);
         self.push(canvas, source, window, key, modifiers, payload)
     }
 

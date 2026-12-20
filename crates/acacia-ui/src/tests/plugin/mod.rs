@@ -14,7 +14,6 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount};
 
-mod audio_cues;
 mod commands;
 mod render_only;
 

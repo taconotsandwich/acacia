@@ -17,7 +17,7 @@ Package: `acacia-ui`. Zone: runtime.
   and encodes them under `authoring`.
 - Provides the `"acacia.ui"` inspection provider for live Play
   inspection.
-- Lists the stylesheets, images, fonts and audio cues a scene's UI
+- Lists the stylesheets, images and fonts a scene's UI
   documents refer to, for the node asset barrier, resolving relative URLs
   as the mount does.
 
@@ -51,7 +51,7 @@ Package: `acacia-ui`. Zone: runtime.
    advance between this set and style.
 3. `LateUpdate`: style, layout, shaping, popup placement, context
    claims and cursor sync, then semantics, the accessibility publish,
-   the script snapshot, audio cues and motion requests.
+   the script snapshot and motion requests.
 4. `PreRender`: surface layout, element images and `ui_paint_system`.
 5. Per render output: `ui_gpu_upload_system` through
    `RenderOutputPreparers`, against that output's physical grid.
@@ -113,7 +113,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 - The authoring gallery mounts capture and capture-stop attributes and
   checks that their event masks reach the document.
-- `src/tests/plugin/`: commands, audio cues, render-only worlds.
+- `src/tests/plugin/`: commands, render-only worlds.
 - `src/tests/text_renderer_descriptor/`: the `UICanvas` and
   `TextRenderer` codecs, the canvas field checks and scene readiness.
 - `src/tests/scene_assets.rs`: the asset keys a document's attributes

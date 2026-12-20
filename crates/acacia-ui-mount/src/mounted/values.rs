@@ -12,7 +12,7 @@ use acacia_ui_paint::UIDynamicSourceId;
 use super::{MountedUIInstance, UIHandleRefusal};
 
 mod view;
-pub(crate) use view::{format_inline_style, node_audio_cue};
+pub(crate) use view::format_inline_style;
 
 /// One record's stable identity, as the instance that selected it holds it.
 ///

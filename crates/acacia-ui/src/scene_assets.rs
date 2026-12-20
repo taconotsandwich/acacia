@@ -16,9 +16,6 @@ pub(crate) fn collect(
     let Some(server) = world.get_resource::<AssetServer>() else {
         return Vec::new();
     };
-    let collect_audio_cues = world
-        .get_resource::<acacia_ui_api::audio_cue::UIAudioCuePlayer>()
-        .is_some_and(|player| player.has_port());
     let mut references = Vec::new();
     let mut uses_fonts = scene.nodes.iter().any(|node| {
         node.components.iter().any(|(key, value)| {
@@ -60,14 +57,14 @@ pub(crate) fn collect(
                         }
                     }
                 }
-                declarations(&element.inline_style, collect_audio_cues, base, &mut references);
+                declarations(&element.inline_style, base, &mut references);
             }
             for rule in document.rules() {
-                declarations(&rule.declarations, collect_audio_cues, base, &mut references);
+                declarations(&rule.declarations, base, &mut references);
             }
             for keyframes in document.keyframes() {
                 for block in &keyframes.blocks {
-                    declarations(&block.declarations, collect_audio_cues, base, &mut references);
+                    declarations(&block.declarations, base, &mut references);
                 }
             }
             for face in document.font_faces() {
@@ -84,11 +81,11 @@ pub(crate) fn collect(
             let base = server.id_to_path(id);
             let base = base.as_deref().filter(|key| !key.starts_with("asset:"));
             for rule in &sheet.stylesheet.rules {
-                declarations(&rule.declarations, collect_audio_cues, base, &mut references);
+                declarations(&rule.declarations, base, &mut references);
             }
             for keyframes in &sheet.stylesheet.keyframes {
                 for block in &keyframes.blocks {
-                    declarations(&block.declarations, collect_audio_cues, base, &mut references);
+                    declarations(&block.declarations, base, &mut references);
                 }
             }
             for face in &sheet.stylesheet.font_faces {
@@ -116,17 +113,6 @@ pub(crate) fn collect(
     references
 }
 
-fn push_audio_cue_css_ref(raw: &str, base: Option<&str>, references: &mut Vec<String>) {
-    let Some(cue) = acacia_ui_style::AudioCue::parse_css(raw) else {
-        return;
-    };
-    match cue.source {
-        acacia_ui_api::audio_cue::AudioCueSource::None => {}
-        acacia_ui_api::audio_cue::AudioCueSource::Url(url) => references.push(resolved(url, base)),
-        acacia_ui_api::audio_cue::AudioCueSource::Asset(id) => references.push(id.to_string()),
-    }
-}
-
 /// `raw` as the mount resolves it: a relative URL joins onto the directory of
 /// `base`, the file it was written in.
 fn resolved(raw: String, base: Option<&str>) -> String {
@@ -146,20 +132,9 @@ fn push_ref(references: &mut Vec<String>, raw: &str, base: Option<&str>) {
     references.push(target.to_owned());
 }
 
-fn declarations(
-    values: &[acacia_ui_style::Declaration],
-    collect_audio_cues: bool,
-    base: Option<&str>,
-    references: &mut Vec<String>,
-) {
+fn declarations(values: &[acacia_ui_style::Declaration], base: Option<&str>, references: &mut Vec<String>) {
     for declaration in values {
         let written_as = declaration.value.written_as();
-        if acacia_ui_style::AudioCueSlot::is_cue_source_name(written_as) {
-            if collect_audio_cues {
-                push_audio_cue_css_ref(declaration.value.css(), base, references);
-            }
-            continue;
-        }
         let mut parser = Parser::new(declaration.value.css());
         urls(&mut parser, base, references);
         if written_as == "-acacia-material" {

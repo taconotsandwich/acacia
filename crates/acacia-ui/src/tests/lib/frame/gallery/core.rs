@@ -112,56 +112,6 @@ pub(super) fn document_structure() {
     changed_linked_document_replacement_reuses_key_and_requests_relative_css();
 }
 
-pub(super) fn audio_cues() {
-    use acacia_ui_api::audio_cue::AudioCueSource;
-    use acacia_ui_api::{UIEventId, UIEventPhase};
-    use acacia_ui_style::{AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY};
-
-    let mut decls = format!("{AUDIO_CUE_VOLUME_PROPERTY}: 0.5; ");
-    for meta in AUDIO_CUE_SLOTS {
-        decls.push_str(&format!(r#"{}: url("sfx/{}.wav"); "#, meta.css_name, meta.css_name));
-    }
-    let markup = format!(
-        concat!(
-            r#"<!DOCTYPE html><html><head><style>#cue-btn {{ {decls} }}</style></head>"#,
-            r#"<body><button id="cue-btn">Cue</button></body></html>"#,
-        ),
-        decls = decls
-    );
-    let (world, entity) = input_canvas(&markup, 200, 100);
-    let node = node_index(&world, entity, "#cue-btn");
-    let mounted = canvas(&world, entity);
-    let view = mounted.view();
-    for meta in AUDIO_CUE_SLOTS {
-        let expected_url = format!("sfx/{}.wav", meta.css_name);
-        let (src, vol) = view.audio_cue(node, meta.event, meta.phase).unwrap();
-        assert_eq!(src, AudioCueSource::Url(expected_url));
-        assert!((vol - 0.5).abs() < 1e-6);
-    }
-
-    // Verify inline style cues & runtime UIAudioCuePlayer integration.
-    let inline_markup = r#"<!DOCTYPE html><html><head><style>
-        button { width: 80px; height: 32px; -acacia-audio-cue-volume: 0.75; }
-    </style></head><body>
-        <button id="sh" style='-acacia-audio-cue-pointerenter: url("sfx/sh_hover.wav");
-            -acacia-audio-cue-click: url("sfx/sh_click.wav") 0.4'>Play</button>
-    </body></html>"#;
-    let (mut sworld, sentity) = input_canvas(inline_markup, 200, 100);
-    let snode = node_index(&sworld, sentity, "#sh");
-    {
-        let smounted = canvas(&sworld, sentity);
-        let sview = smounted.view();
-        let (hsrc, hvol) = sview.audio_cue(snode, UIEventId::Hover, UIEventPhase::Start).unwrap();
-        assert_eq!(hsrc, AudioCueSource::Url("sfx/sh_hover.wav".into()));
-        assert!((hvol - 0.75).abs() < 1e-6);
-        let (csrc, cvol) = sview.audio_cue(snode, UIEventId::Click, UIEventPhase::End).unwrap();
-        assert_eq!(csrc, AudioCueSource::Url("sfx/sh_click.wav".into()));
-        assert!((cvol - 0.3).abs() < 1e-6);
-    }
-    assert_eq!(AUDIO_CUE_VOLUME_PROPERTY, "-acacia-audio-cue-volume");
-    crate::ui_audio_cue_system(&mut sworld);
-}
-
 pub(super) fn document_text() {
     for tag in [
         "label", "p", "h1", "h2", "h3", "a", "b", "strong", "i", "em", "u", "s", "small", "code", "sub", "sup",

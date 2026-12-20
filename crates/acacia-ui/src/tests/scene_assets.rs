@@ -1,18 +1,10 @@
 use acacia_app::{App, Plugin};
 use acacia_core::AssetId;
-use acacia_ecs::World;
 use acacia_loader::AssetServer;
 use acacia_node::{NodeComponentRegistry, NodeFile};
-use acacia_ui_api::audio_cue::{UIAudioCuePlayer, UIAudioCuePort, UIAudioCueRequest};
 use acacia_ui_core::CompiledUIDocument;
 
 use super::collect;
-
-struct SilentPort;
-
-impl UIAudioCuePort for SilentPort {
-    fn play(&mut self, _world: &World, _request: UIAudioCueRequest<'_>) {}
-}
 
 fn ui_app() -> App {
     let mut app = App::new();
@@ -58,28 +50,8 @@ fn media_attributes_name_assets_and_no_other_attribute_does() {
 }
 
 #[test]
-fn inline_audio_cue_declarations_name_assets_only_while_an_audio_port_is_attached() {
-    let mut app = ui_app();
-    let cue = AssetId::new();
-    let markup = format!(
-        r#"<!DOCTYPE html><html><body>
-        <button id="go" data-hint="sfx/hint.wav"
-            style='-acacia-audio-cue-click: url("sfx/click.wav") 0.5;
-                   -acacia-audio-cue-pointerenter: url("asset:{cue}");
-                   -acacia-audio-cue-pointerdown: none'>Go</button>
-    </body></html>"#
-    );
-    assert_eq!(references(&app, &markup), Vec::<String>::new());
-
-    app.world.resource_mut::<UIAudioCuePlayer>().set_port(SilentPort);
-    let mut expected = vec!["sfx/click.wav".to_string(), cue.to_string()];
-    expected.sort();
-    assert_eq!(references(&app, &markup), expected);
-}
-
-#[test]
 fn style_declarations_name_their_urls_and_material() {
-    let mut app = ui_app();
+    let app = ui_app();
     let mat_id = AssetId::new();
     let bg_id = AssetId::new();
     let markup = format!(
@@ -89,13 +61,12 @@ fn style_declarations_name_their_urls_and_material() {
         .c {{ background-image: url("images/bg.png"); }}
         .d {{ --icon: wrap(url("images/nested.png")); }}
         .e {{ font-family: "Display Face"; }}
-        .f {{ -acacia-audio-cue-click: url("sfx/rule.wav"); }}
         .g {{ -acacia-material: url("asset:{mat_id}"); background-image: url("asset:{bg_id}"); }}
     </style></head><body>
-        <div class="a b c d e f g" style="border-image-source: url(images/border.png)"></div>
+        <div class="a b c d e g" style="border-image-source: url(images/border.png)"></div>
     </body></html>"#
     );
-    let mut silent = vec![
+    let mut expected = vec![
         bg_id.to_string(),
         "images/bg.png".to_owned(),
         "images/border.png".to_owned(),
@@ -103,14 +74,8 @@ fn style_declarations_name_their_urls_and_material() {
         mat_id.to_string(),
         "materials/rule.mat".to_owned(),
     ];
-    silent.sort();
-    assert_eq!(references(&app, &markup), silent);
-
-    app.world.resource_mut::<UIAudioCuePlayer>().set_port(SilentPort);
-    let mut heard = silent;
-    heard.push("sfx/rule.wav".to_owned());
-    heard.sort();
-    assert_eq!(references(&app, &markup), heard);
+    expected.sort();
+    assert_eq!(references(&app, &markup), expected);
 }
 
 #[test]
