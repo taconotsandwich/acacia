@@ -13,7 +13,9 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use acacia_animation3d_editor::session::SpritePreviewing;
+use acacia_animation3d_editor::{AnimationInspection, AnimationRow, EntrySelection};
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
+use acacia_behavior_editor::BehaviorInspection;
 use acacia_core::AssetId;
 use acacia_editor::host::EditorHost;
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
@@ -24,8 +26,6 @@ use acacia_editor::session::{EditorSession, InspectorFieldEdit};
 use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_graph::{GraphDocument, GraphElementId, GraphSourceDocument, NodeId};
-use acacia_animation3d_editor::{AnimationInspection, AnimationRow, EntrySelection};
-use acacia_graph_editor::BehaviorInspection;
 use acacia_graph_editor::inspector_lines::InspectorRouteError;
 use serde_json::{Value, json};
 

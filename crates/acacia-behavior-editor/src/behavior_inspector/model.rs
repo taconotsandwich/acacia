@@ -10,7 +10,7 @@ use acacia_editor_rs::{Value, json};
 use acacia_graph::GraphDocument;
 use base64::{Engine, engine::general_purpose::STANDARD};
 
-use crate::inspector_lines::{InspectorLine, InspectorRouteError, InspectorRoutes};
+use acacia_graph_editor::inspector_lines::{InspectorLine, InspectorRouteError, InspectorRoutes};
 
 /// Failure inspecting or driving behavior state through editor routes.
 #[derive(Debug)]

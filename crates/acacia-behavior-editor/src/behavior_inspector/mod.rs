@@ -8,12 +8,14 @@ use acacia_editor_rs::{EditorGui, EditorWindow, EditorWindows, WindowHandle, edi
 
 pub mod model;
 
-use crate::inspector_lines::{InspectorModel, InspectorRoutes, InspectorWindowCore, header_lines, on_click, section};
+use acacia_graph_editor::inspector_lines::{
+    InspectorModel, InspectorRoutes, InspectorWindowCore, header_lines, on_click, section,
+};
 use model::{BehaviorInspection, BehaviorInspectorError, InspectorRow};
 
 acacia_editor_rs::package_asset!("behavior-inspector.html");
 
-const DOCUMENT: &str = "package://acacia-graph/behavior-inspector.html";
+const DOCUMENT: &str = "package://acacia-behavior/behavior-inspector.html";
 const REFRESH: Duration = Duration::from_millis(250);
 /// As many lines of each kind as the document holds.
 const CONDITION_LINES: usize = 12;

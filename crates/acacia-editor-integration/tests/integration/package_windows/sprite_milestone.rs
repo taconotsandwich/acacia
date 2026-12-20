@@ -17,13 +17,13 @@ use std::cell::RefCell;
 use std::path::Path;
 
 use acacia_animation3d_editor::session::{AnimationEditing, SpriteFrames, SpritePreviewing};
+use acacia_animation3d_editor::{AnimationInspection, EntrySelection};
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
 use acacia_behavior::{BehaviorGraph, BehaviorVm, ExitCause, LayerStatus, LeafKind, LeafResult, VmYield};
 use acacia_core::AssetId;
 use acacia_core::playback::{PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackPhase, PlaybackResult, PlaybackRow};
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_graph::{EdgeId, GraphAssetValue, GraphValue, NodeId};
-use acacia_animation3d_editor::{AnimationInspection, EntrySelection};
 use serde_json::{Value, json};
 
 use super::animation_inspection::{MENU, NOTHING, WINDOW, routed};

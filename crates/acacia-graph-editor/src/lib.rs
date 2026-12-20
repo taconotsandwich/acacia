@@ -24,11 +24,7 @@ pub mod graph_projection;
 #[cfg(feature = "host")]
 pub mod graph_surface;
 
-#[cfg(feature = "behavior")]
-mod behavior;
-#[cfg(feature = "behavior")]
-mod behavior_inspector;
-#[cfg(any(feature = "inspector", feature = "behavior"))]
+#[cfg(feature = "inspector")]
 pub mod inspector_lines;
 #[cfg(feature = "schemas")]
 mod shader;
@@ -36,14 +32,6 @@ mod shader;
 #[cfg(feature = "shell")]
 mod shell;
 
-#[cfg(feature = "behavior")]
-pub use behavior::BehaviorGraph;
-#[cfg(feature = "behavior")]
-pub use behavior_inspector::model::{
-    BehaviorInspection, BehaviorInspectorError, InspectorCondition, InspectorRow, RowSelection,
-};
-#[cfg(feature = "behavior")]
-pub use inspector_lines::{InspectorLine, InspectorRouteError, InspectorRoutes};
 #[cfg(feature = "schemas")]
 pub use shader::ShaderGraphSchema;
 

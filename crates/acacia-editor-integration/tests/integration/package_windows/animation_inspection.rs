@@ -12,12 +12,12 @@ use acacia_animation3d::clip::AnimationClip;
 use acacia_animation3d::graph::authoring::{AnimationGraphDescriptorKeys as Keys, compile_authored_animation_graph};
 use acacia_animation3d::inspection::AnimationEntryTarget;
 use acacia_animation3d::skeleton::Skeleton;
+use acacia_animation3d_editor::{AnimationInspection, AnimationRow, EntrySelection};
 use acacia_core::{Asset, AssetId};
 use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_graph::{GraphElementId, GraphSourceDocument};
-use acacia_animation3d_editor::{AnimationInspection, AnimationRow, EntrySelection};
 use acacia_graph_editor::inspector_lines::InspectorRouteError;
 use serde_json::Value;
 

@@ -1,9 +1,9 @@
 # acacia-behavior-editor
 
-The editor side of the `acacia-behavior` package. It holds no editor
-code: depending on it links `acacia-behavior` with its `inspection`
-feature into the editor image, so a play session can inspect and force
-behavior brains.
+The editor side of the `acacia-behavior` package: links `acacia-behavior`
+with its `inspection` feature into the editor image so a play session can
+inspect and force behavior brains, and with `graph` provides the Behavior
+Graph schema and Behavior Inspector window.
 
 Package: `acacia-behavior`. Zone: tooling.
 
@@ -13,41 +13,59 @@ Package: `acacia-behavior`. Zone: tooling.
   nothing to the `EditorRegistry`.
 - Links the behavior inspection provider into the editor, and with
   `runtime` links `acacia-editor-runtime`, the play backend that serves it.
-- Holds no graph authoring: behavior graphs are edited in
-  `acacia-graph-editor` behind its `behavior` feature.
+- Holds the `BehaviorGraph` schema provider and `BehaviorInspector` window
+  behind the `graph` feature, reusing `inspector_lines` from
+  `acacia-graph-editor`.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `register`, empty |
+| `src/lib.rs` | `register`, empty, and `graph` re-exports |
+| `behavior` | `BehaviorGraph`: `graph_schema` provider for `acacia.behavior` |
+| `behavior_inspector` | `BehaviorInspector` window and `BehaviorInspection` model (document in `editor-assets/behavior-inspector.html`, compiled by `build.rs`) |
 
 ## Key types
 
-- None of its own. The inspection types it links are
-  `acacia-behavior`'s `inspection` module.
+- `BehaviorGraph`: `graph_schema` provider for `acacia.behavior` (`graph`).
+- `BehaviorInspection`, `BehaviorInspectorError`: the Behavior Inspector
+  model and errors (`graph`).
+- The runtime inspection types it links are `acacia-behavior`'s `inspection`
+  module.
 
 ## Invariants and decisions
 
-1. The dependencies are kept for linking, not for calls, so
-   `[package.metadata.cargo-machete]` lists them as ignored.
+1. `acacia-editor-runtime` is kept for linking when `runtime` is enabled, so
+   `[package.metadata.cargo-machete]` lists it as ignored.
 2. Inspection only reaches a brain through `InspectionTransport` in an
    active play session; a request naming another session is refused as
    `StaleSession`.
+3. `BehaviorGraph` rereads the project's task catalog on every call.
+4. `BehaviorInspection` reads only through editor routes, so the panel, a
+   piped session and a test get the same answers; a row read at an older
+   revision moves nothing.
 
 ## Dependencies
 
 - `acacia-editor-protocol`, `acacia-behavior` (`inspection`, no default
-  features); `runtime` adds `acacia-editor-runtime`.
-- Dependents: `acacia-editor-app` (its `editor-package-acacia-behavior`
-  feature).
+  features); `runtime` adds `acacia-editor-runtime`; `graph` adds
+  `acacia-behavior/graph-authoring`, `acacia-binary`
+  (`typed-payload-encoding`), `acacia-editor-rs` (`graph`), `acacia-graph`,
+  `acacia-graph-editor` (`inspector`), `acacia-paths`, `acacia-script-rs`,
+  `base64`, `serde_json`, and `acacia-editor-build` to build.
+- Dependents: `acacia-editor-app` (`editor-package-acacia-behavior`, with
+  `graph` enabled by `acacia-graph`).
 
 ## Features
 
 - `runtime`: links `acacia-editor-runtime`; the integration test needs it.
+- `graph`: enables `BehaviorGraph` and `BehaviorInspector` (turned on when
+  `acacia-graph` is enabled in `acacia-editor-app`).
 
 ## Testing
 
+- `src/tests/behavior_inspector.rs` (needs `graph`): the Behavior Inspector
+  model and routes.
 - `tests/integration/main.rs` (needs `runtime`): the image links the
   behavior inspection provider, and an editor play session captures a
   brain record and forces a condition through `InspectionTransport`.
@@ -56,3 +74,5 @@ Package: `acacia-behavior`. Zone: tooling.
 ## Entry points
 
 - `register`, called from `crates/acacia-editor-app/src/package_editors.rs`.
+- `open_behavior_inspector`, the Window menu item of the Behavior Inspector
+  (`graph`).

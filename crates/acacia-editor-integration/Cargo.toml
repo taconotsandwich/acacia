@@ -270,6 +270,7 @@ acacia-graph = [
     "dep:acacia-graph-editor",
     "acacia-graph-editor/host",
     "acacia-animation3d-editor?/graph",
+    "acacia-behavior-editor?/graph",
     "acacia-behavior?/graph-authoring",
 ]
 acacia-video = [
@@ -401,7 +402,6 @@ acacia-behavior = [
     "acacia-editor-shaders?/acacia-behavior",
     "dep:acacia-behavior-editor",
     "dep:acacia-behavior",
-    "acacia-graph-editor?/behavior",
 ]
 acacia-collections = [
     "acacia-core",
