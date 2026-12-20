@@ -5,9 +5,6 @@ using Acacia.Engine.Zones;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 using Acacia.Engine.Audio;
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH
-using Acacia.Engine.Graph;
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
 using Acacia.Engine.Animation2D;
 #endif
@@ -36,9 +33,6 @@ public static partial class Assets
         RegisterDataAssetType<AcaciaDataAsset>("AcaciaDataAsset");
         RegisterLoader(new NodeAssetLoader());
         RegisterCatalogType<NodeAsset>("acacia.node.nodeasset");
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH
-        RegisterCatalogType<GraphViewAsset>("acacia.graphview.graphview");
-#endif
         RegisterAssetServerAsset<BytesAsset>("acacia.loader.bytes", static (id, handle) => new BytesAsset(id, handle));
         RegisterAssetServerAsset<ZoneProfileAsset>(ZoneProfileAsset.TypeName, static (id, handle) =>
             new ZoneProfileAsset(id, handle)

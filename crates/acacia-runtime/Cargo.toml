@@ -129,7 +129,6 @@ editor-host = [
     "acacia-animation3d?/authoring",
     "acacia-audio?/authoring",
     "acacia-behavior?/inspection",
-    "acacia-graph-view-ui?/authoring",
     "acacia-light2d?/authoring",
     "acacia-navigation2d?/authoring",
     "acacia-navigation3d?/authoring",
@@ -530,7 +529,6 @@ scripting-rs = [
 ]
 acacia-graph = [
     "acacia-ui",
-    "dep:acacia-graph-view-ui",
 ]
 acacia-tilemap = [
     "acacia-rendering2d",
@@ -661,7 +659,6 @@ acacia-environment = { path = "../acacia-environment", default-features = false,
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-rhi = { path = "../acacia-rhi", optional = true }
-acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-input = { path = "../acacia-input", default-features = false, optional = true }
 acacia-inspection = { path = "../acacia-inspection", optional = true }

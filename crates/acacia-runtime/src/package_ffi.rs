@@ -67,11 +67,6 @@ pub fn register() {
     acacia_particles3d_ffi::register();
     #[cfg(feature = "acacia-water")]
     acacia_water_ffi::register();
-    #[cfg(feature = "acacia-graph")]
-    {
-        struct GraphPackage;
-        acacia_scripting_core::requested_assets::register::<GraphPackage>(&["acacia.graphview.graphview"]);
-    }
 }
 
 /// Run the package FFI registration an engine host runs when it builds
@@ -125,8 +120,6 @@ pub(crate) fn enabled_packages() -> Vec<String> {
         "acacia-ui",
         #[cfg(feature = "acacia-audio")]
         "acacia-audio",
-        #[cfg(feature = "acacia-graph")]
-        "acacia-graph",
         #[cfg(feature = "acacia-video")]
         "acacia-video",
         #[cfg(feature = "acacia-physics")]

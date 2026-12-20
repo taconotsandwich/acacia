@@ -298,7 +298,6 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "WaterSurface" | "Buoyancy" => "acacia-water",
 
         "UICanvas" | "TextRenderer" => "acacia-ui",
-        "GraphViewer" => "acacia-graph",
         // `RenderLayers`, `Tags`, `Disabled`, `Zone2D`, and `Zone3D` are the
         // authoring components owned by the always-enabled core package
         // (`NodePlugin` / `acacia-zone`). Naming them explicitly keeps them out

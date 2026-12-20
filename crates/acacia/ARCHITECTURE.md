@@ -27,7 +27,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The core tier modules, `script`, `test_harness`, `__private`, `editor` and one module per namespace: `pub use <crate>::script as <module>` for a crate that holds the namespace alone, a per-dimension submodule of a crate's `script`, or a `pub mod` that lists items of several script modules by name; `ui` and `graph` are crates whole |
+| `src/lib.rs` | The core tier modules, `script`, `test_harness`, `__private`, `editor` and one module per namespace: `pub use <crate>::script as <module>` for a crate that holds the namespace alone, a per-dimension submodule of a crate's `script`, or a `pub mod` that lists items of several script modules by name; `ui` is a crate whole |
 | `src/profiler.rs` | `Profiler` and `ProfilerScope` |
 | `tests/integration/` | The integration binary: `tween_targets` and the `rust_facade` probes |
 
@@ -55,8 +55,8 @@ Package: none. Zone: runtime.
   settings of `acacia-render` and `acacia-post`, `FilterMode`, `SkinInfluence`), `persistence` (`acacia-storage`, the
   save types, and `Options`, `OptionsType` and `SaveSystem` with `script`) and `window` (`acacia-window`,
   `WindowMode`, `CursorLockMode`). `app`, `core`, `ecs` and `script` stay whole and keep what they share with these.
-- `ui` and `graph` are the `acacia-ui` and `acacia-graph-view-ui` crates whole, under the UI API freeze, until the UI
-  review gives them script modules; the twin check leaves them out.
+- `ui` is the `acacia-ui` crate whole, under the UI API freeze, until the UI
+  review gives it a script module; the twin check leaves it out.
 - `editor`, on with `editor-assets` or `editor`: the `Acacia.Editor` API, one submodule per C# namespace with twins.
   `editor` holds `EditorEvents`, `EditorGui` and `EditorLighting`; `assets` the importer API of `acacia-asset`'s
   script module (`Importer`, `ImporterMetadata`, `invoke_importer`, ...) with `editor-assets` and `AssetPostprocessor`
@@ -83,7 +83,7 @@ Package: none. Zone: runtime.
    dependency would put an optional facade package in the core closure.
 5. `tween_targets` compiles through the facade because tests of `acacia-tween` alone cannot see a missing feature
    forwarding edge.
-6. A module re-exports `script` modules or their items and nothing else, `ui`, `graph`, `glam` and `uuid` aside: what
+6. A module re-exports `script` modules or their items and nothing else, `ui`, `glam` and `uuid` aside: what
    a game needs from a crate goes into that crate's `script` module, so the twin check sees it. Past the core tier a
    module is one `Acacia.Engine` namespace, missing twins aside; one fed by several crates or by part of one lists its
    items by name, never by glob. `editor` re-exports only items of script modules, each by name.

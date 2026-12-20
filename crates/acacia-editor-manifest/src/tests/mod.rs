@@ -509,23 +509,19 @@ fn every_builtin_component_has_a_deliberate_package_attribution() {
 
 /// Every package id `component_package_id` can return must name a real engine
 /// package (the always-enabled core package, or a catalog spec). This walks
-/// the harvested attributions plus the arms the headless harvest does not
-/// exercise (`GraphViewer`), so a typo or a stale package id fails loudly rather
-/// than filtering that component out of every project.
+/// the harvested attributions so a typo or a stale package id fails loudly
+/// rather than filtering that component out of every project.
 #[test]
 fn every_resolvable_package_id_is_a_catalog_engine_package() {
     let catalog = acacia_engine_packages::catalog();
     let is_engine_package = |id: &str| id == REQUIRED_ENGINE_PACKAGE || catalog.iter().any(|spec| spec.id == id);
 
     let manifest = build_builtin_manifest();
-    let mut ids: Vec<&str> = manifest
+    let ids: Vec<&str> = manifest
         .components
         .iter()
         .map(|component| component_package_id(&component.name))
         .collect();
-    // `GraphViewer` maps to `acacia-graph` but is not harvested by the headless
-    // manifest build (no graph plugin is added), so validate its arm directly.
-    ids.push(component_package_id("GraphViewer"));
 
     for id in ids {
         assert!(
@@ -536,8 +532,8 @@ fn every_resolvable_package_id_is_a_catalog_engine_package() {
 }
 
 /// Spot-check the corrected attributions against the build-side authoring
-/// provenance: the 2D lights belong to `acacia-lighting2d` (not `acacia-rendering2d`),
-/// `GraphViewer` to `acacia-graph`, and `RenderLayers` to the core package.
+/// provenance: the 2D lights belong to `acacia-lighting2d` (not `acacia-rendering2d`)
+/// and `RenderLayers` to the core package.
 #[test]
 fn spot_check_component_package_attributions() {
     for light in ["PointLight2D", "DirectionalLight2D", "AmbientLight", "ShadowCaster"] {
@@ -547,7 +543,6 @@ fn spot_check_component_package_attributions() {
             "{light} belongs to acacia-lighting2d"
         );
     }
-    assert_eq!(component_package_id("GraphViewer"), "acacia-graph");
     assert_eq!(component_package_id("RenderLayers"), REQUIRED_ENGINE_PACKAGE);
 }
 

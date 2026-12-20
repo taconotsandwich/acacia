@@ -125,9 +125,9 @@ Package: `acacia-ui`. Zone: runtime.
   grammar; `glam`, `serde`, `thiserror`, `bitflags`.
 - Dependents: `acacia-ui` and its `core`, `compiler`, `layout`, `text`,
   `mount`, `draw`, `input`, `script`, `ffi` and `editor` crates;
-  `acacia-editor-host`, `acacia-editor-app`, `acacia-graph-view-ui`,
-  `acacia-tween`, `acacia-video`, `acacia-bindgen`, `acacia-dev-docs` and
-  several editor crates.
+  `acacia-editor-host`, `acacia-editor-app`, `acacia-tween`,
+  `acacia-video`, `acacia-bindgen`, `acacia-dev-docs` and several editor
+  crates.
 
 ## Features
 

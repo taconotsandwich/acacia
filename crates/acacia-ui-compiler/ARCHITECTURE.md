@@ -100,8 +100,7 @@ Package: `acacia-ui`. Zone: runtime.
   `acacia-ui-editor`, `acacia-ui-ffi` and `acacia-ui-mount` (optional),
   `acacia-editor-build`, `acacia-build`, `acacia-editor-app`,
   `acacia-runtime` (with its `acacia-ui` feature), `acacia-tween` and
-  `acacia-video`; `acacia-ui-input` and
-  `acacia-graph-view-ui` at build time.
+  `acacia-video`; `acacia-ui-input` at build time.
 
 ## Features
 

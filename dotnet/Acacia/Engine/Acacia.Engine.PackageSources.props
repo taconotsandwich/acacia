@@ -125,7 +125,6 @@
     <Compile Include="GameplayAssemblyLoader.cs" />
     <Compile Include="GameplayAssemblyLoader.Testing.cs" />
     <Compile Include="GameplayRegistrationOwner.cs" />
-    <Compile Include="Graph/GraphViewAsset.cs" />
     <Compile Include="GroupAttribute.cs" />
     <Compile Include="HelpUrlAttribute.cs" />
     <Compile Include="HideInAddComponentMenuAttribute.cs" />

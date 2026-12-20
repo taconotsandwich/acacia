@@ -29,7 +29,6 @@ default = [
     "acacia-tilemap3d",
     "acacia-ui",
     "acacia-audio",
-    "acacia-graph",
     "acacia-video",
     "acacia-physics",
     "acacia-physics2d",

@@ -135,7 +135,10 @@ fn reimporting_graph_drops_legacy_view_subasset_from_cache() {
 
     let target = acacia_asset::ImportTarget::default();
     let service = support::import_service(project.path(), target.clone(), &["acacia-graph", "acacia-rendering"]);
-    let asset_id = service.import_file(&source_path).expect("initial Graph import").asset_id;
+    let asset_id = service
+        .import_file(&source_path)
+        .expect("initial Graph import")
+        .asset_id;
 
     let stale_fragment = "graph/view.acaciadata";
     let stale_key = format!("assets/lit.acaciadata#{stale_fragment}");
@@ -145,7 +148,12 @@ fn reimporting_graph_drops_legacy_view_subasset_from_cache() {
     let stale_file = savepoint.output_dir().join("legacy-view.acaciadata");
     std::fs::write(&stale_file, b"legacy-baked-view").unwrap();
     let prepared = savepoint.prepare(&[stale_file]).expect("prepare legacy view object");
-    let stale_sha = prepared.outputs().next().expect("prepared output").object_sha256().clone();
+    let stale_sha = prepared
+        .outputs()
+        .next()
+        .expect("prepared output")
+        .object_sha256()
+        .clone();
     write.publish_savepoint(prepared).expect("publish legacy view object");
 
     let stale_id = write

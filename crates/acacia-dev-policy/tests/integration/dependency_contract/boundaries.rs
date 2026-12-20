@@ -17,18 +17,6 @@ struct Boundary {
 
 const BOUNDARIES: &[Boundary] = &[
     Boundary {
-        package: "acacia-graph-view-ui",
-        names: &["acacia-graph", "acacia-graph-view-build", "acacia-import"],
-        prefixes: &["acacia-editor", "acacia-scripting"],
-        why: "the runtime UI projection excludes authoring, the encoder and scripting",
-    },
-    Boundary {
-        package: "acacia-graph-view",
-        names: &["acacia-graph", "acacia-graph-view-build", "toml", "toml_edit"],
-        prefixes: &[],
-        why: "the runtime view only decodes",
-    },
-    Boundary {
         package: "acacia-graph",
         names: &[],
         prefixes: &[

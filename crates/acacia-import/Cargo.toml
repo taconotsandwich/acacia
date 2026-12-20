@@ -34,7 +34,6 @@ default = [
     "acacia-tilemap3d",
     "acacia-ui",
     "acacia-audio",
-    "acacia-graph",
     "acacia-video",
     "acacia-physics",
     "acacia-physics2d",
@@ -118,7 +117,6 @@ acacia-ui = [
 acacia-graph = [
     "acacia-ui",
     "dep:acacia-graph-import",
-    "dep:acacia-graph-view-ui",
 ]
 acacia-video = [
     "acacia-ui",
@@ -313,7 +311,6 @@ acacia-animation2d = { path = "../acacia-animation2d", features = ["authoring"],
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", features = ["runtime"], optional = true }
 acacia-environment = { path = "../acacia-environment", features = ["runtime"], optional = true }
-acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"], optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
