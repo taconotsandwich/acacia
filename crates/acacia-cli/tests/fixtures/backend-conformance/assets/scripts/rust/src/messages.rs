@@ -1,16 +1,15 @@
 use std::sync::Arc;
 
 use acacia::networking::{ChannelKind, NetInbox, NetMessage, NetSession, Sender};
-use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Serialize, Deserialize, NetMessage)]
+#[derive(Clone, NetMessage)]
 #[net_message(namespace = "BackendConformance")]
 pub struct ConformancePing {
     pub client_nonce: u64,
     pub sequence: u32,
 }
 
-#[derive(Clone, Serialize, Deserialize, NetMessage)]
+#[derive(Clone, NetMessage)]
 #[net_message(namespace = "BackendConformance")]
 pub struct ConformancePong {
     pub client_nonce: u64,

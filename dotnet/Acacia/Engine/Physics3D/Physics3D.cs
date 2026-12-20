@@ -541,7 +541,7 @@ public static class Physics3D
             new Vector3(hit.Point.X, hit.Point.Y, hit.Point.Z),
             new Vector3(hit.Normal.X, hit.Normal.Y, hit.Normal.Z),
             hit.Distance,
-            new EntityRef(new Entity { Bits = hit.Entity })
+            new Entity(hit.Entity)
         );
 
     private static unsafe Entity[] RawOverlapSphere(Vector3 center, float radius, FfiPhysicsQuery query, int capacity)
@@ -670,7 +670,7 @@ public static class Physics3D
 
         var overlaps = new PhysicsOverlap3D[entities.Length];
         for (int i = 0; i < entities.Length; i++)
-            overlaps[i] = new PhysicsOverlap3D(new EntityRef(entities[i]));
+            overlaps[i] = new PhysicsOverlap3D(entities[i]);
 
         return overlaps;
     }
@@ -679,7 +679,7 @@ public static class Physics3D
     {
         int written = Math.Min(entities.Length, results.Length);
         for (int i = 0; i < written; i++)
-            results[i] = new PhysicsOverlap3D(new EntityRef(entities[i]));
+            results[i] = new PhysicsOverlap3D(entities[i]);
 
         return written;
     }

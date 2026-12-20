@@ -9,7 +9,7 @@ public sealed partial class Animator3D
         if ((uint)candidateCount > 256)
             throw new ArgumentOutOfRangeException(nameof(candidateCount));
         AnimationRuntime.Check(
-            NativeMethods.acacia_animator3d_configure_diagnostics(Entity.Inner, enabled ? candidateCount : -1)
+            NativeMethods.acacia_animator3d_configure_diagnostics(Entity, enabled ? candidateCount : -1)
         );
     }
 
@@ -18,7 +18,7 @@ public sealed partial class Animator3D
     /// </summary>
     internal unsafe AnimatorDiagnosticsSnapshot? GetDiagnostics()
     {
-        int probe = NativeMethods.acacia_animator3d_diagnostics(Entity.Inner, 0, 0);
+        int probe = NativeMethods.acacia_animator3d_diagnostics(Entity, 0, 0);
         if (probe == int.MinValue)
             throw new InvalidOperationException(NativeErrors.Describe("Animation diagnostics unavailable"));
         if (probe == 0)
@@ -28,7 +28,7 @@ public sealed partial class Animator3D
         byte[] bytes = new byte[-probe];
         int written;
         fixed (byte* pointer = bytes)
-            written = NativeMethods.acacia_animator3d_diagnostics(Entity.Inner, (nint)pointer, bytes.Length);
+            written = NativeMethods.acacia_animator3d_diagnostics(Entity, (nint)pointer, bytes.Length);
         if (written != bytes.Length)
             throw new InvalidOperationException("Animation diagnostics changed while being copied.");
         return AnimatorDiagnosticsSnapshot.Parse(bytes);

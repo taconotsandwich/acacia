@@ -9,7 +9,7 @@ internal static unsafe class ScriptFixedBlobHostOperations
         uint length = 0;
         uint generation = 0;
         StatusCode status = NativeMethods.acacia_script_fixed_arena_slot_lookup(
-            new Entity { Bits = owner.EntityBits },
+            new Entity(owner.EntityBits),
             new ScriptTypeId { Id = owner.TypeId },
             owner.TableOwnerId,
             (IntPtr)(&page),

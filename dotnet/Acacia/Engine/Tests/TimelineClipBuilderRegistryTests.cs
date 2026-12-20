@@ -21,9 +21,9 @@ public class TimelineClipBuilderRegistryTests
         public readonly List<Vector3> Applies = new();
         public string PropertyPath => "Custom.Vec3";
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-        public void Apply(EntityRef entity, Vector3 value) => Applies.Add(value);
+        public void Apply(Entity entity, Vector3 value) => Applies.Add(value);
     }
 
     [Fact]

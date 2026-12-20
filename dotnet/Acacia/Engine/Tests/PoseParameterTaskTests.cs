@@ -21,7 +21,7 @@ public class PoseParameterTaskTests
             ["acacia_animator3d_parameter_kind", .. AnimationNativeWorld.Exports]
         );
 
-    private static PoseRig Rig(AnimationNativeWorld world, EntityRef entity)
+    private static PoseRig Rig(AnimationNativeWorld world, Entity entity)
     {
         var rig = new PoseRig(world, entity);
         world.Step(AnimationTaskBrain.FrameSeconds);
@@ -34,7 +34,7 @@ public class PoseParameterTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
 
         Assert.Equal(LayerStatus.Success, new AnimationTaskBrain(world, entity, SetFloat("speed", 2.5f)).Frame());
@@ -54,7 +54,7 @@ public class PoseParameterTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         var rig = new PoseRig(world, entity);
         var brain = new AnimationTaskBrain(world, entity, SetFloat("speed", 4f));
 
@@ -70,12 +70,12 @@ public class PoseParameterTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef nothing = world.Spawn();
+        Entity nothing = world.Spawn();
         world.AttachPoseAnimator(nothing, AssetRef<AnimationGraphAsset>.From(AssetId.New()));
-        EntityRef broken = world.Spawn();
+        Entity broken = world.Spawn();
         world.AttachPoseAnimator(broken, world.Unloadable<AnimationGraphAsset>());
 
-        foreach (EntityRef entity in new[] { nothing, broken })
+        foreach (Entity entity in new[] { nothing, broken })
         {
             var brain = new AnimationTaskBrain(world, entity, SetFloat("speed", 4f));
             Assert.Equal(LayerStatus.Failure, brain.RunToEnd());
@@ -89,7 +89,7 @@ public class PoseParameterTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(world, entity, SetFloat("speed", 5f, PoseParameterScope.WhileRunning));
 
@@ -109,7 +109,7 @@ public class PoseParameterTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(world, entity, SetFloat("speed", 5f, PoseParameterScope.WhileRunning));
         brain.Frame();
@@ -126,7 +126,7 @@ public class PoseParameterTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(world, entity, BindFloat("speed", Key));
 
@@ -148,7 +148,7 @@ public class PoseParameterTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
 
         var armed = new AnimationTaskBrain(world, entity, BindBool("armed", Key));
@@ -172,7 +172,7 @@ public class PoseParameterTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         Rig(world, entity);
 
         var empty = new AnimationTaskBrain(world, entity, BindFloat("speed", Key));
@@ -191,7 +191,7 @@ public class PoseParameterTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         rig.Animator.SetDiagnosticsEnabled(true);
 
@@ -225,7 +225,7 @@ public class PoseParameterTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(world, entity, node.Node);
 
@@ -253,7 +253,7 @@ public class PoseParameterTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         Rig(world, entity);
         var brain = new AnimationTaskBrain(world, entity, node.Node);
 
@@ -268,7 +268,7 @@ public class PoseParameterTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
 
         // A task's own configuration cannot hold one, so this comes off the blackboard.
@@ -292,7 +292,7 @@ public class PoseParameterTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef plain = world.Spawn();
+        Entity plain = world.Spawn();
 
         var missing = new AnimationTaskBrain(world, plain, SetFloat("speed", 1f));
         Assert.Equal(LayerStatus.Failure, missing.Frame());

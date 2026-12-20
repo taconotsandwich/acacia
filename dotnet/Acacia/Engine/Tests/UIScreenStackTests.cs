@@ -8,7 +8,7 @@ public class UIScreenStackTests
     [Fact]
     public void ScreenDescriptorUsesModalCancelPopsDefaults()
     {
-        var canvas = new EntityRef(new Entity { Bits = 0x0000000100000002UL });
+        var canvas = new Entity(0x0000000100000002UL);
         var desc = new UIScreenDescriptor(canvas);
 
         Assert.Equal(canvas, desc.Canvas);

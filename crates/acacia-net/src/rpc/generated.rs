@@ -1,4 +1,7 @@
 use super::{RpcTarget, ScriptRpcError, ScriptRpcInbox, script_commands::ScriptRpcRequest};
+use crate::core::net_serializable::{NetCodecError, NetReader, NetWriter};
+use crate::core::wire;
+use crate::replication::NetworkEntityId;
 use crate::replication::{
     EcsIrReplicationStatus, NetworkEntityMappings, NetworkEntityRegistry, NetworkScriptCommands, NetworkScriptExt,
     ReplicationBridgeSession, script::NativeScriptReplication,
@@ -6,7 +9,6 @@ use crate::replication::{
 use acacia_ecs::Component;
 use acacia_script_host::{ctx::ScriptCtx, lifecycle::NativeScriptStates};
 use acacia_script_host::{rpc::ScriptRpcInvocationError, rpc::ScriptRpcMethods};
-use serde::{Serialize, de::DeserializeOwned};
 
 pub const fn method_id(name: &str) -> u64 {
     xxhash_rust::const_xxh3::xxh3_64(name.as_bytes())
@@ -38,43 +40,47 @@ pub const fn script_type_id(name: &str) -> u64 {
     xxhash_rust::const_xxh64::xxh64(name.as_bytes(), 0)
 }
 
-/// Encodes an RPC's arguments as a C# sender does: an entity an
-/// [`EntityRef`](super::wire::EntityRef) names goes out as its network id
-/// and a dead one as none, while a live entity without a network identity
-/// cannot be named.
-pub fn encode_arguments<T: Serialize>(
+/// Resolve each entity while writing the argument that contains it.
+pub fn encode_arguments(
     ctx: &ScriptCtx<'_>,
-    arguments: &T,
     payload: &mut Vec<u8>,
+    write: impl FnOnce(&mut NetWriter<'_>) -> Result<(), NetCodecError>,
 ) -> Result<(), ScriptRpcError> {
-    super::wire::encode_with_entities(arguments, payload, |entity| {
-        if !ctx.is_alive(entity) {
-            return Ok(None);
-        }
-        ctx.network_identity(entity)
-            .map(|identity| Some(identity.network_id))
-            .ok_or(ScriptRpcError::EntityNotNetworked)
+    wire::write_payload(
+        payload,
+        &mut |entity| {
+            if !ctx.is_alive(entity) {
+                return Ok(None);
+            }
+            ctx.network_identity(entity)
+                .map(|identity| std::num::NonZeroU64::new(identity.network_id.value()))
+                .ok_or(NetCodecError::EntityNotNetworked)
+        },
+        write,
+    )
+    .map_err(|error| match error {
+        NetCodecError::EntityNotNetworked => ScriptRpcError::EntityNotNetworked,
+        _ => ScriptRpcError::Capacity,
     })
 }
 
-/// Decodes an RPC's arguments as a C# receiver does: a network id an
-/// [`EntityRef`](super::wire::EntityRef) carries becomes the live local
-/// entity it names, or none. Resolving one needs the replication mappings,
-/// so a host that exposes neither to scripts rejects the call.
-pub fn decode_arguments<T: DeserializeOwned>(
+/// Only a present network identity needs a replication table.
+pub fn decode_arguments<T>(
     ctx: &ScriptCtx<'_>,
     arguments: &[u8],
+    read: impl FnOnce(&mut NetReader<'_>) -> Result<T, NetCodecError>,
 ) -> Result<T, ScriptRpcInvocationError> {
-    super::wire::decode_with_entities(arguments, |id| {
-        if ctx.resource::<NetworkEntityRegistry>().is_none() && ctx.resource::<NetworkEntityMappings>().is_none() {
-            tracing::warn!(
-                "an EntityRef RPC argument cannot be resolved: the host exposes neither \
-                 NetworkEntityRegistry nor NetworkEntityMappings to scripts"
-            );
-            return Err(ScriptRpcInvocationError::InvalidArguments);
-        }
-        Ok(ctx.network_entity(id))
-    })
+    wire::read_payload(
+        arguments,
+        Some(&mut |id| {
+            if ctx.resource::<NetworkEntityRegistry>().is_none() && ctx.resource::<NetworkEntityMappings>().is_none() {
+                return Err(NetCodecError::MissingEntityMap);
+            }
+            Ok(ctx.network_entity(NetworkEntityId::new(id.get()).expect("nonzero id")))
+        }),
+        read,
+    )
+    .map_err(|_| ScriptRpcInvocationError::InvalidArguments)
 }
 
 pub fn send<T: Component + ScriptRpcMethods>(

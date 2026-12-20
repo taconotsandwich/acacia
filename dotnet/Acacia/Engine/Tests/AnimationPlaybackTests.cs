@@ -9,7 +9,7 @@ namespace Acacia.Engine.Tests;
 
 public class AnimationPlaybackTests
 {
-    private static Animator3D Animator => new(new EntityRef(new Entity { Bits = 0x0000000100000001UL }));
+    private static Animator3D Animator => new(new Entity(0x0000000100000001UL));
 
     [Fact]
     public void EnumValuesMatchTheNativeContract()

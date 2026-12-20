@@ -11,7 +11,7 @@ use acacia_net::{
         EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityMappings, NetworkScriptCommands,
         ReplicationBridgeSession, script::NativeScriptReplication,
     },
-    rpc::{RpcContext, ScriptRpcInbox, generated::method_id, wire::EntityRef},
+    rpc::{RpcContext, ScriptRpcInbox, generated::method_id},
 };
 use acacia_script_host::{
     access::ResourceAccessRegistry, access::read_component, attach::attach_pending_native_scripts,
@@ -51,8 +51,8 @@ struct Player {
     notice: u32,
     acknowledgment: Option<Result<(), acacia_net::rpc::ScriptRpcError>>,
     repeated_acknowledgment: Option<Result<(), acacia_net::rpc::ScriptRpcError>>,
-    aimed: Option<EntityRef>,
-    marked: Vec<EntityRef>,
+    aimed: Option<Entity>,
+    marked: Vec<Entity>,
 }
 
 #[network_methods]
@@ -109,12 +109,12 @@ impl Player {
     }
 
     #[server_rpc(name = "Aim")]
-    fn aim(&mut self, _ctx: &mut ScriptCtx<'_>, target: EntityRef) {
+    fn aim(&mut self, _ctx: &mut ScriptCtx<'_>, target: Entity) {
         self.aimed = Some(target);
     }
 
     #[client_rpc(name = "Mark")]
-    fn mark(&mut self, _ctx: &mut ScriptCtx<'_>, targets: Vec<EntityRef>) {
+    fn mark(&mut self, _ctx: &mut ScriptCtx<'_>, targets: Vec<Entity>) {
         self.marked = targets;
     }
 }
@@ -456,5 +456,5 @@ mod interpolation;
 #[path = "native_script_rpc/wire.rs"]
 mod wire;
 
-#[path = "native_script_rpc/entity_ref.rs"]
-mod entity_ref;
+#[path = "native_script_rpc/entity.rs"]
+mod entity;

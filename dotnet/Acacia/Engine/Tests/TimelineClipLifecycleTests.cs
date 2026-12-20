@@ -468,17 +468,17 @@ public sealed class TimelineClipLifecycleTests : IDisposable
 
     private sealed class RecordingBinder(List<string> log) : ITrackBinder
     {
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) =>
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) =>
             log.Add($"evaluate {clip.Id}");
 
-        public void OnClipEnter(EntityRef entity, TimelineClip clip) => log.Add($"enter {clip.Id}");
+        public void OnClipEnter(Entity entity, TimelineClip clip) => log.Add($"enter {clip.Id}");
 
-        public void OnClipExit(EntityRef entity, TimelineClip clip) => log.Add($"exit {clip.Id}");
+        public void OnClipExit(Entity entity, TimelineClip clip) => log.Add($"exit {clip.Id}");
     }
 
     private sealed class RecordingContextBinder(List<string> log) : ITimelineContextTrackBinder
     {
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) =>
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) =>
             throw new InvalidOperationException("the player passes context binders the evaluation context");
 
         public void Evaluate(
@@ -495,11 +495,11 @@ public sealed class TimelineClipLifecycleTests : IDisposable
 
     private sealed class AssetOwningBinder(List<string> log, int serial) : ITrackBinder, ITrackAssetOwner
     {
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-        public void OnClipEnter(EntityRef entity, TimelineClip clip) => log.Add($"binder {serial} enter {clip.Id}");
+        public void OnClipEnter(Entity entity, TimelineClip clip) => log.Add($"binder {serial} enter {clip.Id}");
 
-        public void OnClipExit(EntityRef entity, TimelineClip clip) => log.Add($"binder {serial} exit {clip.Id}");
+        public void OnClipExit(Entity entity, TimelineClip clip) => log.Add($"binder {serial} exit {clip.Id}");
 
         void ITrackAssetOwner.LoadAssets(TimelineTrack track) => log.Add($"binder {serial} load");
 

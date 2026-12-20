@@ -64,6 +64,8 @@
 
 #![allow(clippy::result_large_err)]
 
+extern crate self as acacia_net;
+
 #[forbid(unsafe_code)]
 pub mod core;
 #[forbid(unsafe_code)]

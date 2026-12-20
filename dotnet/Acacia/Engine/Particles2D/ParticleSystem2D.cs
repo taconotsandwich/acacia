@@ -30,19 +30,19 @@ namespace Acacia.Engine.Particles2D;
 /// </remarks>
 public abstract partial class ParticleSystem2D : Component2D
 {
-    internal ParticleSystem2D(EntityRef entity, byte backend, string typeName)
+    internal ParticleSystem2D(Entity entity, byte backend, string typeName)
     {
         Entity = entity;
-        Transform2D = Transform2D.For(entity.Inner);
-        Native = new ParticleSystemNative2D(entity.Inner, backend, typeName);
+        Transform2D = Transform2D.For(entity);
+        Native = new ParticleSystemNative2D(entity, backend, typeName);
     }
 
     private protected ParticleSystemNative Native { get; }
 
     /// <summary>The particle system on <paramref name="entity"/>, CPU or GPU.</summary>
     /// <exception cref="InvalidOperationException">The entity has no 2D particle system.</exception>
-    public static ParticleSystem2D Of(EntityRef entity) =>
-        ComponentRegistry.TryGet<ParticleSystem2D>(entity.Inner, out var system)
+    public static ParticleSystem2D Of(Entity entity) =>
+        ComponentRegistry.TryGet<ParticleSystem2D>(entity, out var system)
             ? system!
             : throw new InvalidOperationException(
                 "Entity has neither a CpuParticleSystem2D nor a GpuParticleSystem2D component."

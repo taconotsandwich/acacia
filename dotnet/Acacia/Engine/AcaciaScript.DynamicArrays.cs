@@ -23,7 +23,7 @@ public abstract partial class AcaciaScript
     protected bool IsDynamicCollectionNull(uint fieldId, string name)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
         ScriptCachedDynamicField field = OwnerCache.DynamicField(fieldId);
         byte[] payload = field.Bytes.ToArray();
         if (payload.Length < sizeof(int))
@@ -110,7 +110,7 @@ public abstract partial class AcaciaScript
     protected int ReadArrayLength(uint fieldId, string name)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         byte[] payload = MaterializeDynamicFieldPayload(fieldId);
         if (payload.Length < sizeof(int))
@@ -132,7 +132,7 @@ public abstract partial class AcaciaScript
         where T : unmanaged
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         int size = Unsafe.SizeOf<T>();
         Span<byte> buffer = stackalloc byte[size];
@@ -148,7 +148,7 @@ public abstract partial class AcaciaScript
         where T : unmanaged
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         int size = Unsafe.SizeOf<T>();
         Span<byte> buffer = stackalloc byte[size];
@@ -163,7 +163,7 @@ public abstract partial class AcaciaScript
     protected string? ReadArrayElementString(uint fieldId, string name, int index)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         byte[] payload = GetArrayElementBytes(fieldId, name, index, ArrayElementStringTag);
         return DecodeStringPayload(payload);
@@ -173,7 +173,7 @@ public abstract partial class AcaciaScript
     protected void WriteArrayElementString(uint fieldId, string name, int index, string? value)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         SetArrayElement(
             fieldId,
@@ -194,7 +194,7 @@ public abstract partial class AcaciaScript
         where T : unmanaged
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         StoreDynamicFieldPayload(fieldId, EncodeArrayValuePayload(value));
     }
@@ -206,7 +206,7 @@ public abstract partial class AcaciaScript
     protected void WriteArrayStringValue(uint fieldId, string name, string[]? value)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         StoreDynamicFieldPayload(fieldId, EncodeStringArrayPayload(value));
     }
@@ -214,7 +214,7 @@ public abstract partial class AcaciaScript
     protected T ReadAggregateArrayElement<T>(uint fieldId, string name, int index, Func<byte[], T> decode)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
         byte[] payload = GetArrayElementBytes(fieldId, name, index, ArrayElementAggregateTag);
         return ScriptCollectionCodec<T>.DecodeAggregate(payload, decode);
     }
@@ -222,7 +222,7 @@ public abstract partial class AcaciaScript
     protected void WriteAggregateArrayElement<T>(uint fieldId, string name, int index, T value, Func<T, byte[]> encode)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
         byte[] payload = ScriptCollectionCodec<T>.EncodeAggregate(value, encode);
         SetArrayElement(fieldId, name, index, ArrayElementAggregateTag, payload);
     }
@@ -230,7 +230,7 @@ public abstract partial class AcaciaScript
     protected void WriteWholeAggregateArray<T>(uint fieldId, string name, T[]? value, Func<T, byte[]> encode)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
         StoreDynamicFieldPayload(fieldId, EncodeAggregateSequence(value, encode));
     }
 

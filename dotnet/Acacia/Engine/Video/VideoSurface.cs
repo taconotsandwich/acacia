@@ -33,7 +33,7 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
     /// element with an authored id can be named: one without is keyed by where
     /// it sits in its document, which is not something to hold on to.
     /// </remarks>
-    public static unsafe VideoSurface ForAuthoredId(EntityRef canvas, string id)
+    public static unsafe VideoSurface ForAuthoredId(Entity canvas, string id)
     {
         ArgumentNullException.ThrowIfNull(id);
         if (id.Length == 0)
@@ -45,7 +45,7 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
 
         fixed (byte* ptr = bytes)
             return new VideoSurface(
-                NativeMethods.acacia_video_surface_token(canvas.Inner.Bits, (nint)ptr, bytes.Length)
+                NativeMethods.acacia_video_surface_token(canvas.Bits, (nint)ptr, bytes.Length)
             );
     }
 

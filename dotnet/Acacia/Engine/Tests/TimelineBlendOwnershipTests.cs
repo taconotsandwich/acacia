@@ -14,13 +14,13 @@ namespace Acacia.Engine.Tests;
 public sealed class TimelineBlendOwnershipTests : IDisposable
 {
     private const string IntensityPath = "Lamp.Intensity";
-    private static readonly EntityRef Lamp = new(new Entity { Bits = 0x0000_0001_0000_0902 });
+    private static readonly Entity Lamp = new Entity(0x0000_0001_0000_0902);
     private static readonly TrackTypeId IntensityTypeId = new(90311);
     private static readonly TrackTypeId VectorTypeId = new(90312);
 
     private readonly List<string> _errors = new();
-    private readonly Dictionary<EntityRef, float> _intensity = new() { [Lamp] = 3f };
-    private readonly Dictionary<EntityRef, Vector3> _vectors = new() { [Lamp] = Vector3.One };
+    private readonly Dictionary<Entity, float> _intensity = new() { [Lamp] = 3f };
+    private readonly Dictionary<Entity, Vector3> _vectors = new() { [Lamp] = Vector3.One };
 
     public TimelineBlendOwnershipTests()
     {

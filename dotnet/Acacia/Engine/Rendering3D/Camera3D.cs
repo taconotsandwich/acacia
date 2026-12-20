@@ -12,10 +12,10 @@ namespace Acacia.Engine.Rendering3D;
 
 public sealed partial class Camera3D : Component3D
 {
-    internal Camera3D(EntityRef entity)
+    internal Camera3D(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     private static FfiCamera3D DefaultCameraData =>
@@ -65,23 +65,23 @@ public sealed partial class Camera3D : Component3D
 
     private unsafe FfiCamera3D ReadNativeCamera()
     {
-        EntityGuards.EnsureAlive(Entity.Inner);
+        EntityGuards.EnsureAlive(Entity);
         var data = DefaultCameraData;
-        ThrowIfFailed(NativeMethods.acacia_camera3d_get(Entity.Inner, (nint)(&data)), "failed to read Camera3D");
+        ThrowIfFailed(NativeMethods.acacia_camera3d_get(Entity, (nint)(&data)), "failed to read Camera3D");
         return data;
     }
 
     private unsafe void WriteNativeCamera(FfiCamera3D data)
     {
-        EntityGuards.EnsureAlive(Entity.Inner);
-        ThrowIfFailed(NativeMethods.acacia_camera3d_set(Entity.Inner, (nint)(&data)), "failed to write Camera3D");
+        EntityGuards.EnsureAlive(Entity);
+        ThrowIfFailed(NativeMethods.acacia_camera3d_set(Entity, (nint)(&data)), "failed to write Camera3D");
     }
 
     /// <summary>Restart this camera's temporal history on every output at its next render.</summary>
     public void Cut()
     {
-        EntityGuards.EnsureAlive(Entity.Inner);
-        ThrowIfFailed(NativeMethods.acacia_camera3d_cut(Entity.Inner), "failed to cut Camera3D");
+        EntityGuards.EnsureAlive(Entity);
+        ThrowIfFailed(NativeMethods.acacia_camera3d_cut(Entity), "failed to cut Camera3D");
     }
 
     public float Fov
@@ -427,24 +427,24 @@ public sealed partial class Camera3D : Component3D
     }
 
     /// <summary>Overlay cameras rendered after this base camera.</summary>
-    public IReadOnlyList<EntityRef> OverlayStack
+    public IReadOnlyList<Entity> OverlayStack
     {
         get
         {
-            EntityGuards.EnsureAlive(Entity.Inner);
-            int count = NativeMethods.acacia_camera3d_get_overlay_count(Entity.Inner);
+            EntityGuards.EnsureAlive(Entity);
+            int count = NativeMethods.acacia_camera3d_get_overlay_count(Entity);
             if (count <= 0)
-                return Array.Empty<EntityRef>();
+                return Array.Empty<Entity>();
 
-            var overlays = new List<EntityRef>(count);
+            var overlays = new List<Entity>(count);
             unsafe
             {
                 for (int i = 0; i < count; i++)
                 {
                     Entity overlay;
-                    var status = NativeMethods.acacia_camera3d_get_overlay(Entity.Inner, i, (nint)(&overlay));
+                    var status = NativeMethods.acacia_camera3d_get_overlay(Entity, i, (nint)(&overlay));
                     ThrowIfCameraStackError(status, "Failed to read camera overlay stack");
-                    overlays.Add(new EntityRef(overlay));
+                    overlays.Add(overlay);
                 }
             }
             return overlays;
@@ -452,7 +452,7 @@ public sealed partial class Camera3D : Component3D
     }
 
     /// <summary>Replace this base camera's overlay stack with the supplied overlay camera entities.</summary>
-    public void SetOverlayStack(IReadOnlyList<EntityRef> overlayCameras)
+    public void SetOverlayStack(IReadOnlyList<Entity> overlayCameras)
     {
         ArgumentNullException.ThrowIfNull(overlayCameras);
         EnsureAlive();
@@ -489,11 +489,11 @@ public sealed partial class Camera3D : Component3D
     }
 
     /// <summary>Add an overlay camera entity to this base camera's overlay stack.</summary>
-    public void AddOverlay(EntityRef overlayCamera)
+    public void AddOverlay(Entity overlayCamera)
     {
         EnsureAlive();
         ValidateOverlayEntity(overlayCamera, nameof(overlayCamera));
-        var status = NativeMethods.acacia_camera3d_add_overlay(Entity.Inner, overlayCamera.Inner);
+        var status = NativeMethods.acacia_camera3d_add_overlay(Entity, overlayCamera);
         ThrowIfCameraStackError(status, "Failed to add camera overlay");
     }
 
@@ -506,11 +506,11 @@ public sealed partial class Camera3D : Component3D
     }
 
     /// <summary>Remove an overlay camera entity from this base camera's overlay stack.</summary>
-    public void RemoveOverlay(EntityRef overlayCamera)
+    public void RemoveOverlay(Entity overlayCamera)
     {
         EnsureAlive();
         ValidateOverlayEntity(overlayCamera, nameof(overlayCamera));
-        var status = NativeMethods.acacia_camera3d_remove_overlay(Entity.Inner, overlayCamera.Inner);
+        var status = NativeMethods.acacia_camera3d_remove_overlay(Entity, overlayCamera);
         ThrowIfCameraStackError(status, "Failed to remove camera overlay");
     }
 
@@ -518,7 +518,7 @@ public sealed partial class Camera3D : Component3D
     public void ClearOverlayStack()
     {
         EnsureAlive();
-        var status = NativeMethods.acacia_camera3d_clear_overlays(Entity.Inner);
+        var status = NativeMethods.acacia_camera3d_clear_overlays(Entity);
         ThrowIfCameraStackError(status, "Failed to clear camera overlay stack");
     }
 
@@ -596,7 +596,7 @@ public sealed partial class Camera3D : Component3D
         {
             EnsureAlive();
             ThrowIfFailed(
-                NativeMethods.acacia_camera3d_set_culling_mask(Entity.Inner, value),
+                NativeMethods.acacia_camera3d_set_culling_mask(Entity, value),
                 "failed to set Camera3D culling mask"
             );
         }
@@ -652,24 +652,24 @@ public sealed partial class Camera3D : Component3D
     /// <summary>
     /// Optional entity whose world transform samples zones for this camera instead of the camera's own transform.
     /// </summary>
-    public EntityRef? ZoneAnchor
+    public Entity? ZoneAnchor
     {
         get
         {
             unsafe
             {
                 var data = ReadNativeCamera();
-                return data.ZoneAnchor.Bits == 0 ? null : new EntityRef(data.ZoneAnchor);
+                return data.ZoneAnchor.Bits == 0 ? null : data.ZoneAnchor;
             }
         }
         set
         {
-            if (value is { } anchor && anchor.Inner.Bits == 0)
+            if (value is { } anchor && anchor.Bits == 0)
                 throw new InvalidEntityException(0);
             unsafe
             {
                 var data = ReadNativeCamera();
-                data.ZoneAnchor = value?.Inner ?? default;
+                data.ZoneAnchor = value ?? default;
                 WriteNativeCamera(data);
             }
         }
@@ -701,7 +701,7 @@ public sealed partial class Camera3D : Component3D
     }
 
     /// <summary>Get the main camera entity.</summary>
-    public static EntityRef Main
+    public static Entity Main
     {
         get
         {
@@ -709,7 +709,7 @@ public sealed partial class Camera3D : Component3D
             {
                 Entity v;
                 ThrowIfFailed(NativeMethods.acacia_camera3d_get_main((nint)(&v)), "failed to get main Camera3D");
-                return new EntityRef(v);
+                return v;
             }
         }
     }
@@ -741,7 +741,7 @@ public sealed partial class Camera3D : Component3D
             Vec3 result;
             ThrowIfFailed(
                 NativeMethods.acacia_camera3d_world_to_screen(
-                    Entity.Inner,
+                    Entity,
                     (nint)(&ffiWorldPoint),
                     viewportWidth,
                     viewportHeight,
@@ -781,7 +781,7 @@ public sealed partial class Camera3D : Component3D
             Vec3 result;
             ThrowIfFailed(
                 NativeMethods.acacia_camera3d_screen_to_world(
-                    Entity.Inner,
+                    Entity,
                     (nint)(&ffiScreenPoint),
                     viewportWidth,
                     viewportHeight,
@@ -810,7 +810,7 @@ public sealed partial class Camera3D : Component3D
             Vec3 direction;
             ThrowIfFailed(
                 NativeMethods.acacia_camera3d_screen_point_to_ray(
-                    Entity.Inner,
+                    Entity,
                     screenPoint.X,
                     screenPoint.Y,
                     viewportWidth,
@@ -833,11 +833,11 @@ public sealed partial class Camera3D : Component3D
             throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 
-    private void EnsureAlive() => EntityGuards.EnsureAlive(Entity.Inner);
+    private void EnsureAlive() => EntityGuards.EnsureAlive(Entity);
 
-    private void ValidateOverlayEntity(EntityRef overlayCamera, string name)
+    private void ValidateOverlayEntity(Entity overlayCamera, string name)
     {
-        EntityGuards.EnsureAlive(overlayCamera.Inner);
+        EntityGuards.EnsureAlive(overlayCamera);
         if (overlayCamera == Entity)
             throw new InvalidOperationException("A base camera cannot be added to its own overlay stack.");
     }

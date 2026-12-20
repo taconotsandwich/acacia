@@ -26,12 +26,12 @@ public class TimelineBinderTests
     {
         public List<(string Kind, TimelineClip Clip, float Local, float Norm)> Calls { get; } = new();
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) =>
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) =>
             Calls.Add(("Evaluate", clip, localTime, normalizedTime));
 
-        public void OnClipEnter(EntityRef entity, TimelineClip clip) => Calls.Add(("Enter", clip, 0f, 0f));
+        public void OnClipEnter(Entity entity, TimelineClip clip) => Calls.Add(("Enter", clip, 0f, 0f));
 
-        public void OnClipExit(EntityRef entity, TimelineClip clip) => Calls.Add(("Exit", clip, 0f, 0f));
+        public void OnClipExit(Entity entity, TimelineClip clip) => Calls.Add(("Exit", clip, 0f, 0f));
     }
 
     private sealed class NoOpMarkerHandler : ITimelineMarkerHandler

@@ -6,7 +6,7 @@ public readonly struct VideoEvent
 {
     internal VideoEvent(
         VideoEventKind kind,
-        EntityRef entity,
+        Entity entity,
         VideoSurface surface,
         bool surfaceIsStable,
         uint generation,
@@ -24,7 +24,7 @@ public readonly struct VideoEvent
     public VideoEventKind Kind { get; }
 
     /// <summary>The canvas the surface lives on.</summary>
-    public EntityRef Entity { get; }
+    public Entity Entity { get; }
 
     /// <summary>Which video surface this is about.</summary>
     public VideoSurface Surface { get; }

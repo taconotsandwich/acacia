@@ -19,16 +19,16 @@ public class TimelinePlayerTests
 
     private sealed class NoOpBinder : ITrackBinder
     {
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
     }
 
     private sealed class ThrowOnceBinder : ITrackBinder
     {
         public int EnterCalls { get; private set; }
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-        public void OnClipEnter(EntityRef entity, TimelineClip clip)
+        public void OnClipEnter(Entity entity, TimelineClip clip)
         {
             EnterCalls++;
             if (EnterCalls == 1)

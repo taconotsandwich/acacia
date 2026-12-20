@@ -104,7 +104,7 @@
     <Compile Include="Physics/PhysicsEventPhase.cs" />
     <Compile Include="EntityFrameCache.cs" />
     <Compile Include="EntityGuards.cs" />
-    <Compile Include="EntityRef.cs" />
+    <Compile Include="Entity.cs" />
     <Compile Include="EnumGuards.cs" />
     <Compile Include="EventBus.cs" />
     <Compile Include="EventStream.cs" />

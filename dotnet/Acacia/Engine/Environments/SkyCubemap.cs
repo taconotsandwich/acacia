@@ -11,22 +11,22 @@ namespace Acacia.Engine.Environments;
 /// </summary>
 public sealed partial class SkyCubemap : Component3D
 {
-    internal SkyCubemap(EntityRef entity)
+    internal SkyCubemap(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     private unsafe FfiSkyCubemap ReadData()
     {
         FfiSkyCubemap data;
-        ThrowIfFailed(NativeMethods.acacia_environment_sky_cubemap_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_environment_sky_cubemap_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiSkyCubemap data)
     {
-        ThrowIfFailed(NativeMethods.acacia_environment_sky_cubemap_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_environment_sky_cubemap_set(Entity, (nint)(&data)));
     }
 
     /// <summary>The face seen looking along +X.</summary>

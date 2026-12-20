@@ -70,5 +70,5 @@ public class WaterApiValidationTests
         Assert.Equal(0, Water.Water.SampleMany(ReadOnlySpan<Vector3>.Empty, Span<WaterSample>.Empty, Span<bool>.Empty));
     }
 
-    private static EntityRef TestEntity(ulong bits) => new(new Entity { Bits = bits });
+    private static Entity TestEntity(ulong bits) => new Entity(bits);
 }

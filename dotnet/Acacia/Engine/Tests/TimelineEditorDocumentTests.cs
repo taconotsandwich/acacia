@@ -13,7 +13,7 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public sealed class TimelineEditorDocumentTests : IDisposable
 {
-    private readonly EntityRef _lampEntity = new(new Entity { Bits = 0x0000_0001_0000_0302 });
+    private readonly Entity _lampEntity = new Entity(0x0000_0001_0000_0302);
 
     public TimelineEditorDocumentTests()
     {

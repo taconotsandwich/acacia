@@ -13,7 +13,7 @@ public sealed partial class EdgeCollider : Collider2D
     /// <summary>Fewest points an edge polyline needs: one segment.</summary>
     private const int MinPointCount = 2;
 
-    internal EdgeCollider(EntityRef entity)
+    internal EdgeCollider(Entity entity)
         : base(entity) { }
 
     /// <summary>Number of points currently stored on the edge polyline.</summary>
@@ -25,7 +25,7 @@ public sealed partial class EdgeCollider : Collider2D
             {
                 int count = 0;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_edge_collider_get_point_count(Entity.Inner, (nint)(&count)),
+                    NativeMethods.acacia_edge_collider_get_point_count(Entity, (nint)(&count)),
                     "Failed to read EdgeCollider.PointCount"
                 );
                 if (count < 0)
@@ -49,7 +49,7 @@ public sealed partial class EdgeCollider : Collider2D
         {
             fixed (float* buf = floats)
             {
-                written = NativeMethods.acacia_edge_collider_get_points(Entity.Inner, (nint)buf, count);
+                written = NativeMethods.acacia_edge_collider_get_points(Entity, (nint)buf, count);
             }
         }
         if (written < 0)
@@ -87,7 +87,7 @@ public sealed partial class EdgeCollider : Collider2D
         fixed (float* buf = floats)
         {
             PhysicsGuards.ThrowIfFailed(
-                NativeMethods.acacia_edge_collider_set_points(Entity.Inner, (nint)buf, points.Length),
+                NativeMethods.acacia_edge_collider_set_points(Entity, (nint)buf, points.Length),
                 "Failed to write EdgeCollider points"
             );
         }

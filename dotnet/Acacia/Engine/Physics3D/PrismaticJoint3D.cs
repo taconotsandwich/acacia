@@ -5,7 +5,7 @@ namespace Acacia.Engine.Physics3D;
 /// <summary>A prismatic (slider) joint that allows translation along a single axis.</summary>
 public sealed class PrismaticJoint3D : Joint3D
 {
-    internal PrismaticJoint3D(EntityRef entity)
+    internal PrismaticJoint3D(Entity entity)
         : base(entity) { }
 
     /// <summary>The axis of translation in local space.</summary>

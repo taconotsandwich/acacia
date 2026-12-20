@@ -32,7 +32,7 @@ public sealed class AudioTimeStretchTests
     [Fact]
     public void SourceDefaultsRejectInvalidProcessingBeforeNativeAccess()
     {
-        var entity = new EntityRef(new Entity { Bits = 1 });
+        var entity = new Entity(1);
         var source2D = new AudioSource2D(entity);
         var source3D = new AudioSource3D(entity);
         foreach (

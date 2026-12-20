@@ -8,7 +8,7 @@ public class RendererGlobalIlluminationTests
     [Fact]
     public void InvalidGiValuesFailBeforeNativeCalls()
     {
-        var entity = new EntityRef(new Entity { Bits = 1 });
+        var entity = new Entity(1);
         var mesh = new MeshRenderer(entity);
         var skinned = new SkinnedMeshRenderer(entity);
         Assert.Throws<ArgumentOutOfRangeException>(() => mesh.GlobalIllumination = (GlobalIllumination)255);

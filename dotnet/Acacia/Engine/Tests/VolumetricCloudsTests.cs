@@ -21,18 +21,18 @@ public class VolumetricCloudsTests
         var data = new FfiVolumetricClouds { Thickness = 2000f, Coverage = -1f };
         Assert.Equal(
             StatusCode.InvalidArgument,
-            NativeMethods.acacia_environment_clouds_set(new Entity { Bits = 1 }, (nint)(&data))
+            NativeMethods.acacia_environment_clouds_set(new Entity(1), (nint)(&data))
         );
         Assert.Equal(
             StatusCode.InvalidArgument,
-            NativeMethods.acacia_environment_clouds_get(new Entity { Bits = 1 }, 0)
+            NativeMethods.acacia_environment_clouds_get(new Entity(1), 0)
         );
     }
 
     [Fact]
     public void CloudsRejectInvalidValuesBeforeNativeAccess()
     {
-        var clouds = new VolumetricClouds(new EntityRef(new Entity { Bits = 1 }));
+        var clouds = new VolumetricClouds(new Entity(1));
         Assert.Throws<ArgumentOutOfRangeException>(() => clouds.BottomAltitude = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => clouds.Thickness = 0f);
         Assert.Throws<ArgumentOutOfRangeException>(() => clouds.Coverage = 1.01f);

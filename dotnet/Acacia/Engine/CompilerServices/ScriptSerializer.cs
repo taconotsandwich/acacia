@@ -348,7 +348,7 @@ public static partial class ScriptSerializer
 
     private static InstanceKey CreateTrackedInstanceKey(AcaciaScript instance, string canonicalTypeName)
     {
-        ulong entityBits = instance.Entity.Inner.Bits;
+        ulong entityBits = instance.Entity.Bits;
         if (entityBits == 0)
             throw new InvalidOperationException(
                 $"Tracked script '{canonicalTypeName}' has no entity identity for reload."

@@ -3,8 +3,8 @@
 //! signature, and each peer reads exactly what the other sent.
 use super::*;
 use acacia_core::{Rect, RectInt};
+use acacia_net::core::wire::{Color, Color32, Flags, Matrix4x4, NetWire};
 use acacia_net::rpc::generated::method_id;
-use acacia_net::rpc::wire::{Color, Color32, Flags, Matrix4x4, NetWire};
 use glam::{IVec2, IVec3, Quat, Vec2, Vec3, Vec4};
 use std::sync::Mutex;
 use uuid::Uuid;
@@ -143,7 +143,7 @@ pub(super) fn managed_server(
     handle: u64,
 ) {
     let mut arguments = Vec::new();
-    acacia_net::core::codec::encode_bounded_value_into(&(sample(),), &mut arguments).unwrap();
+    acacia_net::core::wire::encode_into(&sample(), &mut arguments).unwrap();
     acacia_net::rpc::queue_script_rpc(&mut client.world, replica, COMMAND, None, &arguments).unwrap();
     pump(server, client, registry);
     enter_world(&mut server.world, |_| {

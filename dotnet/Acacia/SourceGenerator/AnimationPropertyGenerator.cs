@@ -221,7 +221,7 @@ namespace Acacia.SourceGenerator
                 .Append(diagnostic)
                 .AppendLine(";");
             source.AppendLine(
-                "public void Evaluate(global::Acacia.Engine.EntityRef entity, global::Acacia.Engine.Timeline."
+                "public void Evaluate(global::Acacia.Engine.Entity entity, global::Acacia.Engine.Timeline."
                     + "TimelineClip clip, float localTime, float normalizedTime) {"
             );
             source
@@ -232,7 +232,7 @@ namespace Acacia.SourceGenerator
                 .AppendLine(", nameof(clip));");
             source.Append("Apply(entity, typed.Curve.").Append(support.Sample).AppendLine("(localTime)); }");
             source
-                .Append("public void Apply(global::Acacia.Engine.EntityRef entity, ")
+                .Append("public void Apply(global::Acacia.Engine.Entity entity, ")
                 .Append(value)
                 .AppendLine(" value) {");
             source
@@ -251,7 +251,7 @@ namespace Acacia.SourceGenerator
             source.AppendLine("global::System.ArgumentNullException.ThrowIfNull(component);");
             source.Append("component.@").Append(memberName).AppendLine(" = value; }");
             source
-                .Append("public bool TryRead(global::Acacia.Engine.EntityRef entity, out ")
+                .Append("public bool TryRead(global::Acacia.Engine.Entity entity, out ")
                 .Append(value)
                 .AppendLine(" value) {");
             source

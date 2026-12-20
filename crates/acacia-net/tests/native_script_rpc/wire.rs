@@ -1,14 +1,14 @@
 //! `NetWire` types name the layout the C# generator names for the matching
 //! C# types and encode to the bytes the C# codec writes.
-use acacia_core::{AssetId, Rect, RectInt};
-use acacia_net::core::codec::{encode_bounded_value_into, take_bounded_value};
-use acacia_net::replication::NetworkEntityId;
-use acacia_net::rpc::generated::method_id;
-use acacia_net::rpc::wire::{
-    Color, Color32, EntityRef, Flags, MAX_RECURSION_DEPTH, Matrix4x4, NetWire, RecursionGuard, WireShape,
-    decode_with_entities, encode_with_entities, rpc_signature_id, rpc_signature_text,
+use acacia_core::{AssetId, Entity, Rect, RectInt};
+use acacia_net::core::wire::{
+    Color, Color32, Flags, MAX_RECURSION_DEPTH, Matrix4x4, NetWire, RpcWire, WireShape, read_payload, rpc_signature_id,
+    rpc_signature_text, write_payload,
 };
+use acacia_net::core::wire::{decode, encode_into};
+use acacia_net::rpc::generated::method_id;
 use glam::{IVec2, IVec3, Quat, Vec2, Vec3, Vec4};
+use std::num::NonZeroU64;
 use uuid::Uuid;
 
 #[derive(NetWire, Debug, Clone, PartialEq)]
@@ -40,7 +40,7 @@ enum Mood {
 
 #[derive(NetWire, Debug, Clone, PartialEq)]
 struct Order {
-    target: EntityRef,
+    target: Entity,
     asset: AssetId,
     tint: Color,
     id: Uuid,
@@ -73,7 +73,7 @@ enum Access {
     Shared = 128,
 }
 
-fn shape<T: NetWire>() -> WireShape {
+fn shape<T: RpcWire>() -> WireShape {
     T::shape()
 }
 
@@ -100,7 +100,7 @@ fn derived_signatures_name_the_c_sharp_layout() {
 fn derived_types_encode_as_the_c_sharp_codec_does() {
     let entity = acacia_core::Entity::new(4, 1);
     let order = Order {
-        target: EntityRef(Some(entity)),
+        target: entity,
         asset: AssetId::from_uuid(Uuid::from_u128(0x0102_0304_0506_0708_090a_0b0c_0d0e_0f10)),
         tint: Color([1.0, 0.5, 0.0, 1.0]),
         id: Uuid::nil(),
@@ -122,14 +122,18 @@ fn derived_types_encode_as_the_c_sharp_codec_does() {
         }],
     };
     let mut bytes = Vec::new();
-    encode_with_entities(&order, &mut bytes, |named| {
-        assert_eq!(named, entity);
-        Ok(NetworkEntityId::new(300))
-    })
+    write_payload(
+        &mut bytes,
+        &mut |named| {
+            assert_eq!(named, entity);
+            Ok(NonZeroU64::new(300))
+        },
+        |w| order.encode(w),
+    )
     .unwrap();
     // An entity is sent as the network id the sender's mappings give it, so
     // it has no encoding without them.
-    assert!(encode_bounded_value_into(&order, &mut Vec::new()).is_err());
+    assert!(encode_into(&order, &mut Vec::new()).is_err());
 
     let mut expected = vec![1, 0xac, 0x02, 16];
     expected.extend(1_u8..=16);
@@ -148,19 +152,23 @@ fn derived_types_encode_as_the_c_sharp_codec_does() {
     expected.extend([4, 2, b'h', b'i', 1, 5, 0]);
     assert_eq!(bytes, expected);
 
-    let received = decode_with_entities::<Order>(&bytes, |id| {
-        assert_eq!(Some(id), NetworkEntityId::new(300));
-        Ok(Some(entity))
-    });
+    let received = read_payload(
+        &bytes,
+        Some(&mut |id| {
+            assert_eq!(Some(id), NonZeroU64::new(300));
+            Ok(Some(entity))
+        }),
+        <Order>::decode,
+    );
     assert_eq!(received.unwrap(), order);
-    assert!(take_bounded_value::<Order>(&mut bytes.as_slice()).is_err());
+    assert!(decode::<Order>(&bytes).is_err());
 }
 
 #[test]
 fn enum_values_outside_the_c_sharp_enum_are_rejected() {
     for (value, mood) in [(1_u8, Some(Mood::Calm)), (2, Some(Mood::Sleepy)), (3, None)] {
-        let mut cursor: &[u8] = &[value];
-        assert_eq!(take_bounded_value::<Mood>(&mut cursor).ok(), mood);
+        let cursor: &[u8] = &[value];
+        assert_eq!(decode::<Mood>(cursor).ok(), mood);
     }
 }
 
@@ -196,31 +204,27 @@ fn chain_bytes(depth: usize) -> Vec<u8> {
 #[test]
 fn a_tree_nested_past_the_cap_fails_to_encode_and_decode() {
     let mut bytes = Vec::new();
-    encode_bounded_value_into(&chain(MAX_RECURSION_DEPTH), &mut bytes).unwrap();
+    encode_into(&chain(MAX_RECURSION_DEPTH), &mut bytes).unwrap();
     assert_eq!(bytes, chain_bytes(MAX_RECURSION_DEPTH));
-    let mut cursor = bytes.as_slice();
-    assert_eq!(
-        take_bounded_value::<Node>(&mut cursor).unwrap(),
-        chain(MAX_RECURSION_DEPTH)
-    );
+    let cursor = bytes.as_slice();
+    assert_eq!(decode::<Node>(cursor).unwrap(), chain(MAX_RECURSION_DEPTH));
 
-    assert!(encode_bounded_value_into(&chain(MAX_RECURSION_DEPTH + 1), &mut Vec::new()).is_err());
+    assert!(encode_into(&chain(MAX_RECURSION_DEPTH + 1), &mut Vec::new()).is_err());
     let deep = chain_bytes(MAX_RECURSION_DEPTH + 1);
-    assert!(take_bounded_value::<Node>(&mut deep.as_slice()).is_err());
+    assert!(decode::<Node>(&deep).is_err());
 
     // A failed payload leaves no level behind: the cap holds again at once.
-    encode_bounded_value_into(&chain(MAX_RECURSION_DEPTH), &mut Vec::new()).unwrap();
+    encode_into(&chain(MAX_RECURSION_DEPTH), &mut Vec::new()).unwrap();
 }
 
 #[test]
 fn the_recursion_error_names_the_type() {
-    let guards: Vec<_> = (0..MAX_RECURSION_DEPTH)
-        .map(|_| RecursionGuard::enter("game::Node").unwrap())
-        .collect();
-    let error = RecursionGuard::enter("game::Node").err().unwrap();
-    assert_eq!(error.to_string(), "'game::Node' nests deeper than 64 levels");
-    drop(guards);
-    assert!(RecursionGuard::enter("game::Node").is_ok());
+    let error = encode_into(&chain(MAX_RECURSION_DEPTH + 1), &mut Vec::new()).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!("'{}::Node' nests deeper than 64 levels", module_path!())
+    );
+    encode_into(&chain(MAX_RECURSION_DEPTH), &mut Vec::new()).unwrap();
 }
 
 #[test]
@@ -233,14 +237,11 @@ fn flags_name_and_encode_the_c_sharp_flags_enum() {
     assert!(!rights.contains(Access::Write) && !rights.contains(Access::All));
     assert_eq!(rights.bits(), 129);
     let mut bytes = Vec::new();
-    encode_bounded_value_into(&rights, &mut bytes).unwrap();
+    encode_into(&rights, &mut bytes).unwrap();
     assert_eq!(bytes, [0x81, 0x01]);
-    assert_eq!(
-        take_bounded_value::<Flags<Access>>(&mut bytes.as_slice()).unwrap(),
-        rights
-    );
+    assert_eq!(decode::<Flags<Access>>(&bytes).unwrap(), rights);
     bytes.clear();
-    encode_bounded_value_into(&Flags::<Access>::empty(), &mut bytes).unwrap();
+    encode_into(&Flags::<Access>::empty(), &mut bytes).unwrap();
     assert_eq!(bytes, [0]);
 }
 
@@ -254,7 +255,7 @@ fn flags_with_bits_no_member_has_are_rejected() {
         (&[4], None),
         (&[0x80, 0x02], None),
     ] {
-        let read = take_bounded_value::<Flags<Access>>(&mut &bytes[..]).ok();
+        let read = decode::<Flags<Access>>(bytes).ok();
         assert_eq!(read.map(Flags::bits), bits, "{bytes:?}");
     }
     assert_eq!(Flags::<Access>::from_bits(131).map(Flags::bits), Some(131));
@@ -294,14 +295,14 @@ fn structs_that_hold_each_other_encode_as_the_c_sharp_codec_does() {
         ],
     };
     let mut bytes = Vec::new();
-    encode_bounded_value_into(&trunk, &mut bytes).unwrap();
+    encode_into(&trunk, &mut bytes).unwrap();
     let mut expected = vec![5];
     expected.extend(b"trunk");
     expected.extend([2, 1, 4]);
     expected.extend(b"twig");
     expected.extend([1, 0, 0]);
     assert_eq!(bytes, expected);
-    assert_eq!(take_bounded_value::<Branch>(&mut bytes.as_slice()).unwrap(), trunk);
+    assert_eq!(decode::<Branch>(&bytes).unwrap(), trunk);
 }
 
 /// `count` branches, each but the last with one leaf that holds the next.
@@ -336,16 +337,13 @@ fn structs_that_hold_each_other_both_count_toward_the_cap() {
     // levels, and a 33rd branch passes the cap.
     let deepest = MAX_RECURSION_DEPTH.div_ceil(2);
     let mut bytes = Vec::new();
-    encode_bounded_value_into(&branches(deepest), &mut bytes).unwrap();
+    encode_into(&branches(deepest), &mut bytes).unwrap();
     assert_eq!(bytes, branch_bytes(deepest));
-    assert_eq!(
-        take_bounded_value::<Branch>(&mut bytes.as_slice()).unwrap(),
-        branches(deepest)
-    );
+    assert_eq!(decode::<Branch>(&bytes).unwrap(), branches(deepest));
 
-    assert!(encode_bounded_value_into(&branches(deepest + 1), &mut Vec::new()).is_err());
+    assert!(encode_into(&branches(deepest + 1), &mut Vec::new()).is_err());
     let deep = branch_bytes(deepest + 1);
-    assert!(take_bounded_value::<Branch>(&mut deep.as_slice()).is_err());
+    assert!(decode::<Branch>(&deep).is_err());
 }
 
 /// Each struct holds a mood and the next; the last holds a mood and the
@@ -405,14 +403,14 @@ fn a_struct_that_holds_itself_twice_names_both_repeats() {
         right: vec![],
     };
     let mut bytes = Vec::new();
-    encode_bounded_value_into(&fork, &mut bytes).unwrap();
+    encode_into(&fork, &mut bytes).unwrap();
     assert_eq!(bytes, [1, 0, 0, 0]);
-    assert_eq!(take_bounded_value::<Fork>(&mut bytes.as_slice()).unwrap(), fork);
+    assert_eq!(decode::<Fork>(&bytes).unwrap(), fork);
 }
 
 /// A user type that shares glam's name.
 mod user {
-    use acacia_net::rpc::wire::NetWire;
+    use acacia_net::core::wire::NetWire;
 
     #[derive(NetWire, Debug, Clone, PartialEq)]
     pub struct Vec2 {
@@ -453,7 +451,7 @@ fn a_user_type_named_like_an_engine_type_names_its_own_layout() {
         .unwrap();
     assert_eq!(plot.signature, method_id("acacia.rpc:struct<X:i32>,vector2"));
     let mut bytes = Vec::new();
-    encode_bounded_value_into(
+    encode_into(
         &user::Plot {
             at: user::Vec2 { x: -1 },
         },
@@ -461,4 +459,32 @@ fn a_user_type_named_like_an_engine_type_names_its_own_layout() {
     )
     .unwrap();
     assert_eq!(bytes, [1]);
+}
+
+#[test]
+fn nullable_targets_distinguish_absent_empty_and_mapped_entities() {
+    let source = acacia_core::Entity::new(7, 2);
+    let replica = acacia_core::Entity::new(8, 3);
+    let targets = |entity| vec![None, Some(Entity::PLACEHOLDER), Some(entity)];
+    let mut bytes = vec![42];
+    write_payload(
+        &mut bytes,
+        &mut |entity| {
+            assert_eq!(entity, source);
+            Ok(NonZeroU64::new(300))
+        },
+        |w| targets(source).encode(w),
+    )
+    .unwrap();
+    assert_eq!(bytes, [42, 3, 0, 1, 0, 1, 1, 0xac, 2]);
+    let decoded = read_payload(
+        &bytes[1..],
+        Some(&mut |id| {
+            assert_eq!(id.get(), 300);
+            Ok(Some(replica))
+        }),
+        <Vec<Option<Entity>>>::decode,
+    )
+    .unwrap();
+    assert_eq!(decoded, targets(replica));
 }

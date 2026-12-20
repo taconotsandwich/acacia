@@ -34,7 +34,7 @@ public sealed class TreeLeafSet
     public RangeInt range = new(5, 6);
     public Vector2Int v2i = new(-1, 2);
     public Vector3Int v3i = new(1, -2, 3);
-    public EntityRef entity;
+    public Entity entity;
     public AssetRef<TextureAsset> texture;
     public int? maybe;
     public int? present = 4;

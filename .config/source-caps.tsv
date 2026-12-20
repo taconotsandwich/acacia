@@ -165,7 +165,7 @@ crates/acacia-bench/src/tests/registry/cargo.rs	-	2
 crates/acacia-bindgen/src/emit_csharp/packages.rs	-	3
 crates/acacia-bindgen/src/emit_editor_routes.rs	-	1
 crates/acacia-bindgen/src/emit_material.rs	-	8
-crates/acacia-bindgen/src/emit_timeline.rs	-	6
+crates/acacia-bindgen/src/emit_timeline.rs	-	5
 crates/acacia-bindgen/src/emit_ui_contract.rs	-	4
 crates/acacia-bindgen/src/emit_web_bridge/audio_processors.rs	-	1
 crates/acacia-bindgen/src/emit_web_bridge/runtime.rs	-	5
@@ -482,8 +482,6 @@ crates/acacia-material/src/tests/reflections/bake.rs	-	1
 crates/acacia-model-import/src/packing.rs	-	2
 crates/acacia-navigation-core-editor/src/routes.rs	-	6
 crates/acacia-navigation3d/tests/integration/stress_proptest.rs	-	2
-crates/acacia-net-derive/src/net_serializable.rs	-	2
-crates/acacia-net-derive/src/net_wire.rs	-	5
 crates/acacia-net-derive/src/network_methods.rs	-	1
 crates/acacia-net/src/core/runtime/helpers.rs	-	1
 crates/acacia-net/src/core/transport/quic/driver.rs	-	2
@@ -491,8 +489,6 @@ crates/acacia-net/src/core/transport/websocket/driver.rs	-	4
 crates/acacia-net/src/replication/ecs_ir_client/error.rs	-	1
 crates/acacia-net/src/replication/ecs_ir_server/errors.rs	-	2
 crates/acacia-net/src/replication/script/error.rs	-	1
-crates/acacia-net/src/rpc/net_serializable.rs	-	1
-crates/acacia-net/src/rpc/wire.rs	-	3
 crates/acacia-node/src/binary/read_fault.rs	-	1
 crates/acacia-node/src/error.rs	-	2
 crates/acacia-node/src/save/scripts.rs	-	1

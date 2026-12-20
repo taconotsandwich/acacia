@@ -8,7 +8,7 @@ public class AtmosphereLightTests
     [Fact]
     public void DirectionalRoleRejectsUndefinedValuesBeforeNativeCalls()
     {
-        var light = new DirectionalLight3D(new EntityRef(new Entity { Bits = 1 }));
+        var light = new DirectionalLight3D(new Entity(1));
         Assert.Throws<ArgumentOutOfRangeException>(() => light.AtmosphereLight = (AtmosphereLight)255);
     }
 }

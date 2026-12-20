@@ -10,7 +10,7 @@ internal static class TimelineTestHelpers
     internal static TimelineBindingSlot RootBindingSlot =>
         new(RootBindingId, TimelineBindingKind.Entity, Required: true);
 
-    internal static TimelineBindingSet RootBindings(EntityRef entity = default) =>
+    internal static TimelineBindingSet RootBindings(Entity entity = default) =>
         new TimelineBindingSet().BindEntity(RootBindingId, entity);
 
     internal static TimelineDefinition Asset(

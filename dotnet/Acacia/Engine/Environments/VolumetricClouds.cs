@@ -7,21 +7,21 @@ namespace Acacia.Engine.Environments;
 /// <summary>A procedural cloud layer. Distances are metres; wind is world X/Z metres per second.</summary>
 public sealed partial class VolumetricClouds : Component3D
 {
-    internal VolumetricClouds(EntityRef entity)
+    internal VolumetricClouds(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     private unsafe FfiVolumetricClouds ReadData()
     {
         FfiVolumetricClouds data;
-        ThrowIfFailed(NativeMethods.acacia_environment_clouds_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_environment_clouds_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiVolumetricClouds data) =>
-        ThrowIfFailed(NativeMethods.acacia_environment_clouds_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_environment_clouds_set(Entity, (nint)(&data)));
 
     public float BottomAltitude
     {

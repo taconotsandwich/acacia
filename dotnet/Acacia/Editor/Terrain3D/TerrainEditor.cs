@@ -49,7 +49,7 @@ public static class TerrainEditor
         // Constant falloff (0.0) — an absolute setter should land the
         // same target on every vertex inside the brush.
         var status = NativeMethods.acacia_terrain3d_editor_set_height(
-            terrain.Entity.Inner,
+            terrain.Entity,
             position.X,
             position.Z,
             radius,
@@ -74,7 +74,7 @@ public static class TerrainEditor
         terrain.EnsureAttached();
         EnsureEditMode();
         var status = NativeMethods.acacia_terrain3d_editor_add_height(
-            terrain.Entity.Inner,
+            terrain.Entity,
             position.X,
             position.Z,
             radius,
@@ -100,7 +100,7 @@ public static class TerrainEditor
         // value selects smoothstep on the Rust side).
         const float smoothstep = 2.0f;
         var status = NativeMethods.acacia_terrain3d_editor_smooth(
-            terrain.Entity.Inner,
+            terrain.Entity,
             position.X,
             position.Z,
             radius,
@@ -140,7 +140,7 @@ public static class TerrainEditor
         // distance curve; multiplying targetHeight unchanged keeps
         // the centre on-target while the edge feathers naturally.
         var status = NativeMethods.acacia_terrain3d_editor_flatten(
-            terrain.Entity.Inner,
+            terrain.Entity,
             position.X,
             position.Z,
             radius,
@@ -190,7 +190,7 @@ public static class TerrainEditor
             );
         EnsureEditMode();
         var status = NativeMethods.acacia_terrain3d_editor_paint(
-            terrain.Entity.Inner,
+            terrain.Entity,
             position.X,
             position.Z,
             radius,
@@ -214,7 +214,7 @@ public static class TerrainEditor
         terrain.EnsureAttached();
         EnsureEditMode();
         var status = NativeMethods.acacia_terrain3d_editor_set_hole(
-            terrain.Entity.Inner,
+            terrain.Entity,
             position.X,
             position.Z,
             radius,

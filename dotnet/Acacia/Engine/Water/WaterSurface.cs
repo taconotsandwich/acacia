@@ -12,22 +12,22 @@ namespace Acacia.Engine.Water;
 /// </summary>
 public sealed partial class WaterSurface : Component3D
 {
-    internal WaterSurface(EntityRef entity)
+    internal WaterSurface(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     private unsafe FfiWaterSurface ReadData()
     {
         FfiWaterSurface data;
-        ThrowIfFailed(NativeMethods.acacia_water_surface_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_water_surface_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiWaterSurface data)
     {
-        ThrowIfFailed(NativeMethods.acacia_water_surface_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_water_surface_set(Entity, (nint)(&data)));
     }
 
     /// <summary>Whether the water is open or enclosed.</summary>

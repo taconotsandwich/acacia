@@ -121,7 +121,7 @@ files = [
   "Physics/PhysicsEventPhase.cs",
   "EntityFrameCache.cs",
   "EntityGuards.cs",
-  "EntityRef.cs",
+  "Entity.cs",
   "EnumGuards.cs",
   "EventBus.cs",
   "EventStream.cs",

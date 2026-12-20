@@ -20,7 +20,7 @@ internal sealed class Transform3DPositionBinder : global::Acacia.Engine.Compiler
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform3D.LocalPosition";
 
-    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<Vector3> typed)
             throw new ArgumentException(
@@ -29,19 +29,19 @@ internal sealed class Transform3DPositionBinder : global::Acacia.Engine.Compiler
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
-    public void Apply(EntityRef entity, Vector3 value)
+    public void Apply(Entity entity, Vector3 value)
     {
-        if (entity.Inner.Bits == 0)
+        if (entity.Bits == 0)
             throw new InvalidOperationException("Timeline transform target is empty.");
-        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform) || transform is null)
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity, out var transform) || transform is null)
             throw new InvalidOperationException("Timeline transform target requires Transform3D.");
         transform.LocalPosition = value;
     }
 
-    public bool TryRead(EntityRef entity, out Vector3 value)
+    public bool TryRead(Entity entity, out Vector3 value)
     {
-        if (entity.Inner.Bits != 0
-            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform)
+        if (entity.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity, out var transform)
             && transform is not null)
         {
             value = transform.LocalPosition;
@@ -63,7 +63,7 @@ internal sealed class Transform3DRotationBinder : global::Acacia.Engine.Compiler
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform3D.LocalRotation";
 
-    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<Quaternion> typed)
             throw new ArgumentException(
@@ -72,19 +72,19 @@ internal sealed class Transform3DRotationBinder : global::Acacia.Engine.Compiler
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
-    public void Apply(EntityRef entity, Quaternion value)
+    public void Apply(Entity entity, Quaternion value)
     {
-        if (entity.Inner.Bits == 0)
+        if (entity.Bits == 0)
             throw new InvalidOperationException("Timeline transform target is empty.");
-        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform) || transform is null)
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity, out var transform) || transform is null)
             throw new InvalidOperationException("Timeline transform target requires Transform3D.");
         transform.LocalRotation = value;
     }
 
-    public bool TryRead(EntityRef entity, out Quaternion value)
+    public bool TryRead(Entity entity, out Quaternion value)
     {
-        if (entity.Inner.Bits != 0
-            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform)
+        if (entity.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity, out var transform)
             && transform is not null)
         {
             value = transform.LocalRotation;
@@ -106,7 +106,7 @@ internal sealed class Transform3DScaleBinder : global::Acacia.Engine.CompilerSer
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform3D.LocalScale";
 
-    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<Vector3> typed)
             throw new ArgumentException(
@@ -115,19 +115,19 @@ internal sealed class Transform3DScaleBinder : global::Acacia.Engine.CompilerSer
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
-    public void Apply(EntityRef entity, Vector3 value)
+    public void Apply(Entity entity, Vector3 value)
     {
-        if (entity.Inner.Bits == 0)
+        if (entity.Bits == 0)
             throw new InvalidOperationException("Timeline transform target is empty.");
-        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform) || transform is null)
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity, out var transform) || transform is null)
             throw new InvalidOperationException("Timeline transform target requires Transform3D.");
         transform.LocalScale = value;
     }
 
-    public bool TryRead(EntityRef entity, out Vector3 value)
+    public bool TryRead(Entity entity, out Vector3 value)
     {
-        if (entity.Inner.Bits != 0
-            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform)
+        if (entity.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity, out var transform)
             && transform is not null)
         {
             value = transform.LocalScale;
@@ -146,29 +146,29 @@ internal sealed class Transform3DScaleBinder : global::Acacia.Engine.CompilerSer
 /// </summary>
 internal sealed partial class ActivationBinder : global::Acacia.Engine.CompilerServices.ITrackBinder, global::Acacia.Engine.CompilerServices.ITimelineCheckpointBinder
 {
-    private readonly Dictionary<EntityRef, (bool Enabled, List<TimelineActivationClip> Clips)> _captures = new();
-    private readonly Func<EntityRef, bool> _getEnabled;
-    private readonly Action<EntityRef, bool> _setEnabled;
+    private readonly Dictionary<Entity, (bool Enabled, List<TimelineActivationClip> Clips)> _captures = new();
+    private readonly Func<Entity, bool> _getEnabled;
+    private readonly Action<Entity, bool> _setEnabled;
 
     public ActivationBinder() : this(GetEnabled, SetEnabled) { }
 
     // Engine tests have no live world, so they replace the two Node.Enabled calls.
-    internal ActivationBinder(Func<EntityRef, bool> getEnabled, Action<EntityRef, bool> setEnabled)
+    internal ActivationBinder(Func<Entity, bool> getEnabled, Action<Entity, bool> setEnabled)
     {
         _getEnabled = getEnabled;
         _setEnabled = setEnabled;
     }
 
-    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         // Activation state is applied via OnClipEnter / OnClipExit; per-frame Evaluate is a no-op.
     }
 
-    public void OnClipEnter(EntityRef entity, TimelineClip clip)
+    public void OnClipEnter(Entity entity, TimelineClip clip)
     {
         if (clip is not TimelineActivationClip activationClip)
             throw new ArgumentException("ActivationBinder requires a TimelineActivationClip.", nameof(clip));
-        if (entity.Inner.Bits == 0)
+        if (entity.Bits == 0)
             throw new InvalidOperationException("Timeline activation target is empty.");
         if (!_captures.TryGetValue(entity, out var capture))
         {
@@ -179,7 +179,7 @@ internal sealed partial class ActivationBinder : global::Acacia.Engine.CompilerS
         _setEnabled(entity, activationClip.ActiveWhenInClip);
     }
 
-    public void OnClipExit(EntityRef entity, TimelineClip clip)
+    public void OnClipExit(Entity entity, TimelineClip clip)
     {
         if (clip is not TimelineActivationClip activationClip)
             throw new ArgumentException("ActivationBinder requires a TimelineActivationClip.", nameof(clip));
@@ -195,9 +195,9 @@ internal sealed partial class ActivationBinder : global::Acacia.Engine.CompilerS
         _setEnabled(entity, capture.Enabled);
     }
 
-    private static bool GetEnabled(EntityRef entity) => new Node(entity.Inner).Enabled;
+    private static bool GetEnabled(Entity entity) => new Node(entity).Enabled;
 
-    private static void SetEnabled(EntityRef entity, bool enabled) => new Node(entity.Inner).Enabled = enabled;
+    private static void SetEnabled(Entity entity, bool enabled) => new Node(entity).Enabled = enabled;
 }
 
 /// <summary>
@@ -211,7 +211,7 @@ internal sealed class Transform2DPositionBinder : global::Acacia.Engine.Compiler
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform2D.LocalPosition";
 
-    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<Vector2> typed)
             throw new ArgumentException(
@@ -220,19 +220,19 @@ internal sealed class Transform2DPositionBinder : global::Acacia.Engine.Compiler
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
-    public void Apply(EntityRef entity, Vector2 value)
+    public void Apply(Entity entity, Vector2 value)
     {
-        if (entity.Inner.Bits == 0)
+        if (entity.Bits == 0)
             throw new InvalidOperationException("Timeline transform target is empty.");
-        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform) || transform is null)
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity, out var transform) || transform is null)
             throw new InvalidOperationException("Timeline transform target requires Transform2D.");
         transform.LocalPosition = value;
     }
 
-    public bool TryRead(EntityRef entity, out Vector2 value)
+    public bool TryRead(Entity entity, out Vector2 value)
     {
-        if (entity.Inner.Bits != 0
-            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform)
+        if (entity.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity, out var transform)
             && transform is not null)
         {
             value = transform.LocalPosition;
@@ -254,7 +254,7 @@ internal sealed class Transform2DRotationBinder : global::Acacia.Engine.Compiler
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform2D.LocalRotation";
 
-    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<float> typed)
             throw new ArgumentException(
@@ -263,19 +263,19 @@ internal sealed class Transform2DRotationBinder : global::Acacia.Engine.Compiler
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
-    public void Apply(EntityRef entity, float value)
+    public void Apply(Entity entity, float value)
     {
-        if (entity.Inner.Bits == 0)
+        if (entity.Bits == 0)
             throw new InvalidOperationException("Timeline transform target is empty.");
-        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform) || transform is null)
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity, out var transform) || transform is null)
             throw new InvalidOperationException("Timeline transform target requires Transform2D.");
         transform.LocalRotation = value;
     }
 
-    public bool TryRead(EntityRef entity, out float value)
+    public bool TryRead(Entity entity, out float value)
     {
-        if (entity.Inner.Bits != 0
-            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform)
+        if (entity.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity, out var transform)
             && transform is not null)
         {
             value = transform.LocalRotation;
@@ -297,7 +297,7 @@ internal sealed class Transform2DScaleBinder : global::Acacia.Engine.CompilerSer
     /// participates in the same weighted blend.</summary>
     public string PropertyPath => "Transform2D.LocalScale";
 
-    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+    public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<Vector2> typed)
             throw new ArgumentException(
@@ -306,19 +306,19 @@ internal sealed class Transform2DScaleBinder : global::Acacia.Engine.CompilerSer
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
-    public void Apply(EntityRef entity, Vector2 value)
+    public void Apply(Entity entity, Vector2 value)
     {
-        if (entity.Inner.Bits == 0)
+        if (entity.Bits == 0)
             throw new InvalidOperationException("Timeline transform target is empty.");
-        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform) || transform is null)
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity, out var transform) || transform is null)
             throw new InvalidOperationException("Timeline transform target requires Transform2D.");
         transform.LocalScale = value;
     }
 
-    public bool TryRead(EntityRef entity, out Vector2 value)
+    public bool TryRead(Entity entity, out Vector2 value)
     {
-        if (entity.Inner.Bits != 0
-            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity.Inner, out var transform)
+        if (entity.Bits != 0
+            && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform2D>(entity, out var transform)
             && transform is not null)
         {
             value = transform.LocalScale;

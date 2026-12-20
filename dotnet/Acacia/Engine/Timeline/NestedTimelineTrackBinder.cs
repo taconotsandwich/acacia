@@ -8,7 +8,7 @@ internal sealed class NestedTimelineTrackBinder : ITimelineContextTrackBinder, I
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) =>
         TimelineTrackCheckpoint.Stateless;
 
-    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+    public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
     public void Evaluate(TimelineEvaluationContext context, TimelineClip clip, float localTime, float normalizedTime)
     {

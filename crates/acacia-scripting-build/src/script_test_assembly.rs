@@ -67,7 +67,8 @@ pub fn build_script_test_assembly(workspace_root: &Path) -> Result<ScriptTestAss
     let dotnet = ensure_pinned_dotnet_sdk(&Default::default())?;
     let status = dotnet
         .command_in(&project_dir)
-        .args(["build", "-c", "Release", "-p:AcaciaEditor=true"])
+        .args(["build", "-c", "Release"])
+        .args(WHOLE_ENGINE.msbuild_arguments(&output_root))
         .status()
         .map_err(|source| ScriptTestAssemblyError::Spawn {
             command: "dotnet build",
@@ -114,6 +115,7 @@ pub fn emit_script_test_metadata(
     command
         .args(["run", "-c", "Release", "--project"])
         .arg(&weaver)
+        .args(WHOLE_ENGINE.msbuild_arguments(&output_root))
         .args(["--", "--metadata", "--assembly"])
         .arg(&paths.assembly_dll);
 

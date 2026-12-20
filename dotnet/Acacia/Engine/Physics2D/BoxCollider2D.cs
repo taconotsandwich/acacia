@@ -6,7 +6,7 @@ namespace Acacia.Engine.Physics2D;
 /// <summary>Axis-aligned box collider component for 2D physics.</summary>
 public sealed partial class BoxCollider2D : Collider2D
 {
-    internal BoxCollider2D(EntityRef entity)
+    internal BoxCollider2D(Entity entity)
         : base(entity) { }
 
     /// <summary>Half-extents of the box (half width, half height) in world units.</summary>
@@ -18,7 +18,7 @@ public sealed partial class BoxCollider2D : Collider2D
             {
                 FfiBoxCollider2D data;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_box_collider2d_get(Entity.Inner, (nint)(&data)),
+                    NativeMethods.acacia_box_collider2d_get(Entity, (nint)(&data)),
                     "Failed to read BoxCollider2D"
                 );
                 var value = new Vector2(data.HalfExtents.X, data.HalfExtents.Y);
@@ -35,7 +35,7 @@ public sealed partial class BoxCollider2D : Collider2D
                     HalfExtents = new Vec2 { X = value.X, Y = value.Y },
                 };
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_box_collider2d_set(Entity.Inner, (nint)(&data)),
+                    NativeMethods.acacia_box_collider2d_set(Entity, (nint)(&data)),
                     "Failed to write BoxCollider2D"
                 );
             }

@@ -41,16 +41,16 @@ public sealed partial class Terrain3D : Component3D
     /// </summary>
     public const int MaxLayers = 16;
 
-    internal Terrain3D(EntityRef entity)
+    internal Terrain3D(Entity entity)
     {
         Entity = entity;
-        if (entity.Inner.Bits != 0)
-            Transform3D = Transform3D.For(entity.Inner);
+        if (entity.Bits != 0)
+            Transform3D = Transform3D.For(entity);
     }
 
     /// <summary>Return the entity's native Terrain3D wrapper, throwing if absent.</summary>
-    public static Terrain3D Of(EntityRef entity) =>
-        ComponentRegistry.TryGet<Terrain3D>(entity.Inner, out var terrain)
+    public static Terrain3D Of(Entity entity) =>
+        ComponentRegistry.TryGet<Terrain3D>(entity, out var terrain)
             ? terrain!
             : throw new InvalidOperationException("Entity does not have a Terrain3D component.");
 
@@ -71,7 +71,7 @@ public sealed partial class Terrain3D : Component3D
         get
         {
             EnsureAttached();
-            float size = NativeMethods.acacia_terrain3d_get_tile_world_size(Entity.Inner);
+            float size = NativeMethods.acacia_terrain3d_get_tile_world_size(Entity);
             if (!float.IsFinite(size) || size <= 0.0f)
                 throw new InvalidOperationException(
                     "Terrain3D.TileWorldSize failed: the entity has no Terrain3D component."
@@ -98,7 +98,7 @@ public sealed partial class Terrain3D : Component3D
         get
         {
             EnsureAttached();
-            int count = NativeMethods.acacia_terrain3d_get_layer_count(Entity.Inner);
+            int count = NativeMethods.acacia_terrain3d_get_layer_count(Entity);
             if (count < 0)
                 throw new InvalidOperationException(
                     "Terrain3D.LayerCount failed: the entity has no Terrain3D component or its TerrainData is not "
@@ -116,7 +116,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain3d_get_grid_size(Entity.Inner, (nint)(&width), (nint)(&height));
+            status = NativeMethods.acacia_terrain3d_get_grid_size(Entity, (nint)(&width), (nint)(&height));
         }
         ThrowIfContentFailed(status, "GridSize");
         return (checked((int)width), checked((int)height));
@@ -130,7 +130,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain3d_get_height_range(Entity.Inner, (nint)(&min), (nint)(&max));
+            status = NativeMethods.acacia_terrain3d_get_height_range(Entity, (nint)(&min), (nint)(&max));
         }
         ThrowIfContentFailed(status, "HeightRange");
         return (min, max);
@@ -145,7 +145,7 @@ public sealed partial class Terrain3D : Component3D
         unsafe
         {
             status = NativeMethods.acacia_terrain3d_get_resolutions(
-                Entity.Inner,
+                Entity,
                 (nint)(&heightmap),
                 (nint)(&splatmap)
             );
@@ -277,7 +277,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain3d_get_physics(Entity.Inner, (nint)(&physics));
+            status = NativeMethods.acacia_terrain3d_get_physics(Entity, (nint)(&physics));
         }
         ThrowIfContentFailed(status, "Physics");
         return physics;
@@ -354,7 +354,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain3d_get_settings(Entity.Inner, (nint)(&settings));
+            status = NativeMethods.acacia_terrain3d_get_settings(Entity, (nint)(&settings));
         }
         ThrowIfContentFailed(status, "Settings");
         return settings;
@@ -365,7 +365,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain3d_set_settings(Entity.Inner, (nint)(&settings));
+            status = NativeMethods.acacia_terrain3d_set_settings(Entity, (nint)(&settings));
         }
         ThrowIfContentFailed(status, "Settings");
     }
@@ -405,7 +405,7 @@ public sealed partial class Terrain3D : Component3D
         unsafe
         {
             status = NativeMethods.acacia_terrain3d_try_sample_height(
-                Entity.Inner,
+                Entity,
                 worldPosition.X,
                 worldPosition.Z,
                 (nint)(&sampled)
@@ -454,7 +454,7 @@ public sealed partial class Terrain3D : Component3D
         unsafe
         {
             status = NativeMethods.acacia_terrain3d_sample_normal(
-                Entity.Inner,
+                Entity,
                 worldPosition.X,
                 worldPosition.Z,
                 (nint)(&nx),
@@ -504,7 +504,7 @@ public sealed partial class Terrain3D : Component3D
         int count;
         unsafe
         {
-            count = NativeMethods.acacia_terrain3d_sample_splat(Entity.Inner, worldPosition.X, worldPosition.Z, 0, 0);
+            count = NativeMethods.acacia_terrain3d_sample_splat(Entity, worldPosition.X, worldPosition.Z, 0, 0);
         }
         if (count < 0)
             throw new InvalidOperationException("Terrain3D.TrySampleSplat failed.");
@@ -523,7 +523,7 @@ public sealed partial class Terrain3D : Component3D
             fixed (float* ptr = weights)
             {
                 int written = NativeMethods.acacia_terrain3d_sample_splat(
-                    Entity.Inner,
+                    Entity,
                     worldPosition.X,
                     worldPosition.Z,
                     (nint)ptr,
@@ -550,7 +550,7 @@ public sealed partial class Terrain3D : Component3D
     {
         ValidateQueryPosition(worldPosition);
         EnsureAttached();
-        int result = NativeMethods.acacia_terrain3d_is_hole(Entity.Inner, worldPosition.X, worldPosition.Z);
+        int result = NativeMethods.acacia_terrain3d_is_hole(Entity, worldPosition.X, worldPosition.Z);
         return result switch
         {
             0 => false,
@@ -591,7 +591,7 @@ public sealed partial class Terrain3D : Component3D
         // larger value via a direct FFI call.
         float stepSize = TileWorldSize / (float)(HeightmapResolution - 1);
         int result = NativeMethods.acacia_terrain3d_raycast(
-            Entity.Inner,
+            Entity,
             origin.X,
             origin.Y,
             origin.Z,
@@ -628,7 +628,7 @@ public sealed partial class Terrain3D : Component3D
         return true;
     }
 
-    internal void EnsureAttached() => EntityGuards.EnsureAlive(Entity.Inner);
+    internal void EnsureAttached() => EntityGuards.EnsureAlive(Entity);
 
     private static void ValidateQueryPosition(Vector3 worldPosition) =>
         RuntimeReferenceGuards.RequireFinite(worldPosition, nameof(worldPosition));
@@ -728,7 +728,7 @@ public sealed partial class Terrain3D : Component3D
             fixed (float* heightsPtr = heights)
             {
                 status = NativeMethods.acacia_terrain3d_write_heights(
-                    Entity.Inner,
+                    Entity,
                     (uint)x,
                     (uint)y,
                     (uint)region.X,
@@ -769,7 +769,7 @@ public sealed partial class Terrain3D : Component3D
             fixed (float* heightsPtr = heights)
             {
                 status = NativeMethods.acacia_terrain3d_read_heights(
-                    Entity.Inner,
+                    Entity,
                     (uint)x,
                     (uint)y,
                     (uint)region.X,
@@ -799,7 +799,7 @@ public sealed partial class Terrain3D : Component3D
     {
         RequireNonNegativeTileCoord(x, y, nameof(ReleaseTile));
         ValidateAttachedTileCoord(x, y, nameof(ReleaseTile));
-        StatusCode status = NativeMethods.acacia_terrain3d_release_tile(Entity.Inner, (uint)x, (uint)y);
+        StatusCode status = NativeMethods.acacia_terrain3d_release_tile(Entity, (uint)x, (uint)y);
         ThrowIfContentFailed(status, nameof(ReleaseTile));
     }
 
@@ -816,7 +816,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain3d_get_tile_state(Entity.Inner, (uint)x, (uint)y, (nint)(&raw));
+            status = NativeMethods.acacia_terrain3d_get_tile_state(Entity, (uint)x, (uint)y, (nint)(&raw));
         }
         ThrowIfContentFailed(status, nameof(GetTileState));
         return raw switch
@@ -847,7 +847,7 @@ public sealed partial class Terrain3D : Component3D
                 if (isCreate)
                 {
                     status = NativeMethods.acacia_terrain3d_create_tile(
-                        Entity.Inner,
+                        Entity,
                         (uint)x,
                         (uint)y,
                         (nint)heightsPtr,
@@ -861,7 +861,7 @@ public sealed partial class Terrain3D : Component3D
                 else
                 {
                     status = NativeMethods.acacia_terrain3d_update_tile(
-                        Entity.Inner,
+                        Entity,
                         (uint)x,
                         (uint)y,
                         (nint)heightsPtr,

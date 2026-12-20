@@ -25,7 +25,7 @@ public sealed class TweenUITargetTests
         Assert.NotEqual(0ul, world);
         try
         {
-            var entity = new EntityRef(NativeMethods.acacia_entity_create());
+            var entity = NativeMethods.acacia_entity_create();
             var ui = UICanvas.Add(
                 entity,
                 Guid.NewGuid(),

@@ -100,7 +100,9 @@ output names. It never writes. `--plugin-api` writes one plugin's
 8. The JS bridge rejects a managed browser bootstrap whose ABI is not
    `WEB_MANAGED_ABI_VERSION`; `acacia-build` stamps the same constant into
    the bootstrap it writes.
-9. A plugin's C, C# and Rust bindings all come from its one API file.
+9. The authored C# `Entity` carries the ABI descriptor’s single 64-bit
+   field and serves both scripts and native calls.
+10. A plugin's C, C# and Rust bindings all come from its one API file.
 
 ## Dependencies
 

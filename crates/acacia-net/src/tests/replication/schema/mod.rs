@@ -63,7 +63,30 @@ fn rows_must_be_strictly_sorted_unique_and_nonzero() {
 fn wire_rows_reject_an_over_limit_length_before_allocation() {
     let bytes = postcard::to_allocvec(&(MAX_SCRIPT_SCHEMA_ROWS + 1)).expect("encode oversized row count");
     assert_eq!(bytes, [0x81, 0x80, 0x01]);
-    assert!(crate::core::codec::decode_bounded_value::<ScriptSchemaRows>(&bytes).is_err());
+    let error = crate::core::wire::decode::<ScriptSchemaRows>(&bytes).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!("script schema row count exceeds {MAX_SCRIPT_SCHEMA_ROWS}")
+    );
+}
+
+#[test]
+fn the_maximum_schema_round_trips_in_its_original_wire_order() {
+    let rows = (1..=MAX_SCRIPT_SCHEMA_ROWS)
+        .map(|id| ScriptSchemaRow::new(id as u64, 1, 2))
+        .collect();
+    let schema = try_schema(rows).unwrap();
+    let offer = ScriptSchemaOffer::new(SchemaGeneration::INITIAL, &schema);
+    let bytes = postcard::to_allocvec(&(
+        offer.generation,
+        offer.digest,
+        offer.reference_schema_digest,
+        offer.rpc_schema_digest,
+        &offer.rows,
+    ))
+    .unwrap();
+    assert_eq!(crate::core::wire::encode(&offer).unwrap(), bytes);
+    assert_eq!(crate::core::wire::decode::<ScriptSchemaOffer>(&bytes).unwrap(), offer);
 }
 
 #[test]
@@ -71,9 +94,9 @@ fn offer_deserialization_rejects_a_tampered_digest() {
     let schema = try_schema(rows()).unwrap();
     let offer = ScriptSchemaOffer::new(SchemaGeneration::INITIAL, &schema);
     let digest_offset = postcard::to_allocvec(&offer.generation()).unwrap().len();
-    let mut bytes = crate::core::codec::encode_bounded_value(&offer).unwrap();
+    let mut bytes = crate::core::wire::encode(&offer).unwrap();
     bytes[digest_offset] ^= 1;
-    assert!(crate::core::codec::decode_bounded_value::<ScriptSchemaOffer>(&bytes).is_err());
+    assert!(crate::core::wire::decode::<ScriptSchemaOffer>(&bytes).is_err());
 }
 
 #[test]
@@ -82,9 +105,9 @@ fn offer_deserialization_rejects_a_tampered_reference_schema_digest() {
     let offer = ScriptSchemaOffer::new(SchemaGeneration::INITIAL, &schema);
     let reference_digest_offset = postcard::to_allocvec(&offer.generation()).unwrap().len()
         + postcard::to_allocvec(&offer.digest()).unwrap().len();
-    let mut bytes = crate::core::codec::encode_bounded_value(&offer).unwrap();
+    let mut bytes = crate::core::wire::encode(&offer).unwrap();
     bytes[reference_digest_offset] ^= 1;
-    assert!(crate::core::codec::decode_bounded_value::<ScriptSchemaOffer>(&bytes).is_err());
+    assert!(crate::core::wire::decode::<ScriptSchemaOffer>(&bytes).is_err());
 }
 
 #[test]

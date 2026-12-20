@@ -98,7 +98,7 @@ public class TransformBatchApiTests
     public void Transform3D_BatchApis_RejectInvalidInputsBeforeNativeCall()
     {
         NativeComponentCache.ClearForTests();
-        var transform = Transform3D.For(new Entity { Bits = 0x0000000100000010UL });
+        var transform = Transform3D.For(new Entity(0x0000000100000010UL));
         var transforms = new[] { transform };
 
         Assert.Throws<ArgumentException>(() => Transform3D.GetLocalPositions(transforms, Array.Empty<Vector3>()));
@@ -117,7 +117,7 @@ public class TransformBatchApiTests
     public void Transform2D_BatchApis_RejectInvalidInputsBeforeNativeCall()
     {
         NativeComponentCache.ClearForTests();
-        var transform = Transform2D.For(new Entity { Bits = 0x0000000100000020UL });
+        var transform = Transform2D.For(new Entity(0x0000000100000020UL));
         var transforms = new[] { transform };
 
         Assert.Throws<ArgumentException>(() => Transform2D.GetLocalPositions(transforms, Array.Empty<Vector2>()));

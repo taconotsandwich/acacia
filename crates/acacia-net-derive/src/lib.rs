@@ -4,7 +4,7 @@
 //! - `#[derive(NetMessage)]` - produces a stable `MessageTypeId` from a hash
 //!   of `module_path!() ++ "::" ++ type_name`, or of the C# name
 //!   `namespace ++ "." ++ type_name` when a wire namespace is given.
-//! - `#[derive(NetWire)]` - writes the serde impls and RPC signature of a
+//! - `#[derive(NetWire)]` - writes the wire codec and RPC signature of a
 //!   struct or fieldless enum that RPCs exchange with C# peers.
 //! - `#[derive(Replicated)]` - generates serialization, deserialization, and a
 //!   per-field diff function for component types intended for network
@@ -24,17 +24,20 @@ use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Fields, parse_macro_input};
 
+#[cfg(doctest)]
+#[path = "tests/message_diagnostics.rs"]
+mod message_diagnostics;
 mod net_serializable;
 mod net_wire;
 mod network_methods;
 mod paths;
 
 /// Derive `NetWire` for a struct with named fields or a fieldless enum, so
-/// RPCs can exchange it with C# peers. The derive writes the serde impls;
-/// do not also derive `Serialize` or `Deserialize`.
+/// RPCs can exchange it with C# peers. Serialization for non-network uses is independent.
 ///
 /// `#[net_wire(name = "...")]` on a field or variant gives the C# name when
 /// it is not the Rust name (in PascalCase, for a field).
+/// Use `#[net_wire(payload)]` for message fields that need no RPC signature.
 #[proc_macro_derive(NetWire, attributes(net_wire))]
 pub fn derive_net_wire(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -45,8 +48,7 @@ pub fn derive_net_wire(input: TokenStream) -> TokenStream {
 
 /// Derive the wire impls of a struct that writes and reads itself through a
 /// hand-written `NetSerializable` impl, as a C# `INetSerializable` struct
-/// does. The derive writes the serde impls; do not also derive `Serialize`
-/// or `Deserialize`.
+/// does. The derive delegates directly to the hand-written methods.
 ///
 /// `#[net_serializable(name = "...")]` gives the C# type's full name, which
 /// the RPC signature names; the Rust path names it otherwise.
@@ -77,7 +79,7 @@ pub fn network_methods(args: TokenStream, input: TokenStream) -> TokenStream {
 
 /// Derive `NetMessage` for a user-defined struct or enum.
 ///
-/// The type must also derive `serde::Serialize` and `serde::Deserialize`.
+/// Fields encode through `NetWire` in declaration order.
 ///
 /// Optional attributes:
 /// - `#[net_message(compress)]` opts into per-message LZ4 (compress feature).
@@ -85,20 +87,38 @@ pub fn network_methods(args: TokenStream, input: TokenStream) -> TokenStream {
 ///   the C# type `Game.Contracts.<TypeName>`.
 #[proc_macro_derive(NetMessage, attributes(net_message))]
 pub fn derive_net_message(input: TokenStream) -> TokenStream {
+    derive_message(input, "net_message", None)
+}
+
+fn derive_message(input: TokenStream, attribute: &str, marker: Option<proc_macro2::TokenStream>) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
+    expand_message(&input, attribute, marker)
+        .unwrap_or_else(|error| error.to_compile_error())
+        .into()
+}
+
+fn expand_message(
+    input: &DeriveInput,
+    attribute: &str,
+    marker: Option<proc_macro2::TokenStream>,
+) -> syn::Result<proc_macro2::TokenStream> {
     let ident = &input.ident;
-    let ident_str = ident.to_string();
-
-    let attributes = match parse_wire_attrs(&input, "net_message", true) {
-        Ok(attributes) => attributes,
-        Err(e) => return e.to_compile_error().into(),
-    };
-
-    let type_name = ident_str.clone();
+    if !input.generics.params.is_empty() || input.generics.where_clause.is_some() {
+        return Err(syn::Error::new_spanned(
+            ident,
+            "generic messages must provide their own NetMessage type id",
+        ));
+    }
+    let attributes = parse_wire_attrs(input, attribute, true)?;
+    let marker = marker.map(|path| quote!(impl #path for #ident {}));
+    let type_name = ident.to_string();
     let compress = attributes.compress;
     let type_id = attributes.message_type_id(&type_name);
 
-    let expanded = quote! {
+    let payload = net_wire::message(input)?;
+    Ok(quote! {
+        #payload
+        #marker
         impl #NET::core::message::NetMessage for #ident {
             const COMPRESS: bool = #compress;
 
@@ -112,9 +132,7 @@ pub fn derive_net_message(input: TokenStream) -> TokenStream {
                 #type_name
             }
         }
-    };
-
-    TokenStream::from(expanded)
+    })
 }
 
 struct WireAttributes {
@@ -389,7 +407,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
 /// the API can refuse non-RPC types at compile time; the wire format is the
 /// plain `NetMessage` layout.
 ///
-/// The user must still derive `serde::Serialize + serde::Deserialize`.
+/// Fields encode through `NetWire` in declaration order.
 ///
 /// Optional attributes (forwarded to `NetMessage`):
 /// - `#[server_rpc(compress)]` opts into per-message LZ4 (compress feature).
@@ -399,7 +417,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
 /// knob is a W5+ TODO.
 #[proc_macro_derive(ServerRpc, attributes(server_rpc))]
 pub fn derive_server_rpc(input: TokenStream) -> TokenStream {
-    derive_rpc(input, RpcKind::Server)
+    derive_message(input, "server_rpc", Some(quote!(#NET::rpc::ServerRpcMarker)))
 }
 
 /// Derive `ClientRpc` for a user-defined struct or enum.
@@ -412,56 +430,5 @@ pub fn derive_server_rpc(input: TokenStream) -> TokenStream {
 /// Same attribute knobs as [`ServerRpc`].
 #[proc_macro_derive(ClientRpc, attributes(client_rpc))]
 pub fn derive_client_rpc(input: TokenStream) -> TokenStream {
-    derive_rpc(input, RpcKind::Client)
-}
-
-#[derive(Clone, Copy)]
-enum RpcKind {
-    Server,
-    Client,
-}
-
-fn derive_rpc(input: TokenStream, kind: RpcKind) -> TokenStream {
-    let input = parse_macro_input!(input as DeriveInput);
-    let ident = &input.ident;
-    let ident_str = ident.to_string();
-
-    let attr_name = match kind {
-        RpcKind::Server => "server_rpc",
-        RpcKind::Client => "client_rpc",
-    };
-
-    let attributes = match parse_wire_attrs(&input, attr_name, true) {
-        Ok(attributes) => attributes,
-        Err(e) => return e.to_compile_error().into(),
-    };
-
-    let type_name = ident_str.clone();
-    let compress = attributes.compress;
-    let type_id = attributes.message_type_id(&type_name);
-
-    let marker_path = match kind {
-        RpcKind::Server => quote! { #NET::rpc::ServerRpcMarker },
-        RpcKind::Client => quote! { #NET::rpc::ClientRpcMarker },
-    };
-
-    let expanded = quote! {
-        impl #NET::core::message::NetMessage for #ident {
-            const COMPRESS: bool = #compress;
-
-            fn type_id() -> #NET::core::message::MessageTypeId {
-                static CELL: ::std::sync::OnceLock<#NET::core::message::MessageTypeId> =
-                    ::std::sync::OnceLock::new();
-                *CELL.get_or_init(|| #type_id)
-            }
-
-            fn type_name() -> &'static str {
-                #type_name
-            }
-        }
-
-        impl #marker_path for #ident {}
-    };
-
-    TokenStream::from(expanded)
+    derive_message(input, "client_rpc", Some(quote!(#NET::rpc::ClientRpcMarker)))
 }

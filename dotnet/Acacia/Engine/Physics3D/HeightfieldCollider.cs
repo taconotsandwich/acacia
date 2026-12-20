@@ -4,7 +4,7 @@ namespace Acacia.Engine.Physics3D;
 
 public sealed partial class HeightfieldCollider : Collider3D
 {
-    internal HeightfieldCollider(EntityRef entity)
+    internal HeightfieldCollider(Entity entity)
         : base(entity) { }
 
     public unsafe void SetHeightfield(float[,] heights, Vector3 scale)
@@ -28,7 +28,7 @@ public sealed partial class HeightfieldCollider : Collider3D
         {
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_heightfield_collider_set(
-                    Entity.Inner,
+                    Entity,
                     (IntPtr)ptr,
                     rows,
                     cols,

@@ -7,7 +7,7 @@ public partial class Node
 {
     /// <summary>Advanced ECS reference for low-level systems.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public EntityRef Entity => new(Inner);
+    public Entity Entity => Inner;
 
     /// <summary>Return a direct child by index.</summary>
     public Node GetChild(int index)
@@ -162,7 +162,7 @@ public partial class Node
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Node clone failed", status));
 
-            var clone = FromEntity(new Entity { Bits = clonedBits });
+            var clone = FromEntity(new Entity(clonedBits));
             if (hasRequested3DPose)
                 clone.Require<Transform3D>().WorldScale = requested3DScale;
             if (options.Pose2D is { } pose2D)

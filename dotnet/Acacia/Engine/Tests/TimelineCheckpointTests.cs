@@ -6,9 +6,9 @@ namespace Acacia.Engine.Tests;
 
 public sealed class TimelineCheckpointTests : IDisposable
 {
-    private static readonly EntityRef Target = new(new Entity { Bits = 0x100000011 });
+    private static readonly Entity Target = new Entity(0x100000011);
     private static readonly TrackTypeId ValueType = new(93401);
-    private readonly Dictionary<EntityRef, float> _values = new() { [Target] = 3 };
+    private readonly Dictionary<Entity, float> _values = new() { [Target] = 3 };
 
     public TimelineCheckpointTests()
     {

@@ -355,28 +355,19 @@ pub fn decode_ecs_ir_message(bytes: &[u8]) -> Result<EcsIrMessage, EcsIrWireErro
     }
 }
 
-fn encode_schema<T: serde::Serialize>(output: &mut Vec<u8>, value: &T) -> Result<(), EcsIrWireError> {
-    let bytes = postcard::to_allocvec(value).map_err(|error| EcsIrWireError::InvalidSchema(error.to_string()))?;
+fn encode_schema<T: crate::NetMessage>(output: &mut Vec<u8>, value: &T) -> Result<(), EcsIrWireError> {
+    let bytes = crate::core::wire::encode(value).map_err(|error| EcsIrWireError::InvalidSchema(error.to_string()))?;
     checked_extend(output, &bytes)
 }
 
 fn decode_schema<T>(bytes: &[u8]) -> Result<T, EcsIrWireError>
 where
-    T: serde::de::DeserializeOwned,
+    T: crate::NetMessage,
 {
     if bytes.len() > MAX_APPLICATION_PAYLOAD_BYTES {
         return Err(EcsIrWireError::PayloadLimit);
     }
-    let (value, rest) =
-        postcard::take_from_bytes(bytes).map_err(|error| EcsIrWireError::InvalidSchema(error.to_string()))?;
-    let read = bytes.len() - rest.len();
-    if read != bytes.len() {
-        return Err(EcsIrWireError::InvalidSchema(format!(
-            "schema payload has {} trailing byte(s)",
-            bytes.len() - read
-        )));
-    }
-    Ok(value)
+    crate::core::wire::decode(bytes).map_err(|error| EcsIrWireError::InvalidSchema(error.to_string()))
 }
 
 fn validate_structural_ids(identities: &[NetworkEntityId], kind: &'static str) -> Result<(), EcsIrWireError> {

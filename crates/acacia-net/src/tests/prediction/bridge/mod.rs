@@ -1,11 +1,12 @@
 use super::*;
+use crate::MessageTypeId;
 
 use crate::prediction::buffer::{InputBuffer, InputFrame};
 use crate::prediction::systems::{PredictedState, PredictionConfig, net_reconcile_system};
 use crate::replication::applied::AppliedMessage;
 use crate::replication::wire::ReplicationMessage;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, acacia_net::core::wire::NetWire)]
 struct BridgeInput {
     dx: i32,
 }
@@ -19,7 +20,7 @@ impl NetMessage for BridgeInput {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, acacia_net::core::wire::NetWire)]
 struct BridgeState {
     x: i32,
 }

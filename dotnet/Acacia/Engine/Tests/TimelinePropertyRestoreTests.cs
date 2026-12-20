@@ -13,13 +13,13 @@ namespace Acacia.Engine.Tests;
 public sealed class TimelinePropertyRestoreTests : IDisposable
 {
     private const string IntensityPath = "Lamp.Intensity";
-    private static readonly EntityRef Lamp = new(new Entity { Bits = 0x0000_0001_0000_0901 });
+    private static readonly Entity Lamp = new Entity(0x0000_0001_0000_0901);
     private static readonly TrackTypeId IntensityTypeId = new(90301);
     private static readonly TrackTypeId LevelTypeId = new(90302);
     private static readonly TrackTypeId WriteOnlyTypeId = new(90303);
 
-    private readonly Dictionary<EntityRef, float> _intensity = new() { [Lamp] = 3f };
-    private readonly Dictionary<EntityRef, int> _level = new() { [Lamp] = 1 };
+    private readonly Dictionary<Entity, float> _intensity = new() { [Lamp] = 3f };
+    private readonly Dictionary<Entity, int> _level = new() { [Lamp] = 1 };
 
     public TimelinePropertyRestoreTests()
     {
@@ -313,12 +313,12 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
         players[0].LateUpdate();
     }
 
-    private sealed class WriteOnlyBinder(Dictionary<EntityRef, float> store) : ITrackBinder<float>
+    private sealed class WriteOnlyBinder(Dictionary<Entity, float> store) : ITrackBinder<float>
     {
         public string PropertyPath => IntensityPath;
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-        public void Apply(EntityRef entity, float value) => store[entity] = value;
+        public void Apply(Entity entity, float value) => store[entity] = value;
     }
 }

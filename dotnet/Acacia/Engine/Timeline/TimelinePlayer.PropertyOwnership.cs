@@ -13,7 +13,7 @@ public partial class TimelinePlayer
     /// posting a value of <paramref name="weight"/> to it. False when there is nothing to post: a
     /// weight of zero or less, or a value type the property does not hold.
     /// </summary>
-    internal bool ClaimProperty<T>(EntityRef entity, ITrackBinder<T> binder, float weight)
+    internal bool ClaimProperty<T>(Entity entity, ITrackBinder<T> binder, float weight)
     {
         if (weight <= 0f || !TimelineBlendCoordinator.Claim(this, entity, binder, out var key))
             return false;
@@ -39,7 +39,7 @@ public partial class TimelinePlayer
                 if (binder is ITimelineContextTrackBinder)
                     continue;
                 var entity = ResolveRequiredTargetEntity(track);
-                var key = new TimelineBlendCoordinator.BlendKey(entity.Inner.Bits, binder.PropertyPath);
+                var key = new TimelineBlendCoordinator.BlendKey(entity.Bits, binder.PropertyPath);
                 if (_ownedProperties.Contains(key))
                     _claimedProperties.Add(key);
             }

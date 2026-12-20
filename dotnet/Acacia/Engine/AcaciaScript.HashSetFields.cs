@@ -268,7 +268,7 @@ public abstract partial class AcaciaScript
     internal void RequireCollectionThread()
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
     }
 
     protected AggregateRootWriteBatch BeginAggregateRootWrite()

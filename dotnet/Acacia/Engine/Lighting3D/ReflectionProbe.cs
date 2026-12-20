@@ -6,21 +6,21 @@ namespace Acacia.Engine.Lighting3D;
 
 public sealed partial class ReflectionProbe : Component3D
 {
-    internal ReflectionProbe(EntityRef entity)
+    internal ReflectionProbe(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     private unsafe FfiReflectionProbe ReadData()
     {
         FfiReflectionProbe data;
-        ThrowIfFailed(NativeMethods.acacia_reflection_probe_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_reflection_probe_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiReflectionProbe data) =>
-        ThrowIfFailed(NativeMethods.acacia_reflection_probe_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_reflection_probe_set(Entity, (nint)(&data)));
 
     public ReflectionProbeMode Mode
     {
@@ -164,7 +164,7 @@ public sealed partial class ReflectionProbe : Component3D
         }
     }
 
-    public void RequestCapture() => ThrowIfFailed(NativeMethods.acacia_reflection_probe_request_capture(Entity.Inner));
+    public void RequestCapture() => ThrowIfFailed(NativeMethods.acacia_reflection_probe_request_capture(Entity));
 
     private static void ThrowIfFailed(StatusCode status)
     {

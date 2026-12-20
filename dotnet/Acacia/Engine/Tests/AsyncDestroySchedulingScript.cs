@@ -6,7 +6,7 @@ internal sealed partial class AsyncDestroySchedulingScript : AcaciaScript, IOnDe
 
     public void OnDestroy()
     {
-        var continuation = new PendingContinuation(() => true, Entity.Inner.Bits);
+        var continuation = new PendingContinuation(() => true, Entity.Bits);
         continuation.Register(() => ContinuationRan = true);
         ContinuationScheduler.Add(continuation);
     }

@@ -690,7 +690,7 @@ internal static partial class NativeEditorHostWire
             : throw new InvalidOperationException($"field '{name}' must be a finite number");
     }
 
-    private static EntityRef RequiredEntity(
+    private static Entity RequiredEntity(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,
         string name,
         NativeEditorHostEntityMap? entities
@@ -707,7 +707,7 @@ internal static partial class NativeEditorHostWire
     private static NodeRef? OptionalNode(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
         fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null ? NodeValue(value) : null;
 
-    private static EntityRef? OptionalEntity(
+    private static Entity? OptionalEntity(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,
         string name,
         NativeEditorHostEntityMap? entities
@@ -729,7 +729,7 @@ internal static partial class NativeEditorHostWire
         return new WorldDocument(new WorldDocumentId(RequiredString(fields, "id")));
     }
 
-    private static EntityRef EntityValue(EditorHostWireValue value, NativeEditorHostEntityMap? entities) =>
+    private static Entity EntityValue(EditorHostWireValue value, NativeEditorHostEntityMap? entities) =>
         entities?.ReferenceForHostId(value.AsString()) ?? default;
 
     private static IReadOnlyList<EditorHostWireValue> RequiredList(

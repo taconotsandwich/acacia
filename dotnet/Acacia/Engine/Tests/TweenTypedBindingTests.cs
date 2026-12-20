@@ -101,7 +101,7 @@ public sealed class TweenTypedBindingTests
             active.Pause();
             Assert.Equal(
                 StatusCode.Ok,
-                NativeMethods.acacia_entity_remove_component(entity.Inner, new ComponentTypeId { Id = (UIntPtr)id })
+                NativeMethods.acacia_entity_remove_component(entity, new ComponentTypeId { Id = (UIntPtr)id })
             );
             TweenPlugin.Advance(0);
             Assert.Equal(TweenOutcome.BindingInvalidated, activeWait.Outcome());
@@ -130,17 +130,17 @@ public sealed class TweenTypedBindingTests
         });
     }
 
-    private static unsafe (EntityRef, uint) Create()
+    private static unsafe (Entity, uint) Create()
     {
         uint id = NativeTestFixtures.acacia_test_world_register_component((uint)sizeof(Values), 4);
         Assert.NotEqual(0u, id);
         Ecs.RegisterComponentTypeId<Values>((UIntPtr)id);
-        var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+        var entity = NativeMethods.acacia_node_create_with_dimension(2);
         Values values = new() { Rotation = Quaternion.Identity };
         Assert.Equal(
             StatusCode.Ok,
             NativeMethods.acacia_entity_add_component(
-                entity.Inner,
+                entity,
                 new ComponentTypeId { Id = (UIntPtr)id },
                 (IntPtr)(&values),
                 (UIntPtr)sizeof(Values)
@@ -149,14 +149,14 @@ public sealed class TweenTypedBindingTests
         return (entity, id);
     }
 
-    private static unsafe void AddUnrelatedComponent(EntityRef entity)
+    private static unsafe void AddUnrelatedComponent(Entity entity)
     {
         uint id = NativeTestFixtures.acacia_test_world_register_component(4, 4);
         uint value = 123;
         Assert.Equal(
             StatusCode.Ok,
             NativeMethods.acacia_entity_add_component(
-                entity.Inner,
+                entity,
                 new ComponentTypeId { Id = (UIntPtr)id },
                 (IntPtr)(&value),
                 (UIntPtr)4

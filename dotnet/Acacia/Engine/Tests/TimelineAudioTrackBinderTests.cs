@@ -21,10 +21,10 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
     private static readonly AssetId Door = AssetId.Parse("0f8e2d6c-51a4-4b7e-8c3d-9a1b2c3d4e5f");
     private static readonly AssetId Wind = AssetId.Parse("1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d");
     private static readonly AssetId Rain = AssetId.Parse("2b3c4d5e-6f7a-4b2c-9d3e-4f5a6b7c8d9e");
-    private static readonly EntityRef Speaker = new(new Entity { Bits = 0x0000_0001_0000_0701 });
+    private static readonly Entity Speaker = new Entity(0x0000_0001_0000_0701);
 
     private readonly SoundLoader _loader = new();
-    private readonly List<(EntityRef Entity, AssetId Sound, float StartTime)> _starts = new();
+    private readonly List<(Entity Entity, AssetId Sound, float StartTime)> _starts = new();
     private readonly List<float> _stops = new();
     private readonly List<AudioVoice> _stoppedVoices = new();
 
@@ -268,14 +268,14 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
 
     /// <summary>Records each start and numbers its voice in start order.</summary>
     private sealed class RecordingOutput(
-        List<(EntityRef Entity, AssetId Sound, float StartTime)> starts,
+        List<(Entity Entity, AssetId Sound, float StartTime)> starts,
         List<float> stops,
         List<AudioVoice> stoppedVoices
     ) : ITimelineAudioOutput
     {
-        public void Validate(EntityRef target) { }
+        public void Validate(Entity target) { }
 
-        public ITimelineAudioVoice Start(EntityRef target, AudioClipAsset sound, in AudioPlayOptions options)
+        public ITimelineAudioVoice Start(Entity target, AudioClipAsset sound, in AudioPlayOptions options)
         {
             starts.Add((target, sound.Id, options.StartTime ?? 0f));
             return new RecordedVoice(new AudioVoice((uint)starts.Count), stops, stoppedVoices);

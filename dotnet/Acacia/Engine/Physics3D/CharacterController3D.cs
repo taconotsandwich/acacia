@@ -5,10 +5,10 @@ namespace Acacia.Engine.Physics3D;
 
 public sealed partial class CharacterController3D : Component3D
 {
-    internal CharacterController3D(EntityRef entity)
+    internal CharacterController3D(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     /// <summary>Queue a character movement. The actual movement is resolved by the engine
@@ -17,7 +17,7 @@ public sealed partial class CharacterController3D : Component3D
     {
         motion = PhysicsGuards.RequireFinite(motion, nameof(motion));
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_character_controller3d_move_by(Entity.Inner, motion.X, motion.Y, motion.Z),
+            NativeMethods.acacia_character_controller3d_move_by(Entity, motion.X, motion.Y, motion.Z),
             "Failed to move CharacterController3D"
         );
     }
@@ -26,7 +26,7 @@ public sealed partial class CharacterController3D : Component3D
     [HideInInspector]
     public bool IsGrounded =>
         PhysicsGuards.ReadNativeBool(
-            Entity.Inner,
+            Entity,
             NativeMethods.acacia_character_controller3d_get_is_grounded,
             "Failed to read CharacterController3D.IsGrounded",
             nameof(IsGrounded)
@@ -36,7 +36,7 @@ public sealed partial class CharacterController3D : Component3D
     [HideInInspector]
     public Vector3 GroundNormal =>
         PhysicsGuards.ReadNativeVector3(
-            Entity.Inner,
+            Entity,
             NativeMethods.acacia_character_controller3d_get_ground_normal,
             "Failed to read CharacterController3D.GroundNormal",
             nameof(GroundNormal)
@@ -46,7 +46,7 @@ public sealed partial class CharacterController3D : Component3D
     [HideInInspector]
     public Vector3 Velocity =>
         PhysicsGuards.ReadNativeVector3(
-            Entity.Inner,
+            Entity,
             NativeMethods.acacia_character_controller3d_get_velocity,
             "Failed to read CharacterController3D.Velocity",
             nameof(Velocity)
@@ -60,7 +60,7 @@ public sealed partial class CharacterController3D : Component3D
         {
             value = PhysicsGuards.RequirePositive(value, nameof(value));
             PhysicsGuards.ThrowIfFailed(
-                NativeMethods.acacia_character_controller3d_set_skin_width(Entity.Inner, value),
+                NativeMethods.acacia_character_controller3d_set_skin_width(Entity, value),
                 "Failed to set CharacterController3D.SkinWidth"
             );
         }
@@ -74,7 +74,7 @@ public sealed partial class CharacterController3D : Component3D
         {
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
             PhysicsGuards.ThrowIfFailed(
-                NativeMethods.acacia_character_controller3d_set_slope_limit(Entity.Inner, value),
+                NativeMethods.acacia_character_controller3d_set_slope_limit(Entity, value),
                 "Failed to set CharacterController3D.SlopeLimit"
             );
         }
@@ -88,7 +88,7 @@ public sealed partial class CharacterController3D : Component3D
         {
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
             PhysicsGuards.ThrowIfFailed(
-                NativeMethods.acacia_character_controller3d_set_step_height(Entity.Inner, value),
+                NativeMethods.acacia_character_controller3d_set_step_height(Entity, value),
                 "Failed to set CharacterController3D.StepHeight"
             );
         }

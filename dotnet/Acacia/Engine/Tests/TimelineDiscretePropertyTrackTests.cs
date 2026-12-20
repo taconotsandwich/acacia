@@ -17,7 +17,7 @@ public sealed class TimelineDiscretePropertyTrackTests : IDisposable
     private static readonly AssetRef<PropertyTrackGlow> Dim = AssetRef<PropertyTrackGlow>.Parse(
         "0b7e9d24-6a13-4c5f-8e21-9d3a4b5c6d7e"
     );
-    private readonly EntityRef _lampEntity = new(new Entity { Bits = 0x0000_0001_0000_0302 });
+    private readonly Entity _lampEntity = new Entity(0x0000_0001_0000_0302);
 
     public TimelineDiscretePropertyTrackTests()
     {

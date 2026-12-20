@@ -17,10 +17,10 @@ namespace Acacia.Engine.Lighting2D;
 /// </summary>
 public sealed partial class ShadowCaster : Component2D
 {
-    internal ShadowCaster(EntityRef entity)
+    internal ShadowCaster(Entity entity)
     {
         Entity = entity;
-        Transform2D = Transform2D.For(entity.Inner);
+        Transform2D = Transform2D.For(entity);
     }
 
     /// <summary>
@@ -31,7 +31,7 @@ public sealed partial class ShadowCaster : Component2D
     {
         get
         {
-            nuint count = NativeMethods.acacia_shadow_caster_get(Entity.Inner, IntPtr.Zero, 0);
+            nuint count = NativeMethods.acacia_shadow_caster_get(Entity, IntPtr.Zero, 0);
             ThrowIfNativeError(count, "Native ShadowCaster vertex count read failed");
             return (int)count;
         }
@@ -48,7 +48,7 @@ public sealed partial class ShadowCaster : Component2D
     {
         if (destination.IsEmpty)
         {
-            nuint count = NativeMethods.acacia_shadow_caster_get(Entity.Inner, IntPtr.Zero, 0);
+            nuint count = NativeMethods.acacia_shadow_caster_get(Entity, IntPtr.Zero, 0);
             ThrowIfNativeError(count, "Native ShadowCaster vertex read failed");
             return 0;
         }
@@ -58,7 +58,7 @@ public sealed partial class ShadowCaster : Component2D
             fixed (Vector2* ptr = destination)
             {
                 nuint written = NativeMethods.acacia_shadow_caster_get(
-                    Entity.Inner,
+                    Entity,
                     (nint)ptr,
                     (nuint)destination.Length
                 );
@@ -80,7 +80,7 @@ public sealed partial class ShadowCaster : Component2D
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_shadow_caster_set(
-                        Entity.Inner,
+                        Entity,
                         vertices.IsEmpty ? IntPtr.Zero : (nint)ptr,
                         (nuint)vertices.Length
                     )
@@ -92,7 +92,7 @@ public sealed partial class ShadowCaster : Component2D
     /// <summary>Empty the polygon. Shadow casting is disabled until new vertices are set.</summary>
     public void Clear()
     {
-        ThrowIfFailed(NativeMethods.acacia_shadow_caster_clear(Entity.Inner));
+        ThrowIfFailed(NativeMethods.acacia_shadow_caster_clear(Entity));
     }
 
     private static void ThrowIfFailed(StatusCode status)

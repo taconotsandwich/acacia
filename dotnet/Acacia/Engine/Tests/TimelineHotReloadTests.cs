@@ -6,8 +6,8 @@ namespace Acacia.Engine.Tests;
 
 public sealed class TimelineHotReloadTests : IDisposable
 {
-    private readonly Node _first = new(new Entity { Bits = 0x100000811 });
-    private readonly Node _second = new(new Entity { Bits = 0x100000812 });
+    private readonly Node _first = new(new Entity(0x100000811));
+    private readonly Node _second = new(new Entity(0x100000812));
     private readonly PropertyTrackLamp _firstLamp = new() { Intensity = 3f };
     private readonly PropertyTrackLamp _secondLamp = new() { Intensity = 5f };
     private readonly List<string> _errors = new();
@@ -188,14 +188,14 @@ public sealed class TimelineHotReloadTests : IDisposable
 
         public string PropertyPath => _inner.PropertyPath;
 
-        public void Apply(EntityRef entity, float value) => _inner.Apply(entity, value);
+        public void Apply(Entity entity, float value) => _inner.Apply(entity, value);
 
-        public bool TryRead(EntityRef entity, out float value) => _inner.TryRead(entity, out value);
+        public bool TryRead(Entity entity, out float value) => _inner.TryRead(entity, out value);
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) =>
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) =>
             _inner.Evaluate(entity, clip, localTime, normalizedTime);
 
-        public void OnClipExit(EntityRef entity, TimelineClip clip) =>
+        public void OnClipExit(Entity entity, TimelineClip clip) =>
             throw new InvalidOperationException("old clip exit failed");
     }
 }

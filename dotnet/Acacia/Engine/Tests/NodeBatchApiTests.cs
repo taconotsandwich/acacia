@@ -82,7 +82,7 @@ public class NodeBatchApiTests
     [Fact]
     public void Node_BatchApis_RejectInvalidInputsBeforeNativeCall()
     {
-        var node = new Node(new Entity { Bits = 0x0000000100000030UL });
+        var node = new Node(new Entity(0x0000000100000030UL));
         var nodes = new[] { node };
 
         Assert.Throws<ArgumentException>(() => Node.GetEnabled(nodes, Array.Empty<bool>()));

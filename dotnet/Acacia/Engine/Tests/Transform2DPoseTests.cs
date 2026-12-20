@@ -31,7 +31,7 @@ public class Transform2DPoseTests
     public void Transform2D_SetWorldPose_RejectsInvalidPoseBeforeNativeCall()
     {
         NativeComponentCache.ClearForTests();
-        var transform = Transform2D.For(new Entity { Bits = 0x0000000100000020UL });
+        var transform = Transform2D.For(new Entity(0x0000000100000020UL));
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             transform.SetWorldPose(new NodePose2D(new Vector2(float.NaN, 0f), 0f, Vector2.One))

@@ -9,34 +9,33 @@
 //! - Unknown `MessageTypeId` is logged + dropped, not fatal.
 
 use acacia_net::NetMessage;
-use serde::{Deserialize, Serialize};
 
 mod support;
 
-#[derive(NetMessage, Serialize, Deserialize, Debug, PartialEq, Eq, Clone)]
+#[derive(NetMessage, Debug, PartialEq, Eq, Clone)]
 struct SnapMsg {
     value: u32,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-#[derive(NetMessage, Serialize, Deserialize, Debug, PartialEq, Eq, Clone)]
+#[derive(NetMessage, Debug, PartialEq, Eq, Clone)]
 struct PropMsg {
     seq: u32,
     text: String,
     tag: Vec<u8>,
 }
 
-#[derive(NetMessage, Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(NetMessage, Debug, Clone, PartialEq, Eq)]
 struct Numbered {
     n: u32,
 }
 
-#[derive(NetMessage, Serialize, Deserialize, Debug, Clone)]
+#[derive(NetMessage, Debug, Clone)]
 struct UnknownMsg {
     junk: u64,
 }
 
-#[derive(NetMessage, Serialize, Deserialize, Debug, Clone)]
+#[derive(NetMessage, Debug, Clone)]
 struct ConflictMsg {
     x: u8,
 }
@@ -44,5 +43,4 @@ struct ConflictMsg {
 mod codec;
 mod lifecycle;
 mod loopback;
-#[cfg(feature = "native-script-replication")]
 mod net_serializable;

@@ -355,16 +355,16 @@ public partial class TimelinePlayer
         );
     }
 
-    private EntityRef ResolveRequiredTargetEntity(TimelineTrack track)
+    private Entity ResolveRequiredTargetEntity(TimelineTrack track)
     {
-        if (ResolveTargetEntity(track) is EntityRef entity)
+        if (ResolveTargetEntity(track) is Entity entity)
             return entity;
         throw new InvalidOperationException(
             $"timeline track '{track.Id}' binding '{track.BindingId}' could not be resolved"
         );
     }
 
-    private EntityRef? ResolveTargetEntity(TimelineTrack track)
+    private Entity? ResolveTargetEntity(TimelineTrack track)
     {
         if (Bindings is null)
             return null;
@@ -381,7 +381,7 @@ public partial class TimelinePlayer
     }
 
     private bool TryPostClipToBlendPool(
-        EntityRef targetEntity,
+        Entity targetEntity,
         ITrackBinder binder,
         TimelineClip clip,
         float timelineTime
@@ -397,7 +397,7 @@ public partial class TimelinePlayer
     }
 
     private bool TryPostBlended(
-        EntityRef targetEntity,
+        Entity targetEntity,
         ITrackBinder binder,
         TimelineClip clip,
         float localTime,

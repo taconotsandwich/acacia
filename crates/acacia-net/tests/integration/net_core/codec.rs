@@ -35,7 +35,7 @@ fn generated_namespace_matches_the_managed_wire_identity_and_codec() {
     // The C# `[NetMessage] struct Acacia.Engine.Tests.Ack { uint Seq; byte Ok; }`
     // in NetworkingIntegrationTests: same id (xxh64 of its canonical name)
     // and same bytes.
-    #[derive(serde::Serialize, serde::Deserialize, acacia_net::NetMessage)]
+    #[derive(acacia_net::NetMessage)]
     #[net_message(namespace = "Acacia.Engine.Tests")]
     struct Ack {
         seq: u32,
@@ -146,7 +146,7 @@ fn encode_full_cache_resource_installed_by_replication_plugin_server() {
 }
 
 // ---------------------------------------------------------------------------
-// Engine reference types on the wire. The C# `EntityRef`, `AssetRef<T>` and
+// Engine reference types on the wire. The C# `Entity`, `AssetRef<T>` and
 // `Color` mirror `Option<NetworkEntityId>`, `AssetId` (which `AssetRef<T>`
 // wraps transparently) and four RGBA `f32`s. This suite authors the shared
 // fixture; `NetworkingWireFormTests` in the engine tests reads it, so both
@@ -160,7 +160,7 @@ fn engine_reference_types_encode_to_the_shared_fixture() {
     use acacia_core::AssetId;
     use acacia_net::replication::NetworkEntityId;
 
-    #[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize, acacia_net::NetMessage)]
+    #[derive(Debug, PartialEq, acacia_net::NetMessage)]
     #[net_message(namespace = "Acacia.Engine.Tests")]
     struct EngineReferences {
         leader: Option<NetworkEntityId>,
@@ -231,7 +231,7 @@ fn engine_reference_types_encode_to_the_shared_fixture() {
 
 #[test]
 fn value_types_encode_to_the_shared_fixture() {
-    #[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize, acacia_net::NetMessage)]
+    #[derive(Debug, PartialEq, acacia_net::NetMessage)]
     #[net_message(namespace = "Acacia.Engine.Tests")]
     struct ValueTypes {
         id: uuid::Uuid,

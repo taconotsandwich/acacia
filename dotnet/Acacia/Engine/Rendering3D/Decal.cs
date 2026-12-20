@@ -5,10 +5,10 @@ namespace Acacia.Engine.Rendering3D;
 /// <summary>Projects a material decal from the owning node transform.</summary>
 public sealed partial class Decal : Component3D
 {
-    internal Decal(EntityRef entity)
+    internal Decal(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     /// <summary>The material asset projected by this decal.</summary>
@@ -75,13 +75,13 @@ public sealed partial class Decal : Component3D
     private unsafe FfiDecal ReadData()
     {
         FfiDecal data;
-        ThrowIfFailed(NativeMethods.acacia_decal_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_decal_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiDecal data)
     {
-        ThrowIfFailed(NativeMethods.acacia_decal_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_decal_set(Entity, (nint)(&data)));
     }
 
     private static void ThrowIfFailed(StatusCode status)

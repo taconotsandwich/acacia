@@ -13,8 +13,8 @@ internal static class ActivityLog
     private static ulong _targetBits;
     private static bool? _request;
 
-    internal static void Add(string tag, EntityRef node) =>
-        Events.Add($"{tag}@{(uint)node.Inner.Bits}");
+    internal static void Add(string tag, Entity node) =>
+        Events.Add($"{tag}@{(uint)node.Bits}");
 
     internal static string Take()
     {
@@ -34,7 +34,7 @@ internal static class ActivityLog
         if (_request is not bool active)
             return;
         _request = null;
-        Node.FromEntity(new Entity { Bits = _targetBits }).Enabled = active;
+        Node.FromEntity(new Entity(_targetBits)).Enabled = active;
     }
 }
 

@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Tweening;
 
 internal sealed record TweenTargetBinding(
-    EntityRef Entity,
+    Entity Entity,
     TweenTransformProperty? Transform = null,
     TweenBinding? Field = null,
     string? Name = null,

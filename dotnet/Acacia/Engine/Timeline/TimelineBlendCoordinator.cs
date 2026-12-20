@@ -55,7 +55,7 @@ internal static partial class TimelineBlendCoordinator
         public Vector2 Sum;
         public float TotalWeight;
         public ITrackBinder<Vector2>? Binder;
-        public EntityRef Entity;
+        public Entity Entity;
 
         public void Apply()
         {
@@ -71,7 +71,7 @@ internal static partial class TimelineBlendCoordinator
         public Vector3 Sum;
         public float TotalWeight;
         public ITrackBinder<Vector3>? Binder;
-        public EntityRef Entity;
+        public Entity Entity;
 
         public void Apply()
         {
@@ -87,7 +87,7 @@ internal static partial class TimelineBlendCoordinator
         public Vector4 Sum;
         public float TotalWeight;
         public ITrackBinder<Vector4>? Binder;
-        public EntityRef Entity;
+        public Entity Entity;
 
         public void Apply()
         {
@@ -103,7 +103,7 @@ internal static partial class TimelineBlendCoordinator
         public Vector4 LinearSum;
         public float TotalWeight;
         public ITrackBinder<Color>? Binder;
-        public EntityRef Entity;
+        public Entity Entity;
 
         public void Apply()
         {
@@ -119,7 +119,7 @@ internal static partial class TimelineBlendCoordinator
         public float Sum;
         public float TotalWeight;
         public ITrackBinder<float>? Binder;
-        public EntityRef Entity;
+        public Entity Entity;
 
         public void Apply()
         {
@@ -135,7 +135,7 @@ internal static partial class TimelineBlendCoordinator
         public Quaternion Current = Quaternion.Identity;
         public float TotalWeight;
         public ITrackBinder<Quaternion>? Binder;
-        public EntityRef Entity;
+        public Entity Entity;
         public bool HasFirst;
 
         public void Push(Quaternion value, float weight)
@@ -163,7 +163,7 @@ internal static partial class TimelineBlendCoordinator
         }
     }
 
-    private sealed class DiscreteSelection<T>(EntityRef entity, T value, float weight, ITrackBinder<T> binder)
+    private sealed class DiscreteSelection<T>(Entity entity, T value, float weight, ITrackBinder<T> binder)
         : IBlendAccumulator
     {
         public Type ValueType => typeof(T);
@@ -181,7 +181,7 @@ internal static partial class TimelineBlendCoordinator
     /// posts sharing a <c>(entity, propertyPath)</c> pair combine into one weighted blend.
     /// </summary>
     public static void PostVec3(
-        EntityRef entity,
+        Entity entity,
         string propertyPath,
         Vector3 value,
         float weight,
@@ -191,7 +191,7 @@ internal static partial class TimelineBlendCoordinator
         if (weight <= 0f)
             return;
         ArgumentNullException.ThrowIfNull(propertyPath);
-        var key = new BlendKey(entity.Inner.Bits, propertyPath);
+        var key = new BlendKey(entity.Bits, propertyPath);
         if (!TryAccept(key, typeof(Vector3), out Vec3Accumulator? acc))
             return;
         if (acc is null)
@@ -202,7 +202,7 @@ internal static partial class TimelineBlendCoordinator
 
     /// <summary>Post a Vector2 value from a value-track sample.</summary>
     public static void PostVec2(
-        EntityRef entity,
+        Entity entity,
         string propertyPath,
         Vector2 value,
         float weight,
@@ -212,7 +212,7 @@ internal static partial class TimelineBlendCoordinator
         if (weight <= 0f)
             return;
         ArgumentNullException.ThrowIfNull(propertyPath);
-        var key = new BlendKey(entity.Inner.Bits, propertyPath);
+        var key = new BlendKey(entity.Bits, propertyPath);
         if (!TryAccept(key, typeof(Vector2), out Vec2Accumulator? acc))
             return;
         if (acc is null)
@@ -223,7 +223,7 @@ internal static partial class TimelineBlendCoordinator
 
     /// <summary>Post a Vector4 value from a value-track sample.</summary>
     public static void PostVec4(
-        EntityRef entity,
+        Entity entity,
         string propertyPath,
         Vector4 value,
         float weight,
@@ -233,7 +233,7 @@ internal static partial class TimelineBlendCoordinator
         if (weight <= 0f)
             return;
         ArgumentNullException.ThrowIfNull(propertyPath);
-        var key = new BlendKey(entity.Inner.Bits, propertyPath);
+        var key = new BlendKey(entity.Bits, propertyPath);
         if (!TryAccept(key, typeof(Vector4), out Vec4Accumulator? acc))
             return;
         if (acc is null)
@@ -244,7 +244,7 @@ internal static partial class TimelineBlendCoordinator
 
     /// <summary>Post a float value from a value-track sample.</summary>
     public static void PostFloat(
-        EntityRef entity,
+        Entity entity,
         string propertyPath,
         float value,
         float weight,
@@ -254,7 +254,7 @@ internal static partial class TimelineBlendCoordinator
         if (weight <= 0f)
             return;
         ArgumentNullException.ThrowIfNull(propertyPath);
-        var key = new BlendKey(entity.Inner.Bits, propertyPath);
+        var key = new BlendKey(entity.Bits, propertyPath);
         if (!TryAccept(key, typeof(float), out FloatAccumulator? acc))
             return;
         if (acc is null)
@@ -265,7 +265,7 @@ internal static partial class TimelineBlendCoordinator
 
     /// <summary>Post a Quaternion value from a value-track sample.</summary>
     public static void PostQuaternion(
-        EntityRef entity,
+        Entity entity,
         string propertyPath,
         Quaternion value,
         float weight,
@@ -275,7 +275,7 @@ internal static partial class TimelineBlendCoordinator
         if (weight <= 0f)
             return;
         ArgumentNullException.ThrowIfNull(propertyPath);
-        var key = new BlendKey(entity.Inner.Bits, propertyPath);
+        var key = new BlendKey(entity.Bits, propertyPath);
         if (!TryAccept(key, typeof(Quaternion), out QuatAccumulator? acc))
             return;
         if (acc is null)
@@ -288,7 +288,7 @@ internal static partial class TimelineBlendCoordinator
     /// and encoded back to sRGB when the blend is applied.
     /// </summary>
     public static void PostColor(
-        EntityRef entity,
+        Entity entity,
         string propertyPath,
         Color value,
         float weight,
@@ -298,7 +298,7 @@ internal static partial class TimelineBlendCoordinator
         if (weight <= 0f)
             return;
         ArgumentNullException.ThrowIfNull(propertyPath);
-        var key = new BlendKey(entity.Inner.Bits, propertyPath);
+        var key = new BlendKey(entity.Bits, propertyPath);
         if (!TryAccept(key, typeof(Color), out ColorAccumulator? acc))
             return;
         if (acc is null)
@@ -314,7 +314,7 @@ internal static partial class TimelineBlendCoordinator
     /// weight goes to the later post.
     /// </summary>
     public static void PostDiscrete<T>(
-        EntityRef entity,
+        Entity entity,
         string propertyPath,
         T value,
         float weight,
@@ -325,7 +325,7 @@ internal static partial class TimelineBlendCoordinator
             return;
         ArgumentNullException.ThrowIfNull(propertyPath);
         ArgumentNullException.ThrowIfNull(binder);
-        var key = new BlendKey(entity.Inner.Bits, propertyPath);
+        var key = new BlendKey(entity.Bits, propertyPath);
         if (!TryAccept(key, typeof(T), out DiscreteSelection<T>? held))
             return;
         if (held is not null && held.Weight > weight)
@@ -508,11 +508,11 @@ internal static partial class TimelineBlendCoordinator
     /// property's current value. Returns false, after reporting, when the property holds another
     /// value type, and the post must be dropped.
     /// </summary>
-    internal static bool Claim<T>(TimelinePlayer owner, EntityRef entity, ITrackBinder<T> binder, out BlendKey key)
+    internal static bool Claim<T>(TimelinePlayer owner, Entity entity, ITrackBinder<T> binder, out BlendKey key)
     {
         string propertyPath = binder.PropertyPath;
         ArgumentNullException.ThrowIfNull(propertyPath);
-        key = new BlendKey(entity.Inner.Bits, propertyPath);
+        key = new BlendKey(entity.Bits, propertyPath);
         if (Owned.TryGetValue(key, out var record))
         {
             if (record.ValueType != typeof(T))
@@ -583,7 +583,7 @@ internal static partial class TimelineBlendCoordinator
     {
         if (!ReportedMismatches.Add(key))
             return;
-        var entity = new EntityRef(new Entity { Bits = key.EntityBits });
+        var entity = new Entity(key.EntityBits);
         _errorSink(
             $"timeline property '{key.PropertyPath}' on {entity} holds {held} values; "
                 + $"a {posted} post to it was dropped"

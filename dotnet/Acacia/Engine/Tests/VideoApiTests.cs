@@ -46,7 +46,7 @@ public class VideoApiTests
     public void VideoEvents_DispatchEngineEventsThroughCentralDispatcher()
     {
         Events.ClearForTests();
-        var entity = new Entity { Bits = 0x0000_0002_0000_0001UL };
+        var entity = new Entity(0x0000_0002_0000_0001UL);
 
         EngineEventDispatcher.DispatchBatch(
             [
@@ -67,7 +67,7 @@ public class VideoApiTests
         var events = Events.Read<VideoEvent>();
         Assert.Equal(1, events.Count);
         Assert.Equal(VideoEventKind.Looped, events[0].Kind);
-        Assert.Equal(new EntityRef(entity), events[0].Entity);
+        Assert.Equal(entity, events[0].Entity);
         Assert.Equal(0x00AB_CDEF_0000_0001UL, events[0].Surface.Id);
         Assert.True(events[0].SurfaceIsStable);
         Assert.Equal(3u, events[0].Generation);
@@ -78,7 +78,7 @@ public class VideoApiTests
     public void VideoEvents_ErrorEventCarriesItsCategoryAndMessage()
     {
         Events.ClearForTests();
-        var entity = new Entity { Bits = 0x0000_0002_0000_0001UL };
+        var entity = new Entity(0x0000_0002_0000_0001UL);
         byte[] msg = System.Text.Encoding.UTF8.GetBytes("clip missing");
         byte[] arena = new byte[4 + msg.Length];
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(arena, (uint)msg.Length);
@@ -152,7 +152,7 @@ public class VideoApiTests
         if (!VideoFfiAvailability.EventsAreAvailable)
             return;
 
-        var canvas = new EntityRef(new Entity { Bits = 0x0000_0000_0000_0001UL });
+        var canvas = new Entity(0x0000_0000_0000_0001UL);
 
         var surface = VideoSurface.ForAuthoredId(canvas, "intro");
 
@@ -160,13 +160,13 @@ public class VideoApiTests
         Assert.False(surface.IsNone);
         Assert.Equal(surface, VideoSurface.ForAuthoredId(canvas, "intro"));
         Assert.NotEqual(surface, VideoSurface.ForAuthoredId(canvas, "outro"));
-        Assert.NotEqual(surface, VideoSurface.ForAuthoredId(new EntityRef(new Entity { Bits = 2 }), "intro"));
+        Assert.NotEqual(surface, VideoSurface.ForAuthoredId(new Entity(2), "intro"));
     }
 
     [Fact]
     public void VideoSurface_NamesNothingWithoutAnId()
     {
-        var canvas = new EntityRef(new Entity { Bits = 1 });
+        var canvas = new Entity(1);
 
         Assert.True(VideoSurface.ForAuthoredId(canvas, string.Empty).IsNone);
         Assert.True(VideoSurface.None.IsNone);
@@ -269,7 +269,7 @@ public class VideoApiTests
         if (!VideoFfiAvailability.ControlIsAvailable)
             return;
 
-        var surface = VideoSurface.ForAuthoredId(new EntityRef(new Entity { Bits = 1 }), "intro");
+        var surface = VideoSurface.ForAuthoredId(new Entity(1), "intro");
 
         Assert.Throws<InvalidOperationException>(() => surface.GetSnapshot());
         Assert.Throws<InvalidOperationException>(surface.Play);
@@ -300,7 +300,7 @@ public class VideoApiTests
     [Fact]
     public void VideoSurface_RejectsASourceItCannotSend()
     {
-        var surface = VideoSurface.ForAuthoredId(new EntityRef(new Entity { Bits = 1 }), "intro");
+        var surface = VideoSurface.ForAuthoredId(new Entity(1), "intro");
 
         Assert.Throws<ArgumentNullException>(() => surface.SetSource(null!));
         Assert.Throws<ArgumentException>(() => surface.SetSource(string.Empty));

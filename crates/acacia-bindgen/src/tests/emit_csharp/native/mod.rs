@@ -117,7 +117,10 @@ fn manually_defined_mathematics_color_is_not_redeclared_and_imports_its_namespac
     .unwrap();
 
     let files = emit_csharp_ffi_types(&model);
-    let (_, content) = &files[0];
+    let [(path, content)] = files.as_slice() else {
+        panic!("expected only the engine namespace, got {files:?}");
+    };
+    assert_eq!(path, "FfiTypes.g.cs");
 
     assert!(!content.contains("struct Color"));
     assert!(content.contains(
@@ -171,7 +174,10 @@ fn manually_defined_mathematics_bvecs_are_not_redeclared_and_import_their_namesp
     .unwrap();
 
     let files = emit_csharp_ffi_types(&model);
-    let (_, content) = &files[0];
+    let [(path, content)] = files.as_slice() else {
+        panic!("expected only the engine namespace, got {files:?}");
+    };
+    assert_eq!(path, "FfiTypes.g.cs");
 
     assert!(!content.contains("struct BVec2"));
     assert!(!content.contains("struct BVec3"));

@@ -12,9 +12,9 @@ public readonly record struct AudioPlacement
 
     internal byte Kind { get; }
     internal Vector3 Position { get; }
-    internal EntityRef Entity { get; }
+    internal Entity Entity { get; }
 
-    private AudioPlacement(byte kind, Vector3 position, EntityRef entity)
+    private AudioPlacement(byte kind, Vector3 position, Entity entity)
     {
         Kind = kind;
         Position = position;
@@ -33,14 +33,14 @@ public readonly record struct AudioPlacement
         return new AudioPlacement(KindAt3D, position, default);
     }
 
-    public static AudioPlacement Attached2D(EntityRef entity) => new AudioPlacement(KindAttached2D, default, entity);
+    public static AudioPlacement Attached2D(Entity entity) => new AudioPlacement(KindAttached2D, default, entity);
 
-    public static AudioPlacement Attached3D(EntityRef entity) => new AudioPlacement(KindAttached3D, default, entity);
+    public static AudioPlacement Attached3D(Entity entity) => new AudioPlacement(KindAttached3D, default, entity);
 
     internal FfiAudioPlacement ToFfi() =>
         new()
         {
-            Entity = Entity.Inner,
+            Entity = Entity,
             X = Position.X,
             Y = Position.Y,
             Z = Position.Z,

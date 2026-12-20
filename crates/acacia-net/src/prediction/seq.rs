@@ -30,6 +30,8 @@ use serde::{Deserialize, Serialize};
 #[repr(transparent)]
 pub struct InputSeq(pub u32);
 
+crate::core::wire::postcard_values!(InputSeq);
+
 impl InputSeq {
     /// The first sequence number a client produces.
     pub const FIRST: InputSeq = InputSeq(0);

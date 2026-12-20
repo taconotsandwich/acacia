@@ -9,10 +9,10 @@ namespace Acacia.Engine.Cloth;
 /// </summary>
 public sealed partial class Cloth : Component3D
 {
-    internal Cloth(EntityRef entity)
+    internal Cloth(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     /// <summary>Stretch constraint stiffness (0..1). Default 1.0.</summary>
@@ -23,7 +23,7 @@ public sealed partial class Cloth : Component3D
         set
         {
             value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
-            ThrowIfFailed(NativeMethods.acacia_cloth_set_stretch_stiffness(Entity.Inner, value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_stretch_stiffness(Entity, value));
             _stretchStiffness = value;
         }
     }
@@ -37,7 +37,7 @@ public sealed partial class Cloth : Component3D
         set
         {
             value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
-            ThrowIfFailed(NativeMethods.acacia_cloth_set_bend_stiffness(Entity.Inner, value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_bend_stiffness(Entity, value));
             _bendStiffness = value;
         }
     }
@@ -51,7 +51,7 @@ public sealed partial class Cloth : Component3D
         set
         {
             value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
-            ThrowIfFailed(NativeMethods.acacia_cloth_set_damping(Entity.Inner, value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_damping(Entity, value));
             _damping = value;
         }
     }
@@ -65,7 +65,7 @@ public sealed partial class Cloth : Component3D
         {
             RuntimeReferenceGuards.RequireFinite(value, nameof(value));
             ThrowIfFailed(
-                NativeMethods.acacia_cloth_set_external_acceleration(Entity.Inner, value.X, value.Y, value.Z)
+                NativeMethods.acacia_cloth_set_external_acceleration(Entity, value.X, value.Y, value.Z)
             );
             _externalAcceleration = value;
         }
@@ -78,7 +78,7 @@ public sealed partial class Cloth : Component3D
         get => _useGravity;
         set
         {
-            ThrowIfFailed(NativeMethods.acacia_cloth_set_use_gravity(Entity.Inner, value ? (byte)1 : (byte)0));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_use_gravity(Entity, value ? (byte)1 : (byte)0));
             _useGravity = value;
         }
     }
@@ -92,7 +92,7 @@ public sealed partial class Cloth : Component3D
         set
         {
             value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
-            ThrowIfFailed(NativeMethods.acacia_cloth_set_friction(Entity.Inner, value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_friction(Entity, value));
             _friction = value;
         }
     }
@@ -105,7 +105,7 @@ public sealed partial class Cloth : Component3D
         set
         {
             value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
-            ThrowIfFailed(NativeMethods.acacia_cloth_set_self_collision_distance(Entity.Inner, value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_self_collision_distance(Entity, value));
             _selfCollisionDistance = value;
         }
     }
@@ -118,7 +118,7 @@ public sealed partial class Cloth : Component3D
         set
         {
             value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
-            ThrowIfFailed(NativeMethods.acacia_cloth_set_world_collision_distance(Entity.Inner, value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_world_collision_distance(Entity, value));
             _worldCollisionDistance = value;
         }
     }
@@ -136,7 +136,7 @@ public sealed partial class Cloth : Component3D
                     value,
                     $"{nameof(value)} must be greater than zero."
                 );
-            ThrowIfFailed(NativeMethods.acacia_cloth_set_solver_frequency(Entity.Inner, value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_solver_frequency(Entity, value));
             _solverFrequency = value;
         }
     }
@@ -160,7 +160,7 @@ public sealed partial class Cloth : Component3D
 
         if (coefficients.Length == 0)
         {
-            ThrowIfFailed(NativeMethods.acacia_cloth_set_coefficients(Entity.Inner, IntPtr.Zero, 0));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_coefficients(Entity, IntPtr.Zero, 0));
             return;
         }
 
@@ -169,7 +169,7 @@ public sealed partial class Cloth : Component3D
             fixed (ClothSkinningCoefficient* ptr = coefficients)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_cloth_set_coefficients(Entity.Inner, (nint)ptr, coefficients.Length)
+                    NativeMethods.acacia_cloth_set_coefficients(Entity, (nint)ptr, coefficients.Length)
                 );
             }
         }
@@ -180,15 +180,15 @@ public sealed partial class Cloth : Component3D
     /// The segment and radius are given in that entity's local space, and the
     /// capsule follows the entity's transform for as long as it lives.
     /// </summary>
-    public void AddCapsuleCollider(EntityRef collider, Vector3 start, Vector3 end, float radius)
+    public void AddCapsuleCollider(Entity collider, Vector3 start, Vector3 end, float radius)
     {
         RuntimeReferenceGuards.RequireFinite(start, nameof(start));
         RuntimeReferenceGuards.RequireFinite(end, nameof(end));
         radius = RuntimeReferenceGuards.RequirePositive(radius, nameof(radius));
         ThrowIfFailed(
             NativeMethods.acacia_cloth_add_capsule_collider(
-                Entity.Inner,
-                collider.Inner,
+                Entity,
+                collider,
                 start.X,
                 start.Y,
                 start.Z,
@@ -214,14 +214,14 @@ public sealed partial class Cloth : Component3D
     /// The center and radius are given in that entity's local space, and the
     /// sphere follows the entity's transform for as long as it lives.
     /// </summary>
-    public void AddSphereCollider(EntityRef collider, Vector3 center, float radius)
+    public void AddSphereCollider(Entity collider, Vector3 center, float radius)
     {
         RuntimeReferenceGuards.RequireFinite(center, nameof(center));
         radius = RuntimeReferenceGuards.RequirePositive(radius, nameof(radius));
         ThrowIfFailed(
             NativeMethods.acacia_cloth_add_sphere_collider(
-                Entity.Inner,
-                collider.Inner,
+                Entity,
+                collider,
                 center.X,
                 center.Y,
                 center.Z,
@@ -243,9 +243,9 @@ public sealed partial class Cloth : Component3D
     /// Stop skinning the cloth against every shape that references
     /// <paramref name="collider"/>. Works after the entity has been despawned.
     /// </summary>
-    public void RemoveCollider(EntityRef collider)
+    public void RemoveCollider(Entity collider)
     {
-        ThrowIfFailed(NativeMethods.acacia_cloth_remove_collider(Entity.Inner, collider.Inner));
+        ThrowIfFailed(NativeMethods.acacia_cloth_remove_collider(Entity, collider));
     }
 
     /// <summary>
@@ -261,7 +261,7 @@ public sealed partial class Cloth : Component3D
     /// <summary>Stop skinning the cloth against every body collider.</summary>
     public void ClearColliders()
     {
-        ThrowIfFailed(NativeMethods.acacia_cloth_clear_colliders(Entity.Inner));
+        ThrowIfFailed(NativeMethods.acacia_cloth_clear_colliders(Entity));
     }
 
     private static void ThrowIfFailed(StatusCode status)

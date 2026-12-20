@@ -80,7 +80,7 @@ public static partial class TestHelper
 
             // The live node's own pose must read, so a throw below can only come
             // from the pending parent.
-            var live = Node.FromEntity(new Entity { Bits = liveBits });
+            var live = Node.FromEntity(new Entity(liveBits));
             _ = live.Require<Transform3D>().WorldPose;
 
             try

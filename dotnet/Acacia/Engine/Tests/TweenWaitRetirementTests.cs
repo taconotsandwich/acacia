@@ -30,12 +30,12 @@ public sealed class TweenWaitRetirementTests
         {
             uint component = NativeTestFixtures.acacia_test_world_register_component(4, 4);
             Ecs.RegisterComponentTypeId<Scalar>((UIntPtr)component);
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var entity = NativeMethods.acacia_node_create_with_dimension(2);
             Scalar scalar = default;
             Assert.Equal(
                 StatusCode.Ok,
                 NativeMethods.acacia_entity_add_component(
-                    entity.Inner,
+                    entity,
                     new ComponentTypeId { Id = (UIntPtr)component },
                     (IntPtr)(&scalar),
                     (UIntPtr)4
@@ -83,7 +83,7 @@ public sealed class TweenWaitRetirementTests
                     break;
                 case TweenOutcome.TargetDestroyed:
                     handle.Pause();
-                    Assert.Equal(StatusCode.Ok, NativeMethods.acacia_node_destroy(entity.Inner));
+                    Assert.Equal(StatusCode.Ok, NativeMethods.acacia_node_destroy(entity));
                     TweenPlugin.AdvanceManual(0);
                     break;
                 case TweenOutcome.BindingInvalidated:
@@ -91,7 +91,7 @@ public sealed class TweenWaitRetirementTests
                     Assert.Equal(
                         StatusCode.Ok,
                         NativeMethods.acacia_entity_remove_component(
-                            entity.Inner,
+                            entity,
                             new ComponentTypeId { Id = (UIntPtr)component }
                         )
                     );

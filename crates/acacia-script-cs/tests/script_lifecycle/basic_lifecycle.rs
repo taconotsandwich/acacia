@@ -45,9 +45,9 @@ fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
     std::fs::create_dir_all(&root).expect("data asset cache directory must be created");
     let value = acacia_binary::Value::Table(
         [
-            ("Damage".to_string(), acacia_binary::Value::Float(25.5)),
-            ("Level".to_string(), acacia_binary::Value::Integer(7)),
-            ("Name".to_string(), acacia_binary::Value::String("Sword".to_string())),
+            ("damage".to_string(), acacia_binary::Value::Float(25.5)),
+            ("level".to_string(), acacia_binary::Value::Integer(7)),
+            ("name".to_string(), acacia_binary::Value::String("Sword".to_string())),
             (
                 "type".to_string(),
                 acacia_binary::Value::String("TestStats".to_string()),

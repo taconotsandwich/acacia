@@ -158,12 +158,12 @@ public sealed class TimelineCallbackFailureTests : IDisposable
     /// <summary>Logs every call and throws for the calls listed in <c>failOn</c>.</summary>
     private sealed class FailingBinder(List<string> log, HashSet<string> failOn) : ITrackBinder
     {
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) =>
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) =>
             Record($"evaluate {clip.Id}");
 
-        public void OnClipEnter(EntityRef entity, TimelineClip clip) => Record($"enter {clip.Id}");
+        public void OnClipEnter(Entity entity, TimelineClip clip) => Record($"enter {clip.Id}");
 
-        public void OnClipExit(EntityRef entity, TimelineClip clip) => Record($"exit {clip.Id}");
+        public void OnClipExit(Entity entity, TimelineClip clip) => Record($"exit {clip.Id}");
 
         private void Record(string call)
         {

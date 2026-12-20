@@ -14,13 +14,13 @@ public class ScriptBindContainmentTests
     [Fact]
     public void TryBindScriptForAttach_GeneralScript_BindsWithoutTransform()
     {
-        var entity = new Entity { Bits = 0x0000000100000001UL };
+        var entity = new Entity(0x0000000100000001UL);
         var script = new ContainmentGeneralScript();
 
         bool bound = PlayModeRuntime.TryBindScriptForAttach(script, entity, nameof(ContainmentGeneralScript));
 
         Assert.True(bound);
-        Assert.Equal(entity.Bits, script.Entity.Inner.Bits);
+        Assert.Equal(entity.Bits, script.Entity.Bits);
     }
 
     [Fact]
@@ -29,13 +29,13 @@ public class ScriptBindContainmentTests
         // A 3D script on a node with no Transform3D: BindDimensionalTransform
         // throws. The containment must catch it, return false (skip this one),
         // and -- critically -- not let the exception escape.
-        var entity = new Entity { Bits = 0x0000000100000002UL };
+        var entity = new Entity(0x0000000100000002UL);
         var script = new ContainmentDimensionalScript();
 
         bool bound = PlayModeRuntime.TryBindScriptForAttach(script, entity, nameof(ContainmentDimensionalScript));
 
         Assert.False(bound);
-        Assert.Equal(0UL, script.Entity.Inner.Bits);
+        Assert.Equal(0UL, script.Entity.Bits);
     }
 
     [Fact]

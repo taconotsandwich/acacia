@@ -2,7 +2,7 @@ namespace Acacia.Engine.Rendering;
 
 public abstract partial class Renderer : Component
 {
-    internal Renderer(EntityRef entity)
+    internal Renderer(Entity entity)
     {
         Entity = entity;
     }

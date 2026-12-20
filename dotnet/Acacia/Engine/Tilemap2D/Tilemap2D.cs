@@ -17,15 +17,15 @@ namespace Acacia.Engine.Tilemap2D;
 /// </remarks>
 public sealed partial class Tilemap2D : Component2D
 {
-    internal Tilemap2D(EntityRef entity)
+    internal Tilemap2D(Entity entity)
     {
         Entity = entity;
-        Transform2D = Transform2D.For(entity.Inner);
+        Transform2D = Transform2D.For(entity);
     }
 
     /// <summary>Return the entity's native Tilemap2D wrapper, throwing if absent.</summary>
-    public static Tilemap2D Of(EntityRef entity) =>
-        ComponentRegistry.TryGet<Tilemap2D>(entity.Inner, out var tilemap)
+    public static Tilemap2D Of(Entity entity) =>
+        ComponentRegistry.TryGet<Tilemap2D>(entity, out var tilemap)
             ? tilemap!
             : throw new InvalidOperationException("Entity does not have a Tilemap2D component.");
 
@@ -43,7 +43,7 @@ public sealed partial class Tilemap2D : Component2D
             int* bounds = stackalloc int[4];
             ThrowIfFailed(
                 NativeMethods.acacia_tilemap2d_get_cell_bounds(
-                    Entity.Inner,
+                    Entity,
                     (IntPtr)bounds,
                     (IntPtr)(bounds + 1),
                     (IntPtr)(bounds + 2),
@@ -64,7 +64,7 @@ public sealed partial class Tilemap2D : Component2D
     public void ResizeBounds(RectInt bounds) =>
         ThrowIfFailed(
             NativeMethods.acacia_tilemap2d_resize_bounds(
-                Entity.Inner,
+                Entity,
                 bounds.Position.X,
                 bounds.Position.Y,
                 bounds.Size.X,
@@ -79,7 +79,7 @@ public sealed partial class Tilemap2D : Component2D
     /// During script dispatch the compress lands with the script's other
     /// writes, after the ones made before it.
     /// </remarks>
-    public void CompressBounds() => ThrowIfFailed(NativeMethods.acacia_tilemap2d_compress_bounds(Entity.Inner));
+    public void CompressBounds() => ThrowIfFailed(NativeMethods.acacia_tilemap2d_compress_bounds(Entity));
 
     /// <summary>World-space projection mode of the grid.</summary>
     public unsafe TilemapProjection Projection
@@ -87,7 +87,7 @@ public sealed partial class Tilemap2D : Component2D
         get
         {
             byte* projection = stackalloc byte[1];
-            ThrowIfFailed(NativeMethods.acacia_tilemap2d_get_projection(Entity.Inner, (IntPtr)projection));
+            ThrowIfFailed(NativeMethods.acacia_tilemap2d_get_projection(Entity, (IntPtr)projection));
             return (TilemapProjection)(*projection);
         }
     }
@@ -96,7 +96,7 @@ public sealed partial class Tilemap2D : Component2D
     public unsafe int GetTile(Vector2Int cell)
     {
         int* tile = stackalloc int[1];
-        ThrowIfFailed(NativeMethods.acacia_tilemap2d_get_tile(Entity.Inner, cell.X, cell.Y, (IntPtr)tile));
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_get_tile(Entity, cell.X, cell.Y, (IntPtr)tile));
         return *tile;
     }
 
@@ -115,14 +115,14 @@ public sealed partial class Tilemap2D : Component2D
                 tileId,
                 "Tile id must be -1 (empty) or a tileset index."
             );
-        ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_tile(Entity.Inner, cell.X, cell.Y, tileId));
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_set_tile(Entity, cell.X, cell.Y, tileId));
     }
 
     /// <summary>Whether the cell holds a tile whose tileset definition has a collision shape.</summary>
     public unsafe bool CellHasCollision(Vector2Int cell)
     {
         byte* has = stackalloc byte[1];
-        ThrowIfFailed(NativeMethods.acacia_tilemap2d_cell_has_collision(Entity.Inner, cell.X, cell.Y, (IntPtr)has));
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_cell_has_collision(Entity, cell.X, cell.Y, (IntPtr)has));
         return *has != 0;
     }
 
@@ -131,14 +131,14 @@ public sealed partial class Tilemap2D : Component2D
     {
         ThrowIfNegativeTileId(tileId);
         byte* has = stackalloc byte[1];
-        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_has_collision(Entity.Inner, tileId, (IntPtr)has));
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_has_collision(Entity, tileId, (IntPtr)has));
         return *has != 0;
     }
 
     public unsafe bool CellHasNavigation(Vector2Int cell)
     {
         byte has = 0;
-        ThrowIfFailed(NativeMethods.acacia_tilemap2d_cell_has_navigation(Entity.Inner, cell.X, cell.Y, (IntPtr)(&has)));
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_cell_has_navigation(Entity, cell.X, cell.Y, (IntPtr)(&has)));
         return has != 0;
     }
 
@@ -146,7 +146,7 @@ public sealed partial class Tilemap2D : Component2D
     {
         ThrowIfNegativeTileId(tileId);
         byte has = 0;
-        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_has_navigation(Entity.Inner, tileId, (IntPtr)(&has)));
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_has_navigation(Entity, tileId, (IntPtr)(&has)));
         return has != 0;
     }
 
@@ -161,7 +161,7 @@ public sealed partial class Tilemap2D : Component2D
         {
             ThrowIfFailed(
                 NativeMethods.acacia_tilemap2d_tile_property_bool(
-                    Entity.Inner,
+                    Entity,
                     tileId,
                     (IntPtr)keyPtr,
                     keyBytes.Length,
@@ -185,7 +185,7 @@ public sealed partial class Tilemap2D : Component2D
         {
             ThrowIfFailed(
                 NativeMethods.acacia_tilemap2d_tile_property_i64(
-                    Entity.Inner,
+                    Entity,
                     tileId,
                     (IntPtr)keyPtr,
                     keyBytes.Length,
@@ -209,7 +209,7 @@ public sealed partial class Tilemap2D : Component2D
         {
             ThrowIfFailed(
                 NativeMethods.acacia_tilemap2d_tile_property_f64(
-                    Entity.Inner,
+                    Entity,
                     tileId,
                     (IntPtr)keyPtr,
                     keyBytes.Length,
@@ -234,7 +234,7 @@ public sealed partial class Tilemap2D : Component2D
         {
             ThrowIfFailed(
                 NativeMethods.acacia_tilemap2d_tile_property_string(
-                    Entity.Inner,
+                    Entity,
                     tileId,
                     (IntPtr)keyPtr,
                     keyBytes.Length,
@@ -259,7 +259,7 @@ public sealed partial class Tilemap2D : Component2D
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_tilemap2d_tile_property_string(
-                        Entity.Inner,
+                        Entity,
                         tileId,
                         (IntPtr)keyPtr,
                         keyBytes.Length,
@@ -287,7 +287,7 @@ public sealed partial class Tilemap2D : Component2D
         int* cell = stackalloc int[2];
         ThrowIfFailed(
             NativeMethods.acacia_tilemap2d_world_to_tile(
-                Entity.Inner,
+                Entity,
                 new Vec2 { X = worldPosition.X, Y = worldPosition.Y },
                 (IntPtr)cell,
                 (IntPtr)(cell + 1)
@@ -304,7 +304,7 @@ public sealed partial class Tilemap2D : Component2D
     public unsafe Vector2 TileToWorld(Vector2Int tile)
     {
         Vec2* world = stackalloc Vec2[1];
-        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_to_world(Entity.Inner, tile.X, tile.Y, (IntPtr)world));
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_to_world(Entity, tile.X, tile.Y, (IntPtr)world));
         return new Vector2(world->X, world->Y);
     }
 

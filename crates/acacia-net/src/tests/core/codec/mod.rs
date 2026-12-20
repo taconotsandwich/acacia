@@ -1,6 +1,6 @@
 use super::*;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, acacia_net::core::wire::NetWire)]
 struct Ping {
     seq: u32,
     text: String,
@@ -81,7 +81,7 @@ fn malformed_internal_control_does_not_fall_through_to_user_messages() {
     assert!(decode_internal_control(&frame.header, &frame.payload).is_err());
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, acacia_net::core::wire::NetWire)]
 struct Bulk {
     bytes: Vec<u8>,
 }
@@ -97,7 +97,7 @@ impl crate::core::message::NetMessage for Bulk {
 }
 
 #[cfg(feature = "compress")]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, acacia_net::core::wire::NetWire)]
 struct CompressedBulk {
     bytes: Vec<u8>,
 }

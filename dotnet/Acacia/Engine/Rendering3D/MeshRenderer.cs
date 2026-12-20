@@ -4,7 +4,7 @@ namespace Acacia.Engine.Rendering3D;
 
 public sealed partial class MeshRenderer : Renderer3D
 {
-    internal MeshRenderer(EntityRef entity)
+    internal MeshRenderer(Entity entity)
         : base(entity) { }
 
     /// <summary>
@@ -91,7 +91,7 @@ public sealed partial class MeshRenderer : Renderer3D
 
     /// <summary>Add or replace the mesh renderer component on an entity.</summary>
     internal static MeshRenderer Add(
-        EntityRef entity,
+        Entity entity,
         AssetRef<MaterialAsset> material,
         byte sortingLayer = 0,
         ushort sortingOrder = 0,
@@ -112,7 +112,7 @@ public sealed partial class MeshRenderer : Renderer3D
 
         unsafe
         {
-            ThrowIfFailed(NativeMethods.acacia_mesh_renderer_set(entity.Inner, (nint)(&data)));
+            ThrowIfFailed(NativeMethods.acacia_mesh_renderer_set(entity, (nint)(&data)));
         }
         return new MeshRenderer(entity);
     }
@@ -120,13 +120,13 @@ public sealed partial class MeshRenderer : Renderer3D
     private unsafe FfiMeshRenderer ReadData()
     {
         FfiMeshRenderer data;
-        ThrowIfFailed(NativeMethods.acacia_mesh_renderer_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_mesh_renderer_get(Entity, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiMeshRenderer data)
     {
-        ThrowIfFailed(NativeMethods.acacia_mesh_renderer_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_mesh_renderer_set(Entity, (nint)(&data)));
     }
 
     private static void ThrowIfFailed(StatusCode status)

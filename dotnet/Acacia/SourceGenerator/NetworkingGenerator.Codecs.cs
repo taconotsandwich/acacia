@@ -97,7 +97,7 @@ namespace Acacia.SourceGenerator
                         + $"WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
                 case NetFieldKind.AssetRef:
                     return $"{writer}.WriteAssetId({lhs}.Id);";
-                case NetFieldKind.EntityRef:
+                case NetFieldKind.Entity:
                 case NetFieldKind.Color:
                 case NetFieldKind.Guid:
                 case NetFieldKind.Color32:
@@ -223,7 +223,7 @@ namespace Acacia.SourceGenerator
                         + $"Quaternion(__x, __y, __z, __w); }}";
                 case NetFieldKind.AssetRef:
                     return $"{lhs} = new {type.CodeType}({reader}.ReadAssetId());";
-                case NetFieldKind.EntityRef:
+                case NetFieldKind.Entity:
                 case NetFieldKind.Color:
                 case NetFieldKind.Guid:
                 case NetFieldKind.Color32:

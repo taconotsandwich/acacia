@@ -5,11 +5,11 @@ namespace Acacia.Engine.Tweening;
 
 internal static class TweenGuards
 {
-    internal static void RequireEntity(EntityRef entity, string name)
+    internal static void RequireEntity(Entity entity, string name)
     {
         try
         {
-            EntityGuards.EnsureAlive(entity.Inner);
+            EntityGuards.EnsureAlive(entity);
         }
         catch (InvalidEntityException error)
         {

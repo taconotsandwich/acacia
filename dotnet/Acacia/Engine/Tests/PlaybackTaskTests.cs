@@ -27,7 +27,7 @@ public class PlaybackTaskTests
     private static AssetRef<SpriteAnimationClipAsset> Clip(AnimationNativeWorld world, uint frames = 8) =>
         world.SpriteClip(frames, AnimationTaskBrain.FrameSeconds);
 
-    private static Animator2D Animator(EntityRef entity, AssetRef<SpriteAnimationClipAsset> clip)
+    private static Animator2D Animator(Entity entity, AssetRef<SpriteAnimationClipAsset> clip)
     {
         var animator = new Animator2D(entity);
         animator.Play(clip);
@@ -40,7 +40,7 @@ public class PlaybackTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world, frames: 2);
         Animator(entity, clip);
         var brain = new AnimationTaskBrain(world, entity, Sequence(PlaySprite(clip, Key, Started), Wait(Key)));
@@ -62,7 +62,7 @@ public class PlaybackTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
         Animator(entity, clip);
         var brain = new AnimationTaskBrain(
@@ -83,7 +83,7 @@ public class PlaybackTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
 
         var wait = new AnimationTaskBrain(world, entity, Wait(Key));
         Assert.Equal(LayerStatus.Failure, wait.Frame());
@@ -100,7 +100,7 @@ public class PlaybackTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
 
         foreach (BtNode node in new[] { Wait(0), Stop(0) })
         {
@@ -116,7 +116,7 @@ public class PlaybackTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
         Animator2D animator = Animator(entity, clip);
         var brain = new AnimationTaskBrain(
@@ -142,7 +142,7 @@ public class PlaybackTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
         Animator(entity, clip);
         var brain = new AnimationTaskBrain(
@@ -163,7 +163,7 @@ public class PlaybackTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
         Animator(entity, clip);
         var brain = new AnimationTaskBrain(
@@ -188,7 +188,7 @@ public class PlaybackTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
         Animator(entity, clip);
         var brain = new AnimationTaskBrain(
@@ -212,7 +212,7 @@ public class PlaybackTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
         Animator(entity, clip);
         var brain = new AnimationTaskBrain(world, entity, Sequence(PlaySprite(clip, Key, Started), ObserveFrame(4)));
@@ -230,7 +230,7 @@ public class PlaybackTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef entity = world.Spawn();
+        Entity entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
         Animator(entity, clip);
         var brain = new AnimationTaskBrain(world, entity, PlaySprite(clip, target: Other.Value));
@@ -246,8 +246,8 @@ public class PlaybackTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef owner = world.Spawn();
-        EntityRef other = world.Spawn();
+        Entity owner = world.Spawn();
+        Entity other = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
         Animator2D otherAnimator = Animator(other, clip);
         SpritePlayback running = otherAnimator.Play(clip, SpriteReplacement.Interrupt);
@@ -276,11 +276,11 @@ public class PlaybackTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef owner = world.Spawn();
-        EntityRef other = world.Spawn();
+        Entity owner = world.Spawn();
+        Entity other = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
         Animator(other, clip);
-        NativeMethods.acacia_entity_destroy(other.Inner);
+        NativeMethods.acacia_entity_destroy(other);
         var brain = new AnimationTaskBrain(world, owner, PlaySprite(clip, target: Other.Value));
         brain.Blackboard.BindAnimatorTarget(Other, other);
 
@@ -295,15 +295,15 @@ public class PlaybackTaskTests
         if (!NativeIsAvailable)
             return;
         using var world = new AnimationNativeWorld();
-        EntityRef owner = world.Spawn();
-        EntityRef other = world.Spawn();
+        Entity owner = world.Spawn();
+        Entity other = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
         Animator(other, clip);
         var brain = new AnimationTaskBrain(world, owner, PlaySprite(clip, target: Other.Value));
         brain.Blackboard.BindAnimatorTarget(Other, other);
         Assert.Equal(LayerStatus.Running, brain.Frame());
 
-        NativeMethods.acacia_entity_destroy(other.Inner);
+        NativeMethods.acacia_entity_destroy(other);
 
         Assert.Equal(LayerStatus.Failure, brain.Frame());
         Assert.Equal(AnimationTaskFailureKind.PlaybackEnded, brain.Failure);

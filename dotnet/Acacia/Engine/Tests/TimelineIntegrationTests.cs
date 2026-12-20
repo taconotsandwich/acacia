@@ -26,7 +26,7 @@ public class TimelineIntegrationTests
     {
         public List<(string Kind, Vector3 Value, float Time)> Calls { get; } = new();
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime)
         {
             // Value-track binders no longer receive Evaluate directly -- the player intercepts
             // the dispatch and posts to the blend coordinator. Apply is the observable surface.
@@ -34,7 +34,7 @@ public class TimelineIntegrationTests
             // value tracks driven by the player.
         }
 
-        public void Apply(EntityRef entity, Vector3 value)
+        public void Apply(Entity entity, Vector3 value)
         {
             // The blend coordinator calls Apply once per (entity, TrackTypeId) per Flush with
             // the weighted-blend output. Tests assert against Calls after invoking LateUpdate
@@ -47,11 +47,11 @@ public class TimelineIntegrationTests
     {
         public List<(string Kind, TimelineClip Clip)> Calls { get; } = new();
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-        public void OnClipEnter(EntityRef entity, TimelineClip clip) => Calls.Add(("Enter", clip));
+        public void OnClipEnter(Entity entity, TimelineClip clip) => Calls.Add(("Enter", clip));
 
-        public void OnClipExit(EntityRef entity, TimelineClip clip) => Calls.Add(("Exit", clip));
+        public void OnClipExit(Entity entity, TimelineClip clip) => Calls.Add(("Exit", clip));
     }
 
     private static Curve<Vector3> LinearVec3(Vector3 a, Vector3 b, float duration = 1f) =>

@@ -66,26 +66,26 @@ internal static class Ecs
     }
 
     /// <summary>Return whether the entity has raw ECS data of type <typeparamref name="T"/>.</summary>
-    internal static bool HasData<T>(EntityRef entity)
+    internal static bool HasData<T>(Entity entity)
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Inner.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
 
         var typeId = ResolveTypeId<T>();
-        return NativeMethods.acacia_entity_has_component(entity.Inner, typeId) != 0;
+        return NativeMethods.acacia_entity_has_component(entity, typeId) != 0;
     }
 
     /// <summary>Try to read raw ECS data of type <typeparamref name="T"/> from the entity.</summary>
-    internal static unsafe bool TryReadData<T>(EntityRef entity, out T value)
+    internal static unsafe bool TryReadData<T>(Entity entity, out T value)
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Inner.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
 
         var typeId = ResolveTypeId<T>();
         T read;
-        var status = NativeMethods.acacia_entity_get_component(entity.Inner, typeId, (IntPtr)(&read), (uint)sizeof(T));
+        var status = NativeMethods.acacia_entity_get_component(entity, typeId, (IntPtr)(&read), (uint)sizeof(T));
 
         if (status == StatusCode.Ok)
         {
@@ -103,15 +103,15 @@ internal static class Ecs
     }
 
     /// <summary>Read raw ECS data of type <typeparamref name="T"/> from the entity.</summary>
-    internal static unsafe T ReadData<T>(EntityRef entity)
+    internal static unsafe T ReadData<T>(Entity entity)
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Inner.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
 
         var typeId = ResolveTypeId<T>();
         T value;
-        var status = NativeMethods.acacia_entity_get_component(entity.Inner, typeId, (IntPtr)(&value), (uint)sizeof(T));
+        var status = NativeMethods.acacia_entity_get_component(entity, typeId, (IntPtr)(&value), (uint)sizeof(T));
 
         if (status != StatusCode.Ok)
             throw new InvalidOperationException($"ReadData failed with status {status}.");
@@ -120,15 +120,15 @@ internal static class Ecs
     }
 
     /// <summary>Write raw ECS data of type <typeparamref name="T"/> onto the entity, adding it if absent.</summary>
-    internal static unsafe void WriteData<T>(EntityRef entity, T value)
+    internal static unsafe void WriteData<T>(Entity entity, T value)
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Inner.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
 
         var typeId = ResolveTypeId<T>();
         var status = NativeMethods.acacia_entity_add_component(
-            entity.Inner,
+            entity,
             typeId,
             (IntPtr)(&value),
             (UIntPtr)sizeof(T)
@@ -139,30 +139,30 @@ internal static class Ecs
     }
 
     /// <summary>Remove raw ECS data of type <typeparamref name="T"/> from the entity.</summary>
-    internal static void RemoveData<T>(EntityRef entity)
+    internal static void RemoveData<T>(Entity entity)
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Inner.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
 
         var typeId = ResolveTypeId<T>();
-        var status = NativeMethods.acacia_entity_remove_component(entity.Inner, typeId);
+        var status = NativeMethods.acacia_entity_remove_component(entity, typeId);
 
         if (status != StatusCode.Ok)
             throw new InvalidOperationException($"RemoveData failed with status {status}.");
     }
 
     /// <summary>Add another instance of raw ECS data <typeparamref name="T"/> to the entity.</summary>
-    internal static unsafe int AddDataInstance<T>(EntityRef entity, T value)
+    internal static unsafe int AddDataInstance<T>(Entity entity, T value)
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Inner.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
 
         var typeId = ResolveTypeId<T>();
         int index;
         var status = NativeMethods.acacia_entity_add_instance(
-            entity.Inner,
+            entity,
             typeId,
             (IntPtr)(&value),
             (UIntPtr)sizeof(T),
@@ -176,24 +176,24 @@ internal static class Ecs
     }
 
     /// <summary>Get the total number of raw data instances of <typeparamref name="T"/> on the entity.</summary>
-    internal static int GetDataInstanceCount<T>(EntityRef entity)
+    internal static int GetDataInstanceCount<T>(Entity entity)
         where T : unmanaged
     {
         var typeId = ResolveTypeId<T>();
-        return NativeMethods.acacia_entity_get_instance_count(entity.Inner, typeId);
+        return NativeMethods.acacia_entity_get_instance_count(entity, typeId);
     }
 
     /// <summary>Read a specific raw data instance of <typeparamref name="T"/>.</summary>
-    internal static unsafe T ReadDataInstance<T>(EntityRef entity, int instanceIndex)
+    internal static unsafe T ReadDataInstance<T>(Entity entity, int instanceIndex)
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Inner.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
 
         var typeId = ResolveTypeId<T>();
         T value;
         var status = NativeMethods.acacia_entity_get_instance(
-            entity.Inner,
+            entity,
             typeId,
             instanceIndex,
             (IntPtr)(&value),
@@ -207,14 +207,14 @@ internal static class Ecs
     }
 
     /// <summary>Remove an extra raw data instance of <typeparamref name="T"/> by extra-index.</summary>
-    internal static void RemoveDataInstance<T>(EntityRef entity, int extraIndex)
+    internal static void RemoveDataInstance<T>(Entity entity, int extraIndex)
         where T : unmanaged
     {
         if (!entity.IsAlive)
-            throw new InvalidEntityException((uint)(entity.Inner.Bits & 0xFFFFFFFF));
+            throw new InvalidEntityException((uint)(entity.Bits & 0xFFFFFFFF));
 
         var typeId = ResolveTypeId<T>();
-        var status = NativeMethods.acacia_entity_remove_instance(entity.Inner, typeId, extraIndex);
+        var status = NativeMethods.acacia_entity_remove_instance(entity, typeId, extraIndex);
 
         if (status != StatusCode.Ok)
             throw new InvalidOperationException($"RemoveDataInstance[{extraIndex}] failed with status {status}.");

@@ -16,8 +16,6 @@ internal readonly struct BehaviorOwnerIdentity
 
     internal Entity Entity { get; }
 
-    internal EntityRef EntityRef => new(Entity);
-
     internal ulong ScriptTypeId { get; }
 
     internal ulong AttachmentIdentity { get; }
@@ -28,7 +26,7 @@ internal readonly struct BehaviorOwnerIdentity
         ScriptOwnerKey key = owner.PacketOwnerKey;
         return new BehaviorOwnerIdentity(
             owner.GetType(),
-            new Entity { Bits = key.EntityBits },
+            new Entity(key.EntityBits),
             key.TypeId,
             key.TableOwnerId
         );

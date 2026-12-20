@@ -231,7 +231,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// <summary>Implements <see cref="IUpdate"/>. Delegates to <see cref="TickLoggingFailures"/>.</summary>
     public void Update()
     {
-        if (State == PlaybackState.Playing && Entity.Inner.Bits != 0 && !IsAlive)
+        if (State == PlaybackState.Playing && Entity.Bits != 0 && !IsAlive)
         {
             Stop();
             return;

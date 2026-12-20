@@ -8,7 +8,7 @@ namespace Acacia.Engine.Tests;
 
 public class CameraOutputApiTests
 {
-    private static EntityRef FakeEntity(ulong bits) => new(new Entity { Bits = bits });
+    private static Entity FakeEntity(ulong bits) => new Entity(bits);
 
     [Fact]
     public void CameraViewport_SanitizedClampsToTarget()
@@ -58,7 +58,7 @@ public class CameraOutputApiTests
         var camera = new Camera2D(FakeEntity(1));
 
         Assert.Throws<InvalidEntityException>(() => Camera2D.Of(default));
-        Assert.Throws<InvalidEntityException>(() => camera.ZoneAnchor = new EntityRef(default));
+        Assert.Throws<InvalidEntityException>(() => camera.ZoneAnchor = default);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.Zoom = 0f);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.FitViewport(Vector2.Zero));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.FitViewport(new Vector2(-1f, 1f)));
@@ -121,7 +121,7 @@ public class CameraOutputApiTests
         camera.Entity = default;
 
         Assert.Throws<InvalidEntityException>(() => camera.Cut());
-        Assert.Throws<InvalidEntityException>(() => camera.ZoneAnchor = new EntityRef(default));
+        Assert.Throws<InvalidEntityException>(() => camera.ZoneAnchor = default);
     }
 
     [Fact]

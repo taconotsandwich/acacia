@@ -161,7 +161,7 @@ public class ReloadLenientTests
     private static T Bind<T>(T script)
         where T : AcaciaScript
     {
-        script.Entity = new EntityRef(new Entity { Bits = EntityBits });
+        script.Entity = new Entity(EntityBits);
         return script;
     }
 

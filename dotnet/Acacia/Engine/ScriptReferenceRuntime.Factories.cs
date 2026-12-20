@@ -275,7 +275,7 @@ public static partial class ScriptReferenceRuntime
         if (fieldId == 0)
             throw new ArgumentOutOfRangeException(nameof(fieldId));
         ArgumentException.ThrowIfNullOrWhiteSpace(storageName);
-        ulong entityBits = source.Entity.Inner.Bits;
+        ulong entityBits = source.Entity.Bits;
         ulong scriptTypeId = source.ScriptTypeId;
         var writer = new ScriptReferenceMutationWriter(entityBits, requiredTableOwnerId: 0);
         writer.AddReferencePatch(fieldId, storageName, offset, expectedPreviousReferenceId, value);
@@ -301,7 +301,7 @@ public static partial class ScriptReferenceRuntime
     {
         ArgumentNullException.ThrowIfNull(source);
         RequireScriptThread();
-        ulong entityBits = source.Entity.Inner.Bits;
+        ulong entityBits = source.Entity.Bits;
         ulong scriptTypeId = source.ScriptTypeId;
         ScriptOwnerKey owner = source.PacketOwnerKey;
         RequireExactScriptSource(source, entityBits, scriptTypeId);
@@ -317,7 +317,7 @@ public static partial class ScriptReferenceRuntime
             throw new ArgumentOutOfRangeException(nameof(fieldId));
         ArgumentException.ThrowIfNullOrWhiteSpace(fieldName);
         RequireScriptThread();
-        ulong entityBits = source.Entity.Inner.Bits;
+        ulong entityBits = source.Entity.Bits;
         ulong scriptTypeId = source.ScriptTypeId;
         if (entityBits == 0)
             throw new InvalidOperationException("A script mutation-field read requires an attached entity.");

@@ -12,10 +12,10 @@ namespace Acacia.Engine.Zones;
 /// </summary>
 public sealed partial class Zone2D : Component2D
 {
-    internal Zone2D(EntityRef entity)
+    internal Zone2D(Entity entity)
     {
         Entity = entity;
-        Transform2D = Transform2D.For(entity.Inner);
+        Transform2D = Transform2D.For(entity);
     }
 
     /// <summary>The region this zone covers, placed by the node's transform.</summary>
@@ -124,7 +124,7 @@ public sealed partial class Zone2D : Component2D
     private const string FailureMessage = "Native Zone2D call failed";
 
     private FfiZone2D ReadHeader() =>
-        ZoneInterop.ReadHeader<FfiZone2D>(Entity.Inner, NativeMethods.acacia_zone2d_get, FailureMessage);
+        ZoneInterop.ReadHeader<FfiZone2D>(Entity, NativeMethods.acacia_zone2d_get, FailureMessage);
 
     private Vector2[] ReadHeaderAndPoints(out FfiZone2D data)
     {
@@ -132,7 +132,7 @@ public sealed partial class Zone2D : Component2D
         if (data.Shape != FfiZoneShape2D.Polygon)
             return Array.Empty<Vector2>();
         return ZoneInterop.ReadPoints<Vector2>(
-            Entity.Inner,
+            Entity,
             data.Revision,
             data.PointCount,
             NativeMethods.acacia_zone2d_get_points,
@@ -198,5 +198,5 @@ public sealed partial class Zone2D : Component2D
     }
 
     private void WriteData(FfiZone2D data, ReadOnlySpan<Vector2> points) =>
-        ZoneInterop.WriteData(Entity.Inner, data, points, NativeMethods.acacia_zone2d_set, FailureMessage);
+        ZoneInterop.WriteData(Entity, data, points, NativeMethods.acacia_zone2d_set, FailureMessage);
 }

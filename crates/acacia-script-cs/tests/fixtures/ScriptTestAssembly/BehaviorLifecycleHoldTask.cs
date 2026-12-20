@@ -40,8 +40,8 @@ public sealed class BehaviorLifecycleHoldTask : BehaviorTask<BehaviorLifecycleHo
         BehaviorLifecycleBrain.Events.Add($"hook:{kind}:{value}:{context.Execution}");
     }
 
-    internal static bool OwnerWas(Blackboard blackboard, EntityRef entity) =>
-        blackboard.TryGet(OwnerKey, out EntityRef owner) && owner.Equals(entity);
+    internal static bool OwnerWas(Blackboard blackboard, Entity entity) =>
+        blackboard.TryGet(OwnerKey, out Entity owner) && owner.Equals(entity);
 
     internal static AssetRef<BehaviorGraphAsset> CacheGraph(AssetId dependency = default)
     {

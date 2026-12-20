@@ -159,7 +159,7 @@ public class Terrain2DTests
     [Fact]
     public void InvalidDetailThrows()
     {
-        var terrain = new TerrainComponent(new EntityRef(new Entity { Bits = 1001 }));
+        var terrain = new TerrainComponent(new Entity(1001));
         foreach (int detail in new[] { int.MinValue, -1, 0, 65, int.MaxValue })
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => terrain.SplineDetail = detail);
@@ -214,7 +214,7 @@ public class Terrain2DTests
         {
             Entity entity = NativeMethods.acacia_entity_create();
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_terrain2d_test_world_attach(entity));
-            var terrain = TerrainComponent.Of(new EntityRef(entity));
+            var terrain = TerrainComponent.Of(entity);
             test(terrain);
         }
         finally

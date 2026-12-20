@@ -15,8 +15,8 @@ public class TransformFrameCacheTests
     public void TransformFrameCache_ReadsQueued2DAnd3DWrites()
     {
         TransformFrameCache.Discard();
-        var entity2D = new Entity { Bits = 0x0000000100000100UL };
-        var entity3D = new Entity { Bits = 0x0000000100000200UL };
+        var entity2D = new Entity(0x0000000100000100UL);
+        var entity3D = new Entity(0x0000000100000200UL);
         var transform2D = new FfiTransform2D
         {
             Position = new Vec2 { X = 3f, Y = 4f },
@@ -73,7 +73,7 @@ public class TransformFrameCacheTests
     public void TransformFrameCache_SkipsQueued2DWriteWhenValueMatchesCachedLocal()
     {
         TransformFrameCache.Discard();
-        var entity = new Entity { Bits = 0x0000000100000300UL };
+        var entity = new Entity(0x0000000100000300UL);
         var transform = new FfiTransform2D
         {
             Position = new Vec2 { X = 8f, Y = 9f },
@@ -107,7 +107,7 @@ public class TransformFrameCacheTests
     public void TransformFrameCache_SkipsQueued3DWriteWhenValueMatchesCachedLocal()
     {
         TransformFrameCache.Discard();
-        var entity = new Entity { Bits = 0x0000000100000400UL };
+        var entity = new Entity(0x0000000100000400UL);
         var transform = new FfiTransform3D
         {
             Position = new Vec3
@@ -156,7 +156,7 @@ public class TransformFrameCacheTests
     [Fact]
     public void PhaseMakesSuccessfulCallbackWritesVisibleAndCoalescesOverwrite()
     {
-        var entity = new Entity { Bits = 0x0000000100000500UL };
+        var entity = new Entity(0x0000000100000500UL);
         var first = new FfiTransform2D
         {
             Position = new Vec2 { X = 1f, Y = 2f },
@@ -190,8 +190,8 @@ public class TransformFrameCacheTests
     [Fact]
     public void PhaseDiscardsOnlyFailedCallbackWrites()
     {
-        var successfulEntity = new Entity { Bits = 0x0000000100000600UL };
-        var failedEntity = new Entity { Bits = 0x0000000100000700UL };
+        var successfulEntity = new Entity(0x0000000100000600UL);
+        var failedEntity = new Entity(0x0000000100000700UL);
         var transform = new FfiTransform3D
         {
             Position = new Vec3
@@ -226,8 +226,8 @@ public class TransformFrameCacheTests
     [Fact]
     public void NativeReadCheckpointFlushesEarlierSuccessfulCallbackWrites()
     {
-        var entity = new Entity { Bits = 0x0000000100000750UL };
-        var secondEntity = new Entity { Bits = 0x0000000100000760UL };
+        var entity = new Entity(0x0000000100000750UL);
+        var secondEntity = new Entity(0x0000000100000760UL);
         var transform = new FfiTransform2D
         {
             Position = new Vec2 { X = 3f, Y = 8f },
@@ -287,8 +287,8 @@ public class TransformFrameCacheTests
     [Fact]
     public void FatalCallbackStillFlushesEarlierSuccessfulWrites()
     {
-        var successfulEntity = new Entity { Bits = 0x0000000100000800UL };
-        var failedEntity = new Entity { Bits = 0x0000000100000900UL };
+        var successfulEntity = new Entity(0x0000000100000800UL);
+        var failedEntity = new Entity(0x0000000100000900UL);
         var transform = new FfiTransform2D
         {
             Position = new Vec2 { X = 4f, Y = 5f },
@@ -363,8 +363,8 @@ public class TransformFrameCacheTests
     [Fact]
     public void TeleportCheckpointPreservesOrderAndInvalidatesDescendantWorldCache()
     {
-        var entity = new Entity { Bits = 0x0000000100000950UL };
-        var child = new Entity { Bits = 0x0000000100000960UL };
+        var entity = new Entity(0x0000000100000950UL);
+        var child = new Entity(0x0000000100000960UL);
         var pose = new FfiTransform3D
         {
             Position = new Vec3 { X = 1f },

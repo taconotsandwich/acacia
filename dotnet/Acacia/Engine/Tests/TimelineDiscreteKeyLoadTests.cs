@@ -172,9 +172,9 @@ public sealed class TimelineDiscreteKeyLoadTests : IDisposable
 
     private sealed class SilentBinder<T> : ITrackBinder<T>
     {
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-        public void Apply(EntityRef entity, T value) { }
+        public void Apply(Entity entity, T value) { }
     }
 
     private enum HexNamedMode

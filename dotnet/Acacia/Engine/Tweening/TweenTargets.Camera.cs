@@ -15,6 +15,6 @@ public static partial class TweenTargets
     private static TweenTarget<float> CameraTarget(CameraRef camera, string kind)
     {
         RequireEntityIdentity(camera.Entity);
-        return new(new(default, Adapter: new(kind, Entity: camera.Entity.Inner.Bits)));
+        return new(new(default, Adapter: new(kind, Entity: camera.Entity.Bits)));
     }
 }

@@ -298,7 +298,7 @@ public static partial class DataValueReader
             : throw Expected("a GUID in xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx form", value);
 
     /// <summary>An entity handle is its raw 64 bits, meaningful only within the world that wrote it.</summary>
-    public static EntityRef ToEntityRef(object value) => new(new Entity { Bits = unchecked((ulong)ToInt64(value)) });
+    public static Entity ToEntity(object value) => new(unchecked((ulong)ToInt64(value)));
 
     /// <summary>16 numbers, row by row.</summary>
     public static Matrix4x4 ToMatrix4x4(object value)

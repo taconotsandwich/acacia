@@ -39,7 +39,7 @@ internal sealed partial class AudioTrackBinder
 
     // Entered clips and their targets. An entered clip with no voice starts on its next
     // evaluation with a loaded sound.
-    private readonly Dictionary<TimelineAudioClip, EntityRef> _entered = new();
+    private readonly Dictionary<TimelineAudioClip, Entity> _entered = new();
     private readonly Dictionary<TimelineAudioClip, ClipVoice> _voices = new();
 
     /// <summary>Create a binder that plays through the target's <see cref="AudioSource3D"/>.</summary>
@@ -50,7 +50,7 @@ internal sealed partial class AudioTrackBinder
     internal AudioTrackBinder(ITimelineAudioOutput output) => _output = output;
 
     /// <inheritdoc/>
-    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) =>
+    public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) =>
         RequireAudioClip(clip);
 
     /// <inheritdoc/>
@@ -109,7 +109,7 @@ internal sealed partial class AudioTrackBinder
         if (audioClip.Sound.IsEmpty)
             return;
         var target = ResolveTarget(context);
-        if (target.Inner.Bits == 0)
+        if (target.Bits == 0)
             throw new InvalidOperationException("Timeline audio clip target is empty.");
 
         LoadSound(audioClip.Sound);
@@ -165,7 +165,7 @@ internal sealed partial class AudioTrackBinder
     private ClipVoice? Start(
         TimelineEvaluationContext context,
         TimelineAudioClip clip,
-        EntityRef target,
+        Entity target,
         float localTime,
         float rate
     )
@@ -245,7 +245,7 @@ internal sealed partial class AudioTrackBinder
         return handle;
     }
 
-    private static EntityRef ResolveTarget(TimelineEvaluationContext context) =>
+    private static Entity ResolveTarget(TimelineEvaluationContext context) =>
         context.Bindings.TryGetEntity(context.Track.BindingId, out var entity)
             ? entity
             : throw new InvalidOperationException("Timeline audio target is missing.");
@@ -292,17 +292,17 @@ internal sealed partial class AudioTrackBinder
     {
         public static readonly SourceOutput Instance = new();
 
-        public void Validate(EntityRef target) => _ = RequireSource(target);
+        public void Validate(Entity target) => _ = RequireSource(target);
 
-        public ITimelineAudioVoice Start(EntityRef target, AudioClipAsset sound, in AudioPlayOptions options)
+        public ITimelineAudioVoice Start(Entity target, AudioClipAsset sound, in AudioPlayOptions options)
         {
             var source = RequireSource(target);
             source.SetSound(sound);
             return new SourceVoice(source.Play(options));
         }
 
-        private static AudioSource3D RequireSource(EntityRef target) =>
-            new Node(target.Inner).Get<AudioSource3D>()
+        private static AudioSource3D RequireSource(Entity target) =>
+            new Node(target).Get<AudioSource3D>()
             ?? throw new InvalidOperationException(
                 "Timeline audio clip target does not have an AudioSource3D component."
             );
@@ -361,8 +361,8 @@ internal sealed partial class AudioTrackBinder
 
     private sealed class Checkpoint(
         AudioTrackBinder binder,
-        EntityRef target,
-        Dictionary<TimelineAudioClip, EntityRef> entered,
+        Entity target,
+        Dictionary<TimelineAudioClip, Entity> entered,
         Dictionary<AssetId, AssetHandle<AudioClipAsset>> sounds
     ) : ITimelineTrackCheckpoint
     {

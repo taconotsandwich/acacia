@@ -793,7 +793,7 @@ internal static class EngineEventDispatcher
     {
         if (entityBits == 0)
             return null;
-        var node = Node.TryFromEntity(new Entity { Bits = entityBits });
+        var node = Node.TryFromEntity(new Entity(entityBits));
         return node is not null && node.IsAlive ? node : null;
     }
 

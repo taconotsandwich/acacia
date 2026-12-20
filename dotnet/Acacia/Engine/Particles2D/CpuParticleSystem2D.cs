@@ -13,13 +13,13 @@ namespace Acacia.Engine.Particles2D;
 /// </remarks>
 public sealed class CpuParticleSystem2D : ParticleSystem2D
 {
-    internal CpuParticleSystem2D(EntityRef entity)
+    internal CpuParticleSystem2D(Entity entity)
         : base(entity, ParticleSystemNative.Cpu, nameof(CpuParticleSystem2D)) { }
 
     /// <summary>The CPU particle system on <paramref name="entity"/>.</summary>
     /// <exception cref="InvalidOperationException">The entity has no <see cref="CpuParticleSystem2D"/>.</exception>
-    public static new CpuParticleSystem2D Of(EntityRef entity) =>
-        ComponentRegistry.TryGet<CpuParticleSystem2D>(entity.Inner, out var system)
+    public static new CpuParticleSystem2D Of(Entity entity) =>
+        ComponentRegistry.TryGet<CpuParticleSystem2D>(entity, out var system)
             ? system!
             : throw new InvalidOperationException("Entity does not have a CpuParticleSystem2D component.");
 

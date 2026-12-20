@@ -6,14 +6,14 @@ namespace Acacia.Engine.Terrain2D;
 
 public sealed partial class Terrain2D : Component2D
 {
-    internal Terrain2D(EntityRef entity)
+    internal Terrain2D(Entity entity)
     {
         Entity = entity;
-        Transform2D = Transform2D.For(entity.Inner);
+        Transform2D = Transform2D.For(entity);
     }
 
-    public static Terrain2D Of(EntityRef entity) =>
-        ComponentRegistry.TryGet<Terrain2D>(entity.Inner, out var terrain)
+    public static Terrain2D Of(Entity entity) =>
+        ComponentRegistry.TryGet<Terrain2D>(entity, out var terrain)
             ? terrain!
             : throw new InvalidOperationException("Entity does not have a Terrain2D component.");
 
@@ -22,7 +22,7 @@ public sealed partial class Terrain2D : Component2D
         get
         {
             byte* bytes = stackalloc byte[16];
-            ShapeOutline.Check(NativeMethods.acacia_terrain2d_get_profile(Entity.Inner, (nint)bytes));
+            ShapeOutline.Check(NativeMethods.acacia_terrain2d_get_profile(Entity, (nint)bytes));
             Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(bytes, 16));
             return id == Guid.Empty ? null : new ShapeProfileAsset { Id = AssetId.FromUuid(id) };
         }
@@ -32,7 +32,7 @@ public sealed partial class Terrain2D : Component2D
                 RuntimeReferenceGuards.RequireAssetId(value.Id, nameof(value));
             byte* bytes = stackalloc byte[16];
             UuidConvert.ToBigEndian(value?.Id.Value ?? Guid.Empty, new Span<byte>(bytes, 16));
-            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_profile(Entity.Inner, (nint)bytes));
+            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_profile(Entity, (nint)bytes));
         }
     }
 
@@ -41,7 +41,7 @@ public sealed partial class Terrain2D : Component2D
         get => Read<byte>(NativeMethods.acacia_terrain2d_get_is_open_ended) != 0;
         set =>
             ShapeOutline.Check(
-                NativeMethods.acacia_terrain2d_set_is_open_ended(Entity.Inner, ShapeOutline.Flag(value))
+                NativeMethods.acacia_terrain2d_set_is_open_ended(Entity, ShapeOutline.Flag(value))
             );
     }
 
@@ -51,7 +51,7 @@ public sealed partial class Terrain2D : Component2D
         set
         {
             RequireDetail(value);
-            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_spline_detail(Entity.Inner, value));
+            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_spline_detail(Entity, value));
         }
     }
 
@@ -62,7 +62,7 @@ public sealed partial class Terrain2D : Component2D
         {
             if (!float.IsFinite(value) || value < 0f || value > 180f)
                 throw new ArgumentOutOfRangeException(nameof(value));
-            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_corner_angle_threshold(Entity.Inner, value));
+            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_corner_angle_threshold(Entity, value));
         }
     }
 
@@ -73,7 +73,7 @@ public sealed partial class Terrain2D : Component2D
         {
             if (!float.IsFinite(value) || value <= 0f)
                 throw new ArgumentOutOfRangeException(nameof(value));
-            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_fill_pixels_per_unit(Entity.Inner, value));
+            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_fill_pixels_per_unit(Entity, value));
         }
     }
 
@@ -82,7 +82,7 @@ public sealed partial class Terrain2D : Component2D
         get => Read<byte>(NativeMethods.acacia_terrain2d_get_world_space_uv) != 0;
         set =>
             ShapeOutline.Check(
-                NativeMethods.acacia_terrain2d_set_world_space_uv(Entity.Inner, ShapeOutline.Flag(value))
+                NativeMethods.acacia_terrain2d_set_world_space_uv(Entity, ShapeOutline.Flag(value))
             );
     }
 
@@ -90,7 +90,7 @@ public sealed partial class Terrain2D : Component2D
     {
         get => Read<byte>(NativeMethods.acacia_terrain2d_get_stretch_uv) != 0;
         set =>
-            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_stretch_uv(Entity.Inner, ShapeOutline.Flag(value)));
+            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_stretch_uv(Entity, ShapeOutline.Flag(value)));
     }
 
     public unsafe Color Color
@@ -106,20 +106,20 @@ public sealed partial class Terrain2D : Component2D
             )
                 throw new ArgumentOutOfRangeException(nameof(value));
             Color color = value;
-            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_color(Entity.Inner, (nint)(&color)));
+            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_color(Entity, (nint)(&color)));
         }
     }
 
     public byte SortLayer
     {
         get => Read<byte>(NativeMethods.acacia_terrain2d_get_sort_layer);
-        set => ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_sort_layer(Entity.Inner, value));
+        set => ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_sort_layer(Entity, value));
     }
 
     public short SortOrder
     {
         get => checked((short)Read<int>(NativeMethods.acacia_terrain2d_get_sort_order));
-        set => ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_sort_order(Entity.Inner, value));
+        set => ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_sort_order(Entity, value));
     }
 
     public bool UpdateCollider
@@ -127,7 +127,7 @@ public sealed partial class Terrain2D : Component2D
         get => Read<byte>(NativeMethods.acacia_terrain2d_get_update_collider) != 0;
         set =>
             ShapeOutline.Check(
-                NativeMethods.acacia_terrain2d_set_update_collider(Entity.Inner, ShapeOutline.Flag(value))
+                NativeMethods.acacia_terrain2d_set_update_collider(Entity, ShapeOutline.Flag(value))
             );
     }
 
@@ -137,7 +137,7 @@ public sealed partial class Terrain2D : Component2D
         set
         {
             RequireDetail(value);
-            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_collider_detail(Entity.Inner, value));
+            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_collider_detail(Entity, value));
         }
     }
 
@@ -148,17 +148,17 @@ public sealed partial class Terrain2D : Component2D
         {
             if (!float.IsFinite(value))
                 throw new ArgumentOutOfRangeException(nameof(value));
-            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_collider_offset(Entity.Inner, value));
+            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_collider_offset(Entity, value));
         }
     }
 
-    public int PointCount => ShapeOutline.RequireCount(NativeMethods.acacia_terrain2d_get_point_count(Entity.Inner));
+    public int PointCount => ShapeOutline.RequireCount(NativeMethods.acacia_terrain2d_get_point_count(Entity));
 
     public unsafe ShapePoint GetPoint(int index)
     {
         RequireIndex(index, false);
         FfiShapePoint point = default;
-        ShapeOutline.Check(NativeMethods.acacia_terrain2d_get_point(Entity.Inner, index, (nint)(&point)));
+        ShapeOutline.Check(NativeMethods.acacia_terrain2d_get_point(Entity, index, (nint)(&point)));
         return ShapePoint.FromNative(point);
     }
 
@@ -166,20 +166,20 @@ public sealed partial class Terrain2D : Component2D
     {
         RequireIndex(index, false);
         var native = point.ToNative();
-        ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_point(Entity.Inner, index, (nint)(&native)));
+        ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_point(Entity, index, (nint)(&native)));
     }
 
     public unsafe void InsertPoint(int index, ShapePoint point)
     {
         RequireIndex(index, true);
         var native = point.ToNative();
-        ShapeOutline.Check(NativeMethods.acacia_terrain2d_insert_point(Entity.Inner, index, (nint)(&native)));
+        ShapeOutline.Check(NativeMethods.acacia_terrain2d_insert_point(Entity, index, (nint)(&native)));
     }
 
     public void RemovePoint(int index)
     {
         RequireIndex(index, false);
-        ShapeOutline.Check(NativeMethods.acacia_terrain2d_remove_point(Entity.Inner, index));
+        ShapeOutline.Check(NativeMethods.acacia_terrain2d_remove_point(Entity, index));
     }
 
     public unsafe ShapePoint[] GetPoints()
@@ -189,7 +189,7 @@ public sealed partial class Terrain2D : Component2D
         fixed (FfiShapePoint* pointer = native)
         {
             int written = ShapeOutline.RequireCount(
-                NativeMethods.acacia_terrain2d_get_points(Entity.Inner, (nint)pointer, count)
+                NativeMethods.acacia_terrain2d_get_points(Entity, (nint)pointer, count)
             );
             if (written != count)
                 throw new InvalidOperationException("Terrain2D points changed during the read.");
@@ -204,18 +204,18 @@ public sealed partial class Terrain2D : Component2D
     {
         var native = ShapePoint.ToNative(points);
         fixed (FfiShapePoint* pointer = native)
-            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_points(Entity.Inner, (nint)pointer, native.Length));
+            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_points(Entity, (nint)pointer, native.Length));
     }
 
     public unsafe void GetOutline(List<Vector2> results)
     {
         ArgumentNullException.ThrowIfNull(results);
-        int count = ShapeOutline.RequireCount(NativeMethods.acacia_terrain2d_get_outline(Entity.Inner, 0, 0));
+        int count = ShapeOutline.RequireCount(NativeMethods.acacia_terrain2d_get_outline(Entity, 0, 0));
         var outline = new Vector2[count];
         fixed (Vector2* pointer = outline)
         {
             int written = ShapeOutline.RequireCount(
-                NativeMethods.acacia_terrain2d_get_outline(Entity.Inner, (nint)pointer, count)
+                NativeMethods.acacia_terrain2d_get_outline(Entity, (nint)pointer, count)
             );
             results.Clear();
             for (int index = 0; index < written; index++)
@@ -228,7 +228,7 @@ public sealed partial class Terrain2D : Component2D
         get
         {
             float* bounds = stackalloc float[4];
-            ShapeOutline.Check(NativeMethods.acacia_terrain2d_get_local_bounds(Entity.Inner, (nint)bounds));
+            ShapeOutline.Check(NativeMethods.acacia_terrain2d_get_local_bounds(Entity, (nint)bounds));
             return new Rect(bounds[0], bounds[1], bounds[2], bounds[3]);
         }
     }
@@ -239,7 +239,7 @@ public sealed partial class Terrain2D : Component2D
         where T : unmanaged
     {
         T value = default;
-        ShapeOutline.Check(getter(Entity.Inner, (nint)(&value)));
+        ShapeOutline.Check(getter(Entity, (nint)(&value)));
         return value;
     }
 

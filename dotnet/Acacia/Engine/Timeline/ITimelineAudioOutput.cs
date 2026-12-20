@@ -6,7 +6,7 @@ namespace Acacia.Engine.Timeline;
 internal interface ITimelineAudioOutput
 {
     /// <summary>Throw unless <paramref name="target"/> can play a clip's voice.</summary>
-    void Validate(EntityRef target);
+    void Validate(Entity target);
 
-    ITimelineAudioVoice Start(EntityRef target, AudioClipAsset sound, in AudioPlayOptions options);
+    ITimelineAudioVoice Start(Entity target, AudioClipAsset sound, in AudioPlayOptions options);
 }

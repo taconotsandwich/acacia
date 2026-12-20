@@ -28,7 +28,7 @@ public interface ITrackBinder
     /// <param name="normalizedTime">
     /// Progress through the clip in <c>[0, 1]</c>, mapped the same way outside its range.
     /// </param>
-    void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime);
+    void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime);
 
     /// <summary>
     /// Called when the playback head enters <paramref name="clip"/>, by playing into it or by
@@ -36,14 +36,14 @@ public interface ITrackBinder
     /// <see cref="OnClipExit"/> follows. A zero-duration clip gets no exit: it is called when
     /// the head plays forward across its time.
     /// </summary>
-    void OnClipEnter(EntityRef entity, TimelineClip clip) { }
+    void OnClipEnter(Entity entity, TimelineClip clip) { }
 
     /// <summary>
     /// Called once for every <see cref="OnClipEnter"/> of a clip with a duration: when the
     /// playback head leaves <paramref name="clip"/>, or when the player stops, finishes, is
     /// disabled or destroyed, or replaces its timeline.
     /// </summary>
-    void OnClipExit(EntityRef entity, TimelineClip clip) { }
+    void OnClipExit(Entity entity, TimelineClip clip) { }
 
     /// <summary>Return an authoring diagnostic for an incompatible clip, or null when valid.</summary>
     string? ValidateClip(TimelineClip clip) => null;
@@ -71,14 +71,14 @@ public interface ITrackBinder
 public interface ITrackBinder<T> : ITrackBinder
 {
     /// <summary>Apply a sampled value to the target component field.</summary>
-    void Apply(EntityRef entity, T value);
+    void Apply(Entity entity, T value);
 
     /// <summary>
     /// Read the target's current value, so the timeline can restore it once no player drives the
     /// property. Return false, without throwing, when the entity is dead or lacks the component. A
     /// binder that keeps this default is never restored: the property keeps its last timeline value.
     /// </summary>
-    bool TryRead(EntityRef entity, [MaybeNullWhen(false)] out T value)
+    bool TryRead(Entity entity, [MaybeNullWhen(false)] out T value)
     {
         value = default;
         return false;

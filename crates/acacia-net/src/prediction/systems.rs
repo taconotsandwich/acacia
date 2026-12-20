@@ -259,7 +259,8 @@ pub fn net_reconcile_system<S>(
 /// server can echo `last_processed_input` back. `InputEnvelope<I>`
 /// implements `NetMessage` via the same generic trick `ServerSnapshot`
 /// uses (`MessageTypeId` derived from outer-path + `<I>` suffix).
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, crate::core::wire::NetWire)]
+#[net_wire(payload)]
 pub struct InputEnvelope<I> {
     pub seq: InputSeq,
     pub input: I,
@@ -267,13 +268,7 @@ pub struct InputEnvelope<I> {
 
 impl<I> crate::core::message::NetMessage for InputEnvelope<I>
 where
-    I: crate::core::message::NetMessage
-        + Clone
-        + Send
-        + Sync
-        + 'static
-        + serde::Serialize
-        + for<'de> serde::Deserialize<'de>,
+    I: crate::core::message::NetMessage + Clone,
 {
     fn type_id() -> crate::core::message::MessageTypeId {
         let module = "acacia_net::prediction::systems";

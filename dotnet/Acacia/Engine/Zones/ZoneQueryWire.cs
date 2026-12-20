@@ -163,7 +163,7 @@ internal static unsafe class ZoneQueryWire
                     : AssetRef<ZoneProfileAsset>.From(profileGuid);
 
             result[i] = new ZoneContribution<T>(
-                new EntityRef(header.Source),
+                header.Source,
                 profile,
                 header.Priority,
                 header.IsGlobal != 0,

@@ -14,7 +14,7 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class Tilemap2DApiTests
 {
-    private static TilemapComponent Detached() => new(new EntityRef(new Entity { Bits = 1 }));
+    private static TilemapComponent Detached() => new(new Entity(1));
 
     private static Type[] ParameterTypes(string name) =>
         typeof(TilemapComponent)
@@ -73,7 +73,7 @@ public class Tilemap2DApiTests
         Assert.NotEqual(0ul, world);
         try
         {
-            var tilemap = new TilemapComponent(new EntityRef(NativeMethods.acacia_entity_create()));
+            var tilemap = new TilemapComponent(NativeMethods.acacia_entity_create());
             Assert.Throws<InvalidOperationException>(() => tilemap.TileHasNavigation(0));
             Assert.Throws<InvalidOperationException>(() => tilemap.CellHasNavigation(new Vector2Int(-3, 2)));
         }

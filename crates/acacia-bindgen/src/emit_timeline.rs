@@ -155,7 +155,7 @@ fn transform_value_binder(
          \x20   /// participates in the same weighted blend.</summary>\n\
          \x20   public string PropertyPath => \"{component}.{property}\";\n\
          \n\
-         \x20   public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)\n\
+         \x20   public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime)\n\
          \x20   {{\n\
          \x20       if (clip is not TimelineCurveClip<{value_type}> typed)\n\
          \x20           throw new ArgumentException(\n\
@@ -164,19 +164,19 @@ fn transform_value_binder(
          \x20       Apply(entity, typed.Curve.Sample(localTime));\n\
          \x20   }}\n\
          \n\
-         \x20   public void Apply(EntityRef entity, {value_type} value)\n\
+         \x20   public void Apply(Entity entity, {value_type} value)\n\
          \x20   {{\n\
-         \x20       if (entity.Inner.Bits == 0)\n\
+         \x20       if (entity.Bits == 0)\n\
          \x20           throw new InvalidOperationException(\"Timeline transform target is empty.\");\n\
-         \x20       if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.{component}>(entity.Inner, out var transform) || transform is null)\n\
+         \x20       if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.{component}>(entity, out var transform) || transform is null)\n\
          \x20           throw new InvalidOperationException(\"Timeline transform target requires {component}.\");\n\
          \x20       transform.{property} = value;\n\
          \x20   }}\n\
          \n\
-         \x20   public bool TryRead(EntityRef entity, out {value_type} value)\n\
+         \x20   public bool TryRead(Entity entity, out {value_type} value)\n\
          \x20   {{\n\
-         \x20       if (entity.Inner.Bits != 0\n\
-         \x20           && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.{component}>(entity.Inner, out var transform)\n\
+         \x20       if (entity.Bits != 0\n\
+         \x20           && global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.{component}>(entity, out var transform)\n\
          \x20           && transform is not null)\n\
          \x20       {{\n\
          \x20           value = transform.{property};\n\
@@ -200,29 +200,29 @@ fn activation_binder(visibility: &str, class_name: &str) -> String {
          {visibility} sealed partial class {class_name} : {SERVICES}.ITrackBinder, \
          {SERVICES}.ITimelineCheckpointBinder\n\
          {{\n\
-         \x20   private readonly Dictionary<EntityRef, (bool Enabled, List<TimelineActivationClip> Clips)> _captures = new();\n\
-         \x20   private readonly Func<EntityRef, bool> _getEnabled;\n\
-         \x20   private readonly Action<EntityRef, bool> _setEnabled;\n\
+         \x20   private readonly Dictionary<Entity, (bool Enabled, List<TimelineActivationClip> Clips)> _captures = new();\n\
+         \x20   private readonly Func<Entity, bool> _getEnabled;\n\
+         \x20   private readonly Action<Entity, bool> _setEnabled;\n\
          \n\
          \x20   public {class_name}() : this(GetEnabled, SetEnabled) {{ }}\n\
          \n\
          \x20   // Engine tests have no live world, so they replace the two Node.Enabled calls.\n\
-         \x20   internal {class_name}(Func<EntityRef, bool> getEnabled, Action<EntityRef, bool> setEnabled)\n\
+         \x20   internal {class_name}(Func<Entity, bool> getEnabled, Action<Entity, bool> setEnabled)\n\
          \x20   {{\n\
          \x20       _getEnabled = getEnabled;\n\
          \x20       _setEnabled = setEnabled;\n\
          \x20   }}\n\
          \n\
-         \x20   public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)\n\
+         \x20   public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime)\n\
          \x20   {{\n\
          \x20       // Activation state is applied via OnClipEnter / OnClipExit; per-frame Evaluate is a no-op.\n\
          \x20   }}\n\
          \n\
-         \x20   public void OnClipEnter(EntityRef entity, TimelineClip clip)\n\
+         \x20   public void OnClipEnter(Entity entity, TimelineClip clip)\n\
          \x20   {{\n\
          \x20       if (clip is not TimelineActivationClip activationClip)\n\
          \x20           throw new ArgumentException(\"{class_name} requires a TimelineActivationClip.\", nameof(clip));\n\
-         \x20       if (entity.Inner.Bits == 0)\n\
+         \x20       if (entity.Bits == 0)\n\
          \x20           throw new InvalidOperationException(\"Timeline activation target is empty.\");\n\
          \x20       if (!_captures.TryGetValue(entity, out var capture))\n\
          \x20       {{\n\
@@ -233,7 +233,7 @@ fn activation_binder(visibility: &str, class_name: &str) -> String {
          \x20       _setEnabled(entity, activationClip.ActiveWhenInClip);\n\
          \x20   }}\n\
          \n\
-         \x20   public void OnClipExit(EntityRef entity, TimelineClip clip)\n\
+         \x20   public void OnClipExit(Entity entity, TimelineClip clip)\n\
          \x20   {{\n\
          \x20       if (clip is not TimelineActivationClip activationClip)\n\
          \x20           throw new ArgumentException(\"{class_name} requires a TimelineActivationClip.\", nameof(clip));\n\
@@ -249,9 +249,9 @@ fn activation_binder(visibility: &str, class_name: &str) -> String {
          \x20       _setEnabled(entity, capture.Enabled);\n\
          \x20   }}\n\
          \n\
-         \x20   private static bool GetEnabled(EntityRef entity) => new Node(entity.Inner).Enabled;\n\
+         \x20   private static bool GetEnabled(Entity entity) => new Node(entity).Enabled;\n\
          \n\
-         \x20   private static void SetEnabled(EntityRef entity, bool enabled) => new Node(entity.Inner).Enabled = enabled;\n\
+         \x20   private static void SetEnabled(Entity entity, bool enabled) => new Node(entity).Enabled = enabled;\n\
          }}\n"
     )
 }

@@ -237,13 +237,13 @@ public class BehaviorTaskLifecycleTests
     [Fact]
     public void TheContext_CarriesTheOwnerAndTheBlackboardAcrossActivations()
     {
-        var owner = new EntityRef(new Entity { Bits = 42 });
+        var owner = new Entity(42);
         var oracle = new ManagedBehaviorOracle(Graph(Recording(1)), new LeafTable()) { Owner = owner };
 
         oracle.Tick(0.1f);
         oracle.Tick(0.1f);
 
-        Assert.Equal(owner, oracle.Blackboard.GetOrDefault<EntityRef>(RecordingTask.OwnerKey));
+        Assert.Equal(owner, oracle.Blackboard.GetOrDefault<Entity>(RecordingTask.OwnerKey));
         Assert.Equal(2, oracle.Blackboard.GetOrDefault(RecordingTask.EntriesKey, 0));
     }
 

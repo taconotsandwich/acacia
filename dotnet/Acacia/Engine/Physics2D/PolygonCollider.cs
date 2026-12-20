@@ -8,7 +8,7 @@ namespace Acacia.Engine.Physics2D;
 /// </summary>
 public sealed partial class PolygonCollider : Collider2D
 {
-    internal PolygonCollider(EntityRef entity)
+    internal PolygonCollider(Entity entity)
         : base(entity) { }
 
     /// <summary>Number of vertices currently stored on the polygon collider.</summary>
@@ -20,7 +20,7 @@ public sealed partial class PolygonCollider : Collider2D
             {
                 int count = 0;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_polygon_collider_get_vertex_count(Entity.Inner, (nint)(&count)),
+                    NativeMethods.acacia_polygon_collider_get_vertex_count(Entity, (nint)(&count)),
                     "Failed to read PolygonCollider.VertexCount"
                 );
                 if (count < 0)
@@ -44,7 +44,7 @@ public sealed partial class PolygonCollider : Collider2D
         {
             fixed (float* buf = floats)
             {
-                written = NativeMethods.acacia_polygon_collider_get_vertices(Entity.Inner, (nint)buf, count);
+                written = NativeMethods.acacia_polygon_collider_get_vertices(Entity, (nint)buf, count);
             }
         }
         if (written < 0)
@@ -74,7 +74,7 @@ public sealed partial class PolygonCollider : Collider2D
         if (vertices.Length == 0)
         {
             PhysicsGuards.ThrowIfFailed(
-                NativeMethods.acacia_polygon_collider_set(Entity.Inner, IntPtr.Zero, 0),
+                NativeMethods.acacia_polygon_collider_set(Entity, IntPtr.Zero, 0),
                 "Failed to clear PolygonCollider vertices"
             );
             return;
@@ -89,7 +89,7 @@ public sealed partial class PolygonCollider : Collider2D
         fixed (float* buf = floats)
         {
             PhysicsGuards.ThrowIfFailed(
-                NativeMethods.acacia_polygon_collider_set(Entity.Inner, (nint)buf, vertices.Length),
+                NativeMethods.acacia_polygon_collider_set(Entity, (nint)buf, vertices.Length),
                 "Failed to write PolygonCollider vertices"
             );
         }

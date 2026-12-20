@@ -14,7 +14,7 @@ public sealed class TweenSequenceEasingTests
         {
             foreach (bool partition in new[] { false, true })
             {
-                var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+                var entity = NativeMethods.acacia_node_create_with_dimension(2);
                 var events = new List<int>();
                 var target = TweenTargets.LocalPosition3D(entity);
                 var handle = TweenClip
@@ -51,8 +51,8 @@ public sealed class TweenSequenceEasingTests
     {
         WithWorld(() =>
         {
-            var first = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
-            var second = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+            var first = NativeMethods.acacia_node_create_with_dimension(2);
+            var second = NativeMethods.acacia_node_create_with_dimension(2);
             var curve = Curve<float>.CreateNormalized(
                 [new(0, 0), new(0.25f, 1), new(0.5f, 0), new(1, 1)],
                 CurveInterpolation.Linear

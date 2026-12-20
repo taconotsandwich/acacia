@@ -43,7 +43,7 @@ public class ProbeVolumeTests
     [Fact]
     public void VolumeRejectsInvalidAuthoredValuesBeforeNativeCalls()
     {
-        var volume = new ProbeVolume(new EntityRef(new Entity { Bits = 1 }));
+        var volume = new ProbeVolume(new Entity(1));
         Assert.Throws<ArgumentOutOfRangeException>(() => volume.Mode = (ProbeVolumeMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => volume.Size = new Vector3(1, 0, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => volume.Size = new Vector3(float.NaN, 1, 1));

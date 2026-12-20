@@ -5,10 +5,10 @@ internal static class NativeComponentEnablement
     internal static unsafe bool Read<T>(T component)
         where T : Component, IEnableableComponent
     {
-        EntityGuards.EnsureAlive(component.Entity.Inner);
+        EntityGuards.EnsureAlive(component.Entity);
         byte enabled;
         var status = NativeMethods.acacia_component_get_enabled(
-            component.Entity.Inner,
+            component.Entity,
             (uint)ComponentRegistry.NativeKind(component),
             (nint)(&enabled)
         );
@@ -20,9 +20,9 @@ internal static class NativeComponentEnablement
     internal static void Write<T>(T component, bool enabled)
         where T : Component, IEnableableComponent
     {
-        EntityGuards.EnsureAlive(component.Entity.Inner);
+        EntityGuards.EnsureAlive(component.Entity);
         var status = NativeMethods.acacia_component_set_enabled(
-            component.Entity.Inner,
+            component.Entity,
             (uint)ComponentRegistry.NativeKind(component),
             (byte)(enabled ? 1 : 0)
         );

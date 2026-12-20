@@ -48,7 +48,7 @@ public abstract class ImportedMorphBinding
             {
                 SkinnedMeshRenderer.ThrowIfFailed(
                     NativeMethods.acacia_skinned_mesh_renderer_get_morph_binding_weight(
-                        Renderer.Entity.Inner,
+                        Renderer.Entity,
                         _bindingSignature,
                         (nint)ptr,
                         bytes.Length,
@@ -73,7 +73,7 @@ public abstract class ImportedMorphBinding
             {
                 SkinnedMeshRenderer.ThrowIfFailed(
                     NativeMethods.acacia_skinned_mesh_renderer_set_morph_binding_weight(
-                        Renderer.Entity.Inner,
+                        Renderer.Entity,
                         _bindingSignature,
                         (nint)ptr,
                         bytes.Length,

@@ -441,252 +441,251 @@ internal static partial class ComponentRegistry
 
     private static Component? CreateNativeComponent(Entity entity, ManagedComponentKind kind)
     {
-        var entityRef = new EntityRef(entity);
         return kind switch
         {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-            ManagedComponentKind.Animator3D => new global::Acacia.Engine.Animation3D.Animator3D(entityRef),
+            ManagedComponentKind.Animator3D => new global::Acacia.Engine.Animation3D.Animator3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-            ManagedComponentKind.AudioSource3D => new global::Acacia.Engine.Audio.AudioSource3D(entityRef),
+            ManagedComponentKind.AudioSource3D => new global::Acacia.Engine.Audio.AudioSource3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-            ManagedComponentKind.AudioListener3D => new global::Acacia.Engine.Audio.AudioListener3D(entityRef),
+            ManagedComponentKind.AudioListener3D => new global::Acacia.Engine.Audio.AudioListener3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.BoxCollider3D => new global::Acacia.Engine.Physics3D.BoxCollider3D(entityRef),
+            ManagedComponentKind.BoxCollider3D => new global::Acacia.Engine.Physics3D.BoxCollider3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.SphereCollider => new global::Acacia.Engine.Physics3D.SphereCollider(entityRef),
+            ManagedComponentKind.SphereCollider => new global::Acacia.Engine.Physics3D.SphereCollider(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.CapsuleCollider3D => new global::Acacia.Engine.Physics3D.CapsuleCollider3D(entityRef),
+            ManagedComponentKind.CapsuleCollider3D => new global::Acacia.Engine.Physics3D.CapsuleCollider3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.CylinderCollider => new global::Acacia.Engine.Physics3D.CylinderCollider(entityRef),
+            ManagedComponentKind.CylinderCollider => new global::Acacia.Engine.Physics3D.CylinderCollider(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.ConeCollider => new global::Acacia.Engine.Physics3D.ConeCollider(entityRef),
+            ManagedComponentKind.ConeCollider => new global::Acacia.Engine.Physics3D.ConeCollider(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.MeshCollider => new global::Acacia.Engine.Physics3D.MeshCollider(entityRef),
+            ManagedComponentKind.MeshCollider => new global::Acacia.Engine.Physics3D.MeshCollider(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.HeightfieldCollider => new global::Acacia.Engine.Physics3D.HeightfieldCollider(entityRef),
+            ManagedComponentKind.HeightfieldCollider => new global::Acacia.Engine.Physics3D.HeightfieldCollider(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.CharacterController3D => new global::Acacia.Engine.Physics3D.CharacterController3D(entityRef),
+            ManagedComponentKind.CharacterController3D => new global::Acacia.Engine.Physics3D.CharacterController3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
-            ManagedComponentKind.Cloth => new global::Acacia.Engine.Cloth.Cloth(entityRef),
+            ManagedComponentKind.Cloth => new global::Acacia.Engine.Cloth.Cloth(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.Camera3D => new global::Acacia.Engine.Rendering3D.Camera3D(entityRef),
+            ManagedComponentKind.Camera3D => new global::Acacia.Engine.Rendering3D.Camera3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.DirectionalLight3D => new global::Acacia.Engine.Lighting3D.DirectionalLight3D(entityRef),
+            ManagedComponentKind.DirectionalLight3D => new global::Acacia.Engine.Lighting3D.DirectionalLight3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.PointLight3D => new global::Acacia.Engine.Lighting3D.PointLight3D(entityRef),
+            ManagedComponentKind.PointLight3D => new global::Acacia.Engine.Lighting3D.PointLight3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.SpotLight => new global::Acacia.Engine.Lighting3D.SpotLight(entityRef),
+            ManagedComponentKind.SpotLight => new global::Acacia.Engine.Lighting3D.SpotLight(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.LineRenderer => new global::Acacia.Engine.Rendering3D.LineRenderer(entityRef),
+            ManagedComponentKind.LineRenderer => new global::Acacia.Engine.Rendering3D.LineRenderer(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.TrailRenderer => new global::Acacia.Engine.Rendering3D.TrailRenderer(entityRef),
+            ManagedComponentKind.TrailRenderer => new global::Acacia.Engine.Rendering3D.TrailRenderer(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.MeshRenderer => new global::Acacia.Engine.Rendering3D.MeshRenderer(entityRef),
+            ManagedComponentKind.MeshRenderer => new global::Acacia.Engine.Rendering3D.MeshRenderer(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.Rigidbody3D => new global::Acacia.Engine.Physics3D.Rigidbody3D(entityRef),
+            ManagedComponentKind.Rigidbody3D => new global::Acacia.Engine.Physics3D.Rigidbody3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-            ManagedComponentKind.UICanvas => new global::Acacia.Engine.UI.UICanvas(entityRef),
+            ManagedComponentKind.UICanvas => new global::Acacia.Engine.UI.UICanvas(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.FixedJoint3D => new global::Acacia.Engine.Physics3D.FixedJoint3D(entityRef),
+            ManagedComponentKind.FixedJoint3D => new global::Acacia.Engine.Physics3D.FixedJoint3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.RevoluteJoint3D => new global::Acacia.Engine.Physics3D.RevoluteJoint3D(entityRef),
+            ManagedComponentKind.RevoluteJoint3D => new global::Acacia.Engine.Physics3D.RevoluteJoint3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.PrismaticJoint3D => new global::Acacia.Engine.Physics3D.PrismaticJoint3D(entityRef),
+            ManagedComponentKind.PrismaticJoint3D => new global::Acacia.Engine.Physics3D.PrismaticJoint3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.SphericalJoint => new global::Acacia.Engine.Physics3D.SphericalJoint(entityRef),
+            ManagedComponentKind.SphericalJoint => new global::Acacia.Engine.Physics3D.SphericalJoint(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.RopeJoint => new global::Acacia.Engine.Physics3D.RopeJoint(entityRef),
+            ManagedComponentKind.RopeJoint => new global::Acacia.Engine.Physics3D.RopeJoint(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.SpringJoint3D => new global::Acacia.Engine.Physics3D.SpringJoint3D(entityRef),
+            ManagedComponentKind.SpringJoint3D => new global::Acacia.Engine.Physics3D.SpringJoint3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.MeshFilter => new global::Acacia.Engine.Rendering3D.MeshFilter(entityRef),
+            ManagedComponentKind.MeshFilter => new global::Acacia.Engine.Rendering3D.MeshFilter(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.Decal => new global::Acacia.Engine.Rendering3D.Decal(entityRef),
+            ManagedComponentKind.Decal => new global::Acacia.Engine.Rendering3D.Decal(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.SkinnedMeshRenderer => new global::Acacia.Engine.Rendering3D.SkinnedMeshRenderer(entityRef),
+            ManagedComponentKind.SkinnedMeshRenderer => new global::Acacia.Engine.Rendering3D.SkinnedMeshRenderer(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.BillboardRenderer => new global::Acacia.Engine.Rendering3D.BillboardRenderer(entityRef),
+            ManagedComponentKind.BillboardRenderer => new global::Acacia.Engine.Rendering3D.BillboardRenderer(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-            ManagedComponentKind.CpuParticleSystem3D => new global::Acacia.Engine.Particles3D.CpuParticleSystem3D(entityRef),
+            ManagedComponentKind.CpuParticleSystem3D => new global::Acacia.Engine.Particles3D.CpuParticleSystem3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-            ManagedComponentKind.SpriteRenderer => new global::Acacia.Engine.Rendering2D.SpriteRenderer(entityRef),
+            ManagedComponentKind.SpriteRenderer => new global::Acacia.Engine.Rendering2D.SpriteRenderer(entity),
 #endif
-            ManagedComponentKind.Transform3D => new Transform3D(entityRef),
+            ManagedComponentKind.Transform3D => new Transform3D(entity),
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-            ManagedComponentKind.Camera2D => new global::Acacia.Engine.Rendering2D.Camera2D(entityRef),
+            ManagedComponentKind.Camera2D => new global::Acacia.Engine.Rendering2D.Camera2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.Rigidbody2D => new global::Acacia.Engine.Physics2D.Rigidbody2D(entityRef),
+            ManagedComponentKind.Rigidbody2D => new global::Acacia.Engine.Physics2D.Rigidbody2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-            ManagedComponentKind.Animator2D => new global::Acacia.Engine.Animation2D.Animator2D(entityRef),
+            ManagedComponentKind.Animator2D => new global::Acacia.Engine.Animation2D.Animator2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
-            ManagedComponentKind.PointLight2D => new global::Acacia.Engine.Lighting2D.PointLight2D(entityRef),
+            ManagedComponentKind.PointLight2D => new global::Acacia.Engine.Lighting2D.PointLight2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
-            ManagedComponentKind.DirectionalLight2D => new global::Acacia.Engine.Lighting2D.DirectionalLight2D(entityRef),
+            ManagedComponentKind.DirectionalLight2D => new global::Acacia.Engine.Lighting2D.DirectionalLight2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
-            ManagedComponentKind.AmbientLight => new global::Acacia.Engine.Lighting2D.AmbientLight(entityRef),
+            ManagedComponentKind.AmbientLight => new global::Acacia.Engine.Lighting2D.AmbientLight(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
-            ManagedComponentKind.ShadowCaster => new global::Acacia.Engine.Lighting2D.ShadowCaster(entityRef),
+            ManagedComponentKind.ShadowCaster => new global::Acacia.Engine.Lighting2D.ShadowCaster(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.CharacterController2D => new global::Acacia.Engine.Physics2D.CharacterController2D(entityRef),
+            ManagedComponentKind.CharacterController2D => new global::Acacia.Engine.Physics2D.CharacterController2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.CircleCollider => new global::Acacia.Engine.Physics2D.CircleCollider(entityRef),
+            ManagedComponentKind.CircleCollider => new global::Acacia.Engine.Physics2D.CircleCollider(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.BoxCollider2D => new global::Acacia.Engine.Physics2D.BoxCollider2D(entityRef),
+            ManagedComponentKind.BoxCollider2D => new global::Acacia.Engine.Physics2D.BoxCollider2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.CapsuleCollider2D => new global::Acacia.Engine.Physics2D.CapsuleCollider2D(entityRef),
+            ManagedComponentKind.CapsuleCollider2D => new global::Acacia.Engine.Physics2D.CapsuleCollider2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.PolygonCollider => new global::Acacia.Engine.Physics2D.PolygonCollider(entityRef),
+            ManagedComponentKind.PolygonCollider => new global::Acacia.Engine.Physics2D.PolygonCollider(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.EdgeCollider => new global::Acacia.Engine.Physics2D.EdgeCollider(entityRef),
+            ManagedComponentKind.EdgeCollider => new global::Acacia.Engine.Physics2D.EdgeCollider(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.FixedJoint2D => new global::Acacia.Engine.Physics2D.FixedJoint2D(entityRef),
+            ManagedComponentKind.FixedJoint2D => new global::Acacia.Engine.Physics2D.FixedJoint2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.RevoluteJoint2D => new global::Acacia.Engine.Physics2D.RevoluteJoint2D(entityRef),
+            ManagedComponentKind.RevoluteJoint2D => new global::Acacia.Engine.Physics2D.RevoluteJoint2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.PrismaticJoint2D => new global::Acacia.Engine.Physics2D.PrismaticJoint2D(entityRef),
+            ManagedComponentKind.PrismaticJoint2D => new global::Acacia.Engine.Physics2D.PrismaticJoint2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.DistanceJoint => new global::Acacia.Engine.Physics2D.DistanceJoint(entityRef),
+            ManagedComponentKind.DistanceJoint => new global::Acacia.Engine.Physics2D.DistanceJoint(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.SpringJoint2D => new global::Acacia.Engine.Physics2D.SpringJoint2D(entityRef),
+            ManagedComponentKind.SpringJoint2D => new global::Acacia.Engine.Physics2D.SpringJoint2D(entity),
 #endif
-            ManagedComponentKind.Transform2D => new Transform2D(entityRef),
+            ManagedComponentKind.Transform2D => new Transform2D(entity),
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-            ManagedComponentKind.AudioSource2D => new global::Acacia.Engine.Audio.AudioSource2D(entityRef),
+            ManagedComponentKind.AudioSource2D => new global::Acacia.Engine.Audio.AudioSource2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-            ManagedComponentKind.AudioListener2D => new global::Acacia.Engine.Audio.AudioListener2D(entityRef),
+            ManagedComponentKind.AudioListener2D => new global::Acacia.Engine.Audio.AudioListener2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-            ManagedComponentKind.NavMeshAgent3D => new global::Acacia.Engine.Navigation3D.NavMeshAgent3D(entityRef),
+            ManagedComponentKind.NavMeshAgent3D => new global::Acacia.Engine.Navigation3D.NavMeshAgent3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-            ManagedComponentKind.NavMeshSurface3D => new global::Acacia.Engine.Navigation3D.NavMeshSurface3D(entityRef),
+            ManagedComponentKind.NavMeshSurface3D => new global::Acacia.Engine.Navigation3D.NavMeshSurface3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-            ManagedComponentKind.NavMeshObstacle3D => new global::Acacia.Engine.Navigation3D.NavMeshObstacle3D(entityRef),
+            ManagedComponentKind.NavMeshObstacle3D => new global::Acacia.Engine.Navigation3D.NavMeshObstacle3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-            ManagedComponentKind.CpuParticleSystem2D => new global::Acacia.Engine.Particles2D.CpuParticleSystem2D(entityRef),
+            ManagedComponentKind.CpuParticleSystem2D => new global::Acacia.Engine.Particles2D.CpuParticleSystem2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-            ManagedComponentKind.Tilemap2D => new global::Acacia.Engine.Tilemap2D.Tilemap2D(entityRef),
+            ManagedComponentKind.Tilemap2D => new global::Acacia.Engine.Tilemap2D.Tilemap2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-            ManagedComponentKind.NavMeshAgent2D => new global::Acacia.Engine.Navigation2D.NavMeshAgent2D(entityRef),
+            ManagedComponentKind.NavMeshAgent2D => new global::Acacia.Engine.Navigation2D.NavMeshAgent2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-            ManagedComponentKind.NavMeshSurface2D => new global::Acacia.Engine.Navigation2D.NavMeshSurface2D(entityRef),
+            ManagedComponentKind.NavMeshSurface2D => new global::Acacia.Engine.Navigation2D.NavMeshSurface2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-            ManagedComponentKind.NavMeshObstacle2D => new global::Acacia.Engine.Navigation2D.NavMeshObstacle2D(entityRef),
+            ManagedComponentKind.NavMeshObstacle2D => new global::Acacia.Engine.Navigation2D.NavMeshObstacle2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-            ManagedComponentKind.TextRenderer => new global::Acacia.Engine.UI.TextRenderer(entityRef),
+            ManagedComponentKind.TextRenderer => new global::Acacia.Engine.UI.TextRenderer(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-            ManagedComponentKind.GpuParticleSystem3D => new global::Acacia.Engine.Particles3D.GpuParticleSystem3D(entityRef),
+            ManagedComponentKind.GpuParticleSystem3D => new global::Acacia.Engine.Particles3D.GpuParticleSystem3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-            ManagedComponentKind.GpuParticleSystem2D => new global::Acacia.Engine.Particles2D.GpuParticleSystem2D(entityRef),
+            ManagedComponentKind.GpuParticleSystem2D => new global::Acacia.Engine.Particles2D.GpuParticleSystem2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.RectLight => new global::Acacia.Engine.Lighting3D.RectLight(entityRef),
+            ManagedComponentKind.RectLight => new global::Acacia.Engine.Lighting3D.RectLight(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.DiscLight => new global::Acacia.Engine.Lighting3D.DiscLight(entityRef),
+            ManagedComponentKind.DiscLight => new global::Acacia.Engine.Lighting3D.DiscLight(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.ReflectionProbe => new global::Acacia.Engine.Lighting3D.ReflectionProbe(entityRef),
+            ManagedComponentKind.ReflectionProbe => new global::Acacia.Engine.Lighting3D.ReflectionProbe(entity),
 #endif
-            ManagedComponentKind.Zone3D => new global::Acacia.Engine.Zones.Zone3D(entityRef),
-            ManagedComponentKind.Zone2D => new global::Acacia.Engine.Zones.Zone2D(entityRef),
+            ManagedComponentKind.Zone3D => new global::Acacia.Engine.Zones.Zone3D(entity),
+            ManagedComponentKind.Zone2D => new global::Acacia.Engine.Zones.Zone2D(entity),
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
-            ManagedComponentKind.Atmosphere => new global::Acacia.Engine.Environments.Atmosphere(entityRef),
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
-            ManagedComponentKind.SkyCubemap => new global::Acacia.Engine.Environments.SkyCubemap(entityRef),
+            ManagedComponentKind.Atmosphere => new global::Acacia.Engine.Environments.Atmosphere(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
-            ManagedComponentKind.VolumetricClouds => new global::Acacia.Engine.Environments.VolumetricClouds(entityRef),
+            ManagedComponentKind.SkyCubemap => new global::Acacia.Engine.Environments.SkyCubemap(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
+            ManagedComponentKind.VolumetricClouds => new global::Acacia.Engine.Environments.VolumetricClouds(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
-            ManagedComponentKind.Terrain3D => new global::Acacia.Engine.Terrain3D.Terrain3D(entityRef),
+            ManagedComponentKind.Terrain3D => new global::Acacia.Engine.Terrain3D.Terrain3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
-            ManagedComponentKind.TerrainStreamingSource => new global::Acacia.Engine.Terrain3D.TerrainStreamingSource(entityRef),
+            ManagedComponentKind.TerrainStreamingSource => new global::Acacia.Engine.Terrain3D.TerrainStreamingSource(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
-            ManagedComponentKind.WaterSurface => new global::Acacia.Engine.Water.WaterSurface(entityRef),
+            ManagedComponentKind.WaterSurface => new global::Acacia.Engine.Water.WaterSurface(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
-            ManagedComponentKind.Buoyancy => new global::Acacia.Engine.Water.Buoyancy(entityRef),
+            ManagedComponentKind.Buoyancy => new global::Acacia.Engine.Water.Buoyancy(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-            ManagedComponentKind.Terrain2D => new global::Acacia.Engine.Terrain2D.Terrain2D(entityRef),
+            ManagedComponentKind.Terrain2D => new global::Acacia.Engine.Terrain2D.Terrain2D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.ProbeVolume => new global::Acacia.Engine.Lighting3D.ProbeVolume(entityRef),
+            ManagedComponentKind.ProbeVolume => new global::Acacia.Engine.Lighting3D.ProbeVolume(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
-            ManagedComponentKind.Tilemap3D => new global::Acacia.Engine.Tilemap3D.Tilemap3D(entityRef),
+            ManagedComponentKind.Tilemap3D => new global::Acacia.Engine.Tilemap3D.Tilemap3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
-            ManagedComponentKind.VolumetricFog => new global::Acacia.Engine.Environments.VolumetricFog(entityRef),
+            ManagedComponentKind.VolumetricFog => new global::Acacia.Engine.Environments.VolumetricFog(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-            ManagedComponentKind.AudioRoom => new global::Acacia.Engine.Audio.AudioRoom(entityRef),
+            ManagedComponentKind.AudioRoom => new global::Acacia.Engine.Audio.AudioRoom(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-            ManagedComponentKind.AudioPortal => new global::Acacia.Engine.Audio.AudioPortal(entityRef),
+            ManagedComponentKind.AudioPortal => new global::Acacia.Engine.Audio.AudioPortal(entity),
 #endif
             _ => null,
         };

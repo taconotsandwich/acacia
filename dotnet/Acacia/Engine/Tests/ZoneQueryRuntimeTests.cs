@@ -208,13 +208,13 @@ public sealed class ZoneQueryRuntimeTests
 
         ZoneOverrideRuntimeTests.WithTestWorld(() =>
         {
-            var anchor2d = new EntityRef(NativeMethods.acacia_entity_create());
-            var anchor3d = new EntityRef(NativeMethods.acacia_entity_create());
+            var anchor2d = NativeMethods.acacia_entity_create();
+            var anchor3d = NativeMethods.acacia_entity_create();
             var cam2d = new Camera2D(
-                new EntityRef(new Entity { Bits = NativeTestFixtures.acacia_test_tween_camera_create(2) })
+                new Entity(NativeTestFixtures.acacia_test_tween_camera_create(2))
             );
             var cam3d = new Camera3D(
-                new EntityRef(new Entity { Bits = NativeTestFixtures.acacia_test_tween_camera_create(0) })
+                new Entity(NativeTestFixtures.acacia_test_tween_camera_create(0))
             );
 
             Assert.Null(cam2d.ZoneAnchor);

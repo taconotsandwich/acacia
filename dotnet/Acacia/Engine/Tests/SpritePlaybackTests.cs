@@ -12,7 +12,7 @@ public class SpritePlaybackTests
 
     private static readonly PlaybackOwner Owner = new(7);
 
-    private static Animator2D Animator => new(new EntityRef(new Entity { Bits = 0x0000000100000001UL }));
+    private static Animator2D Animator => new(new Entity(0x0000000100000001UL));
 
     private static bool NativeIsAvailable =>
         NativeFfiFixture.IsAvailable(
@@ -155,7 +155,7 @@ public class SpritePlaybackTests
 
         animator.Play(clip);
         var playback = animator.Play(clip, SpriteReplacement.Interrupt);
-        Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_destroy(entity.Inner));
+        Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_destroy(entity));
 
         Assert.Equal(new PlaybackStatus(PlaybackResult.TargetLost, PlaybackContribution.None), playback.Status);
         playback.Stop();

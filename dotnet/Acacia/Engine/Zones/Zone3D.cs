@@ -12,10 +12,10 @@ namespace Acacia.Engine.Zones;
 /// </summary>
 public sealed partial class Zone3D : Component3D
 {
-    internal Zone3D(EntityRef entity)
+    internal Zone3D(Entity entity)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        Transform3D = Transform3D.For(entity);
     }
 
     /// <summary>The region this zone covers, placed by the node's transform.</summary>
@@ -124,7 +124,7 @@ public sealed partial class Zone3D : Component3D
     private const string FailureMessage = "Native Zone3D call failed";
 
     private FfiZone3D ReadHeader() =>
-        ZoneInterop.ReadHeader<FfiZone3D>(Entity.Inner, NativeMethods.acacia_zone3d_get, FailureMessage);
+        ZoneInterop.ReadHeader<FfiZone3D>(Entity, NativeMethods.acacia_zone3d_get, FailureMessage);
 
     private Vector3[] ReadHeaderAndPoints(out FfiZone3D data)
     {
@@ -132,7 +132,7 @@ public sealed partial class Zone3D : Component3D
         if (data.Shape != FfiZoneShape3D.ConvexHull)
             return Array.Empty<Vector3>();
         return ZoneInterop.ReadPoints<Vector3>(
-            Entity.Inner,
+            Entity,
             data.Revision,
             data.PointCount,
             NativeMethods.acacia_zone3d_get_points,
@@ -209,5 +209,5 @@ public sealed partial class Zone3D : Component3D
     }
 
     private void WriteData(FfiZone3D data, ReadOnlySpan<Vector3> points) =>
-        ZoneInterop.WriteData(Entity.Inner, data, points, NativeMethods.acacia_zone3d_set, FailureMessage);
+        ZoneInterop.WriteData(Entity, data, points, NativeMethods.acacia_zone3d_set, FailureMessage);
 }

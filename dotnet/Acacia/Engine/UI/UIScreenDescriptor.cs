@@ -5,12 +5,12 @@ namespace Acacia.Engine.UI;
 /// </summary>
 public sealed class UIScreenDescriptor
 {
-    public UIScreenDescriptor(EntityRef canvas)
+    public UIScreenDescriptor(Entity canvas)
     {
         Canvas = canvas;
     }
 
-    public EntityRef Canvas { get; set; }
+    public Entity Canvas { get; set; }
     public bool Modal { get; set; } = true;
     public bool CancelPops { get; set; } = true;
     public string? ContextMap { get; set; }

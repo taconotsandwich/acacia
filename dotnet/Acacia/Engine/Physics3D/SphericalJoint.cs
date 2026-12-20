@@ -3,7 +3,7 @@ namespace Acacia.Engine.Physics3D;
 /// <summary>A spherical (ball-and-socket) joint that allows rotation in all directions.</summary>
 public sealed class SphericalJoint : Joint3D
 {
-    internal SphericalJoint(EntityRef entity)
+    internal SphericalJoint(Entity entity)
         : base(entity) { }
 
     /// <summary>The maximum cone angle in radians. Set to limit the swing range.</summary>

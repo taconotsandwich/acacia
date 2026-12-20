@@ -9,7 +9,7 @@ internal sealed class SpriteTaskPlayback(Animator2D animator, SpritePlayback pla
 {
     // With the animator still there, what a sprite playback lost is its clip.
     internal override AnimationTaskFailureKind LostKind =>
-        ComponentRegistry.TryGet<Animator2D>(animator.Entity.Inner, out _)
+        ComponentRegistry.TryGet<Animator2D>(animator.Entity, out _)
             ? AnimationTaskFailureKind.MissingAsset
             : AnimationTaskFailureKind.PlaybackEnded;
 

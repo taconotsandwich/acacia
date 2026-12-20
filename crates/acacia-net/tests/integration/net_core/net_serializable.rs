@@ -6,12 +6,12 @@
 use std::cell::Cell;
 
 use acacia_core::{AssetId, Entity};
-use acacia_net::core::codec::{decode_bounded, encode_bounded_value};
-use acacia_net::replication::NetworkEntityId;
-use acacia_net::rpc::net_serializable::{NetCodecError, NetReader, NetSerializable, NetWriter};
-use acacia_net::rpc::wire::{
-    Color, EntityRef, NetWire, decode_with_entities, encode_with_entities, rpc_signature_id, rpc_signature_text,
+use acacia_net::core::net_serializable::{NetCodecError, NetReader, NetSerializable, NetWriter};
+use acacia_net::core::wire::{
+    Color, NetWire, RpcWire, read_payload, rpc_signature_id, rpc_signature_text, write_payload,
 };
+use acacia_net::core::wire::{decode, encode_into};
+use std::num::NonZeroU64;
 use uuid::Uuid;
 
 const BEFORE: u8 = 0xA5;
@@ -23,7 +23,7 @@ thread_local! {
 }
 
 /// C# `NetworkingWireFormTests.Packed`, field for field.
-#[derive(Debug, Default, Clone, PartialEq, NetSerializable)]
+#[derive(Debug, Clone, PartialEq, NetSerializable)]
 #[net_serializable(name = "Game.Packed")]
 struct Packed {
     flag: bool,
@@ -42,9 +42,35 @@ struct Packed {
     numbers: Vec<i32>,
     present: Option<u16>,
     absent: Option<u16>,
-    target: EntityRef,
+    target: Entity,
     icon: AssetId,
     tint: Color,
+}
+
+impl Default for Packed {
+    fn default() -> Self {
+        Self {
+            flag: Default::default(),
+            small: Default::default(),
+            tiny: Default::default(),
+            short: Default::default(),
+            signed_short: Default::default(),
+            word: Default::default(),
+            signed_word: Default::default(),
+            long: Default::default(),
+            signed_long: Default::default(),
+            single: Default::default(),
+            double: Default::default(),
+            text: Default::default(),
+            bytes: Default::default(),
+            numbers: Default::default(),
+            present: Default::default(),
+            absent: Default::default(),
+            target: Entity::PLACEHOLDER,
+            icon: Default::default(),
+            tint: Default::default(),
+        }
+    }
 }
 
 impl NetSerializable for Packed {
@@ -72,7 +98,7 @@ impl NetSerializable for Packed {
                 w.write_u16(value);
             }
         }
-        w.write_entity_ref(self.target)?;
+        w.write_entity(self.target)?;
         w.write_asset_id(self.icon);
         w.write_color(self.tint);
         Ok(())
@@ -107,7 +133,7 @@ impl NetSerializable for Packed {
         };
         self.present = option()?;
         self.absent = option()?;
-        self.target = r.read_entity_ref()?;
+        self.target = r.read_entity()?;
         self.icon = r.read_asset_id()?;
         self.tint = r.read_color()?;
         Ok(())
@@ -130,16 +156,22 @@ impl NetSerializable for Versioned {
 }
 
 /// An RPC argument whose codec writes one entity.
-#[derive(Debug, Default, PartialEq, NetSerializable)]
-struct Target(EntityRef);
+#[derive(Debug, PartialEq, NetSerializable)]
+struct Target(Entity);
+
+impl Default for Target {
+    fn default() -> Self {
+        Self(Entity::PLACEHOLDER)
+    }
+}
 
 impl NetSerializable for Target {
     fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
-        w.write_entity_ref(self.0)
+        w.write_entity(self.0)
     }
 
     fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetCodecError> {
-        self.0 = r.read_entity_ref()?;
+        self.0 = r.read_entity()?;
         Ok(())
     }
 }
@@ -162,7 +194,7 @@ fn sample() -> Packed {
         numbers: vec![-1, 2, 300],
         present: Some(9),
         absent: None,
-        target: EntityRef(None),
+        target: Entity::PLACEHOLDER,
         icon: AssetId::from_uuid(Uuid::from_u128(0x5f0c_1e2d_3b4a_4c5d_8e6f_7081_92a3_b4c5)),
         tint: Color([1.0, 0.5, 0.25, 1.0]),
     }
@@ -184,36 +216,46 @@ fn fixture() -> Vec<u8> {
 #[test]
 fn reads_and_writes_the_csharp_fixture() {
     let fixture = fixture();
-    let decoded: (u8, Packed, u8) = decode_bounded(&fixture).unwrap();
+    let decoded: (u8, Packed, u8) = decode(&fixture).unwrap();
     assert_eq!(decoded, (BEFORE, sample(), AFTER));
     assert_eq!(REMAINING_AT_READ.get(), fixture.len() - 1);
-    assert_eq!(encode_bounded_value(&(BEFORE, sample(), AFTER)).unwrap(), fixture);
+    let mut bytes = Vec::new();
+    encode_into(&(BEFORE, sample(), AFTER), &mut bytes).unwrap();
+    assert_eq!(bytes, fixture);
 }
 
 #[test]
 fn a_short_fixture_fails_to_read() {
     let fixture = fixture();
     let short = &fixture[..fixture.len() - 2];
-    assert!(decode_bounded::<(u8, Packed)>(short).is_err());
+    assert!(decode::<(u8, Packed)>(short).is_err());
 }
 
 #[test]
 fn entities_travel_by_network_id_as_rpc_arguments() {
     let entity = Entity::new(4, 1);
     let mut bytes = Vec::new();
-    encode_with_entities(&Target(EntityRef(Some(entity))), &mut bytes, |named| {
-        assert_eq!(named, entity);
-        Ok(NetworkEntityId::new(42))
-    })
+    write_payload(
+        &mut bytes,
+        &mut |named| {
+            assert_eq!(named, entity);
+            Ok(NonZeroU64::new(42))
+        },
+        |w| Target(entity).encode(w),
+    )
     .unwrap();
     assert_eq!(bytes, [0x01, 0x2A]);
-    assert!(encode_bounded_value(&Target(EntityRef(Some(entity)))).is_err());
+    assert!(encode_into(&Target(entity), &mut Vec::new()).is_err());
 
-    let received = decode_with_entities::<Target>(&bytes, |id| {
-        assert_eq!(Some(id), NetworkEntityId::new(42));
-        Ok(Some(entity))
-    });
-    assert_eq!(received.unwrap(), Target(EntityRef(Some(entity))));
+    let received = read_payload(
+        &bytes,
+        Some(&mut |id| {
+            assert_eq!(Some(id), NonZeroU64::new(42));
+            Ok(Some(entity))
+        }),
+        <Target>::decode,
+    );
+    assert_eq!(received.unwrap(), Target(entity));
 }
 
 #[test]
@@ -230,5 +272,66 @@ fn the_signature_hashes_as_the_csharp_generator_does() {
     assert_eq!(
         rpc_signature_text(&[Option::<Target>::shape()]),
         concat!("acacia.rpc:option<netserializable<", module_path!(), "::Target>>")
+    );
+}
+
+#[derive(Debug, PartialEq, acacia_net::NetMessage)]
+enum Command {
+    Stop,
+    Move(i32, u32),
+    Set { values: Vec<Option<Target>> },
+}
+
+#[test]
+fn typed_messages_map_nested_entities_in_one_pass() {
+    let source = Entity::new(9, 2);
+    let replica = Entity::new(12, 7);
+    let command = |entity| Command::Set {
+        values: vec![None, Some(Target(Entity::PLACEHOLDER)), Some(Target(entity))],
+    };
+    let mut sent = Vec::new();
+    let mut bytes = Vec::new();
+    write_payload(
+        &mut bytes,
+        &mut |entity| {
+            sent.push(entity);
+            Ok(NonZeroU64::new(300))
+        },
+        |writer| command(source).encode(writer),
+    )
+    .unwrap();
+    assert_eq!(sent, [source]);
+    assert_eq!(bytes, [2, 3, 0, 1, 0, 1, 1, 0xac, 2]);
+    let mut received = Vec::new();
+    let decoded = read_payload(
+        &bytes,
+        Some(&mut |id| {
+            received.push(id.get());
+            Ok(Some(replica))
+        }),
+        Command::decode,
+    )
+    .unwrap();
+    assert_eq!(decoded, command(replica));
+    assert_eq!(received, [300]);
+    assert_eq!(decode::<Command>(&bytes), Err(NetCodecError::MissingEntityMap));
+    assert_eq!(decode::<Command>(&[0]).unwrap(), Command::Stop);
+    assert_eq!(decode::<Command>(&[1, 3, 5]).unwrap(), Command::Move(-2, 5));
+    assert!(decode::<Command>(&[3]).is_err());
+    assert!(decode::<Command>(&[0, 1]).is_err());
+}
+
+#[test]
+fn typed_message_framing_preserves_the_handwritten_fixture() {
+    use acacia_net::core::codec::{decode_payload, encode, try_decode_frame};
+    #[derive(Debug, PartialEq, acacia_net::NetMessage)]
+    struct Envelope(u8, Packed, u8);
+    let value = Envelope(BEFORE, sample(), AFTER);
+    let mut bytes = encode(acacia_net::ChannelKind::ReliableOrdered, &value).unwrap();
+    let frame = try_decode_frame(&mut bytes).unwrap().unwrap();
+    assert_eq!(frame.payload.as_ref(), fixture());
+    assert_eq!(
+        decode_payload::<Envelope>(&frame.header, &frame.payload).unwrap(),
+        value
     );
 }

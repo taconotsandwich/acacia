@@ -30,19 +30,19 @@ namespace Acacia.Engine.Particles3D;
 /// </remarks>
 public abstract partial class ParticleSystem3D : Component3D
 {
-    internal ParticleSystem3D(EntityRef entity, byte backend, string typeName)
+    internal ParticleSystem3D(Entity entity, byte backend, string typeName)
     {
         Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
-        Native = new ParticleSystemNative3D(entity.Inner, backend, typeName);
+        Transform3D = Transform3D.For(entity);
+        Native = new ParticleSystemNative3D(entity, backend, typeName);
     }
 
     private protected ParticleSystemNative Native { get; }
 
     /// <summary>The particle system on <paramref name="entity"/>, CPU or GPU.</summary>
     /// <exception cref="InvalidOperationException">The entity has no 3D particle system.</exception>
-    public static ParticleSystem3D Of(EntityRef entity) =>
-        ComponentRegistry.TryGet<ParticleSystem3D>(entity.Inner, out var system)
+    public static ParticleSystem3D Of(Entity entity) =>
+        ComponentRegistry.TryGet<ParticleSystem3D>(entity, out var system)
             ? system!
             : throw new InvalidOperationException(
                 "Entity has neither a CpuParticleSystem3D nor a GpuParticleSystem3D component."

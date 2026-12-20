@@ -27,5 +27,5 @@ internal interface ITimelineCurveClip
     /// discrete value and <paramref name="binder"/> writes its type. Returns false, posting nothing,
     /// otherwise.
     /// </summary>
-    bool TryPostDiscrete(TimelinePlayer owner, EntityRef entity, ITrackBinder binder, float localTime, float weight);
+    bool TryPostDiscrete(TimelinePlayer owner, Entity entity, ITrackBinder binder, float localTime, float weight);
 }

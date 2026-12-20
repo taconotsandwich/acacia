@@ -37,7 +37,7 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
             throw new InvalidOperationException("A native world is already pinned on this thread.");
     }
 
-    internal EntityRef Spawn() => new(NativeMethods.acacia_entity_create());
+    internal Entity Spawn() => NativeMethods.acacia_entity_create();
 
     /// <summary>Load a one-shot forward clip of <paramref name="frames"/> frames.</summary>
     internal AssetRef<SpriteAnimationClipAsset> SpriteClip(uint frames, float secondsPerFrame)
@@ -124,11 +124,11 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
     }
 
     /// <summary>Give <paramref name="entity"/> a pose animator, which meets its graph on the next frame.</summary>
-    internal Animator3D AttachPoseAnimator(EntityRef entity, AssetRef<AnimationGraphAsset> graph)
+    internal Animator3D AttachPoseAnimator(Entity entity, AssetRef<AnimationGraphAsset> graph)
     {
         byte* id = stackalloc byte[16];
         UuidConvert.ToBigEndian(graph.Id.Value, new Span<byte>(id, 16));
-        Require(NativeTestFixtures.acacia_test_animator3d_attach(entity.Inner.Bits, (nint)id), "pose animator");
+        Require(NativeTestFixtures.acacia_test_animator3d_attach(entity.Bits, (nint)id), "pose animator");
         return Animator3D.Of(entity);
     }
 

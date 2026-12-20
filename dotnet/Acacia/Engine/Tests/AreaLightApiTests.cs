@@ -26,7 +26,7 @@ public class AreaLightApiTests
         Assert.NotEqual(0ul, worldHandle);
         try
         {
-            var entity = new EntityRef(NativeMethods.acacia_entity_create());
+            var entity = NativeMethods.acacia_entity_create();
             var rect = new RectLight(entity);
             var disc = new DiscLight(entity);
             var rectError = Assert.Throws<InvalidOperationException>(() =>
@@ -49,7 +49,7 @@ public class AreaLightApiTests
     [Fact]
     public void RectLightRejectsInvalidShapeAndFluxBeforeNativeCall()
     {
-        var light = new RectLight(new EntityRef(new Entity { Bits = 1 }));
+        var light = new RectLight(new Entity(1));
         Assert.Throws<ArgumentOutOfRangeException>(() => light.Size = Vector2.Zero);
         Assert.Throws<ArgumentOutOfRangeException>(() => light.Size = new Vector2(1, float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => light.Intensity = -1);
@@ -59,7 +59,7 @@ public class AreaLightApiTests
     [Fact]
     public void DiscLightRejectsInvalidShapeAndFluxBeforeNativeCall()
     {
-        var light = new DiscLight(new EntityRef(new Entity { Bits = 2 }));
+        var light = new DiscLight(new Entity(2));
         Assert.Throws<ArgumentOutOfRangeException>(() => light.Radius = 0);
         Assert.Throws<ArgumentOutOfRangeException>(() => light.Radius = float.PositiveInfinity);
         Assert.Throws<ArgumentOutOfRangeException>(() => light.Intensity = float.NaN);

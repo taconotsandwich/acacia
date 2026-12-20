@@ -11,8 +11,6 @@
 //! `ServerSnapshot<S>` is a generic `NetMessage`. Each concrete `S` produces
 //! a distinct wire type, so different snapshot shapes do not collide.
 
-use serde::{Deserialize, Serialize};
-
 use crate::core::message::{MessageTypeId, NetMessage};
 use crate::prediction::seq::InputSeq;
 
@@ -31,7 +29,8 @@ use crate::prediction::seq::InputSeq;
 /// The bridge is opt-in; games can still ship a standalone
 /// `ServerSnapshot<S>` stream via the existing `PredictionPlugin::
 /// register_net` path.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, crate::core::wire::NetWire)]
+#[net_wire(payload)]
 pub struct ServerSnapshot<S> {
     pub last_processed_input: InputSeq,
     pub state: S,
@@ -46,10 +45,6 @@ impl<S> ServerSnapshot<S> {
     }
 }
 
-// Auto-implement `NetMessage` for `ServerSnapshot<S>` for any `S` that is
-// serialisable. We can't use `#[derive(NetMessage)]` here because the derive
-// runs at the user's site; the generic impl below is the equivalent.
-//
 // `MessageTypeId` is derived from the canonical path
 // `"acacia_net::prediction::snapshot::ServerSnapshot<{S::type_name()}>"`.
 // `S` is required to implement `NetMessage` so a stable type name exists.
@@ -60,7 +55,6 @@ impl<S> ServerSnapshot<S> {
 impl<S> NetMessage for ServerSnapshot<S>
 where
     S: NetMessage + Clone + Send + Sync + 'static,
-    S: Serialize + for<'de> Deserialize<'de>,
 {
     fn type_id() -> MessageTypeId {
         // We compose: outer path + leaf-name "ServerSnapshot" + inner type name.

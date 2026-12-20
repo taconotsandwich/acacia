@@ -16,7 +16,7 @@ internal sealed class AnimationTaskBrain
 
     private readonly AnimationNativeWorld _world;
 
-    internal AnimationTaskBrain(AnimationNativeWorld world, EntityRef owner, BtNode root)
+    internal AnimationTaskBrain(AnimationNativeWorld world, Entity owner, BtNode root)
     {
         _world = world;
         var builder = new GraphBuilder();

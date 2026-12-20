@@ -93,7 +93,7 @@ public sealed class TweenPreviewTests
         {
             var parent = Entity();
             var child = Entity();
-            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child.Inner, parent.Inner));
+            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child, parent));
             var parentTransform = new Transform3D(parent);
             var childTransform = new Transform3D(child);
             parentTransform.LocalPosition = Vector3.UnitX * 4;
@@ -136,14 +136,14 @@ public sealed class TweenPreviewTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference AbandonPreview(EntityRef entity)
+    private static WeakReference AbandonPreview(Entity entity)
     {
         var preview = TweenPreview.Begin(TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.UnitX * 10, 1));
         preview.Seek(0.5);
         return new WeakReference(preview);
     }
 
-    private static EntityRef Entity() => new(NativeMethods.acacia_node_create_with_dimension(2));
+    private static Entity Entity() => NativeMethods.acacia_node_create_with_dimension(2);
 
     private static void WithWorld(Action action)
     {

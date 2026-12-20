@@ -12,7 +12,7 @@ internal static class VideoEvents
         Events.Send(
             new VideoEvent(
                 kind,
-                new EntityRef(new Entity { Bits = evt.SourceEntity }),
+                new Entity(evt.SourceEntity),
                 new VideoSurface(evt.SourceId),
                 evt.Flags != 0,
                 evt.U320,

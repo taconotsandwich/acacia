@@ -3,7 +3,7 @@ namespace Acacia.Engine.Zones;
 public sealed class ZoneError : Exception
 {
     public ZoneErrorCode Code { get; }
-    public new EntityRef? Source { get; }
+    public new Entity? Source { get; }
     public AssetId? Profile { get; }
     public string? TypeName { get; }
     public string? Field { get; }
@@ -11,7 +11,7 @@ public sealed class ZoneError : Exception
     public ZoneError(
         ZoneErrorCode code,
         string message,
-        EntityRef? source = null,
+        Entity? source = null,
         AssetId? profile = null,
         string? typeName = null,
         string? field = null

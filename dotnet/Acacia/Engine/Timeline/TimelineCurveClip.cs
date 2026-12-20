@@ -43,7 +43,7 @@ public sealed class TimelineCurveClip<T> : TimelineClip, ITimelineCurveClip
 
     bool ITimelineCurveClip.TryPostDiscrete(
         TimelinePlayer owner,
-        EntityRef entity,
+        Entity entity,
         ITrackBinder binder,
         float localTime,
         float weight

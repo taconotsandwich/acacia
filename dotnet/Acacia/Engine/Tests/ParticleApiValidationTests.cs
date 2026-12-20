@@ -93,5 +93,5 @@ public class ParticleApiValidationTests
         Assert.Null(typeof(GpuParticleSystem2D).GetMethod(nameof(CpuParticleSystem2D.SetParticles)));
     }
 
-    private static EntityRef TestEntity(ulong bits) => new(new Entity { Bits = bits });
+    private static Entity TestEntity(ulong bits) => new Entity(bits);
 }

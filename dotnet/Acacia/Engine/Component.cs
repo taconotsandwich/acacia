@@ -10,15 +10,15 @@ public abstract class Component
 {
     /// <summary>The advanced ECS reference for the entity this component is attached to.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public EntityRef Entity { get; internal set; }
+    public Entity Entity { get; internal set; }
 
     /// <summary>The node this component is attached to.</summary>
     public Node Node
     {
         get
         {
-            EntityGuards.EnsureAlive(Entity.Inner);
-            return global::Acacia.Engine.Node.FromEntity(Entity.Inner);
+            EntityGuards.EnsureAlive(Entity);
+            return global::Acacia.Engine.Node.FromEntity(Entity);
         }
     }
 

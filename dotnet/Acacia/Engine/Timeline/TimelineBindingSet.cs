@@ -4,14 +4,14 @@ namespace Acacia.Engine.Timeline;
 public sealed class TimelineBindingSet
 {
     internal ulong Revision { get; private set; }
-    private readonly Dictionary<TimelineBindingId, EntityRef> _entities = new();
+    private readonly Dictionary<TimelineBindingId, Entity> _entities = new();
     private readonly Dictionary<TimelineBindingId, TimelineDefinition> _timelines = new();
     private readonly Dictionary<TimelineBindingId, object> _assets = new();
     private readonly Dictionary<TimelineBindingId, TimelineCameraRigRef> _cameraRigs = new();
     private readonly Dictionary<TimelineBindingId, ITimelineTimeControl> _timeControls = new();
 
     /// <summary>Bind an entity slot and return this set for fluent construction.</summary>
-    public TimelineBindingSet BindEntity(TimelineBindingId id, EntityRef entity)
+    public TimelineBindingSet BindEntity(TimelineBindingId id, Entity entity)
     {
         _entities[id] = entity;
         Revision++;
@@ -19,7 +19,7 @@ public sealed class TimelineBindingSet
     }
 
     /// <summary>Try to read an entity binding by authored binding slot id.</summary>
-    public bool TryGetEntity(TimelineBindingId id, out EntityRef entity) => _entities.TryGetValue(id, out entity);
+    public bool TryGetEntity(TimelineBindingId id, out Entity entity) => _entities.TryGetValue(id, out entity);
 
     /// <summary>Bind a timeline asset slot and return this set for fluent construction.</summary>
     public TimelineBindingSet BindTimeline(TimelineBindingId id, TimelineDefinition timeline)

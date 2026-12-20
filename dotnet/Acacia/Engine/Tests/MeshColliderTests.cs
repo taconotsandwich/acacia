@@ -18,7 +18,7 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class MeshColliderTests
 {
-    private static EntityRef TestEntity(ulong bits) => new(new Entity { Bits = bits });
+    private static Entity TestEntity(ulong bits) => new Entity(bits);
 
     private static Vector3[] Triangle() =>
         new[] { new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(0f, 1f, 0f) };

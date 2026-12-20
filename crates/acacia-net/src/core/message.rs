@@ -89,9 +89,8 @@ pub(crate) fn path_hash(module_path: &str, type_name: &str) -> u64 {
 
 /// User-defined networked message type.
 ///
-/// Auto-implemented via `#[derive(NetMessage)]`. The user must also derive
-/// `serde::Serialize` and `serde::Deserialize`.
-pub trait NetMessage: Serialize + for<'de> Deserialize<'de> + Send + Sync + 'static {
+/// The derive emits the payload codec and the message identity.
+pub trait NetMessage: super::wire::NetWire + Send + Sync + 'static {
     /// If true, the codec emits this message LZ4-compressed (when the
     /// `compress` feature is enabled).
     const COMPRESS: bool = false;

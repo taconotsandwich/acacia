@@ -2453,12 +2453,6 @@ internal struct FfiTweenAdvanceDiagnostic
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct Entity
-{
-    public ulong Bits;
-}
-
-[StructLayout(LayoutKind.Sequential)]
 internal struct Vec2
 {
     public float X;

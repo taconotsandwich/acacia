@@ -16,7 +16,7 @@ public sealed class MethodCallBinderTests : IDisposable
 
     private const string RustName = "game::LevelEvents";
     private const ulong RustScriptType = 42;
-    private static readonly EntityRef Target = new(new Entity { Bits = 7 });
+    private static readonly Entity Target = new Entity(7);
 
     private readonly List<(ulong Entity, ulong ScriptType, string Method)> _nativeCalls = [];
     private StatusCode _nativeStatus = StatusCode.Ok;
@@ -60,10 +60,10 @@ public sealed class MethodCallBinderTests : IDisposable
             }
         );
 
-    private static InvalidOperationException Enter(string typeName, string methodName, EntityRef entity = default) =>
+    private static InvalidOperationException Enter(string typeName, string methodName, Entity entity = default) =>
         Assert.Throws<InvalidOperationException>(() => Fire(typeName, methodName, entity));
 
-    private static void Fire(string typeName, string methodName, EntityRef entity) =>
+    private static void Fire(string typeName, string methodName, Entity entity) =>
         new MethodCallBinder().OnClipEnter(entity, MethodCallClip("clip", 0f, typeName, methodName));
 
     [Fact]

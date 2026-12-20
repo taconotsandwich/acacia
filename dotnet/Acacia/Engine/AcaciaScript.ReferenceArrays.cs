@@ -65,7 +65,7 @@ public abstract partial class AcaciaScript
         where T : Asset
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         Guid id = ReadArrayElementGuid(fieldId, name, index, ArrayElementAssetRefTag);
         return id == Guid.Empty ? AssetRef<T>.Empty : AssetRef<T>.From(id);
@@ -76,7 +76,7 @@ public abstract partial class AcaciaScript
         where T : Asset
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         WriteArrayElementGuid(fieldId, name, index, ArrayElementAssetRefTag, value.Id.Value);
     }
@@ -86,7 +86,7 @@ public abstract partial class AcaciaScript
         where T : Node
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         Guid id = ReadArrayElementGuid(fieldId, name, index, ArrayElementNodeRefTag);
         if (id == Guid.Empty)
@@ -98,7 +98,7 @@ public abstract partial class AcaciaScript
     protected void WriteArrayElementNodeRef(uint fieldId, string name, int index, Node? node)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         WriteArrayElementGuid(
             fieldId,
@@ -114,7 +114,7 @@ public abstract partial class AcaciaScript
         where T : Component
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         Guid id = ReadArrayElementGuid(fieldId, name, index, ArrayElementNodeRefTag);
         if (id == Guid.Empty)
@@ -130,7 +130,7 @@ public abstract partial class AcaciaScript
     protected void WriteArrayElementComponentRef(uint fieldId, string name, int index, Component? component)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         WriteArrayElementGuid(
             fieldId,
@@ -146,7 +146,7 @@ public abstract partial class AcaciaScript
         where T : Asset
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         Guid[]? guids = null;
         if (value != null)
@@ -163,7 +163,7 @@ public abstract partial class AcaciaScript
     protected void WriteArrayNodeRefValue(uint fieldId, string name, Node[]? value)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         Guid[]? guids = null;
         if (value != null)
@@ -180,7 +180,7 @@ public abstract partial class AcaciaScript
     protected void WriteArrayComponentRefValue(uint fieldId, string name, Component[]? value)
     {
         if (!ScriptThread.IsCurrent)
-            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+            throw EngineAccessException.OffThread(GetType(), Entity.Bits, CachedScriptTypeId);
 
         Guid[]? guids = null;
         if (value != null)

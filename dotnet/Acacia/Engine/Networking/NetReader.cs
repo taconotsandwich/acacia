@@ -64,7 +64,7 @@ public ref struct NetReader
     /// <summary>Reads the tag of an option: true when a value follows.</summary>
     public bool ReadOptionTag() => _reader.ReadOptionTag();
 
-    public EntityRef ReadEntityRef() => _reader.ReadEntityRef();
+    public Entity ReadEntity() => _reader.ReadEntity();
 
     public AssetId ReadAssetId() => _reader.ReadAssetId();
 

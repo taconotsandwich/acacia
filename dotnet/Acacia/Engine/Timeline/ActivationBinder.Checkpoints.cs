@@ -18,9 +18,9 @@ internal sealed partial class ActivationBinder
 
     private sealed class Checkpoint(
         ActivationBinder binder,
-        EntityRef entity,
+        Entity entity,
         bool enabled,
-        Dictionary<EntityRef, (bool Enabled, TimelineActivationClip[] Clips)> captures
+        Dictionary<Entity, (bool Enabled, TimelineActivationClip[] Clips)> captures
     ) : ITimelineTrackCheckpoint
     {
         public void Validate(TimelineEvaluationContext context) => _ = binder._getEnabled(entity);

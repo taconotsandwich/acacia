@@ -10,7 +10,7 @@ public static class AnimationTaskBlackboard
     private const string StateKey = "acacia.animation.tasks";
 
     /// <summary>Make <paramref name="target"/> mean <paramref name="entity"/> for tasks on this blackboard.</summary>
-    public static void BindAnimatorTarget(this Blackboard blackboard, AnimatorTarget target, EntityRef entity)
+    public static void BindAnimatorTarget(this Blackboard blackboard, AnimatorTarget target, Entity entity)
     {
         if (target.IsOwner)
             throw new ArgumentException("The default target always means the behavior's owner.", nameof(target));

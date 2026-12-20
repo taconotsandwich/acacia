@@ -50,7 +50,7 @@ fn each_argument_starts_outside_every_struct() {
     );
     assert_eq!(
         rpc_signature_id(&[WireShape::Struct(&TREE)]),
-        crate::rpc::generated::method_id("acacia.rpc:struct<Inner:seq<back<0>>>")
+        xxhash_rust::const_xxh3::xxh3_64(b"acacia.rpc:struct<Inner:seq<back<0>>>")
     );
 }
 

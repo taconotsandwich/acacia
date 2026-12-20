@@ -5,9 +5,9 @@ namespace Acacia.Engine.UI;
 
 public sealed partial class UIPresentation
 {
-    private readonly EntityRef _canvas;
+    private readonly Entity _canvas;
 
-    internal UIPresentation(EntityRef canvas)
+    internal UIPresentation(Entity canvas)
     {
         _canvas = canvas;
     }
@@ -19,8 +19,8 @@ public sealed partial class UIPresentation
     // such as an editor window's code on the editor session thread.
     private void EnsurePresented()
     {
-        if (_canvas.Inner.Bits == 0 || NativeMethods.acacia_ui_presentation_canvas_alive(_canvas.Inner) == 0)
-            throw new InvalidEntityException((uint)(_canvas.Inner.Bits & 0xFFFFFFFF));
+        if (_canvas.Bits == 0 || NativeMethods.acacia_ui_presentation_canvas_alive(_canvas) == 0)
+            throw new InvalidEntityException((uint)(_canvas.Bits & 0xFFFFFFFF));
     }
 
     private static unsafe UIWire.Result? TryExecuteCommand(
@@ -80,7 +80,7 @@ public sealed partial class UIPresentation
     public bool TryGetDocumentInstance(out UIDocumentInstanceId instance)
     {
         var answer = Call(UIAbi.UIPresentationCommand.TryGetDocumentInstance, UIAbi.UICommandCanvas.Size, (_, a) =>
-            UIMessageBuilder.U64(a, UIAbi.UICommandCanvas.canvas, _canvas.Inner.Bits)
+            UIMessageBuilder.U64(a, UIAbi.UICommandCanvas.canvas, _canvas.Bits)
         );
         instance = new(answer.Document);
         return answer.Success;
@@ -278,7 +278,7 @@ public sealed partial class UIPresentation
     internal UIActionBatch ReadActions(UIActionCursor cursor)
     {
         EnsurePresented();
-        return EngineEventDispatcher.ReadUIActions(_canvas.Inner.Bits, cursor);
+        return EngineEventDispatcher.ReadUIActions(_canvas.Bits, cursor);
     }
 
     public bool TryGetBinding(UIBindingId binding, out UIValue value)

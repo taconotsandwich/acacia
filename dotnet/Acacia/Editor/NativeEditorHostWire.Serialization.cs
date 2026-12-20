@@ -124,7 +124,7 @@ internal static partial class NativeEditorHostWire
             WorldDocumentId typed => EditorHostWireValue.String(typed.ToString()),
             BuildProfileId typed => EditorHostWireValue.String(typed.ToString()),
             WorldDocument typed => EditorHostWireValue.String(typed.Id.ToString()),
-            EntityRef typed => EditorHostWireValue.String(entities?.HostIdFor(typed) ?? typed.ToString()),
+            Entity typed => EditorHostWireValue.String(entities?.HostIdFor(typed) ?? typed.ToString()),
             ComponentTypeRef typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {
@@ -284,7 +284,7 @@ internal static partial class NativeEditorHostWire
             IReadOnlyList<NodeRef> typed => EditorHostWireValue.List(
                 typed.Select(node => EditorHostWireValue.String(node.ToString())).ToArray()
             ),
-            IReadOnlyList<EntityRef> typed => EditorHostWireValue.List(
+            IReadOnlyList<Entity> typed => EditorHostWireValue.List(
                 typed
                     .Select(entity => EditorHostWireValue.String(entities?.HostIdFor(entity) ?? entity.ToString()))
                     .ToArray()

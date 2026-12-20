@@ -45,7 +45,7 @@ internal static class AnimationTasks
         BehaviorTaskContext context,
         AnimatorTarget target,
         string task,
-        out EntityRef entity
+        out Entity entity
     )
     {
         entity = context.Owner;

@@ -49,10 +49,10 @@ public static partial class TestHelper
             ScriptSerializer.CompleteReload();
             const ulong entryEntityBits = 0x0000_0001_0000_2001;
             const ulong packageEntityBits = 0x0000_0001_0000_2002;
-            var entry = new PlayerMover { Entity = new EntityRef(new Entity { Bits = entryEntityBits }) };
+            var entry = new PlayerMover { Entity = new Entity(entryEntityBits) };
             var package = new ScriptPackageAssembly.ReferencedPackageScript
             {
-                Entity = new EntityRef(new Entity { Bits = packageEntityBits }),
+                Entity = new Entity(packageEntityBits),
             };
             byte[] snapshot = ScriptSerializer.SerializeAll();
 
@@ -454,8 +454,8 @@ public static partial class TestHelper
         if (entityBits == 0)
             return;
 
-        var entity = new Acacia.Engine.Entity { Bits = entityBits };
-        behaviour.Entity = new Acacia.Engine.EntityRef(entity);
+        var entity = new Acacia.Engine.Entity(entityBits);
+        behaviour.Entity = entity;
         behaviour.BindDimensionalTransform(entity);
     }
 

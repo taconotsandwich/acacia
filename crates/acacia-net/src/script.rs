@@ -36,8 +36,12 @@ pub use crate::ServerListeners;
 pub use crate::ServerRpc;
 pub use crate::SessionRole;
 pub use crate::TransportConfig;
+pub use crate::core::net_serializable::NetReader;
+pub use crate::core::net_serializable::NetSerializable;
+pub use crate::core::net_serializable::NetWriter;
 #[cfg(feature = "websocket")]
 pub use crate::core::transport::websocket::WebSocketServerConfig;
+pub use crate::core::wire::NetWire;
 #[cfg(feature = "interest")]
 pub use crate::interest::NetworkInterest;
 #[cfg(feature = "interest")]
@@ -56,11 +60,3 @@ pub use crate::replication::network_clock::NetworkTime;
 pub use crate::rpc::RpcContext;
 #[cfg(all(feature = "rpc", feature = "script-replication"))]
 pub use crate::rpc::RpcPhase;
-#[cfg(all(feature = "rpc", feature = "native-script-replication"))]
-pub use crate::rpc::net_serializable::NetReader;
-#[cfg(all(feature = "rpc", feature = "native-script-replication"))]
-pub use crate::rpc::net_serializable::NetSerializable;
-#[cfg(all(feature = "rpc", feature = "native-script-replication"))]
-pub use crate::rpc::net_serializable::NetWriter;
-#[cfg(all(feature = "rpc", feature = "native-script-replication"))]
-pub use crate::rpc::wire::EntityRef;

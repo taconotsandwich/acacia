@@ -218,7 +218,7 @@ internal static class TweenClipBridge
             }
             else
             {
-                writer.WriteNumber("entity", target.Entity.Inner.Bits);
+                writer.WriteNumber("entity", target.Entity.Bits);
                 if (target.Transform is { } transform)
                     writer.WriteNumber("transform", (byte)transform);
                 if (target.Field is { } field)

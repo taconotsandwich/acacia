@@ -161,11 +161,11 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
             if let Type::Reference(_) = &**ty {
                 return Err(syn::Error::new_spanned(
                     ty,
-                    "RPC arguments must be owned postcard values",
+                    "RPC arguments must be owned network values",
                 ));
             }
             // The argument's own NetWire impl names it, whatever it is called.
-            shapes.push(quote!(<#ty as #NET::rpc::wire::NetWire>::shape()));
+            shapes.push(quote!(<#ty as #NET::core::wire::RpcWire>::shape()));
             args.push(pattern.ident.clone());
             types.push(argument.ty.clone());
         }
@@ -193,7 +193,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 id: #method_id,
                 script_type: #NET::rpc::generated::script_type_id(
                     concat!(env!("CARGO_CRATE_NAME"), "::", #script_name)),
-                signature: #NET::rpc::wire::rpc_signature_id(&[#(#shapes),*]),
+                signature: #NET::core::wire::rpc_signature_id(&[#(#shapes),*]),
                 direction: #SCRIPT_API::ScriptRpcDirection::#direction,
                 require_owner: #require_owner,
                 predict: #predict,
@@ -215,10 +215,13 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
             calls.push(quote!(__context));
         }
         calls.extend(locals.iter().map(|name| quote!(#name)));
+        let wire = quote!(#NET::core::wire);
         dispatch.push(quote! {
             id if id == #method_id => {
                 let (#(#locals,)*): (#(#types,)*) =
-                    #NET::rpc::generated::decode_arguments(ctx, arguments)?;
+                    #NET::rpc::generated::decode_arguments(ctx, arguments, |__r| {
+                        Ok((#(<#types as  #wire::NetWire>::decode(__r)?,)*))
+                    })?;
                 #context
                 self.#method_name(#(#calls),*);
                 Ok(())
@@ -252,7 +255,10 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 #recipient
             ) -> Result<(), #NET::rpc::ScriptRpcError> {
                 let mut __payload = ::std::vec::Vec::new();
-                #NET::rpc::generated::encode_arguments(__ctx, &(#(#args,)*), &mut __payload)?;
+                #NET::rpc::generated::encode_arguments(__ctx, &mut __payload, |__w| {
+                    #( #wire::NetWire::encode(&#args, __w)?;)*
+                    Ok(())
+                })?;
                 #NET::rpc::generated::send::<Self>(__ctx, #method_id, #target, &__payload)
             }
         });

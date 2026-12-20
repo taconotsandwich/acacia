@@ -21,7 +21,7 @@ Package: `acacia-networking`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `NetMessage`, `Replicated`, `ServerRpc`, `ClientRpc`, the shared attribute parsing |
-| `net_wire`, `net_serializable` | `NetWire` (named-field struct or fieldless enum; `#[net_wire(flags)]` gives `NetFlags`) and `NetSerializable` (a hand-written codec): serde impls and RPC signature |
+| `net_wire`, `net_serializable` | `NetWire` (named-field struct or fieldless enum; `#[net_wire(flags)]` gives `NetFlags`) and `NetSerializable` (a hand-written codec): wire codecs and RPC signature |
 | `network_methods` | The attribute on a nongeneric inherent impl: `ScriptRpcMethods` plus a `send_<method>` per RPC |
 | `paths` | `NET` and `SCRIPT_API`, the roots every expansion names, chosen by whether the expanded crate names the facade |
 
@@ -29,7 +29,7 @@ Package: `acacia-networking`. Zone: runtime.
 
 - `NetMessage`: `MessageTypeId::from_path` over `module_path!()` and the
   name, or `from_type_name` over `Namespace.Type` with
-  `#[net_message(namespace = "...")]` to share a C# type's id.
+  `#[net_message(namespace = "...")]` to share a C# type's id. Fields use the same NetWire codec as RPCs.
 - `Replicated`: 1 to 64 named fields; `wire_id`, full encode and decode,
   `encode_delta` and `apply_delta` over a little-endian changed-field
   bitmask and postcard values, through `take_bounded_value` and its peers
@@ -43,7 +43,8 @@ Package: `acacia-networking`. Zone: runtime.
    other hosts must agree. Each id is computed once into a `OnceLock`.
 2. `NetWire` names fields in PascalCase, the C# names, unless
    `#[net_wire(name = "...")]` says otherwise. `NetWire` and
-   `NetSerializable` write the serde impls themselves.
+   `NetSerializable` emit NetWire methods that share one reader or writer.
+   `#[net_wire(payload)]` omits the RPC shape for message fields and generic envelopes.
 3. `network_methods` refuses a predicted RPC without `require_owner`, two
    directions on one method, an unknown client target, and a
    `send_<method>` the impl already defines.

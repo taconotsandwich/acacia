@@ -1,12 +1,11 @@
 use super::*;
-mod entity_ref;
+mod entity;
 mod interpolation;
 mod orders;
 use acacia_app::App;
 use acacia_ecs::WorldAccess;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityRegistry};
-use acacia_net::rpc::wire::EntityRef;
 use acacia_net::{NetPlugin, NetSession, TransportConfig};
 use acacia_script_host::registry::NativeScriptRegistry;
 use acacia_script_host::rpc::ScriptRpcMethods;
@@ -36,13 +35,13 @@ impl ActorMirror {
     }
 
     #[server_rpc(name = "Target")]
-    fn target(&mut self, _ctx: &mut ScriptCtx<'_>, target: EntityRef) {
-        entity_ref::receive(target);
+    fn target(&mut self, _ctx: &mut ScriptCtx<'_>, target: Entity) {
+        entity::receive(target);
     }
 
     #[client_rpc(name = "ShowTarget")]
-    fn show_target(&mut self, _ctx: &mut ScriptCtx<'_>, target: EntityRef) {
-        entity_ref::receive(target);
+    fn show_target(&mut self, _ctx: &mut ScriptCtx<'_>, target: Entity) {
+        entity::receive(target);
     }
 
     #[server_rpc(name = "Command")]
@@ -180,7 +179,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         .unwrap();
         assert_eq!(actor.Health, 55);
     }
-    entity_ref::managed_server(&mut server, &mut client, &registry, probe, (entity, replica), handle);
+    entity::managed_server(&mut server, &mut client, &registry, probe, (entity, replica), handle);
     interpolation::managed_server(&mut server, &mut client, &registry, probe, (entity, replica), handle);
     orders::managed_server(&mut server, &mut client, &registry, probe, replica, handle);
     for app in [&client, &server] {
@@ -298,7 +297,7 @@ fn verify_compiled_client_prediction(
             .expect("no world is bound");
         }
     }
-    entity_ref::managed_client(server, client, probe, (entity, replica), handle);
+    entity::managed_client(server, client, probe, (entity, replica), handle);
     interpolation::managed_client(server, client, registry, probe, (entity, replica), handle);
     for app in [&*client, &*server] {
         app.world

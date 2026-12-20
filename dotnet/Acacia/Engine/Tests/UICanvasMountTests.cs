@@ -13,7 +13,7 @@ public class UICanvasMountTests
         Assert.True(property.CanRead);
         Assert.True(property.CanWrite);
 
-        var host = new EntityRef(new Entity { Bits = 0x0000000100000002UL });
+        var host = new Entity(0x0000000100000002UL);
         var mount = new UICanvasMount(host, new UIElementId(4, 2));
         Assert.Equal(host, mount.Host);
         Assert.Equal(new UIElementId(4, 2), mount.Element);
@@ -23,7 +23,7 @@ public class UICanvasMountTests
     public void Mount_RejectsNoElementAndDeadEntitiesBeforeNativeCall()
     {
         var canvas = new UICanvas(default);
-        var host = new EntityRef(new Entity { Bits = 0x0000000100000002UL });
+        var host = new Entity(0x0000000100000002UL);
 
         Assert.Throws<ArgumentException>(() => canvas.Mount = new UICanvasMount(host, UIElementId.None));
         Assert.Throws<InvalidEntityException>(() => canvas.Mount = new UICanvasMount(default, new UIElementId(1, 1)));

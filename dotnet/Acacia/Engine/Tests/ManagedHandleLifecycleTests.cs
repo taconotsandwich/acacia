@@ -43,7 +43,7 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
         Assert.True(script.Destroyed.IsCancellationRequested);
         Assert.True(script.Disabled.IsCancellationRequested);
         Assert.False(script.Enabled);
-        Assert.Equal(0UL, script.Entity.Inner.Bits);
+        Assert.Equal(0UL, script.Entity.Bits);
         Assert.Throws<InvalidOperationException>(() => script.PacketOwnerKey);
     }
 
@@ -98,11 +98,11 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
             Assert.True(failingScript.Destroyed.IsCancellationRequested);
             Assert.True(failingScript.Disabled.IsCancellationRequested);
             Assert.False(failingScript.Enabled);
-            Assert.Equal(0UL, failingScript.Entity.Inner.Bits);
+            Assert.Equal(0UL, failingScript.Entity.Bits);
             Assert.True(liveScript.Destroyed.IsCancellationRequested);
             Assert.True(liveScript.Disabled.IsCancellationRequested);
             Assert.False(liveScript.Enabled);
-            Assert.Equal(0UL, liveScript.Entity.Inner.Bits);
+            Assert.Equal(0UL, liveScript.Entity.Bits);
         }
         finally
         {
@@ -132,7 +132,7 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
         Assert.True(script.Destroyed.IsCancellationRequested);
         Assert.True(script.Disabled.IsCancellationRequested);
         Assert.False(script.Enabled);
-        Assert.Equal(0UL, script.Entity.Inner.Bits);
+        Assert.Equal(0UL, script.Entity.Bits);
     }
 
     [Fact]
@@ -262,7 +262,7 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
             Assert.True(script.Destroyed.IsCancellationRequested);
             Assert.True(script.Disabled.IsCancellationRequested);
             Assert.False(script.Enabled);
-            Assert.Equal(0UL, script.Entity.Inner.Bits);
+            Assert.Equal(0UL, script.Entity.Bits);
         }
         finally
         {
@@ -340,7 +340,7 @@ public sealed class ManagedHandleLifecycleTests : IDisposable
             Assert.True(created.Destroyed.IsCancellationRequested);
             Assert.True(created.Disabled.IsCancellationRequested);
             Assert.False(created.Enabled);
-            Assert.Equal(0UL, created.Entity.Inner.Bits);
+            Assert.Equal(0UL, created.Entity.Bits);
         }
         finally
         {

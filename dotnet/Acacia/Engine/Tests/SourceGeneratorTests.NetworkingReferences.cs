@@ -10,7 +10,7 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// <see cref="EntityRef"/>, <see cref="AssetRef{T}"/> and <see cref="Color"/>
+/// <see cref="Entity"/>, <see cref="AssetRef{T}"/> and <see cref="Color"/>
 /// in messages, nested structs, collections and RPC parameters: generated
 /// code writes each through its one runtime wire form
 /// (<see cref="NetworkingWireFormTests"/> pins those bytes against Rust).
@@ -32,16 +32,16 @@ namespace Game
     [Serializable]
     public struct Squad
     {
-        public EntityRef Leader;
+        public Entity Leader;
         public Color Banner;
     }
 
     [NetMessage]
     public struct Rally : INetMessage
     {
-        public EntityRef Leader;
-        public List<EntityRef> Members;
-        public EntityRef? Target;
+        public Entity Leader;
+        public List<Entity> Members;
+        public Entity? Target;
         public AssetRef<Icon> Icon;
         public AssetRef<Icon>[] Icons;
         public Color Tint;
@@ -54,7 +54,7 @@ namespace Game
         public string Received = "";
 
         [ServerRpc]
-        private void Paint(Color color, List<AssetRef<Icon>> icons, EntityRef target) =>
+        private void Paint(Color color, List<AssetRef<Icon>> icons, Entity target) =>
             Received = color + "|" + string.Join(",", icons) + "|" + (target == default);
     }
 
@@ -67,8 +67,8 @@ namespace Game
             var icon = AssetRef<Icon>.From(IconId);
             var rally = new Rally
             {
-                Members = new List<EntityRef> { default },
-                Target = default(EntityRef),
+                Members = new List<Entity> { default },
+                Target = default(Entity),
                 Icon = icon,
                 Icons = new[] { icon, AssetRef<Icon>.Empty },
                 Tint = new Color(1f, 0.5f, 0.25f),
@@ -111,11 +111,11 @@ namespace Game
 
         var iconId = new AssetId(Guid.Parse("5f0c1e2d-3b4a-4c5d-8e6f-708192a3b4c5"));
         var message = new PostcardWriter(128);
-        message.WriteEntityRef(default);
+        message.WriteEntity(default);
         message.WriteSeqLen(1);
-        message.WriteEntityRef(default);
+        message.WriteEntity(default);
         message.WriteOptionTag(true);
-        message.WriteEntityRef(default);
+        message.WriteEntity(default);
         message.WriteAssetId(iconId);
         message.WriteSeqLen(2);
         message.WriteAssetId(iconId);
@@ -123,7 +123,7 @@ namespace Game
         message.WriteColor(new Color(1f, 0.5f, 0.25f));
         message.WriteSeqLen(1);
         message.WriteColor(Color.Red);
-        message.WriteEntityRef(default);
+        message.WriteEntity(default);
         message.WriteColor(Color.Blue);
         byte[] expected = message.ToArray();
 
@@ -131,7 +131,7 @@ namespace Game
         rpc.WriteColor(Color.Green);
         rpc.WriteSeqLen(1);
         rpc.WriteAssetId(iconId);
-        rpc.WriteEntityRef(default);
+        rpc.WriteEntity(default);
         byte[] rpcPayload = rpc.ToArray();
 
         var context = new AssemblyLoadContext(

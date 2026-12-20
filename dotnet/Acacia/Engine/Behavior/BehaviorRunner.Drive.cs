@@ -174,7 +174,7 @@ internal sealed partial class BehaviorRunner
         leaf.Task ?? throw new InvalidOperationException($"Task leaf '{leaf.Requirement.Name}' has no bound delegate.");
 
     private BehaviorTaskContext TaskContext(ulong execution, float deltaTime) =>
-        new(_owner.EntityRef, execution, deltaTime, _blackboard);
+        new(_owner.Entity, execution, deltaTime, _blackboard);
 
     private void ExitActivations(ExitCause cause) =>
         _activations.ExitAll(

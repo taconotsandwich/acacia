@@ -11,7 +11,7 @@ namespace Acacia.Engine.Rendering3D;
 /// </summary>
 public sealed class LineRenderer : Renderer3D
 {
-    internal LineRenderer(EntityRef entity)
+    internal LineRenderer(Entity entity)
         : base(entity) { }
 
     /// <summary>Number of points in the line.</summary>
@@ -21,7 +21,7 @@ public sealed class LineRenderer : Renderer3D
         {
             if (value < 0)
                 throw new ArgumentOutOfRangeException(nameof(value), value, "PointCount cannot be negative.");
-            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_point_count(Entity.Inner, value));
+            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_point_count(Entity, value));
         }
     }
 
@@ -32,7 +32,7 @@ public sealed class LineRenderer : Renderer3D
             throw new ArgumentOutOfRangeException(nameof(index), index, "Point index cannot be negative.");
         RuntimeReferenceGuards.RequireFinite(position, nameof(position));
         ThrowIfFailed(
-            NativeMethods.acacia_line_renderer_set_position(Entity.Inner, index, position.X, position.Y, position.Z)
+            NativeMethods.acacia_line_renderer_set_position(Entity, index, position.X, position.Y, position.Z)
         );
     }
 
@@ -45,7 +45,7 @@ public sealed class LineRenderer : Renderer3D
             y,
             z;
         ThrowIfFailed(
-            NativeMethods.acacia_line_renderer_get_position(Entity.Inner, index, (nint)(&x), (nint)(&y), (nint)(&z))
+            NativeMethods.acacia_line_renderer_get_position(Entity, index, (nint)(&x), (nint)(&y), (nint)(&z))
         );
         var position = new Vector3(x, y, z);
         RuntimeReferenceGuards.RequireFinite(position, nameof(position));
@@ -57,7 +57,7 @@ public sealed class LineRenderer : Renderer3D
     {
         if (positions.IsEmpty)
         {
-            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_point_count(Entity.Inner, 0));
+            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_point_count(Entity, 0));
             return;
         }
         for (int i = 0; i < positions.Length; i++)
@@ -66,7 +66,7 @@ public sealed class LineRenderer : Renderer3D
         // Vector3 is 12 bytes (3 floats), compatible with the expected layout.
         fixed (Vector3* ptr = positions)
         {
-            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_positions(Entity.Inner, (nint)ptr, positions.Length));
+            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_positions(Entity, (nint)ptr, positions.Length));
         }
     }
 
@@ -76,7 +76,7 @@ public sealed class LineRenderer : Renderer3D
         set
         {
             RequireFiniteNonNegative(value, nameof(value), "StartWidth");
-            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_start_width(Entity.Inner, value));
+            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_start_width(Entity, value));
         }
     }
 
@@ -86,7 +86,7 @@ public sealed class LineRenderer : Renderer3D
         set
         {
             RequireFiniteNonNegative(value, nameof(value), "EndWidth");
-            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_end_width(Entity.Inner, value));
+            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_end_width(Entity, value));
         }
     }
 
@@ -95,7 +95,7 @@ public sealed class LineRenderer : Renderer3D
     {
         set =>
             ThrowIfFailed(
-                NativeMethods.acacia_line_renderer_set_start_color(Entity.Inner, value.R, value.G, value.B, value.A)
+                NativeMethods.acacia_line_renderer_set_start_color(Entity, value.R, value.G, value.B, value.A)
             );
     }
 
@@ -104,7 +104,7 @@ public sealed class LineRenderer : Renderer3D
     {
         set =>
             ThrowIfFailed(
-                NativeMethods.acacia_line_renderer_set_end_color(Entity.Inner, value.R, value.G, value.B, value.A)
+                NativeMethods.acacia_line_renderer_set_end_color(Entity, value.R, value.G, value.B, value.A)
             );
     }
 
@@ -115,7 +115,7 @@ public sealed class LineRenderer : Renderer3D
         {
             if (value < 0)
                 throw new ArgumentOutOfRangeException(nameof(value), value, "CornerVertices cannot be negative.");
-            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_corner_vertices(Entity.Inner, value));
+            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_corner_vertices(Entity, value));
         }
     }
 
@@ -126,7 +126,7 @@ public sealed class LineRenderer : Renderer3D
         {
             if (value < 0)
                 throw new ArgumentOutOfRangeException(nameof(value), value, "EndCapVertices cannot be negative.");
-            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_end_cap_vertices(Entity.Inner, value));
+            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_end_cap_vertices(Entity, value));
         }
     }
 
@@ -135,7 +135,7 @@ public sealed class LineRenderer : Renderer3D
     {
         set =>
             ThrowIfFailed(
-                NativeMethods.acacia_line_renderer_set_use_world_space(Entity.Inner, value ? (byte)1 : (byte)0)
+                NativeMethods.acacia_line_renderer_set_use_world_space(Entity, value ? (byte)1 : (byte)0)
             );
     }
 
@@ -145,7 +145,7 @@ public sealed class LineRenderer : Renderer3D
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_alignment(Entity.Inner, (int)value));
+            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_alignment(Entity, (int)value));
         }
     }
 
@@ -155,7 +155,7 @@ public sealed class LineRenderer : Renderer3D
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_texture_mode(Entity.Inner, (int)value));
+            ThrowIfFailed(NativeMethods.acacia_line_renderer_set_texture_mode(Entity, (int)value));
         }
     }
 

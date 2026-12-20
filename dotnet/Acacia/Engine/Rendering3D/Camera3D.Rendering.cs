@@ -16,7 +16,7 @@ public sealed partial class Camera3D
             {
                 byte converged;
                 ThrowIfFailed(
-                    NativeMethods.acacia_camera3d_get_convergence(Entity.Inner, (nint)(&converged)),
+                    NativeMethods.acacia_camera3d_get_convergence(Entity, (nint)(&converged)),
                     "failed to read the Camera3D convergence"
                 );
                 return converged != 0;

@@ -9,7 +9,7 @@ namespace Acacia.Engine.Tests;
 /// have no live world. An entity missing from the store reads like a destroyed entity or a
 /// removed component.
 /// </summary>
-internal sealed class TimelineStoreBinder<T>(string propertyPath, Dictionary<EntityRef, T> store)
+internal sealed class TimelineStoreBinder<T>(string propertyPath, Dictionary<Entity, T> store)
     : ITrackBinder<T>,
         ITimelineCheckpointBinder
 {
@@ -20,13 +20,13 @@ internal sealed class TimelineStoreBinder<T>(string propertyPath, Dictionary<Ent
 
     public string PropertyPath => propertyPath;
 
-    public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+    public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-    public void Apply(EntityRef entity, T value)
+    public void Apply(Entity entity, T value)
     {
         store[entity] = value;
         Writes.Add(value);
     }
 
-    public bool TryRead(EntityRef entity, [MaybeNullWhen(false)] out T value) => store.TryGetValue(entity, out value);
+    public bool TryRead(Entity entity, [MaybeNullWhen(false)] out T value) => store.TryGetValue(entity, out value);
 }

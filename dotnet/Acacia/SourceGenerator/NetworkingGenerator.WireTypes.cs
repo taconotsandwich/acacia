@@ -275,8 +275,8 @@ namespace Acacia.SourceGenerator
             {
                 if (type is not INamedTypeSymbol named)
                     return null;
-                if (GeneratorTypes.IsExactEngineType(named, "EntityRef"))
-                    return NetFieldKind.EntityRef;
+                if (GeneratorTypes.IsExactEngineType(named, "Entity"))
+                    return NetFieldKind.Entity;
                 if (named.Arity == 1 && GeneratorTypes.IsExactEngineType(named.OriginalDefinition, "AssetRef"))
                     return NetFieldKind.AssetRef;
                 if (GeneratorTypes.IsExactSystemType(named, "Guid"))

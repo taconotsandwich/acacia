@@ -1,19 +1,22 @@
+using System.Runtime.InteropServices;
+
 namespace Acacia.Engine;
 
 /// <summary>
 /// A lightweight reference to an entity in the ECS world.
 /// </summary>
-public readonly struct EntityRef : IEquatable<EntityRef>
+[StructLayout(LayoutKind.Sequential)]
+public readonly struct Entity : IEquatable<Entity>
 {
-    internal readonly Entity Inner;
+    internal readonly ulong Bits;
 
-    internal EntityRef(Entity inner) => Inner = inner;
+    internal Entity(ulong bits) => Bits = bits;
 
     /// <summary>Check if this entity is still alive in the world.</summary>
-    public bool IsAlive => EntityGuards.IsAlive(Inner);
+    public bool IsAlive => EntityGuards.IsAlive(this);
 
     /// <summary>Read live/dead state for a batch of entity references.</summary>
-    internal static unsafe void GetAliveStates(ReadOnlySpan<EntityRef> entities, Span<bool> alive)
+    internal static unsafe void GetAliveStates(ReadOnlySpan<Entity> entities, Span<bool> alive)
     {
         int count = entities.Length;
         if (alive.Length < count)
@@ -24,12 +27,8 @@ public readonly struct EntityRef : IEquatable<EntityRef>
         if (count == 0)
             return;
 
-        Entity[] nativeEntities = new Entity[count];
         byte[] nativeValues = new byte[count];
-        for (int i = 0; i < count; i++)
-            nativeEntities[i] = entities[i].Inner;
-
-        fixed (Entity* entityPtr = nativeEntities)
+        fixed (Entity* entityPtr = entities)
         fixed (byte* valuePtr = nativeValues)
         {
             StatusCode status = NativeMethods.acacia_entity_is_alive_batch(
@@ -52,7 +51,7 @@ public readonly struct EntityRef : IEquatable<EntityRef>
     /// </summary>
     public bool TryGetNode(out Node? node)
     {
-        node = global::Acacia.Engine.Node.TryFromEntity(Inner);
+        node = global::Acacia.Engine.Node.TryFromEntity(this);
         return node != null;
     }
 
@@ -81,15 +80,15 @@ public readonly struct EntityRef : IEquatable<EntityRef>
     internal void RemoveData<T>()
         where T : unmanaged => Ecs.RemoveData<T>(this);
 
-    public bool Equals(EntityRef other) => Inner.Bits == other.Inner.Bits;
+    public bool Equals(Entity other) => Bits == other.Bits;
 
-    public override bool Equals(object? obj) => obj is EntityRef h && Equals(h);
+    public override bool Equals(object? obj) => obj is Entity h && Equals(h);
 
-    public override int GetHashCode() => Inner.Bits.GetHashCode();
+    public override int GetHashCode() => Bits.GetHashCode();
 
-    public static bool operator ==(EntityRef a, EntityRef b) => a.Equals(b);
+    public static bool operator ==(Entity a, Entity b) => a.Equals(b);
 
-    public static bool operator !=(EntityRef a, EntityRef b) => !a.Equals(b);
+    public static bool operator !=(Entity a, Entity b) => !a.Equals(b);
 
-    public override string ToString() => $"Entity({Inner.Bits >> 32}:{Inner.Bits & 0xFFFFFFFF})";
+    public override string ToString() => $"Entity({Bits >> 32}:{Bits & 0xFFFFFFFF})";
 }

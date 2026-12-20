@@ -37,9 +37,9 @@ public class TimelineLiveEngineTests
         public readonly List<Vector3> Applies = new();
         public string PropertyPath => "Integration.Vec3";
 
-        public void Evaluate(EntityRef _, TimelineClip __, float ___, float ____) { }
+        public void Evaluate(Entity _, TimelineClip __, float ___, float ____) { }
 
-        public void Apply(EntityRef _, Vector3 value) => Applies.Add(value);
+        public void Apply(Entity _, Vector3 value) => Applies.Add(value);
     }
 
     // ---------------------------------------------------------------------

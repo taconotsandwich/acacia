@@ -7,7 +7,7 @@ namespace Acacia.Engine.Tests;
 
 public sealed class TimelineReplayTests : IDisposable
 {
-    private static readonly EntityRef Target = new(new Entity { Bits = 0x100000321 });
+    private static readonly Entity Target = new Entity(0x100000321);
     private static readonly TrackTypeId Calls = new(93712);
     private int _calls;
     private bool _enabled;
@@ -190,9 +190,9 @@ public sealed class TimelineReplayTests : IDisposable
 
     private sealed class CallBinder(Action call) : ITrackBinder, ITimelineCheckpointBinder
     {
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-        public void OnClipEnter(EntityRef entity, TimelineClip clip) => call();
+        public void OnClipEnter(Entity entity, TimelineClip clip) => call();
 
         public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) =>
             TimelineTrackCheckpoint.Stateless;

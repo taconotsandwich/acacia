@@ -241,9 +241,9 @@ public class AnimationCurveTests
     {
         public readonly List<float> Applied = new();
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-        public void Apply(EntityRef entity, float value) => Applied.Add(value);
+        public void Apply(Entity entity, float value) => Applied.Add(value);
     }
 
     /// <summary>

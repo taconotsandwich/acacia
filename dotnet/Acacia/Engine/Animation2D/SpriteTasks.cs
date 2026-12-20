@@ -15,9 +15,9 @@ internal static class SpriteTasks
     )
     {
         animator = null!;
-        if (!AnimationTasks.TryResolveTarget(context, target, task, out EntityRef entity))
+        if (!AnimationTasks.TryResolveTarget(context, target, task, out Entity entity))
             return false;
-        if (ComponentRegistry.TryGet<Animator2D>(entity.Inner, out Animator2D? found))
+        if (ComponentRegistry.TryGet<Animator2D>(entity, out Animator2D? found))
         {
             animator = found!;
             return true;
