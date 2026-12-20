@@ -665,7 +665,7 @@
     <Compile Include="ProjectSettingsTests.RendererFeatures.Validation.cs" />
     <Compile Include="ProjectSettingsTests.RendererFeatures.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))))">
     <Compile Include="TweenCameraTargetTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
@@ -720,6 +720,12 @@
     <Compile Include="TileData3DTests.cs" />
     <Compile Include="Tilemap3DApiTests.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;'))))">
+    <Compile Include="ProjectSettingsTests.SavedKeys.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="ProjectSettingsTests.NativeKeys.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
     <Compile Include="AnimationCurveTests.cs" />
     <Compile Include="AnimationPropertyGeneratorTests.cs" />
@@ -740,8 +746,6 @@
     <Compile Include="MethodCallTargetScript.cs" />
     <Compile Include="ScriptMethodTableCollection.cs" />
     <Compile Include="ProjectSettingsTests.DataAssets.cs" />
-    <Compile Include="ProjectSettingsTests.NativeKeys.cs" />
-    <Compile Include="ProjectSettingsTests.SavedKeys.cs" />
     <Compile Include="RuntimeReferenceApiValidationTests.cs" />
     <Compile Include="SourceGeneratorTests.EngineScripts.cs" />
     <Compile Include="TestDataPayload.Toml.cs" />

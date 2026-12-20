@@ -3546,7 +3546,7 @@ files = [
 ]
 
 [[projects.groups]]
-requirements = [["acacia-rendering2d"], ["acacia-rendering3d"], ["acacia-tweening"]]
+requirements = [["acacia-cameras"], ["acacia-rendering2d"], ["acacia-rendering3d"], ["acacia-tweening"]]
 files = [
   "TweenCameraTargetTests.cs",
 ]
@@ -3631,6 +3631,18 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-input"], ["acacia-physics2d"], ["acacia-physics3d"], ["acacia-rendering2d"], ["acacia-rendering3d"], ["acacia-timeline"], ["acacia-window"]]
+files = [
+  "ProjectSettingsTests.SavedKeys.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-input"], ["acacia-timeline"]]
+files = [
+  "ProjectSettingsTests.NativeKeys.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-timeline"]]
 files = [
   "AnimationCurveTests.cs",
@@ -3652,8 +3664,6 @@ files = [
   "MethodCallTargetScript.cs",
   "ScriptMethodTableCollection.cs",
   "ProjectSettingsTests.DataAssets.cs",
-  "ProjectSettingsTests.NativeKeys.cs",
-  "ProjectSettingsTests.SavedKeys.cs",
   "RuntimeReferenceApiValidationTests.cs",
   "SourceGeneratorTests.EngineScripts.cs",
   "TestDataPayload.Toml.cs",
