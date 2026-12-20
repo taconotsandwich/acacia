@@ -338,10 +338,6 @@ impl MountedUIInstance {
             super::live::set_parent(&mut self.dom.nodes, base + offset as u32, parent);
             self.nodes.push(MountedNode::new());
         }
-        self.dom.any_on_events |= template.dom.any_on_events;
-        self.dom.any_stop_events |= template.dom.any_stop_events;
-        self.dom.any_capture_events |= template.dom.any_capture_events;
-        self.dom.any_capture_stop_events |= template.dom.any_capture_stop_events;
         self.live.extend_live(template.dom.nodes.len());
         self.reserve_slots(self.dom.nodes.len());
         ProjectedItem {

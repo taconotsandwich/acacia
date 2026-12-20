@@ -5,7 +5,7 @@ use acacia_ui_api::{
 const CHECKBOX: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; }
 #box { display: block; width: 40px; height: 20px; }
-</style></head><body><input id="box" type="checkbox" acacia-on="click"></body></html>"#;
+</style></head><body><input id="box" type="checkbox"></body></html>"#;
 
 /// Hold the primary button down on `#box`, or let it go, for the next frame
 /// to route.
@@ -152,7 +152,7 @@ fn a_listener_can_despawn_the_canvas_before_a_click_default() {
     }
 
     let html = CHECKBOX.replace(
-        r#"<input id="box" type="checkbox" acacia-on="click">"#,
+        r#"<input id="box" type="checkbox">"#,
         r#"<form><button id="box" type="submit">Go</button></form>"#,
     );
     let (mut world, canvas) = world(&html);

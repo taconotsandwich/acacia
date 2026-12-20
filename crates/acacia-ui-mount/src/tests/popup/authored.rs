@@ -53,7 +53,7 @@ html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
 <div id="plain"></div>
 <div id="rows" acacia-items="rows" acacia-item-template="row"></div>
 <div id="shown-cmd" command="show-popover"></div>
-<div id="shown-ev" acacia-on="click"></div>
+<div id="shown-ev"></div>
 <div id="no-ptr" command="show-popover"></div>
 <div id="hidden-box"></div>
 </body></html>"##;
@@ -242,7 +242,7 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
     world.resource_mut::<crate::UIDocumentStore>().insert(canvas, state);
     crate::systems::style::ui_css_restyle_system(&mut world);
     crate::systems::style::ui_style_resolution_system(&mut world);
-    let state = world.resource_mut::<crate::UIDocumentStore>().remove(canvas).unwrap();
+    let mut state = world.resource_mut::<crate::UIDocumentStore>().remove(canvas).unwrap();
     let rows_elem = state.element_handle("rows").unwrap();
     let r2_anchor = state
         .resolve(
@@ -267,6 +267,33 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
         .unwrap();
     assert_eq!(authored::anchor(&state, r2_pop), Some(UIPopupAnchor::Element(r2_anchor)));
     assert_eq!(authored::anchor(&state, r2_doc_pop), Some(UIPopupAnchor::Element(anchor_doc)));
+
+    struct NoopListener;
+    impl acacia_ui_api::UIListenerCallback for NoopListener {
+        fn call(
+            &self,
+            _world: &mut acacia_ecs::World,
+            _call: acacia_ui_api::UIListenerCall<'_>,
+            _outcome: &mut acacia_ui_api::UIDispatchOutcome,
+        ) {
+        }
+        fn owner(&self) -> acacia_ui_api::UIListenerHostKind {
+            acacia_ui_api::UIListenerHostKind::Engine
+        }
+    }
+    let shown_ev = state.identify(state.find_authored_node("shown-ev").unwrap());
+    state
+        .add_event_listener_by_name(
+            shown_ev,
+            "click",
+            acacia_ui_api::UIListenerOptions {
+                capture: false.into(),
+                passive: false.into(),
+                once: false.into(),
+            },
+            std::sync::Arc::new(NoopListener),
+        )
+        .unwrap();
 
     // Inspection collect_element: excludes hidden nodes when requested and computes `interactive`.
     let snap = snapshot_mounted_canvas(

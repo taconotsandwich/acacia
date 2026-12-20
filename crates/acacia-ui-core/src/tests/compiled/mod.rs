@@ -56,14 +56,6 @@ fn document_parts(components: &[&str]) -> (CompiledUIDocumentParts, Vec<Compiled
                 instance: None,
                 kind: CompiledNodeKind::Element(CompiledElement {
                     local_id: Some(name),
-                    capture_events: acacia_ui_api::UIEventSet::of(
-                        acacia_ui_api::UIEventId::Focus,
-                        acacia_ui_api::UIEventPhase::Start,
-                    ),
-                    capture_stop_events: acacia_ui_api::UIEventSet::of(
-                        acacia_ui_api::UIEventId::Click,
-                        acacia_ui_api::UIEventPhase::End,
-                    ),
                     ..element(label, vec![TEXT])
                 }),
             },
@@ -112,10 +104,6 @@ fn element(tag: CompiledStringId, children: Vec<CompiledNodeId>) -> CompiledElem
         local_id: None,
         attributes: Vec::new(),
         inline_style: Vec::new(),
-        on_events: acacia_ui_api::UIEventSet::EMPTY,
-        stop_events: acacia_ui_api::UIEventSet::EMPTY,
-        capture_events: acacia_ui_api::UIEventSet::EMPTY,
-        capture_stop_events: acacia_ui_api::UIEventSet::EMPTY,
         is_select_picker: false,
         children,
     }

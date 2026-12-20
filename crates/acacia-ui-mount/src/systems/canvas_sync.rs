@@ -5,7 +5,6 @@ use acacia_core::{AssetState, ClockId};
 use acacia_ecs::{Active, Resource, World};
 use acacia_loader::{AssetEvent, AssetServer};
 use acacia_ui_api::motion::UIMotionPort;
-use acacia_ui_api::{UIActionModifiers, UIActionMount, UIActionPayloadData, UIEventId, UIEventPhase};
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::WindowId;
 
@@ -15,7 +14,7 @@ use crate::mounted::{MountedUIInstance, UIDocumentStore};
 use crate::packages::UIPackageRegistry;
 
 use super::mount::CanvasMount;
-use super::{UIActionSource, push_ui_event, window_physical_size_scales_into};
+use super::window_physical_size_scales_into;
 
 mod mount_cycles;
 
@@ -178,8 +177,6 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
             return;
         };
-        let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-        let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
         let assets = resources.borrow::<UIDocumentAssets>();
         let server = resources.borrow::<AssetServer>();
         let packages = resources.borrow::<UIPackageRegistry>();
@@ -219,11 +216,8 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 if store.contains(entity) {
                     let document = canvas.document_id.id();
                     let mounted = *scratch.mounted_documents.entry(entity).or_insert(document);
-                    if mounted != document
-                        && let Some(state) = store.remove(entity)
-                    {
+                    if mounted != document && store.remove(entity).is_some() {
                         cleared_canvases.push(entity);
-                        publish_mount(stream.as_mut(), entity, &state, UIEventPhase::End);
                     }
                 }
 
@@ -345,7 +339,6 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                     );
                     state.physical_size_scale = physical_size_scale;
                     state.mount = mount.map(CanvasMount::new);
-                    publish_mount(stream.as_mut(), entity, &state, UIEventPhase::Start);
                     scratch.mounted_documents.insert(entity, canvas.document_id.id());
                     store.insert(entity, state);
                 }
@@ -365,9 +358,8 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 .filter(|entity| !scratch.active_entities.contains(entity)),
         );
         for entity in scratch.stale_entities.drain(..) {
-            if let Some(state) = store.remove(entity) {
+            if store.remove(entity).is_some() {
                 cleared_canvases.push(entity);
-                publish_mount(stream.as_mut(), entity, &state, UIEventPhase::End);
             }
         }
         scratch.mounted_documents.retain(|entity, _| store.contains(*entity));
@@ -425,43 +417,6 @@ fn document_package_refusal(
         Some(packages) => packages.refusal(doc),
         None => UIPackageRegistry::new().refusal(doc),
     }
-}
-
-/// Publish that `state` mounted on `entity` (`Start`) or was unmounted from it
-/// (`End`).
-///
-/// The instance is the only thing that knows which identities are live, so the
-/// generation it was born with is what the action reports. An unmounted
-/// instance is dropped after this is published, which is what retires the
-/// identities it handed out: nothing else holds them.
-fn publish_mount(
-    stream: Option<&mut crate::action_events::UIActionSink<'_>>,
-    entity: acacia_core::Entity,
-    state: &MountedUIInstance,
-    phase: UIEventPhase,
-) {
-    push_ui_event(
-        state,
-        stream,
-        entity,
-        mount_action_source(state),
-        state.target_window,
-        UIEventId::Mount.at(phase),
-        UIActionModifiers::EMPTY,
-        UIActionPayloadData::Mount(UIActionMount {
-            mounted_generation: state.generation(),
-        }),
-    );
-}
-
-fn mount_action_source(state: &MountedUIInstance) -> UIActionSource {
-    let root = state.root();
-    let target = if super::scroll::is_html_root(state) {
-        super::scroll::html_body_child(state, root).unwrap_or(root)
-    } else {
-        root
-    };
-    UIActionSource::new(state, target)
 }
 
 pub fn mark_canvas_layout_dirty(state: &mut MountedUIInstance) {

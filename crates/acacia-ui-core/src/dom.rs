@@ -1,4 +1,3 @@
-use acacia_ui_api::UIEventSet;
 use acacia_ui_style::Declaration;
 mod select;
 
@@ -21,16 +20,6 @@ pub struct DomNode {
     /// The authored `style` attribute, parsed once when the document was
     /// compiled.
     pub inline_style: Vec<Declaration>,
-    /// The events this element asked to hear from its descendants, one bit
-    /// per `(event, phase)` pair.
-    pub on_events: UIEventSet,
-    /// The events that go no further up than this element, one bit per
-    /// `(event, phase)` pair.
-    pub stop_events: UIEventSet,
-    /// Events observed at this element on the way to their target.
-    pub capture_events: UIEventSet,
-    /// Events that stop at this element on the way to their target.
-    pub capture_stop_events: UIEventSet,
     /// Whether this element is the compiler-synthesized picker node inside a `<select>`.
     pub is_select_picker: bool,
     pub parent: Option<u32>,
@@ -48,10 +37,6 @@ impl DomNode {
             local_id: None,
             attributes: Vec::new(),
             inline_style: Vec::new(),
-            on_events: UIEventSet::EMPTY,
-            stop_events: UIEventSet::EMPTY,
-            capture_events: UIEventSet::EMPTY,
-            capture_stop_events: UIEventSet::EMPTY,
             is_select_picker: false,
             parent: None,
             children: Vec::new(),
@@ -97,14 +82,6 @@ impl DomNode {
 pub struct DomTree {
     pub nodes: Vec<DomNode>,
     pub root: u32,
-    /// Union of the target and bubble listener masks.
-    pub any_on_events: UIEventSet,
-    /// Union of the target and bubble stop masks.
-    pub any_stop_events: UIEventSet,
-    /// Union of the capture listener masks.
-    pub any_capture_events: UIEventSet,
-    /// Union of the capture stop masks.
-    pub any_capture_stop_events: UIEventSet,
 }
 
 impl DomTree {
@@ -112,23 +89,9 @@ impl DomTree {
         Self::from_nodes(vec![DomNode::new("html")], 0)
     }
 
-    /// Take an authored tree and summarize its listener masks.
+    /// Build a tree from authored nodes and a root index.
     pub fn from_nodes(nodes: Vec<DomNode>, root: u32) -> Self {
-        let mut tree = Self {
-            nodes,
-            root,
-            any_on_events: UIEventSet::EMPTY,
-            any_stop_events: UIEventSet::EMPTY,
-            any_capture_events: UIEventSet::EMPTY,
-            any_capture_stop_events: UIEventSet::EMPTY,
-        };
-        for node in &tree.nodes {
-            tree.any_on_events |= node.on_events;
-            tree.any_stop_events |= node.stop_events;
-            tree.any_capture_events |= node.capture_events;
-            tree.any_capture_stop_events |= node.capture_stop_events;
-        }
-        tree
+        Self { nodes, root }
     }
 
     pub fn add_node(&mut self, parent: u32, tag: &str) -> u32 {
@@ -232,10 +195,6 @@ fn node_content_matches(left: &DomNode, right: &DomNode) -> bool {
         && left.local_id == right.local_id
         && left.attributes == right.attributes
         && left.inline_style == right.inline_style
-        && left.on_events == right.on_events
-        && left.stop_events == right.stop_events
-        && left.capture_events == right.capture_events
-        && left.capture_stop_events == right.capture_stop_events
         && left.is_select_picker == right.is_select_picker
         && left.parent == right.parent
         && left.children == right.children

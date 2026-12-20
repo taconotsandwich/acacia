@@ -9,11 +9,11 @@ mod payload;
 
 pub use event::{
     UI_EVENT_NAMES, UI_EVENT_TABLE, UIDispatchPhase, UIEventId, UIEventKey, UIEventNameRow, UIEventPhase, UIEventRow,
-    UIEventSet,
+    UIEventSet, dom_event_name, dom_event_pairs, is_dom_event_name,
 };
 pub use payload::{
-    UIActionCommand, UIActionDrag, UIActionMount, UIActionPayload, UIActionPayloadData, UIActionPayloadKind,
-    UIActionPopup, UIActionScroll, UIActionWheel,
+    UIActionCommand, UIActionDrag, UIActionPayload, UIActionPayloadData, UIActionPayloadKind, UIActionPopup,
+    UIActionScroll, UIActionWheel,
 };
 
 use crate::abi::{AbiDecodeError, AbiPayload8, AbiType, UIReserved32};

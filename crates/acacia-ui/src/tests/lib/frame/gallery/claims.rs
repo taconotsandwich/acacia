@@ -199,10 +199,6 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Attribute, "command"),
             (Attribute, "acacia-drag"),
             (Attribute, "acacia-drop"),
-            (Attribute, "acacia-on"),
-            (Attribute, "acacia-on-stop"),
-            (Attribute, "acacia-on-capture"),
-            (Attribute, "acacia-on-stop-capture"),
         ],
     },
     Scenario {

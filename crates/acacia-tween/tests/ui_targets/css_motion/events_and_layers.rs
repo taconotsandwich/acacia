@@ -3,6 +3,34 @@ use acacia_value::Value;
 
 #[test]
 fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners_and_immediate_suppression() {
+    use std::sync::{Arc, Mutex};
+
+    struct MotionListener {
+        node: u32,
+        stop: bool,
+        log: Arc<Mutex<Vec<(u32, UIEventId, UIEventPhase, u32)>>>,
+    }
+
+    impl acacia_ui_api::UIListenerCallback for MotionListener {
+        fn call(
+            &self,
+            _world: &mut World,
+            call: acacia_ui_api::UIListenerCall<'_>,
+            outcome: &mut acacia_ui_api::UIDispatchOutcome,
+        ) {
+            self.log
+                .lock()
+                .unwrap()
+                .push((self.node, call.action.event, call.action.phase, call.action.subject));
+            if self.stop {
+                outcome.propagation_stopped = true;
+            }
+        }
+        fn owner(&self) -> acacia_ui_api::UIListenerHostKind {
+            acacia_ui_api::UIListenerHostKind::Engine
+        }
+    }
+
     let mut h = UIAppHarness::new(
         r#"<!DOCTYPE html><html><head><style>
         #box { width: 10px; height: 10px; opacity: 1; transition: opacity 1s linear 0.5s; }
@@ -13,15 +41,10 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
         #spin, #blocked { width: 10px; height: 10px; }
         #spin.on, #blocked.on { animation: fade 1s linear 0.5s; }
         </style></head><body>
-        <div id="outer"
-             acacia-on="transitionstart transitionend transitioncancel
-                        animationstart animationiteration animationend animationcancel">
-            <div id="box"
-                 acacia-on="transitionstart transitionend transitioncancel"
-                 acacia-on-stop="transitionstart transitionend transitioncancel"></div>
+        <div id="outer">
+            <div id="box"></div>
             <div id="spin"></div>
-            <div id="muted"
-                 acacia-on-stop="animationstart animationiteration animationend animationcancel">
+            <div id="muted">
                 <div id="blocked"></div>
             </div>
         </div>
@@ -30,22 +53,70 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
     let box_node = h.node("#box");
     let outer_node = h.node("#outer");
     let spin_node = h.node("#spin");
+    let muted_node = h.node("#muted");
+    let blocked_node = h.node("#blocked");
+    let heard: Arc<Mutex<Vec<(u32, UIEventId, UIEventPhase, u32)>>> = Arc::default();
+    let add = |h: &mut UIAppHarness, node: u32, events: &[&str], stop: bool| {
+        let store = h.app.world.resource_mut::<UIDocumentStore>();
+        let state = store.get_mut(h.canvas).unwrap();
+        let el = state.identify(node);
+        for &event_type in events {
+            state
+                .add_event_listener_by_name(
+                    el,
+                    event_type,
+                    acacia_ui_api::UIListenerOptions {
+                        capture: false.into(),
+                        passive: true.into(),
+                        once: false.into(),
+                    },
+                    Arc::new(MotionListener {
+                        node,
+                        stop,
+                        log: Arc::clone(&heard),
+                    }),
+                )
+                .unwrap();
+        }
+    };
+    let transition_events = &["transitionstart", "transitionend", "transitioncancel"];
+    let animation_events = &[
+        "animationstart",
+        "animationiteration",
+        "animationend",
+        "animationcancel",
+    ];
+    add(&mut h, outer_node, transition_events, false);
+    add(&mut h, outer_node, animation_events, false);
+    add(&mut h, box_node, transition_events, true);
+    add(&mut h, muted_node, animation_events, true);
+
     let opacity_subj = opacity_id().value();
     let fade_subj = UIActionId::from_name("fade").value();
 
     // 1. Delayed transition emits Start on transitionrun (mount) and End at 1.5s;
-    //    stop-propagation blocks #outer from hearing #box.
+    //    stop_propagation on #box blocks #outer from hearing #box.
     h.set_class("#box", "dim", true);
     assert_eq!(
         h.step(0.1),
         [(box_node, UIEventId::Transition, UIEventPhase::Start, opacity_subj)]
     );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [(box_node, UIEventId::Transition, UIEventPhase::Start, opacity_subj)]
+    );
+    heard.lock().unwrap().clear();
     assert_eq!(h.step(0.5), []);
     assert_eq!(h.step(0.5), []);
     assert_eq!(
         h.step(0.6),
         [(box_node, UIEventId::Transition, UIEventPhase::End, opacity_subj)]
     );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [(box_node, UIEventId::Transition, UIEventPhase::End, opacity_subj)]
+    );
+    heard.lock().unwrap().clear();
     assert_eq!(h.step(0.5), []);
 
     // 2. Canceling an underway transition (removing transition mid-flight) emits Cancel and starts no new track.
@@ -54,6 +125,7 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
         h.step(0.0),
         [(box_node, UIEventId::Transition, UIEventPhase::Start, opacity_subj)]
     );
+    heard.lock().unwrap().clear();
     assert_eq!(h.step(0.6), []);
     h.set_class("#box", "notr", true);
     h.set_class("#box", "faint", false);
@@ -62,26 +134,45 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
         h.step(0.0),
         [(box_node, UIEventId::Transition, UIEventPhase::Cancel, opacity_subj)]
     );
+    heard.lock().unwrap().clear();
 
     // 3. Animation fires Start after its delay (bubbling to #outer);
-    //    #blocked is stopped by #muted's acacia-on-stop="animationstart ..." and publishes nothing.
+    //    #blocked is stopped by #muted's stop_propagation and never reaches #outer.
     h.set_class("#blocked", "on", true);
     h.set_class("#spin", "on", true);
     assert_eq!(h.step(0.0), []);
     assert_eq!(h.step(0.1), []);
+    let started = h.step(0.45);
+    assert!(started.contains(&(spin_node, UIEventId::Animation, UIEventPhase::Start, fade_subj)));
+    assert!(started.contains(&(blocked_node, UIEventId::Animation, UIEventPhase::Start, fade_subj)));
+    assert_eq!(started.len(), 2, "one target record per animating element: {started:?}");
+    let outer_started: Vec<_> = heard
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry.0 == outer_node)
+        .copied()
+        .collect();
     assert_eq!(
-        h.step(0.45),
-        [
-            (spin_node, UIEventId::Animation, UIEventPhase::Start, fade_subj),
-            (outer_node, UIEventId::Animation, UIEventPhase::Start, fade_subj),
-        ]
+        outer_started,
+        [(outer_node, UIEventId::Animation, UIEventPhase::Start, fade_subj)],
+        "only #spin reaches #outer; #muted stops #blocked"
     );
+    heard.lock().unwrap().clear();
+    let ended = h.step(1.0);
+    assert!(ended.contains(&(spin_node, UIEventId::Animation, UIEventPhase::End, fade_subj)));
+    assert!(ended.contains(&(blocked_node, UIEventId::Animation, UIEventPhase::End, fade_subj)));
+    assert_eq!(ended.len(), 2);
+    let outer_ended: Vec<_> = heard
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry.0 == outer_node)
+        .copied()
+        .collect();
     assert_eq!(
-        h.step(1.0),
-        [
-            (spin_node, UIEventId::Animation, UIEventPhase::End, fade_subj),
-            (outer_node, UIEventId::Animation, UIEventPhase::End, fade_subj),
-        ]
+        outer_ended,
+        [(outer_node, UIEventId::Animation, UIEventPhase::End, fade_subj)]
     );
 }
 
@@ -309,19 +400,61 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
         #single.on { animation: pulse 1s linear 1; }
         #neg.on { animation: pulse 1s linear -1.5s 3; }
         </style></head><body>
-        <div id="tr" acacia-on="transitionstart transitionend transitioncancel"></div>
-        <div id="multi" acacia-on="animationstart animationiteration animationend animationcancel"></div>
-        <div id="frac" acacia-on="animationstart animationiteration animationend animationcancel"></div>
-        <div id="single" acacia-on="animationstart animationiteration animationend animationcancel"></div>
-        <div id="neg" acacia-on="animationstart animationiteration animationend animationcancel"></div>
+        <div id="tr"></div>
+        <div id="multi"></div>
+        <div id="frac"></div>
+        <div id="single"></div>
+        <div id="neg"></div>
         </body></html>"#,
     );
+
+    struct NoopListener;
+    impl acacia_ui_api::UIListenerCallback for NoopListener {
+        fn call(
+            &self,
+            _world: &mut World,
+            _call: acacia_ui_api::UIListenerCall<'_>,
+            _outcome: &mut acacia_ui_api::UIDispatchOutcome,
+        ) {
+        }
+        fn owner(&self) -> acacia_ui_api::UIListenerHostKind {
+            acacia_ui_api::UIListenerHostKind::Engine
+        }
+    }
 
     let tr_node = h.node("#tr");
     let multi_node = h.node("#multi");
     let frac_node = h.node("#frac");
     let single_node = h.node("#single");
     let neg_node = h.node("#neg");
+    {
+        let store = h.app.world.resource_mut::<UIDocumentStore>();
+        let state = store.get_mut(h.canvas).unwrap();
+        let options = acacia_ui_api::UIListenerOptions {
+            capture: false.into(),
+            passive: true.into(),
+            once: false.into(),
+        };
+        let tr_el = state.identify(tr_node);
+        for event_type in ["transitionstart", "transitionend", "transitioncancel"] {
+            state
+                .add_event_listener_by_name(tr_el, event_type, options, Arc::new(NoopListener))
+                .unwrap();
+        }
+        for node in [multi_node, frac_node, single_node, neg_node] {
+            let el = state.identify(node);
+            for event_type in [
+                "animationstart",
+                "animationiteration",
+                "animationend",
+                "animationcancel",
+            ] {
+                state
+                    .add_event_listener_by_name(el, event_type, options, Arc::new(NoopListener))
+                    .unwrap();
+            }
+        }
+    }
     let op_subj = opacity_id().value();
     let pulse_subj = UIActionId::from_name("pulse").value();
 

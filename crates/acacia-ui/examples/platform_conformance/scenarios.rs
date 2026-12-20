@@ -331,9 +331,6 @@ pub fn disposal(fixture: &mut Fixture) {
             .resource::<UIDocumentStore>()
             .contains(fixture.primary)
     );
-    assert!(fixture.actions().iter().any(
-        |record| record.canvas == fixture.secondary && record.event.what() == (UIEventId::Mount, UIEventPhase::End)
-    ));
     let update = fixture
         .app
         .world

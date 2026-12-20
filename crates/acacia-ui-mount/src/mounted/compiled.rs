@@ -265,10 +265,6 @@ pub(crate) fn push_compiled_node(
                         }
                     }
                 }
-                dom.on_events = element.on_events;
-                dom.stop_events = element.stop_events;
-                dom.capture_events = element.capture_events;
-                dom.capture_stop_events = element.capture_stop_events;
                 dom.is_select_picker = element.is_select_picker;
                 dom
             }

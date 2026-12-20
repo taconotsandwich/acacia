@@ -11,7 +11,7 @@
 use super::{AbiTypeDesc, enumeration, identifier, mask, primitive, record, reference, union_of};
 use crate::{
     UIAbiMessageHeader, UIActionBatch, UIActionCommand, UIActionCursor, UIActionCursorOverrun, UIActionDrag,
-    UIActionEvent, UIActionId, UIActionModifiers, UIActionMount, UIActionPayload, UIActionPayloadKind, UIActionPopup,
+    UIActionEvent, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadKind, UIActionPopup,
     UIActionReadError, UIActionReadErrorKind, UIActionScroll, UIActionWheel, UIAngle, UIBindingId, UIBindingReadback,
     UIBindingUpdate, UIClipCircle, UIClipEllipse, UIClipInset, UIClipPath, UIClipPathKind, UIClipPolygon,
     UICollectionChange, UICollectionChangeKind, UICollectionFieldId, UICollectionFieldValue, UICollectionId,
@@ -166,7 +166,6 @@ pub fn types() -> Vec<AbiTypeDesc> {
         enumeration::<UICollectionChangeKind>(),
         union_of::<UICollectionChange>(),
         // src/action/payload.rs
-        record::<UIActionMount>(),
         record::<UIActionScroll>(),
         record::<UIActionCommand>(),
         record::<UIActionDrag>(),

@@ -28,13 +28,12 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Key types
 
-- `UIActionSink`: capture, target and bubble; code dispatch freezes the path and queues raised events on the store's
-  shared dispatch queue.
-- Listener slots: `MountedUIInstance::add_event_listener` puts a slot on its element that owns the
-  `UIListenerCallback` and answers to a fresh `UIListenerId` (process-wide, never reused). Dropping the slot
-  (removal, a `once` delivery, its node leaving the tree, document replacement, unmount, a store insert over the
-  canvas, `retain`, the store dropping) releases the callback. `UIDocumentStore::remove_listeners_of` drops every
-  slot one owner holds.
+- `UIActionSink`: emits one target `EngineEventQueue` record per dispatched DOM event; when a code listener
+  hears the event, queues it on the store's shared dispatch queue for `acacia-events::propagate`.
+- Listener slots: `MountedUIInstance::add_event_listener_by_name` stores slots in `acacia-events::ListenerSlots`
+  keyed by element and DOM event name, owning `UIListenerCallback` under a monotonic `UIListenerId`. Dropping the
+  slot (removal, `once`, node removal, document replacement, unmount, canvas overwrite, `retain`, store drop)
+  releases the callback. `UIDocumentStore::remove_listeners_of` drops every slot one owner holds.
 - `MountedUIInstance`: computed styles, `PartStyles` (no taffy nodes), dirty flags, layout, control, text and
   binding state, inline custom-property copies, hover chain, commit baselines, last click, selection anchors,
   cancelable events' `HeldDefault`s and where the latest published focus change left focus, so a pending focus

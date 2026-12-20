@@ -5,11 +5,9 @@ use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
 use acacia_loader::Handle;
-use acacia_ui_api::{UIElementId, UIEventId, UIEventPhase};
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::canvas;
-use crate::action_events::UIActionQueueExt;
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use crate::systems::ui_canvas_sync_system;
 use crate::{UIDocumentStore, UIHandleRefusal};
@@ -66,18 +64,10 @@ fn point_at(world: &mut World, entity: acacia_core::Entity, document: AssetId) {
     world.get_component_mut::<UICanvas>(entity).unwrap().document_id = Handle::new(document);
 }
 
-/// Run the sync pass in a frame of its own, and return the mount actions it
-/// published for `entity`, in order.
-fn sync(world: &mut World, entity: acacia_core::Entity) -> Vec<(UIEventPhase, UIElementId)> {
+/// Run the sync pass in a frame of its own.
+fn sync(world: &mut World) {
     world.resource_mut::<EngineEventQueue>().begin_frame();
     ui_canvas_sync_system(world);
-    world
-        .resource::<EngineEventQueue>()
-        .current_frame_ui_actions()
-        .into_iter()
-        .filter(|record| record.canvas == entity && record.event.event == UIEventId::Mount)
-        .map(|record| (record.event.phase, record.event.source))
-        .collect()
 }
 
 #[test]
@@ -95,7 +85,7 @@ fn a_canvas_pointed_at_another_document_mounts_it_as_a_first_mount() {
     };
 
     point_at(&mut world, entity, second);
-    let mounts = sync(&mut world, entity);
+    sync(&mut world);
 
     let state = canvas(&world, entity);
     assert!(
@@ -112,19 +102,11 @@ fn a_canvas_pointed_at_another_document_mounts_it_as_a_first_mount() {
     assert!(state.popups.is_empty(), "popups open in the old document are closed");
     let new_query = state.element_handle("query").unwrap();
     assert_eq!(crate::presentation_text(&state, new_query).unwrap(), "");
-    let phases: Vec<UIEventPhase> = mounts.iter().map(|(phase, _)| *phase).collect();
-    assert_eq!(phases, [UIEventPhase::End, UIEventPhase::Start]);
-    assert!(state.resolve(mounts[0].1).is_err(), "the end names the old instance");
-    assert!(state.resolve(mounts[1].1).is_ok(), "the start names the new instance");
     let instance = state.document_instance();
     drop(state);
 
     point_at(&mut world, entity, second);
-    assert_eq!(
-        sync(&mut world, entity),
-        [],
-        "a handle to the same document is no change"
-    );
+    sync(&mut world);
     assert_eq!(canvas(&world, entity).document_instance(), instance);
 }
 
@@ -134,9 +116,7 @@ fn a_canvas_pointed_at_a_document_not_yet_loaded_stays_unmounted_until_it_is() {
     let third = AssetId::new();
 
     point_at(&mut world, entity, third);
-    let unmounted = sync(&mut world, entity);
-    assert_eq!(unmounted.len(), 1);
-    assert_eq!(unmounted[0].0, UIEventPhase::End);
+    sync(&mut world);
     assert!(
         !world.resource::<UIDocumentStore>().contains(entity),
         "nothing of the old document stays mounted while the new one loads"
@@ -145,17 +125,10 @@ fn a_canvas_pointed_at_a_document_not_yet_loaded_stays_unmounted_until_it_is() {
     world
         .resource_mut::<crate::UIDocumentAssets>()
         .insert(third, crate::test_support::document(SECOND_PAGE));
-    let mounted = sync(&mut world, entity);
-    assert_eq!(mounted.len(), 1);
-    assert_eq!(mounted[0].0, UIEventPhase::Start);
+    sync(&mut world);
     assert!(canvas(&world, entity).element_handle("second-marker").is_some());
 
     point_at(&mut world, entity, first);
-    let phases: Vec<UIEventPhase> = sync(&mut world, entity).into_iter().map(|(phase, _)| phase).collect();
-    assert_eq!(
-        phases,
-        [UIEventPhase::End, UIEventPhase::Start],
-        "going back mounts the first again"
-    );
+    sync(&mut world);
     assert!(canvas(&world, entity).element_handle("first-marker").is_some());
 }

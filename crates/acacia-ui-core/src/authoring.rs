@@ -6,7 +6,7 @@
 //! add their own fragments; the compiler merges them into one manifest.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UI_EVENT_NAMES, UIAuthoringEntryKind, UIAuthoringFragment, UIEventSet};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UIAuthoringEntryKind, UIAuthoringFragment};
 
 use crate::compiled::binding_attributes;
 
@@ -188,28 +188,6 @@ const ACTION_ATTRIBUTES: &[&str] = &[
 /// The attribute binding numeric slots or item fields to inline custom
 /// properties declared in the same element's `style` attribute.
 pub const BIND_STYLE_ATTRIBUTE: &str = "acacia-bind-style";
-
-/// The attribute naming the events an element hears from the elements below
-/// it, as a space-separated list of event names.
-pub const EVENT_LISTEN_ATTRIBUTE: &str = "acacia-on";
-
-/// The attribute naming the events that go no further up than the element,
-/// as a space-separated list of event names.
-pub const EVENT_STOP_ATTRIBUTE: &str = "acacia-on-stop";
-
-/// The attribute listing events an ancestor observes during capture.
-pub const EVENT_CAPTURE_ATTRIBUTE: &str = "acacia-on-capture";
-
-/// The attribute listing events an ancestor stops during capture.
-pub const EVENT_CAPTURE_STOP_ATTRIBUTE: &str = "acacia-on-stop-capture";
-
-/// Listener and stop attributes for the capture and bubble walks.
-const EVENT_ATTRIBUTES: &[&str] = &[
-    EVENT_LISTEN_ATTRIBUTE,
-    EVENT_STOP_ATTRIBUTE,
-    EVENT_CAPTURE_ATTRIBUTE,
-    EVENT_CAPTURE_STOP_ATTRIBUTE,
-];
 
 /// Attributes the control surface reads.
 const CONTROL_ATTRIBUTES: &[&str] = &[
@@ -429,7 +407,6 @@ pub fn core_authoring_fragment() -> UIAuthoringFragment {
         (CONTROL_ATTRIBUTES, CONTROL_SCENARIO),
         (INPUT_PROMPT_ATTRIBUTES, INPUT_PROMPT_SCENARIO),
         (ACTION_ATTRIBUTES, ACTION_SCENARIO),
-        (EVENT_ATTRIBUTES, ACTION_SCENARIO),
         (POPUP_ATTRIBUTES, POPUP_SCENARIO),
         (ACCESSIBILITY_ATTRIBUTES, ACCESSIBILITY_SCENARIO),
         (FOCUS_ATTRIBUTES, FOCUS_SCENARIO),
@@ -457,20 +434,6 @@ pub fn core_authoring_fragment() -> UIAuthoringFragment {
 /// the compiler keeps it for the stylesheet rather than refusing it.
 pub fn is_author_data_attribute(name: &str) -> bool {
     name.strip_prefix("data-").is_some_and(|rest| !rest.is_empty())
-}
-
-/// The `(event, phase)` set `name` spells in `acacia-on` and `acacia-on-stop`.
-///
-/// Names come from [`UI_EVENT_NAMES`], matching only the phases published for
-/// that web event name.
-pub fn authored_event(name: &str) -> Option<UIEventSet> {
-    let mut events = UIEventSet::EMPTY;
-    for row in UI_EVENT_NAMES {
-        if row.name == name {
-            events |= UIEventSet::of(row.id, row.phase);
-        }
-    }
-    (!events.is_empty()).then_some(events)
 }
 
 fn entries(

@@ -533,8 +533,8 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 #any-dlg, #req-dlg { width: 60px; height: 30px; padding: 0; border: 0; }
 </style></head><body>
 <button id="opener" command="show-modal" commandfor="any-dlg"></button>
-<dialog id="any-dlg" closedby="any" acacia-on="pointerdown click"></dialog>
-<dialog id="req-dlg" acacia-on="pointerdown click"></dialog>
+<dialog id="any-dlg" closedby="any"></dialog>
+<dialog id="req-dlg"></dialog>
 </body></html>"#;
         let (mut world, canvas) = navigation_world(html);
         settle(&mut world);

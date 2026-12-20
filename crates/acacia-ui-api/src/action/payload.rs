@@ -13,14 +13,6 @@ use crate::option::{UIOptionElementId, UIOptionValue};
 use crate::value::UIValue;
 
 crate::abi_record! {
-    /// Mount state carried by the mount events.
-    pub struct UIActionMount {
-        /// Mount generation the element entered or left.
-        pub mounted_generation: u32,
-    }
-}
-
-crate::abi_record! {
     /// Wheel or trackpad movement carried by the scroll events.
     pub struct UIActionScroll {
         /// Horizontal movement in logical window units.
@@ -91,8 +83,6 @@ crate::abi_union! {
         variants {
             /// Nothing beyond the envelope.
             None = 0,
-            /// Mount and unmount state.
-            Mount = 1 (mount: UIActionMount),
             /// Pointer facts.
             Pointer = 2 (facts: UIPointerFacts),
             /// Wheel or trackpad movement.

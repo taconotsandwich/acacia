@@ -21,7 +21,7 @@ use acacia_ui_api::{
     AbiDecodeError, AbiType, UI_ABI_MAX_ACTION_COUNT, UIActionBatch, UIActionCommand, UIActionCursor,
     UIActionCursorOverrun, UIActionDrag, UIActionEvent, UIActionModifiers, UIActionPayload, UIActionPayloadData,
     UIActionReadError, UIActionReadErrorData, UICollectionKey, UIDispatchPhase, UIElementId, UIEventKey, UIEventPhase,
-    UIEventSet, UIMessageRootKind, UIMessageWriter, UIOptionActionReadError, UIOptionCollectionKey, UIOptionElementId,
+    UIMessageRootKind, UIMessageWriter, UIOptionActionReadError, UIOptionCollectionKey, UIOptionElementId,
     UIOptionValue, UISliceRef, UIStringRef, UIValue, UIValueData,
 };
 
@@ -40,25 +40,15 @@ pub struct UIActionRecord {
     pub event: UIActionEvent,
 }
 
-/// The element one action is addressed to: the node a direct in-process
-/// consumer reads, and the handle every language surface reads.
+/// The target element one event is addressed to, together with its ancestor
+/// chain from direct parent to outermost root.
 #[derive(Clone, Debug)]
 pub struct UIActionSource {
     pub node: u32,
     pub element: UIElementId,
     pub authored_id: String,
     pub collection: Option<(UIElementId, crate::UISelectionKey)>,
-    pub stop: UIEventSet,
-    pub listeners: Vec<UIActionListener>,
-}
-
-/// An ancestor on the path between the root and the element an action happened at.
-#[derive(Clone, Debug, Default)]
-pub struct UIActionListener {
-    pub hears: UIEventSet,
-    pub hears_capture: UIEventSet,
-    pub capture_stop: UIEventSet,
-    pub source: UIActionSource,
+    pub ancestors: Vec<UIElementId>,
 }
 
 impl Default for UIActionSource {
@@ -68,15 +58,14 @@ impl Default for UIActionSource {
             element: UIElementId::NONE,
             authored_id: String::new(),
             collection: None,
-            stop: UIEventSet::EMPTY,
-            listeners: Vec::new(),
+            ancestors: Vec::new(),
         }
     }
 }
 
 /// Whether an active code listener hears this event on the mounted path.
 pub fn has_listener(instance: &crate::MountedUIInstance, node: u32, key: UIEventKey) -> bool {
-    instance.needs_code_path(key) && instance.has_code_listener(&UIActionSource::new(instance, node), key, true)
+    instance.has_code_listener_on_node(node, key, true)
 }
 
 /// The sequences a reader can be served: from `oldest`, produced in
@@ -94,7 +83,6 @@ pub struct UIActionWindow {
 pub struct UIActionSink<'a> {
     queue: &'a mut EngineEventQueue,
     staging: Vec<u8>,
-    scratch_ancestors: Vec<u32>,
     scratch_arena: Vec<u8>,
     pending: Option<u64>,
 }
@@ -104,7 +92,6 @@ impl<'a> UIActionSink<'a> {
         Self {
             queue,
             staging: Vec::new(),
-            scratch_ancestors: Vec::new(),
             scratch_arena: Vec::new(),
             pending: None,
         }
@@ -176,61 +163,18 @@ impl<'a> UIActionSink<'a> {
             payload,
             origin: source.element,
         };
-        // Phase 1: capture (outermost ancestor to parent of target).
-        for listener in source.listeners.iter().rev() {
-            if listener.hears_capture.contains(key.id, key.phase)
-                && !deliver_source_to_queue(
-                    self.queue,
-                    &mut self.scratch_arena,
-                    &listener.source,
-                    &action,
-                    UIDispatchPhase::Capture,
-                    &self.staging,
-                )
-            {
-                return false;
-            }
-            if listener.capture_stop.contains(key.id, key.phase) {
-                return true;
-            }
-        }
-        // Phase 2: target.
-        if !deliver_source_to_queue(
+        deliver_source_to_queue(
             self.queue,
             &mut self.scratch_arena,
             &source,
             &action,
             UIDispatchPhase::Target,
             &self.staging,
-        ) {
-            return false;
-        }
-        if source.stop.contains(key.id, key.phase) || !key.id.bubbles(key.phase) {
-            return true;
-        }
-        // Phase 3: bubble (parent to outermost ancestor).
-        for listener in &source.listeners {
-            if listener.hears.contains(key.id, key.phase)
-                && !deliver_source_to_queue(
-                    self.queue,
-                    &mut self.scratch_arena,
-                    &listener.source,
-                    &action,
-                    UIDispatchPhase::Bubble,
-                    &self.staging,
-                )
-            {
-                break;
-            }
-            if listener.source.stop.contains(key.id, key.phase) {
-                break;
-            }
-        }
-        true
+        )
     }
 
-    /// Dispatch one action directly from `instance` without cloning ancestor
-    /// snapshots, reusing scratch buffers across pushes in the frame.
+    /// Dispatch one event directly from `instance`, queuing for code listeners
+    /// when any listener hears the event or emitting one target record directly.
     #[allow(clippy::too_many_arguments)]
     pub fn push_node(
         &mut self,
@@ -243,11 +187,10 @@ impl<'a> UIActionSink<'a> {
         payload: UIActionPayload,
     ) -> bool {
         self.pending = None;
-        if instance.needs_code_path(key) || instance.dispatch_queue.dispatching() {
+        if instance.dispatch_queue.dispatching() || instance.has_code_listener_on_node(node, key, false) {
             let source = UIActionSource::new(instance, node);
             return self.push_mounted(instance, canvas, source, window, key, modifiers, payload);
         }
-        let dom = instance.dom();
         let origin = instance.identify(node);
         let action = UIAction {
             canvas,
@@ -257,53 +200,7 @@ impl<'a> UIActionSink<'a> {
             payload,
             origin,
         };
-        let bubbles = key.id.bubbles(key.phase);
-        let need_capture = dom.any_capture_events.contains(key.id, key.phase)
-            || dom.any_capture_stop_events.contains(key.id, key.phase);
-        let need_bubble = bubbles
-            && (dom.any_on_events.contains(key.id, key.phase) || dom.any_stop_events.contains(key.id, key.phase));
-
-        self.scratch_ancestors.clear();
-        if need_capture || need_bubble {
-            let view = instance.view();
-            let mut ancestor = view.live_node(node).and_then(|live| live.parent());
-            while let Some(index) = ancestor {
-                let Some(live) = view.live_node(index) else {
-                    break;
-                };
-                if !live.node().is_select_picker {
-                    self.scratch_ancestors.push(index);
-                }
-                ancestor = live.parent();
-            }
-        }
-
-        // Phase 1: capture (outermost ancestor to parent of target).
-        if need_capture {
-            for i in (0..self.scratch_ancestors.len()).rev() {
-                let index = self.scratch_ancestors[i];
-                let authored = &dom.nodes[index as usize];
-                if authored.capture_events.contains(key.id, key.phase)
-                    && !deliver_node_to_queue(
-                        self.queue,
-                        &mut self.scratch_arena,
-                        instance,
-                        index,
-                        &action,
-                        UIDispatchPhase::Capture,
-                        &self.staging,
-                    )
-                {
-                    return false;
-                }
-                if authored.capture_stop_events.contains(key.id, key.phase) {
-                    return true;
-                }
-            }
-        }
-
-        // Phase 2: target.
-        if !deliver_node_to_queue(
+        deliver_node_to_queue(
             self.queue,
             &mut self.scratch_arena,
             instance,
@@ -311,38 +208,10 @@ impl<'a> UIActionSink<'a> {
             &action,
             UIDispatchPhase::Target,
             &self.staging,
-        ) {
-            return false;
-        }
-        if !need_bubble || dom.nodes[node as usize].stop_events.contains(key.id, key.phase) {
-            return true;
-        }
-
-        // Phase 3: bubble (parent to outermost ancestor).
-        for i in 0..self.scratch_ancestors.len() {
-            let index = self.scratch_ancestors[i];
-            let authored = &dom.nodes[index as usize];
-            if authored.on_events.contains(key.id, key.phase)
-                && !deliver_node_to_queue(
-                    self.queue,
-                    &mut self.scratch_arena,
-                    instance,
-                    index,
-                    &action,
-                    UIDispatchPhase::Bubble,
-                    &self.staging,
-                )
-            {
-                break;
-            }
-            if authored.stop_events.contains(key.id, key.phase) {
-                break;
-            }
-        }
-        true
+        )
     }
 
-    /// Publish an action whose source was captured before a state transition.
+    /// Publish an event whose source was captured before a state transition.
     #[allow(clippy::too_many_arguments)]
     pub fn push_mounted(
         &mut self,
@@ -355,20 +224,25 @@ impl<'a> UIActionSink<'a> {
         payload: UIActionPayload,
     ) -> bool {
         self.pending = None;
-        if instance.dispatch_queue.dispatching()
-            || (instance.needs_code_path(key) && instance.has_code_listener(&source, key, false))
-        {
-            if key.id.payload_kind(key.phase) != Some(payload.kind()) {
-                return false;
-            }
-            let action = UIAction {
-                canvas,
-                window,
-                key,
-                modifiers,
-                payload,
-                origin: source.element,
-            };
+        let action = UIAction {
+            canvas,
+            window,
+            key,
+            modifiers,
+            payload,
+            origin: source.element,
+        };
+        if !deliver_source_to_queue(
+            self.queue,
+            &mut self.scratch_arena,
+            &source,
+            &action,
+            UIDispatchPhase::Target,
+            &self.staging,
+        ) {
+            return false;
+        }
+        if instance.dispatch_queue.dispatching() || instance.has_code_listener(&source, key, false) {
             let cancelable = key.id.cancelable(key.phase) && instance.has_code_listener(&source, key, true);
             let id = instance.dispatch_queue.push(PendingEvent {
                 action,
@@ -376,9 +250,8 @@ impl<'a> UIActionSink<'a> {
                 arena: self.staging.clone(),
             });
             self.pending = cancelable.then_some(id);
-            return true;
         }
-        self.push(canvas, source, window, key, modifiers, payload)
+        true
     }
 
     /// The last publication's pending ID if an active listener can cancel it.
@@ -651,12 +524,15 @@ fn deliver_borrowed_to_queue(
         return false;
     }
     let bytes = std::mem::take(scratch_arena);
-    let Some((event, bytes)) = action_for_source(
-        queue.frame(),
-        queue.next_cursor(),
-        source,
+    let Some((event, bytes)) = action_for_delivery(
+        DeliveryTarget {
+            frame: queue.frame(),
+            sequence: queue.next_cursor(),
+            current_target: source.element,
+            target: source,
+            dispatch_phase,
+        },
         action,
-        dispatch_phase,
         staging,
         bytes,
     ) else {
@@ -702,28 +578,33 @@ fn deliver_borrowed_to_queue(
     result
 }
 
-fn action_for_source(
+struct DeliveryTarget<'a> {
     frame: u64,
     sequence: u64,
-    source: BorrowedSource<'_>,
-    action: &UIAction,
+    current_target: UIElementId,
+    target: BorrowedSource<'a>,
     dispatch_phase: UIDispatchPhase,
+}
+
+fn action_for_delivery(
+    delivery: DeliveryTarget<'_>,
+    action: &UIAction,
     staging: &[u8],
     mut bytes: Vec<u8>,
 ) -> Option<(UIActionEvent, Vec<u8>)> {
     let event = UIActionEvent::new(
-        frame,
-        sequence,
+        delivery.frame,
+        delivery.sequence,
         action.window,
-        source.element,
+        delivery.current_target,
         action.key,
         action.modifiers,
         action.payload,
     )?;
     bytes.clear();
     let mut arena = LocalArena { bytes };
-    let authored_id = arena.push_str(source.authored_id)?;
-    let (collection_view, collection_key) = match source.collection {
+    let authored_id = arena.push_str(delivery.target.authored_id)?;
+    let (collection_view, collection_key) = match delivery.target.collection {
         Some((view, key)) => {
             let key = match key {
                 crate::UISelectionKey::Integer(value) => UICollectionKey::integer(*value),
@@ -744,7 +625,7 @@ fn action_for_source(
     event.collection_view = collection_view;
     event.collection_key = collection_key;
     event.payload = payload;
-    event.dispatch_phase = dispatch_phase;
+    event.dispatch_phase = delivery.dispatch_phase;
 
     Some((event, arena.bytes))
 }
@@ -844,7 +725,6 @@ fn rewrite_payload(
             ..drag
         }),
         UIActionPayloadData::None
-        | UIActionPayloadData::Mount(_)
         | UIActionPayloadData::Pointer(_)
         | UIActionPayloadData::Scroll(_)
         | UIActionPayloadData::Focus(_)

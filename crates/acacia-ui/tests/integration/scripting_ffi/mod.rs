@@ -388,7 +388,6 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     assert_eq!(
         kinds(&reads[1]),
         vec![
-            (UIEventId::Mount, UIEventPhase::Start),
             // `pointerenter` on html, body and the action element.
             (UIEventId::Hover, UIEventPhase::Start),
             (UIEventId::Hover, UIEventPhase::Start),
@@ -396,8 +395,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
             (UIEventId::Hover, UIEventPhase::Update),
             (UIEventId::Press, UIEventPhase::Start),
         ],
-        "the press must reach a managed Update in its own frame, behind the \
-         mount the previous frame published after Update"
+        "the press must reach a managed Update in its own frame"
     );
     assert_eq!(
         kinds(&reads[2]),

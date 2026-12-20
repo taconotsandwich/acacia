@@ -266,33 +266,42 @@ fn a_frame_leaves_every_canvas_semantics_current() {
     );
 }
 
-/// A mount published in one frame's `LateUpdate` is still readable from the
-/// next frame's `Update` through a cursor. The stream never drains, so
-/// opening a new frame does not hide what a consumer has not read yet.
+/// An event published in one frame's `LateUpdate` is still readable from the
+/// next frame's `Update` through a cursor.
 #[test]
-fn mount_published_after_update_is_readable_from_the_next_frame() {
+fn event_published_after_update_is_readable_from_the_next_frame() {
     let (mut app, canvas) = action_probe_app();
     app.run_frame(FrameExecution::UpdateOnly);
 
+    {
+        let store = app.world.resource::<UIDocumentStore>();
+        let state = store.get(canvas).expect("canvas mounted");
+        let root = state.root();
+        let source = acacia_ui_mount::UIActionSource::new(state, root);
+        let mut queue = app
+            .world
+            .resources()
+            .borrow_mut::<acacia_events::EngineEventQueue>()
+            .unwrap();
+        let mut sink = acacia_ui_mount::UIActionSink::new(&mut queue);
+        assert!(sink.push(
+            canvas,
+            source,
+            0,
+            UIEventId::Reset.at(UIEventPhase::End),
+            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::None),
+        ));
+    }
     let cursor = app.world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
-    let mount_frame = app.world.resource::<acacia_events::EngineEventQueue>().frame();
-    let mounted = app
-        .world
-        .resource::<acacia_events::EngineEventQueue>()
-        .ui_actions()
-        .iter()
-        .filter(|record| record.event.what() == (UIEventId::Mount, UIEventPhase::Start))
-        .count();
-    assert_eq!(mounted, 1, "the canvas mounts once");
+    let event_frame = app.world.resource::<acacia_events::EngineEventQueue>().frame();
 
-    // The probe read `Update` of the mounting frame and saw nothing; the mount
-    // lands after it.
     assert!(app.world.resource::<UpdateActionProbe>().frames[0].is_empty());
 
     app.run_frame(FrameExecution::UpdateOnly);
     let stream = app.world.resource::<acacia_events::EngineEventQueue>();
     assert!(
-        stream.ui_frame() > mount_frame,
+        stream.ui_frame() > event_frame,
         "a new frame is open by the second Update"
     );
     let bytes = stream
@@ -305,13 +314,13 @@ fn mount_published_after_update_is_readable_from_the_next_frame() {
     assert!(
         events
             .iter()
-            .any(|event| event.what() == (UIEventId::Mount, UIEventPhase::Start)),
-        "the previous frame's mount must still be readable, got {:?}",
+            .any(|event| event.what() == (UIEventId::Reset, UIEventPhase::End)),
+        "the previous frame's event must still be readable, got {:?}",
         events.iter().map(|event| event.what()).collect::<Vec<_>>()
     );
     assert!(
         cursor <= batch.next_cursor.value(),
-        "the batch advances the cursor past the mount"
+        "the batch advances the cursor past the event"
     );
 }
 

@@ -382,22 +382,6 @@ pub(super) fn controls() {
 }
 
 pub(super) fn actions() {
-    let markup = concat!(
-        r#"<!DOCTYPE html><html><body><div id="scope" acacia-on-capture="focus" "#,
-        r#"acacia-on-stop-capture="scroll"><input></div></body></html>"#,
-    );
-    let (world, entity) = input_canvas(markup, 200, 100);
-    let state = canvas(&world, entity);
-    let scope = state.dom().node(node_index(&world, entity, "#scope"));
-    use acacia_ui_api::{UIEventId, UIEventPhase, UIEventSet};
-    assert_eq!(
-        scope.capture_events,
-        UIEventSet::of(UIEventId::Focus, UIEventPhase::Start)
-    );
-    assert_eq!(
-        scope.capture_stop_events,
-        UIEventSet::of(UIEventId::Scroll, UIEventPhase::Update)
-    );
     aria_keyshortcuts_is_a_label_only();
     a_release_over_a_compatible_target_drops_on_it_and_then_ends();
     event_delivery::a_listening_ancestor_receives_a_copy_naming_where_it_happened();

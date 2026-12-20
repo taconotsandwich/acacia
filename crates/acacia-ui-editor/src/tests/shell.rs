@@ -30,7 +30,7 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
     app.world.register_event::<UIActionEvent>();
 
     let doc = acacia_editor_test_support::ui_documents::document(
-        r#"<!DOCTYPE html><html><body><div id="box" acacia-on="layout"></div></body></html>"#,
+        r#"<!DOCTYPE html><html><body><div id="box"></div></body></html>"#,
     );
     let canvas = app.world.spawn();
     app.world
@@ -38,14 +38,34 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
         .insert(canvas, MountedUIInstance::new(Arc::new(doc), None));
     ui_style_resolution_system(&mut app.world);
     ui_layout_system(&mut app.world);
+    {
+        let store = app.world.resource::<UIDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        let node = state.find_authored_node("box").unwrap();
+        let source = acacia_ui_mount::UIActionSource::new(state, node);
+        let mut queue = app
+            .world
+            .resources()
+            .borrow_mut::<acacia_events::EngineEventQueue>()
+            .unwrap();
+        let mut sink = acacia_ui_mount::UIActionSink::new(&mut queue);
+        assert!(sink.push(
+            canvas,
+            source,
+            0,
+            acacia_ui_api::UIEventId::Reset.at(acacia_ui_api::UIEventPhase::End),
+            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::None),
+        ));
+    }
     ui_script_action_publish_system(&mut app.world);
 
     let event = app
         .world
         .read_events::<UIActionEvent>()
-        .expect("layout action published")
+        .expect("reset action published")
         .first()
-        .expect("layout action event present")
+        .expect("reset action event present")
         .clone();
     let thread = SessionThread::spawn(EditorSession::default).unwrap();
     let session = thread.handle();

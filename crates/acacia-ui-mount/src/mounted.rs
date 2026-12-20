@@ -799,7 +799,7 @@ impl UIDocumentStore {
     ) -> bool {
         self.canvases
             .get(&canvas)
-            .is_some_and(|state| state.code_listeners.on(element).iter().any(|slot| slot.id == listener))
+            .is_some_and(|state| state.code_listeners.contains(element, listener))
     }
 
     /// Remove every listener `owner` owns on every canvas, or only those of

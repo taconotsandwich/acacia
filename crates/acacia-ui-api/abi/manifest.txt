@@ -8,8 +8,8 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 0
-types 167
-events 46
+types 166
+events 43
 
 primitive u8 size=1 align=1 lifetime=inline
 
@@ -608,9 +608,6 @@ union UICollectionChange size=104 align=8 discriminant=UICollectionChangeKind pa
   variant Remove = 3 payload=UICollectionKey
   variant Clear = 4
 
-record UIActionMount size=4 align=4 lifetime=inline
-  field mounted_generation: u32 offset=0 size=4 align=4 lifetime=inline
-
 record UIActionScroll size=8 align=4 lifetime=inline
   field delta_x: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
   field delta_y: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
@@ -638,7 +635,6 @@ record UIActionWheel size=64 align=8 lifetime=inline
 
 enum UIActionPayloadKind size=4 align=4 repr=u32 lifetime=inline
   variant None = 0
-  variant Mount = 1
   variant Pointer = 2
   variant Scroll = 3
   variant Focus = 5
@@ -650,7 +646,6 @@ enum UIActionPayloadKind size=4 align=4 repr=u32 lifetime=inline
 
 union UIActionPayload size=128 align=8 discriminant=UIActionPayloadKind payload_offset=8 payload_size=120 lifetime=arena
   variant None = 0
-  variant Mount = 1 payload=UIActionMount
   variant Pointer = 2 payload=UIPointerFacts
   variant Scroll = 3 payload=UIActionScroll
   variant Focus = 5 payload=UIOptionElementId
@@ -661,7 +656,6 @@ union UIActionPayload size=128 align=8 discriminant=UIActionPayloadKind payload_
   variant Wheel = 10 payload=UIActionWheel
 
 enum UIEventId size=4 align=4 repr=u32 lifetime=inline
-  variant Mount = 0
   variant Hover = 1
   variant Press = 2
   variant Click = 3
@@ -676,7 +670,6 @@ enum UIEventId size=4 align=4 repr=u32 lifetime=inline
   variant Key = 14
   variant Transition = 15
   variant Animation = 16
-  variant Layout = 17
   variant Load = 18
   variant Input = 19
   variant DoubleClick = 20
@@ -1070,8 +1063,6 @@ record UIAbiMessageHeader size=32 align=4 lifetime=inline
   field arena_byte_len: u32 offset=24 size=4 align=4 lifetime=inline
   field reserved: u32 offset=28 size=4 align=4 constraint=reserved lifetime=inline
 
-event Mount Start payload=Mount
-event Mount End payload=Mount
 event Hover Start payload=Pointer
 event Hover Update payload=Pointer
 event Hover End payload=Pointer
@@ -1107,7 +1098,6 @@ event Animation Start payload=None
 event Animation Update payload=None
 event Animation End payload=None
 event Animation Cancel payload=None
-event Layout End payload=None
 event Input End payload=Value
 event Input Cancel payload=Value
 event DoubleClick End payload=Pointer

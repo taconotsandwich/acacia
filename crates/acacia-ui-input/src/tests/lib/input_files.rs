@@ -17,7 +17,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #one { position: absolute; left: 20px; top: 20px; width: 200px; }
 #many { position: absolute; left: 20px; top: 100px; width: 200px; }
 </style></head><body>
-<div id="area" acacia-on="cancel">
+<div id="area">
 <input type="file" id="one" accept=".PNG,.jpg">
 <input type="file" id="many" multiple>
 </div>
@@ -95,12 +95,7 @@ fn activating_asks_the_window_for_a_dialog_and_takes_the_files_chosen() {
     click_at(&mut world, ON_ONE);
     let again = requests(&mut world).remove(0);
     answer(&mut world, &again, Ok(chosen(&["/a.png"])));
-    let area = node_index(&world, canvas, "#area");
-    assert_eq!(
-        addressed(&world, CANCEL),
-        [(canvas, one), (canvas, area)],
-        "the same file is no change"
-    );
+    assert_eq!(addressed(&world, CANCEL), [(canvas, one)], "the same file is no change");
     assert!(addressed(&world, CHANGE).is_empty());
 }
 
@@ -121,9 +116,10 @@ fn a_dismissed_dialog_or_one_never_shown_is_a_cancel_that_keeps_the_files() {
         let area = node_index(&world, canvas, "#area");
         assert_eq!(
             addressed(&world, CANCEL),
-            [(canvas, one), (canvas, area)],
-            "and bubbles to the ancestor listening for it"
+            [(canvas, one)],
+            "cancel targets the file input (and bubbles through code listeners)"
         );
+        let _ = area;
         assert!(addressed(&world, INPUT).is_empty());
         assert_eq!(files(&world, canvas, one), chosen(&["/a.png"]).unwrap());
     }

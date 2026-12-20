@@ -10,9 +10,9 @@ use crate::value::UIValue;
 
 use crate::action::{
     UI_EVENT_NAMES, UI_EVENT_TABLE, UIActionBatch, UIActionCommand, UIActionCursorOverrun, UIActionDrag, UIActionEvent,
-    UIActionMount, UIActionPayload, UIActionPayloadData, UIActionPayloadKind, UIActionPopup, UIActionReadError,
-    UIActionReadErrorData, UIActionScroll, UIActionWheel, UIDispatchPhase, UIEventId, UIEventKey, UIEventPhase,
-    UIEventSet,
+    UIActionPayload, UIActionPayloadData, UIActionPayloadKind, UIActionPopup, UIActionReadError, UIActionReadErrorData,
+    UIActionScroll, UIActionWheel, UIDispatchPhase, UIEventId, UIEventKey, UIEventPhase, UIEventSet, dom_event_name,
+    dom_event_pairs, is_dom_event_name,
 };
 
 fn facts(delta_x: f32, delta_y: f32) -> UIPointerFacts {
@@ -118,8 +118,11 @@ fn an_action_carrying_the_wrong_payload_is_refused() {
 
 #[test]
 fn a_mismatched_pair_is_rejected_on_decode() {
-    let payload = UIActionPayload::new(UIActionPayloadData::Mount(UIActionMount { mounted_generation: 2 }));
-    let mut action = event(UIEventId::Mount.at(UIEventPhase::Start), payload).expect("mount payload is accepted");
+    let payload = UIActionPayload::new(UIActionPayloadData::Scroll(UIActionScroll {
+        delta_x: 1.0,
+        delta_y: 2.0,
+    }));
+    let mut action = event(UIEventId::Scroll.at(UIEventPhase::Update), payload).expect("scroll payload is accepted");
     (action.event, action.phase) = (UIEventId::Click, UIEventPhase::End);
     let bytes = encoded(&action);
     assert!(matches!(
@@ -142,9 +145,9 @@ fn a_pair_the_table_does_not_carry_is_rejected_on_decode() {
 #[test]
 fn a_row_of_the_table_is_all_an_event_needs_to_be_published() {
     let nothing = UIActionPayload::new(UIActionPayloadData::None);
-    let layout = event(UIEventId::Layout.at(UIEventPhase::End), nothing).expect("the table carries the pair");
-    assert_eq!(layout.what(), (UIEventId::Layout, UIEventPhase::End));
-    assert_eq!(UIActionEvent::abi_read(&encoded(&layout)), Ok(layout));
+    let reset = event(UIEventId::Reset.at(UIEventPhase::End), nothing).expect("the table carries the pair");
+    assert_eq!(reset.what(), (UIEventId::Reset, UIEventPhase::End));
+    assert_eq!(UIActionEvent::abi_read(&encoded(&reset)), Ok(reset));
     assert!(event(UIEventId::Load.at(UIEventPhase::End), nothing).is_none());
 }
 
@@ -152,7 +155,6 @@ fn a_row_of_the_table_is_all_an_event_needs_to_be_published() {
 fn every_payload_variant_round_trips() {
     let payloads = [
         UIActionPayloadData::None,
-        UIActionPayloadData::Mount(UIActionMount { mounted_generation: 4 }),
         UIActionPayloadData::Pointer(facts(0.0, 0.0)),
         UIActionPayloadData::Scroll(UIActionScroll {
             delta_x: -1.0,
@@ -220,7 +222,6 @@ fn wheel_rejects_invalid_units_deltas_and_reserved_bytes() {
 #[test]
 fn dom_event_flags_follow_the_web_event_types() {
     let non_bubbling = [
-        "mount",
         "pointerenter",
         "pointerleave",
         "scroll",
@@ -229,10 +230,8 @@ fn dom_event_flags_follow_the_web_event_types() {
         "blur",
         "cancel",
         "toggle",
-        "layout",
     ];
     let non_composed = [
-        "mount",
         "pointerenter",
         "pointerleave",
         "scroll",
@@ -242,7 +241,6 @@ fn dom_event_flags_follow_the_web_event_types() {
         "reset",
         "cancel",
         "toggle",
-        "layout",
     ];
     for named in UI_EVENT_NAMES {
         let row = UI_EVENT_TABLE
@@ -395,7 +393,14 @@ fn every_published_event_pair_has_a_web_name_in_the_explicit_table() {
             named.id,
             named.phase
         );
+        assert_eq!(dom_event_name(named.id, named.phase), Some(named.name));
+        assert!(is_dom_event_name(named.name));
+        assert!(dom_event_pairs(named.name).contains(named.id, named.phase));
     }
+    assert!(!is_dom_event_name("mount"));
+    assert!(!is_dom_event_name("layout"));
+    assert!(!is_dom_event_name("pan"));
+    assert!(!is_dom_event_name("pinch"));
 }
 
 #[test]
@@ -412,7 +417,7 @@ fn event_set_addresses_each_id_and_phase_at_bit_id_times_four_plus_phase() {
     assert!(enter.contains(UIEventId::Hover, UIEventPhase::Start));
     assert!(!enter.contains(UIEventId::Hover, UIEventPhase::Update));
     assert!(!enter.contains(UIEventId::Hover, UIEventPhase::End));
-    assert!(!enter.contains(UIEventId::Mount, UIEventPhase::Start));
+    assert!(!enter.contains(UIEventId::Click, UIEventPhase::End));
 
     let leave = UIEventSet::of(UIEventId::Hover, UIEventPhase::End);
     assert_eq!(leave.bits(), bit(1, 2));

@@ -15,8 +15,7 @@ Package: `acacia-ui`. Zone: runtime.
   document (`load_ui_source`, `resolve_ui_source`).
 - Compiles elements, identities, bindings, components, slots, item
   templates, tables, select popups and inline CSS into compiled parts,
-  and reports every problem as `UICompileErrors`. Authored event
-  attributes compile to listener and stop masks for capture and bubbling.
+  and reports every problem as `UICompileErrors`.
 - Describes a document for the editor (`describe_ui_document`): its
   elements, attributes, bindings, components and packages.
 - Assembles the authoring manifest from the engine's fragments and the
@@ -84,8 +83,8 @@ Package: `acacia-ui`. Zone: runtime.
    A page without `<!DOCTYPE html>` is refused as `MissingDoctype`, so
    every page lays out in standards mode; html5ever's quirks verdict on
    the entry document decides, so a legacy quirks doctype is refused too.
-7. `class`, `acacia-on` and `acacia-on-stop` split on ASCII whitespace
-   only, as HTML splits a set of space-separated tokens.
+7. `class` splits on ASCII whitespace only, as HTML splits a set of
+   space-separated tokens.
 8. Every text node compiles, whitespace-only runs included, so the
    resolved CSS `white-space` decides what renders. Whitespace inside an
    `<svg>`, which renders no character data, is left out, and whitespace

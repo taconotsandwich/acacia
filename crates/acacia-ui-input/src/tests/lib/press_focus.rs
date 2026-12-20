@@ -446,7 +446,7 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
 #pop { width: 60px; height: 20px; }
 </style></head><body>
   <div id="outer" command="--outer">
-    <button id="go" command="--go" acacia-on="click">
+    <button id="go" command="--go">
       <div id="go-icon"></div><label id="go-lbl">Go</label>
     </button>
     <button id="open-pop" command="show-popover" commandfor="pop">
@@ -501,8 +501,8 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
     );
     assert_eq!(
         addressed(&world, (UIEventId::Click, UIEventPhase::End)),
-        vec![(entity, go_icon), (entity, go)],
-        "click targets the child and bubbles to the listening button"
+        vec![(entity, go_icon)],
+        "click targets the child and writes one target record"
     );
     let commands: Vec<_> = world
         .resource::<acacia_events::EngineEventQueue>()

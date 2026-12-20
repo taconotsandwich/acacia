@@ -1,11 +1,8 @@
-use crate::authoring::{
-    BIND_STYLE_ATTRIBUTE, CORE_AUTHORING_OWNER, EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE, authored_event,
-    core_authoring_fragment, is_author_data_attribute,
-};
+use crate::authoring::{BIND_STYLE_ATTRIBUTE, CORE_AUTHORING_OWNER, core_authoring_fragment, is_author_data_attribute};
 use crate::compiled::binding_attributes;
 use acacia_ui_api::{
     SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UIAuthoringEntryKind, UIAuthoringObligation, UIEventId, UIEventPhase,
-    UIEventSet,
+    UIEventSet, dom_event_pairs,
 };
 
 fn names(kind: UIAuthoringEntryKind) -> Vec<String> {
@@ -196,18 +193,22 @@ fn every_attribute_the_popup_manager_reads_is_authorable() {
 }
 
 #[test]
-fn the_event_walk_attributes_are_authorable() {
+fn removed_event_attributes_are_not_authorable() {
     let attributes = names(UIAuthoringEntryKind::Attribute);
 
-    for stated in [EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE] {
-        assert!(attributes.iter().any(|name| name == stated), "{stated}");
+    for removed in [
+        "acacia-on",
+        "acacia-on-stop",
+        "acacia-on-capture",
+        "acacia-on-stop-capture",
+    ] {
+        assert!(!attributes.iter().any(|name| name == removed), "removed: {removed}");
     }
 }
 
 #[test]
 fn every_published_event_pair_is_named_by_its_web_event() {
     let names = [
-        "mount",
         "pointerenter",
         "pointermove",
         "pointerleave",
@@ -220,8 +221,6 @@ fn every_published_event_pair_is_named_by_its_web_event() {
         "wheel",
         "scroll",
         "scrollend",
-        "pan",
-        "pinch",
         "focus",
         "blur",
         "focusin",
@@ -249,11 +248,11 @@ fn every_published_event_pair_is_named_by_its_web_event() {
         "animationiteration",
         "animationend",
         "animationcancel",
-        "layout",
     ];
     let mut covered = UIEventSet::EMPTY;
     for name in names {
-        let set = authored_event(name).unwrap_or_else(|| panic!("missing web event name `{name}`"));
+        let set = dom_event_pairs(name);
+        assert!(!set.is_empty(), "missing web event name `{name}`");
         covered |= set;
     }
     for row in UI_EVENT_TABLE {
@@ -266,32 +265,28 @@ fn every_published_event_pair_is_named_by_its_web_event() {
     }
 
     assert_eq!(
-        authored_event("pointerenter"),
-        Some(UIEventSet::of(UIEventId::Hover, UIEventPhase::Start))
+        dom_event_pairs("pointerenter"),
+        UIEventSet::of(UIEventId::Hover, UIEventPhase::Start)
     );
     assert_eq!(
-        authored_event("dragend"),
-        Some(
-            UIEventSet::of(UIEventId::Drag, UIEventPhase::End) | UIEventSet::of(UIEventId::Drag, UIEventPhase::Cancel)
-        )
+        dom_event_pairs("dragend"),
+        UIEventSet::of(UIEventId::Drag, UIEventPhase::End) | UIEventSet::of(UIEventId::Drag, UIEventPhase::Cancel)
     );
     assert_eq!(
-        authored_event("drop"),
-        Some(UIEventSet::of(UIEventId::DragOver, UIEventPhase::End))
+        dom_event_pairs("drop"),
+        UIEventSet::of(UIEventId::DragOver, UIEventPhase::End)
     );
     assert_eq!(
-        authored_event("toggle"),
-        Some(
-            UIEventSet::of(UIEventId::Popup, UIEventPhase::Start) | UIEventSet::of(UIEventId::Popup, UIEventPhase::End)
-        )
+        dom_event_pairs("toggle"),
+        UIEventSet::of(UIEventId::Popup, UIEventPhase::Start) | UIEventSet::of(UIEventId::Popup, UIEventPhase::End)
     );
     assert_eq!(
-        authored_event("keyup"),
-        Some(UIEventSet::of(UIEventId::Key, UIEventPhase::End) | UIEventSet::of(UIEventId::Key, UIEventPhase::Cancel))
+        dom_event_pairs("keyup"),
+        UIEventSet::of(UIEventId::Key, UIEventPhase::End) | UIEventSet::of(UIEventId::Key, UIEventPhase::Cancel)
     );
     assert_eq!(
-        authored_event("animationiteration"),
-        Some(UIEventSet::of(UIEventId::Animation, UIEventPhase::Update))
+        dom_event_pairs("animationiteration"),
+        UIEventSet::of(UIEventId::Animation, UIEventPhase::Update)
     );
 }
 
@@ -299,6 +294,10 @@ fn every_published_event_pair_is_named_by_its_web_event() {
 fn an_event_the_table_never_publishes_or_an_old_name_has_no_name() {
     for missing in [
         "load",
+        "mount",
+        "layout",
+        "pan",
+        "pinch",
         "Click",
         "",
         "hover",
@@ -309,7 +308,11 @@ fn an_event_the_table_never_publishes_or_an_old_name_has_no_name() {
         "transition",
         "animation",
     ] {
-        assert_eq!(authored_event(missing), None, "`{missing}` must not match");
+        assert_eq!(
+            dom_event_pairs(missing),
+            UIEventSet::EMPTY,
+            "`{missing}` must not match"
+        );
     }
 }
 
@@ -370,10 +373,7 @@ fn core_entries_are_engine_owned() {
 }
 
 #[test]
-fn capture_attributes_are_owned_by_the_core_action_scenario() {
-    let attributes = names(UIAuthoringEntryKind::Attribute);
-    assert!(attributes.iter().any(|name| name == "acacia-on-capture"));
-    assert!(attributes.iter().any(|name| name == "acacia-on-stop-capture"));
+fn dom_event_names_map_to_expected_pairs() {
     for (name, id, phase) in [
         ("focusin", UIEventId::FocusIn, UIEventPhase::End),
         ("focusout", UIEventId::FocusOut, UIEventPhase::End),
@@ -384,6 +384,6 @@ fn capture_attributes_are_owned_by_the_core_action_scenario() {
         ("dragover", UIEventId::DragOver, UIEventPhase::Update),
         ("pointercancel", UIEventId::Press, UIEventPhase::Cancel),
     ] {
-        assert_eq!(super::authored_event(name), Some(UIEventSet::of(id, phase)), "{name}");
+        assert_eq!(dom_event_pairs(name), UIEventSet::of(id, phase), "{name}");
     }
 }
