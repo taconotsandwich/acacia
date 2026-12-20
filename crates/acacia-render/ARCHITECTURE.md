@@ -47,7 +47,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - `RenderGraph`: rebuilt for every output. A frame graph
   (`RenderGraph::frame_scoped`) has no output and keeps every pass.
 - `AcaciaRenderFeature`: adds passes (`build`, `build_frame`), `requires` and
-  `produces` slots, jitter, `reads_motion`, per-frame and on-demand flags.
+  `produces` slots, jitter, `reads_motion`, `clusters_lights`, per-frame and on-demand flags.
 - `AcaciaRenderer`: one renderer's features, each placed once, when added, by its
   `RenderPassEvent`, then order, then id; one with no event draws where it was added.
   `CameraRenderers` holds baked and camera-kind renderers and the quality level; outputs pick renderer, else kind, else live.

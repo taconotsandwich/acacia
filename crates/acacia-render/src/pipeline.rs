@@ -454,6 +454,14 @@ impl AcaciaRenderer {
         self.features.iter().any(|entry| entry.feature.id() == id)
     }
 
+    /// Whether the shaped pipeline draws a feature that clusters lights.
+    pub(crate) fn has_light_clusters(&self) -> bool {
+        self.features
+            .iter()
+            .zip(self.drawn())
+            .any(|(entry, drawn)| drawn && entry.feature.clusters_lights())
+    }
+
     pub fn feature_index(&self, id: &str) -> Option<usize> {
         self.features.iter().position(|entry| entry.feature.id() == id)
     }

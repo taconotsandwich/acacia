@@ -6,9 +6,6 @@ use crate::{AcaciaRenderer, RenderingPath};
 use super::validation::is_2d_renderer_config;
 use super::{AcaciaRendererConfig, RenderConfigError, RenderFeatureDiagnostic};
 
-/// The feature that lists the lights reaching each cluster of the view.
-pub(super) const LIGHT_CLUSTERS: &str = "acacia::light_clusters";
-
 /// The rendering path `config` names, if it is a 3D renderer that names one.
 /// Errors on a value that names no path.
 pub fn authored_rendering_path(config: &AcaciaRendererConfig) -> Result<Option<RenderingPath>, RenderConfigError> {
@@ -23,8 +20,9 @@ pub fn authored_rendering_path(config: &AcaciaRendererConfig) -> Result<Option<R
 
 /// Shape `pipeline` for `path`, or for no path, and return a diagnostic for
 /// each feature that `config` turns on and the path draws without. The
-/// pipeline still draws then, without that feature. A pipeline without the
-/// light clusters shades every light at every pixel, which is reported too.
+/// pipeline still draws then, without that feature. A pipeline without any
+/// light-clustering feature shades every light at every pixel, which is
+/// reported too.
 pub fn shape_for_rendering_path(
     config: &AcaciaRendererConfig,
     path: Option<RenderingPath>,
@@ -44,8 +42,12 @@ pub fn shape_for_rendering_path(
         })
         .map(|feature| RenderFeatureDiagnostic::NotOnRenderingPath { feature, path })
         .collect();
-    if !pipeline.has_feature(LIGHT_CLUSTERS) {
+    if !pipeline.has_light_clusters() {
         diagnostics.push(RenderFeatureDiagnostic::NoLightClusters { path });
     }
     diagnostics
 }
+
+#[cfg(test)]
+#[path = "../tests/config/rendering_path/mod.rs"]
+mod tests;

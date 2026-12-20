@@ -10,7 +10,7 @@ pub enum RenderFeatureDiagnostic {
     /// The renderer turns `feature` on, and `path` draws without it.
     #[non_exhaustive]
     NotOnRenderingPath { feature: &'static str, path: RenderingPath },
-    /// `path` clusters its lights through `acacia::light_clusters`, which the
+    /// `path` clusters its lights through a light-clustering feature, which the
     /// renderer does not have, so it shades every light at every pixel.
     #[non_exhaustive]
     NoLightClusters { path: RenderingPath },
@@ -30,9 +30,8 @@ impl std::fmt::Display for RenderFeatureDiagnostic {
             ),
             Self::NoLightClusters { path } => write!(
                 f,
-                "the {path:?} rendering path clusters its lights through \"{}\", which the pipeline \
-                 does not have; the renderer shades every light at every pixel",
-                super::rendering_path::LIGHT_CLUSTERS
+                "the {path:?} rendering path clusters its lights, which no feature in the \
+                 pipeline builds; the renderer shades every light at every pixel"
             ),
             Self::UnsupportedOnDevice { feature } => write!(
                 f,

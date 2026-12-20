@@ -184,6 +184,10 @@ impl AcaciaRenderFeature for AcaciaLightClustersFeature {
         RenderingPaths::ALL
     }
 
+    fn clusters_lights(&self) -> bool {
+        true
+    }
+
     fn name(&self) -> &str {
         "Light Clusters"
     }

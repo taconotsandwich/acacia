@@ -324,6 +324,14 @@ pub trait AcaciaRenderFeature: Send + Sync + 'static {
         true
     }
 
+    /// Whether this feature builds the view's light clusters for lit passes.
+    /// Shaping a pipeline for a rendering path without any feature that
+    /// clusters lights reports
+    /// [`RenderFeatureDiagnostic::NoLightClusters`](crate::config::RenderFeatureDiagnostic::NoLightClusters).
+    fn clusters_lights(&self) -> bool {
+        false
+    }
+
     /// The settings this feature reads: the schema a renderer's settings
     /// for it are checked against, named by the feature id. Its fields that
     /// blend by `Lerp` are the ones a zone override may blend.
