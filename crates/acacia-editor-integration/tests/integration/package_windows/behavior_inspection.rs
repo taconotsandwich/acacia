@@ -12,13 +12,14 @@ use std::time::{Duration, Instant};
 
 use acacia_behavior::authoring::{BehaviorGraphDescriptorKeys as Keys, authored_revision};
 use acacia_behavior::inspection::BEHAVIOR_INSPECTION_DOMAIN;
+use acacia_behavior_editor::{BehaviorInspection, InspectorRow, RowSelection};
 use acacia_editor::host::EditorHost;
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
 use acacia_editor::presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel};
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_graph::{GraphElementId, GraphNode, GraphValue, NodeId};
-use acacia_graph_editor::{BehaviorInspection, InspectorRouteError, InspectorRow, RowSelection};
+use acacia_graph_editor::inspector_lines::InspectorRouteError;
 use serde_json::{Value, json};
 
 use super::behavior_graphs::{connect, enter, errors, imported, named, property_key, set_text};

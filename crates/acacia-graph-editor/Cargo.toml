@@ -36,24 +36,8 @@ host = [
     "dep:serde_json",
     "dep:uuid",
 ]
-behavior = [
-    "schemas",
-    "dep:acacia-behavior",
-    "acacia-behavior/graph-authoring",
-    "acacia-behavior/inspection",
-    "dep:acacia-binary",
-    "acacia-binary/typed-payload-encoding",
-    "dep:acacia-paths",
-    "dep:base64",
-    "dep:serde_json",
-]
-# The Animation Graph schema, which the acacia-animation3d package enables.
-animation3d = [
-    "schemas",
-    "dep:acacia-animation3d",
-    "acacia-animation3d/graph-authoring",
-    "dep:acacia-value",
-    "dep:toml",
+inspector = [
+    "dep:acacia-editor-rs",
     "dep:serde_json",
 ]
 # The Graph panel and the graph New asset items in the editor shell, which the
@@ -80,13 +64,8 @@ thiserror = {workspace = true, optional = true}
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 linkme.workspace = true
-acacia-animation3d = { path = "../acacia-animation3d", optional = true }
-acacia-value = { path = "../acacia-value", optional = true }
-acacia-behavior = { path = "../acacia-behavior", optional = true }
-acacia-binary = { path = "../acacia-binary", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
-acacia-paths = { path = "../acacia-paths", optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"], optional = true }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
@@ -99,13 +78,9 @@ acacia-ui-style = { path = "../acacia-ui-style", optional = true }
 acacia-ui-api = { path = "../acacia-ui-api", optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
-base64 = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 toml = { workspace = true, features = ["parse", "display"], optional = true }
 uuid = { workspace = true, optional = true }
-
-[build-dependencies]
-acacia-editor-build = { path = "../acacia-editor-build" }
 
 [dev-dependencies]
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }

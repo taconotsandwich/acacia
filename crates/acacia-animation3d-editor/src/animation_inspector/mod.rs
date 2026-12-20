@@ -8,12 +8,14 @@ use acacia_editor_rs::{EditorGui, EditorGuiError, EditorWindow, EditorWindows, W
 
 pub mod model;
 
-use crate::inspector_lines::{InspectorModel, InspectorRoutes, InspectorWindowCore, header_lines, on_click, section};
+use acacia_graph_editor::inspector_lines::{
+    InspectorModel, InspectorRoutes, InspectorWindowCore, header_lines, on_click, section,
+};
 use model::{AnimationInspection, AnimationInspectorError, AnimationRow};
 
 acacia_editor_rs::package_asset!("animation-inspector.html");
 
-const DOCUMENT: &str = "package://acacia-graph/animation-inspector.html";
+const DOCUMENT: &str = "package://acacia-animation3d/animation-inspector.html";
 const REFRESH: Duration = Duration::from_millis(250);
 /// As many lines of each kind as the document holds.
 const STATE_LINES: usize = 8;

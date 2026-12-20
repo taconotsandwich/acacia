@@ -111,9 +111,9 @@ behavior-identity-stale-completion:
 
 # Behavior identity: an inspection row of an older revision
 [private, group("behavior")]
-[metadata("id=behavior.identity.inspection-revision", "timeout=600", "host=any-dev-only-host", "kind=libtest", "packages=acacia-behavior")]
+[metadata("id=behavior.identity.inspection-revision", "timeout=600", "host=any-dev-only-host", "kind=libtest", "packages=acacia-behavior,acacia-graph")]
 behavior-identity-inspection-revision:
-    cargo test --locked -p acacia-graph-editor --no-default-features --features behavior --lib behavior_inspector::tests::a_row_of_an_older_revision_moves_nothing -- --exact
+    cargo test --locked -p acacia-behavior-editor --no-default-features --features graph --lib behavior_inspector::tests::a_row_of_an_older_revision_moves_nothing -- --exact
 
 # Behavior identity: invalidated handles
 [private, group("behavior")]

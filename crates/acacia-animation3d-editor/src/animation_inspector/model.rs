@@ -12,7 +12,7 @@ use acacia_core::playback::{
 use acacia_editor_rs::{Value, json};
 use serde_json::from_value;
 
-use crate::inspector_lines::{InspectorLine, InspectorRouteError, InspectorRoutes};
+use acacia_graph_editor::inspector_lines::{InspectorLine, InspectorRouteError, InspectorRoutes};
 
 /// Failure inspecting or driving animation state through editor routes.
 #[derive(Debug)]

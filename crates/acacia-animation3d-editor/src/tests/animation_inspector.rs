@@ -21,7 +21,7 @@ use acacia_ui_core::compiled::node::CompiledNodeKind;
 
 use super::AnimationInspector;
 use super::model::{AnimationInspection, EntrySelection, short};
-use crate::inspector_lines::InspectorRouteError;
+use acacia_graph_editor::inspector_lines::{InspectorRouteError, InspectorWindowCore};
 
 const ANIMATOR: &str = "22222222-2222-4222-8222-222222222222";
 const SPRITE: &str = "55555555-5555-4555-8555-555555555555";
@@ -544,11 +544,11 @@ fn the_document_holds_a_line_for_every_line_the_window_draws() {
     let assets = Assets::new();
     let editor = Editor::answering(reading("preview:4", true, &assets));
     let window = AnimationInspector {
-        core: crate::inspector_lines::InspectorWindowCore::new(read(&editor)),
+        core: InspectorWindowCore::new(read(&editor)),
     };
     let embedded = EDITOR_PACKAGE_ASSETS
         .iter()
-        .find(|asset| asset.package == "acacia-graph" && asset.path == "animation-inspector.html")
+        .find(|asset| asset.package == "acacia-animation3d" && asset.path == "animation-inspector.html")
         .expect("the package embeds the window's document");
     let document = CompiledUIDocument::from_bytes(embedded.bytes).unwrap();
 

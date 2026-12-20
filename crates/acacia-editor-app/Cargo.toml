@@ -267,7 +267,6 @@ editor-package-acacia-animation3d = [
     "acacia-animation3d-editor/host",
     "acacia-animation3d-editor/shell",
     "acacia-animation3d-editor/world-view",
-    "acacia-graph-editor?/animation3d",
     "dep:acacia-animation3d-editor",
 ]
 editor-package-acacia-timeline = [
@@ -318,7 +317,6 @@ editor-package-acacia-behavior = [
     "acacia-editor-manifest/editor-package-acacia-behavior",
     "acacia-import/acacia-behavior",
     "acacia-editor-shaders/acacia-behavior",
-    "acacia-graph-editor?/behavior",
     "dep:acacia-behavior-editor",
 ]
 editor-package-acacia-particles2d = [
@@ -389,6 +387,7 @@ editor-package-acacia-graph = [
     "acacia-animation3d-editor?/graph",
     "acacia-audio-workspace-editor?/graph",
     "acacia-audio-media-editor?/graph",
+    "acacia-behavior-editor?/graph",
     "dep:acacia-graph-editor",
 ]
 editor-package-acacia-tilemap = [

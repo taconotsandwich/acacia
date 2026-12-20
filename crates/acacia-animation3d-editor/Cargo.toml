@@ -34,6 +34,7 @@ host = [
 graph = [
     "dep:acacia-graph-editor",
     "dep:acacia-graph",
+    "acacia-editor-rs?/graph",
     "acacia-animation3d/graph-authoring",
 ]
 # What the package adds to the World View: its plugin and the imported clips,
@@ -46,13 +47,18 @@ animation2d = [
 ]
 shell = [
     "host",
+    "acacia-graph-editor?/inspector",
+    "dep:acacia-editor-build",
     "dep:acacia-editor-host",
+    "dep:acacia-editor-rs",
     "dep:acacia-editor-theme",
     "dep:acacia-editor-ui",
+    "dep:acacia-script-rs",
     "dep:acacia-ui-script",
     "dep:acacia-ui-mount",
     "dep:acacia-ui-api",
     "dep:acacia-ui-controls",
+    "dep:acacia-value",
     "dep:acacia-window",
 ]
 
@@ -70,6 +76,7 @@ acacia-editor = { path = "../acacia-editor", default-features = false, optional 
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-inspection = { path = "../acacia-inspection" }
 acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
@@ -77,10 +84,12 @@ acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "development"], optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-ui-script = { path = "../acacia-ui-script", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-api = { path = "../acacia-ui-api", optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls", optional = true }
+acacia-value = { path = "../acacia-value", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 glam = { workspace = true, optional = true }
 linkme.workspace = true
@@ -90,6 +99,9 @@ thiserror = { workspace = true, optional = true }
 toml = { workspace = true, optional = true }
 toml_edit = { workspace = true, optional = true }
 uuid.workspace = true
+
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build", optional = true }
 
 [dev-dependencies]
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
@@ -105,6 +117,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-paths = { path = "../acacia-paths" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }
 acacia-script-fields = { path = "../acacia-script-fields" }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"] }
 acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
 acacia-ui-script = { path = "../acacia-ui-script" }
 acacia-ui-core = { path = "../acacia-ui-core" }

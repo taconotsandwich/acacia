@@ -43,7 +43,7 @@ pub trait InspectorLine {
 }
 
 /// One kind of line, by `prefix-0` onward. What does not fit says how many more it has.
-pub(crate) fn section<T: InspectorLine>(lines: &mut Vec<(String, String)>, prefix: &str, count: usize, held: &[T]) {
+pub fn section<T: InspectorLine>(lines: &mut Vec<(String, String)>, prefix: &str, count: usize, held: &[T]) {
     for index in 0..count {
         let text = held.get(index).map_or("", InspectorLine::text);
         lines.push((format!("{prefix}-{index}"), text.to_owned()));
@@ -77,7 +77,7 @@ pub(crate) fn paint<T: EditorWindow>(
     Ok(())
 }
 
-pub(crate) fn on_click<T: EditorWindow>(
+pub fn on_click<T: EditorWindow>(
     gui: &EditorGui<T>,
     element: String,
     act: impl Fn(&mut T) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static,
@@ -90,12 +90,12 @@ pub(crate) fn on_click<T: EditorWindow>(
     })
 }
 
-pub(crate) trait InspectorModel {
+pub trait InspectorModel {
     fn report_error(&mut self, error: String);
 }
 
-pub(crate) struct InspectorWindowCore<W: EditorWindow, M> {
-    pub(crate) inspection: M,
+pub struct InspectorWindowCore<W: EditorWindow, M> {
+    pub inspection: M,
     gui: Option<EditorGui<W>>,
     /// The text every element shows, so an unchanged answer draws nothing.
     painted: Vec<(String, String)>,
@@ -112,8 +112,7 @@ impl<W: EditorWindow, M: Default> Default for InspectorWindowCore<W, M> {
 }
 
 impl<W: EditorWindow, M: InspectorModel> InspectorWindowCore<W, M> {
-    #[cfg(test)]
-    pub(crate) fn new(inspection: M) -> Self {
+    pub fn new(inspection: M) -> Self {
         Self {
             inspection,
             gui: None,
@@ -121,7 +120,7 @@ impl<W: EditorWindow, M: InspectorModel> InspectorWindowCore<W, M> {
         }
     }
 
-    pub(crate) fn on_enable(
+    pub fn on_enable(
         window: &WindowHandle,
         interval: Duration,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -129,12 +128,12 @@ impl<W: EditorWindow, M: InspectorModel> InspectorWindowCore<W, M> {
         Ok(())
     }
 
-    pub(crate) fn set_gui(&mut self, gui: &EditorGui<W>) {
+    pub fn set_gui(&mut self, gui: &EditorGui<W>) {
         self.gui = Some(gui.clone());
         self.painted.clear();
     }
 
-    pub(crate) fn with_routes<E: std::fmt::Display>(
+    pub fn with_routes<E: std::fmt::Display>(
         &mut self,
         act: impl FnOnce(&mut M, InspectorRoutes<'_>) -> Result<(), E>,
         render_lines: impl FnOnce(&M) -> Vec<(String, String)>,
@@ -158,7 +157,7 @@ impl<W: EditorWindow, M: InspectorModel> InspectorWindowCore<W, M> {
     }
 }
 
-pub(crate) fn header_lines(status: &str, notice: &str) -> Vec<(String, String)> {
+pub fn header_lines(status: &str, notice: &str) -> Vec<(String, String)> {
     vec![
         ("status".to_owned(), status.to_owned()),
         ("notice".to_owned(), notice.to_owned()),

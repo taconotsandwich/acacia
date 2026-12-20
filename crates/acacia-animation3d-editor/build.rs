@@ -1,4 +1,6 @@
 fn main() {
+    #[cfg(all(feature = "graph", feature = "shell"))]
+    acacia_editor_build::compile_package_editor_assets("acacia-animation3d", "editor-assets");
     // The integration tests mount the shell, whose managed editor windows call
     // back into the in-process FFI surface through `[DllImport("acacia_ffi")]`,
     // which the managed runtime resolves with `dlsym(RTLD_DEFAULT, ...)`. Linux

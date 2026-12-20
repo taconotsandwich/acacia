@@ -6,6 +6,10 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(all(feature = "graph", feature = "shell"))]
+mod animation;
+#[cfg(all(feature = "graph", feature = "shell"))]
+mod animation_inspector;
 #[cfg(feature = "host")]
 pub mod authoring_draft;
 #[cfg(feature = "host")]
@@ -39,6 +43,17 @@ pub mod session;
 mod shell;
 #[cfg(feature = "world-view")]
 mod world_view;
+
+#[cfg(all(feature = "graph", feature = "shell"))]
+pub use animation::AnimationGraph;
+#[cfg(all(feature = "graph", feature = "shell"))]
+pub use animation_inspector::model::{
+    AnimationInspection, AnimationInspectorError, AnimationRow, EntrySelection, PreviewState,
+};
+
+#[cfg(all(test, feature = "graph", feature = "shell"))]
+#[path = "tests/animation.rs"]
+mod animation_tests;
 
 #[cfg(all(test, feature = "host"))]
 #[path = "tests/project/retarget/transaction/fixture.rs"]

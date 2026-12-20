@@ -35,7 +35,10 @@ Package: `acacia-editor`. Zone: tooling.
    build of the editor crate that ships it.
 2. Each `<link rel="stylesheet">` is replaced by an inline `<style>`: an
    embedded document has no asset store to load a linked one from. A link
-   must be a relative path inside the asset folder.
+   must be a relative path inside the asset folder or a
+   `package://acacia-graph/` link resolved from
+   `crates/acacia-graph-editor/editor-assets/` (emitting
+   `cargo:rerun-if-changed`).
 3. The package id is lowercase letters, digits and hyphens.
 4. Every document gets `PACKAGE_BASE_CSS` from `acacia-editor-theme` as
    the first `<style>` in its head, adding a head when it has none, so
@@ -46,7 +49,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `acacia-ui-compiler`, `acacia-editor-theme` (`PACKAGE_BASE_CSS`).
 - Build-dependency of the package editor crates that embed assets
-  (`acacia-ui-editor`, `acacia-graph-editor`, `acacia-terrain2d-editor`,
+  (`acacia-ui-editor`, `acacia-animation3d-editor`,
+  `acacia-behavior-editor`, `acacia-terrain2d-editor`,
   `acacia-tilemap3d-editor`, `acacia-zone-editor`, the audio editors) and
   of `acacia-package-editor-fixture`.
 
