@@ -38,6 +38,9 @@ impl Plugin for RenderPlugin2D {
             tracing::warn!("RenderPlugin2D: AcaciaRenderer resource missing; sprites feature not registered");
         }
         register_sprite_render_prep(app);
+        app.world
+            .resource_mut::<CameraRenderers>()
+            .register_baseline_hook(ensure_sprites_features);
         // Register the authored sprite features this package owns. RenderPlugin2D is
         // only added when the composition includes acacia-rendering2d, so the
         // registry mirrors the compiled package composition by construction.
@@ -73,9 +76,9 @@ impl Plugin for InterleavedCamera2DPlugin {
         if app.world.get_resource::<CameraRenderers>().is_none() {
             app.add_resource(CameraRenderers::default());
         }
-        app.world
-            .resource_mut::<CameraRenderers>()
-            .insert_kind(CameraSourceKind::Camera2D, chain);
+        let renderers = app.world.resource_mut::<CameraRenderers>();
+        renderers.insert_kind(CameraSourceKind::Camera2D, chain);
+        renderers.register_baseline_hook(reconcile_sprites_features);
         register_camera2d_jobs(&mut app.world);
     }
 }
@@ -139,35 +142,69 @@ fn light2d_active(_world: &acacia_ecs::World) -> bool {
     false
 }
 
+fn desired_sprites_target(pipeline: &AcaciaRenderer, has_3d: bool, light2d_active: bool) -> &'static str {
+    let lit = light2d_active || pipeline.has_feature("acacia::light2d");
+    if lit {
+        SPRITE_COLOR_TARGET
+    } else if !has_3d && pipeline.has_feature("acacia::tonemap") {
+        // A pure-2D pipeline hosting the shared post chain has no other
+        // producer of the `hdr` slot tonemap consumes, so the painter pass
+        // fills it.
+        "hdr"
+    } else if pipeline.has_feature("acacia::composite") {
+        "ldr"
+    } else {
+        FRAME_TARGET_GRAPH_OUTPUT
+    }
+}
+
+fn build_sprites_feature(has_3d: bool, target: &'static str) -> Box<AcaciaSpritesFeature> {
+    Box::new(if has_3d {
+        AcaciaSpritesFeature::camera_2d_layer(target)
+    } else {
+        AcaciaSpritesFeature::with_target(target)
+    })
+}
+
 fn insert_sprites_features(pipeline: &mut AcaciaRenderer, light2d_active: bool) {
     // In a 3D chain the sprites a 3D camera sees draw into `hdr` among its
     // meshes, and a `Camera2D`'s layer draws over the tone-mapped image.
     let has_3d = pipeline.has_feature("acacia::opaque") || pipeline.has_feature("acacia::gbuffer");
-    if has_3d {
+    if has_3d && !pipeline.has_feature(crate::WORLD_SPRITES_FEATURE_ID) {
         pipeline.add_feature(Box::new(AcaciaWorldSpritesFeature));
     }
-    let layer = |target: &'static str| {
-        Box::new(if has_3d {
-            AcaciaSpritesFeature::camera_2d_layer(target)
-        } else {
-            AcaciaSpritesFeature::with_target(target)
-        })
-    };
-    let lit_target = if light2d_active {
-        Some(SPRITE_COLOR_TARGET)
+    let target = desired_sprites_target(pipeline, has_3d, light2d_active);
+    pipeline.add_feature(build_sprites_feature(has_3d, target));
+}
+
+/// Ensure `acacia::sprites` (and `acacia::world_sprites` when 3D features are
+/// present) exists and has reconciled target and layer in `pipeline`.
+fn ensure_sprites_features(pipeline: &mut AcaciaRenderer) {
+    if pipeline.has_feature(crate::SPRITES_FEATURE_ID) {
+        reconcile_sprites_features(pipeline);
     } else {
-        None
+        insert_sprites_features(pipeline, false);
+    }
+}
+
+/// Reconcile `acacia::sprites` and `acacia::world_sprites` against the full set
+/// of registered pipeline features when assembly builds the baseline, so plugin
+/// registration order cannot pin sprites to the wrong layer or target.
+fn reconcile_sprites_features(pipeline: &mut AcaciaRenderer) {
+    let Some(info) = pipeline
+        .feature_info()
+        .into_iter()
+        .find(|feature| feature.id == crate::SPRITES_FEATURE_ID)
+    else {
+        return;
     };
-    let target = match lit_target {
-        Some(target) if pipeline.has_feature("acacia::light2d") => target,
-        // A pure-2D pipeline hosting the shared post chain has no other
-        // producer of the `hdr` slot tonemap consumes, so the painter pass
-        // fills it.
-        None if !has_3d && pipeline.has_feature("acacia::tonemap") => "hdr",
-        _ if pipeline.has_feature("acacia::composite") => lit_target.unwrap_or("ldr"),
-        _ => lit_target.unwrap_or(FRAME_TARGET_GRAPH_OUTPUT),
-    };
-    pipeline.add_feature(layer(target));
+    let has_3d = pipeline.has_feature("acacia::opaque") || pipeline.has_feature("acacia::gbuffer");
+    if has_3d && !pipeline.has_feature(crate::WORLD_SPRITES_FEATURE_ID) {
+        pipeline.add_feature(Box::new(AcaciaWorldSpritesFeature));
+    }
+    let target = desired_sprites_target(pipeline, has_3d, false);
+    pipeline.remove_feature(crate::SPRITES_FEATURE_ID);
+    pipeline.add_feature_enabled(build_sprites_feature(has_3d, target), info.enabled);
 }
 
 #[cfg(test)]

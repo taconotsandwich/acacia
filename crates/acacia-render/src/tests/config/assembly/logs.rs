@@ -85,6 +85,7 @@ fn a_registration_after_assembly_is_logged_with_its_id() {
         renderers.register_kind_initializer(CameraSourceKind::Camera3D, insert_late);
         renderers.insert_kind(CameraSourceKind::Camera2D, AcaciaRenderer::new());
         renderers.register_kind_settings(CameraSourceKind::Camera2D, apply_late);
+        renderers.register_baseline_hook(insert_late);
     });
 
     assert_eq!(
@@ -93,7 +94,8 @@ fn a_registration_after_assembly_is_logged_with_its_id() {
             late("acacia::late"),
             late("Camera3D"),
             late("Camera2D"),
-            late("Camera2D")
+            late("Camera2D"),
+            late("baseline_hook")
         ]
     );
 }

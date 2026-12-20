@@ -42,7 +42,9 @@ pub use shadow_pass::{AcaciaShadowRenderFeature2D, SHADOW_MAP_2D_NAME, ShadowMap
 
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;
-use acacia_render::{AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT};
+use acacia_render::{AcaciaRenderer, CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, PipelineSlot};
+
+const LIGHT2D_FEATURE_ID: &str = "acacia::light2d";
 
 /// Registers 2D light components, node serialization descriptors, the GPU
 /// light buffer, the per-frame prepare system, and the render feature.
@@ -105,14 +107,44 @@ impl Plugin for LightPlugin2D {
         if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
             add_light_2d_render_features(pipeline);
         }
+        if app.world.get_resource::<CameraRenderers>().is_none() {
+            app.add_resource(CameraRenderers::default());
+        }
+        let renderers = app.world.resource_mut::<CameraRenderers>();
+        renderers.register_kind_initializer(CameraSourceKind::Camera2D, add_light_2d_render_features);
+        renderers.register_baseline_hook(add_light_2d_render_features);
     }
 }
 
-/// Add the light pass to `pipeline`, lighting into `ldr` when
-/// it has a post chain and into the frame otherwise.
+/// Add the light pass to `pipeline` if not already present, lighting into
+/// `ldr` when it has a post chain and into the frame otherwise.
 pub fn add_light_2d_render_features(pipeline: &mut AcaciaRenderer) {
+    if pipeline.has_feature(LIGHT2D_FEATURE_ID) {
+        reconcile_light_2d_render_features(pipeline);
+        return;
+    }
     let output_target = light2d_output_target(pipeline);
     pipeline.add_feature(Box::new(AcaciaLightRenderFeature2D::with_target(output_target)));
+}
+
+/// Reconcile `acacia::light2d`'s target against the complete set of features in
+/// `pipeline` when assembly builds the baseline, so plugin registration order
+/// cannot pin the pass to the wrong target.
+pub(crate) fn reconcile_light_2d_render_features(pipeline: &mut AcaciaRenderer) {
+    let Some(info) = pipeline
+        .feature_info()
+        .into_iter()
+        .find(|feature| feature.id == LIGHT2D_FEATURE_ID)
+    else {
+        return;
+    };
+    let desired = light2d_output_target(pipeline);
+    let desired_slot = PipelineSlot::Color(desired.to_owned());
+    if info.produces.contains(&desired_slot) {
+        return;
+    }
+    pipeline.remove_feature(LIGHT2D_FEATURE_ID);
+    pipeline.add_feature_enabled(Box::new(AcaciaLightRenderFeature2D::with_target(desired)), info.enabled);
 }
 
 fn light2d_output_target(pipeline: &AcaciaRenderer) -> &'static str {
@@ -149,3 +181,7 @@ fn try_init_gpu(app: &mut App) {
 }
 
 pub mod script;
+
+#[cfg(test)]
+#[path = "tests/plugin.rs"]
+mod plugin_tests;
