@@ -50,7 +50,7 @@ pub(crate) struct Chord<'a> {
 /// none: the scope owns the keys.
 pub(super) fn answering_canvas(
     store: &UIDocumentStore,
-    screens: Option<&acacia_ui_mount::screen_flow::UIScreenStack>,
+    osk: Option<&super::osk::UIOnScreenKeyboard>,
     canvases: &[acacia_core::Entity],
     keyboard: &UIInputKeyStep,
     suppress_escape: bool,
@@ -58,7 +58,7 @@ pub(super) fn answering_canvas(
     canvases.iter().copied().find_map(|entity| {
         let state = store
             .get(entity)
-            .filter(|_| !focus::settle::covered_with_screens(store, screens, entity))?;
+            .filter(|_| !super::navigate::canvas_covered(store, osk, entity))?;
         let (node, modifiers) = commanded(state, keyboard, suppress_escape)?;
         Some((entity, node, modifiers))
     })

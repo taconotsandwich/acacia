@@ -22,7 +22,6 @@ use acacia_ui_mount::canvas_state::{UIDocumentAssets, UIFontAssets};
 use acacia_ui_mount::element_image::{UIElementImages, ui_element_image_pump, ui_element_image_system};
 use acacia_ui_mount::extension::{UIExtensionAttachments, UIMountedExtensions, ui_extension_system};
 use acacia_ui_mount::mounted::UIDocumentStore;
-use acacia_ui_mount::screen_flow::{UIKeyboardInsets, UIScreenStack};
 use acacia_ui_script::{
     UIPresentationCommands, UIPresentationSnapshot, UIScriptActionCursor, UIScriptCommandResults,
     ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
@@ -87,8 +86,6 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UIDocumentStore::new());
     EngineEventQueue::ensure_mut(&mut app.world);
     app.add_resource(UIPointerCapture::new());
-    app.add_resource(UIScreenStack::default());
-    app.add_resource(UIKeyboardInsets::default());
     app.add_resource(UIOnScreenKeyboard::default());
     // The script-facing presentation surface: a queue commands are written
     // into, the snapshot the frame publishes back, and one consumer's position
@@ -246,11 +243,6 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.schedule
         .configure_set_order(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, UI_EARLY_CURSOR_SYNC_SET);
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_canvas_sync_system);
-    app.add_exclusive_system_to_set(
-        Phase::LateUpdate,
-        UI_PRE_STYLE_SET,
-        UIScreenStack::seat_pending_initial_focus,
-    );
     // Straight after the mount, so a package element runs on the frame it
     // appeared and whatever its extension writes is styled, laid out and
     // painted by the passes below rather than a frame later.

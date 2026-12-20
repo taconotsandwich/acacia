@@ -1,29 +1,34 @@
-//! In-engine modal-screen on-screen keyboard fallback for gamepad/controller text entry.
+//! In-engine modal on-screen keyboard fallback for gamepad/controller text entry.
 //!
 //! When a non-keyboard controller activates an editable text control and no
-//! platform native touch OSK is active, this opens a modal screen onto
-//! [`UIScreenStack`] with layout/character sets tailored to [`UITextInputPurpose`],
-//! publishes [`UIKeyboardInsets`] so CSS `env(keyboard-inset-bottom)` responds,
-//! supports `UI/Navigate`, `UI/Submit`, and `UI/Cancel`, and commits edited text
-//! back into the claimed input field while restoring focus on close.
+//! platform native touch OSK is active, this spawns a modal overlay canvas with
+//! layout/character sets tailored to [`UITextInputPurpose`], writes the bottom
+//! inset onto [`WindowState::keyboard_inset_bottom`] so CSS
+//! `env(keyboard-inset-bottom)` responds, supports `UI/Navigate`, `UI/Submit`,
+//! and `UI/Cancel`, and commits edited text back into the claimed input field
+//! while restoring focus on close.
 
 use std::collections::HashMap;
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
+use acacia_events::EngineEventQueue;
 use acacia_loader::Handle;
 use acacia_ui_api::input_port::{UIInputPort, UITextInputPurpose};
-use acacia_ui_api::{UIActionModifiers, UIElementId};
+use acacia_ui_api::{UIActionModifiers, UIElementId, UIFocusDirection};
 use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_layout::DirtyFlags;
 use acacia_ui_mount::action_events::{UIActionSink, UIActionSource};
 use acacia_ui_mount::canvas::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, register_canvas_components,
 };
 use acacia_ui_mount::canvas_state::UIDocumentAssets;
-use acacia_ui_mount::mounted::UIDocumentStore;
-use acacia_ui_mount::screen_flow::{UIKeyboardInsets, UIScreenDescriptor, UIScreenStack};
+use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
 use acacia_ui_mount::systems::controls::{field_edit, field_variant};
+use acacia_ui_mount::systems::focus::{
+    UIFocusModality, flush_field_commit, is_focusable, may_take, order::focus_step, push_focus_change, seat_focus,
+};
 use acacia_ui_mount::systems::{push_text_changed, push_ui_event};
 use acacia_ui_text::{TextEditKeys, TextFieldOp};
 use acacia_window::{WindowId, WindowState, Windows};
@@ -43,13 +48,21 @@ const SYMBOL_BANK: &[char] = &[
     '/', '?', ':', ';', ',',
 ];
 
+#[derive(Clone, Copy, Debug)]
+struct SavedFocus {
+    canvas: Entity,
+    element: UIElementId,
+}
+
 #[derive(Clone, Debug)]
 struct ActiveOskSession {
-    screen_id: u64,
     canvas: Entity,
     doc_id: AssetId,
     target_canvas: Entity,
     target_element: UIElementId,
+    saved_focus: Option<SavedFocus>,
+    previous_windows_inset: Option<f32>,
+    previous_primary_inset: Option<f32>,
     purpose: UITextInputPurpose,
     draft: String,
     shift: bool,
@@ -72,6 +85,10 @@ impl UIOnScreenKeyboard {
 
     pub fn active_canvas(&self, window: WindowId) -> Option<Entity> {
         self.sessions.get(&window).map(|s| s.canvas)
+    }
+
+    pub fn is_canvas_covered(&self, window: WindowId, canvas: Entity) -> bool {
+        self.sessions.get(&window).is_some_and(|s| s.canvas != canvas)
     }
 
     pub fn active_purpose(&self, window: WindowId) -> Option<UITextInputPurpose> {
@@ -138,9 +155,6 @@ pub fn open_for_field(
     let _ = handle.set_loaded(doc.clone());
     world.resource_mut::<UIDocumentAssets>().insert(doc_id, doc.clone());
 
-    if !world.resources().contains::<UIKeyboardInsets>() {
-        world.insert_resource(UIKeyboardInsets::default());
-    }
     if !world.resources().contains::<UIOnScreenKeyboard>() {
         world.insert_resource(UIOnScreenKeyboard::default());
     }
@@ -172,35 +186,21 @@ pub fn open_for_field(
     let mounted = build_canvas_state_from_doc(&doc, None, build_cfg);
     world.resource_mut::<UIDocumentStore>().insert(osk_canvas, mounted);
 
-    let screen_id = UIScreenStack::push_screen(
-        world,
-        UIScreenDescriptor {
-            canvas: osk_canvas,
-            modal: true,
-            cancel_pops: true,
-            context_map: None,
-            priority: 10,
-            name: Some(format!("ui.osk.{}", window.0)),
-            manage_visibility: true,
-        },
-    );
-
-    world
-        .resource_mut::<UIKeyboardInsets>()
-        .0
-        .insert(window, OSK_KEYBOARD_INSET_HEIGHT);
-
-    UIScreenStack::seat_pending_initial_focus(world);
+    let saved_focus = capture_and_blur_window_focus(world, window, Some(osk_canvas));
+    let _ = seat_initial_focus(world, window, osk_canvas);
+    let (previous_windows_inset, previous_primary_inset) = apply_window_keyboard_inset(world, window);
 
     let alpha_slots = collect_alpha_slots(world, osk_canvas);
     world.resource_mut::<UIOnScreenKeyboard>().sessions.insert(
         window,
         ActiveOskSession {
-            screen_id,
             canvas: osk_canvas,
             doc_id,
             target_canvas,
             target_element,
+            saved_focus,
+            previous_windows_inset,
+            previous_primary_inset,
             purpose,
             draft: initial_draft,
             shift: false,
@@ -272,34 +272,23 @@ pub fn invoke_key(world: &mut World, window: WindowId, key_attr: &str) {
     match outcome {
         Outcome::Updated => sync_draft_preview(world, window),
         Outcome::ToggleLabels { shift, symbols } => apply_key_mode_labels(world, window, shift, symbols),
-        Outcome::Done => close_session(world, window, true, true),
-        Outcome::Cancel => close_session(world, window, false, true),
+        Outcome::Done => close_session(world, window, true),
+        Outcome::Cancel => close_session(world, window, false),
     }
 }
 
-/// Clean up any active OSK session whose screen was popped externally (e.g. via `UI/Cancel`).
-pub fn reconcile_closed_screens(world: &mut World) {
-    let closed_windows: Vec<WindowId> = {
-        let Some(osk) = world.get_resource::<UIOnScreenKeyboard>() else {
-            return;
-        };
-        let stack = world.get_resource::<UIScreenStack>();
-        osk.sessions
-            .iter()
-            .filter_map(|(&window, session)| {
-                let alive_on_stack = stack
-                    .as_deref()
-                    .is_some_and(|s| s.find_by_id(session.screen_id).is_some());
-                (!alive_on_stack).then_some(window)
-            })
-            .collect()
-    };
-    for window in closed_windows {
-        close_session(world, window, false, false);
+/// Cancel an active OSK session on `window` without committing its draft.
+pub fn cancel_active(world: &mut World, window: WindowId) -> bool {
+    let is_open = world
+        .get_resource::<UIOnScreenKeyboard>()
+        .is_some_and(|osk| osk.is_open_on(window));
+    if is_open {
+        close_session(world, window, false);
     }
+    is_open
 }
 
-fn close_session(world: &mut World, window: WindowId, commit: bool, pop_screen: bool) {
+fn close_session(world: &mut World, window: WindowId, commit: bool) {
     let Some(session) = world
         .get_resource_mut::<UIOnScreenKeyboard>()
         .and_then(|osk| osk.sessions.remove(&window))
@@ -311,13 +300,13 @@ fn close_session(world: &mut World, window: WindowId, commit: bool, pop_screen: 
         commit_draft_to_target(world, window, &session);
     }
 
-    if pop_screen {
-        let _ = UIScreenStack::pop_screen(world, window);
-    }
-
-    if let Some(insets) = world.get_resource_mut::<UIKeyboardInsets>() {
-        insets.0.remove(&window);
-    }
+    clear_canvas_focus(world, window, session.canvas);
+    restore_window_keyboard_inset(
+        world,
+        window,
+        session.previous_windows_inset,
+        session.previous_primary_inset,
+    );
     if let Some(store) = world.get_resource_mut::<UIDocumentStore>() {
         store.remove(session.canvas);
     }
@@ -325,6 +314,186 @@ fn close_session(world: &mut World, window: WindowId, commit: bool, pop_screen: 
         assets.remove(session.doc_id);
     }
     let _ = world.despawn(session.canvas);
+    if let Some(saved) = session.saved_focus {
+        restore_saved_focus(world, window, saved);
+    }
+}
+
+fn apply_window_keyboard_inset(world: &mut World, window: WindowId) -> (Option<f32>, Option<f32>) {
+    let previous_windows = world
+        .get_resource_mut::<Windows>()
+        .and_then(|windows| windows.get_mut(window))
+        .map(|ws| {
+            let prev = ws.keyboard_inset_bottom;
+            let scale = (ws.scale_factor as f32).max(0.0001);
+            ws.keyboard_inset_bottom = prev.max(OSK_KEYBOARD_INSET_HEIGHT * scale);
+            prev
+        });
+    let previous_primary = world
+        .get_resource_mut::<WindowState>()
+        .filter(|ws| ws.id == window)
+        .map(|ws| {
+            let prev = ws.keyboard_inset_bottom;
+            let scale = (ws.scale_factor as f32).max(0.0001);
+            ws.keyboard_inset_bottom = prev.max(OSK_KEYBOARD_INSET_HEIGHT * scale);
+            prev
+        });
+    (previous_windows, previous_primary)
+}
+
+fn restore_window_keyboard_inset(
+    world: &mut World,
+    window: WindowId,
+    previous_windows: Option<f32>,
+    previous_primary: Option<f32>,
+) {
+    if let Some(prev) = previous_windows
+        && let Some(windows) = world.get_resource_mut::<Windows>()
+        && let Some(ws) = windows.get_mut(window)
+    {
+        ws.keyboard_inset_bottom = prev;
+    }
+    if let Some(prev) = previous_primary
+        && let Some(ws) = world.get_resource_mut::<WindowState>()
+        && ws.id == window
+    {
+        ws.keyboard_inset_bottom = prev;
+    }
+}
+
+fn capture_and_blur_window_focus(
+    world: &mut World,
+    window: WindowId,
+    exclude_canvas: Option<Entity>,
+) -> Option<SavedFocus> {
+    let target = {
+        let store = world.get_resource::<UIDocumentStore>()?;
+        store.iter().find_map(|(&entity, state)| {
+            if state.target_window == window && Some(entity) != exclude_canvas {
+                state.focused_node.map(|node| (entity, state.identify(node)))
+            } else {
+                None
+            }
+        })
+    }?;
+    clear_canvas_focus(world, window, target.0);
+    Some(SavedFocus {
+        canvas: target.0,
+        element: target.1,
+    })
+}
+
+fn clear_canvas_focus(world: &mut World, window: WindowId, canvas: Entity) {
+    let resources = world.resources();
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
+        return;
+    };
+    let Some(state) = store.get_mut(canvas) else {
+        return;
+    };
+    let Some(previous) = seat_focus(state, None, UIFocusModality::Programmatic) else {
+        return;
+    };
+    let mut stream_queue = resources.borrow_mut::<EngineEventQueue>();
+    let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
+    flush_field_commit(state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
+    push_focus_change(
+        state,
+        stream.as_mut(),
+        canvas,
+        window,
+        UIActionModifiers::EMPTY,
+        previous.map(|node| UIActionSource::new(state, node)),
+        None,
+    );
+    if let Some(mut root) = state.live_node_mut(state.root()) {
+        root.mark_dirty(DirtyFlags::STYLE_DIRTY);
+    }
+}
+
+fn restore_saved_focus(world: &mut World, window: WindowId, saved: SavedFocus) {
+    let resources = world.resources();
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
+        return;
+    };
+    let Some(state) = store.get_mut(saved.canvas) else {
+        return;
+    };
+    let Ok(node) = state.resolve(saved.element) else {
+        return;
+    };
+    if !(is_focusable(state.view(), node) && may_take(state.view(), Some(node))) {
+        return;
+    }
+    let Some(previous) = seat_focus(state, Some(node), UIFocusModality::Programmatic) else {
+        return;
+    };
+    let mut stream_queue = resources.borrow_mut::<EngineEventQueue>();
+    let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
+    flush_field_commit(state, stream.as_mut(), saved.canvas, window, UIActionModifiers::EMPTY);
+    push_focus_change(
+        state,
+        stream.as_mut(),
+        saved.canvas,
+        window,
+        UIActionModifiers::EMPTY,
+        previous.map(|prev| UIActionSource::new(state, prev)),
+        Some(UIActionSource::new(state, node)),
+    );
+    if let Some(mut live) = state.live_node_mut(node) {
+        live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+    }
+}
+
+fn find_default_focus(state: &MountedUIInstance) -> Option<u32> {
+    let view = state.view();
+    for live in view.live_nodes() {
+        let node = live.index();
+        let autofocus = view
+            .value(node, "autofocus")
+            .is_some_and(|v| !v.eq_ignore_ascii_case("false"));
+        if autofocus && is_focusable(view, node) && may_take(view, Some(node)) {
+            return Some(node);
+        }
+    }
+    focus_step(state, UIFocusDirection::Next).filter(|&n| is_focusable(view, n) && may_take(view, Some(n)))
+}
+
+fn seat_initial_focus(world: &mut World, window: WindowId, canvas: Entity) -> bool {
+    let resources = world.resources();
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
+        return false;
+    };
+    let Some(state) = store.get_mut(canvas) else {
+        return false;
+    };
+    if let Some(current) = state.focused_node
+        && is_focusable(state.view(), current)
+    {
+        return true;
+    }
+    let Some(target) = find_default_focus(state) else {
+        return false;
+    };
+    let Some(previous) = seat_focus(state, Some(target), UIFocusModality::Programmatic) else {
+        return false;
+    };
+    let mut stream_queue = resources.borrow_mut::<EngineEventQueue>();
+    let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
+    flush_field_commit(state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
+    push_focus_change(
+        state,
+        stream.as_mut(),
+        canvas,
+        window,
+        UIActionModifiers::EMPTY,
+        previous.map(|prev| UIActionSource::new(state, prev)),
+        Some(UIActionSource::new(state, target)),
+    );
+    if let Some(mut live) = state.live_node_mut(target) {
+        live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+    }
+    true
 }
 
 fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveOskSession) {
@@ -358,7 +527,7 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
     }
 
     let final_text = state.direct_text_content(control).unwrap_or(committed);
-    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+    let mut stream_queue = resources.borrow_mut::<EngineEventQueue>();
     let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
     if let Some(sink) = stream.as_mut() {
         let source = UIActionSource::new(state, control);

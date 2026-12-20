@@ -4941,11 +4941,6 @@ acacia_status_code acacia_ui_text_renderer_add(acacia_entity entity, const acaci
 acacia_status_code acacia_ui_text_renderer_remove(acacia_entity entity);
 int32_t acacia_ui_text_renderer_text_read(acacia_entity entity, uint8_t* out_text, int32_t out_capacity);
 acacia_status_code acacia_ui_text_renderer_text_set(acacia_entity entity, const uint8_t* text, int32_t text_len);
-acacia_status_code acacia_ui_screen_push(acacia_entity canvas_entity, uint8_t modal, uint8_t cancel_pops, uint8_t manage_visibility, int32_t priority, const uint8_t* context_map, int32_t context_map_len, const uint8_t* name, int32_t name_len, uint64_t* out_screen_id);
-acacia_status_code acacia_ui_screen_replace(acacia_entity canvas_entity, uint8_t modal, uint8_t cancel_pops, uint8_t manage_visibility, int32_t priority, const uint8_t* context_map, int32_t context_map_len, const uint8_t* name, int32_t name_len, uint64_t* out_screen_id);
-acacia_status_code acacia_ui_screen_pop(uint64_t window_id, uint8_t* out_popped);
-acacia_status_code acacia_ui_screen_depth(uint64_t window_id, int32_t* out_depth);
-acacia_status_code acacia_ui_screen_top(uint64_t window_id, uint64_t* out_canvas_entity, uint64_t* out_screen_id);
 uint64_t acacia_video_surface_token(uint64_t entity, const uint8_t* id, int32_t id_len);
 acacia_status_code acacia_video_read_snapshot(uint32_t abi_version, uint64_t surface, acacia_video_snapshot* out_snapshot);
 int32_t acacia_video_snapshot_message(uint8_t* buf, int32_t buf_len);

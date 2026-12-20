@@ -166,8 +166,6 @@ impl EventId {
     pub const UI_PRESS: Self = Self(EventBlock::UI + 2);
     pub const UI_CLICK: Self = Self(EventBlock::UI + 3);
     pub const UI_SCROLL: Self = Self(EventBlock::UI + 4);
-    pub const UI_PAN: Self = Self(EventBlock::UI + 5);
-    pub const UI_PINCH: Self = Self(EventBlock::UI + 6);
     pub const UI_FOCUS: Self = Self(EventBlock::UI + 7);
     pub const UI_CHANGE: Self = Self(EventBlock::UI + 8);
     pub const UI_COMMAND: Self = Self(EventBlock::UI + 9);

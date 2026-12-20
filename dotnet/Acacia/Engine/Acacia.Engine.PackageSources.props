@@ -2118,9 +2118,6 @@
     <Compile Include="UI/UIElementRect.cs" />
     <Compile Include="UI/UIFocusDirection.cs" />
     <Compile Include="UI/UIScrollAlignment.cs" />
-    <Compile Include="UI/UIScreenDescriptor.cs" />
-    <Compile Include="UI/UIScreenEntry.cs" />
-    <Compile Include="UI/UIScreenStack.cs" />
     <Compile Include="UI/UIWorldPlacement.cs" />
     <Compile Include="UI/UIAbi.g.cs" />
     <Compile Include="UI/UIMessageBuilder.cs" />

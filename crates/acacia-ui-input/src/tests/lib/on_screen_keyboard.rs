@@ -76,7 +76,6 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     use acacia_ui_api::input_port::{
         UIInputDeviceKind, UIInputKeyStep, UIInputPointerStep, UIInputWindowFrame, UITextInputPurpose,
     };
-    use acacia_ui_mount::screen_flow::{UIKeyboardInsets, UIScreenStack};
 
     let markup = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 960px; height: 540px; }
@@ -94,8 +93,6 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     </body></html>"#;
 
     let (mut world, base) = input_canvas(markup, 960, 540);
-    world.insert_resource(UIScreenStack::default());
-    world.insert_resource(UIKeyboardInsets::default());
     world.insert_resource(UIOnScreenKeyboard::default());
     if !world.resources().contains::<UIInputPort>() {
         world.insert_resource(UIInputPort::default());
@@ -175,10 +172,9 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
         world.resource::<UIOnScreenKeyboard>().active_purpose(PRIMARY_WINDOW_ID),
         Some(UITextInputPurpose::Email)
     );
-    assert_eq!(world.resource::<UIScreenStack>().depth(PRIMARY_WINDOW_ID), 1);
     assert_eq!(
-        world.resource::<UIKeyboardInsets>().0.get(&PRIMARY_WINDOW_ID).copied(),
-        Some(crate::osk::OSK_KEYBOARD_INSET_HEIGHT)
+        world.resource::<acacia_window::WindowState>().keyboard_inset_bottom,
+        crate::osk::OSK_KEYBOARD_INSET_HEIGHT
     );
 
     // CSS env(keyboard-inset-bottom) updates #hud padding_bottom when frame context + restyle/style run!
@@ -258,11 +254,10 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
         Some("aw@y")
     );
 
-    // Commit via Done key -> writes draft into #email, clears inset & OSK, pops stack, restores focus!
+    // Commit via Done key -> writes draft into #email, clears inset & OSK, restores focus!
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "done");
     assert!(!world.resource::<UIOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
-    assert_eq!(world.resource::<UIScreenStack>().depth(PRIMARY_WINDOW_ID), 0);
-    assert!(!world.resource::<UIKeyboardInsets>().0.contains_key(&PRIMARY_WINDOW_ID));
+    assert_eq!(world.resource::<acacia_window::WindowState>().keyboard_inset_bottom, 0.0);
     assert_eq!(self::canvas(&world, base).direct_text_content(email).as_deref(), Some("aw@y"));
     assert_eq!(focused(&world, base), Some(email));
     assert!(frame_kinds(&world).contains(&(UIEventId::Submit, UIEventPhase::End)));

@@ -8,7 +8,6 @@
 
 use acacia_ui_api::UIPointerButton;
 use acacia_ui_api::input_port::{UIInputDeviceKind, UITextInputPurpose};
-use acacia_ui_mount::screen_flow::UIScreenStack;
 use acacia_ui_mount::systems::window_hit::{UICanvasTarget, UIWindowPointing, canvas_target_at};
 
 use super::publish::invoke_pointer;
@@ -91,10 +90,9 @@ pub(super) fn route_step(
         let mut window_menus = resources.borrow_mut::<acacia_window::WindowMenus>();
         let mut store = resources.borrow_mut::<UIDocumentStore>()?;
         let mut captures = resources.borrow_mut::<UIPointerCapture>()?;
-        let screens = resources.borrow::<UIScreenStack>();
         let osk = resources.borrow::<super::osk::UIOnScreenKeyboard>();
-        let screens_ref = screens.as_deref();
-        let active_osk_canvas = osk.as_deref().and_then(|res| res.active_canvas(window));
+        let osk_ref = osk.as_deref();
+        let active_osk_canvas = osk_ref.and_then(|res| res.active_canvas(window));
         let allow_gamepad_osk = (active_device_kind == UIInputDeviceKind::Gamepad
             || port.active_device_kind() == UIInputDeviceKind::Gamepad)
             && !super::osk::is_native_touch_osk_active(world, window, port);
@@ -112,11 +110,11 @@ pub(super) fn route_step(
                 })
             });
         let escape_for_popup = takes_keys && keyboard.cancel && !escape_for_composition && popups.dismisses_on_escape();
-        let key_recipient = navigate::answering_canvas_with_screens(&store, screens_ref, canvases);
-        let navigating = navigate::plan(&store, screens_ref, canvases, keyboard.navigation);
+        let key_recipient = navigate::answering_canvas(&store, osk_ref, canvases);
+        let navigating = navigate::plan(&store, osk_ref, canvases, keyboard.navigation);
         let commanding = shortcut::answering_canvas(
             &store,
-            screens_ref,
+            osk_ref,
             canvases,
             keyboard,
             escape_for_composition || escape_for_popup,
@@ -143,7 +141,7 @@ pub(super) fn route_step(
         let mut stopped = vec![false; pointers.all.len()];
 
         for &entity in canvases {
-            let covered = focus::settle::covered_with_screens(&store, screens_ref, entity);
+            let covered = navigate::canvas_covered(&store, osk_ref, entity);
             let Some(state) = store.get_mut(entity) else {
                 continue;
             };
@@ -565,40 +563,11 @@ fn recognize_canvas_gestures(
 
     for event in output.events {
         match event {
-            UIGestureEvent::Pinch {
-                phase,
-                node,
-                pointers,
-                pinch,
-            } => {
-                if phase == UIEventPhase::Start {
-                    contacts_held.take_over(state, stream.as_deref_mut(), frame, &pointers);
-                }
-                push_ui_event(
-                    state,
-                    stream.as_deref_mut(),
-                    frame.canvas,
-                    UIActionSource::new(state, node),
-                    frame.window,
-                    UIEventId::Pinch.at(phase),
-                    frame.modifiers,
-                    UIActionPayloadData::Pinch(pinch),
-                );
+            UIGestureEvent::PinchStarted { pointers } => {
+                contacts_held.take_over(state, stream.as_deref_mut(), frame, &pointers);
             }
-            UIGestureEvent::Pan { phase, node, facts } => {
-                if phase == UIEventPhase::Start {
-                    contacts_held.take_over(state, stream.as_deref_mut(), frame, &[facts.pointer]);
-                }
-                push_ui_event(
-                    state,
-                    stream.as_deref_mut(),
-                    frame.canvas,
-                    UIActionSource::new(state, node),
-                    frame.window,
-                    UIEventId::Pan.at(phase),
-                    frame.modifiers,
-                    UIActionPayloadData::Pointer(facts),
-                );
+            UIGestureEvent::PanStarted { pointer } => {
+                contacts_held.take_over(state, stream.as_deref_mut(), frame, &[pointer]);
             }
             UIGestureEvent::Tap {
                 node,

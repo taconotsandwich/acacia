@@ -4,7 +4,7 @@ use crate::context::SystemContextRole;
 use acacia_input_core::window_feed::{
     FeedPointer, FeedPointerButton, FeedPointerKind, FeedPointerSample, FeedPointerTransition, WindowFramesFeed,
 };
-use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPort, UIScreenContextClaim, UIWindowReport};
+use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPort, UIWindowReport};
 
 #[test]
 fn pointer_edges_use_logical_positions_and_displacements() {
@@ -43,46 +43,34 @@ fn pointer_edges_use_logical_positions_and_displacements() {
     assert_eq!(edge.delta, [3.0, 3.0]);
 }
 
-fn screen_roles(input: &InputResource) -> Vec<(u64, u64)> {
-    let mut roles = input
+fn modal_windows(input: &InputResource) -> Vec<u64> {
+    let mut windows = input
         .primary()
         .context_stack
         .iter()
         .filter_map(|context| match context.system_role {
-            Some(SystemContextRole::UIScreen { window, screen_id }) => Some((window, screen_id)),
+            Some(SystemContextRole::UIModal { window }) => Some(window),
             _ => None,
         })
         .collect::<Vec<_>>();
-    roles.sort_unstable();
-    roles
+    windows.sort_unstable();
+    windows
 }
 
 #[test]
-fn screen_claim_removal_is_scoped_to_its_window() {
+fn modal_claim_removal_is_scoped_to_its_window() {
     let mut input = InputResource::new();
     input.enable_ui_actions();
     let mut reports = [1, 2].map(|window| UIWindowReport {
         window,
-        screens: vec![UIScreenContextClaim {
-            screen_id: window * 10,
-            ..Default::default()
-        }],
-        ..Default::default()
-    });
-    reports[0].screens.push(UIScreenContextClaim {
-        screen_id: 11,
+        modal_active: true,
         ..Default::default()
     });
     input.apply_ui_reports(&reports);
-    assert_eq!(screen_roles(&input), [(1, 10), (1, 11), (2, 20)]);
+    assert_eq!(modal_windows(&input), [1, 2]);
+    reports[0].modal_active = false;
     input.apply_ui_reports(&reports);
-    assert_eq!(screen_roles(&input), [(1, 10), (1, 11), (2, 20)]);
-    reports[0].screens.remove(0);
-    input.apply_ui_reports(&reports);
-    assert_eq!(screen_roles(&input), [(1, 11), (2, 20)]);
-    reports[0].screens.clear();
-    input.apply_ui_reports(&reports);
-    assert_eq!(screen_roles(&input), [(2, 20)]);
+    assert_eq!(modal_windows(&input), [2]);
 }
 
 #[test]

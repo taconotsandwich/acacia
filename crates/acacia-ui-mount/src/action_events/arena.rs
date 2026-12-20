@@ -128,7 +128,6 @@ pub(super) fn copy_payload(payload: UIActionPayload, source: &[u8], out: &mut Lo
         | UIActionPayloadData::Mount(_)
         | UIActionPayloadData::Pointer(_)
         | UIActionPayloadData::Scroll(_)
-        | UIActionPayloadData::Pinch(_)
         | UIActionPayloadData::Focus(_)
         | UIActionPayloadData::Popup(_)
         | UIActionPayloadData::Wheel(_) => return Some(payload),

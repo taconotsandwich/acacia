@@ -75,7 +75,7 @@ fn ui_screen_claims_sync_context_stack_and_prompts_resolve_across_providers() {
     use acacia_core::AssetId;
     use acacia_input_core::control_path::InputDeviceId;
     use acacia_input_core::provider::{InputDeviceDescription, InputProvider, MockProvider};
-    use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPort, UIScreenContextClaim, UIWindowReport};
+    use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPort, UIWindowReport};
 
     struct PadPromptProvider {
         inner: MockProvider,
@@ -190,49 +190,24 @@ path = "Keyboard/Enter"
     assert_eq!(active_submit.control_path.as_deref(), Some("Gamepad/South"));
     assert!(active_submit.display_name == "A" || active_submit.display_name == "Cross");
 
-    // Screen flow claim sync onto ContextStack: pushing modal screen blocks gameplay, popping restores it.
-    let screen_claim = UIScreenContextClaim {
-        screen_id: 7,
-        priority: 10,
-        name: "pause-screen".to_owned(),
-        map: "menu".to_owned(),
-        modal: true,
-    };
+    // Modal claim sync onto ContextStack: activating modal blocks gameplay, clearing restores it.
     input.apply_ui_reports(&[UIWindowReport {
         window: 0,
         modal_active: true,
-        screens: vec![screen_claim],
         ..Default::default()
     }]);
-    let menu_ctx = input
-        .primary()
-        .context_stack
-        .iter()
-        .find(|entry| entry.descriptor.name == "pause-screen")
-        .expect("screen claim pushed to ContextStack");
-    assert_eq!(menu_ctx.descriptor.map, "menu");
-    assert!(menu_ctx.blocks_keyboard());
-    assert_eq!(menu_ctx.descriptor.blocking, crate::InputBlocking::BoundControls);
-    assert_eq!(
-        menu_ctx.system_role,
-        Some(crate::context::SystemContextRole::UIScreen {
-            window: 0,
-            screen_id: 7
-        })
-    );
     assert!(
         input.primary().context_stack.iter().any(|entry| {
             entry.system_role == Some(crate::context::SystemContextRole::UIModal { window: 0 })
                 && entry.descriptor.blocking == crate::InputBlocking::All
+                && entry.blocks_keyboard()
         }),
-        "modal screen also keeps UI modal blocker active below it"
+        "modal claim keeps UI modal blocker active on ContextStack"
     );
 
-    // Clear screen claims -> screen context pops off ContextStack cleanly.
     input.apply_ui_reports(&[UIWindowReport {
         window: 0,
         modal_active: false,
-        screens: Vec::new(),
         ..Default::default()
     }]);
     assert!(
@@ -240,6 +215,6 @@ path = "Keyboard/Enter"
             .primary()
             .context_stack
             .iter()
-            .any(|entry| entry.descriptor.name == "pause-screen")
+            .any(|entry| entry.system_role == Some(crate::context::SystemContextRole::UIModal { window: 0 }))
     );
 }

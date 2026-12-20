@@ -24,10 +24,6 @@ crate::abi_enum! {
         /// A box scrolled: each movement is an `Update`, and the box says it
         /// came to rest with one `End` once nothing moves or holds it.
         Scroll = 4,
-        /// A pan gesture.
-        Pan = 5,
-        /// A pinch gesture.
-        Pinch = 6,
         /// Focus arrived at or left the element.
         Focus = 7,
         /// A property of the element changed; the subject names the property.
@@ -158,8 +154,6 @@ const fn ui_event_id_from_offset(offset: u8) -> Option<UIEventId> {
         2 => Some(UIEventId::Press),
         3 => Some(UIEventId::Click),
         4 => Some(UIEventId::Scroll),
-        5 => Some(UIEventId::Pan),
-        6 => Some(UIEventId::Pinch),
         7 => Some(UIEventId::Focus),
         8 => Some(UIEventId::Change),
         9 => Some(UIEventId::Command),
@@ -198,7 +192,6 @@ const fn ui_payload_from_engine(kind: acacia_events::EventPayloadKind) -> Option
         acacia_events::EventPayloadKind::UIMount => Some(UIActionPayloadKind::Mount),
         acacia_events::EventPayloadKind::UIPointer => Some(UIActionPayloadKind::Pointer),
         acacia_events::EventPayloadKind::UIScroll => Some(UIActionPayloadKind::Scroll),
-        acacia_events::EventPayloadKind::UIPinch => Some(UIActionPayloadKind::Pinch),
         acacia_events::EventPayloadKind::UIFocus => Some(UIActionPayloadKind::Focus),
         acacia_events::EventPayloadKind::UIValue => Some(UIActionPayloadKind::Value),
         acacia_events::EventPayloadKind::UICommand => Some(UIActionPayloadKind::Command),
@@ -282,14 +275,6 @@ pub const UI_EVENT_NAMES: &[UIEventNameRow] = &[
     name_row("click", UIEventId::Click, UIEventPhase::End),
     name_row("scroll", UIEventId::Scroll, UIEventPhase::Update),
     name_row("scrollend", UIEventId::Scroll, UIEventPhase::End),
-    name_row("pan", UIEventId::Pan, UIEventPhase::Start),
-    name_row("pan", UIEventId::Pan, UIEventPhase::Update),
-    name_row("pan", UIEventId::Pan, UIEventPhase::End),
-    name_row("pan", UIEventId::Pan, UIEventPhase::Cancel),
-    name_row("pinch", UIEventId::Pinch, UIEventPhase::Start),
-    name_row("pinch", UIEventId::Pinch, UIEventPhase::Update),
-    name_row("pinch", UIEventId::Pinch, UIEventPhase::End),
-    name_row("pinch", UIEventId::Pinch, UIEventPhase::Cancel),
     name_row("focus", UIEventId::Focus, UIEventPhase::Start),
     name_row("blur", UIEventId::Focus, UIEventPhase::End),
     name_row("change", UIEventId::Change, UIEventPhase::End),

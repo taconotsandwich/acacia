@@ -9,7 +9,6 @@ use std::sync::{Arc, Mutex};
 
 use acacia_input_core::window_feed::{FeedPointer, FeedPointerKind};
 use acacia_ui_api::abi::UIUnitScalar;
-use acacia_ui_api::action::{UIActionPinch, UIEventPhase};
 use acacia_ui_api::ids::UIPointerId;
 use acacia_ui_api::input::{UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType};
 use acacia_ui_api::input_port::{
@@ -36,17 +35,6 @@ pub enum GesturePhase {
     Updated = 1,
     Ended = 2,
     Canceled = 3,
-}
-
-impl From<GesturePhase> for UIEventPhase {
-    fn from(phase: GesturePhase) -> Self {
-        match phase {
-            GesturePhase::Started => UIEventPhase::Start,
-            GesturePhase::Updated => UIEventPhase::Update,
-            GesturePhase::Ended => UIEventPhase::End,
-            GesturePhase::Canceled => UIEventPhase::Cancel,
-        }
-    }
 }
 
 /// Permitted gestures on one tracked contact.
@@ -122,6 +110,23 @@ struct PanState {
     node: u32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct PinchMetrics {
+    center: Vec2,
+    scale: f32,
+    rotation_radians: f32,
+}
+
+impl PinchMetrics {
+    fn identity(center: [f32; 2]) -> Self {
+        Self {
+            center: Vec2::new(center[0], center[1]),
+            scale: 1.0,
+            rotation_radians: 0.0,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct PinchState {
     pointers: [u64; 2],
@@ -129,13 +134,23 @@ struct PinchState {
     start_distance: f32,
     start_angle: f32,
     active: bool,
-    reported: UIActionPinch,
+    reported: PinchMetrics,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum SurfaceEvent {
+    Pinch(PinchGesture),
+    Pan(PanGesture),
+    Tap {
+        node: u32,
+        disclosure: bool,
+        facts: UIPointerFacts,
+    },
 }
 
 #[derive(Clone, Copy, Debug)]
 struct PointerSample {
     pointer: u64,
-    pointer_type: UIPointerType,
     position: Option<[f32; 2]>,
     delta: [f32; 2],
     any_held: bool,
@@ -144,24 +159,6 @@ struct PointerSample {
     buttons: UIPointerButtons,
     pressure: UIUnitScalar,
     click_count: u32,
-}
-
-impl PointerSample {
-    fn moving_facts(self, delta: [f32; 2]) -> UIPointerFacts {
-        let pos = self.position.unwrap_or([0.0, 0.0]);
-        UIPointerFacts {
-            pointer: UIPointerId::new(self.pointer),
-            pointer_type: self.pointer_type,
-            button: UIPointerButton::None,
-            buttons: self.buttons,
-            window_x: pos[0],
-            window_y: pos[1],
-            delta_x: delta[0],
-            delta_y: delta[1],
-            pressure: self.pressure,
-            click_count: self.click_count.max(1),
-        }
-    }
 }
 
 /// Pan gesture sample emitted when a direct pointer pans across a window.
@@ -268,7 +265,7 @@ impl SurfaceGestures {
         samples: &[PointerSample],
         new_contacts: &[UIGestureContactInput],
         env: &dyn SurfaceEnv,
-    ) -> UIGestureOutput {
+    ) -> (Vec<SurfaceEvent>, UIPanned) {
         for input in new_contacts {
             let ptr = input.pointer.value();
             if input.spent_by_drag {
@@ -316,10 +313,10 @@ impl SurfaceGestures {
         self.update_pinch(samples, env, &mut events);
         let panned = self.update_pan(samples, env, &mut events);
         self.close_contacts(samples, env, &mut events);
-        UIGestureOutput { events, panned }
+        (events, panned)
     }
 
-    fn update_pinch(&mut self, samples: &[PointerSample], env: &dyn SurfaceEnv, events: &mut Vec<UIGestureEvent>) {
+    fn update_pinch(&mut self, samples: &[PointerSample], env: &dyn SurfaceEnv, events: &mut Vec<SurfaceEvent>) {
         let Some(pinch) = self.pinch else {
             self.form_pinch(env);
             return;
@@ -330,15 +327,15 @@ impl SurfaceGestures {
         let [Some(first), Some(second)] = held else {
             let canceled = pinch.pointers.iter().any(|&ptr| is_canceled(samples, ptr));
             let phase = if env.accepts_input(pinch.node) && !canceled {
-                UIEventPhase::End
+                GesturePhase::Ended
             } else {
-                UIEventPhase::Cancel
+                GesturePhase::Canceled
             };
             self.finish_pinch(phase, events);
             return;
         };
         if !env.accepts_input(pinch.node) {
-            self.finish_pinch(UIEventPhase::Cancel, events);
+            self.finish_pinch(GesturePhase::Canceled, events);
             return;
         }
         let (distance, angle, center) = pair_geometry(first, second);
@@ -348,7 +345,7 @@ impl SurfaceGestures {
             {
                 return;
             }
-            let reported = UIActionPinch::identity(center[0], center[1]);
+            let reported = PinchMetrics::identity(center);
             self.pinch = Some(PinchState {
                 start_distance: distance.max(f32::MIN_POSITIVE),
                 start_angle: angle,
@@ -360,19 +357,20 @@ impl SurfaceGestures {
                 self.commit(pointer, ContactRole::Pinching);
             }
             if self.pan.is_some_and(|pan| pinch.pointers.contains(&pan.pointer)) {
-                self.finish_pan(UIEventPhase::Cancel, events);
+                self.finish_pan(GesturePhase::Canceled, events);
             }
-            events.push(UIGestureEvent::Pinch {
-                phase: UIEventPhase::Start,
-                node: pinch.node,
-                pointers: pinch.pointers.map(UIPointerId::new),
-                pinch: reported,
-            });
+            events.push(SurfaceEvent::Pinch(PinchGesture {
+                phase: GesturePhase::Started,
+                first_pointer: pinch.pointers[0],
+                second_pointer: pinch.pointers[1],
+                center: reported.center,
+                scale: reported.scale,
+                rotation_radians: reported.rotation_radians,
+            }));
             return;
         }
-        let reported = UIActionPinch {
-            center_x: center[0],
-            center_y: center[1],
+        let reported = PinchMetrics {
+            center: Vec2::new(center[0], center[1]),
             scale: (distance / pinch.start_distance).max(f32::MIN_POSITIVE),
             rotation_radians: angle - pinch.start_angle,
         };
@@ -380,12 +378,14 @@ impl SurfaceGestures {
             return;
         }
         self.pinch = Some(PinchState { reported, ..pinch });
-        events.push(UIGestureEvent::Pinch {
-            phase: UIEventPhase::Update,
-            node: pinch.node,
-            pointers: pinch.pointers.map(UIPointerId::new),
-            pinch: reported,
-        });
+        events.push(SurfaceEvent::Pinch(PinchGesture {
+            phase: GesturePhase::Updated,
+            first_pointer: pinch.pointers[0],
+            second_pointer: pinch.pointers[1],
+            center: reported.center,
+            scale: reported.scale,
+            rotation_radians: reported.rotation_radians,
+        }));
     }
 
     fn form_pinch(&mut self, env: &dyn SurfaceEnv) {
@@ -408,11 +408,11 @@ impl SurfaceGestures {
             start_distance: distance.max(f32::MIN_POSITIVE),
             start_angle: angle,
             active: false,
-            reported: UIActionPinch::identity(center[0], center[1]),
+            reported: PinchMetrics::identity(center),
         });
     }
 
-    fn finish_pinch(&mut self, phase: UIEventPhase, events: &mut Vec<UIGestureEvent>) {
+    fn finish_pinch(&mut self, phase: GesturePhase, events: &mut Vec<SurfaceEvent>) {
         let Some(pinch) = self.pinch.take() else {
             return;
         };
@@ -420,12 +420,14 @@ impl SurfaceGestures {
             self.commit(pointer, ContactRole::Spent);
         }
         if pinch.active {
-            events.push(UIGestureEvent::Pinch {
+            events.push(SurfaceEvent::Pinch(PinchGesture {
                 phase,
-                node: pinch.node,
-                pointers: pinch.pointers.map(UIPointerId::new),
-                pinch: pinch.reported,
-            });
+                first_pointer: pinch.pointers[0],
+                second_pointer: pinch.pointers[1],
+                center: pinch.reported.center,
+                scale: pinch.reported.scale,
+                rotation_radians: pinch.reported.rotation_radians,
+            }));
         }
     }
 
@@ -433,39 +435,41 @@ impl SurfaceGestures {
         &mut self,
         samples: &[PointerSample],
         env: &dyn SurfaceEnv,
-        events: &mut Vec<UIGestureEvent>,
+        events: &mut Vec<SurfaceEvent>,
     ) -> UIPanned {
         let Some(pan) = self.pan else {
             self.start_pan(env, events);
             return UIPanned::Nothing;
         };
         if !env.accepts_input(pan.node) {
-            self.finish_pan(UIEventPhase::Cancel, events);
+            self.finish_pan(GesturePhase::Canceled, events);
             return UIPanned::Nothing;
         }
         if is_canceled(samples, pan.pointer) {
             // A cancelled contact never let go, so nothing flings.
-            self.finish_pan(UIEventPhase::Cancel, events);
+            self.finish_pan(GesturePhase::Canceled, events);
             return UIPanned::Nothing;
         }
         let held = self.contact(pan.pointer).filter(|_| is_held(samples, pan.pointer));
         let (Some(contact), Some(sample)) = (held, find_sample(samples, pan.pointer)) else {
-            self.finish_pan(UIEventPhase::End, events);
+            self.finish_pan(GesturePhase::Ended, events);
             return UIPanned::Lifted;
         };
         let delta = contact.permissions.permitted(sample.delta);
         if delta == [0.0, 0.0] {
             return UIPanned::Resting;
         }
-        events.push(UIGestureEvent::Pan {
-            phase: UIEventPhase::Update,
-            node: pan.node,
-            facts: sample.moving_facts(delta),
-        });
+        let pos = sample.position.unwrap_or([0.0, 0.0]);
+        events.push(SurfaceEvent::Pan(PanGesture {
+            phase: GesturePhase::Updated,
+            pointer: sample.pointer,
+            position: Vec2::new(pos[0], pos[1]),
+            delta: Vec2::new(delta[0], delta[1]),
+        }));
         UIPanned::Moved(pan.node, delta)
     }
 
-    fn start_pan(&mut self, env: &dyn SurfaceEnv, events: &mut Vec<UIGestureEvent>) {
+    fn start_pan(&mut self, env: &dyn SurfaceEnv, events: &mut Vec<SurfaceEvent>) {
         let Some(contact) = self
             .contacts
             .iter()
@@ -483,14 +487,15 @@ impl SurfaceGestures {
             pointer: contact.pointer,
             node: contact.node,
         });
-        events.push(UIGestureEvent::Pan {
-            phase: UIEventPhase::Start,
-            node: contact.node,
-            facts: contact.resting_facts(UIPointerButton::None),
-        });
+        events.push(SurfaceEvent::Pan(PanGesture {
+            phase: GesturePhase::Started,
+            pointer: contact.pointer,
+            position: Vec2::new(contact.position[0], contact.position[1]),
+            delta: Vec2::ZERO,
+        }));
     }
 
-    fn finish_pan(&mut self, phase: UIEventPhase, events: &mut Vec<UIGestureEvent>) {
+    fn finish_pan(&mut self, phase: GesturePhase, events: &mut Vec<SurfaceEvent>) {
         let Some(pan) = self.pan.take() else {
             return;
         };
@@ -498,14 +503,15 @@ impl SurfaceGestures {
         let Some(contact) = self.contact(pan.pointer) else {
             return;
         };
-        events.push(UIGestureEvent::Pan {
+        events.push(SurfaceEvent::Pan(PanGesture {
             phase,
-            node: pan.node,
-            facts: contact.resting_facts(UIPointerButton::None),
-        });
+            pointer: contact.pointer,
+            position: Vec2::new(contact.position[0], contact.position[1]),
+            delta: Vec2::ZERO,
+        }));
     }
 
-    fn close_contacts(&mut self, samples: &[PointerSample], env: &dyn SurfaceEnv, events: &mut Vec<UIGestureEvent>) {
+    fn close_contacts(&mut self, samples: &[PointerSample], env: &dyn SurfaceEnv, events: &mut Vec<SurfaceEvent>) {
         let mut lifted = Vec::new();
         self.contacts.retain(|contact| {
             let held = is_held(samples, contact.pointer);
@@ -528,7 +534,7 @@ impl SurfaceGestures {
             if !env.release_lands(contact.node, pos) || !env.accepts_input(contact.node) {
                 continue;
             }
-            events.push(UIGestureEvent::Tap {
+            events.push(SurfaceEvent::Tap {
                 node: contact.node,
                 disclosure: contact.disclosure,
                 facts: contact.resting_facts(UIPointerButton::Primary),
@@ -562,7 +568,6 @@ impl GestureRecognizer {
             .iter()
             .map(|p| PointerSample {
                 pointer: p.pointer.value(),
-                pointer_type: p.pointer_type,
                 position: (!p.away).then_some(p.position),
                 delta: p.delta,
                 any_held: p.any_held,
@@ -572,10 +577,42 @@ impl GestureRecognizer {
                 click_count: p.click_count,
             })
             .collect();
-        self.surfaces
-            .entry(canvas_key)
-            .or_default()
-            .recognize(&samples, contacts, &PortEnv(env))
+        let (raw_events, panned) =
+            self.surfaces
+                .entry(canvas_key)
+                .or_default()
+                .recognize(&samples, contacts, &PortEnv(env));
+        let mut events = Vec::new();
+        for event in raw_events {
+            match event {
+                SurfaceEvent::Pan(pan) if pan.phase == GesturePhase::Started => {
+                    events.push(UIGestureEvent::PanStarted {
+                        pointer: UIPointerId::new(pan.pointer),
+                    });
+                }
+                SurfaceEvent::Pinch(pinch) if pinch.phase == GesturePhase::Started => {
+                    events.push(UIGestureEvent::PinchStarted {
+                        pointers: [
+                            UIPointerId::new(pinch.first_pointer),
+                            UIPointerId::new(pinch.second_pointer),
+                        ],
+                    });
+                }
+                SurfaceEvent::Tap {
+                    node,
+                    disclosure,
+                    facts,
+                } => {
+                    events.push(UIGestureEvent::Tap {
+                        node,
+                        disclosure,
+                        facts,
+                    });
+                }
+                SurfaceEvent::Pan(_) | SurfaceEvent::Pinch(_) => {}
+            }
+        }
+        UIGestureOutput { events, panned }
     }
 
     pub fn release_to_drag(&mut self, canvas_key: u64, pointer: UIPointerId) {
@@ -643,7 +680,6 @@ impl GestureRecognizer {
             }
             samples.push(PointerSample {
                 pointer: pointer.id,
-                pointer_type,
                 position: (!pointer.sample.outside).then_some(pos),
                 delta,
                 any_held: held,
@@ -654,41 +690,23 @@ impl GestureRecognizer {
             });
         }
 
-        let output = self
-            .surfaces
-            .entry(surface_key)
-            .or_default()
-            .recognize(&samples, &new_contacts, &GameplayEnv);
+        let (raw_events, _) =
+            self.surfaces
+                .entry(surface_key)
+                .or_default()
+                .recognize(&samples, &new_contacts, &GameplayEnv);
 
         let mut frame = GameplayGestureFrame::default();
-        for event in output.events {
+        for event in raw_events {
             match event {
-                UIGestureEvent::Tap { facts, .. } => {
+                SurfaceEvent::Tap { facts, .. } => {
                     frame.taps.push(GameplayTap {
                         pointer: facts.pointer.value(),
                         position: [facts.window_x, facts.window_y],
                     });
                 }
-                UIGestureEvent::Pan { phase, facts, .. } => {
-                    frame.pans.push(PanGesture {
-                        phase: phase.into(),
-                        pointer: facts.pointer.value(),
-                        position: Vec2::new(facts.window_x, facts.window_y),
-                        delta: Vec2::new(facts.delta_x, facts.delta_y),
-                    });
-                }
-                UIGestureEvent::Pinch {
-                    phase, pointers, pinch, ..
-                } => {
-                    frame.pinches.push(PinchGesture {
-                        phase: phase.into(),
-                        first_pointer: pointers[0].value(),
-                        second_pointer: pointers[1].value(),
-                        center: Vec2::new(pinch.center_x, pinch.center_y),
-                        scale: pinch.scale,
-                        rotation_radians: pinch.rotation_radians,
-                    });
-                }
+                SurfaceEvent::Pan(pan) => frame.pans.push(pan),
+                SurfaceEvent::Pinch(pinch) => frame.pinches.push(pinch),
             }
         }
         self.gameplay.insert(window, frame);
@@ -696,17 +714,6 @@ impl GestureRecognizer {
 
     pub fn gameplay_frame(&self, window: u64) -> Option<&GameplayGestureFrame> {
         self.gameplay.get(&window)
-    }
-}
-
-impl From<UIEventPhase> for GesturePhase {
-    fn from(phase: UIEventPhase) -> Self {
-        match phase {
-            UIEventPhase::Start => GesturePhase::Started,
-            UIEventPhase::Update => GesturePhase::Updated,
-            UIEventPhase::End => GesturePhase::Ended,
-            UIEventPhase::Cancel => GesturePhase::Canceled,
-        }
     }
 }
 

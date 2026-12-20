@@ -229,8 +229,7 @@ impl InputResource {
                         role @ (SystemContextRole::UIPointer { window }
                         | SystemContextRole::UIFocus { window }
                         | SystemContextRole::UITextInput { window }
-                        | SystemContextRole::UIModal { window }
-                        | SystemContextRole::UIScreen { window, .. }),
+                        | SystemContextRole::UIModal { window }),
                     ) if !active_windows.contains(window) => Some(role.clone()),
                     _ => None,
                 })
@@ -242,69 +241,7 @@ impl InputResource {
             let mut any_ui_text_input = false;
             for report in reports {
                 let window = report.window;
-                let stale_screens: Vec<SystemContextRole> = self
-                    .primary()
-                    .context_stack
-                    .iter()
-                    .filter_map(|ctx| match &ctx.system_role {
-                        Some(role @ SystemContextRole::UIScreen { window: w, screen_id })
-                            if *w == window && !report.screens.iter().any(|s| s.screen_id == *screen_id) =>
-                        {
-                            Some(role.clone())
-                        }
-                        _ => None,
-                    })
-                    .collect();
-                for role in stale_screens {
-                    let _ = self.primary_mut().context_stack.remove_system(&role);
-                }
-                for (idx, screen) in report.screens.iter().enumerate() {
-                    let map = if screen.map.is_empty() {
-                        "UI"
-                    } else {
-                        screen.map.as_str()
-                    };
-                    let priority = if screen.modal {
-                        310 + (idx as i32) + screen.priority
-                    } else {
-                        90 + (idx as i32) + screen.priority
-                    };
-                    let blocking = if screen.modal && map == "UI" {
-                        InputBlocking::All
-                    } else {
-                        InputBlocking::BoundControls
-                    };
-                    let name = if screen.name.is_empty() {
-                        format!("ui.screen.{window}.{}", screen.screen_id)
-                    } else {
-                        screen.name.clone()
-                    };
-                    let _ = self.primary_mut().context_stack.upsert_system(
-                        SystemContextRole::UIScreen {
-                            window,
-                            screen_id: screen.screen_id,
-                        },
-                        InputContextDescriptor {
-                            name,
-                            priority,
-                            map: map.to_owned(),
-                            blocking,
-                        },
-                        ContextPolicy {
-                            blocks_keyboard: screen.modal,
-                            owns_pointer: screen.modal,
-                            cursor: None,
-                            window: Some(window),
-                            ..Default::default()
-                        },
-                    );
-                }
-                let effective_modal = report.modal_active
-                    || report
-                        .screens
-                        .iter()
-                        .any(|s| s.modal && !s.map.is_empty() && s.map != "UI");
-                if effective_modal {
+                if report.modal_active {
                     let _ = self.primary_mut().context_stack.upsert_system(
                         SystemContextRole::UIModal { window },
                         InputContextDescriptor {

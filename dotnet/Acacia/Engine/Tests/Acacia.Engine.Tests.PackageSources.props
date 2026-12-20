@@ -854,7 +854,6 @@
     <Compile Include="UICanvasImageTests.cs" />
     <Compile Include="UICanvasMountTests.cs" />
     <Compile Include="UIPresentationApiValidationTests.cs" />
-    <Compile Include="UIScreenStackTests.cs" />
     <Compile Include="UICanonicalMessageTests.cs" />
     <Compile Include="UIEventIdTests.cs" />
     <Compile Include="UIPropertyReadTests.cs" />

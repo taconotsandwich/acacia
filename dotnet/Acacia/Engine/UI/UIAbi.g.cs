@@ -878,15 +878,6 @@ internal static class UIAbi
         internal const int @delta_x = 0;
         internal const int @delta_y = 4;
     }
-    internal static class UIActionPinch
-    {
-        internal const int Size = 16;
-        internal const int Align = 4;
-        internal const int @center_x = 0;
-        internal const int @center_y = 4;
-        internal const int @scale = 8;
-        internal const int @rotation_radians = 12;
-    }
     internal static class UIActionCommand
     {
         internal const int Size = 48;
@@ -928,7 +919,6 @@ internal static class UIAbi
         internal const uint Mount = 1;
         internal const uint Pointer = 2;
         internal const uint Scroll = 3;
-        internal const uint Pinch = 4;
         internal const uint Focus = 5;
         internal const uint Value = 6;
         internal const uint Command = 7;
@@ -945,7 +935,6 @@ internal static class UIAbi
         internal const uint Mount = 1;
         internal const uint Pointer = 2;
         internal const uint Scroll = 3;
-        internal const uint Pinch = 4;
         internal const uint Focus = 5;
         internal const uint Value = 6;
         internal const uint Command = 7;
@@ -962,8 +951,6 @@ internal static class UIAbi
         internal const uint Press = 2;
         internal const uint Click = 3;
         internal const uint Scroll = 4;
-        internal const uint Pan = 5;
-        internal const uint Pinch = 6;
         internal const uint Focus = 7;
         internal const uint Change = 8;
         internal const uint Command = 9;
@@ -1546,14 +1533,6 @@ internal static class UIAbi
             case (3, 2): payload = 2; return true;
             case (4, 1): payload = 3; return true;
             case (4, 2): payload = 0; return true;
-            case (5, 0): payload = 2; return true;
-            case (5, 1): payload = 2; return true;
-            case (5, 2): payload = 2; return true;
-            case (5, 3): payload = 2; return true;
-            case (6, 0): payload = 4; return true;
-            case (6, 1): payload = 4; return true;
-            case (6, 2): payload = 4; return true;
-            case (6, 3): payload = 4; return true;
             case (7, 0): payload = 5; return true;
             case (7, 2): payload = 5; return true;
             case (8, 2): payload = 6; return true;
@@ -1602,8 +1581,6 @@ public enum UIEventId : uint
     Press = 2,
     Click = 3,
     Scroll = 4,
-    Pan = 5,
-    Pinch = 6,
     Focus = 7,
     Change = 8,
     Command = 9,
@@ -1775,14 +1752,6 @@ internal static class UIEventIdExtensions
         (UIEventId.Press, UIEventPhase.End) => true,
         (UIEventId.Press, UIEventPhase.Cancel) => true,
         (UIEventId.Click, UIEventPhase.End) => true,
-        (UIEventId.Pan, UIEventPhase.Start) => true,
-        (UIEventId.Pan, UIEventPhase.Update) => true,
-        (UIEventId.Pan, UIEventPhase.End) => true,
-        (UIEventId.Pan, UIEventPhase.Cancel) => true,
-        (UIEventId.Pinch, UIEventPhase.Start) => true,
-        (UIEventId.Pinch, UIEventPhase.Update) => true,
-        (UIEventId.Pinch, UIEventPhase.End) => true,
-        (UIEventId.Pinch, UIEventPhase.Cancel) => true,
         (UIEventId.Change, UIEventPhase.End) => true,
         (UIEventId.Command, UIEventPhase.End) => true,
         (UIEventId.Submit, UIEventPhase.End) => true,
@@ -1823,14 +1792,6 @@ internal static class UIEventIdExtensions
         (UIEventId.Press, UIEventPhase.End) => true,
         (UIEventId.Press, UIEventPhase.Cancel) => true,
         (UIEventId.Click, UIEventPhase.End) => true,
-        (UIEventId.Pan, UIEventPhase.Start) => true,
-        (UIEventId.Pan, UIEventPhase.Update) => true,
-        (UIEventId.Pan, UIEventPhase.End) => true,
-        (UIEventId.Pan, UIEventPhase.Cancel) => true,
-        (UIEventId.Pinch, UIEventPhase.Start) => true,
-        (UIEventId.Pinch, UIEventPhase.Update) => true,
-        (UIEventId.Pinch, UIEventPhase.End) => true,
-        (UIEventId.Pinch, UIEventPhase.Cancel) => true,
         (UIEventId.Focus, UIEventPhase.Start) => true,
         (UIEventId.Focus, UIEventPhase.End) => true,
         (UIEventId.Command, UIEventPhase.End) => true,

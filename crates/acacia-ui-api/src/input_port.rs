@@ -29,7 +29,7 @@ pub const UI_POST_CURSOR_SET: &str = "ui_post_cursor";
 use acacia_ecs::Resource;
 
 use crate::abi::UIUnitScalar;
-use crate::action::{UIActionPinch, UIEventPhase};
+use crate::action::UIEventPhase;
 use crate::ids::UIPointerId;
 use crate::input::{
     UIActionModifiers, UICursorIcon, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType, UIWheelDeltaMode,
@@ -296,16 +296,6 @@ pub enum UIInputDeviceKind {
     Other = 3,
 }
 
-/// Screen flow entry published to the input crate to maintain `ContextStack` entries.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct UIScreenContextClaim {
-    pub screen_id: u64,
-    pub priority: i32,
-    pub name: String,
-    pub map: String,
-    pub modal: bool,
-}
-
 /// Resolved binding display label and glyph asset for an authored `<kbd acacia-input-action>` element.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UIInputPromptInfo {
@@ -396,17 +386,11 @@ pub trait UIGestureEnv {
 /// Gesture event emitted by `acacia-input`'s gesture recognizer through the port.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum UIGestureEvent {
-    Pinch {
-        phase: UIEventPhase,
-        node: u32,
-        /// The two contacts pinching.
+    PinchStarted {
         pointers: [UIPointerId; 2],
-        pinch: UIActionPinch,
     },
-    Pan {
-        phase: UIEventPhase,
-        node: u32,
-        facts: UIPointerFacts,
+    PanStarted {
+        pointer: UIPointerId,
     },
     Tap {
         node: u32,
@@ -492,7 +476,6 @@ pub struct UIWindowReport {
     pub owns_pointer: bool,
     pub cursor_request: Option<UICursorRequest>,
     pub text_input_purpose: UITextInputPurpose,
-    pub screens: Vec<UIScreenContextClaim>,
 }
 
 /// A text editing command addressed to a window's focused text field.

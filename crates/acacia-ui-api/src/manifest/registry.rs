@@ -11,12 +11,12 @@
 use super::{AbiTypeDesc, enumeration, identifier, mask, primitive, record, reference, union_of};
 use crate::{
     UIAbiMessageHeader, UIActionBatch, UIActionCommand, UIActionCursor, UIActionCursorOverrun, UIActionDrag,
-    UIActionEvent, UIActionId, UIActionModifiers, UIActionMount, UIActionPayload, UIActionPayloadKind, UIActionPinch,
-    UIActionPopup, UIActionReadError, UIActionReadErrorKind, UIActionScroll, UIActionWheel, UIAngle, UIBindingId,
-    UIBindingReadback, UIBindingUpdate, UIClipCircle, UIClipEllipse, UIClipInset, UIClipPath, UIClipPathKind,
-    UIClipPolygon, UICollectionChange, UICollectionChangeKind, UICollectionFieldId, UICollectionFieldValue,
-    UICollectionId, UICollectionInsert, UICollectionKey, UICollectionKeyKind, UICollectionMove, UICollectionRecord,
-    UICollectionUpdate, UICommandBinding, UICommandBindingUpdates, UICommandBindingValue, UICommandCollectionChanges,
+    UIActionEvent, UIActionId, UIActionModifiers, UIActionMount, UIActionPayload, UIActionPayloadKind, UIActionPopup,
+    UIActionReadError, UIActionReadErrorKind, UIActionScroll, UIActionWheel, UIAngle, UIBindingId, UIBindingReadback,
+    UIBindingUpdate, UIClipCircle, UIClipEllipse, UIClipInset, UIClipPath, UIClipPathKind, UIClipPolygon,
+    UICollectionChange, UICollectionChangeKind, UICollectionFieldId, UICollectionFieldValue, UICollectionId,
+    UICollectionInsert, UICollectionKey, UICollectionKeyKind, UICollectionMove, UICollectionRecord, UICollectionUpdate,
+    UICommandBinding, UICommandBindingUpdates, UICommandBindingValue, UICommandCollectionChanges,
     UICommandCollectionFocus, UICommandCollectionRecords, UICommandDrawList, UICommandError, UICommandHitTest,
     UICommandId, UICommandListener, UICommandListenerId, UICommandPopupAnchor, UICommandResult, UICommandResultValue,
     UICommandResultValueKind, UICommandTarget, UICommandTargetClass, UICommandTargetProperty, UICommandTargetScroll,
@@ -168,7 +168,6 @@ pub fn types() -> Vec<AbiTypeDesc> {
         // src/action/payload.rs
         record::<UIActionMount>(),
         record::<UIActionScroll>(),
-        record::<UIActionPinch>(),
         record::<UIActionCommand>(),
         record::<UIActionDrag>(),
         record::<UIActionPopup>(),

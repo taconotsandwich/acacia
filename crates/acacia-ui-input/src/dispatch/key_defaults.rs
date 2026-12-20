@@ -56,8 +56,8 @@ fn publish_key(
     event: &UIInputKeyTransition,
 ) -> Option<u64> {
     let store = world.get_resource::<UIDocumentStore>()?;
-    let screens = world.get_resource::<UIScreenStack>();
-    let canvas = navigate::answering_canvas_with_screens(&store, screens.as_deref(), canvases)?;
+    let osk = world.get_resource::<super::super::osk::UIOnScreenKeyboard>();
+    let canvas = navigate::answering_canvas(&store, osk.as_deref(), canvases)?;
     let state = store.get(canvas)?;
     let target = state
         .focused_node

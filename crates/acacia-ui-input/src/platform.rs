@@ -45,7 +45,7 @@ fn apply_requests(world: &World, asked: Vec<WindowAccessibilityAction>) {
     let mut stream = stream_queue
         .as_deref_mut()
         .map(acacia_ui_mount::action_events::UIActionSink::new);
-    let screens = resources.borrow::<acacia_ui_mount::screen_flow::UIScreenStack>();
+    let osk = resources.borrow::<super::osk::UIOnScreenKeyboard>();
     let mut window_menus = resources.borrow_mut::<acacia_window::WindowMenus>();
     let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
@@ -74,7 +74,7 @@ fn apply_requests(world: &World, asked: Vec<WindowAccessibilityAction>) {
             }
             _ => None,
         };
-        if focus::settle::covered_with_screens(&store, screens.as_deref(), entity) {
+        if navigate::canvas_covered(&store, osk.as_deref(), entity) {
             continue;
         }
         let Some(state) = store.get_mut(entity) else {

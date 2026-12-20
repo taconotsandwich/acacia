@@ -57,13 +57,10 @@ pub fn ui_input_system(world: &mut World) {
             osk::invoke_key(world, answer.window, key);
             topology_changed = true;
         }
-        if answer.cancel_unconsumed
-            && acacia_ui_mount::screen_flow::UIScreenStack::pop_if_cancel_allowed(world, answer.window).is_some()
-        {
+        if answer.cancel_unconsumed && osk::cancel_active(world, answer.window) {
             topology_changed = true;
         }
     }
-    osk::reconcile_closed_screens(world);
     for answer in &answers {
         if let Some((target_canvas, target_element, target_node, purpose)) = answer.osk_open {
             osk::open_for_field(
@@ -144,19 +141,14 @@ fn build_window_reports(world: &World, order: &[(WindowId, Vec<acacia_core::Enti
         return Vec::new();
     };
     let cursors = world.get_resource::<window::UIReportedCursors>();
-    let screen_stack = world.get_resource::<acacia_ui_mount::screen_flow::UIScreenStack>();
     let osk_res = world.get_resource::<osk::UIOnScreenKeyboard>();
     order
         .iter()
         .map(|(window, canvases)| {
             let popups = popup::stack(&store, canvases);
-            let screens = screen_stack
-                .as_deref()
-                .map(|stack| stack.claims_for_window(*window))
-                .unwrap_or_default();
-            let modal_active = popups.has_modal() || screens.iter().any(|s| s.modal);
-            let answering = navigate::answering_canvas_with_screens(&store, screen_stack.as_deref(), canvases)
-                .and_then(|canvas| store.get(canvas));
+            let modal_active = popups.has_modal() || osk_res.as_deref().is_some_and(|o| o.is_open_on(*window));
+            let answering =
+                navigate::answering_canvas(&store, osk_res.as_deref(), canvases).and_then(|canvas| store.get(canvas));
             let focused = answering.is_some_and(|state| {
                 state
                     .focused_node
@@ -185,7 +177,6 @@ fn build_window_reports(world: &World, order: &[(WindowId, Vec<acacia_core::Enti
                 owns_pointer,
                 cursor_request,
                 text_input_purpose,
-                screens,
             }
         })
         .collect()

@@ -847,7 +847,6 @@ fn rewrite_payload(
         | UIActionPayloadData::Mount(_)
         | UIActionPayloadData::Pointer(_)
         | UIActionPayloadData::Scroll(_)
-        | UIActionPayloadData::Pinch(_)
         | UIActionPayloadData::Focus(_)
         | UIActionPayloadData::Popup(_)
         | UIActionPayloadData::Wheel(_) => return Ok(payload),

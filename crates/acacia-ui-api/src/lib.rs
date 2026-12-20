@@ -50,9 +50,9 @@ pub use abi::{
 };
 pub use action::{
     UI_EVENT_NAMES, UI_EVENT_TABLE, UIActionBatch, UIActionCommand, UIActionCursorOverrun, UIActionDrag, UIActionEvent,
-    UIActionMount, UIActionPayload, UIActionPayloadData, UIActionPayloadKind, UIActionPinch, UIActionPopup,
-    UIActionReadError, UIActionReadErrorData, UIActionReadErrorKind, UIActionScroll, UIActionWheel, UIDispatchPhase,
-    UIEventId, UIEventKey, UIEventNameRow, UIEventPhase, UIEventRow, UIEventSet,
+    UIActionMount, UIActionPayload, UIActionPayloadData, UIActionPayloadKind, UIActionPopup, UIActionReadError,
+    UIActionReadErrorData, UIActionReadErrorKind, UIActionScroll, UIActionWheel, UIDispatchPhase, UIEventId,
+    UIEventKey, UIEventNameRow, UIEventPhase, UIEventRow, UIEventSet,
 };
 pub use arena::{UISliceRef, UIStringRef};
 pub use authoring::{

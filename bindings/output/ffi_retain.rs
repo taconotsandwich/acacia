@@ -3625,16 +3625,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_result_release();
         #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_screen_depth();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_screen_pop();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_screen_push();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_screen_replace();
-        #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_screen_top();
-        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_text_renderer_add();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_text_renderer_get();
@@ -7490,16 +7480,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_presentation_execute as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_result_release as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_screen_depth as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_screen_pop as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_screen_push as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_screen_replace as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_screen_top as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_text_renderer_add as *const () as usize);
     #[cfg(feature = "acacia-ui")]

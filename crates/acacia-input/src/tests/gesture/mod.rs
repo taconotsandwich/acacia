@@ -89,11 +89,7 @@ fn ui_pan_pinch_and_tap_run_through_shared_recognizer() {
     let out = rec.recognize_ui(10, &[touch_frame(2, [62.0, 50.0], [12.0, 0.0], true, false)], &[], &env);
     assert!(matches!(
         out.events.as_slice(),
-        [UIGestureEvent::Pan {
-            phase: UIEventPhase::Start,
-            node: 7,
-            ..
-        }]
+        [UIGestureEvent::PanStarted { pointer }] if *pointer == UIPointerId::new(2)
     ));
 
     // Add second finger for pinch
@@ -117,19 +113,7 @@ fn ui_pan_pinch_and_tap_run_through_shared_recognizer() {
     );
     assert!(out.events.iter().any(|e| matches!(
         e,
-        UIGestureEvent::Pan {
-            phase: UIEventPhase::Cancel,
-            node: 7,
-            ..
-        }
-    )));
-    assert!(out.events.iter().any(|e| matches!(
-        e,
-        UIGestureEvent::Pinch {
-            phase: UIEventPhase::Start,
-            node: 7,
-            ..
-        }
+        UIGestureEvent::PinchStarted { pointers } if *pointers == [UIPointerId::new(2), UIPointerId::new(3)]
     )));
 }
 
@@ -341,19 +325,12 @@ fn a_cancelled_contact_cancels_its_pan_and_taps_nothing() {
     );
     rec.recognize_ui(3, &[touch_frame(2, [70.0, 50.0], [20.0, 0.0], true, false)], &[], &env);
     let out = rec.recognize_ui(3, &[cancelled_frame(2, [70.0, 50.0])], &[], &env);
-    assert!(matches!(
-        out.events.as_slice(),
-        [UIGestureEvent::Pan {
-            phase: UIEventPhase::Cancel,
-            node: 7,
-            ..
-        }]
-    ));
+    assert!(out.events.is_empty(), "a cancelled UI pan emits no DOM event");
     assert_eq!(out.panned, UIPanned::Nothing, "a cancelled pan flings nothing");
 }
 
 #[test]
-fn a_pinch_names_its_contacts_and_ends_cancelled_when_one_is_cancelled() {
+fn a_pinch_names_its_contacts_on_start_and_emits_no_dom_cancel_event() {
     let env = DummyEnv {
         accepted: true,
         lands: true,
@@ -383,11 +360,7 @@ fn a_pinch_names_its_contacts_and_ends_cancelled_when_one_is_cancelled() {
     let pinch_pointers = [UIPointerId::new(1), UIPointerId::new(2)];
     assert!(out.events.iter().any(|event| matches!(
         event,
-        UIGestureEvent::Pinch {
-            phase: UIEventPhase::Start,
-            pointers,
-            ..
-        } if *pointers == pinch_pointers
+        UIGestureEvent::PinchStarted { pointers } if *pointers == pinch_pointers
     )));
     let out = rec.recognize_ui(
         4,
@@ -398,19 +371,7 @@ fn a_pinch_names_its_contacts_and_ends_cancelled_when_one_is_cancelled() {
         &[],
         &env,
     );
-    assert!(
-        matches!(
-            out.events.as_slice(),
-            [UIGestureEvent::Pinch {
-                phase: UIEventPhase::Cancel,
-                node: 6,
-                pointers,
-                ..
-            }] if *pointers == pinch_pointers
-        ),
-        "got {:?}",
-        out.events
-    );
+    assert!(out.events.is_empty(), "got {:?}", out.events);
 }
 
 #[test]
@@ -441,10 +402,6 @@ fn ui_pan_starts_only_after_crossing_the_slop_boundary() {
     );
     assert!(matches!(
         crossed.events.as_slice(),
-        [UIGestureEvent::Pan {
-            phase: UIEventPhase::Start,
-            node: 7,
-            ..
-        }]
+        [UIGestureEvent::PanStarted { pointer }] if *pointer == UIPointerId::new(1)
     ));
 }
