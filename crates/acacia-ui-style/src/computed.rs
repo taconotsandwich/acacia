@@ -9,20 +9,19 @@ use acacia_ui_api::{UIBlendMode, UIFillRule, UIImageSampler, UIObjectFit};
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
-    AlignContent, AlignItems, AnchorName, Appearance, AudioCues, AutoColor, BackgroundBox, BackgroundImage,
-    BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderCollapse, BorderImage, BorderStyle, BoxDecorationBreak,
-    BoxShadow, BoxSizing, CaptionSide, Clear, ClipPath, ColorOrCurrent, ContainIntrinsicBlockSize, ContainerType,
-    Corners, Cursor, Direction, Display, EmptyCells, FillMode, FilterList, FlexDirection, FlexWrap, Float, FontStyle,
-    GeneratedContent, GridAutoFlow, GridLine, GridPlacementSpec, GridTemplateAreas, InterestDelay, Isolation,
-    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition,
-    ListStyleType, MaskClip, MaskMode, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes, OverflowWrap,
-    Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, PositionAnchor, PositionArea,
-    PositionTryFallbacks, ScrollBehavior, ScrollSnapAlign, ScrollSnapStop, ScrollSnapType, ScrollbarColors,
-    ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, Sides, StrokeLinecap, StrokeLinejoin,
-    SvgPaint, TableLayout, TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
-    TextDecorationThickness, TextFit, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
-    TrackBreadth, TrackComponent, TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak,
-    ZIndex,
+    AlignContent, AlignItems, AnchorName, Appearance, AutoColor, BackgroundBox, BackgroundImage, BackgroundPosition,
+    BackgroundRepeat, BackgroundSize, BorderCollapse, BorderImage, BorderStyle, BoxDecorationBreak, BoxShadow,
+    BoxSizing, CaptionSide, Clear, ClipPath, ColorOrCurrent, ContainIntrinsicBlockSize, ContainerType, Corners, Cursor,
+    Direction, Display, EmptyCells, FillMode, FilterList, FlexDirection, FlexWrap, Float, FontStyle, GeneratedContent,
+    GridAutoFlow, GridLine, GridPlacementSpec, GridTemplateAreas, InterestDelay, Isolation, IterationCount,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, ListStyleType, MaskClip,
+    MaskMode, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes, OverflowWrap, Overscroll, PlayState,
+    PlaybackDirection, PointerEvents, Position, PositionAnchor, PositionArea, PositionTryFallbacks, ScrollBehavior,
+    ScrollSnapAlign, ScrollSnapStop, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
+    ScrollbarTrackPress, ScrollbarWidth, Sides, StrokeLinecap, StrokeLinejoin, SvgPaint, TableLayout, TextAlign,
+    TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit,
+    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent,
+    TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -462,8 +461,6 @@ pub struct ComputedStyle {
     pub material: MaterialSource,
     /// CSS `material-*`: authored custom material property overrides.
     pub material_properties: MaterialPropertyMap,
-    /// CSS `-acacia-audio-cue-*`: declarative per-event, per-phase audio cues and volume multiplier.
-    pub audio_cues: AudioCues,
 
     /// The custom properties in scope on this element: what it inherited, with
     /// the ones it declares itself resolved on top. Its children inherit this
@@ -686,7 +683,6 @@ impl Default for ComputedStyle {
             mix_blend_mode: UIBlendMode::Normal,
             material: MaterialSource::None,
             material_properties: MaterialPropertyMap::new(),
-            audio_cues: AudioCues::default(),
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,

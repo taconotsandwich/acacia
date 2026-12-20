@@ -119,13 +119,7 @@ fn the_enum_carries_the_registry_identifiers() {
     assert!(emitted.contains(&(1051, "TextSelection".to_string())));
     assert!(!emitted.iter().any(|(_, name)| matches!(
         name.as_str(),
-        "Display"
-            | "BackgroundImage"
-            | "TransitionProperty"
-            | "AcaciaAudioCuePointerenter"
-            | "Checked"
-            | "Rect"
-            | "StrokeWidth"
+        "Display" | "BackgroundImage" | "TransitionProperty" | "Checked" | "Rect" | "StrokeWidth"
     )));
 }
 

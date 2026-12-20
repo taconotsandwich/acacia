@@ -340,37 +340,6 @@ pub enum CssProperty {
     /// `text-rendering`: geometric precision vs pixel-grid bitmap rendering hint.
     TextRendering(TextRendering),
 
-    /// Declarative audio cues triggered by unified UI interaction and lifecycle events.
-    AudioCueHoverStart(AudioCue),
-    AudioCueHoverEnd(AudioCue),
-    AudioCuePressStart(AudioCue),
-    AudioCuePressEnd(AudioCue),
-    AudioCuePressCancel(AudioCue),
-    AudioCueClick(AudioCue),
-    AudioCueFocusStart(AudioCue),
-    AudioCueFocusEnd(AudioCue),
-    AudioCueSubmit(AudioCue),
-    AudioCueSubmitCancel(AudioCue),
-    AudioCueChange(AudioCue),
-    AudioCueCommand(AudioCue),
-    AudioCuePopupStart(AudioCue),
-    AudioCuePopupEnd(AudioCue),
-    AudioCueDragStart(AudioCue),
-    AudioCueDragEnd(AudioCue),
-    AudioCueDragCancel(AudioCue),
-    AudioCueDragOverStart(AudioCue),
-    AudioCueDragOverEnd(AudioCue),
-    AudioCueDragOverCancel(AudioCue),
-    AudioCueScrollEnd(AudioCue),
-    AudioCueMountStart(AudioCue),
-    AudioCueTransitionStart(AudioCue),
-    AudioCueTransitionEnd(AudioCue),
-    AudioCueTransitionCancel(AudioCue),
-    AudioCueAnimationStart(AudioCue),
-    AudioCueAnimationEnd(AudioCue),
-    AudioCueAnimationCancel(AudioCue),
-    /// `-acacia-audio-cue-volume`: inherited gain multiplier applied to audio cues on this element.
-    AudioCueVolume(f32),
     /// `unicode-bidi`: bidirectional embedding/isolation algorithm control.
     UnicodeBidi(UnicodeBidi),
     /// `scroll-snap-stop`: whether a directional scroll may pass over a snap position.

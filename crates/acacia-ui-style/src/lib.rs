@@ -58,8 +58,7 @@ pub use property::registry::{
     longhand_css_name, longhand_id, longhands, shorthand_css_names, shorthand_longhands,
 };
 pub use property::{
-    AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY, AlignContent, AlignItems, AnchorName, Appearance, AudioCue,
-    AudioCueSlot, AudioCueSlotMeta, AudioCues, AutoColor, BackgroundBox, BackgroundImage, BackgroundPosition,
+    AlignContent, AlignItems, AnchorName, Appearance, AutoColor, BackgroundBox, BackgroundImage, BackgroundPosition,
     BackgroundPositionAxis, BackgroundRepeat, BackgroundSize, BackgroundSizeValue, BorderCollapse, BorderImage,
     BorderImageSliceValue, BorderImageWidthValue, BorderStyle, BoxDecorationBreak, BoxShadow, BoxSizing, CaptionSide,
     Clear, ClipPath, ColorOrCurrent, ContainIntrinsicBlockSize, ContainerType, CornerRadius, Corners, CssProperty,

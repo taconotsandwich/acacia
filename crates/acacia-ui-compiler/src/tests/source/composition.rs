@@ -310,50 +310,6 @@ fn imported_component_rebases_an_inline_material_and_compiles_css_material() {
 }
 
 #[test]
-fn imported_component_rebases_inline_style_urls_and_compiles_css_cues() {
-    let dir = tempfile::tempdir().unwrap();
-    let asset_id = acacia_core::AssetId::from_stable_name("audio/hover.wav");
-    write(
-        dir.path(),
-        "main.html",
-        &format!(
-            concat!(
-                "<link rel=acacia-component href=components/btn.html>",
-                "<style>",
-                "button {{ -acacia-audio-cue-volume: 0.6; -acacia-audio-cue-click: url(\"sfx/click.wav\") 0.5; }}",
-                "button:hover {{ -acacia-audio-cue-pointerenter: url(\"asset:{}\") 0.8; }}",
-                "</style>",
-                "<x-btn></x-btn><button style='-acacia-audio-cue-pointerdown: url(sfx/press.wav)'></button>",
-            ),
-            asset_id
-        ),
-    );
-    write(
-        dir.path(),
-        "components/btn.html",
-        r#"<acacia-component name="x-btn"><button style='-acacia-audio-cue-click: url("sfx/card_click.wav") 0.4'></button></acacia-component>"#,
-    );
-    let document = compile(dir.path()).expect("inline and stylesheet audio cues compile");
-    let inline_cues: Vec<&str> = document
-        .nodes()
-        .iter()
-        .filter_map(|node| match &node.kind {
-            acacia_ui_core::compiled::CompiledNodeKind::Element(el) => Some(el),
-            _ => None,
-        })
-        .flat_map(|el| el.inline_style.iter())
-        .filter(|decl| {
-            decl.value.written_as() == "-acacia-audio-cue-click"
-                || decl.value.written_as() == "-acacia-audio-cue-pointerdown"
-        })
-        .map(|decl| decl.value.css())
-        .collect();
-    assert!(inline_cues.contains(&r#"url("components/sfx/card_click.wav") 0.4"#));
-    assert!(inline_cues.contains(&"url(sfx/press.wav)"));
-    assert_eq!(document.rules().len(), 2);
-}
-
-#[test]
 fn a_component_href_must_be_a_relative_file_path() {
     let dir = tempfile::tempdir().unwrap();
     write(

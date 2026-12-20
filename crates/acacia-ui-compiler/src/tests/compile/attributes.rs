@@ -286,35 +286,6 @@ fn a_component_body_compiles_its_event_sets_at_every_use() {
 }
 
 #[test]
-fn audio_cue_attributes_are_refused() {
-    // Audio cues are CSS properties, so their HTML attribute spellings are unknown attributes.
-    let errors = compile(&document(
-        "",
-        concat!(
-            r#"<button audio-cue-click="sfx/click.wav" "#,
-            r#"-acacia-audio-cue-click="sfx/click.wav" "#,
-            r#"audio-cue-volume="0.5"></button>"#,
-        ),
-    ))
-    .expect_err("audio cue HTML attributes must be rejected");
-
-    assert_eq!(
-        kinds(&errors),
-        [
-            UICompileErrorKind::UnknownAttribute {
-                name: "audio-cue-click".into()
-            },
-            UICompileErrorKind::UnknownAttribute {
-                name: "-acacia-audio-cue-click".into()
-            },
-            UICompileErrorKind::UnknownAttribute {
-                name: "audio-cue-volume".into()
-            },
-        ]
-    );
-}
-
-#[test]
 fn an_engine_attribute_the_web_names_otherwise_is_refused() {
     // legacy-rejected-in-test: each engine spelling the web, CSS or an
     // `acacia-` name replaced is an unknown attribute on any element.

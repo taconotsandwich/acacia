@@ -25,7 +25,6 @@ pub mod abi;
 
 pub mod action;
 pub mod arena;
-pub mod audio_cue;
 pub mod authoring;
 pub mod binding;
 pub mod command;
