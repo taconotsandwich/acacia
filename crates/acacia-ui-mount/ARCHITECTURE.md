@@ -71,8 +71,8 @@ Package: `acacia-ui`. Zone: runtime.
    drawn, inside every clip above it, on the canvas `window_hit` names.
 8. Container queries, then `anchor()` insets, settle by repeated layout passes;
    what never settles is reported, not cut off by an iteration cap.
-9. Semantics share paint/hit-test `display` and `visibility` gating. Each
-   `UIElementId` maps to an opaque `WindowAccessibilityNodeId` on
+9. Semantics share paint/hit-test `display` and `visibility` gating
+   (`MountedDom::is_shown`). Each `UIElementId` maps to an opaque `WindowAccessibilityNodeId` on
    `UIDocumentStore`, retired with its generation. An `inert` subtree
    leaves the tree, as does all outside an open modal popup; a canvas a
    host modal scope or screen covers publishes nothing.

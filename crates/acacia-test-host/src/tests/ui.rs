@@ -181,5 +181,95 @@ fn scroll_action_resolves_pointer_move_and_scroll_command() {
     );
 }
 
+#[test]
+fn expect_visible_honours_hidden_ancestors_display_none_and_visibility_hidden() {
+    let (mut world, aliases) = fixture_markup(
+        1.0,
+        r#"<!DOCTYPE html><html><head><style>
+html, body { margin: 0; padding: 0; width: 200px; height: 200px; }
+button { width: 40px; height: 20px; }
+#disp-none { display: none; }
+#disp-parent { display: none; }
+#vis-hidden { visibility: hidden; }
+#vis-parent { visibility: hidden; }
+#vis-override { visibility: visible; }
+</style></head><body>
+<div id="gate-parent"><button id="gate-child">Gate</button></div>
+<button id="disp-none">None</button>
+<div id="disp-parent"><button id="disp-child">Child</button></div>
+<button id="vis-hidden">Hidden</button>
+<div id="vis-parent">
+  <button id="vis-inherited">Inherited</button>
+  <button id="vis-override">Shown</button>
+</div>
+</body></html>"#,
+    );
+    let expect_vis = |world: &World, id: &str, value: bool| {
+        resolve(
+            world,
+            &aliases,
+            &UITestTarget::fixture("Hud", id),
+            UITestAction::ExpectVisible { value },
+        )
+    };
+
+    // Initially visible child under gate-parent.
+    expect_vis(&world, "gate-child", true).unwrap();
+    // Self and ancestor `display: none`.
+    expect_vis(&world, "disp-none", false).unwrap();
+    assert!(expect_vis(&world, "disp-none", true).is_err());
+    expect_vis(&world, "disp-child", false).unwrap();
+    assert!(
+        resolve(
+            &world,
+            &aliases,
+            &UITestTarget::fixture("Hud", "disp-child"),
+            UITestAction::Click
+        )
+        .is_err()
+    );
+    // `visibility: hidden` (self and inherited) vs descendant `visibility: visible`.
+    expect_vis(&world, "vis-hidden", false).unwrap();
+    expect_vis(&world, "vis-inherited", false).unwrap();
+    expect_vis(&world, "vis-override", true).unwrap();
+    assert!(
+        resolve(
+            &world,
+            &aliases,
+            &UITestTarget::fixture("Hud", "vis-hidden"),
+            UITestAction::Click
+        )
+        .is_err()
+    );
+
+    // Hide the ancestor via runtime presentation gate: the child's own gate
+    // stays `true` (`presentation_visible`), while `ExpectVisible` reports `false`.
+    let canvas = world.lookup_by_id(aliases["Hud"].value()).unwrap();
+    {
+        let store = world.resource_mut::<UIDocumentStore>();
+        let document = store.get_mut(canvas).unwrap();
+        let parent = document.element_handle("gate-parent").unwrap();
+        let child = document.element_handle("gate-child").unwrap();
+        acacia_ui_mount::set_presentation_visible(document, parent, false).unwrap();
+        assert_eq!(acacia_ui_mount::presentation_visible(document, child), Ok(true));
+    }
+    expect_vis(&world, "gate-child", false).unwrap();
+    assert!(expect_vis(&world, "gate-child", true).is_err());
+    assert!(
+        resolve(
+            &world,
+            &aliases,
+            &UITestTarget::fixture("Hud", "gate-child"),
+            UITestAction::Click
+        )
+        .is_err()
+    );
+
+    // Still false after style resolution runs.
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    expect_vis(&world, "gate-child", false).unwrap();
+}
+
 #[path = "ui_windows.rs"]
 mod windows;

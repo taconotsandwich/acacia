@@ -551,6 +551,15 @@ impl<'a> MountedDom<'a> {
         }
         true
     }
+
+    /// Whether `idx` is visible to the player: every box between `idx` and the
+    /// root is displayed (open runtime gate, non-`none` `display`, and not in a
+    /// collapsed split pane) and `idx`'s own resolved `visibility` is `visible`.
+    pub fn is_shown(self, idx: u32) -> bool {
+        self.is_displayed(idx)
+            && crate::systems::controls::split::shown(self, idx)
+            && self.style(idx).visibility == acacia_ui_style::Visibility::Visible
+    }
 }
 
 /// Repaint one popup's whole subtree.
