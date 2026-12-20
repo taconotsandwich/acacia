@@ -13,6 +13,31 @@ use crate::error::BuildError;
 /// Write `runtime.bin` and return the renderers it bakes, with a warning for
 /// each feature of theirs a WebGPU device cannot draw.
 pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(RendererManifest, Vec<String>), BuildError> {
+    #[cfg(feature = "acacia-rendering")]
+    {
+        let registry = render_features(ctx);
+        step_write_runtime_manifest_with_registry(ctx, &registry)
+    }
+    #[cfg(not(feature = "acacia-rendering"))]
+    {
+        write_runtime_manifest(ctx, RendererManifest::default(), Vec::new())
+    }
+}
+
+#[cfg(feature = "acacia-rendering")]
+pub(super) fn step_write_runtime_manifest_with_registry(
+    ctx: &BuildContext,
+    registry: &acacia_render::config::RenderFeatureConstructorRegistry,
+) -> Result<(RendererManifest, Vec<String>), BuildError> {
+    let (renderers, warnings) = project_renderers(ctx, registry)?;
+    write_runtime_manifest(ctx, renderers, warnings)
+}
+
+fn write_runtime_manifest(
+    ctx: &BuildContext,
+    renderers: RendererManifest,
+    warnings: Vec<String>,
+) -> Result<(RendererManifest, Vec<String>), BuildError> {
     let data_dir = ctx.paths.data_dir();
     std::fs::create_dir_all(&data_dir)?;
     let startup_world = ctx.manifest.build.startup_world.clone();
@@ -26,7 +51,6 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(Rendere
     if protection.protected && persistence_secret_key_env.is_none() {
         return Err(crate::error::HostBuildError::PersistenceProtectionRequiresSecretKeyEnv.into());
     }
-    let (renderers, warnings) = project_renderers(ctx)?;
 
     let manifest = RuntimeManifest {
         engine_identity: ctx.engine_identity.clone(),
@@ -103,11 +127,13 @@ fn persistence_protection(persistence: &PersistenceSection) -> Result<Persistenc
 /// with. A build fails only when a renderer would lose a feature its
 /// rendering path cannot draw without.
 #[cfg(feature = "acacia-rendering")]
-fn project_renderers(ctx: &BuildContext) -> Result<(RendererManifest, Vec<String>), BuildError> {
-    let registry = render_features(ctx);
+fn project_renderers(
+    ctx: &BuildContext,
+    registry: &acacia_render::config::RenderFeatureConstructorRegistry,
+) -> Result<(RendererManifest, Vec<String>), BuildError> {
     let renderers =
-        acacia_render::config::compile_project_renderers(&ctx.project_dir, &ctx.import_target()?, &registry)?;
-    let warnings = acacia_render::config::check_renderers_on_webgpu(&renderers, &registry)?
+        acacia_render::config::compile_project_renderers(&ctx.project_dir, &ctx.import_target()?, registry)?;
+    let warnings = acacia_render::config::check_renderers_on_webgpu(&renderers, registry)?
         .into_iter()
         .map(|diagnostic| format!("{}: {diagnostic}", ctx.target.as_str()))
         .collect();
@@ -137,13 +163,6 @@ pub(super) fn render_features(ctx: &BuildContext) -> acacia_render::config::Rend
         acacia_ui_paint::register_authored_feature_constructors(&mut registry);
     }
     registry
-}
-
-/// acacia-build links acacia-render only with the acacia-rendering package. A
-/// project it builds then draws with no camera, so it compiles no renderers.
-#[cfg(not(feature = "acacia-rendering"))]
-fn project_renderers(_ctx: &BuildContext) -> Result<(RendererManifest, Vec<String>), BuildError> {
-    Ok((RendererManifest::default(), Vec::new()))
 }
 
 /// The engine packages `runtime.bin` lists, which the player installs the

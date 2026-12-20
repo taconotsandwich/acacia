@@ -601,3 +601,118 @@ fn a_quality_level_substitute_must_be_a_registered_renderer_of_the_same_kind() {
         assert!(error.contains(expected), "{substitute}: {error}");
     }
 }
+
+#[test]
+fn webgpu_capability_warnings_land_in_build_report_warnings() {
+    struct WebGpuUnsupportedFeature {
+        id: &'static str,
+        required_by: acacia_render::RenderingPaths,
+    }
+
+    impl acacia_render::AcaciaRenderFeature for WebGpuUnsupportedFeature {
+        fn id(&self) -> &'static str {
+            self.id
+        }
+
+        fn name(&self) -> &str {
+            self.id
+        }
+
+        fn required_by(&self) -> acacia_render::RenderingPaths {
+            self.required_by
+        }
+
+        fn supported_on(&self, capabilities: &acacia_rhi::GraphicsCapabilities) -> bool {
+            capabilities.features.contains(acacia_rhi::GraphicsFeatures::SHADER_F16)
+        }
+
+        fn build(&self, _graph: &mut acacia_render::RenderGraph, _world: &acacia_ecs::World) {}
+    }
+
+    const F16_FEATURE_ID: &str = "7f8b1c44-9e2a-4d61-b503-82c4e1f7a309";
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    let target = test_target();
+    write_2d_renderer_project(project_dir, "\"acacia-rendering2d\"", &[SPRITES_FEATURE_ID], &target);
+    let mut assets = renderer_project_assets();
+    assets.push((
+        F16_FEATURE_ID,
+        "rendering/feature_f16.acaciadata",
+        "TestF16FeatureAsset",
+    ));
+    write_renderer_registry(project_dir, &assets, &target);
+    write_settings_file(
+        project_dir,
+        "assets/rendering/feature_f16.acaciadata",
+        "type = \"TestF16FeatureAsset\"\n",
+    );
+    write_settings_file(
+        project_dir,
+        "assets/rendering/default_renderer.acaciadata",
+        &format!(
+            "type = \"AcaciaRenderer2DAsset\"\nfeature_assets = [\"{SPRITES_FEATURE_ID}\", \"{F16_FEATURE_ID}\"]\n"
+        ),
+    );
+
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    let mut registry = runtime_manifest::render_features(&ctx);
+    registry.register(
+        acacia_render::config::RenderFeatureDescriptor::new("test::f16_effect", "TestF16FeatureAsset")
+            .with_kinds(&[acacia_render::CameraSourceKind::Camera2D]),
+        |_kind| {
+            Ok(Box::new(WebGpuUnsupportedFeature {
+                id: "test::f16_effect",
+                required_by: acacia_render::RenderingPaths::NONE,
+            }))
+        },
+    );
+
+    let (_renderers, renderer_warnings) =
+        runtime_manifest::step_write_runtime_manifest_with_registry(&ctx, &registry).unwrap();
+    let expected = format!(
+        "{}: render feature \"test::f16_effect\" needs what this graphics device lacks; \
+         the renderer draws without it",
+        TargetPlatform::Linux.as_str()
+    );
+    assert_eq!(renderer_warnings, [expected.as_str()]);
+
+    let (succeeded_report, outcome) = build_report_from_execution(
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        std::time::Duration::from_millis(5),
+        BuildExecution {
+            paths: Ok(ctx.paths.clone()),
+            stages: Vec::new(),
+            bundle_size: None,
+            warnings: renderer_warnings.clone(),
+        },
+    );
+    assert!(outcome.is_ok());
+    assert_eq!(succeeded_report.warnings, [expected.as_str()]);
+    let json = serde_json::to_value(&succeeded_report).unwrap();
+    let decoded: acacia_editor_protocol::build::BuildReport = serde_json::from_value(json).unwrap();
+    assert_eq!(decoded.warnings, [expected.as_str()]);
+
+    let (failed_report, outcome) = build_report_from_execution(
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        std::time::Duration::from_millis(5),
+        BuildExecution {
+            paths: Err(crate::error::HostBuildError::SoftwareAdapterAllowNotPermitted.into()),
+            stages: Vec::new(),
+            bundle_size: None,
+            warnings: renderer_warnings,
+        },
+    );
+    assert!(outcome.is_err());
+    assert_eq!(failed_report.warnings, [expected.as_str()]);
+}
