@@ -39,10 +39,7 @@ public sealed partial class Terrain2D : Component2D
     public bool IsOpenEnded
     {
         get => Read<byte>(NativeMethods.acacia_terrain2d_get_is_open_ended) != 0;
-        set =>
-            ShapeOutline.Check(
-                NativeMethods.acacia_terrain2d_set_is_open_ended(Entity, ShapeOutline.Flag(value))
-            );
+        set => ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_is_open_ended(Entity, ShapeOutline.Flag(value)));
     }
 
     public int SplineDetail
@@ -80,17 +77,13 @@ public sealed partial class Terrain2D : Component2D
     public bool WorldSpaceUV
     {
         get => Read<byte>(NativeMethods.acacia_terrain2d_get_world_space_uv) != 0;
-        set =>
-            ShapeOutline.Check(
-                NativeMethods.acacia_terrain2d_set_world_space_uv(Entity, ShapeOutline.Flag(value))
-            );
+        set => ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_world_space_uv(Entity, ShapeOutline.Flag(value)));
     }
 
     public bool StretchUV
     {
         get => Read<byte>(NativeMethods.acacia_terrain2d_get_stretch_uv) != 0;
-        set =>
-            ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_stretch_uv(Entity, ShapeOutline.Flag(value)));
+        set => ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_stretch_uv(Entity, ShapeOutline.Flag(value)));
     }
 
     public unsafe Color Color
@@ -125,10 +118,7 @@ public sealed partial class Terrain2D : Component2D
     public bool UpdateCollider
     {
         get => Read<byte>(NativeMethods.acacia_terrain2d_get_update_collider) != 0;
-        set =>
-            ShapeOutline.Check(
-                NativeMethods.acacia_terrain2d_set_update_collider(Entity, ShapeOutline.Flag(value))
-            );
+        set => ShapeOutline.Check(NativeMethods.acacia_terrain2d_set_update_collider(Entity, ShapeOutline.Flag(value)));
     }
 
     public int ColliderDetail

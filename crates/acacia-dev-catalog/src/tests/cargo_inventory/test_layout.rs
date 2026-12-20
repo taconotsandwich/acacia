@@ -41,6 +41,8 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     ("acacia-physics3d-ffi", "rigidbody_lookup"),
     // Each starts CoreCLR once per process with its own runtimeconfig.
     ("acacia-script-cs", "dotnet_hosting"),
+    // Uses only the test host's export retention so engine export lists cannot mask missing managed callbacks.
+    ("acacia-script-cs", "managed_exports"),
     ("acacia-script-cs", "script_lifecycle"),
     // Each binary has its own linkme script registry, and data_only names
     // `data_only::OnlyData`.

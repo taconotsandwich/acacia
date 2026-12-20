@@ -25,10 +25,7 @@ public class AnimationPropertyGeneratorTryReadTests
             d.Severity == DiagnosticSeverity.Error
         );
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
-        Assert.Contains(
-            $"public bool TryRead(global::Acacia.Engine.Entity entity, out {valueType} value) {{",
-            source
-        );
+        Assert.Contains($"public bool TryRead(global::Acacia.Engine.Entity entity, out {valueType} value) {{", source);
         Assert.Contains("entity.Node?.Get<global::Game.Lamp>() is { } target", source);
         Assert.Contains($"value = target.@{target};", source);
         // The generated method implements the interface member instead of leaving its default.

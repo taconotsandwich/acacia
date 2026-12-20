@@ -64,9 +64,7 @@ public sealed partial class Cloth : Component3D
         set
         {
             RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-            ThrowIfFailed(
-                NativeMethods.acacia_cloth_set_external_acceleration(Entity, value.X, value.Y, value.Z)
-            );
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_external_acceleration(Entity, value.X, value.Y, value.Z));
             _externalAcceleration = value;
         }
     }
@@ -168,9 +166,7 @@ public sealed partial class Cloth : Component3D
         {
             fixed (ClothSkinningCoefficient* ptr = coefficients)
             {
-                ThrowIfFailed(
-                    NativeMethods.acacia_cloth_set_coefficients(Entity, (nint)ptr, coefficients.Length)
-                );
+                ThrowIfFailed(NativeMethods.acacia_cloth_set_coefficients(Entity, (nint)ptr, coefficients.Length));
             }
         }
     }
@@ -219,14 +215,7 @@ public sealed partial class Cloth : Component3D
         RuntimeReferenceGuards.RequireFinite(center, nameof(center));
         radius = RuntimeReferenceGuards.RequirePositive(radius, nameof(radius));
         ThrowIfFailed(
-            NativeMethods.acacia_cloth_add_sphere_collider(
-                Entity,
-                collider,
-                center.X,
-                center.Y,
-                center.Z,
-                radius
-            )
+            NativeMethods.acacia_cloth_add_sphere_collider(Entity, collider, center.X, center.Y, center.Z, radius)
         );
     }
 

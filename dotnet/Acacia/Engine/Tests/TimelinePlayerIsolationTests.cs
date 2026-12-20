@@ -61,12 +61,7 @@ public class TimelinePlayerIsolationTests
         ulong nextSpawn = 0x0000_0001_0000_0030;
         var destroyed = new List<Node>();
         TimelineRegistry.Register(id, () =>
-            new ControlTrackBinder(
-                _ => true,
-                (_, _) => { },
-                _ => new Node(new Entity(nextSpawn++)),
-                destroyed.Add
-            )
+            new ControlTrackBinder(_ => true, (_, _) => { }, _ => new Node(new Entity(nextSpawn++)), destroyed.Add)
         );
         var clip = new TimelineControlClip(
             new TimelineClipId("Spawn"),

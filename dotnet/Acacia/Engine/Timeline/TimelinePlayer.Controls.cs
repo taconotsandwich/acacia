@@ -380,12 +380,7 @@ public partial class TimelinePlayer
         return new TimelineEvaluationContext(this, Timeline, Bindings, track, timelineTime);
     }
 
-    private bool TryPostClipToBlendPool(
-        Entity targetEntity,
-        ITrackBinder binder,
-        TimelineClip clip,
-        float timelineTime
-    )
+    private bool TryPostClipToBlendPool(Entity targetEntity, ITrackBinder binder, TimelineClip clip, float timelineTime)
     {
         // Handled by writing nothing: direct dispatch would sample the type's default.
         if (clip is ITimelineCurveClip { IsEmpty: true })

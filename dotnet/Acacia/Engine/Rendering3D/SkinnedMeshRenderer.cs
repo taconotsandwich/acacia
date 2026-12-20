@@ -99,9 +99,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             unsafe
             {
                 uint count;
-                ThrowIfFailed(
-                    NativeMethods.acacia_skinned_mesh_renderer_get_skin_matrix_count(Entity, (nint)(&count))
-                );
+                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_get_skin_matrix_count(Entity, (nint)(&count)));
                 return count;
             }
         }
@@ -131,9 +129,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             unsafe
             {
                 uint count;
-                ThrowIfFailed(
-                    NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_count(Entity, (nint)(&count))
-                );
+                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_count(Entity, (nint)(&count)));
                 return count;
             }
         }
@@ -151,9 +147,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
             unsafe
             {
                 byte state;
-                ThrowIfFailed(
-                    NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_state(Entity, (nint)(&state))
-                );
+                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_get_blend_shape_state(Entity, (nint)(&state)));
                 return (AssetState)state;
             }
         }
@@ -369,9 +363,7 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
         {
             if (ffiInfluences.Length == 0)
             {
-                ThrowIfFailed(
-                    NativeMethods.acacia_skinned_mesh_renderer_set_skin_influences(Entity, nint.Zero, 0)
-                );
+                ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_set_skin_influences(Entity, nint.Zero, 0));
                 return;
             }
 

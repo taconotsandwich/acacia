@@ -31,8 +31,7 @@ public class TimelineDiscreteBlendTests
 
         public string PropertyPath => "Test." + typeof(T).Name;
 
-        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) =>
-            Evaluations++;
+        public void Evaluate(Entity entity, TimelineClip clip, float localTime, float normalizedTime) => Evaluations++;
 
         public void Apply(Entity entity, T value) => Applied.Add(value);
     }

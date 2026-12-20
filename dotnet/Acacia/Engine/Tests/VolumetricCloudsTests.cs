@@ -23,10 +23,7 @@ public class VolumetricCloudsTests
             StatusCode.InvalidArgument,
             NativeMethods.acacia_environment_clouds_set(new Entity(1), (nint)(&data))
         );
-        Assert.Equal(
-            StatusCode.InvalidArgument,
-            NativeMethods.acacia_environment_clouds_get(new Entity(1), 0)
-        );
+        Assert.Equal(StatusCode.InvalidArgument, NativeMethods.acacia_environment_clouds_get(new Entity(1), 0));
     }
 
     [Fact]

@@ -269,10 +269,7 @@ public sealed partial class Animator3D : Component3D
         set
         {
             AnimationGraph.RequireFinite(value, nameof(value));
-            ThrowIfFailed(
-                NativeMethods.acacia_animator3d_set_speed(Entity, value),
-                "Animation speed write failed"
-            );
+            ThrowIfFailed(NativeMethods.acacia_animator3d_set_speed(Entity, value), "Animation speed write failed");
         }
     }
 
@@ -359,12 +356,7 @@ public sealed partial class Animator3D : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_is_tag_active(
-                        Entity,
-                        (nint)ptr,
-                        bytes.Length,
-                        (nint)(&result)
-                    ),
+                    NativeMethods.acacia_animator3d_is_tag_active(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Animation tag query failed"
                 );
             }
@@ -406,12 +398,7 @@ public sealed partial class Animator3D : Component3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_skeleton_get_bone_index(
-                        Entity,
-                        (nint)ptr,
-                        bytes.Length,
-                        (nint)(&result)
-                    ),
+                    NativeMethods.acacia_skeleton_get_bone_index(Entity, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Skeleton bone index read failed"
                 );
             }

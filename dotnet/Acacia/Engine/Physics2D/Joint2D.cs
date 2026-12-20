@@ -112,17 +112,8 @@ public abstract partial class Joint2D : Component2D
         );
 
     private protected FfiJoint2D ReadJoint() =>
-        PhysicsGuards.ReadNativeStruct<FfiJoint2D>(
-            Entity,
-            NativeMethods.acacia_joint2d_get,
-            "Failed to read Joint2D"
-        );
+        PhysicsGuards.ReadNativeStruct<FfiJoint2D>(Entity, NativeMethods.acacia_joint2d_get, "Failed to read Joint2D");
 
     private protected void WriteJoint(FfiJoint2D data) =>
-        PhysicsGuards.WriteNativeStruct(
-            Entity,
-            in data,
-            NativeMethods.acacia_joint2d_set,
-            "Failed to write Joint2D"
-        );
+        PhysicsGuards.WriteNativeStruct(Entity, in data, NativeMethods.acacia_joint2d_set, "Failed to write Joint2D");
 }

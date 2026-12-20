@@ -74,10 +74,7 @@ public sealed class TrailRenderer : Renderer3D
     /// <summary>If true, destroy the entity when the trail fully fades and emission stops. Default false.</summary>
     public bool Autodestruct
     {
-        set =>
-            ThrowIfFailed(
-                NativeMethods.acacia_trail_renderer_set_autodestruct(Entity, value ? (byte)1 : (byte)0)
-            );
+        set => ThrowIfFailed(NativeMethods.acacia_trail_renderer_set_autodestruct(Entity, value ? (byte)1 : (byte)0));
     }
 
     /// <summary>Whether new trail points are recorded. Default true.</summary>
