@@ -5,7 +5,7 @@ pub mod order;
 pub mod table;
 pub mod tree;
 
-pub use calc_style::LayoutStyle;
+pub use calc_style::{AnchoredSizes, LayoutStyle};
 pub use convert::{
     DEFAULT_SCROLLBAR_WIDTH, THIN_SCROLLBAR_WIDTH, computed_to_taffy, computed_to_taffy_for_element,
     establishes_fixed_containing_block, scrollbar_bar_thickness,

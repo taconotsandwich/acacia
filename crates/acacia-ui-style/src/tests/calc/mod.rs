@@ -524,6 +524,6 @@ fn math_with_no_anchor_measures_as_it_evaluates() {
 #[test]
 fn an_anchor_has_no_value_before_layout() {
     let mut parser = Parser::new("calc(anchor(--a right) + 1px)");
-    let tree = function(&mut parser, Anchors::Allowed).expect("an inset reads this expression");
+    let tree = function(&mut parser, Anchors::Insets).expect("an inset reads this expression");
     assert_eq!(tree.evaluate(), Err(MathError::Anchored));
 }

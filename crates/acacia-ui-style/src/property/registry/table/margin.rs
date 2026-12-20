@@ -8,7 +8,7 @@ macro_rules! rows_margin {
 
         90, "margin-top", MarginTop -> margin.top,
             grammar grammar!(
-                parse_length_percentage_auto => CssProperty::MarginTop,
+                parse_margin => CssProperty::MarginTop,
                 values ["auto"]
             ),
             initial "0px",
@@ -17,7 +17,7 @@ macro_rules! rows_margin {
 
         91, "margin-right", MarginRight -> margin.right,
             grammar grammar!(
-                parse_length_percentage_auto => CssProperty::MarginRight,
+                parse_margin => CssProperty::MarginRight,
                 values ["auto"]
             ),
             initial "0px",
@@ -26,7 +26,7 @@ macro_rules! rows_margin {
 
         92, "margin-bottom", MarginBottom -> margin.bottom,
             grammar grammar!(
-                parse_length_percentage_auto => CssProperty::MarginBottom,
+                parse_margin => CssProperty::MarginBottom,
                 values ["auto"]
             ),
             initial "0px",
@@ -35,7 +35,7 @@ macro_rules! rows_margin {
 
         93, "margin-left", MarginLeft -> margin.left,
             grammar grammar!(
-                parse_length_percentage_auto => CssProperty::MarginLeft,
+                parse_margin => CssProperty::MarginLeft,
                 values ["auto"]
             ),
             initial "0px",

@@ -47,6 +47,7 @@ include!("values.rs");
 include!("advanced.rs");
 include!("grid_tracks.rs");
 include!("gradient.rs");
+include!("horizontal_features.rs");
 include!("animation.rs");
 include!("keyframes.rs");
 include!("diagnostics.rs");

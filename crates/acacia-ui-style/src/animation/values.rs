@@ -126,7 +126,8 @@ impl Animatable for LengthPercentageAuto {
             | Self::MinContent
             | Self::MaxContent
             | Self::FitContent
-            | Self::Content => None,
+            | Self::Content
+            | Self::Stretch => None,
         }
     }
 

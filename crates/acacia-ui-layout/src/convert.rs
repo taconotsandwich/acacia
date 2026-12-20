@@ -1,6 +1,6 @@
 use crate::calc_style::{
-    DeferredLimit, LayoutStyle, NodeCalc, components_have_calc, convert_track_list_with, convert_track_sizing_with,
-    tracks_have_calc,
+    AnchoredSizes, DeferredLimit, LayoutStyle, NodeCalc, components_have_calc, convert_track_list_with,
+    convert_track_sizing_with, tracks_have_calc,
 };
 use acacia_ui_style::{
     AlignContent, AlignItems, BoxSizing, CalcId, Clear, ComputedStyle, Direction, Display, FlexDirection, FlexWrap,
@@ -21,9 +21,10 @@ fn convert_limit_slot(value: &LengthPercentageAuto) -> (taffy::LengthPercentageA
         LengthPercentageAuto::MinContent => (taffy::LengthPercentageAuto::auto(), Some(DeferredLimit::MinContent)),
         LengthPercentageAuto::MaxContent => (taffy::LengthPercentageAuto::auto(), Some(DeferredLimit::MaxContent)),
         LengthPercentageAuto::FitContent => (taffy::LengthPercentageAuto::auto(), Some(DeferredLimit::FitContent)),
-        LengthPercentageAuto::Auto | LengthPercentageAuto::None | LengthPercentageAuto::Content => {
-            (taffy::LengthPercentageAuto::auto(), None)
-        }
+        LengthPercentageAuto::Auto
+        | LengthPercentageAuto::None
+        | LengthPercentageAuto::Content
+        | LengthPercentageAuto::Stretch => (taffy::LengthPercentageAuto::auto(), None),
     }
 }
 
@@ -40,7 +41,8 @@ fn convert_lpa_slot(
         | LengthPercentageAuto::MinContent
         | LengthPercentageAuto::MaxContent
         | LengthPercentageAuto::FitContent
-        | LengthPercentageAuto::Content => (taffy::LengthPercentageAuto::auto(), None),
+        | LengthPercentageAuto::Content
+        | LengthPercentageAuto::Stretch => (taffy::LengthPercentageAuto::auto(), None),
     }
 }
 
@@ -61,6 +63,7 @@ fn convert_dimension_slot(value: &LengthPercentageAuto) -> (taffy::Dimension, Op
         LengthPercentageAuto::MaxContent => (taffy::Dimension::max_content(), None),
         LengthPercentageAuto::FitContent => (taffy::Dimension::fit_content(), None),
         LengthPercentageAuto::Content => (taffy::Dimension::content(), None),
+        LengthPercentageAuto::Stretch => (taffy::Dimension::stretch(), None),
         LengthPercentageAuto::Auto | LengthPercentageAuto::None => (taffy::Dimension::auto(), None),
     }
 }
@@ -168,7 +171,17 @@ fn convert_flex_direction(dir: &FlexDirection) -> taffy::FlexDirection {
     }
 }
 
-fn convert_justify_content(jc: &JustifyContent) -> taffy::JustifyContent {
+fn convert_justify_content(jc: &JustifyContent, direction: Direction) -> taffy::JustifyContent {
+    let left = if direction == Direction::Rtl {
+        taffy::JustifyContent::END
+    } else {
+        taffy::JustifyContent::START
+    };
+    let right = if direction == Direction::Rtl {
+        taffy::JustifyContent::START
+    } else {
+        taffy::JustifyContent::END
+    };
     match jc {
         JustifyContent::FlexStart => taffy::JustifyContent::FLEX_START,
         JustifyContent::FlexEnd => taffy::JustifyContent::FLEX_END,
@@ -180,21 +193,69 @@ fn convert_justify_content(jc: &JustifyContent) -> taffy::JustifyContent {
         JustifyContent::Start => taffy::JustifyContent::START,
         JustifyContent::End => taffy::JustifyContent::END,
         JustifyContent::Stretch => taffy::JustifyContent::STRETCH,
+        JustifyContent::Left => left,
+        JustifyContent::Right => right,
+        JustifyContent::SafeFlexStart => taffy::JustifyContent::FLEX_START.with_safety(taffy::AlignmentSafety::Safe),
+        JustifyContent::SafeFlexEnd => taffy::JustifyContent::FLEX_END.with_safety(taffy::AlignmentSafety::Safe),
+        JustifyContent::SafeCenter => taffy::JustifyContent::CENTER.with_safety(taffy::AlignmentSafety::Safe),
+        JustifyContent::SafeStart => taffy::JustifyContent::START.with_safety(taffy::AlignmentSafety::Safe),
+        JustifyContent::SafeEnd => taffy::JustifyContent::END.with_safety(taffy::AlignmentSafety::Safe),
+        JustifyContent::SafeLeft => left.with_safety(taffy::AlignmentSafety::Safe),
+        JustifyContent::SafeRight => right.with_safety(taffy::AlignmentSafety::Safe),
+        JustifyContent::UnsafeFlexStart => taffy::JustifyContent::FLEX_START.with_safety(taffy::AlignmentSafety::Unsafe),
+        JustifyContent::UnsafeFlexEnd => taffy::JustifyContent::FLEX_END.with_safety(taffy::AlignmentSafety::Unsafe),
+        JustifyContent::UnsafeCenter => taffy::JustifyContent::CENTER.with_safety(taffy::AlignmentSafety::Unsafe),
+        JustifyContent::UnsafeStart => taffy::JustifyContent::START.with_safety(taffy::AlignmentSafety::Unsafe),
+        JustifyContent::UnsafeEnd => taffy::JustifyContent::END.with_safety(taffy::AlignmentSafety::Unsafe),
+        JustifyContent::UnsafeLeft => left.with_safety(taffy::AlignmentSafety::Unsafe),
+        JustifyContent::UnsafeRight => right.with_safety(taffy::AlignmentSafety::Unsafe),
     }
 }
 
-fn convert_align_items(ai: &AlignItems) -> taffy::AlignItems {
+fn convert_align_items(ai: &AlignItems, direction: Direction, inline_axis: bool) -> taffy::AlignItems {
+    let left = if inline_axis && direction == Direction::Rtl {
+        taffy::AlignItems::END
+    } else {
+        taffy::AlignItems::START
+    };
+    let right = if !inline_axis {
+        taffy::AlignItems::START
+    } else if direction == Direction::Rtl {
+        taffy::AlignItems::START
+    } else {
+        taffy::AlignItems::END
+    };
     match ai {
         AlignItems::FlexStart => taffy::AlignItems::FLEX_START,
         AlignItems::FlexEnd => taffy::AlignItems::FLEX_END,
         AlignItems::Center => taffy::AlignItems::CENTER,
         AlignItems::Stretch => taffy::AlignItems::STRETCH,
-        AlignItems::Baseline => taffy::AlignItems::BASELINE,
+        AlignItems::Baseline | AlignItems::FirstBaseline | AlignItems::LastBaseline => taffy::AlignItems::BASELINE,
         AlignItems::Normal => taffy::AlignItems::NORMAL,
         AlignItems::Start => taffy::AlignItems::START,
         AlignItems::End => taffy::AlignItems::END,
         AlignItems::SelfStart => taffy::AlignItems::SELF_START,
         AlignItems::SelfEnd => taffy::AlignItems::SELF_END,
+        AlignItems::Left => left,
+        AlignItems::Right => right,
+        AlignItems::SafeFlexStart => taffy::AlignItems::FLEX_START.with_safety(taffy::AlignmentSafety::Safe),
+        AlignItems::SafeFlexEnd => taffy::AlignItems::FLEX_END.with_safety(taffy::AlignmentSafety::Safe),
+        AlignItems::SafeCenter => taffy::AlignItems::CENTER.with_safety(taffy::AlignmentSafety::Safe),
+        AlignItems::SafeStart => taffy::AlignItems::START.with_safety(taffy::AlignmentSafety::Safe),
+        AlignItems::SafeEnd => taffy::AlignItems::END.with_safety(taffy::AlignmentSafety::Safe),
+        AlignItems::SafeSelfStart => taffy::AlignItems::SELF_START.with_safety(taffy::AlignmentSafety::Safe),
+        AlignItems::SafeSelfEnd => taffy::AlignItems::SELF_END.with_safety(taffy::AlignmentSafety::Safe),
+        AlignItems::SafeLeft => left.with_safety(taffy::AlignmentSafety::Safe),
+        AlignItems::SafeRight => right.with_safety(taffy::AlignmentSafety::Safe),
+        AlignItems::UnsafeFlexStart => taffy::AlignItems::FLEX_START.with_safety(taffy::AlignmentSafety::Unsafe),
+        AlignItems::UnsafeFlexEnd => taffy::AlignItems::FLEX_END.with_safety(taffy::AlignmentSafety::Unsafe),
+        AlignItems::UnsafeCenter => taffy::AlignItems::CENTER.with_safety(taffy::AlignmentSafety::Unsafe),
+        AlignItems::UnsafeStart => taffy::AlignItems::START.with_safety(taffy::AlignmentSafety::Unsafe),
+        AlignItems::UnsafeEnd => taffy::AlignItems::END.with_safety(taffy::AlignmentSafety::Unsafe),
+        AlignItems::UnsafeSelfStart => taffy::AlignItems::SELF_START.with_safety(taffy::AlignmentSafety::Unsafe),
+        AlignItems::UnsafeSelfEnd => taffy::AlignItems::SELF_END.with_safety(taffy::AlignmentSafety::Unsafe),
+        AlignItems::UnsafeLeft => left.with_safety(taffy::AlignmentSafety::Unsafe),
+        AlignItems::UnsafeRight => right.with_safety(taffy::AlignmentSafety::Unsafe),
     }
 }
 
@@ -212,6 +273,16 @@ fn convert_align_content(ac: &AlignContent) -> taffy::AlignContent {
         AlignContent::Normal => taffy::AlignContent::NORMAL,
         AlignContent::Start => taffy::AlignContent::START,
         AlignContent::End => taffy::AlignContent::END,
+        AlignContent::SafeFlexStart => taffy::AlignContent::FLEX_START.with_safety(taffy::AlignmentSafety::Safe),
+        AlignContent::SafeFlexEnd => taffy::AlignContent::FLEX_END.with_safety(taffy::AlignmentSafety::Safe),
+        AlignContent::SafeCenter => taffy::AlignContent::CENTER.with_safety(taffy::AlignmentSafety::Safe),
+        AlignContent::SafeStart => taffy::AlignContent::START.with_safety(taffy::AlignmentSafety::Safe),
+        AlignContent::SafeEnd => taffy::AlignContent::END.with_safety(taffy::AlignmentSafety::Safe),
+        AlignContent::UnsafeFlexStart => taffy::AlignContent::FLEX_START.with_safety(taffy::AlignmentSafety::Unsafe),
+        AlignContent::UnsafeFlexEnd => taffy::AlignContent::FLEX_END.with_safety(taffy::AlignmentSafety::Unsafe),
+        AlignContent::UnsafeCenter => taffy::AlignContent::CENTER.with_safety(taffy::AlignmentSafety::Unsafe),
+        AlignContent::UnsafeStart => taffy::AlignContent::START.with_safety(taffy::AlignmentSafety::Unsafe),
+        AlignContent::UnsafeEnd => taffy::AlignContent::END.with_safety(taffy::AlignmentSafety::Unsafe),
     }
 }
 
@@ -505,11 +576,17 @@ pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -
             convert_flex_direction(&style.flex_direction)
         },
         flex_wrap: convert_flex_wrap(&style.flex_wrap),
-        justify_content: convert_justify_content(&style.justify_content),
-        justify_items: convert_align_items(&style.justify_items),
-        justify_self: style.justify_self.as_ref().map(convert_align_items),
-        align_items: convert_align_items(&style.align_items),
-        align_self: style.align_self.as_ref().map(convert_align_items),
+        justify_content: convert_justify_content(&style.justify_content, style.direction),
+        justify_items: convert_align_items(&style.justify_items, style.direction, true),
+        justify_self: style
+            .justify_self
+            .as_ref()
+            .map(|ai| convert_align_items(ai, style.direction, true)),
+        align_items: convert_align_items(&style.align_items, style.direction, false),
+        align_self: style
+            .align_self
+            .as_ref()
+            .map(|ai| convert_align_items(ai, style.direction, false)),
         align_content: if non_replaced_inline {
             taffy::AlignContent::NORMAL
         } else {
@@ -597,6 +674,7 @@ pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -
         border: calc_border,
         inset: calc_inset,
         anchored: taffy::Rect::default(),
+        anchored_sizes: AnchoredSizes::default(),
         column_gap: calc_column_gap,
         row_gap: calc_row_gap,
         grid_template_columns: components_have_calc(&style.grid_template_columns)

@@ -70,6 +70,25 @@ pub(crate) fn read_line_names(input: &mut Parser<'_>) -> Result<Vec<String>, ()>
         .map_err(|_: ParseError<()>| ())
 }
 
+pub(crate) fn parse_auto_track_list_prefix(input: &mut Parser<'_>) -> Result<Vec<TrackSize>, ()> {
+    let mut tracks = Vec::new();
+    while !input.is_exhausted() {
+        let state = input.state();
+        if input.try_parse(|i| i.expect_delim('/')).is_ok() {
+            input.reset(&state);
+            break;
+        }
+        if tracks.len() >= MAX_GRID_TRACKS {
+            return Err(());
+        }
+        tracks.push(read_track(input)?);
+    }
+    if tracks.is_empty() {
+        return Err(());
+    }
+    Ok(tracks)
+}
+
 pub(crate) fn parse_auto_track_list(input: &mut Parser<'_>) -> Result<Vec<TrackSize>, ()> {
     let mut tracks = Vec::new();
     while !input.is_exhausted() {

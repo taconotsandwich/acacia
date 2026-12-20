@@ -27,10 +27,17 @@ use crate::property::registry;
 use crate::property::{CssProperty, Direction};
 use crate::units;
 
-static LEFT_INSET: LazyLock<UIPropertyId> =
-    LazyLock::new(|| registry::longhand_id("left").expect("`left` is a longhand"));
-static RIGHT_INSET: LazyLock<UIPropertyId> =
-    LazyLock::new(|| registry::longhand_id("right").expect("`right` is a longhand"));
+static INLINE_FLIP_PAIRS: LazyLock<[(UIPropertyId, UIPropertyId); 6]> = LazyLock::new(|| {
+    let id = |name| registry::longhand_id(name).unwrap_or_else(|| panic!("`{name}` is a longhand"));
+    [
+        (id("left"), id("right")),
+        (id("margin-left"), id("margin-right")),
+        (id("padding-left"), id("padding-right")),
+        (id("border-left-width"), id("border-right-width")),
+        (id("border-left-style"), id("border-right-style")),
+        (id("border-left-color"), id("border-right-color")),
+    ]
+});
 
 /// What a declaration sets.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -483,13 +490,34 @@ impl SpecifiedValue {
         self.apply_to_style_in_cascade(environment, context, style, None)
     }
 
-    /// Whether this declaration came from a flow-relative inline inset
-    /// property whose physical edge (`left` vs `right`) flips under
-    /// `direction: rtl`.
-    pub(crate) fn is_inline_logical_inset(&self) -> bool {
+    /// Whether this declaration came from a flow-relative inline box or inset
+    /// property whose physical left/right edge flips under `direction: rtl`.
+    pub(crate) fn is_inline_logical(&self) -> bool {
         matches!(
             self.shorthand.as_deref(),
-            Some("inset-inline" | "inset-inline-start" | "inset-inline-end")
+            Some(
+                "inset-inline"
+                    | "inset-inline-start"
+                    | "inset-inline-end"
+                    | "margin-inline"
+                    | "margin-inline-start"
+                    | "margin-inline-end"
+                    | "padding-inline"
+                    | "padding-inline-start"
+                    | "padding-inline-end"
+                    | "border-inline"
+                    | "border-inline-start"
+                    | "border-inline-end"
+                    | "border-inline-width"
+                    | "border-inline-style"
+                    | "border-inline-color"
+                    | "border-inline-start-width"
+                    | "border-inline-start-style"
+                    | "border-inline-start-color"
+                    | "border-inline-end-width"
+                    | "border-inline-end-style"
+                    | "border-inline-end-color"
+            )
         )
     }
 
@@ -497,14 +525,16 @@ impl SpecifiedValue {
     /// `direction`.
     pub(crate) fn effective_target(&self, direction: Direction) -> Cow<'_, DeclarationTarget> {
         if direction == Direction::Rtl
-            && self.is_inline_logical_inset()
+            && self.is_inline_logical()
             && let DeclarationTarget::Longhand(id) = self.target
         {
-            if id == *LEFT_INSET {
-                return Cow::Owned(DeclarationTarget::Longhand(*RIGHT_INSET));
-            }
-            if id == *RIGHT_INSET {
-                return Cow::Owned(DeclarationTarget::Longhand(*LEFT_INSET));
+            for &(left, right) in INLINE_FLIP_PAIRS.iter() {
+                if id == left {
+                    return Cow::Owned(DeclarationTarget::Longhand(right));
+                }
+                if id == right {
+                    return Cow::Owned(DeclarationTarget::Longhand(left));
+                }
             }
         }
         Cow::Borrowed(&self.target)
@@ -531,10 +561,20 @@ impl SpecifiedValue {
         match &self.target {
             DeclarationTarget::Longhand(_) => {
                 let computed = self.compute_with_color(environment, context, style.color)?;
-                if style.direction == Direction::Rtl && self.is_inline_logical_inset() {
+                if style.direction == Direction::Rtl && self.is_inline_logical() {
                     let flipped = match computed.value.as_ref() {
                         CssProperty::Left(value) => CssProperty::Right(*value),
                         CssProperty::Right(value) => CssProperty::Left(*value),
+                        CssProperty::MarginLeft(value) => CssProperty::MarginRight(*value),
+                        CssProperty::MarginRight(value) => CssProperty::MarginLeft(*value),
+                        CssProperty::PaddingLeft(value) => CssProperty::PaddingRight(*value),
+                        CssProperty::PaddingRight(value) => CssProperty::PaddingLeft(*value),
+                        CssProperty::BorderLeftWidth(value) => CssProperty::BorderRightWidth(*value),
+                        CssProperty::BorderRightWidth(value) => CssProperty::BorderLeftWidth(*value),
+                        CssProperty::BorderLeftStyle(value) => CssProperty::BorderRightStyle(*value),
+                        CssProperty::BorderRightStyle(value) => CssProperty::BorderLeftStyle(*value),
+                        CssProperty::BorderLeftColor(value) => CssProperty::BorderRightColor(*value),
+                        CssProperty::BorderRightColor(value) => CssProperty::BorderLeftColor(*value),
                         other => other.clone(),
                     };
                     registry::apply(style, &flipped);

@@ -126,6 +126,68 @@ pub(super) fn expand_border_side<'i>(
     Ok(vec![wrap_w(width), wrap_s(style), wrap_c(color)])
 }
 
+pub(super) fn expand_border_axis<'i>(
+    input: &mut Parser<'i>,
+    wrap_start_w: fn(LengthPercentage) -> CssProperty,
+    wrap_end_w: fn(LengthPercentage) -> CssProperty,
+    wrap_start_s: fn(BorderStyle) -> CssProperty,
+    wrap_end_s: fn(BorderStyle) -> CssProperty,
+    wrap_start_c: fn(ColorOrCurrent) -> CssProperty,
+    wrap_end_c: fn(ColorOrCurrent) -> CssProperty,
+) -> Result<Vec<CssProperty>, ()> {
+    let (width, style, color) = parse_border_line(input)?;
+    Ok(vec![
+        wrap_start_w(width),
+        wrap_end_w(width),
+        wrap_start_s(style),
+        wrap_end_s(style),
+        wrap_start_c(color),
+        wrap_end_c(color),
+    ])
+}
+
+pub(super) fn expand_border_axis_width<'i>(
+    input: &mut Parser<'i>,
+    wrap_start: fn(LengthPercentage) -> CssProperty,
+    wrap_end: fn(LengthPercentage) -> CssProperty,
+) -> Result<Vec<CssProperty>, ()> {
+    let start = parse_line_width(input)?;
+    let end = if input.is_exhausted() {
+        start
+    } else {
+        parse_line_width(input)?
+    };
+    Ok(vec![wrap_start(start), wrap_end(end)])
+}
+
+pub(super) fn expand_border_axis_style<'i>(
+    input: &mut Parser<'i>,
+    wrap_start: fn(BorderStyle) -> CssProperty,
+    wrap_end: fn(BorderStyle) -> CssProperty,
+) -> Result<Vec<CssProperty>, ()> {
+    let start = parse_border_style(input)?;
+    let end = if input.is_exhausted() {
+        start
+    } else {
+        parse_border_style(input)?
+    };
+    Ok(vec![wrap_start(start), wrap_end(end)])
+}
+
+pub(super) fn expand_border_axis_color<'i>(
+    input: &mut Parser<'i>,
+    wrap_start: fn(ColorOrCurrent) -> CssProperty,
+    wrap_end: fn(ColorOrCurrent) -> CssProperty,
+) -> Result<Vec<CssProperty>, ()> {
+    let start = parse_color_or_current(input)?;
+    let end = if input.is_exhausted() {
+        start
+    } else {
+        parse_color_or_current(input)?
+    };
+    Ok(vec![wrap_start(start), wrap_end(end)])
+}
+
 fn parse_nonnegative_radii<'i>(input: &mut Parser<'i>) -> Result<[LengthPercentage; 4], ()> {
     let values = parse_shorthand_lp(input)?;
     for value in &values {

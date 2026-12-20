@@ -20,7 +20,8 @@ pub(super) fn resolve_dimension(value: LengthPercentageAuto, basis: f32) -> Opti
         | LengthPercentageAuto::MinContent
         | LengthPercentageAuto::MaxContent
         | LengthPercentageAuto::FitContent
-        | LengthPercentageAuto::Content => None,
+        | LengthPercentageAuto::Content
+        | LengthPercentageAuto::Stretch => None,
     }
 }
 

@@ -59,8 +59,8 @@ Package: `acacia-ui`. Zone: runtime.
    numbers in the reserved `UI_PROPERTY_BLOCKS` ranges, never declaration
    positions.
 2. Shorthands have no identifier: they expand into longhands before the
-   cascade. `inset-inline`, `inset-inline-start` and `inset-inline-end`
-   resolve `left` and `right` by the element's computed `direction`.
+   cascade. Logical inline box shorthands (`inset-inline*`, `margin-inline*`,
+   `padding-inline*`, `border-inline*`) flip left and right under `direction: rtl`.
 3. The cascade follows CSS origin order (user-agent then author, reversed
    under `!important`) with CSS Cascade 5 `@layer` ordering (nested sub-layers
    before their parent, inverted under `!important`). Bound custom properties
@@ -103,8 +103,8 @@ Package: `acacia-ui`. Zone: runtime.
     gives `ch`/`ex` (else half an em) and `normal` (else 1.2em; `LineHeight::resolve_on_device_pixels` snaps metrics).
 13. Math functions are typed per CSS Values 4 § 10.9. A
     `<length-percentage>` tree that needs its basis or an anchor stays an
-    interned `LengthCalc`; the rest folds where it is parsed. Insets alone read
-    `anchor()`; `CalcId::evaluate_anchored` is `None` where one has neither.
+    interned `LengthCalc`; the rest folds where it is parsed. Insets read
+    `anchor()` and `anchor-size()`; sizing and margins read `anchor-size()`.
 14. `img`, `video`, `svg` and `canvas` are inline by default and, as
     atomic inline boxes, stop `text-decoration` propagation.
 15. `cascade::blockify` blockifies (CSS Display 3 § 2.7) the root,

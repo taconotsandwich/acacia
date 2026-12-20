@@ -317,6 +317,19 @@ impl LayoutTree {
         changed
     }
 
+    /// Sets what each of `node`'s sizing or margin slots that reads an
+    /// `anchor-size()` measured to. Reports whether any slot changed.
+    pub fn set_anchored_sizes(&mut self, node: taffy::NodeId, measured: crate::AnchoredSizes) -> bool {
+        let Some(calc) = self.node_mut(node).calc.as_deref_mut() else {
+            return false;
+        };
+        let changed = calc.set_anchored_sizes(measured);
+        if changed {
+            self.mark_taffy_dirty(node);
+        }
+        changed
+    }
+
     /// Marks the part `node` plays in a table, or `None` for no part
     /// (CSS 2.1 §17.2). A node marked [`TableRole::Table`] lays its
     /// children out by table layout.

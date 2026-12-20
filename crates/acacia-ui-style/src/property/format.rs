@@ -698,6 +698,7 @@ pub(super) fn fmt_len_auto(value: LengthPercentageAuto) -> String {
         LengthPercentageAuto::MaxContent => "max-content".to_string(),
         LengthPercentageAuto::FitContent => "fit-content".to_string(),
         LengthPercentageAuto::Content => "content".to_string(),
+        LengthPercentageAuto::Stretch => "stretch".to_string(),
     }
 }
 
@@ -871,6 +872,22 @@ fn fmt_justify_content(v: JustifyContent) -> &'static str {
         JustifyContent::Start => "start",
         JustifyContent::End => "end",
         JustifyContent::Stretch => "stretch",
+        JustifyContent::Left => "left",
+        JustifyContent::Right => "right",
+        JustifyContent::SafeFlexStart => "safe flex-start",
+        JustifyContent::SafeFlexEnd => "safe flex-end",
+        JustifyContent::SafeCenter => "safe center",
+        JustifyContent::SafeStart => "safe start",
+        JustifyContent::SafeEnd => "safe end",
+        JustifyContent::SafeLeft => "safe left",
+        JustifyContent::SafeRight => "safe right",
+        JustifyContent::UnsafeFlexStart => "unsafe flex-start",
+        JustifyContent::UnsafeFlexEnd => "unsafe flex-end",
+        JustifyContent::UnsafeCenter => "unsafe center",
+        JustifyContent::UnsafeStart => "unsafe start",
+        JustifyContent::UnsafeEnd => "unsafe end",
+        JustifyContent::UnsafeLeft => "unsafe left",
+        JustifyContent::UnsafeRight => "unsafe right",
     }
 }
 
@@ -886,6 +903,28 @@ fn fmt_align_items(v: AlignItems) -> &'static str {
         AlignItems::End => "end",
         AlignItems::SelfStart => "self-start",
         AlignItems::SelfEnd => "self-end",
+        AlignItems::Left => "left",
+        AlignItems::Right => "right",
+        AlignItems::FirstBaseline => "first baseline",
+        AlignItems::LastBaseline => "last baseline",
+        AlignItems::SafeFlexStart => "safe flex-start",
+        AlignItems::SafeFlexEnd => "safe flex-end",
+        AlignItems::SafeCenter => "safe center",
+        AlignItems::SafeStart => "safe start",
+        AlignItems::SafeEnd => "safe end",
+        AlignItems::SafeSelfStart => "safe self-start",
+        AlignItems::SafeSelfEnd => "safe self-end",
+        AlignItems::SafeLeft => "safe left",
+        AlignItems::SafeRight => "safe right",
+        AlignItems::UnsafeFlexStart => "unsafe flex-start",
+        AlignItems::UnsafeFlexEnd => "unsafe flex-end",
+        AlignItems::UnsafeCenter => "unsafe center",
+        AlignItems::UnsafeStart => "unsafe start",
+        AlignItems::UnsafeEnd => "unsafe end",
+        AlignItems::UnsafeSelfStart => "unsafe self-start",
+        AlignItems::UnsafeSelfEnd => "unsafe self-end",
+        AlignItems::UnsafeLeft => "unsafe left",
+        AlignItems::UnsafeRight => "unsafe right",
     }
 }
 
@@ -909,6 +948,16 @@ fn fmt_align_content(v: AlignContent) -> &'static str {
         AlignContent::Normal => "normal",
         AlignContent::Start => "start",
         AlignContent::End => "end",
+        AlignContent::SafeFlexStart => "safe flex-start",
+        AlignContent::SafeFlexEnd => "safe flex-end",
+        AlignContent::SafeCenter => "safe center",
+        AlignContent::SafeStart => "safe start",
+        AlignContent::SafeEnd => "safe end",
+        AlignContent::UnsafeFlexStart => "unsafe flex-start",
+        AlignContent::UnsafeFlexEnd => "unsafe flex-end",
+        AlignContent::UnsafeCenter => "unsafe center",
+        AlignContent::UnsafeStart => "unsafe start",
+        AlignContent::UnsafeEnd => "unsafe end",
     }
 }
 

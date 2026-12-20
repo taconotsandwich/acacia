@@ -8,14 +8,14 @@ macro_rules! rows_sizing {
 
         60, "width", Width -> width,
             grammar grammar!(parse_sizing_length => CssProperty::Width,
-                values ["auto", "min-content", "max-content", "fit-content"]),
+                values ["auto", "min-content", "max-content", "fit-content", "stretch"]),
             initial "auto",
             animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
 
         61, "height", Height -> height,
             grammar grammar!(parse_sizing_length => CssProperty::Height,
-                values ["auto", "min-content", "max-content", "fit-content"]),
+                values ["auto", "min-content", "max-content", "fit-content", "stretch"]),
             initial "auto",
             animate Length,
             kinds [Keyword, LengthPercentage], editor control::LENGTH, damage LAYOUT;
@@ -23,7 +23,7 @@ macro_rules! rows_sizing {
         62, "min-width", MinWidth -> min_width,
             grammar grammar!(
                 parse_sizing_length => CssProperty::MinWidth,
-                values ["auto", "min-content", "max-content", "fit-content"]
+                values ["auto", "min-content", "max-content", "fit-content", "stretch"]
             ),
             initial "auto",
             animate Length,
@@ -32,7 +32,7 @@ macro_rules! rows_sizing {
         63, "min-height", MinHeight -> min_height,
             grammar grammar!(
                 parse_sizing_length => CssProperty::MinHeight,
-                values ["auto", "min-content", "max-content", "fit-content"]
+                values ["auto", "min-content", "max-content", "fit-content", "stretch"]
             ),
             initial "auto",
             animate Length,
@@ -41,7 +41,7 @@ macro_rules! rows_sizing {
         64, "max-width", MaxWidth -> max_width,
             grammar grammar!(
                 parse_max_sizing_length => CssProperty::MaxWidth,
-                values ["none", "min-content", "max-content", "fit-content"]
+                values ["none", "min-content", "max-content", "fit-content", "stretch"]
             ),
             initial "none",
             animate Length,
@@ -50,7 +50,7 @@ macro_rules! rows_sizing {
         65, "max-height", MaxHeight -> max_height,
             grammar grammar!(
                 parse_max_sizing_length => CssProperty::MaxHeight,
-                values ["none", "min-content", "max-content", "fit-content"]
+                values ["none", "min-content", "max-content", "fit-content", "stretch"]
             ),
             initial "none",
             animate Length,

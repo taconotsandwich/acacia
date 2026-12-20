@@ -20,7 +20,7 @@ mod length_calc;
 
 use cssparser::{ParseError, Parser, Token};
 
-pub use length_calc::{AnchorSide, CalcId, LengthCalc};
+pub use length_calc::{AnchorSide, AnchorSize, CalcId, LengthCalc};
 
 /// Evaluated result of a CSS math function for a `<length-percentage>` consumer.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -208,6 +208,16 @@ pub enum Expression {
         /// The `<length-percentage>` it is where it measures nothing.
         fallback: Option<Box<Expression>>,
     },
+    /// `anchor-size()`, a length measured from an anchor's border box size once
+    /// layout has placed it.
+    AnchorSize {
+        /// The anchor name it asks for, or `None` for the default anchor.
+        name: Option<String>,
+        /// The dimension it measures, or `None` for the property's own axis.
+        size: Option<AnchorSize>,
+        /// The `<length-percentage>` it is where it measures nothing.
+        fallback: Option<Box<Expression>>,
+    },
 }
 
 impl Expression {
@@ -252,7 +262,7 @@ impl Expression {
                 let bounded = additive(value.typed()?, maximum.typed()?, f32::min)?;
                 additive(minimum.typed()?, bounded, f32::max)?
             }
-            Self::Anchor { .. } => return Err(MathError::Anchored),
+            Self::Anchor { .. } | Self::AnchorSize { .. } => return Err(MathError::Anchored),
         };
         typed.finite()
     }
@@ -281,20 +291,26 @@ pub(crate) fn parse_length<'i>(input: &mut Parser<'i>) -> Result<LengthResult, (
 }
 
 /// Parse a `<length-percentage>` of an inset property: a math function as
-/// [`parse_length`] reads one, or an `anchor()`, which may also be a term of
-/// one. An expression that reads an anchor waits for layout as a
-/// [`LengthResult::Mixed`].
+/// [`parse_length`] reads one, or an `anchor()` / `anchor-size()`.
 pub(crate) fn parse_anchored_length<'i>(input: &mut Parser<'i>) -> Result<LengthResult, ()> {
-    length_of(input, Anchors::Allowed)
+    length_of(input, Anchors::Insets)
 }
 
-/// Whether `anchor()` may stand for a length where a math expression is
-/// read: in the inset properties' values alone (CSS Anchor Positioning 1
-/// § 3.2).
+/// Parse a `<length-percentage>` of a sizing or margin property: a math
+/// function as [`parse_length`] reads one, or an `anchor-size()`.
+pub(crate) fn parse_anchor_size_length<'i>(input: &mut Parser<'i>) -> Result<LengthResult, ()> {
+    length_of(input, Anchors::Sizes)
+}
+
+/// Which anchor positioning functions may stand for a length where a math
+/// expression is read (CSS Anchor Positioning 1 §§ 3.2, 3.3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Anchors {
     Refused,
-    Allowed,
+    /// `anchor-size()` only (sizing properties and margins).
+    Sizes,
+    /// Both `anchor()` and `anchor-size()` (inset properties).
+    Insets,
 }
 
 fn length_of<'i>(input: &mut Parser<'i>, anchors: Anchors) -> Result<LengthResult, ()> {
@@ -430,6 +446,24 @@ fn length_term(expr: &Expression) -> Result<LengthTerm, MathError> {
                 CalcType::LENGTH,
             )
         }
+        Expression::AnchorSize { name, size, fallback } => {
+            let fallback = match fallback {
+                Some(fallback) => {
+                    let term = length_term(fallback)?;
+                    term.ty.matching(CalcType::LENGTH)?;
+                    Some(Box::new(term.calc))
+                }
+                None => None,
+            };
+            LengthTerm::new(
+                LengthCalc::AnchorSize {
+                    name: name.clone(),
+                    size: *size,
+                    fallback,
+                },
+                CalcType::LENGTH,
+            )
+        }
     }
 }
 
@@ -520,15 +554,18 @@ fn function<'i>(input: &mut Parser<'i>, anchors: Anchors) -> Result<Expression, 
             maximum: Box::new(maximum),
         });
     }
-    if anchors == Anchors::Allowed && name.eq_ignore_ascii_case("anchor") {
-        return input.parse_nested_block(anchor_arguments);
+    if anchors == Anchors::Insets && name.eq_ignore_ascii_case("anchor") {
+        return input.parse_nested_block(|input| anchor_arguments(input, anchors));
+    }
+    if matches!(anchors, Anchors::Insets | Anchors::Sizes) && name.eq_ignore_ascii_case("anchor-size") {
+        return input.parse_nested_block(|input| anchor_size_arguments(input, anchors));
     }
     Err(ParseError::custom(()))
 }
 
 /// The arguments of `anchor()`: `<anchor-name>? && <anchor-side>`, then an
 /// optional fallback `<length-percentage>`, which may itself read an anchor.
-fn anchor_arguments<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
+fn anchor_arguments<'i>(input: &mut Parser<'i>, anchors: Anchors) -> Result<Expression, ParseError<()>> {
     let mut name = None;
     let mut side = None;
     while name.is_none() || side.is_none() {
@@ -546,11 +583,47 @@ fn anchor_arguments<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError
     }
     let side = side.ok_or_else(|| ParseError::custom(()))?;
     let fallback = if input.try_parse(|input| input.expect_comma()).is_ok() {
-        Some(Box::new(anchor_fallback(input)?))
+        Some(Box::new(anchor_fallback(input, anchors)?))
     } else {
         None
     };
     Ok(Expression::Anchor { name, side, fallback })
+}
+
+/// The arguments of `anchor-size()`: `[ <anchor-name> || <anchor-size> ]?`,
+/// then an optional fallback `<length-percentage>`.
+fn anchor_size_arguments<'i>(input: &mut Parser<'i>, anchors: Anchors) -> Result<Expression, ParseError<()>> {
+    let mut name = None;
+    let mut size = None;
+    while name.is_none() || size.is_none() {
+        if name.is_none()
+            && let Ok(dashed) = input.try_parse(crate::parser::advanced::parse_dashed_ident)
+        {
+            name = Some(dashed);
+        } else if size.is_none()
+            && let Ok(dim) = input.try_parse(anchor_size_keyword)
+        {
+            size = Some(dim);
+        } else {
+            break;
+        }
+    }
+    let fallback = if input.try_parse(|input| input.expect_comma()).is_ok() {
+        if name.is_none() && size.is_none() {
+            return Err(ParseError::custom(()));
+        }
+        Some(Box::new(anchor_fallback(input, anchors)?))
+    } else {
+        None
+    };
+    Ok(Expression::AnchorSize { name, size, fallback })
+}
+
+fn anchor_size_keyword<'i>(input: &mut Parser<'i>) -> Result<AnchorSize, ParseError<()>> {
+    match input.next()? {
+        Token::Ident(keyword) => AnchorSize::named(keyword).ok_or_else(|| ParseError::custom(())),
+        _ => Err(ParseError::custom(())),
+    }
 }
 
 /// `<anchor-side>`: a keyword, or a `<percentage>`, which a math function
@@ -570,10 +643,10 @@ fn anchor_side<'i>(input: &mut Parser<'i>) -> Result<AnchorSide, ParseError<()>>
     }
 }
 
-/// The fallback of `anchor()`: one `<length-percentage>`, where a unitless
-/// zero is a length as it is outside a math function.
-fn anchor_fallback<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
-    if let Ok(nested) = input.try_parse(|input| function(input, Anchors::Allowed)) {
+/// The fallback of `anchor()` or `anchor-size()`: one `<length-percentage>`,
+/// where a unitless zero is a length as it is outside a math function.
+fn anchor_fallback<'i>(input: &mut Parser<'i>, anchors: Anchors) -> Result<Expression, ParseError<()>> {
+    if let Ok(nested) = input.try_parse(|input| function(input, anchors)) {
         return Ok(nested);
     }
     match input.next()?.clone() {
