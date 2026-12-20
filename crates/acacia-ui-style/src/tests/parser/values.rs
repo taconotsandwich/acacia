@@ -669,6 +669,10 @@ fn parses_css_color_4_spaces_and_syntaxes() {
         "rgb(100%, 0, 0)",
         "hwb(0deg, 0%, 0%)",
         "color(unknown-space 1 0 0)",
+        "color(a98-rgb 1 0 0)",
+        "color(display-p3-linear 1 0 0)",
+        "lab(50% 40 59)",
+        "lch(50% 40 30)",
         "rgb(255 0 0, 0.5)",
     ] {
         assert!(

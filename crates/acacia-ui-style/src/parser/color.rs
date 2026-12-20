@@ -3,62 +3,206 @@
 use std::ops::Range;
 
 use acacia_core::Color;
+use acacia_core::color::{
+    linear_srgb_to_oklab, linear_to_srgb, linear_to_srgb_f64, oklab_to_linear_srgb, srgb_to_linear, srgb_to_linear_f64,
+    srgb_to_oklab,
+};
+use cssparser::color::PredefinedColorSpace;
 use cssparser::{ParseError, Parser, Token};
+use cssparser_color::{AngleOrNumber, ColorParser, FromParsedColor, NumberOrPercentage};
 
 use crate::property::{ColorOrCurrent, GradientColorSpace, HueInterpolation, SvgPaint};
 
 /// `<color>`: hex, named keyword, `transparent`, `rgb()`/`rgba()`, `hsl()`/`hsla()`,
 /// `hwb()`, `oklab()`, `oklch()`, `color(...)`, or `color-mix(...)`.
 pub(crate) fn parse_color<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
+    let start = input.state();
     let token = input.next().map_err(|_| ())?;
-    match token {
-        Token::Hash(value) | Token::IDHash(value) => {
-            let (r, g, b, a) = cssparser::color::parse_hash_color(value.as_bytes()).map_err(|_| ())?;
-            Ok(Color {
-                r: f32::from(r) / 255.0,
-                g: f32::from(g) / 255.0,
-                b: f32::from(b) / 255.0,
-                a,
-            })
-        }
-        Token::Ident(name) => {
-            if name.eq_ignore_ascii_case("transparent") {
-                return Ok(Color::CLEAR);
-            }
-            let (r, g, b) = cssparser::color::parse_named_color(name).map_err(|_| ())?;
-            Ok(Color {
-                r: f32::from(r) / 255.0,
-                g: f32::from(g) / 255.0,
-                b: f32::from(b) / 255.0,
-                a: 1.0,
-            })
-        }
-        Token::Function(name) => {
-            let lower = name.as_ref().to_ascii_lowercase();
-            input
+    if let Token::Function(name) = token {
+        let lower = name.as_ref().to_ascii_lowercase();
+        if matches!(lower.as_str(), "color-mix" | "hsl" | "hsla" | "hwb") {
+            return input
                 .parse_nested_block(|inner| {
-                    Ok::<Option<Color>, ParseError<()>>(parse_color_function(&lower, inner).ok())
+                    let color = match lower.as_str() {
+                        "color-mix" => parse_color_mix_body(inner),
+                        "hsl" | "hsla" => parse_hsl_body(inner),
+                        "hwb" => parse_hwb_body(inner),
+                        _ => Err(()),
+                    };
+                    Ok::<Option<Color>, ParseError<()>>(
+                        color
+                            .and_then(|c| inner.expect_exhausted().map(|()| c).map_err(|_| ()))
+                            .ok(),
+                    )
                 })
                 .map_err(|_: ParseError<()>| ())?
-                .ok_or(())
+                .ok_or(());
         }
-        _ => Err(()),
+    }
+    input.reset(&start);
+    match cssparser_color::parse_color_with(&FiniteColorParser, input).map_err(|_| ())? {
+        ParsedCssColor::Color(color) => Ok(color),
+        ParsedCssColor::CurrentColor | ParsedCssColor::Unsupported => Err(()),
     }
 }
 
-fn parse_color_function<'i>(name: &str, input: &mut Parser<'i>) -> Result<Color, ()> {
-    let color = match name {
-        "rgb" | "rgba" => parse_rgb_body(input)?,
-        "hsl" | "hsla" => parse_hsl_body(input)?,
-        "hwb" => parse_hwb_body(input)?,
-        "oklab" => parse_oklab_body(input)?,
-        "oklch" => parse_oklch_body(input)?,
-        "color" => parse_color_fn_body(input)?,
-        "color-mix" => parse_color_mix_body(input)?,
-        _ => return Err(()),
-    };
-    input.expect_exhausted().map_err(|_| ())?;
-    Ok(color)
+enum ParsedCssColor {
+    Color(Color),
+    CurrentColor,
+    Unsupported,
+}
+
+struct FiniteColorParser;
+
+impl<'i> ColorParser<'i> for FiniteColorParser {
+    type Output = ParsedCssColor;
+    type Error = ();
+
+    fn parse_angle_or_number(&self, input: &mut Parser) -> Result<AngleOrNumber, ParseError<Self::Error>> {
+        if let Ok(angle) = input.try_parse(crate::dimension::angle) {
+            let degrees = angle.degrees();
+            return degrees
+                .is_finite()
+                .then_some(AngleOrNumber::Angle { degrees })
+                .ok_or_else(ParseError::unexpected_token);
+        }
+        let value = input.expect_number()?;
+        value
+            .is_finite()
+            .then_some(AngleOrNumber::Number { value })
+            .ok_or_else(ParseError::unexpected_token)
+    }
+
+    fn parse_percentage(&self, input: &mut Parser) -> Result<f32, ParseError<Self::Error>> {
+        let value = input.expect_percentage()?;
+        value
+            .is_finite()
+            .then_some(value)
+            .ok_or_else(ParseError::unexpected_token)
+    }
+
+    fn parse_number(&self, input: &mut Parser) -> Result<f32, ParseError<Self::Error>> {
+        let value = input.expect_number()?;
+        value
+            .is_finite()
+            .then_some(value)
+            .ok_or_else(ParseError::unexpected_token)
+    }
+
+    fn parse_number_or_percentage(&self, input: &mut Parser) -> Result<NumberOrPercentage, ParseError<Self::Error>> {
+        match *input.next()? {
+            Token::Number { value, .. } if value.is_finite() => Ok(NumberOrPercentage::Number { value }),
+            Token::Percentage { unit_value, .. } if unit_value.is_finite() => {
+                Ok(NumberOrPercentage::Percentage { unit_value })
+            }
+            _ => Err(ParseError::unexpected_token()),
+        }
+    }
+}
+
+impl FromParsedColor for ParsedCssColor {
+    fn from_current_color() -> Self {
+        Self::CurrentColor
+    }
+
+    fn from_rgba(red: u8, green: u8, blue: u8, alpha: f32) -> Self {
+        Self::Color(Color {
+            r: f32::from(red) / 255.0,
+            g: f32::from(green) / 255.0,
+            b: f32::from(blue) / 255.0,
+            a: alpha,
+        })
+    }
+
+    fn from_hsl(hue: Option<f32>, saturation: Option<f32>, lightness: Option<f32>, alpha: Option<f32>) -> Self {
+        Self::Color(hsl_color(
+            hue.unwrap_or(0.0),
+            saturation.unwrap_or(0.0),
+            lightness.unwrap_or(0.0),
+            alpha.unwrap_or(0.0),
+        ))
+    }
+
+    fn from_hwb(hue: Option<f32>, whiteness: Option<f32>, blackness: Option<f32>, alpha: Option<f32>) -> Self {
+        Self::Color(hwb_color(
+            hue.unwrap_or(0.0),
+            whiteness.unwrap_or(0.0),
+            blackness.unwrap_or(0.0),
+            alpha.unwrap_or(0.0),
+        ))
+    }
+
+    fn from_lab(_lightness: Option<f32>, _a: Option<f32>, _b: Option<f32>, _alpha: Option<f32>) -> Self {
+        Self::Unsupported
+    }
+
+    fn from_lch(_lightness: Option<f32>, _chroma: Option<f32>, _hue: Option<f32>, _alpha: Option<f32>) -> Self {
+        Self::Unsupported
+    }
+
+    fn from_oklab(lightness: Option<f32>, a: Option<f32>, b: Option<f32>, alpha: Option<f32>) -> Self {
+        let l = lightness.unwrap_or(0.0).clamp(0.0, 1.0);
+        let (r, g, b) = oklab_to_srgb(l, a.unwrap_or(0.0), b.unwrap_or(0.0));
+        Self::Color(Color {
+            r,
+            g,
+            b,
+            a: alpha.unwrap_or(0.0),
+        })
+    }
+
+    fn from_oklch(lightness: Option<f32>, chroma: Option<f32>, hue: Option<f32>, alpha: Option<f32>) -> Self {
+        let l = lightness.unwrap_or(0.0).clamp(0.0, 1.0);
+        let c = chroma.unwrap_or(0.0).max(0.0);
+        let rad = hue.unwrap_or(0.0).to_radians();
+        let (r, g, b) = oklab_to_srgb(l, c * rad.cos(), c * rad.sin());
+        Self::Color(Color {
+            r,
+            g,
+            b,
+            a: alpha.unwrap_or(0.0),
+        })
+    }
+
+    fn from_color_function(
+        color_space: PredefinedColorSpace,
+        c1: Option<f32>,
+        c2: Option<f32>,
+        c3: Option<f32>,
+        alpha: Option<f32>,
+    ) -> Self {
+        let c1 = c1.unwrap_or(0.0);
+        let c2 = c2.unwrap_or(0.0);
+        let c3 = c3.unwrap_or(0.0);
+        let (r, g, b) = match color_space {
+            PredefinedColorSpace::Srgb => (c1.clamp(0.0, 1.0), c2.clamp(0.0, 1.0), c3.clamp(0.0, 1.0)),
+            PredefinedColorSpace::SrgbLinear => (
+                linear_to_srgb(c1).clamp(0.0, 1.0),
+                linear_to_srgb(c2).clamp(0.0, 1.0),
+                linear_to_srgb(c3).clamp(0.0, 1.0),
+            ),
+            PredefinedColorSpace::DisplayP3 => linear_rgb_gamut_to_srgb(linear_p3_to_linear_srgb(
+                srgb_to_linear(c1),
+                srgb_to_linear(c2),
+                srgb_to_linear(c3),
+            )),
+            PredefinedColorSpace::XyzD65 => linear_rgb_gamut_to_srgb(xyz_d65_to_linear_srgb(c1, c2, c3)),
+            PredefinedColorSpace::XyzD50 => {
+                let (x65, y65, z65) = xyz_d50_to_d65(c1, c2, c3);
+                linear_rgb_gamut_to_srgb(xyz_d65_to_linear_srgb(x65, y65, z65))
+            }
+            PredefinedColorSpace::DisplayP3Linear
+            | PredefinedColorSpace::A98Rgb
+            | PredefinedColorSpace::ProphotoRgb
+            | PredefinedColorSpace::Rec2020 => return Self::Unsupported,
+        };
+        Self::Color(Color {
+            r,
+            g,
+            b,
+            a: alpha.unwrap_or(0.0),
+        })
+    }
 }
 
 /// A CSS `<color>` with nothing it says cut away: its red, green and blue in
@@ -77,14 +221,14 @@ impl WideColor {
     /// A colour from gamma-encoded sRGB components.
     pub fn from_srgb(rgb: [f64; 3], alpha: f32) -> Self {
         Self {
-            linear_srgb: rgb.map(srgb_decode_f64),
+            linear_srgb: rgb.map(srgb_to_linear_f64),
             alpha,
         }
     }
 
     /// A colour from gamma-encoded `display-p3` components.
     pub fn from_display_p3(rgb: [f64; 3], alpha: f32) -> Self {
-        let xyz = mul3(&LINEAR_P3_TO_XYZ, rgb.map(srgb_decode_f64));
+        let xyz = mul3(&LINEAR_P3_TO_XYZ, rgb.map(srgb_to_linear_f64));
         Self {
             linear_srgb: mul3(&XYZ_TO_LINEAR_SRGB, xyz),
             alpha,
@@ -93,12 +237,12 @@ impl WideColor {
 
     /// Its gamma-encoded sRGB components, unclamped.
     pub fn srgb(self) -> [f64; 3] {
-        self.linear_srgb.map(srgb_encode_f64)
+        self.linear_srgb.map(linear_to_srgb_f64)
     }
 
     /// Its gamma-encoded `display-p3` components, unclamped.
     pub fn display_p3(self) -> [f64; 3] {
-        mul3(&XYZ_TO_LINEAR_P3, mul3(&LINEAR_SRGB_TO_XYZ, self.linear_srgb)).map(srgb_encode_f64)
+        mul3(&XYZ_TO_LINEAR_P3, mul3(&LINEAR_SRGB_TO_XYZ, self.linear_srgb)).map(linear_to_srgb_f64)
     }
 }
 
@@ -133,26 +277,36 @@ pub fn parse_wide_color(text: &str) -> Option<WideColor> {
 /// `color(<space> <c1> <c2> <c3> [ / <alpha> ]?)` in the spaces whose
 /// colours can lie outside sRGB and a color input can keep.
 fn wide_color_function<'i>(input: &mut Parser<'i>) -> Result<WideColor, ()> {
-    let space = input.expect_ident().map_err(|_| ())?.as_ref().to_ascii_lowercase();
-    let mut channel = || parse_unit_pct_or_num(input).map(|value| f64::from(value.unwrap_or(0.0)));
-    let rgb = [channel()?, channel()?, channel()?];
-    let alpha = parse_slash_alpha(input)?;
-    Ok(match space.as_str() {
-        "srgb" => WideColor::from_srgb(rgb, alpha),
-        "srgb-linear" => WideColor {
+    let space = PredefinedColorSpace::parse(input).map_err(|_| ())?;
+    let (c1, c2, c3, alpha) = cssparser_color::parse_components(
+        &FiniteColorParser,
+        input,
+        |p, i| p.parse_number_or_percentage(i),
+        |p, i| p.parse_number_or_percentage(i),
+        |p, i| p.parse_number_or_percentage(i),
+    )
+    .map_err(|_| ())?;
+    let rgb = [c1, c2, c3].map(|c| f64::from(c.map_or(0.0, |v| v.unit_value())));
+    let alpha = alpha.unwrap_or(0.0);
+    Ok(match space {
+        PredefinedColorSpace::Srgb => WideColor::from_srgb(rgb, alpha),
+        PredefinedColorSpace::SrgbLinear => WideColor {
             linear_srgb: rgb,
             alpha,
         },
-        "display-p3" => WideColor::from_display_p3(rgb, alpha),
-        "xyz" | "xyz-d65" => WideColor {
+        PredefinedColorSpace::DisplayP3 => WideColor::from_display_p3(rgb, alpha),
+        PredefinedColorSpace::XyzD65 => WideColor {
             linear_srgb: mul3(&XYZ_TO_LINEAR_SRGB, rgb),
             alpha,
         },
-        "xyz-d50" => WideColor {
+        PredefinedColorSpace::XyzD50 => WideColor {
             linear_srgb: mul3(&XYZ_TO_LINEAR_SRGB, mul3(&D50_TO_D65, rgb)),
             alpha,
         },
-        _ => return Err(()),
+        PredefinedColorSpace::DisplayP3Linear
+        | PredefinedColorSpace::A98Rgb
+        | PredefinedColorSpace::ProphotoRgb
+        | PredefinedColorSpace::Rec2020 => return Err(()),
     })
 }
 
@@ -189,24 +343,6 @@ fn mul3(matrix: &Matrix3, v: [f64; 3]) -> [f64; 3] {
     matrix.map(|row| row[0] * v[0] + row[1] * v[1] + row[2] * v[2])
 }
 
-/// The sRGB transfer function, which `display-p3` shares, extended to
-/// negative components by symmetry as CSS Color 4 does.
-fn srgb_decode_f64(v: f64) -> f64 {
-    if v.abs() <= 0.04045 {
-        v / 12.92
-    } else {
-        v.signum() * ((v.abs() + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-fn srgb_encode_f64(v: f64) -> f64 {
-    if v.abs() <= 0.0031308 {
-        12.92 * v
-    } else {
-        v.signum() * (1.055 * v.abs().powf(1.0 / 2.4) - 0.055)
-    }
-}
-
 /// `currentcolor | <color>`.
 pub(crate) fn parse_color_or_current<'i>(input: &mut Parser<'i>) -> Result<ColorOrCurrent, ()> {
     if input.try_parse(|i| i.expect_ident_matching("currentcolor")).is_ok() {
@@ -226,162 +362,90 @@ pub(crate) fn parse_svg_paint<'i>(input: &mut Parser<'i>) -> Result<SvgPaint, ()
     parse_color(input).map(SvgPaint::Color)
 }
 
-/// `rgb()` / `rgba()` in both legacy comma-separated and CSS Color 4 space-separated forms.
-fn parse_rgb_body<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
-    if let Ok(color) = input.try_parse(parse_rgb_legacy) {
-        return Ok(color);
-    }
-    let r = parse_rgb_space_channel(input)?;
-    let g = parse_rgb_space_channel(input)?;
-    let b = parse_rgb_space_channel(input)?;
-    let a = parse_slash_alpha(input)?;
-    Ok(Color {
-        r: r.clamp(0.0, 1.0),
-        g: g.clamp(0.0, 1.0),
-        b: b.clamp(0.0, 1.0),
-        a,
-    })
-}
-
-fn parse_rgb_legacy<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
-    let (r, g, b) = if let Ok(r) = input.try_parse(|i| i.expect_percentage()) {
-        input.expect_comma().map_err(|_| ())?;
-        let g = input.expect_percentage().map_err(|_| ())?;
-        input.expect_comma().map_err(|_| ())?;
-        let b = input.expect_percentage().map_err(|_| ())?;
-        (r, g, b)
-    } else {
-        let r = expect_finite_number(input)?;
-        input.expect_comma().map_err(|_| ())?;
-        let g = expect_finite_number(input)?;
-        input.expect_comma().map_err(|_| ())?;
-        let b = expect_finite_number(input)?;
-        (r / 255.0, g / 255.0, b / 255.0)
-    };
-    let a = if input.try_parse(|i| i.expect_comma()).is_ok() {
-        parse_alpha_value(input)?
-    } else {
-        1.0
-    };
-    Ok(Color {
-        r: r.clamp(0.0, 1.0),
-        g: g.clamp(0.0, 1.0),
-        b: b.clamp(0.0, 1.0),
-        a,
-    })
-}
-
-fn parse_rgb_space_channel<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
-    if parse_none(input) {
-        return Ok(0.0);
-    }
-    if let Ok(pct) = input.try_parse(|i| i.expect_percentage()) {
-        return pct.is_finite().then_some(pct).ok_or(());
-    }
-    expect_finite_number(input).map(|v| v / 255.0)
-}
-
 /// `hsl()` / `hsla()` in comma-separated and modern space-separated forms.
+/// Handled locally because `cssparser-color` 0.6 rejects `<number>` for
+/// saturation and lightness in the modern syntax (CSS Color 4 §7).
 fn parse_hsl_body<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
     if let Ok(color) = input.try_parse(parse_hsl_legacy) {
         return Ok(color);
     }
-    let h = parse_hue(input)?.unwrap_or(0.0);
-    let s = parse_pct_or_num_100(input)?.unwrap_or(0.0).max(0.0);
-    let l = parse_pct_or_num_100(input)?.unwrap_or(0.0);
-    let a = parse_slash_alpha(input)?;
-    let (r, g, b) = hsl_to_rgb(h, s, l);
-    Ok(Color {
-        r: r.clamp(0.0, 1.0),
-        g: g.clamp(0.0, 1.0),
-        b: b.clamp(0.0, 1.0),
-        a,
-    })
+    let (h, s, l, a) = cssparser_color::parse_components(
+        &FiniteColorParser,
+        input,
+        |p, i| p.parse_angle_or_number(i),
+        |p, i| p.parse_number_or_percentage(i),
+        |p, i| p.parse_number_or_percentage(i),
+    )
+    .map_err(|_| ())?;
+    let h = h.map_or(0.0, |angle| angle.degrees());
+    let s = s.map_or(0.0, |v| v.value(100.0) / 100.0).clamp(0.0, 1.0);
+    let l = l.map_or(0.0, |v| v.value(100.0) / 100.0).clamp(0.0, 1.0);
+    Ok(hsl_color(h, s, l, a.unwrap_or(0.0)))
 }
 
 fn parse_hsl_legacy<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
-    let h = parse_hue_non_none(input)?;
+    let h = FiniteColorParser
+        .parse_angle_or_number(input)
+        .map_err(|_| ())?
+        .degrees();
     input.expect_comma().map_err(|_| ())?;
-    let s = input.expect_percentage().map_err(|_| ())?.max(0.0);
+    let s = FiniteColorParser
+        .parse_percentage(input)
+        .map_err(|_| ())?
+        .clamp(0.0, 1.0);
     input.expect_comma().map_err(|_| ())?;
-    let l = input.expect_percentage().map_err(|_| ())?;
+    let l = FiniteColorParser
+        .parse_percentage(input)
+        .map_err(|_| ())?
+        .clamp(0.0, 1.0);
     let a = if input.try_parse(|i| i.expect_comma()).is_ok() {
-        parse_alpha_value(input)?
+        FiniteColorParser
+            .parse_number_or_percentage(input)
+            .map_err(|_| ())?
+            .unit_value()
+            .clamp(0.0, 1.0)
     } else {
         1.0
     };
-    let (r, g, b) = hsl_to_rgb(h, s, l);
-    Ok(Color {
+    Ok(hsl_color(h, s, l, a))
+}
+
+/// `hwb(<hue> <whiteness> <blackness> [ / <alpha> ]?)`.
+/// Handled locally because `cssparser-color` 0.6 rejects `<number>` for
+/// whiteness and blackness (CSS Color 4 §8).
+fn parse_hwb_body<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
+    let (h, w, b, a) = cssparser_color::parse_components(
+        &FiniteColorParser,
+        input,
+        |p, i| p.parse_angle_or_number(i),
+        |p, i| p.parse_number_or_percentage(i),
+        |p, i| p.parse_number_or_percentage(i),
+    )
+    .map_err(|_| ())?;
+    let h = h.map_or(0.0, |angle| angle.degrees());
+    let w = w.map_or(0.0, |v| v.value(100.0) / 100.0).clamp(0.0, 1.0);
+    let b = b.map_or(0.0, |v| v.value(100.0) / 100.0).clamp(0.0, 1.0);
+    Ok(hwb_color(h, w, b, a.unwrap_or(0.0)))
+}
+
+fn hsl_color(h: f32, s: f32, l: f32, a: f32) -> Color {
+    let (r, g, b) = hsl_to_rgb_deg(h, s, l);
+    Color {
         r: r.clamp(0.0, 1.0),
         g: g.clamp(0.0, 1.0),
         b: b.clamp(0.0, 1.0),
         a,
-    })
+    }
 }
 
-/// `hwb(<hue> <whiteness> <blackness> [ / <alpha> ]?)`.
-fn parse_hwb_body<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
-    let h = parse_hue(input)?.unwrap_or(0.0);
-    let w = parse_pct_or_num_100(input)?.unwrap_or(0.0);
-    let b = parse_pct_or_num_100(input)?.unwrap_or(0.0);
-    let a = parse_slash_alpha(input)?;
-    let (r, g, bl) = hwb_to_rgb(h, w, b);
-    Ok(Color {
+fn hwb_color(h: f32, w: f32, b: f32, a: f32) -> Color {
+    let (r, g, bl) = hwb_to_rgb_deg(h, w, b);
+    Color {
         r: r.clamp(0.0, 1.0),
         g: g.clamp(0.0, 1.0),
         b: bl.clamp(0.0, 1.0),
         a,
-    })
-}
-
-/// `oklab(<L> <a> <b> [ / <alpha> ]?)`.
-fn parse_oklab_body<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
-    let l = parse_unit_pct_or_num(input)?.unwrap_or(0.0).clamp(0.0, 1.0);
-    let a_ch = parse_scaled_pct_or_num(input, 0.4)?.unwrap_or(0.0);
-    let b_ch = parse_scaled_pct_or_num(input, 0.4)?.unwrap_or(0.0);
-    let alpha = parse_slash_alpha(input)?;
-    let (r, g, b) = oklab_to_srgb(l, a_ch, b_ch);
-    Ok(Color { r, g, b, a: alpha })
-}
-
-/// `oklch(<L> <C> <H> [ / <alpha> ]?)`.
-fn parse_oklch_body<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
-    let l = parse_unit_pct_or_num(input)?.unwrap_or(0.0).clamp(0.0, 1.0);
-    let c = parse_scaled_pct_or_num(input, 0.4)?.unwrap_or(0.0).max(0.0);
-    let h = parse_hue(input)?.unwrap_or(0.0);
-    let alpha = parse_slash_alpha(input)?;
-    let rad = h.to_radians();
-    let (r, g, b) = oklab_to_srgb(l, c * rad.cos(), c * rad.sin());
-    Ok(Color { r, g, b, a: alpha })
-}
-
-/// `color(<predefined-space> <c1> <c2> <c3> [ / <alpha> ]?)`.
-fn parse_color_fn_body<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
-    let space = input.expect_ident().map_err(|_| ())?.as_ref().to_ascii_lowercase();
-    let c1 = parse_unit_pct_or_num(input)?.unwrap_or(0.0);
-    let c2 = parse_unit_pct_or_num(input)?.unwrap_or(0.0);
-    let c3 = parse_unit_pct_or_num(input)?.unwrap_or(0.0);
-    let a = parse_slash_alpha(input)?;
-    let (r, g, b) = match space.as_str() {
-        "srgb" => (c1.clamp(0.0, 1.0), c2.clamp(0.0, 1.0), c3.clamp(0.0, 1.0)),
-        "srgb-linear" => (
-            linear_to_srgb(c1).clamp(0.0, 1.0),
-            linear_to_srgb(c2).clamp(0.0, 1.0),
-            linear_to_srgb(c3).clamp(0.0, 1.0),
-        ),
-        "display-p3" => linear_rgb_gamut_to_srgb(linear_p3_to_linear_srgb(
-            srgb_to_linear(c1),
-            srgb_to_linear(c2),
-            srgb_to_linear(c3),
-        )),
-        "xyz" | "xyz-d65" => linear_rgb_gamut_to_srgb(xyz_d65_to_linear_srgb(c1, c2, c3)),
-        "xyz-d50" => {
-            let (x65, y65, z65) = xyz_d50_to_d65(c1, c2, c3);
-            linear_rgb_gamut_to_srgb(xyz_d65_to_linear_srgb(x65, y65, z65))
-        }
-        _ => return Err(()),
-    };
-    Ok(Color { r, g, b, a })
+    }
 }
 
 /// `in <rectangular-space> | in <polar-space> [<hue-interpolation-method>]?`
@@ -501,8 +565,8 @@ fn mix_colors(
             )
         }
         GradientColorSpace::Oklab => {
-            let (l1, a1_ok, b1_ok) = srgb_to_oklab(c1.r, c1.g, c1.b);
-            let (l2, a2_ok, b2_ok) = srgb_to_oklab(c2.r, c2.g, c2.b);
+            let [l1, a1_ok, b1_ok] = srgb_to_oklab(c1.r, c1.g, c1.b);
+            let [l2, a2_ok, b2_ok] = srgb_to_oklab(c2.r, c2.g, c2.b);
             oklab_to_srgb(
                 interp_channel(l1, l2),
                 interp_channel(a1_ok, a2_ok),
@@ -523,7 +587,7 @@ fn mix_colors(
             let h = interpolate_hue(h1, h2, t, hue_method);
             let s = interp_channel(s1, s2).max(0.0);
             let l = interp_channel(l1, l2);
-            let (r, g, b) = hsl_to_rgb(h, s, l);
+            let (r, g, b) = hsl_to_rgb_deg(h, s, l);
             (r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0))
         }
         GradientColorSpace::Hwb => {
@@ -532,7 +596,7 @@ fn mix_colors(
             let h = interpolate_hue(h1, h2, t, hue_method);
             let w = interp_channel(w1, w2);
             let bl = interp_channel(b1, b2);
-            let (r, g, b) = hwb_to_rgb(h, w, bl);
+            let (r, g, b) = hwb_to_rgb_deg(h, w, bl);
             (r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0))
         }
     };
@@ -577,102 +641,19 @@ fn interpolate_hue(h1: Option<f32>, h2: Option<f32>, t: f32, method: HueInterpol
 }
 
 // ---------------------------------------------------------------------------
-// Component helpers
-// ---------------------------------------------------------------------------
-
-fn parse_none<'i>(input: &mut Parser<'i>) -> bool {
-    input.try_parse(|i| i.expect_ident_matching("none")).is_ok()
-}
-
-fn expect_finite_number<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
-    let value = input.expect_number().map_err(|_| ())?;
-    value.is_finite().then_some(value).ok_or(())
-}
-
-fn parse_slash_alpha<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
-    if input.try_parse(|i| i.expect_delim('/').map(|_| ())).is_err() {
-        return Ok(1.0);
-    }
-    if parse_none(input) {
-        return Ok(0.0);
-    }
-    parse_alpha_value(input)
-}
-
-fn parse_alpha_value<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
-    let raw = input
-        .try_parse(|i| i.expect_percentage())
-        .or_else(|_| input.expect_number())
-        .map_err(|_| ())?;
-    if !raw.is_finite() {
-        return Err(());
-    }
-    Ok(raw.clamp(0.0, 1.0))
-}
-
-fn parse_hue<'i>(input: &mut Parser<'i>) -> Result<Option<f32>, ()> {
-    if parse_none(input) {
-        return Ok(None);
-    }
-    parse_hue_non_none(input).map(Some)
-}
-
-fn parse_hue_non_none<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
-    if let Ok(angle) = input.try_parse(crate::dimension::angle) {
-        return Ok(angle.degrees().rem_euclid(360.0));
-    }
-    expect_finite_number(input).map(|deg| deg.rem_euclid(360.0))
-}
-
-fn parse_pct_or_num_100<'i>(input: &mut Parser<'i>) -> Result<Option<f32>, ()> {
-    if parse_none(input) {
-        return Ok(None);
-    }
-    if let Ok(pct) = input.try_parse(|i| i.expect_percentage()) {
-        return pct.is_finite().then_some(Some(pct)).ok_or(());
-    }
-    expect_finite_number(input).map(|v| Some(v / 100.0))
-}
-
-fn parse_unit_pct_or_num<'i>(input: &mut Parser<'i>) -> Result<Option<f32>, ()> {
-    parse_scaled_pct_or_num(input, 1.0)
-}
-
-fn parse_scaled_pct_or_num<'i>(input: &mut Parser<'i>, pct_scale: f32) -> Result<Option<f32>, ()> {
-    if parse_none(input) {
-        return Ok(None);
-    }
-    if let Ok(pct) = input.try_parse(|i| i.expect_percentage()) {
-        return pct.is_finite().then_some(Some(pct * pct_scale)).ok_or(());
-    }
-    expect_finite_number(input).map(Some)
-}
-
-// ---------------------------------------------------------------------------
 // Colour-space conversions
 // ---------------------------------------------------------------------------
 
-/// Convert HSL (`h` in degrees, `s` & `l` in `0.0..=1.0`) to `(r, g, b)`.
-pub(crate) fn hsl_to_rgb(h: f32, s: f32, l: f32) -> (f32, f32, f32) {
-    let h = h.rem_euclid(360.0);
-    let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
-    let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
-    let m = l - c / 2.0;
+fn unit_hue(h_deg: f32) -> f32 {
+    (h_deg.rem_euclid(360.0) / 360.0).clamp(0.0, 1.0)
+}
 
-    let (r1, g1, b1) = if h < 60.0 {
-        (c, x, 0.0)
-    } else if h < 120.0 {
-        (x, c, 0.0)
-    } else if h < 180.0 {
-        (0.0, c, x)
-    } else if h < 240.0 {
-        (0.0, x, c)
-    } else if h < 300.0 {
-        (x, 0.0, c)
-    } else {
-        (c, 0.0, x)
-    };
-    (r1 + m, g1 + m, b1 + m)
+fn hsl_to_rgb_deg(h_deg: f32, s: f32, l: f32) -> (f32, f32, f32) {
+    cssparser_color::hsl_to_rgb(unit_hue(h_deg), s, l)
+}
+
+fn hwb_to_rgb_deg(h_deg: f32, w: f32, b: f32) -> (f32, f32, f32) {
+    cssparser_color::hwb_to_rgb(unit_hue(h_deg), w, b)
 }
 
 fn rgb_to_hsl(r: f32, g: f32, b: f32) -> (Option<f32>, f32, f32) {
@@ -699,16 +680,6 @@ fn rgb_to_hsl(r: f32, g: f32, b: f32) -> (Option<f32>, f32, f32) {
     (Some(h.rem_euclid(360.0)), s, l)
 }
 
-fn hwb_to_rgb(h: f32, w: f32, b: f32) -> (f32, f32, f32) {
-    if w + b >= 1.0 {
-        let gray = w / (w + b);
-        return (gray, gray, gray);
-    }
-    let (r, g, bl) = hsl_to_rgb(h, 1.0, 0.5);
-    let scale = 1.0 - w - b;
-    (r * scale + w, g * scale + w, bl * scale + w)
-}
-
 fn rgb_to_hwb(r: f32, g: f32, b: f32) -> (Option<f32>, f32, f32) {
     let (h, _, _) = rgb_to_hsl(r, g, b);
     let w = r.min(g).min(b);
@@ -716,63 +687,18 @@ fn rgb_to_hwb(r: f32, g: f32, b: f32) -> (Option<f32>, f32, f32) {
     (h, w, bl)
 }
 
-fn srgb_to_linear(v: f32) -> f32 {
-    if v.abs() <= 0.04045 {
-        v / 12.92
-    } else {
-        v.signum() * ((v.abs() + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-fn linear_to_srgb(v: f32) -> f32 {
-    if v.abs() <= 0.0031308 {
-        12.92 * v
-    } else {
-        v.signum() * (1.055 * v.abs().powf(1.0 / 2.4) - 0.055)
-    }
-}
-
-fn srgb_to_oklab(r: f32, g: f32, b: f32) -> (f32, f32, f32) {
-    linear_srgb_to_oklab(srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b))
-}
-
-fn linear_srgb_to_oklab(r: f32, g: f32, b: f32) -> (f32, f32, f32) {
-    let l = (0.412_221_47 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
-    let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
-    let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
-    (
-        0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s,
-        1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
-        0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s,
-    )
-}
-
-fn oklab_to_linear_srgb(l: f32, a: f32, b: f32) -> (f32, f32, f32) {
-    let l_ = l + 0.396_337_78 * a + 0.215_803_76 * b;
-    let m_ = l - 0.105_561_346 * a - 0.063_854_17 * b;
-    let s_ = l - 0.089_484_18 * a - 1.291_485_5 * b;
-    let lc = l_ * l_ * l_;
-    let mc = m_ * m_ * m_;
-    let sc = s_ * s_ * s_;
-    (
-        4.076_741_7 * lc - 3.307_711_6 * mc + 0.230_969_94 * sc,
-        -1.268_438 * lc + 2.609_757_4 * mc - 0.341_319_4 * sc,
-        -0.004_196_086 * lc - 0.703_418_6 * mc + 1.707_614_7 * sc,
-    )
-}
-
-fn in_unit_gamut((r, g, b): (f32, f32, f32)) -> bool {
+fn in_unit_gamut([r, g, b]: [f32; 3]) -> bool {
     (0.0..=1.0).contains(&r) && (0.0..=1.0).contains(&g) && (0.0..=1.0).contains(&b)
 }
 
-fn clip_linear_srgb((r, g, b): (f32, f32, f32)) -> (f32, f32, f32) {
-    (r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0))
+fn clip_linear_srgb([r, g, b]: [f32; 3]) -> [f32; 3] {
+    [r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0)]
 }
 
-fn delta_e_ok(a: (f32, f32, f32), b: (f32, f32, f32)) -> f32 {
-    let dl = a.0 - b.0;
-    let da = a.1 - b.1;
-    let db = a.2 - b.2;
+fn delta_e_ok(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let dl = a[0] - b[0];
+    let da = a[1] - b[1];
+    let db = a[2] - b[2];
     (dl * dl + da * da + db * db).sqrt()
 }
 
@@ -780,9 +706,9 @@ fn oklab_to_srgb(l: f32, a: f32, b: f32) -> (f32, f32, f32) {
     let lin = oklab_to_linear_srgb(l, a, b);
     if in_unit_gamut(lin) {
         return (
-            linear_to_srgb(lin.0).clamp(0.0, 1.0),
-            linear_to_srgb(lin.1).clamp(0.0, 1.0),
-            linear_to_srgb(lin.2).clamp(0.0, 1.0),
+            linear_to_srgb(lin[0]).clamp(0.0, 1.0),
+            linear_to_srgb(lin[1]).clamp(0.0, 1.0),
+            linear_to_srgb(lin[2]).clamp(0.0, 1.0),
         );
     }
     if l <= 0.0 {
@@ -793,11 +719,11 @@ fn oklab_to_srgb(l: f32, a: f32, b: f32) -> (f32, f32, f32) {
     }
     const JND: f32 = 0.02;
     let clipped = clip_linear_srgb(lin);
-    if delta_e_ok((l, a, b), linear_srgb_to_oklab(clipped.0, clipped.1, clipped.2)) < JND {
+    if delta_e_ok([l, a, b], linear_srgb_to_oklab(clipped[0], clipped[1], clipped[2])) < JND {
         return (
-            linear_to_srgb(clipped.0).clamp(0.0, 1.0),
-            linear_to_srgb(clipped.1).clamp(0.0, 1.0),
-            linear_to_srgb(clipped.2).clamp(0.0, 1.0),
+            linear_to_srgb(clipped[0]).clamp(0.0, 1.0),
+            linear_to_srgb(clipped[1]).clamp(0.0, 1.0),
+            linear_to_srgb(clipped[2]).clamp(0.0, 1.0),
         );
     }
     // Gamut-map into sRGB along constant lightness & hue using CSS Color 4 MINDE.
@@ -811,8 +737,8 @@ fn oklab_to_srgb(l: f32, a: f32, b: f32) -> (f32, f32, f32) {
         } else {
             let clip_cand = clip_linear_srgb(cand);
             if delta_e_ok(
-                (l, a * mid, b * mid),
-                linear_srgb_to_oklab(clip_cand.0, clip_cand.1, clip_cand.2),
+                [l, a * mid, b * mid],
+                linear_srgb_to_oklab(clip_cand[0], clip_cand[1], clip_cand[2]),
             ) < JND
             {
                 lo = mid;
@@ -823,26 +749,26 @@ fn oklab_to_srgb(l: f32, a: f32, b: f32) -> (f32, f32, f32) {
     }
     let mapped = clip_linear_srgb(oklab_to_linear_srgb(l, a * lo, b * lo));
     (
-        linear_to_srgb(mapped.0).clamp(0.0, 1.0),
-        linear_to_srgb(mapped.1).clamp(0.0, 1.0),
-        linear_to_srgb(mapped.2).clamp(0.0, 1.0),
+        linear_to_srgb(mapped[0]).clamp(0.0, 1.0),
+        linear_to_srgb(mapped[1]).clamp(0.0, 1.0),
+        linear_to_srgb(mapped[2]).clamp(0.0, 1.0),
     )
 }
 
 fn linear_rgb_gamut_to_srgb((r, g, b): (f32, f32, f32)) -> (f32, f32, f32) {
-    if in_unit_gamut((r, g, b)) {
+    if in_unit_gamut([r, g, b]) {
         return (
             linear_to_srgb(r).clamp(0.0, 1.0),
             linear_to_srgb(g).clamp(0.0, 1.0),
             linear_to_srgb(b).clamp(0.0, 1.0),
         );
     }
-    let (l, a, bk) = linear_srgb_to_oklab(r, g, b);
+    let [l, a, bk] = linear_srgb_to_oklab(r, g, b);
     oklab_to_srgb(l, a, bk)
 }
 
 fn srgb_to_oklch(r: f32, g: f32, b: f32) -> (f32, f32, Option<f32>) {
-    let (l, a, bk) = srgb_to_oklab(r, g, b);
+    let [l, a, bk] = srgb_to_oklab(r, g, b);
     let c = a.hypot(bk);
     if c <= 1e-4 {
         (l, 0.0, None)

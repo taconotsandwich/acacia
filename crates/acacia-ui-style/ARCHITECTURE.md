@@ -121,7 +121,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `acacia-ui-api` (property, state and authoring ids), `acacia-api-desc`,
   `acacia-core`, `acacia-curve`, `acacia-value`.
-- `cssparser` and `selectors` (with `precomputed-hash`) for the CSS
+- `cssparser`, `cssparser-color` and `selectors` (with `precomputed-hash`) for the CSS
   grammar; `glam`, `serde`, `thiserror`, `bitflags`.
 - Dependents: `acacia-ui` and its `core`, `compiler`, `layout`, `text`,
   `mount`, `draw`, `input`, `script`, `ffi` and `editor` crates;

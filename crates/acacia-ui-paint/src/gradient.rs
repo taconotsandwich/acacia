@@ -255,8 +255,10 @@ fn interpolate_srgb(c0: [f32; 4], c1: [f32; 4], u: f32, space: GradientColorSpac
             if a <= 1e-5 {
                 return [0.0, 0.0, 0.0, a];
             }
-            let lab0 = linear_srgb_to_oklab(srgb_to_linear(c0));
-            let lab1 = linear_srgb_to_oklab(srgb_to_linear(c1));
+            let l0 = srgb_to_linear(c0);
+            let l1 = srgb_to_linear(c1);
+            let lab0 = acacia_core::color::linear_srgb_to_oklab(l0[0], l0[1], l0[2]);
+            let lab1 = acacia_core::color::linear_srgb_to_oklab(l1[0], l1[1], l1[2]);
             let lab = if space == GradientColorSpace::Oklab {
                 [
                     (lab0[0] * c0[3] + (lab1[0] * c1[3] - lab0[0] * c0[3]) * u) / a,
@@ -286,7 +288,7 @@ fn interpolate_srgb(c0: [f32; 4], c1: [f32; 4], u: f32, space: GradientColorSpac
                 let ch = (ch0 * c0[3] + (ch1 * c1[3] - ch0 * c0[3]) * u) / a;
                 [l, ch * h.cos(), ch * h.sin()]
             };
-            let rgb = oklab_to_linear_srgb(lab);
+            let rgb = acacia_core::color::oklab_to_linear_srgb(lab[0], lab[1], lab[2]);
             crate::color::linear_to_srgb([
                 rgb[0].clamp(0.0, 1.0),
                 rgb[1].clamp(0.0, 1.0),
@@ -295,34 +297,6 @@ fn interpolate_srgb(c0: [f32; 4], c1: [f32; 4], u: f32, space: GradientColorSpac
             ])
         }
     }
-}
-
-fn linear_srgb_to_oklab(c: [f32; 4]) -> [f32; 3] {
-    let l = 0.412_221_46 * c[0] + 0.536_332_55 * c[1] + 0.051_445_99 * c[2];
-    let m = 0.211_903_5 * c[0] + 0.680_699_5 * c[1] + 0.107_396_96 * c[2];
-    let s = 0.088_302_46 * c[0] + 0.281_718_85 * c[1] + 0.629_978_7 * c[2];
-    let l_ = l.cbrt();
-    let m_ = m.cbrt();
-    let s_ = s.cbrt();
-    [
-        0.210_454_26 * l_ + 0.793_617_8 * m_ - 0.004_072_047 * s_,
-        1.977_998_5 * l_ - 2.428_592_2 * m_ + 0.450_593_7 * s_,
-        0.025_904_037 * l_ + 0.782_771_77 * m_ - 0.808_675_77 * s_,
-    ]
-}
-
-fn oklab_to_linear_srgb(lab: [f32; 3]) -> [f32; 3] {
-    let l_ = lab[0] + 0.396_337_77 * lab[1] + 0.215_803_76 * lab[2];
-    let m_ = lab[0] - 0.105_561_346 * lab[1] - 0.063_854_17 * lab[2];
-    let s_ = lab[0] - 0.089_484_18 * lab[1] - 1.291_485_5 * lab[2];
-    let l = l_ * l_ * l_;
-    let m = m_ * m_ * m_;
-    let s = s_ * s_ * s_;
-    [
-        4.076_741_7 * l - 3.307_711_6 * m + 0.230_969_94 * s,
-        -1.268_438 * l + 2.609_757_4 * m - 0.341_319_38 * s,
-        -0.004_196_086_3 * l - 0.703_418_6 * m + 1.707_614_7 * s,
-    ]
 }
 
 #[cfg(test)]
