@@ -178,9 +178,11 @@ fn inline_stylesheets(root: &Path, document: &str, markup: &str) -> Result<Strin
                     href: href.to_owned(),
                 });
             }
-            let shared = Path::new(env!("CARGO_MANIFEST_DIR"))
+            let manifest_dir =
+                PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR is set"));
+            let shared = manifest_dir
                 .parent()
-                .expect("acacia-editor-build lives under crates/")
+                .expect("package crate lives under crates/")
                 .join("acacia-graph-editor/editor-assets")
                 .join(rel);
             println!("cargo:rerun-if-changed={}", shared.display());
