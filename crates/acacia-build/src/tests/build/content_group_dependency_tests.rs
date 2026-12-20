@@ -2,6 +2,7 @@
 /// reach the shipped catalog. A packed entry whose `dependencies` are empty
 /// tells the player an asset stands alone, so its dependencies are never
 /// resolved with it.
+#[cfg(feature = "acacia-rendering")]
 #[test]
 fn generate_catalog_carries_declared_dependencies() {
     let dir = tempfile::tempdir().unwrap();

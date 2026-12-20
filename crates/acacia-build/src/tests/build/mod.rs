@@ -386,7 +386,10 @@ include!("renderer_pipeline_tests.rs");
 include!("managed_runtime_tests.rs");
 include!("link_bundle_tests.rs");
 include!("content_group_tests.rs");
+#[cfg(all(feature = "acacia-rendering", feature = "acacia-audio"))]
+include!("content_group_audio_tests.rs");
 include!("zone_profile_pack_tests.rs");
+#[cfg(feature = "acacia-rendering")]
 include!("content_compression_tests.rs");
 #[cfg(unix)]
 include!("web_compression_tests.rs");
