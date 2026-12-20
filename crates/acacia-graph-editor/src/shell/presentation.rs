@@ -65,6 +65,7 @@ impl Graph {
         self.editing.publish(commands);
         self.menus
             .publish(commands, document, elements, collections, self.bounds);
+        self.live.publish(commands, document, elements, collections);
         for (element, captured) in self.input.access.drain(..) {
             if captured {
                 commands.declare_access(element);
@@ -193,8 +194,10 @@ impl Graph {
                 .map(|path| {
                     geometry::row_color(
                         UICollectionRow::new(path.key)
+                            .text("class", "")
                             .text("path", &path.path)
-                            .number("stroke", 2.0),
+                            .number("stroke", 2.0)
+                            .number("live-progress", 0.0),
                         path.color,
                     )
                 })
@@ -241,6 +244,8 @@ impl Graph {
             .collect();
         collections.publish(commands, document, "graph-backdrops", backdrops);
 
+        let live_active = self.live.is_active();
+        let live_stale = self.live.is_stale();
         let mut wires = projection
             .wires
             .iter()
@@ -248,15 +253,43 @@ impl Graph {
                 // Slint strokes wires in screen pixels over the zoomed
                 // surface.
                 let [r, g, b] = wire.tint;
-                let color = if wire.selected {
+                let edge_active = live_active && wire.live.as_ref().is_some_and(|live| live.active);
+                let edge_progress = wire
+                    .live
+                    .as_ref()
+                    .and_then(|live| live.progress)
+                    .map(|progress| progress.clamp(0.0, 1.0))
+                    .unwrap_or(if edge_active { 1.0 } else { 0.0 });
+                let wire_class = if edge_active && live_stale {
+                    "live-active live-stale"
+                } else if edge_active {
+                    "live-active"
+                } else if live_stale {
+                    "live-stale"
+                } else {
+                    ""
+                };
+                let color = if edge_active {
+                    let alpha = if live_stale { 115 } else { 255 };
+                    [138, 224, 184, alpha]
+                } else if wire.selected {
                     [255, 255, 255, 255]
                 } else {
                     [r, g, b, 255]
                 };
+                let stroke = if edge_active {
+                    2.75
+                } else if wire.selected {
+                    2.5
+                } else {
+                    1.75
+                };
                 geometry::row_color(
                     UICollectionRow::new(wire.id.to_string())
+                        .text("class", wire_class)
                         .text("path", &wire.path)
-                        .number("stroke", (if wire.selected { 2.5 } else { 1.75 }) / f64::from(zoom)),
+                        .number("stroke", stroke / f64::from(zoom))
+                        .number("live-progress", f64::from(edge_progress)),
                     color,
                 )
             })
@@ -269,8 +302,10 @@ impl Graph {
             };
             wires.push(geometry::row_color(
                 UICollectionRow::new("preview")
+                    .text("class", "")
                     .text("path", crate::graph_projection::graph_wire_segment(start, end))
-                    .number("stroke", 2.0 / f64::from(zoom)),
+                    .number("stroke", 2.0 / f64::from(zoom))
+                    .number("live-progress", 0.0),
                 brighter(wire.tint),
             ));
         }
@@ -293,8 +328,10 @@ impl Graph {
                 };
                 geometry::row_color(
                     UICollectionRow::new(index.to_string())
+                        .text("class", "")
                         .text("path", format!("M {} {} L {} {}", start[0], start[1], end[0], end[1]))
-                        .number("stroke", 1.0 / f64::from(zoom)),
+                        .number("stroke", 1.0 / f64::from(zoom))
+                        .number("live-progress", 0.0),
                     [255, 255, 255, 102],
                 )
             })
@@ -339,6 +376,18 @@ impl Graph {
             }
             if item.output {
                 classes.push("output");
+            }
+            if live_active && item.key.starts_with("node:") {
+                let status_class = match item.live_status {
+                    Some(crate::live::GraphLiveStatus::Active) => "live-active",
+                    Some(crate::live::GraphLiveStatus::Succeeded) => "live-succeeded",
+                    Some(crate::live::GraphLiveStatus::Failed) => "live-failed",
+                    Some(crate::live::GraphLiveStatus::Inactive) | None => "live-inactive",
+                };
+                classes.push(status_class);
+                if live_stale {
+                    classes.push("live-stale");
+                }
             }
             let item_class = classes.join(" ");
 

@@ -134,6 +134,7 @@ impl WireViews<'_> {
                 end: curve.end,
                 selected,
                 tint: self.port_tints.get(&from).copied().unwrap_or(TINT_PALETTE[0]),
+                live: None,
             });
             element_rects.insert(GraphElementId::Edge(edge.id), curve.rect());
             if selected {

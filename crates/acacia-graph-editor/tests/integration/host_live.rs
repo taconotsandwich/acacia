@@ -27,7 +27,7 @@ use uuid::Uuid;
 const LIVE_DOMAIN: &str = "test.editor.authored";
 const LIVE_INSPECTION_DOMAIN: &str = "test.editor.live.runtime";
 const LIVE_TEMPLATE: &str = "test.editor.authored.template.live";
-const AUTHORED_REVISION: u64 = 7;
+pub(crate) const AUTHORED_REVISION: u64 = 7;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct MockLivePayload {
@@ -82,15 +82,15 @@ impl GraphLiveAdapter for MockLiveAdapter {
 static MOCK_LIVE_ADAPTER: &'static dyn GraphLiveAdapter = &MockLiveAdapter;
 
 #[derive(Debug, Default)]
-struct MockGameState {
-    session: Option<PlaySessionId>,
-    frame: u64,
-    records: Vec<InspectionRecord>,
-    captures: usize,
+pub(crate) struct MockGameState {
+    pub(crate) session: Option<PlaySessionId>,
+    pub(crate) frame: u64,
+    pub(crate) records: Vec<InspectionRecord>,
+    pub(crate) captures: usize,
 }
 
 #[derive(Clone, Debug, Default)]
-struct MockPlayBackend(Arc<Mutex<MockGameState>>);
+pub(crate) struct MockPlayBackend(pub(crate) Arc<Mutex<MockGameState>>);
 
 impl PlayModeBackend for MockPlayBackend {
     fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
@@ -98,18 +98,18 @@ impl PlayModeBackend for MockPlayBackend {
     }
 
     fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
-        self.0.lock().unwrap().session = Some(PlaySessionId::fresh());
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).session = Some(PlaySessionId::fresh());
         Ok(PlayStepResult::default())
     }
 
     fn step(&mut self, _frames: u32) -> Result<PlayStepResult, PlayError> {
-        let mut state = self.0.lock().unwrap();
+        let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
         state.frame += 1;
         Ok(PlayStepResult::default())
     }
 
     fn exit(&mut self) -> Result<(), PlayError> {
-        self.0.lock().unwrap().session = None;
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).session = None;
         Ok(())
     }
 
@@ -118,7 +118,7 @@ impl PlayModeBackend for MockPlayBackend {
     }
 
     fn is_active(&self) -> bool {
-        self.0.lock().unwrap().session.is_some()
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).session.is_some()
     }
 
     fn scripts_loaded(&self) -> bool {
@@ -126,11 +126,11 @@ impl PlayModeBackend for MockPlayBackend {
     }
 
     fn inspection_session(&self) -> Option<PlaySessionId> {
-        self.0.lock().unwrap().session
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).session
     }
 
     fn inspect(&mut self, request: InspectionRequest) -> InspectionReply {
-        let mut state = self.0.lock().unwrap();
+        let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
         state.captures += 1;
         let session = state.session.ok_or(InspectionUnavailable::NoSession)?;
         if request.session != session {
@@ -247,7 +247,7 @@ fn live_schema() -> (GraphSchema, NodeId, EdgeId) {
     (schema, node_id, edge_id)
 }
 
-fn live_session() -> (tempfile::TempDir, EditorSession, MockPlayBackend, NodeId, EdgeId) {
+pub(crate) fn live_session() -> (tempfile::TempDir, EditorSession, MockPlayBackend, NodeId, EdgeId) {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("live-project");
@@ -265,7 +265,7 @@ fn live_session() -> (tempfile::TempDir, EditorSession, MockPlayBackend, NodeId,
     (temp, session, backend, node_id, edge_id)
 }
 
-fn record_for(
+pub(crate) fn record_for(
     entity: Uuid,
     asset: acacia_core::AssetId,
     revision: u64,

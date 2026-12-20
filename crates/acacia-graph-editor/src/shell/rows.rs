@@ -1,4 +1,5 @@
 use crate::graph_projection::{GraphProjection, GraphPropertyProjection};
+use crate::live::{GraphLiveStatus, GraphNodeLiveState};
 use acacia_core::{PortDirection, Rect};
 use acacia_editor::{
     presentation::inspector::{ArrayActions, asset_reference_label},
@@ -14,34 +15,43 @@ pub(super) struct Item {
     pub output: bool,
     pub port: Option<([u8; 3], bool)>,
     pub swatch: Option<[u8; 4]>,
+    pub live_status: Option<GraphLiveStatus>,
 }
 
 pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntry]) -> Vec<Item> {
     let mut items = Vec::new();
     for node in &projection.nodes {
         let key = format!("node:{}", node.id);
+        let live_status = node.live.as_ref().map(|live| live.status);
         items.push(Item {
-            row: row(&key, &node.title, &node.kind, "node", None, "", assets),
+            row: with_live_fields(
+                row(&key, &node.title, &node.kind, "node", None, "", assets),
+                node.live.as_ref(),
+            ),
             key,
             rect: node.rect,
             selected: node.selected,
             output: false,
             port: None,
             swatch: None,
+            live_status,
         });
         for port in &projection.ports[node.port_start..node.port_start + node.port_count] {
             let key = format!("port:{}", port.id);
             // Slint's port cell keeps its top-left and never draws smaller
             // than 10 screen pixels; its label takes no presses.
             items.push(Item {
-                row: row(
-                    &key,
-                    &port.label,
-                    "",
-                    "port",
+                row: with_live_fields(
+                    row(
+                        &key,
+                        &port.label,
+                        "",
+                        "port",
+                        None,
+                        &format!("{} : {}", port.label, port.type_label),
+                        assets,
+                    ),
                     None,
-                    &format!("{} : {}", port.label, port.type_label),
-                    assets,
                 ),
                 key,
                 rect: Rect {
@@ -53,6 +63,7 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntr
                 output: port.direction == PortDirection::Output,
                 port: Some((port.tint, port.connected)),
                 swatch: None,
+                live_status: None,
             });
         }
         let rows = &projection.properties[node.prop_start..node.prop_start + node.prop_count];
@@ -62,13 +73,14 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntr
     for panel in &projection.edge_panels {
         let key = format!("edge:{}", panel.id);
         items.push(Item {
-            row: row(&key, &panel.title, &panel.kind, "node", None, "", assets),
+            row: with_live_fields(row(&key, &panel.title, &panel.kind, "node", None, "", assets), None),
             key,
             rect: panel.rect,
             selected: true,
             output: false,
             port: None,
             swatch: None,
+            live_status: None,
         });
         let rows = &projection.properties[panel.prop_start..panel.prop_start + panel.prop_count];
         items.extend(rows.iter().map(|row| property_item(row, assets)));
@@ -79,7 +91,10 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntr
 pub(super) fn property_item(property: &GraphPropertyProjection, assets: &[AssetEntry]) -> Item {
     let key = format!("property:{}:{}", property.owner_id(), property.property);
     Item {
-        row: row(&key, &property.label, "", "property", Some(property), "", assets),
+        row: with_live_fields(
+            row(&key, &property.label, "", "property", Some(property), "", assets),
+            None,
+        ),
         key,
         rect: Rect {
             x: property.x,
@@ -91,7 +106,20 @@ pub(super) fn property_item(property: &GraphPropertyProjection, assets: &[AssetE
         output: false,
         port: None,
         swatch: property.is_color.then_some(property.swatch),
+        live_status: None,
     }
+}
+
+fn with_live_fields(row: UICollectionRow, live: Option<&GraphNodeLiveState>) -> UICollectionRow {
+    let live_progress = live.and_then(|state| state.progress);
+    let live_value = live.and_then(|state| state.value.as_deref()).unwrap_or("");
+    let live_diagnostic = live.and_then(|state| state.diagnostic.as_deref()).unwrap_or("");
+    row.flag("live-has-progress", live_progress.is_some())
+        .number("live-progress", f64::from(live_progress.unwrap_or(0.0).clamp(0.0, 1.0)))
+        .flag("live-has-value", !live_value.is_empty())
+        .text("live-value", live_value)
+        .flag("live-has-diagnostic", !live_diagnostic.is_empty())
+        .text("live-diagnostic", live_diagnostic)
 }
 
 fn row(

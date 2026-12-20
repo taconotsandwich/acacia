@@ -190,25 +190,17 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
 }
 
 fn entity_display_names(editor: &EditorSession) -> BTreeMap<Uuid, String> {
-    let mut names = BTreeMap::new();
-    let published = editor.snapshot_handle().read();
-    for node in &published.snapshot.nodes {
-        if let Ok(id) = node.id.parse::<Uuid>()
-            && !node.name.is_empty()
-        {
-            names.insert(id, node.name.clone());
-        }
-    }
-    if let Some(play_nodes) = published.snapshot.play_nodes.as_ref() {
-        for node in play_nodes.iter() {
+    editor.with_hierarchy_nodes(|nodes| {
+        let mut names = BTreeMap::new();
+        for node in nodes {
             if let Ok(id) = node.id.parse::<Uuid>()
                 && !node.name.is_empty()
             {
                 names.insert(id, node.name.clone());
             }
         }
-    }
-    names
+        names
+    })
 }
 
 fn format_target_label(entity: Uuid, name: Option<&str>) -> String {

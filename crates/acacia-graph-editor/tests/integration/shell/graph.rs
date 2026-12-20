@@ -18,6 +18,8 @@ mod editing;
 mod fields;
 #[path = "graph/hierarchy.rs"]
 mod hierarchy;
+#[path = "graph/live.rs"]
+mod live;
 #[path = "graph/navigation.rs"]
 mod navigation;
 #[path = "graph/parity.rs"]
@@ -251,7 +253,12 @@ fn graph_queries_publish_only_origin_compensation_and_discard_stale_previews() {
     let (_temp, mut app, thread, _entity, source) = project_fixture();
     let handle = thread.handle();
     let version = handle.version();
-    let frame = handle.graph_frame(None, None, None).unwrap().panel.unwrap().unwrap();
+    let frame = handle
+        .graph_frame(None, None, None, false)
+        .unwrap()
+        .panel
+        .unwrap()
+        .unwrap();
     assert_eq!(handle.version(), version);
     handle
         .command(|session| session.graphs_mut().move_graph_node(SOURCE, -1000.0, -1000.0).0)
@@ -268,6 +275,7 @@ fn graph_queries_publish_only_origin_compensation_and_discard_stale_previews() {
                 position: [100.0, 100.0],
             }),
             None,
+            false,
         )
         .unwrap()
         .panel
@@ -283,7 +291,7 @@ fn graph_queries_publish_only_origin_compensation_and_discard_stale_previews() {
         .unwrap();
     assert_eq!(projected.rect.x, current.projection.origin[0] - 1000.0);
     let version = handle.version();
-    handle.graph_frame(None, None, None).unwrap();
+    handle.graph_frame(None, None, None, false).unwrap();
     assert_eq!(handle.version(), version);
     assert_eq!(std::fs::read(&source).unwrap(), after);
     app.shutdown().unwrap();

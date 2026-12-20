@@ -5,6 +5,7 @@ use acacia_editor_host::session_thread::SessionHandle;
 use crate::graph_surface::{
     GraphMenuView, GraphPanel, GraphProjectionError, GraphSurfaceState, GraphView, project_node_preview,
 };
+use crate::live::GraphLiveState;
 
 pub struct GraphFrame {
     pub panel: Result<Option<GraphPanel>, GraphProjectionError>,
@@ -12,6 +13,7 @@ pub struct GraphFrame {
     pub menus: Option<GraphMenuView>,
     pub clipboard: bool,
     pub compatible_ports: Vec<String>,
+    pub live: Option<GraphLiveState>,
 }
 
 pub struct GraphNodePreview {
@@ -27,6 +29,7 @@ pub trait GraphSessionHandle {
         owner: Option<DockWindow>,
         preview: Option<GraphNodePreview>,
         wire_source: Option<String>,
+        capture_live: bool,
     ) -> Option<GraphFrame>;
 }
 
@@ -36,6 +39,7 @@ impl GraphSessionHandle for SessionHandle {
         owner: Option<DockWindow>,
         preview: Option<GraphNodePreview>,
         wire_source: Option<String>,
+        capture_live: bool,
     ) -> Option<GraphFrame> {
         self.query_services(move |services| {
             let surface = services.domain::<GraphSurfaceState>();
@@ -45,7 +49,7 @@ impl GraphSessionHandle for SessionHandle {
             if panel.as_ref().is_some_and(|panel| Some(panel.pan) != previous_pan) {
                 session.publish_snapshot();
             }
-            let panel = match (panel.as_mut(), preview, session.graphs().graph_snapshot()) {
+            let mut panel = match (panel.as_mut(), preview, session.graphs().graph_snapshot()) {
                 (Some(open_panel), Some(preview), Some(snapshot))
                     if preview.asset == snapshot.asset_id && preview.revision == snapshot.revision =>
                 {
@@ -59,6 +63,15 @@ impl GraphSessionHandle for SessionHandle {
                     }
                 }
                 _ => Ok(panel),
+            };
+            let live = if capture_live && panel.as_ref().ok().and_then(Option::as_ref).is_some() {
+                let state = session.graphs_mut().graph_live_state();
+                if let Ok(Some(open_panel)) = panel.as_mut() {
+                    open_panel.projection.apply_live_state(&state);
+                }
+                Some(state)
+            } else {
+                None
             };
             let compatible_ports = wire_source
                 .as_ref()
@@ -76,6 +89,7 @@ impl GraphSessionHandle for SessionHandle {
                 menus: owner.map(|owner| surface.menu_view(&owner)),
                 clipboard: session.graphs().has_graph_clipboard(),
                 compatible_ports,
+                live,
             }
         })
     }

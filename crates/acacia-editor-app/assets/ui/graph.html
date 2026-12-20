@@ -20,6 +20,12 @@
 .graph-toolbar .flat-button.graph-crumb:hover { background-color: var(--bg-hover); }
 .graph-toolbar .flat-button.graph-crumb.current { color: var(--text); }
 .graph-toolbar .graph-domain { min-width: 0; max-width: 260px; flex-shrink: 1000; text-align: right; color: var(--text-2); font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-toolbar .flat-button.graph-debug-target { display: flex; align-items: center; gap: 4px; max-width: 200px; padding: 0 6px; font-size: 11px; color: var(--text); }
+.graph-toolbar .flat-button.graph-debug-target.active { color: var(--accent-cyan); }
+.graph-toolbar .flat-button.graph-debug-target.stale { color: var(--warn); opacity: 0.78; }
+.graph-toolbar .flat-button.graph-debug-target label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-toolbar .flat-button.graph-debug-target img { width: 12px; height: 12px; flex-shrink: 0; }
+.graph-toolbar .graph-live-stale { min-width: 0; max-width: 240px; flex-shrink: 1; color: var(--warn); font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .graph-item.dim .graph-port-dot, .graph-item.dim .graph-port-label { opacity: 0.4; }
 #graph-canvas { position: relative; flex-grow: 1; min-width: 0; min-height: 0; overflow: hidden; background-color: #111218; background-image: radial-gradient(circle, rgba(236, 236, 242, 0.09) 1px, transparent 1px), repeating-linear-gradient(90deg, rgba(236, 236, 242, 0.03) 0 1px, transparent 1px 40px), repeating-linear-gradient(0deg, rgba(236, 236, 242, 0.03) 0 1px, transparent 1px 40px); background-size: 20px 20px, 40px 40px, 40px 40px; }
 #graph-canvas > .empty-state { position: absolute; left: 8px; right: 8px; top: 0; height: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -34,6 +40,16 @@
 .graph-node:hover { background-color: var(--bg-subpanel); }
 .graph-item.selected .graph-node { border-width: calc(var(--inv-zoom, 1) * 2px); border-color: var(--accent); box-shadow: 0 0 18px rgba(110, 148, 204, 0.25), var(--shadow-3); }
 .graph-item.dragged .graph-node { border-width: calc(var(--inv-zoom, 1) * 2px); border-color: var(--accent-cyan); box-shadow: 0 0 18px rgba(138, 184, 236, 0.30), var(--shadow-3); }
+.graph-item.live-active .graph-node { border-width: calc(var(--inv-zoom, 1) * 2px); border-color: #62d4a4; box-shadow: 0 0 16px rgba(98, 212, 164, 0.32), var(--shadow-2); }
+.graph-item.live-succeeded .graph-node { border-width: calc(var(--inv-zoom, 1) * 2px); border-color: #82b0e8; }
+.graph-item.live-failed .graph-node { border-width: calc(var(--inv-zoom, 1) * 2px); border-color: #e87474; box-shadow: 0 0 14px rgba(232, 116, 116, 0.30), var(--shadow-2); }
+.graph-item.live-stale .graph-node { opacity: 0.55; }
+.graph-node-live-progress { position: absolute; left: 0; right: 0; top: 27px; height: 3px; background-color: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.graph-node-live-progress-fill { height: 100%; width: calc(var(--live-progress, 0) * 100%); background-color: #62d4a4; }
+.graph-item.live-failed .graph-node-live-progress-fill { background-color: #e87474; }
+.graph-node-live-value { position: absolute; left: 8px; right: 8px; bottom: 4px; height: 14px; line-height: 14px; font-size: 10px; color: #9be8c6; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-node-live-diagnostic { position: absolute; left: 8px; right: 8px; bottom: 18px; height: 14px; line-height: 14px; font-size: 10px; color: var(--warn); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-wire.live-stale { opacity: 0.45; }
 .graph-node-header { position: absolute; display: flex; align-items: center; left: calc(var(--inv-zoom, 1) * -1px); right: calc(var(--inv-zoom, 1) * -1px); top: calc(var(--inv-zoom, 1) * -1px); height: 28px; padding: calc(var(--inv-zoom, 1) * 1px) 8px 0; background-color: var(--bg-header); color: var(--text); border-width: 0; border-bottom-width: calc(var(--inv-zoom, 1) * 1px); border-style: solid; border-color: transparent; border-radius: 6px 6px 0 0; }
 .graph-item.selected .graph-node-header, .graph-item.dragged .graph-node-header { left: calc(var(--inv-zoom, 1) * -2px); right: calc(var(--inv-zoom, 1) * -2px); top: calc(var(--inv-zoom, 1) * -2px); }
 .graph-item.selected .graph-node-header { background-image: var(--accent-gradient); color: var(--text-on-accent); }
@@ -99,6 +115,10 @@
 #graph-enum-popup:open { display: flex; }
 #graph-enum-popup .graph-option-label { left: 6px; right: 6px; width: auto; }
 #graph-enum-popup .graph-option-label.current { color: var(--accent-cyan); font-weight: 700; }
+#graph-debug-target-popup { flex-direction: column; width: 240px; max-height: 280px; padding: 4px; }
+#graph-debug-target-popup:open { display: flex; }
+#graph-debug-target-popup .graph-option-label { left: 6px; right: 6px; width: auto; }
+#graph-debug-target-popup .graph-option-label.current { color: var(--accent-cyan); font-weight: 700; }
 .graph-footer { display: flex; align-items: center; gap: 6px; height: 20px; flex-shrink: 0; padding: 0 8px; background-color: var(--bg-header); border-width: 0; }
 .graph-footer .graph-name { min-width: 0; color: var(--text-3); font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .graph-footer .graph-stretch { flex-grow: 1; }
@@ -120,7 +140,7 @@
 .graph-plane-label { position: absolute; left: 14px; top: -4px; width: 110px; height: 18px; line-height: 18px; color: var(--text-2); font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 </style></head><body>
 <template name="graph-wire-row">
-  <svg class="graph-wire" acacia-item-key="$key"><path id="graph-wire" class="graph-wire" acacia-bind-d="$item.path" acacia-bind-stroke-width="$item.stroke" style="--r: 255; --g: 255; --b: 255; --a: 1" acacia-bind-style="--r: $item.r; --g: $item.g; --b: $item.b; --a: $item.a"></path></svg>
+  <svg class="graph-wire" acacia-item-key="$key"><path id="graph-wire" class="graph-wire" acacia-bind-class="$item.class" acacia-bind-d="$item.path" acacia-bind-stroke-width="$item.stroke" style="--r: 255; --g: 255; --b: 255; --a: 1; --live-progress: 0" acacia-bind-style="--r: $item.r; --g: $item.g; --b: $item.b; --a: $item.a; --live-progress: $item.live-progress"></path></svg>
 </template>
 <template name="graph-backdrop-row">
   <div id="graph-backdrop" class="graph-backdrop" acacia-item-key="$key" acacia-bind-class="$item.class" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: $item.rect-x; --y: $item.rect-y; --w: $item.rect-w; --h: $item.rect-h">
@@ -132,6 +152,9 @@
   <div id="graph-item" class="graph-item" acacia-item-key="$key" acacia-bind-class="$item.item-class" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: $item.rect-x; --y: $item.rect-y; --w: $item.rect-w; --h: $item.rect-h">
     <button id="graph-node" class="graph-node" acacia-bind-hidden="!$item.graph-node">
       <div id="graph-node-header" class="graph-node-header"><label id="graph-node-title" class="graph-node-title" acacia-bind-text="$item.title"></label><label id="graph-node-kind" class="graph-node-kind" acacia-bind-text="$item.kind"></label></div>
+      <div id="graph-node-live-progress" class="graph-node-live-progress" acacia-bind-hidden="!$item.live-has-progress"><div class="graph-node-live-progress-fill" style="--live-progress: 0" acacia-bind-style="--live-progress: $item.live-progress"></div></div>
+      <label id="graph-node-live-value" class="graph-node-live-value" acacia-bind-hidden="!$item.live-has-value" acacia-bind-text="$item.live-value"></label>
+      <label id="graph-node-live-diagnostic" class="graph-node-live-diagnostic" acacia-bind-hidden="!$item.live-has-diagnostic" acacia-bind-text="$item.live-diagnostic"></label>
     </button>
     <button id="graph-port" class="graph-port" acacia-bind-hidden="!$item.graph-port" interestfor="graph-port-tip" style="interest-delay-start: 0.45s;">
       <div id="graph-port-dot" class="graph-port-dot" style="--bd-w: 1.5; --bd-r: 255; --bd-g: 255; --bd-b: 255; --bd-a: 1; --bg-r: 12; --bg-g: 12; --bg-b: 12; --bg-a: 1" acacia-bind-style="--bd-w: $item.port-bd-w; --bd-r: $item.port-bd-r; --bd-g: $item.port-bd-g; --bd-b: $item.port-bd-b; --bd-a: $item.port-bd-a; --bg-r: $item.port-bg-r; --bg-g: $item.port-bg-g; --bg-b: $item.port-bg-b; --bg-a: $item.port-bg-a"></div><editor-bound-tooltip text="$item.tooltip" variant="above" id="graph-port-tip"></editor-bound-tooltip>
@@ -179,6 +202,9 @@
 <template name="graph-enum-option-row">
   <button id="graph-enum-option" class="graph-option" command="--graph-enum-option" acacia-item-key="$key" acacia-bind-class="$item.class" autofocus><label class="graph-option-label" acacia-bind-class="$item.tone" acacia-bind-text="$item.label"></label></button>
 </template>
+<template name="graph-debug-target-row">
+  <button id="graph-debug-target-option" class="graph-option" command="--graph-debug-target-option" acacia-item-key="$key" acacia-bind-class="$item.class" acacia-focusable="false"><label class="graph-option-label" acacia-bind-class="$item.tone" acacia-bind-text="$item.label"></label></button>
+</template>
 <template name="graph-context-row">
   <div id="menu-row" class="menu-row" acacia-item-key="$key">
     <div class="menu-separator" acacia-bind-hidden="!$item.separator"></div>
@@ -204,6 +230,9 @@
       <label class="flat-toggle-wrap" interestfor="graph-map-tip"><input id="graph-map" type="checkbox" class="flat-toggle" acacia-bind-checked="graph-map" acacia-bind-disabled="!graph-selected" acacia-focusable="false" aria-label="Minimap"><img src="project://assets/ui/icons/map.png"><editor-tooltip text="Minimap" id="graph-map-tip"></editor-tooltip></label>
       <button id="graph-region-up" class="flat-button graph-icon" command="--graph-region-up" acacia-bind-hidden="!graph-nested" acacia-focusable="false" interestfor="graph-region-up-tip"><img src="project://assets/ui/icons/chevron-up.png"><editor-tooltip text="Leave this region" id="graph-region-up-tip"></editor-tooltip></button>
       <div id="graph-crumbs" class="graph-crumbs" acacia-items="graph-crumbs" acacia-item-template="graph-crumb-row" acacia-bind-hidden="!graph-nested"></div>
+      <div class="graph-separator" acacia-bind-hidden="!graph-live"></div>
+      <button id="graph-debug-target" class="flat-button graph-debug-target" command="--graph-debug-target" acacia-bind-class="graph-live-class" acacia-bind-hidden="!graph-live" acacia-focusable="false" interestfor="graph-debug-target-tip"><label id="graph-debug-target-label" acacia-bind-text="graph-debug-target-label"></label><img src="project://assets/ui/icons/chevron-down.png"><editor-bound-tooltip text="graph-live-tooltip" id="graph-debug-target-tip"></editor-bound-tooltip></button>
+      <label id="graph-live-stale" class="graph-live-stale" acacia-bind-hidden="!graph-live-stale" acacia-bind-text="graph-live-stale-text"></label>
       <div class="graph-stretch"></div>
       <label class="graph-domain" acacia-bind-text="graph-domain"></label>
       <div id="graph-toolbar-rule"></div>
@@ -212,7 +241,7 @@
     <div id="graph-canvas" tabindex="0" aria-label="Graph canvas">
       <label class="empty-state" acacia-bind-hidden="!graph-empty">Select a type = "Graph" .acaciadata asset to begin authoring.</label>
       <div id="graph-grid" class="graph-layer" acacia-items="graph-grid" acacia-item-template="graph-wire-row"></div>
-      <div id="graph-surface" class="graph-layer" acacia-bind-hidden="!graph-selected" style="--w: 0; --h: 0; --pan-x: 0; --pan-y: 0; --zoom: 1; --inv-zoom: 1" acacia-bind-style="--w: graph-surface-w; --h: graph-surface-h; --pan-x: graph-surface-pan-x; --pan-y: graph-surface-pan-y; --zoom: graph-surface-zoom; --inv-zoom: graph-surface-inv-zoom">
+      <div id="graph-surface" class="graph-layer" acacia-bind-class="graph-surface-class" acacia-bind-hidden="!graph-selected" style="--w: 0; --h: 0; --pan-x: 0; --pan-y: 0; --zoom: 1; --inv-zoom: 1" acacia-bind-style="--w: graph-surface-w; --h: graph-surface-h; --pan-x: graph-surface-pan-x; --pan-y: graph-surface-pan-y; --zoom: graph-surface-zoom; --inv-zoom: graph-surface-inv-zoom">
         <div id="graph-backdrops" class="graph-layer" acacia-items="graph-backdrops" acacia-item-template="graph-backdrop-row"></div>
         <div id="graph-wires" class="graph-layer" acacia-items="graph-wires" acacia-item-template="graph-wire-row"></div>
         <div id="graph-items" class="graph-layer" acacia-items="graph-items" acacia-item-template="graph-item-row"></div>
@@ -233,6 +262,7 @@
         <div id="graph-create-options" acacia-items="graph-create-options" acacia-item-template="graph-create-option-row"></div>
       </dialog>
       <dialog id="graph-enum-popup" class="graph-popover" acacia-items="graph-enum-options" acacia-item-template="graph-enum-option-row" closedby="any" style="position-area: bottom span-right; position-try-fallbacks: none;"></dialog>
+      <dialog id="graph-debug-target-popup" class="graph-popover" acacia-items="graph-debug-targets" acacia-item-template="graph-debug-target-row" closedby="any" style="position-area: bottom span-right; position-try-fallbacks: none;"></dialog>
       <dialog id="graph-context" class="editor-menu" acacia-items="graph-context" acacia-item-template="graph-context-row" closedby="any" style="position-area: bottom span-right; position-try-fallbacks: none;"></dialog>
     </div>
     <div id="graph-side" class="graph-side" acacia-bind-hidden="!graph-side">

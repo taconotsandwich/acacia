@@ -18,6 +18,7 @@ mod editing;
 mod fields;
 mod geometry;
 mod input;
+mod live;
 mod menus;
 mod presentation;
 mod regions;
@@ -42,6 +43,7 @@ pub struct Graph {
     edit_target: Option<acacia_core::AssetId>,
     clipboard: bool,
     compatible_ports: Vec<String>,
+    live: live::Live,
 }
 
 impl Graph {
@@ -84,12 +86,19 @@ impl Graph {
         self.items.poll(snapshot)
     }
 
-    /// Seconds from `now` until a rejected port stops flashing.
+    /// Seconds from `now` until a rejected port stops flashing or remote live
+    /// state polls again.
     pub fn next_expiry(&self, now: f64) -> Option<f64> {
-        self.input
+        let rejected = self
+            .input
             .rejected_port
             .as_ref()
-            .map(|(_, until)| (until - now).max(0.0))
+            .map(|(_, until)| (until - now).max(0.0));
+        let remote = self.live.next_expiry(now);
+        match (rejected, remote) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        }
     }
 
     pub fn observe(
@@ -153,7 +162,8 @@ impl Graph {
             });
         let owner = self.menus.owner.clone();
         let wire_source = self.input.preview.wire.as_ref().map(|wire| wire.source.clone());
-        let Some(frame) = session.graph_frame(owner, node, wire_source) else {
+        let capture_live = self.live.take_capture_request();
+        let Some(frame) = session.graph_frame(owner, node, wire_source, capture_live) else {
             self.panel = None;
             self.error.clear();
             return;
@@ -162,8 +172,15 @@ impl Graph {
         self.clipboard = frame.clipboard;
         self.compatible_ports = frame.compatible_ports;
         self.menus.view = frame.menus.unwrap_or_default();
+        self.live.apply_frame(frame.live);
         match frame.panel {
-            Ok(panel) => {
+            Ok(mut panel) => {
+                if !capture_live
+                    && self.live.is_active()
+                    && let Some(open_panel) = panel.as_mut()
+                {
+                    open_panel.projection.apply_live_state(self.live.state());
+                }
                 self.panel = panel;
                 self.error.clear();
             }
@@ -219,11 +236,13 @@ impl ShellPanel for Graph {
         snapshot: &UIPresentationSnapshot,
         frames: &acacia_window::WindowInputFrames,
         elements: &Elements,
-        _visible: bool,
+        visible: bool,
         session: &SessionHandle,
         now: f64,
     ) -> Option<Result<(), ShellActionError>> {
-        Graph::observe(self, snapshot, frames, elements, session, now).then_some(Ok(()))
+        let observed = Graph::observe(self, snapshot, frames, elements, session, now);
+        let live_changed = self.live.observe(visible, session, now);
+        (observed || live_changed).then_some(Ok(()))
     }
 
     fn observe_event(&mut self, event: &acacia_ui_script::UIActionEvent) -> bool {
@@ -231,7 +250,8 @@ impl ShellPanel for Graph {
     }
 
     fn cancel(&mut self, session: &SessionHandle) -> Result<bool, ShellActionError> {
-        Ok(Graph::cancel(self, session))
+        let live_cancelled = self.live.cancel();
+        Ok(Graph::cancel(self, session) || live_cancelled)
     }
 
     fn reference_field(
@@ -251,6 +271,9 @@ impl ShellPanel for Graph {
         session: &SessionHandle,
         now: f64,
     ) -> Option<Result<(), ShellActionError>> {
+        if let Some(result) = self.live.handle(event, session) {
+            return Some(result);
+        }
         Graph::handle(self, event, owner, snapshot, elements, session, now)
     }
 

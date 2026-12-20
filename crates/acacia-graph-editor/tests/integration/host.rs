@@ -3,7 +3,7 @@ use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostV
 use acacia_graph_editor::routes::api;
 
 #[path = "host_live.rs"]
-mod live;
+pub(crate) mod live;
 
 #[test]
 fn the_linked_graph_query_agrees_with_session_dispatch_without_a_graph() {
