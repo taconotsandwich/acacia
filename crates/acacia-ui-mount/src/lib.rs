@@ -1,7 +1,6 @@
 #![forbid(unsafe_code)]
 
 pub mod action_events;
-pub mod audio_cue;
 pub mod canvas;
 pub mod canvas_state;
 pub mod containers;
@@ -38,14 +37,12 @@ pub use acacia_ui_core::{
 };
 use acacia_ui_core::{css_loader, dom};
 pub use acacia_ui_style::{
-    AudioCue, AudioCueSlot, AudioCues, ColorScheme, HoverKind, MediaEnvironment, PointerPrecision, custom_state_id,
-    custom_state_name, intern_custom_state,
+    ColorScheme, HoverKind, MediaEnvironment, PointerPrecision, custom_state_id, custom_state_name, intern_custom_state,
 };
 pub use action_events::{
     UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES, UIActionQueueExt, UIActionRecord, UIActionSink,
     UIActionSource, UIActionWindow,
 };
-pub use audio_cue::ui_audio_cue_system;
 pub use canvas::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UICanvasMountRefusal,
     register_canvas_components, set_canvas_mount,

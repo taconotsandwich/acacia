@@ -71,16 +71,6 @@ macro_rules! pixels {
     };
 }
 
-/// A grammar whose declaration stores a finite non-negative gain number.
-macro_rules! non_negative_number {
-    ($parse:path => $wrap:path) => {
-        $crate::property::registry::UIGrammar {
-            parse: |input| $parse(input).map($wrap),
-            keywords: &[],
-        }
-    };
-}
-
 /// The write half of a row: assign the declaration's payload to its field,
 /// unless the row states how to write it.
 macro_rules! apply_fn {

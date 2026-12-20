@@ -6,7 +6,6 @@ pub mod registry;
 pub use declaration::CssProperty;
 
 mod animation;
-pub mod audio_cue;
 mod background;
 mod clip_path;
 mod color;
@@ -21,7 +20,6 @@ mod table;
 mod text;
 mod touch;
 pub use animation::{FillMode, IterationCount, PlayState, PlaybackDirection};
-pub use audio_cue::{AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY, AudioCue, AudioCueSlot, AudioCueSlotMeta, AudioCues};
 pub use background::{
     BackgroundBox, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize, BackgroundSizeValue,
 };

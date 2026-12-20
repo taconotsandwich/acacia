@@ -236,30 +236,6 @@ pub(crate) fn parse_material_source<'i>(input: &mut Parser<'i>) -> Result<Materi
     }
 }
 
-/// `none | ( <url> | <string> | url("asset:<uuid>") ) [ <volume> ]?`: declarative UI audio cue.
-pub(crate) fn parse_audio_cue<'i>(input: &mut Parser<'i>) -> Result<crate::property::AudioCue, ()> {
-    let cue = match parse_asset_or_url_source(input)? {
-        AssetOrUrlSource::None => return Ok(crate::property::AudioCue::NONE),
-        AssetOrUrlSource::Url(url) => crate::property::AudioCue::url(url),
-        AssetOrUrlSource::Asset(id) => crate::property::AudioCue::asset(id),
-    };
-    if let Ok(volume) = input.try_parse(parse_audio_cue_volume) {
-        Ok(cue.with_volume(volume))
-    } else {
-        Ok(cue)
-    }
-}
-
-/// Finite non-negative linear gain multiplier for `-acacia-audio-cue-volume` and cue gain.
-pub(crate) fn parse_audio_cue_volume<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
-    let value = super::values::parse_number(input)?;
-    if value.is_finite() && value >= 0.0 {
-        Ok(value)
-    } else {
-        Err(())
-    }
-}
-
 /// Parse one custom material property CSS value (`material-<prop>: <value>`) into `acacia_value::Value`.
 pub(crate) fn parse_material_property_css(css: &str) -> Result<acacia_value::Value, ()> {
     let mut input = Parser::new(css);

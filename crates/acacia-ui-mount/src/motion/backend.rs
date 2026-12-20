@@ -159,10 +159,10 @@ impl UIPropertyBackend for MountUIPropertyBackend {
             let Ok(node_idx) = state.resolve(element) else {
                 continue;
             };
-            let Some(live) = state.view().live_node(node_idx) else {
+            if state.view().live_node(node_idx).is_none() {
                 continue;
             };
-            if crate::systems::motion_events::wanted_for_node(state.dom(), live.state(), node_idx, key.id, key.phase) {
+            if crate::systems::motion_events::heard(state.dom(), node_idx, key.id, key.phase) {
                 crate::systems::push_ui_event(
                     state,
                     stream.as_mut(),

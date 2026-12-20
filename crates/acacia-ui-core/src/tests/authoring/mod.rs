@@ -387,24 +387,3 @@ fn capture_attributes_are_owned_by_the_core_action_scenario() {
         assert_eq!(super::authored_event(name), Some(UIEventSet::of(id, phase)), "{name}");
     }
 }
-
-#[test]
-fn audio_cues_are_not_html_attributes() {
-    let attributes = names(UIAuthoringEntryKind::Attribute);
-    assert!(
-        !attributes
-            .iter()
-            .any(|name| name == acacia_ui_style::AUDIO_CUE_VOLUME_PROPERTY)
-    );
-    for slot in acacia_ui_style::AUDIO_CUE_SLOTS {
-        assert!(
-            !attributes.iter().any(|name| name == slot.css_name),
-            "{}",
-            slot.css_name
-        );
-    }
-    // Unprefixed cue names are not attributes either.
-    for legacy in ["audio-cue-click", "audio-cue-hover", "audio-cue-volume"] {
-        assert!(!attributes.iter().any(|name| name == legacy), "{legacy}");
-    }
-}

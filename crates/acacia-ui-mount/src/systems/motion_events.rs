@@ -1,15 +1,14 @@
 //! Transition and animation events: who hears them before they reach the action stream.
 //!
 //! A movement is reported only from an element something listens to: the element
-//! itself, an ancestor that asked for the event below any element that stops
-//! propagation up, or a declarative audio cue on the element.
+//! itself or an ancestor that asked for the event below any element that stops
+//! propagation up.
 //! `UIPropertyBackend::publish_motion_events` filters tracks' edge events through
-//! [`wanted_for_node`] so unlistening documents with no cues publish nothing.
+//! [`heard`] so unlistening documents publish nothing.
 
 use acacia_ui_api::{UIEventId, UIEventPhase};
 
 use crate::dom::DomTree;
-use crate::mounted::{MountedNode, node_audio_cue};
 
 /// Whether anything hears `(event_id, phase)` from `node`: a capturing ancestor
 /// above any ancestor that stops capture, the node itself, or a bubbling
@@ -56,15 +55,4 @@ pub fn heard(dom: &DomTree, node: u32, event_id: UIEventId, phase: UIEventPhase)
         at = authored.parent;
     }
     false
-}
-
-/// Whether `node` has any script/binding listener OR a declarative audio cue for `(event_id, phase)`.
-pub(crate) fn wanted_for_node(
-    dom: &DomTree,
-    node: &MountedNode,
-    idx: u32,
-    event_id: UIEventId,
-    phase: UIEventPhase,
-) -> bool {
-    heard(dom, idx, event_id, phase) || node_audio_cue(node, event_id, phase).is_some()
 }

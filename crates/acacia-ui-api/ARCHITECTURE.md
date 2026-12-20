@@ -16,10 +16,9 @@ Package: none. Zone: runtime.
   declarations themselves.
 - Holds the authoring inventory types and `merge_authoring_fragments`.
 - Defines the ports other systems fill without linking the UI: input
-  (`UIInputPort`), gestures, CSS-only motion (`UIMotionPort`,
+  (`UIInputPort`), gestures and CSS-only motion (`UIMotionPort`,
   `UIPropertyPort`, `UIPropertyBackend` for CSS transitions and
-  `@keyframes`) and audio cues (`UIAudioCuePlayer`), plus the schedule
-  set names they run in.
+  `@keyframes`), plus the schedule set names they run in.
 - Owns no renderer, platform backend or document model.
 
 ## Layout
@@ -39,7 +38,7 @@ Package: none. Zone: runtime.
 | `src/navigation.rs` | focus, scrolling, selection and popup vocabulary |
 | `src/authoring.rs`, `src/authoring/` | fragments, entries, manifest merge and digest |
 | `src/listener.rs` | listener options, owners and the callback a listener slot owns |
-| `src/input_port.rs`, `src/motion.rs`, `src/audio_cue.rs` | input (at most one key event per step), text-edit, motion and audio ports, schedule set names |
+| `src/input_port.rs`, `src/motion.rs` | input (at most one key event per step), text-edit and motion ports, schedule set names |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -107,9 +106,9 @@ Package: none. Zone: runtime.
 ## Features
 
 - `ecs`: makes the port holders ECS resources and adds the
-  world-facing port traits (`UIAudioCuePort`, `UIPropertyBackend`,
-  `UIMotionHost`). Turned on by `acacia-ui-mount`, `acacia-input`,
-  `acacia-runtime` and the `ui` feature of `acacia-tween`.
+  world-facing port traits (`UIPropertyBackend`, `UIMotionHost`).
+  Turned on by `acacia-ui-mount`, `acacia-input`, `acacia-runtime` and
+  the `ui` feature of `acacia-tween`.
 
 ## Testing
 

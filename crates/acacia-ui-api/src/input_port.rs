@@ -22,7 +22,7 @@ pub const UI_LATE_CONTEXT_CLAIMS_SET: &str = "ui_late_context_claims";
 pub const INPUT_LATE_UI_CONTEXT_SYNC_SET: &str = "input_late_ui_context_sync";
 /// LateUpdate schedule set where the window backend applies post-layout cursor commands.
 pub const UI_LATE_CURSOR_SYNC_SET: &str = "ui_late_cursor_sync";
-/// LateUpdate schedule set running UI semantics, snapshots, audio cues, and motion after cursor sync.
+/// LateUpdate schedule set running UI semantics, snapshots, and motion after cursor sync.
 pub const UI_POST_CURSOR_SET: &str = "ui_post_cursor";
 
 #[cfg(feature = "ecs")]

@@ -26,7 +26,6 @@ pub use acacia_ui_mount::action_events::{
     UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES, UIActionQueueExt, UIActionRecord, UIActionSink,
     UIActionSource,
 };
-pub use acacia_ui_mount::audio_cue::ui_audio_cue_system;
 pub use acacia_ui_mount::canvas::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UICanvasMountRefusal,
     register_canvas_components, set_canvas_mount,
@@ -70,8 +69,7 @@ pub use acacia_ui_mount::semantics::{
     UISemanticActions, UISemanticNode, UISemanticRole, UISemanticState, UISemanticTree, UISemanticValue,
 };
 pub use acacia_ui_style::{
-    AudioCue, AudioCueSlot, AudioCues, ColorScheme, HoverKind, MediaEnvironment, PointerPrecision, custom_state_id,
-    custom_state_name, intern_custom_state,
+    ColorScheme, HoverKind, MediaEnvironment, PointerPrecision, custom_state_id, custom_state_name, intern_custom_state,
 };
 pub use plugin::UIPlugin;
 pub use {

@@ -5,7 +5,7 @@
 # it, and its commit states the break; a new row does not.
 #
 # <property id> <css name> <stored bytes> <authored value>
-schema_version 0
+schema_version 1
 1 display 0104 inline
 1 display 0102 block
 1 display 0100 flex
@@ -476,35 +476,6 @@ schema_version 0
 442 backface-visibility ba0300 visible
 442 backface-visibility ba0301 hidden
 443 -acacia-hit-test-alpha bb0300000000 0
-460 -acacia-audio-cue-pointerenter cc03000000803f none
-461 -acacia-audio-cue-pointerleave cd03000000803f none
-462 -acacia-audio-cue-pointerdown ce03000000803f none
-463 -acacia-audio-cue-pointerup cf03000000803f none
-464 -acacia-audio-cue-pointercancel d003000000803f none
-465 -acacia-audio-cue-click d103000000803f none
-466 -acacia-audio-cue-focus d203000000803f none
-467 -acacia-audio-cue-blur d303000000803f none
-468 -acacia-audio-cue-submit d403000000803f none
-469 -acacia-audio-cue-cancel d503000000803f none
-470 -acacia-audio-cue-change d603000000803f none
-471 -acacia-audio-cue-command d703000000803f none
-472 -acacia-audio-cue-toggle-open d803000000803f none
-473 -acacia-audio-cue-toggle-close d903000000803f none
-474 -acacia-audio-cue-dragstart da03000000803f none
-475 -acacia-audio-cue-dragend db03000000803f none
-476 -acacia-audio-cue-dragend-cancel dc03000000803f none
-477 -acacia-audio-cue-dragenter dd03000000803f none
-478 -acacia-audio-cue-drop de03000000803f none
-479 -acacia-audio-cue-dragleave df03000000803f none
-480 -acacia-audio-cue-scrollend e003000000803f none
-481 -acacia-audio-cue-mount e103000000803f none
-482 -acacia-audio-cue-transitionstart e203000000803f none
-483 -acacia-audio-cue-transitionend e303000000803f none
-484 -acacia-audio-cue-transitioncancel e403000000803f none
-485 -acacia-audio-cue-animationstart e503000000803f none
-486 -acacia-audio-cue-animationend e603000000803f none
-487 -acacia-audio-cue-animationcancel e703000000803f none
-490 -acacia-audio-cue-volume ea030000803f 1
 500 border-top-style f40300 none
 500 border-top-style f40301 hidden
 500 border-top-style f40302 solid

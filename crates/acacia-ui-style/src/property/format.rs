@@ -4,23 +4,21 @@ use std::fmt;
 
 use acacia_core::Color;
 use acacia_curve::{Ease, StepPosition};
-use acacia_ui_api::audio_cue::AudioCueSource;
 use acacia_ui_api::{UIBlendMode, UIFillRule, UIImageSampler, UIObjectFit};
 
 use crate::property::registry::descriptor;
 
 use super::declaration::CssProperty;
 use super::{
-    AlignContent, AlignItems, AnchorName, Appearance, AudioCue, AutoColor, BoxDecorationBreak, BoxSizing,
-    ColorOrCurrent, ContainIntrinsicBlockSize, ContainerType, CornerRadius, Cursor, Direction, Display, FillMode,
-    FlexDirection, FlexWrap, FontStyle, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge,
-    GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
-    ListStylePosition, MaskMode, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll,
-    PlayState, PlaybackDirection, PointerEvents, Position, PositionAnchor, ScrollBehavior, ScrollbarColors,
-    ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, SvgPaint, TextAlignSpec, TextDecorationLine,
-    TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit, TextFitMethod, TextOverflow,
-    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility,
-    WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, AnchorName, Appearance, AutoColor, BoxDecorationBreak, BoxSizing, ColorOrCurrent,
+    ContainIntrinsicBlockSize, ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection,
+    FlexWrap, FontStyle, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridTemplateAreas, Isolation,
+    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode,
+    NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection,
+    PointerEvents, Position, PositionAnchor, ScrollBehavior, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
+    ScrollbarTrackPress, ScrollbarWidth, SvgPaint, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk,
+    TextDecorationStyle, TextDecorationThickness, TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow,
+    TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -376,35 +374,6 @@ fn fmt_motion_and_cue_property(property: &CssProperty) -> String {
         CssProperty::AnimationDirection(dirs) => fmt_playback_directions(dirs),
         CssProperty::AnimationFillMode(modes) => fmt_fill_modes(modes),
         CssProperty::AnimationPlayState(states) => fmt_play_states(states),
-        CssProperty::AudioCueHoverStart(cue)
-        | CssProperty::AudioCueHoverEnd(cue)
-        | CssProperty::AudioCuePressStart(cue)
-        | CssProperty::AudioCuePressEnd(cue)
-        | CssProperty::AudioCuePressCancel(cue)
-        | CssProperty::AudioCueClick(cue)
-        | CssProperty::AudioCueFocusStart(cue)
-        | CssProperty::AudioCueFocusEnd(cue)
-        | CssProperty::AudioCueSubmit(cue)
-        | CssProperty::AudioCueSubmitCancel(cue)
-        | CssProperty::AudioCueChange(cue)
-        | CssProperty::AudioCueCommand(cue)
-        | CssProperty::AudioCuePopupStart(cue)
-        | CssProperty::AudioCuePopupEnd(cue)
-        | CssProperty::AudioCueDragStart(cue)
-        | CssProperty::AudioCueDragEnd(cue)
-        | CssProperty::AudioCueDragCancel(cue)
-        | CssProperty::AudioCueDragOverStart(cue)
-        | CssProperty::AudioCueDragOverEnd(cue)
-        | CssProperty::AudioCueDragOverCancel(cue)
-        | CssProperty::AudioCueScrollEnd(cue)
-        | CssProperty::AudioCueMountStart(cue)
-        | CssProperty::AudioCueTransitionStart(cue)
-        | CssProperty::AudioCueTransitionEnd(cue)
-        | CssProperty::AudioCueTransitionCancel(cue)
-        | CssProperty::AudioCueAnimationStart(cue)
-        | CssProperty::AudioCueAnimationEnd(cue)
-        | CssProperty::AudioCueAnimationCancel(cue) => fmt_audio_cue(cue),
-        CssProperty::AudioCueVolume(volume) => fmt_num(*volume),
         _ => unreachable!("non-motion property reached fmt_motion_and_cue_property"),
     }
 }
@@ -704,18 +673,6 @@ fn fmt_play_states(states: &[PlayState]) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
-}
-fn fmt_audio_cue(cue: &AudioCue) -> String {
-    let source = match &cue.source {
-        AudioCueSource::None => return "none".to_string(),
-        AudioCueSource::Url(url) => format!("url({})", fmt_quoted_string(url)),
-        AudioCueSource::Asset(id) => format!("url({})", fmt_quoted_string(&format!("asset:{id}"))),
-    };
-    if (cue.volume - 1.0).abs() <= f32::EPSILON {
-        source
-    } else {
-        format!("{source} {}", fmt_num(cue.volume))
-    }
 }
 
 pub(super) fn fmt_num(value: f32) -> String {

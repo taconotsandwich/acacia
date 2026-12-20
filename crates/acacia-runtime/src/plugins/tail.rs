@@ -2,10 +2,6 @@ use acacia_app::App;
 
 use crate::RuntimeConfig;
 
-#[cfg(all(feature = "acacia-ui", feature = "acacia-audio", not(feature = "server")))]
-#[path = "tail/audio_cues.rs"]
-mod audio_cues;
-
 pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
@@ -17,10 +13,6 @@ pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT
         };
         app.add_plugin(acacia_ui::UIPlugin::with_overlay_target(target));
-        #[cfg(feature = "acacia-audio")]
-        if config.has_package("acacia-audio") {
-            audio_cues::install(app);
-        }
     }
     #[cfg(all(feature = "internal-window", not(feature = "server")))]
     if config.has_window_output() {
@@ -45,7 +37,3 @@ fn add_window_output(app: &mut App, config: &RuntimeConfig) {
         crate::PlayerOutput::Offscreen(screen) => app.add_plugin(crate::OffscreenScreenPlugin(screen)),
     };
 }
-
-#[cfg(all(test, feature = "acacia-ui", not(feature = "server")))]
-#[path = "../tests/plugins/tail/audio_cue_isolation.rs"]
-mod ui_audio_cue_isolation_tests;

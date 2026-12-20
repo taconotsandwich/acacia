@@ -90,8 +90,6 @@ mod svg_stroke;
 #[macro_use]
 mod transform3d;
 #[macro_use]
-mod audio_cues;
-#[macro_use]
 mod border_style;
 #[macro_use]
 mod typography;
@@ -101,7 +99,6 @@ mod decoration;
 mod scroll_snap_insets;
 #[macro_use]
 mod table_layout;
-use audio_cues::{cue_changed, read_cue};
 use web_css::apply_grid_edge;
 
 properties! {
@@ -137,7 +134,6 @@ properties! {
         rows_web_css,
         rows_svg_stroke,
         rows_transform_3d,
-        rows_audio_cues,
         rows_border_style,
         rows_typography,
         rows_decoration,

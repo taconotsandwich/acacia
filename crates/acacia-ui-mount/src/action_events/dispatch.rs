@@ -259,11 +259,6 @@ fn dispatch(world: &mut World, mut pending: PendingEvent) -> UIDispatchOutcome {
             return outcome;
         }
     }
-    if let Some(store) = world.get_resource::<UIDocumentStore>()
-        && let Some(state) = store.get(action.canvas)
-    {
-        state.note_cue_target(source.element, key);
-    }
     if let Some(listeners) = live_listeners(world, action, source, true, false) {
         deliver(
             world,
