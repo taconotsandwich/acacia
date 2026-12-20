@@ -45,7 +45,7 @@ fn handle(editor: &Documents) -> f32 {
     editor.center(POINT)[0]
 }
 
-/// Whether the handle sits at `x`: layout rounds, and the seconds were floats.
+/// Whether the handle sits within half a pixel of `x`, allowing for float conversion from seconds.
 fn sits_at(editor: &Documents, x: f32) -> bool {
     (handle(editor) - x).abs() < 0.5
 }

@@ -231,11 +231,23 @@ pub fn has_modal_backdrop(view: MountedDom<'_>, node: u32) -> bool {
 }
 
 fn find_by_anchor_name(state: &MountedUIInstance, popup: u32, name: &str) -> Option<u32> {
-    named_anchors(state, popup, name, &|_| true).first().copied()
+    pick_named_anchor(state, popup, name, &|cand| cand != popup)
+}
+
+/// The element `node` resolves `name` to (CSS Anchor Positioning 1 § 2.3):
+/// among the elements declaring `name` that `accept` takes, the last in tree
+/// order.
+pub(crate) fn pick_named_anchor(
+    state: &MountedUIInstance,
+    node: u32,
+    name: &str,
+    accept: &dyn Fn(u32) -> bool,
+) -> Option<u32> {
+    named_anchors(state, node, name, accept).last().copied()
 }
 
 /// Every live element that declares the anchor name `name` and that `accept`
-/// takes, in node order, as `node` looks them up: only those in `node`'s own
+/// takes, in tree order, as `node` looks them up: only those in `node`'s own
 /// projected collection item when any of them is, so each copy of an item
 /// template anchors inside its own copy.
 pub(crate) fn named_anchors(
@@ -245,10 +257,8 @@ pub(crate) fn named_anchors(
     accept: &dyn Fn(u32) -> bool,
 ) -> Vec<u32> {
     let view = state.view();
-    let declared: Vec<u32> = view
-        .live_nodes()
-        .filter(|cand| cand.style().anchor_name.0.iter().any(|declared| declared == name) && accept(cand.index()))
-        .map(|cand| cand.index())
+    let declared: Vec<u32> = crate::systems::controls::form::tree_order(view)
+        .filter(|&cand| view.style(cand).anchor_name.0.iter().any(|declared| declared == name) && accept(cand))
         .collect();
     if let Some(item) = state.projected_item(node) {
         let same_item: Vec<u32> = declared

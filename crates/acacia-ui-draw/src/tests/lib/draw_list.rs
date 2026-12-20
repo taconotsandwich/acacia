@@ -23,3 +23,8 @@ pub(crate) fn an_empty_list_clears_what_the_element_drew() {
 pub(crate) fn draw_list_text_wraps_within_positive_bounds_width() {
     crate::test_support::draw_list::draw_list_text_wraps_within_positive_bounds_width();
 }
+
+#[test]
+pub(crate) fn draw_list_text_snaps_normal_line_height_to_device_pixels() {
+    crate::test_support::draw_list::draw_list_text_snaps_normal_line_height_to_device_pixels();
+}

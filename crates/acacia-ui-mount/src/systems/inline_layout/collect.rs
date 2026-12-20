@@ -46,21 +46,34 @@ pub(super) fn collect_context_run(state: &MountedUIInstance, root: u32, run_inde
 }
 
 fn push_pseudo(state: &MountedUIInstance, node: u32, slot: PseudoElement, owners: &[u32], items: &mut Vec<InlineItem>) {
-    let Some(pseudo_style) = state.inline_layout.inline_pseudos.get(&(node, slot)) else {
-        return;
-    };
-    let Some(text) = pseudo_style.content.text() else {
-        return;
-    };
-    if text.is_empty() || pseudo_style.display == Display::None {
+    if let Some(pseudo_style) = state.inline_layout.inline_pseudos.get(&(node, slot)) {
+        let Some(text) = pseudo_style.content.text() else {
+            return;
+        };
+        if text.is_empty() || pseudo_style.display == Display::None {
+            return;
+        }
+        items.push(InlineItem::Text {
+            node,
+            owners: owners.to_vec(),
+            pseudo: Some(slot),
+            text: PreparedText::verbatim(text),
+        });
         return;
     }
-    items.push(InlineItem::Text {
-        node,
-        owners: owners.to_vec(),
-        pseudo: Some(slot),
-        text: PreparedText::verbatim(text),
-    });
+    let Some(generated) = state.generated.get(node, slot) else {
+        return;
+    };
+    let in_flex_grid = crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(state.view(), node);
+    if super::pseudo_is_inline_atomic(&generated.computed_style, in_flex_grid) {
+        items.push(InlineItem::Box {
+            node,
+            pseudo: Some(slot),
+            owners: owners.to_vec(),
+            size: [0.0, 0.0],
+            baseline: None,
+        });
+    }
 }
 
 fn collect_items(
@@ -130,6 +143,7 @@ fn collect_child(state: &MountedUIInstance, child: u32, root: u32, owners: &mut 
     } else if state.inline_layout.box_owner.get(&child) == Some(&root) && in_flow(state, child) {
         items.push(InlineItem::Box {
             node: child,
+            pseudo: None,
             owners: owners.clone(),
             size: [0.0, 0.0],
             baseline: None,

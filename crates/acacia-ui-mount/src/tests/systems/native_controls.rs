@@ -412,3 +412,136 @@ input { font: 16px monospace; line-height: 20px; }
     assert!((input[2] - (ruler[2] + 8.0)).abs() < 0.01, "{input:?} vs {ruler:?}");
     assert_eq!(input[3], 20.0 + 2.0 * 2.0 + 2.0);
 }
+
+#[test]
+fn input_size_and_textarea_cols_rows_drive_intrinsic_box_size() {
+    let (world, entity) = input_canvas(
+        r#"<!DOCTYPE html><html><head><style>
+html, body { margin: 0; }
+input, textarea { font: 16px monospace; line-height: 20px; }
+#r10 { width: 10ch; height: 1px; font: 16px monospace; }
+#r12 { width: 12ch; height: 1px; font: 16px monospace; }
+#r20 { width: 20ch; height: 1px; font: 16px monospace; }
+</style></head><body>
+<input id="sized" size="10">
+<textarea id="ta-default"></textarea>
+<textarea id="ta-sized" cols="12" rows="4">Some prefilled text that is much wider than twelve columns</textarea>
+<div id="r10"></div><div id="r12"></div><div id="r20"></div>
+</body></html>"#,
+        600,
+        400,
+    );
+    let sized = absolute_rect_of(&world, entity, "#sized");
+    let ta_default = absolute_rect_of(&world, entity, "#ta-default");
+    let ta_sized = absolute_rect_of(&world, entity, "#ta-sized");
+    let r10 = absolute_rect_of(&world, entity, "#r10");
+    let r12 = absolute_rect_of(&world, entity, "#r12");
+    let r20 = absolute_rect_of(&world, entity, "#r20");
+
+    // input has 2px border + 1px/2px padding -> +8px width, +6px height
+    assert!((sized[2] - (r10[2] + 8.0)).abs() < 0.01, "{sized:?} vs {r10:?}");
+    assert_eq!(sized[3], 20.0 + 6.0);
+    // textarea has 1px border + 2px padding -> +6px width, +6px height
+    assert!((ta_default[2] - (r20[2] + 6.0)).abs() < 0.01, "{ta_default:?} vs {r20:?}");
+    assert_eq!(ta_default[3], 2.0 * 20.0 + 6.0);
+    assert!((ta_sized[2] - (r12[2] + 6.0)).abs() < 0.01, "{ta_sized:?} vs {r12:?}");
+    assert_eq!(ta_sized[3], 4.0 * 20.0 + 6.0);
+}
+
+#[test]
+fn select_meter_search_and_range_use_html_ua_defaults() {
+    let (world, entity) = input_canvas(
+        r#"<!DOCTYPE html><html><head><style>
+html, body { margin: 0; }
+#sel-wide, #sel-short { font: 16px monospace; line-height: 20px; }
+#m { font-size: 16px; }
+#srch { width: 100px; }
+</style></head><body>
+<select id="sel-short"><option>Hi</option></select>
+<select id="sel-wide"><option>Hi</option><option>Much wider option label</option></select>
+<meter id="m"></meter>
+<input id="srch" type="search">
+<input id="rng" type="range">
+</body></html>"#,
+        600,
+        400,
+    );
+    let sel_short = absolute_rect_of(&world, entity, "#sel-short");
+    let sel_wide = absolute_rect_of(&world, entity, "#sel-wide");
+    let meter = absolute_rect_of(&world, entity, "#m");
+    let search = absolute_rect_of(&world, entity, "#srch");
+    let range = absolute_rect_of(&world, entity, "#rng");
+
+    // Select height is 1 line + 2px padding + 2px border; width grows with widest option.
+    assert_eq!(sel_short[3], 20.0 + 4.0);
+    assert_eq!(sel_wide[3], 20.0 + 4.0);
+    assert!(sel_wide[2] > sel_short[2] + 40.0, "{sel_wide:?} vs {sel_short:?}");
+    // Meter is 5em x 1em.
+    assert_eq!((meter[2], meter[3]), (80.0, 16.0));
+    // Search input uses border-box so width: 100px stays 100px outer width.
+    assert_eq!(search[2], 100.0);
+    // Range input has 129x16 size and 2px margin.
+    assert_eq!((range[2], range[3]), (129.0, 16.0));
+    let state = canvas(&world, entity);
+    let rng = node_index(&world, entity, "#rng");
+    assert_eq!(
+        state.style(rng).margin,
+        acacia_ui_style::Sides::all(acacia_ui_style::LengthPercentageAuto::Px(2.0))
+    );
+}
+
+#[test]
+fn keyframe_lh_unit_snaps_normal_line_height_to_device_pixels() {
+    use acacia_ui_style::units::{FontMetrics, FontUnitMetrics};
+    use acacia_ui_style::{ComputedStyle, FontStyle, MediaEnvironment, parse_stylesheet};
+
+    struct Spaced;
+    impl FontMetrics for Spaced {
+        fn unit_metrics(&self, _: &str, _: u16, _: FontStyle) -> FontUnitMetrics {
+            FontUnitMetrics {
+                ascent: Some(0.75),
+                descent: Some(0.25),
+                line_gap: Some(0.375),
+                ..FontUnitMetrics::default()
+            }
+        }
+    }
+
+    let sheet = parse_stylesheet(
+        "@keyframes slide { from { width: 0px; } to { width: 1lh; } } .box { animation: slide 1s linear; }",
+    )
+    .unwrap();
+    let style = ComputedStyle {
+        font_size: 20.0,
+        animation_name: vec![Some("slide".to_owned())],
+        animation_duration: vec![1.0],
+        ..Default::default()
+    };
+
+    let sample_end = |resolution: f32| {
+        let media = MediaEnvironment {
+            resolution,
+            ..MediaEnvironment::default()
+        };
+        let inputs = crate::systems::style::motion::compile_animation_inputs(
+            std::slice::from_ref(&sheet),
+            &style,
+            media,
+            &Spaced,
+        );
+        let track = &inputs[0].tracks[0];
+        let sampled = track.curve.sample(1.0);
+        let mut out = style.clone();
+        let id = track.target.longhand().expect("width longhand");
+        acacia_ui_style::descriptor(id)
+            .expect("descriptor")
+            .set_animatable_value(&mut out, &sampled);
+        match out.width {
+            acacia_ui_style::LengthPercentageAuto::Px(px) => px,
+            other => panic!("expected px width, got {other:?}"),
+        }
+    };
+    // At 20px: ascent=15, descent=5, gap=7.5 -> 1x snaps gap to 8 (28px); 2x keeps 7.5 (27.5px).
+    assert_eq!(sample_end(1.0), 28.0);
+    assert_eq!(sample_end(2.0), 27.5);
+}

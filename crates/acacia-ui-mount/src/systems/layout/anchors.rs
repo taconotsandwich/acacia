@@ -308,8 +308,7 @@ impl<'a> Anchoring<'a> {
 
     /// The element `node`'s `anchor()` measures for `name`, or for `node`'s
     /// default anchor without one (CSS Anchor Positioning 1 § 2.3): among the
-    /// acceptable elements, the nearest ancestor with that name, or else the
-    /// last in tree order.
+    /// acceptable elements declaring that name, the last in tree order.
     fn target(&self, node: u32, name: Option<&str>) -> Option<u32> {
         let accept = |anchor: u32| self.has_box(anchor) && self.laid_out_before(anchor, node);
         let name = match name {
@@ -325,15 +324,7 @@ impl<'a> Anchoring<'a> {
                 }
             },
         };
-        let named = authored::named_anchors(self.state, node, name, &accept);
-        let mut ancestor = self.view.parent(node);
-        while let Some(candidate) = ancestor {
-            if named.contains(&candidate) {
-                return Some(candidate);
-            }
-            ancestor = self.view.parent(candidate);
-        }
-        named.into_iter().max_by_key(|&anchor| self.place(anchor))
+        authored::pick_named_anchor(self.state, node, name, &accept)
     }
 
     /// Whether `node` and every element above it generate a box.

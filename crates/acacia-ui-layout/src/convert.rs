@@ -1,5 +1,6 @@
 use crate::calc_style::{
-    LayoutStyle, NodeCalc, components_have_calc, convert_track_list_with, convert_track_sizing_with, tracks_have_calc,
+    DeferredLimit, LayoutStyle, NodeCalc, components_have_calc, convert_track_list_with, convert_track_sizing_with,
+    tracks_have_calc,
 };
 use acacia_ui_style::{
     AlignContent, AlignItems, BoxSizing, CalcId, Clear, ComputedStyle, Direction, Display, FlexDirection, FlexWrap,
@@ -11,6 +12,20 @@ use taffy::prelude::TaffyGridLine;
 
 pub const DEFAULT_SCROLLBAR_WIDTH: f32 = 12.0;
 pub const THIN_SCROLLBAR_WIDTH: f32 = 6.0;
+
+fn convert_limit_slot(value: &LengthPercentageAuto) -> (taffy::LengthPercentageAuto, Option<DeferredLimit>) {
+    match value {
+        LengthPercentageAuto::Px(v) => (taffy::LengthPercentageAuto::length(*v), None),
+        LengthPercentageAuto::Percent(v) => (taffy::LengthPercentageAuto::percent(*v / 100.0), None),
+        LengthPercentageAuto::Calc(id) => (taffy::LengthPercentageAuto::auto(), Some(DeferredLimit::Calc(*id))),
+        LengthPercentageAuto::MinContent => (taffy::LengthPercentageAuto::auto(), Some(DeferredLimit::MinContent)),
+        LengthPercentageAuto::MaxContent => (taffy::LengthPercentageAuto::auto(), Some(DeferredLimit::MaxContent)),
+        LengthPercentageAuto::FitContent => (taffy::LengthPercentageAuto::auto(), Some(DeferredLimit::FitContent)),
+        LengthPercentageAuto::Auto | LengthPercentageAuto::None | LengthPercentageAuto::Content => {
+            (taffy::LengthPercentageAuto::auto(), None)
+        }
+    }
+}
 
 fn convert_lpa_slot(
     value: &LengthPercentageAuto,
@@ -428,22 +443,22 @@ pub fn computed_to_taffy_with_scrollbar(
     let (min_width, calc_min_width) = if non_replaced_inline {
         (taffy::LengthPercentageAuto::auto(), None)
     } else {
-        convert_lpa_slot(&style.min_width, taffy::LengthPercentageAuto::auto())
+        convert_limit_slot(&style.min_width)
     };
     let (min_height, calc_min_height) = if non_replaced_inline {
         (taffy::LengthPercentageAuto::auto(), None)
     } else {
-        convert_lpa_slot(&style.min_height, taffy::LengthPercentageAuto::auto())
+        convert_limit_slot(&style.min_height)
     };
     let (max_width, calc_max_width) = if non_replaced_inline {
         (taffy::LengthPercentageAuto::auto(), None)
     } else {
-        convert_lpa_slot(&style.max_width, taffy::LengthPercentageAuto::auto())
+        convert_limit_slot(&style.max_width)
     };
     let (max_height, calc_max_height) = if non_replaced_inline {
         (taffy::LengthPercentageAuto::auto(), None)
     } else {
-        convert_lpa_slot(&style.max_height, taffy::LengthPercentageAuto::auto())
+        convert_limit_slot(&style.max_height)
     };
     let (mut taffy_margin, mut calc_margin) =
         convert_sides_lpa_slots(&style.margin, taffy::LengthPercentageAuto::length(0.0));

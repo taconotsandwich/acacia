@@ -59,6 +59,9 @@ struct LayoutNode {
     /// The last line box's baseline the node's last layout as an inline
     /// formatting context gave.
     inline_last_baseline: Option<f32>,
+    /// Re-entrancy guard while probing a node's own intrinsic `min-*`/`max-*`
+    /// keyword limits.
+    resolving_limits: bool,
 }
 
 pub struct LayoutTree {
@@ -159,6 +162,7 @@ impl LayoutTree {
             table: None,
             inline_context: false,
             inline_last_baseline: None,
+            resolving_limits: false,
         };
         let node = if let Some(index) = self.free.pop() {
             let slot = &mut self.slots[index];
@@ -446,23 +450,17 @@ impl LayoutTree {
     fn compute_root<D: InlineLayoutDelegate + ?Sized>(&mut self, width: f32, height: f32, delegate: &mut D) {
         self.viewport_size = (width > 0.0 && height > 0.0).then_some([width, height]);
         if let Some(root) = self.root {
-            let root_entry = self.node_mut(root);
-            if let Some(calc) = root_entry.calc.as_deref() {
-                let viewport = taffy::Size {
-                    width: Some(width),
-                    height: Some(height),
-                };
-                calc.resolve_box(&mut root_entry.style, viewport, Some(width));
-            }
+            let viewport = taffy::Size {
+                width: Some(width),
+                height: Some(height),
+            };
+            let available = taffy::Size {
+                width: taffy::AvailableSpace::Definite(width),
+                height: taffy::AvailableSpace::Definite(height),
+            };
             let mut view = LayoutTreeView { tree: self, delegate };
-            taffy::compute_root_layout(
-                &mut view,
-                root,
-                taffy::Size {
-                    width: taffy::AvailableSpace::Definite(width),
-                    height: taffy::AvailableSpace::Definite(height),
-                },
-            );
+            view.resolve_node_box(root, viewport, available);
+            taffy::compute_root_layout(&mut view, root, available);
             let prev_placed = std::mem::take(&mut self.placed);
             let mut next_placed = HashMap::with_capacity(prev_placed.len());
             let mut containing_blocks = std::mem::take(&mut self.containing_blocks);

@@ -378,7 +378,7 @@ impl MountedUIInstance {
                 append_flat_taffy_children(self, self.view().children(node), &mut children);
             }
             let mut children = crate::systems::layout::anonymous_tables::wrap(self, node, children, &mut lists);
-            self.generated.bracket(node, &mut children);
+            bracket_non_inline_generated(self, node, &mut children);
             let taffy_node = self.view().live_node(node).and_then(|n| n.state().taffy_node).unwrap();
             lists.insert(taffy_node, children);
         }
@@ -428,6 +428,21 @@ fn insert_context_run_children(
     }
 }
 
+fn bracket_non_inline_generated(state: &MountedUIInstance, owner: u32, children: &mut Vec<taffy::NodeId>) {
+    let in_flex_grid = crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(state.view(), owner);
+    let formats = state.inline_layout.formats(owner);
+    if let Some(before) = state.generated.get(owner, acacia_ui_style::PseudoElement::Before)
+        && !(formats && super::pseudo_is_inline_atomic(&before.computed_style, in_flex_grid))
+    {
+        children.insert(0, before.taffy_node);
+    }
+    if let Some(after) = state.generated.get(owner, acacia_ui_style::PseudoElement::After)
+        && !(formats && super::pseudo_is_inline_atomic(&after.computed_style, in_flex_grid))
+    {
+        children.push(after.taffy_node);
+    }
+}
+
 fn context_box_children_for_run(state: &MountedUIInstance, root: u32, run_index: usize) -> Vec<taffy::NodeId> {
     let split = state.inline_layout.splits.get(&root);
     let mut boxes: Vec<_> = state
@@ -441,10 +456,31 @@ fn context_box_children_for_run(state: &MountedUIInstance, root: u32, run_index:
         .collect();
     // Inline box order follows the DOM, including nested spans.
     boxes.sort_by_key(|&child| source_position(state, root, child));
-    boxes
+    let mut out: Vec<taffy::NodeId> = boxes
         .into_iter()
         .filter_map(|child| state.view().live_node(child).and_then(|n| n.state().taffy_node))
-        .collect()
+        .collect();
+    let in_flex_grid = crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(state.view(), root);
+    let prepend_before = split.map_or(run_index == 0, |split| {
+        run_index == 0 && split.slots.first() == Some(&crate::canvas_state::BlockChildSlot::InlineRun(0))
+    });
+    let append_after = split.map_or(run_index == 0, |split| {
+        run_index + 1 == split.run_children.len()
+            && split.slots.last() == Some(&crate::canvas_state::BlockChildSlot::InlineRun(run_index))
+    });
+    if prepend_before
+        && let Some(before) = state.generated.get(root, acacia_ui_style::PseudoElement::Before)
+        && super::pseudo_is_inline_atomic(&before.computed_style, in_flex_grid)
+    {
+        out.insert(0, before.taffy_node);
+    }
+    if append_after
+        && let Some(after) = state.generated.get(root, acacia_ui_style::PseudoElement::After)
+        && super::pseudo_is_inline_atomic(&after.computed_style, in_flex_grid)
+    {
+        out.push(after.taffy_node);
+    }
+    out
 }
 
 pub(crate) fn append_flat_taffy_children(

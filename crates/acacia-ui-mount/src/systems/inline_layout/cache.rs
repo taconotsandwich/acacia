@@ -66,6 +66,7 @@ struct OwnerKey {
 #[derive(Clone, PartialEq)]
 struct BoxKey {
     node: u32,
+    pseudo: Option<acacia_ui_style::PseudoElement>,
     size: [u32; 2],
     margin: [acacia_ui_style::LengthPercentageAuto; 4],
     vertical_align: acacia_ui_style::VerticalAlign,
@@ -147,14 +148,16 @@ impl Key {
                 }
                 InlineItem::Box {
                     node,
+                    pseudo,
                     owners,
                     size,
                     baseline,
                 } => {
-                    let style = state.style(*node);
+                    let style = super::edges::item_style(state, *node, *pseudo);
                     let baseline = super::edges::box_baseline_in_border_box(style, size[1], *baseline);
                     key.boxes.push(BoxKey {
                         node: *node,
+                        pseudo: *pseudo,
                         size: size.map(f32::to_bits),
                         margin: [
                             style.margin.top,
@@ -296,10 +299,18 @@ fn boxes_match(state: &MountedUIInstance, entry: &Entry, items: &[InlineItem]) -
     let mut boxes = entry.key.boxes.iter();
     items.iter().all(|item| match item {
         InlineItem::Box {
-            node, size, baseline, ..
+            node,
+            pseudo,
+            size,
+            baseline,
+            ..
         } => boxes.next().is_some_and(|key| {
-            let baseline = super::edges::box_baseline_in_border_box(state.style(*node), size[1], *baseline);
-            key.node == *node && key.size == size.map(f32::to_bits) && key.baseline == baseline.to_bits()
+            let style = super::edges::item_style(state, *node, *pseudo);
+            let baseline = super::edges::box_baseline_in_border_box(style, size[1], *baseline);
+            key.node == *node
+                && key.pseudo == *pseudo
+                && key.size == size.map(f32::to_bits)
+                && key.baseline == baseline.to_bits()
         }),
         _ => true,
     }) && boxes.next().is_none()

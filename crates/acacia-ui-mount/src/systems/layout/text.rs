@@ -190,19 +190,20 @@ pub(in crate::systems) fn measure_text_node(
     // layout node is what says it is one: the context it carries is its
     // owner's index, which the owner's own node carries too.
     let derived = generated.at_layout_node(id);
+    if derived.is_none()
+        && let Some(size) = super::replaced::text_field_size(view, idx)
+    {
+        ctx.measured_baseline = None;
+        return taffy::Size {
+            width: known.width.unwrap_or(size.width),
+            height: known.height.unwrap_or(size.height),
+        };
+    }
     let (Some(text), style) = (match derived {
         Some(derived) => (derived.computed_style.content.text(), &derived.computed_style),
         None => (view.text(idx), view.style(idx)),
     }) else {
         ctx.measured_baseline = None;
-        if derived.is_none()
-            && let Some(size) = super::replaced::text_field_size(view, idx)
-        {
-            return taffy::Size {
-                width: known.width.unwrap_or(size.width),
-                height: known.height.unwrap_or(size.height),
-            };
-        }
         if derived.is_none()
             && let Some(intrinsic) = view.live_node(idx).and_then(|live| live.state().last_replaced_size)
         {
@@ -210,6 +211,11 @@ pub(in crate::systems) fn measure_text_node(
         }
         return taffy::Size::ZERO;
     };
+
+    if derived.is_some() && text.is_empty() {
+        ctx.measured_baseline = None;
+        return taffy::Size::ZERO;
+    }
 
     let font_size = style.font_size;
     let line_height = view.line_height(style, font_size);

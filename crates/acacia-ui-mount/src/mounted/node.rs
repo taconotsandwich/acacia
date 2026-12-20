@@ -77,6 +77,10 @@ pub struct MountedNode {
     /// Last resolved intrinsic pixel dimensions `[width, height]` for replaced
     /// elements (`<img>`, `<video>`, `<svg>`, dynamic/element images).
     pub(crate) last_replaced_size: Option<[f32; 2]>,
+    /// Last resolved intrinsic content pixel dimensions `[width, height]` for
+    /// container controls (`<select>` without a leading `<button>`, `<textarea>`
+    /// with authored text children).
+    pub(crate) last_control_size: Option<[f32; 2]>,
     /// What a script drew into this `<canvas>` element, when it drew anything.
     pub draw_list: Option<Box<crate::presentation::DrawList>>,
     /// Synthesized SVG path data (`d`) for `<circle>`, `<line>`, and `<rect>`
@@ -199,6 +203,7 @@ impl MountedNode {
             image_source: None,
             image_placement: None,
             last_replaced_size: None,
+            last_control_size: None,
             draw_list: None,
             svg_path: None,
             vector_image: None,

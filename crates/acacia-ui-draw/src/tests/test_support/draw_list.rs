@@ -116,3 +116,45 @@ pub fn draw_list_text_wraps_within_positive_bounds_width() {
         shaped.lines.len()
     );
 }
+
+/// A `<canvas>` draw-list text item snaps `line-height: normal` to the window's
+/// device pixels and re-shapes when the window scale changes.
+pub fn draw_list_text_snaps_normal_line_height_to_device_pixels() {
+    let (mut world, entity) = input_canvas(DOC, 200, 200);
+    let mut text = item(UIDrawKind::Text, [0.0, 0.0, 0.0, 0.0], WHITE, "A\nB");
+    text.font_size = 16.0;
+    assert_eq!(replace(&mut world, entity, "draw", vec![text]), Ok(true));
+
+    let line_height_at = |world: &mut acacia_ecs::World, scale: f64| {
+        {
+            let window = world.resource_mut::<acacia_window::WindowState>();
+            window.scale_factor = scale;
+        }
+        ui_frame_context_system(world);
+        ui_layout_system(world);
+        ui_paint_system(world);
+        let store = world.resource::<UIDocumentStore>();
+        let state = store.get(entity).unwrap();
+        let node = state.dom().query_selector("#draw").unwrap();
+        let list = state
+            .view()
+            .live_node(node)
+            .unwrap()
+            .state()
+            .draw_list
+            .as_deref()
+            .unwrap();
+        let shapes = list.shapes.as_ref().unwrap();
+        assert_eq!(shapes.device_ratio, scale as f32);
+        shapes.text[0].as_ref().unwrap().lines[0].line_height
+    };
+
+    let at_1x = line_height_at(&mut world, 1.0);
+    let at_2x = line_height_at(&mut world, 2.0);
+    assert_eq!(at_1x, at_1x.round(), "1x line height snaps to whole pixels: {at_1x}");
+    assert_eq!(
+        at_2x * 2.0,
+        (at_2x * 2.0).round(),
+        "2x line height snaps to half-pixel device grid: {at_2x}"
+    );
+}

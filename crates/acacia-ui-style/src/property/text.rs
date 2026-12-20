@@ -110,6 +110,23 @@ impl LineHeight {
             Self::Percent(value) => font_size * value / 100.0,
         }
     }
+
+    /// Like [`Self::resolve`], snapping `normal`'s ascent, descent and line gap
+    /// onto whole device pixels at `device_ratio` device pixels per layout pixel.
+    pub fn resolve_on_device_pixels(self, font_size: f32, font: FontUnitMetrics, device_ratio: f32) -> f32 {
+        let ratio = if device_ratio.is_finite() && device_ratio > 0.0 {
+            device_ratio
+        } else {
+            1.0
+        };
+        match (self, font.ascent, font.descent) {
+            (Self::Normal, Some(ascent), Some(descent)) => [ascent, descent, font.line_gap.unwrap_or(0.0)]
+                .into_iter()
+                .map(|em| (em * font_size * ratio).round() / ratio)
+                .sum(),
+            _ => self.resolve(font_size, font),
+        }
+    }
 }
 
 /// The `normal | <length>` value shared by CSS `letter-spacing`, which spaces

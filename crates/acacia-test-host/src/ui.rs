@@ -74,6 +74,9 @@ pub fn resolve(
             })?;
     }
     let refused = |error| TestFailure::assertion(format!("UI element {locator:?} refused the operation: {error:?}"));
+    let target_node = document
+        .resolve(target)
+        .map_err(|error| TestFailure::assertion(format!("UI element became invalid: {error:?}")))?;
     let assertion = match &action {
         UITestAction::ExpectText { value } => Some((
             serde_json::json!(value),
@@ -81,7 +84,7 @@ pub fn resolve(
         )),
         UITestAction::ExpectVisible { value } => Some((
             serde_json::json!(value),
-            serde_json::json!(presentation_visible(document, target).map_err(refused)?),
+            serde_json::json!(document.view().is_shown(target_node)),
         )),
         UITestAction::ExpectEnabled { value } => Some((
             serde_json::json!(value),
@@ -97,17 +100,12 @@ pub fn resolve(
         equal(element, expected, actual)?;
         return Ok(Vec::new());
     }
-    if !presentation_visible(document, target).map_err(refused)?
-        || !presentation_enabled(document, target).map_err(refused)?
-    {
+    if !document.view().is_shown(target_node) || !presentation_enabled(document, target).map_err(refused)? {
         return Err(TestFailure::assertion(format!(
             "UI element {locator:?} must be visible and enabled before input"
         )));
     }
     let window = document.target_window.0;
-    let target_node = document
-        .resolve(target)
-        .map_err(|error| TestFailure::assertion(format!("UI element became invalid: {error:?}")))?;
     if matches!(action, UITestAction::TypeText { .. } | UITestAction::Key { .. }) {
         let window_focused = world
             .get_resource::<acacia_window::WindowInputFrames>()

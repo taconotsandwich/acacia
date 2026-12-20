@@ -98,7 +98,7 @@ impl GeneratedBoxes {
     ) {
         for slot in [PseudoElement::Before, PseudoElement::After] {
             if let Some(existing) = self.boxes.remove(&(owner, slot)) {
-                if let Some(parent) = owner_taffy {
+                if let Some(parent) = layout_tree.parent(existing.taffy_node).or(owner_taffy) {
                     layout_tree.remove_child(parent, existing.taffy_node);
                 }
                 layout_tree.remove_node(existing.taffy_node);
@@ -148,7 +148,11 @@ impl MountedUIInstance {
         match (self.generated.boxes.remove(&(owner, slot)), wanted) {
             (None, None) => false,
             (Some(existing), None) => {
-                if let Some(parent) = self.nodes[owner as usize].taffy_node {
+                if let Some(parent) = self
+                    .layout_tree
+                    .parent(existing.taffy_node)
+                    .or(self.nodes[owner as usize].taffy_node)
+                {
                     self.layout_tree.remove_child(parent, existing.taffy_node);
                 }
                 self.layout_tree.remove_node(existing.taffy_node);

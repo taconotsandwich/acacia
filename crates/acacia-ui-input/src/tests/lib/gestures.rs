@@ -337,7 +337,7 @@ fn an_element_that_forbids_pinching_never_pinches() {
 fn a_native_slider_owns_the_drag_a_finger_starts_on_it() {
     let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
-#s { width: 100px; height: 10px; }
+#s { width: 100px; height: 10px; margin: 0; }
 </style></head><body><input id="s" type="range"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let slider = node_index(&world, entity, "#s");

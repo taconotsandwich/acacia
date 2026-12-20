@@ -41,6 +41,7 @@ pub(super) struct PlacedGlyph {
 
 pub(super) struct PlacedBox {
     pub(super) node: u32,
+    pub(super) pseudo: Option<PseudoElement>,
     pub(super) owners: Vec<BoxKey>,
     /// Where the box's U+FFFC sits in the context's bidi paragraph.
     pub(super) at: usize,
@@ -176,7 +177,8 @@ impl LineResolver<'_> {
                 continue;
             }
             let (mut max_ascent, mut max_descent) = (strut_ascent, strut_descent);
-            let mut max_line_rel_height = line.min_height;
+            let mut max_top_height = (line.min_height > 0.0).then_some(line.min_height);
+            let mut max_bottom_height: Option<f32> = None;
 
             for glyph in self.glyphs.iter().filter(|g| g.line == line_index) {
                 match glyph.delta_y {
@@ -185,7 +187,12 @@ impl LineResolver<'_> {
                         max_descent = max_descent.max(glyph.span_descent + delta);
                     }
                     None => {
-                        max_line_rel_height = max_line_rel_height.max(glyph.span_ascent + glyph.span_descent);
+                        let span_height = glyph.span_ascent + glyph.span_descent;
+                        if glyph.vertical_align == VerticalAlign::Bottom {
+                            max_bottom_height = Some(max_bottom_height.map_or(span_height, |h| h.max(span_height)));
+                        } else {
+                            max_top_height = Some(max_top_height.map_or(span_height, |h| h.max(span_height)));
+                        }
                     }
                 }
             }
@@ -196,13 +203,23 @@ impl LineResolver<'_> {
                         max_descent = max_descent.max((top + placed.metrics.outer_height).max(0.0));
                     }
                     None => {
-                        max_line_rel_height = max_line_rel_height.max(placed.metrics.outer_height);
+                        let outer_height = placed.metrics.outer_height;
+                        if placed.vertical_align == VerticalAlign::Bottom {
+                            max_bottom_height = Some(max_bottom_height.map_or(outer_height, |h| h.max(outer_height)));
+                        } else {
+                            max_top_height = Some(max_top_height.map_or(outer_height, |h| h.max(outer_height)));
+                        }
                     }
                 }
             }
 
-            let height = (max_ascent + max_descent).max(max_line_rel_height);
-            max_descent = (height - max_ascent).max(max_descent);
+            if let Some(top_height) = max_top_height {
+                max_descent = max_descent.max(top_height - max_ascent);
+            }
+            if let Some(bottom_height) = max_bottom_height {
+                max_ascent = max_ascent.max(bottom_height - max_descent);
+            }
+            let height = (max_ascent + max_descent).max(0.0);
             line.ascent = max_ascent;
             line.descent = max_descent;
             line.height = height;
@@ -306,10 +323,19 @@ impl LineResolver<'_> {
                 extend_bound(&mut bounds, (key, glyph.line, part), rect);
             }
         }
+        let mut generated_boxes: HashMap<(u32, PseudoElement), Rect> = HashMap::new();
         for placed in &self.boxes {
-            for key in std::iter::once(BoxKey::Element(placed.node)).chain(placed.owners.iter().copied()) {
-                let part = self.part_of(key, placed.line, placed.visual);
-                extend_bound(&mut bounds, (key, placed.line, part), placed.rect);
+            if let Some(slot) = placed.pseudo {
+                generated_boxes.insert((placed.node, slot), placed.rect);
+                for &key in &placed.owners {
+                    let part = self.part_of(key, placed.line, placed.visual);
+                    extend_bound(&mut bounds, (key, placed.line, part), placed.rect);
+                }
+            } else {
+                for key in std::iter::once(BoxKey::Element(placed.node)).chain(placed.owners.iter().copied()) {
+                    let part = self.part_of(key, placed.line, placed.visual);
+                    extend_bound(&mut bounds, (key, placed.line, part), placed.rect);
+                }
             }
         }
         for empty in &self.empty_fragments {
@@ -505,6 +531,7 @@ impl LineResolver<'_> {
             fragments,
             shapes,
             generated_fragments,
+            generated_boxes,
         }
     }
 }

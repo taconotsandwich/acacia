@@ -869,7 +869,7 @@ fn appearance_none_strips_replaceable_ua_control_defaults() {
 
     let btn = resolve_style(&dom, default_btn, Some(&body_style), &sheets);
     assert_eq!(btn.display, Display::InlineBlock);
-    assert_eq!(btn.border_width, Sides::all(LengthPercentage::Px(1.0)));
+    assert_eq!(btn.border_width, Sides::all(LengthPercentage::Px(2.0)));
     assert!(btn.background_color.a > 0.0);
     assert_eq!(btn.color, acacia_core::Color::BLACK);
 
@@ -881,7 +881,7 @@ fn appearance_none_strips_replaceable_ua_control_defaults() {
     assert_eq!(stripped_btn.color, body_style.color);
 
     let inp = resolve_style(&dom, default_input, Some(&body_style), &sheets);
-    assert_eq!(inp.border_width, Sides::all(LengthPercentage::Px(1.0)));
+    assert_eq!(inp.border_width, Sides::all(LengthPercentage::Px(2.0)));
     assert_eq!(inp.color, acacia_core::Color::BLACK);
 
     let stripped_inp = resolve_style(&dom, flat_input, Some(&body_style), &sheets);
@@ -982,14 +982,36 @@ fn base_select_takes_chrome_156_minimum_size_only_under_that_appearance() {
 
 #[test]
 fn unsized_controls_have_chrome_156_paddings_and_borders() {
+    use crate::{BoxSizing, LengthPercentageAuto::Px};
+
     let button = html_default_style(&TestDom::single("button"));
-    assert_eq!(button.padding.top, LengthPercentage::Px(2.0));
-    assert_eq!(button.padding.left, LengthPercentage::Px(7.0));
+    assert_eq!(button.border_width.top, LengthPercentage::Px(2.0));
+    assert_eq!(button.padding.top, LengthPercentage::Px(1.0));
+    assert_eq!(button.padding.left, LengthPercentage::Px(6.0));
     let input = html_default_style(&TestDom::single("input"));
-    assert_eq!(input.padding.top, LengthPercentage::Px(2.0));
-    assert_eq!(input.padding.left, LengthPercentage::Px(3.0));
+    assert_eq!(input.border_width.top, LengthPercentage::Px(2.0));
+    assert_eq!(input.padding.top, LengthPercentage::Px(1.0));
+    assert_eq!(input.padding.left, LengthPercentage::Px(2.0));
     let text = html_default_style(&TestDom::single("textarea"));
+    assert_eq!(text.border_width.top, LengthPercentage::Px(1.0));
     assert_eq!(text.padding.left, LengthPercentage::Px(2.0));
     let progress = html_default_style(&TestDom::single("progress"));
-    assert_eq!(progress.width, crate::LengthPercentageAuto::Px(10.0 * progress.font_size));
+    assert_eq!(progress.width, Px(10.0 * progress.font_size));
+    let mut meter_builder = TestDom::multi();
+    let root = meter_builder.add_node("div", None, &[], None);
+    let meter_node = meter_builder.add_node("meter", None, &[], Some(root));
+    let meter_dom = meter_builder.build();
+    let root_style = resolve_style(&meter_dom, root, None, &[]);
+    let meter = resolve_style(&meter_dom, meter_node, Some(&root_style), &[]);
+    assert_eq!(meter.display, Display::InlineBlock);
+    assert_eq!(meter.box_sizing, BoxSizing::BorderBox);
+    assert_eq!(meter.width, Px(5.0 * meter.font_size));
+    assert_eq!(meter.height, Px(meter.font_size));
+    let range = html_default_style(&TestDom::single("input").with_attribute("type", "range"));
+    assert_eq!(range.margin, Sides::all(Px(2.0)));
+    assert_eq!(range.border_width, Sides::all(LengthPercentage::Px(0.0)));
+    let search = html_default_style(&TestDom::single("input").with_attribute("type", "search"));
+    assert_eq!(search.box_sizing, BoxSizing::BorderBox);
+    let fieldset = html_default_style(&TestDom::single("fieldset"));
+    assert_eq!(fieldset.border_width, Sides::all(LengthPercentage::Px(2.0)));
 }

@@ -153,19 +153,19 @@ html, body {
   stroke-linejoin: round;
   pointer-events: none;
 }
-/* The curve control places each handle's 10px box centred on its point, in a
-   plot area inset by the handle's radius from the surface's clip, so a handle
+/* The curve control places each handle centred on its point, in a plot area
+   inset by half the bound `--handle` size from the surface's clip, so a handle
    on any edge of the range shows whole. */
 .curve-handle {
   position: absolute;
-  left: calc(var(--x, 0) * 1px + 5px);
-  top: calc(var(--y, 0) * 1px + 5px);
-  width: 10px;
-  height: 10px;
+  left: calc(var(--x, 0) * 1px + var(--handle, 0) * 0.5px);
+  top: calc(var(--y, 0) * 1px + var(--handle, 0) * 0.5px);
+  width: calc(var(--handle, 0) * 1px);
+  height: calc(var(--handle, 0) * 1px);
   margin: 0;
   padding: 0;
   border-width: 0;
-  border-radius: 5px;
+  border-radius: 50%;
   background-color: var(--accent);
 }
 .curve-handle.selected {
@@ -173,11 +173,11 @@ html, body {
 }
 /* The smaller insert dot sits in the middle of that box. */
 .curve-handle.curve-insert {
-  width: 8px;
-  height: 8px;
+  width: calc(var(--handle, 0) * 1px - 2px);
+  height: calc(var(--handle, 0) * 1px - 2px);
   margin-left: 1px;
   margin-top: 1px;
-  border-radius: 4px;
+  border-radius: 50%;
   background-color: var(--text-3);
 }
 /* A key element stays shown, or its shortcut would not answer, but takes no
@@ -187,11 +187,12 @@ html, body {
   width: 0;
   height: 0;
 }
-/* The size the panel's curve control lays its points out on. */
+/* The size the panel's curve control lays its points out on, driven by the
+   panel's `--plot-w`, `--plot-h`, and `--handle` bindings. */
 #blend-surface {
   position: relative;
-  width: 410px;
-  height: 170px;
+  width: calc(var(--plot-w, 0) * 1px + var(--handle, 0) * 1px);
+  height: calc(var(--plot-h, 0) * 1px + var(--handle, 0) * 1px);
   flex-shrink: 0;
   overflow: hidden;
   border-radius: var(--r-md);
@@ -199,10 +200,10 @@ html, body {
 }
 #blend-surface > svg {
   position: absolute;
-  left: 5px;
-  top: 5px;
-  width: 400px;
-  height: 160px;
+  left: calc(var(--handle, 0) * 0.5px);
+  top: calc(var(--handle, 0) * 0.5px);
+  width: calc(var(--plot-w, 0) * 1px);
+  height: calc(var(--plot-h, 0) * 1px);
   pointer-events: none;
 }
 #blend-line {
@@ -257,7 +258,7 @@ html, body {
           </div>
           <label id="blend-values" class="audio-note mono"></label>
           <label id="blend-readout" class="audio-note mono" acacia-bind-text="blend-readout"></label>
-          <div id="blend-surface">
+          <div id="blend-surface" style="--handle: 0; --plot-w: 0; --plot-h: 0" acacia-bind-style="--handle: blend-handle; --plot-w: blend-plot-w; --plot-h: blend-plot-h">
             <svg><path id="blend-line" stroke-width="2" acacia-bind-d="blend-line"></path></svg>
           <button id="blend-insert-0" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: blend-insert-0-x; --y: blend-insert-0-y" acacia-focusable="false"></button>
           <button id="blend-insert-1" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: blend-insert-1-x; --y: blend-insert-1-y" acacia-focusable="false"></button>

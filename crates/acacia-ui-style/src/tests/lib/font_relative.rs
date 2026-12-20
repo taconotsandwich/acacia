@@ -349,3 +349,30 @@ fn a_font_relative_value_the_grammar_refuses_is_reported() {
     assert_eq!(diagnostics[0].value, "calc(2em + 10)");
     assert_eq!(diagnostics[0].refusal, crate::StyleRefusal::UnsupportedValue);
 }
+
+#[test]
+fn normal_line_height_snaps_each_vertical_metric_to_device_pixels() {
+    let metrics = FontUnitMetrics {
+        ascent: Some(0.92),
+        descent: Some(0.28),
+        line_gap: Some(0.05),
+        ..FontUnitMetrics::default()
+    };
+    let lh = crate::property::LineHeight::Normal;
+    // At 12px: ascent=11.04, descent=3.36, gap=0.60 -> 1x: 11 + 3 + 1 = 15.0; 2x: 11.0 + 3.5 + 0.5 = 15.0
+    assert_eq!(lh.resolve_on_device_pixels(12.0, metrics, 1.0), 15.0);
+    // At 15px: ascent=13.8, descent=4.2, gap=0.75 -> 1x: 14 + 4 + 1 = 19.0; 2x: 14.0 + 4.0 + 1.0 = 19.0
+    // At 20px with 0.75 / 0.25 / 0.375 -> 15.0 / 5.0 / 7.5: 1x -> 28.0, 2x -> 27.5
+    let spaced = FontUnitMetrics {
+        ascent: Some(0.75),
+        descent: Some(0.25),
+        line_gap: Some(0.375),
+        ..FontUnitMetrics::default()
+    };
+    assert_eq!(lh.resolve_on_device_pixels(20.0, spaced, 1.0), 28.0);
+    assert_eq!(lh.resolve_on_device_pixels(20.0, spaced, 2.0), 27.5);
+    assert_eq!(
+        crate::property::LineHeight::Number(1.3).resolve_on_device_pixels(10.0, spaced, 1.0),
+        13.0
+    );
+}

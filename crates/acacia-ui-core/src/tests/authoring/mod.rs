@@ -21,7 +21,7 @@ fn names(kind: UIAuthoringEntryKind) -> Vec<String> {
 fn the_control_elements_the_control_surface_owns_are_authorable() {
     let elements = names(UIAuthoringEntryKind::Element);
 
-    for control in ["button", "input", "textarea", "progress", "details", "summary"] {
+    for control in ["button", "input", "textarea", "progress", "meter", "details", "summary"] {
         assert!(elements.iter().any(|name| name == control), "{control}");
     }
 }
@@ -30,7 +30,9 @@ fn the_control_elements_the_control_surface_owns_are_authorable() {
 fn every_control_attribute_the_control_surface_reads_is_authorable() {
     let attributes = names(UIAuthoringEntryKind::Attribute);
 
-    for stated in ["name", "value", "checked", "disabled", "min", "max", "step"] {
+    for stated in [
+        "name", "value", "checked", "disabled", "min", "max", "step", "size", "cols", "rows",
+    ] {
         assert!(attributes.iter().any(|name| name == stated), "{stated}");
     }
     assert!(

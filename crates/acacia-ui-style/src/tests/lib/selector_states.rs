@@ -68,7 +68,7 @@ fn read_only_read_write_in_range_out_of_range_and_default_selectors_match() {
         r#"
         :read-write { opacity: 0.8; }
         :read-only { opacity: 0.2; }
-        :in-range { border-top-width: 2px; }
+        :in-range { border-top-width: 4px; }
         :out-of-range { border-top-width: 6px; }
         :default { z-index: 7; }
     "#,
@@ -81,7 +81,7 @@ fn read_only_read_write_in_range_out_of_range_and_default_selectors_match() {
         resolve_style(&editable, 0, None, std::slice::from_ref(&sheet))
             .border_width
             .top,
-        LengthPercentage::Px(1.0)
+        LengthPercentage::Px(2.0)
     );
 
     let readonly_field = TestDom::single("input")
@@ -101,7 +101,7 @@ fn read_only_read_write_in_range_out_of_range_and_default_selectors_match() {
         resolve_style(&in_bounds, 0, None, std::slice::from_ref(&sheet))
             .border_width
             .top,
-        LengthPercentage::Px(2.0)
+        LengthPercentage::Px(4.0)
     );
 
     let out_of_bounds = TestDom::single("input")

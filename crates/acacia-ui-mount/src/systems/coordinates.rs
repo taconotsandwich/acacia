@@ -199,7 +199,7 @@ pub fn generated_box_coordinates(
     owner_space: ChildSpace,
 ) -> NodeCoordinates {
     let style = &box_.computed_style;
-    let layout = layout_tree.layout(box_.taffy_node);
+    let mut layout = layout_tree.layout(box_.taffy_node);
     let origin = if matches!(style.position, Position::Absolute | Position::Fixed) {
         oof_containing_origin_for_taffy(
             view,
@@ -211,6 +211,13 @@ pub fn generated_box_coordinates(
             owner_space.origin,
         )
     } else {
+        if let Some(parent) = layout_tree.parent(box_.taffy_node)
+            && layout_tree.is_inline_context(parent)
+        {
+            let parent_layout = layout_tree.layout(parent);
+            layout.x += parent_layout.x;
+            layout.y += parent_layout.y;
+        }
         owner_space.origin
     };
     let border_box = Rect {

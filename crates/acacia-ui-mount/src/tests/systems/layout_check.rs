@@ -111,10 +111,11 @@ impl<'a> Script<'a> {
         }
     }
 
-    /// `checkLayout('selector')`, or with a second argument of `true` or
-    /// `false`, which only says whether the test is done after it.
+    /// `checkLayout('selector')` or `checkLayoutForAnchorPos('selector')`,
+    /// or with a second argument of `true` or `false`, which only says
+    /// whether the test is done after it.
     fn check_call(&mut self, selectors: &mut Vec<String>) -> Result<bool, String> {
-        if !self.eat("checkLayout") {
+        if !self.eat("checkLayoutForAnchorPos") && !self.eat("checkLayout") {
             return Ok(false);
         }
         self.expect("(")?;
@@ -140,7 +141,8 @@ impl<'a> Script<'a> {
 
     /// Reads every statement of the script, pushing the selectors of its
     /// `checkLayout` calls. The statements allowed are `checkLayout(…)`,
-    /// `setup({ explicit_done: true })` and either wrapped in
+    /// `checkLayoutForAnchorPos(…)`, `setup({ explicit_done: true })`,
+    /// `addEventListener('load', () => …)` and either wrapped in
     /// `document.fonts.ready.then(() => …)`, which the engine's fonts have
     /// always answered.
     fn read(mut self, selectors: &mut Vec<String>) -> Result<(), String> {
@@ -165,6 +167,49 @@ impl<'a> Script<'a> {
                     self.eat(";");
                     self.expect("}")?;
                 }
+                self.expect(")")?;
+            } else if self.eat("addEventListener") {
+                self.expect("(")?;
+                if !self.eat("'load'") && !self.eat("\"load\"") {
+                    return Err("the script holds more than checkLayout".to_owned());
+                }
+                for token in [",", "(", ")", "=>"] {
+                    self.expect(token)?;
+                }
+                let braced = self.eat("{");
+                if !self.check_call(selectors)? {
+                    return Err("the script holds more than checkLayout".to_owned());
+                }
+                if braced {
+                    self.eat(";");
+                    self.expect("}")?;
+                }
+                self.expect(")")?;
+            } else if self.eat("function") {
+                for token in ["onload", "(", ")", "{"] {
+                    self.expect(token)?;
+                }
+                while self.eat(";") {}
+                if self.eat("document.fonts.ready.then") {
+                    for token in ["(", "(", ")", "=>"] {
+                        self.expect(token)?;
+                    }
+                    let braced = self.eat("{");
+                    if !self.check_call(selectors)? {
+                        return Err("the script holds more than checkLayout".to_owned());
+                    }
+                    if braced {
+                        self.eat(";");
+                        self.expect("}")?;
+                    }
+                    self.expect(")")?;
+                } else if !self.check_call(selectors)? {
+                    return Err("the script holds more than checkLayout".to_owned());
+                }
+                while self.eat(";") {}
+                self.expect("}")?;
+            } else if self.eat("onload") {
+                self.expect("(")?;
                 self.expect(")")?;
             } else if !self.check_call(selectors)? {
                 return Err(format!(

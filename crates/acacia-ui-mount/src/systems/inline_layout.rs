@@ -257,17 +257,23 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
         let mut items = collect::collect_context_run(self.state, root, run_index);
         for item in &mut items {
             let InlineItem::Box {
-                node, size, baseline, ..
+                node,
+                pseudo,
+                size,
+                baseline,
+                ..
             } = item
             else {
                 continue;
             };
-            let Some(taffy_node) = self
-                .state
-                .view()
-                .live_node(*node)
-                .and_then(|live| live.state().taffy_node)
-            else {
+            let Some(taffy_node) = (match *pseudo {
+                Some(slot) => self.state.generated.get(*node, slot).map(|boxed| boxed.taffy_node),
+                None => self
+                    .state
+                    .view()
+                    .live_node(*node)
+                    .and_then(|live| live.state().taffy_node),
+            }) else {
                 continue;
             };
             let laid_out = context.layout_atomic(self, taffy_node, line_width);
@@ -292,16 +298,21 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
             container_height: context.containing_block().height.unwrap_or(f32::INFINITY),
             floats: context.beside_floats().then_some(&floats as format::FloatBands<'_>),
         };
-        let boxes: Vec<(u32, taffy::NodeId)> = if context.performs_layout() {
+        let boxes: Vec<(u32, Option<acacia_ui_style::PseudoElement>, taffy::NodeId)> = if context.performs_layout() {
             items
                 .iter()
                 .filter_map(|item| match item {
-                    InlineItem::Box { node, .. } => self
-                        .state
-                        .view()
-                        .live_node(*node)
-                        .and_then(|live| live.state().taffy_node)
-                        .map(|taffy_node| (*node, taffy_node)),
+                    InlineItem::Box { node, pseudo, .. } => {
+                        let taffy_node = match *pseudo {
+                            Some(slot) => self.state.generated.get(*node, slot).map(|boxed| boxed.taffy_node),
+                            None => self
+                                .state
+                                .view()
+                                .live_node(*node)
+                                .and_then(|live| live.state().taffy_node),
+                        }?;
+                        Some((*node, *pseudo, taffy_node))
+                    }
                     _ => None,
                 })
                 .collect()
@@ -311,8 +322,12 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
         let font_system = self.font_system.as_deref_mut().expect("checked above");
         let entry = cache::formatted(self.state, root, run_index, slot, space, items, font_system);
         let formatted = &entry.formatted;
-        for (node, taffy_node) in boxes {
-            if let Some(rect) = formatted.node_boxes.get(&node) {
+        for (node, pseudo, taffy_node) in boxes {
+            let rect = match pseudo {
+                Some(slot) => formatted.generated_boxes.get(&(node, slot)),
+                None => formatted.node_boxes.get(&node),
+            };
+            if let Some(rect) = rect {
                 context.place_atomic(taffy_node, [rect.x, rect.y], [rect.width, rect.height]);
             }
         }
@@ -378,6 +393,7 @@ struct Discovery {
     managed_by: HashMap<u32, u32>,
     box_owner: HashMap<u32, u32>,
     boxed_generated: HashSet<u32>,
+    inline_atomic_generated: HashSet<u32>,
     /// Elements holding no paragraph with a restyle still ahead of them.
     unresolved: HashSet<u32>,
 }
@@ -387,15 +403,21 @@ fn discovery_for(state: &MountedUIInstance, nodes: impl IntoIterator<Item = u32>
     for node in nodes {
         let owner_in_flex_grid =
             crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(state.view(), node);
-        if acacia_ui_style::PseudoElement::BOXES.into_iter().any(|slot| {
-            state.generated.get(node, slot).is_some_and(|generated| {
-                !crate::systems::geometry::stacking::pseudo_fits_inline_text_only(
-                    &generated.computed_style,
-                    owner_in_flex_grid,
-                )
-            })
-        }) {
-            discovery.boxed_generated.insert(node);
+        for slot in acacia_ui_style::PseudoElement::BOXES {
+            let Some(generated) = state.generated.get(node, slot) else {
+                continue;
+            };
+            if crate::systems::geometry::stacking::pseudo_fits_inline_text_only(
+                &generated.computed_style,
+                owner_in_flex_grid,
+            ) {
+                continue;
+            }
+            if pseudo_is_inline_atomic(&generated.computed_style, owner_in_flex_grid) {
+                discovery.inline_atomic_generated.insert(node);
+            } else {
+                discovery.boxed_generated.insert(node);
+            }
         }
         if state
             .view()
@@ -521,7 +543,7 @@ fn is_replaced_or_control(view: MountedDom<'_>, idx: u32) -> bool {
     let tag = view.node(idx).tag.as_str();
     matches!(
         tag,
-        "img" | "video" | "svg" | "canvas" | "button" | "input" | "select" | "textarea" | "progress"
+        "img" | "video" | "svg" | "canvas" | "button" | "input" | "select" | "textarea" | "progress" | "meter"
     )
 }
 
@@ -691,12 +713,12 @@ fn partition_block_container(view: MountedDom<'_>, node: u32, discovery: &Discov
 }
 
 fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Discovery) -> bool {
+    if crate::systems::controls::is_text_input(view, node) {
+        return false;
+    }
     // A run held on an initially empty element uses the same anonymous
     // formatting context as authored text children, without adding DOM nodes.
-    if view.text(node).is_some()
-        && !crate::systems::controls::is_text_input(view, node)
-        && !crate::systems::controls::select::is_select(view, node)
-    {
+    if view.text(node).is_some() && !crate::systems::controls::select::is_select(view, node) {
         return true;
     }
     if matches!(
@@ -717,7 +739,15 @@ fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Disco
     // items; moving their contents into a paragraph would discard those sizes.
     // Only a resolved style can say an element is a block, so one still waiting
     // for its restyle starts nothing yet.
-    span_paragraph_candidate(view, node)
+    let has_inline_content = span_paragraph_candidate(view, node)
+        || (discovery.inline_atomic_generated.contains(&node)
+            && !is_virtual_collection_container(view, node)
+            && is_block_container_for_split(view.style(node).display)
+            && view
+                .element_children(node)
+                .filter(|&child| in_flow_element(view, child))
+                .all(|child| child_fits_inline_context(view, child)));
+    has_inline_content
         && !discovery.unresolved.contains(&node)
         && !discovery.boxed_generated.contains(&node)
         && view
@@ -780,6 +810,18 @@ fn child_fits_inline_context(view: MountedDom<'_>, child: u32) -> bool {
         Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable => true,
         _ => false,
     }
+}
+
+/// Whether a `::before`/`::after` `GeneratedBox` is an in-flow atomic inline
+/// box laid out on its owner's inline formatting context lines.
+pub(super) fn pseudo_is_inline_atomic(style: &acacia_ui_style::ComputedStyle, in_flex_or_grid: bool) -> bool {
+    !in_flex_or_grid
+        && matches!(
+            style.display,
+            Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable
+        )
+        && !matches!(style.position, Position::Absolute | Position::Fixed)
+        && style.float == Float::None
 }
 
 fn node_depth(view: MountedDom<'_>, mut node: u32) -> usize {

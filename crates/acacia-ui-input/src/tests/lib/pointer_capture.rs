@@ -297,7 +297,7 @@ fn the_element_holding_a_pointer_hears_the_travel_its_release_arrives_with() {
 /// thumb's centre travels 10..90, so a value `v` sits at x = 10 + 0.8 * v.
 const HALF_SLIDER: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
-#s { width: 100px; height: 10px; }
+#s { width: 100px; height: 10px; margin: 0; }
 </style></head><body><input id="s" type="range" value="50"></body></html>"#;
 
 fn slider_value(world: &World, entity: acacia_core::Entity, slider: u32) -> f32 {

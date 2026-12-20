@@ -572,3 +572,36 @@ fn a_dialog_the_document_wrote_open_stays_closed_once_it_is_closed() {
     }
     assert!(!up(&world), "closing is not undone by what the document wrote");
 }
+
+#[test]
+fn popup_duplicate_anchor_name_picks_last_in_tree_order() {
+    let (mut world, canvas) = navigation_world(
+        r#"<!DOCTYPE html><html><head><style>
+        html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
+        .dup { anchor-name: --shared; width: 40px; height: 20px; }
+        #outer-anc { anchor-name: --nested; width: 40px; height: 20px; }
+        #inner-child { anchor-name: --nested; width: 40px; height: 20px; }
+        #pop-dup { position-anchor: --shared; }
+        #pop-nested { position-anchor: --nested; }
+        </style></head><body>
+        <div id="first" class="dup"></div>
+        <div id="second" class="dup"></div>
+        <div id="pop-dup" popover="auto"></div>
+        <div id="outer-anc">
+          <div id="inner-child"></div>
+          <div id="pop-nested" popover="auto"></div>
+        </div>
+        </body></html>"#,
+    );
+    let state = world.resource_mut::<crate::UIDocumentStore>().remove(canvas).unwrap();
+    let id = |name: &str| state.find_authored_node(name).expect(name);
+
+    assert_eq!(
+        authored::anchor(&state, id("pop-dup")),
+        Some(UIPopupAnchor::Element(id("second")))
+    );
+    assert_eq!(
+        authored::anchor(&state, id("pop-nested")),
+        Some(UIPopupAnchor::Element(id("inner-child")))
+    );
+}

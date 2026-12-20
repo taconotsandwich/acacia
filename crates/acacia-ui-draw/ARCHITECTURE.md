@@ -36,7 +36,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/outline.rs`, `src/decoration.rs`, `src/glyphs.rs` | outlines, text decoration, glyph fills and strokes |
 | `src/generated_text.rs`, `src/selection.rs` | generated boxes, editor selection outline |
 | `src/path.rs`, `src/vector.rs` | SVG shape/path tessellation (`viewBox`, caps/joins) and vector `<img>` drawings |
-| `src/draw.rs` | script `<canvas>` draw lists |
+| `src/draw.rs` | script `<canvas>` draw lists (snapping `line-height: normal` to the canvas `device_ratio`) |
 | `src/mount.rs` | canvases mounted at an element of their host |
 | `src/world_text.rs` | world-space text entries |
 | `src/tests/test_support/` | `test_support` helpers behind `test-support` |

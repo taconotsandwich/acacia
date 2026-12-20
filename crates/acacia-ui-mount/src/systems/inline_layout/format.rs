@@ -35,6 +35,9 @@ pub struct FormattedContext {
     /// The per-line border boxes of the inline box each `::before` or
     /// `::after` of an element forms in these lines, in line order.
     pub(super) generated_fragments: HashMap<(u32, PseudoElement), Vec<Rect>>,
+    /// The placed border box of each atomic inline `::before`/`::after`
+    /// generated box on these lines.
+    pub(super) generated_boxes: HashMap<(u32, PseudoElement), Rect>,
 }
 
 #[derive(Clone)]
@@ -57,6 +60,7 @@ pub(super) enum InlineItem {
     /// for these lines, with the baseline that layout reported from its top.
     Box {
         node: u32,
+        pseudo: Option<PseudoElement>,
         owners: Vec<u32>,
         size: [f32; 2],
         baseline: Option<f32>,
@@ -418,14 +422,19 @@ impl Formatter<'_> {
     pub(super) fn place_box(
         &mut self,
         global_idx: usize,
-        node: u32,
+        key: BoxKey,
         owners: &[u32],
         [width, height]: [f32; 2],
         baseline: Option<f32>,
         allow_leading_break: bool,
     ) {
+        let (node, pseudo) = match key {
+            BoxKey::Element(node) => (node, None),
+            BoxKey::Generated { owner, slot } => (owner, Some(slot)),
+        };
+        let style = item_style(self.state, node, pseudo);
         let eff_owners = effective_owners(self.state, self.root, self.root, owners, None);
-        let metrics = super::edges::box_metrics(self.state, node, [width, height], baseline, self.width);
+        let metrics = super::edges::box_metrics(style, [width, height], baseline, self.width);
         let (lead_m, lead_bp, tail_bp, tail_m, _, _) = self.edge_run_summary(&eff_owners, global_idx, global_idx, true);
         let total_w = lead_m + lead_bp + metrics.margin_left + width + metrics.margin_right + tail_bp + tail_m;
         if allow_leading_break && self.current_line().has_content && total_w > self.remaining_width() {
@@ -447,8 +456,7 @@ impl Formatter<'_> {
         self.current_line_mut().width = x + width + metrics.margin_right + rbp + rm;
         self.current_line_mut().has_content = true;
 
-        let style = self.state.style(node);
-        let p_style = parent_style(self.state, self.root, owners, node, None);
+        let p_style = parent_style(self.state, self.root, owners, node, pseudo);
         let self_lh = self.state.view().line_height(style, style.font_size * self.scale);
         // The box aligns against the inline box it is in, which itself
         // sits where its own alignment puts it.
@@ -466,8 +474,9 @@ impl Formatter<'_> {
             });
         self.boxes.push(PlacedBox {
             node,
+            pseudo,
             owners: eff_owners,
-            at: self.bidi.map_or(0, |bidi| bidi.mark_offset(node)),
+            at: self.bidi.map_or(0, |bidi| bidi.mark_offset(key)),
             visual: None,
             line,
             rect: Rect {
