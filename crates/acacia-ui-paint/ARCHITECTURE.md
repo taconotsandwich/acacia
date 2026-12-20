@@ -34,7 +34,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/gradient.rs`, `src/gradient/` | `NormalizedGradient` and gradient lines |
 | `src/dynamic_source.rs`, `src/dynamic_source/` | dynamic image sources, admission (NV12 as one multiplanar texture or as R8/RG8 plane views the exchange validated) and frame pumps |
 | `src/upload.rs`, `src/upload/` | `ui_gpu_upload_system`, image fit, gradients, text, resolvers |
-| `src/gpu_buffers.rs`, `src/gpu_buffers/` | `UIGpuBuffers`: frame slots, image entries, planar and path data |
+| `src/gpu_buffers.rs`, `src/gpu_buffers/` | `UIGpuBuffers`: frame slots, `AssetId`-deduplicated and `TextureStore`-bound image entries, `acacia-render` RGBA8 dynamic uploads, exchange `SampledTexture` lending, planar and path data |
 | `src/pipeline.rs`, `src/pipeline/` | `UIPipelines`, layouts, blend and stencil flavours |
 | `src/feature.rs`, `src/feature/` | overlay, screen-camera and world features, backdrop, stencil cuts |
 | `src/renderer.rs` | camera viewports, view projection, world canvas transform |

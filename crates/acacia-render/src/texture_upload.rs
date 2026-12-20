@@ -147,6 +147,54 @@ pub fn upload_owned_image_texture(
     Ok(Some((texture, view)))
 }
 
+/// Create a 2D RGBA8 GPU texture and default view suitable for sampling and
+/// repeated CPU uploads in `color_space`.
+pub fn create_rgba8_texture(
+    gpu: &GpuDevice,
+    label: &str,
+    width: u32,
+    height: u32,
+    color_space: TextureColorSpace,
+) -> Result<(ApiTexture, ApiTextureView), GpuError> {
+    let descriptor = acacia_rhi::TextureDescriptor::new(
+        acacia_rhi::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        acacia_rhi::TextureDimension::D2,
+        image_texture_format(ImageFormat::Rgba8, color_space),
+        acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+    )
+    .with_label(label);
+    let texture = gpu.create_texture(&descriptor)?;
+    let view = texture.create_view(&acacia_rhi::TextureViewDescriptor::default());
+    Ok((texture, view))
+}
+
+/// Upload tightly packed RGBA8 pixels into mip 0 of `texture`.
+pub fn write_rgba8_texture(
+    gpu: &GpuDevice,
+    texture: &ApiTexture,
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+) -> Result<(), GpuError> {
+    let (layout, extent) = mip_write_layout_and_extent(ImageFormat::Rgba8, width, height);
+    gpu.write_texture(
+        TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: acacia_rhi::Origin3d::default(),
+            aspect: acacia_rhi::TextureAspect::All,
+        },
+        pixels,
+        layout,
+        extent,
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "tests/texture_upload.rs"]
 mod tests;

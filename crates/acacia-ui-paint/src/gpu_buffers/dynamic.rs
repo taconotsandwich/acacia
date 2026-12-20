@@ -77,26 +77,8 @@ impl UIGpuBuffers {
             .sources
             .get_mut(&key)
             .expect("the entry was just created when absent");
-        gpu.write_texture(
-            acacia_gpu::api::TexelCopyTextureInfo {
-                texture: &entry.texture,
-                mip_level: 0,
-                origin: acacia_rhi::Origin3d::default(),
-                aspect: acacia_rhi::TextureAspect::All,
-            },
-            pixels,
-            acacia_rhi::BufferDataLayout {
-                offset: 0,
-                bytes_per_row: Some(frame.width * 4),
-                rows_per_image: Some(frame.height),
-            },
-            acacia_rhi::Extent3d {
-                width: frame.width,
-                height: frame.height,
-                depth_or_array_layers: 1,
-            },
-        )
-        .map_err(UIDynamicSourceError::Gpu)?;
+        acacia_render::texture_upload::write_rgba8_texture(gpu, &entry.texture, frame.width, frame.height, pixels)
+            .map_err(UIDynamicSourceError::Gpu)?;
         entry.revision = Some(frame.revision);
         Ok(())
     }
@@ -112,13 +94,12 @@ impl UIGpuBuffers {
         texture: UIDynamicTextureFrame<'_>,
     ) -> Result<(), UIDynamicSourceError> {
         let frame = texture.frame;
-        if frame.device != gpu.id() {
-            return Err(UIDynamicSourceError::ForeignDevice);
-        }
+        ensure_exchange_device(gpu, frame)?;
         let key = UIImageSource::Dynamic(id);
         if self.sources.get(&key).is_some_and(|entry| {
             texture_entry_is_current(entry.revision, entry.yuv.is_some(), entry.sampled.is_some(), revision)
         }) {
+            texture.consumer.mark_lent(frame.generation);
             return Ok(());
         }
         let Some(view) = frame.view.whole() else {
@@ -126,6 +107,7 @@ impl UIGpuBuffers {
         };
         let bind_groups = super::images::image_source_bind_groups(gpu, pipeline_res, view, "ui_texture_source_bg")
             .map_err(UIDynamicSourceError::Gpu)?;
+        let sampled = SampledTexture::lend(texture.consumer, frame.generation);
         self.sources.insert(
             key,
             ImageTextureEntry {
@@ -134,10 +116,7 @@ impl UIGpuBuffers {
                 bind_groups,
                 revision: Some(revision),
                 yuv: None,
-                sampled: Some(SampledTexture {
-                    consumer: texture.consumer.clone(),
-                    generation: frame.generation,
-                }),
+                sampled: Some(sampled),
             },
         );
         Ok(())
@@ -175,26 +154,14 @@ impl UIGpuBuffers {
         width: u32,
         height: u32,
     ) -> Result<ImageTextureEntry, acacia_gpu::GpuError> {
-        let texture_format = match format {
-            UIDynamicSourceFormat::Rgba8 => acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+        let color_space = match format {
+            UIDynamicSourceFormat::Rgba8 => acacia_core::TextureColorSpace::Srgb,
             UIDynamicSourceFormat::Yuv420Planar | UIDynamicSourceFormat::Nv12 | UIDynamicSourceFormat::Texture => {
                 unreachable!("only packed frames are uploaded into a texture of their own")
             }
         };
-        let texture = gpu.create_texture(
-            &acacia_rhi::TextureDescriptor::new(
-                acacia_rhi::Extent3d {
-                    width,
-                    height,
-                    depth_or_array_layers: 1,
-                },
-                acacia_rhi::TextureDimension::D2,
-                texture_format,
-                acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
-            )
-            .with_label("ui_dynamic_source"),
-        )?;
-        let view = texture.create_view(&acacia_rhi::TextureViewDescriptor::default());
+        let (texture, view) =
+            acacia_render::texture_upload::create_rgba8_texture(gpu, "ui_dynamic_source", width, height, color_space)?;
         // A dynamic source is bound exactly like a catalog image, sampler
         // policies included: the two kinds keep separate storage lifecycles,
         // not separate sampling rules.

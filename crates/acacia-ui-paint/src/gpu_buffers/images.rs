@@ -1,5 +1,55 @@
 use super::*;
 impl UIGpuBuffers {
+    /// Bind an existing engine GPU `texture` and `view` under `source` with
+    /// smooth and pixelated sampler bind groups.
+    pub fn bind_image_source_texture(
+        &mut self,
+        gpu: &acacia_gpu::GpuDevice,
+        pipeline_res: &UIPipelineRes,
+        source: &UIImageSource,
+        texture: acacia_gpu::api::Texture,
+        view: acacia_gpu::api::TextureView,
+        label: &'static str,
+    ) -> Result<(), acacia_gpu::GpuError> {
+        let bind_groups = image_source_bind_groups(gpu, pipeline_res, &view, label)?;
+        self.sources.insert(
+            source.clone(),
+            ImageTextureEntry {
+                texture,
+                view,
+                bind_groups,
+                revision: None,
+                yuv: None,
+                sampled: None,
+            },
+        );
+        Ok(())
+    }
+
+    /// Bind an engine texture resident in `textures` under `source` without
+    /// duplicating its GPU storage.
+    pub fn bind_gpu_texture(
+        &mut self,
+        gpu: &acacia_gpu::GpuDevice,
+        pipeline_res: &UIPipelineRes,
+        source: &UIImageSource,
+        textures: &acacia_gpu::TextureStore,
+        handle: acacia_gpu::GpuTextureId,
+    ) -> Result<bool, acacia_gpu::GpuError> {
+        let (Ok(texture), Ok(view)) = (textures.texture(handle), textures.view(handle)) else {
+            return Ok(false);
+        };
+        self.bind_image_source_texture(
+            gpu,
+            pipeline_res,
+            source,
+            texture.clone(),
+            view.clone(),
+            "ui_image_texture_bg",
+        )?;
+        Ok(true)
+    }
+
     /// Upload `image` as the pixels `source` names, replacing whatever was
     /// resident under it.
     pub fn load_image_source_texture(
@@ -18,20 +68,7 @@ impl UIGpuBuffers {
         else {
             return Ok(());
         };
-        let bind_groups = image_source_bind_groups(gpu, pipeline_res, &view, "ui_image_texture_bg")?;
-
-        self.sources.insert(
-            source.clone(),
-            ImageTextureEntry {
-                texture,
-                view,
-                bind_groups,
-                revision: None,
-                yuv: None,
-                sampled: None,
-            },
-        );
-        Ok(())
+        self.bind_image_source_texture(gpu, pipeline_res, source, texture, view, "ui_image_texture_bg")
     }
 
     /// Make `source`'s pixels resident if they are not already, reporting
@@ -52,6 +89,43 @@ impl UIGpuBuffers {
 
         self.load_image_source_texture(gpu, pipeline_res, source, image)?;
         Ok(self.sources.contains_key(source))
+    }
+
+    /// Make `source`'s pixels resident for `asset_id`, reusing an already
+    /// uploaded engine texture when another source references the same asset.
+    pub fn ensure_asset_image_source_texture(
+        &mut self,
+        gpu: &acacia_gpu::GpuDevice,
+        pipeline_res: &UIPipelineRes,
+        source: &UIImageSource,
+        asset_id: acacia_core::AssetId,
+        image: &Texture,
+    ) -> Result<bool, acacia_gpu::GpuError> {
+        if self.sources.contains_key(source) {
+            return Ok(true);
+        }
+        if asset_id == acacia_core::AssetId::NIL {
+            return self.ensure_image_source_texture(gpu, pipeline_res, source, image);
+        }
+        if let Some((texture, view)) = self.asset_textures.get(&asset_id).cloned() {
+            self.bind_image_source_texture(gpu, pipeline_res, source, texture, view, "ui_image_texture_bg")?;
+            return Ok(true);
+        }
+        if !image.is_data_complete() {
+            return Ok(false);
+        }
+        let Some((texture, view)) = acacia_render::texture_upload::upload_owned_image_texture(
+            gpu,
+            "ui_bg_image",
+            image,
+            acacia_core::TextureColorSpace::Srgb,
+        )?
+        else {
+            return Ok(false);
+        };
+        self.asset_textures.insert(asset_id, (texture.clone(), view.clone()));
+        self.bind_image_source_texture(gpu, pipeline_res, source, texture, view, "ui_image_texture_bg")?;
+        Ok(true)
     }
 
     /// Recreate every image's bind groups from `pipeline_res`'s current layout.

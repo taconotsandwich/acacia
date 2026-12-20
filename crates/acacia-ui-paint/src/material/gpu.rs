@@ -7,8 +7,7 @@ use acacia_core::{AssetId, FilterMode, Resource, TextureColorSpace, TextureWrapM
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferBinding,
     FragmentState, PipelineCompilationOptions, PipelineLayout, PipelineLayoutDescriptor, RenderPipeline,
-    RenderPipelineDescriptor, Sampler, ShaderModule, ShaderModuleDescriptor, TexelCopyTextureInfo, Texture,
-    TextureView, VertexState,
+    RenderPipelineDescriptor, Sampler, ShaderModule, ShaderModuleDescriptor, Texture, TextureView, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError, StreamedBuffers};
 use acacia_loader::AssetServer;
@@ -18,10 +17,9 @@ use acacia_render::material::{
 };
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
-    BlendState, BufferBindingType, BufferDataLayout, BufferDescriptor, BufferUsages, ColorTargetState, ColorWrites,
-    Extent3d, MultisampleState, Origin3d, PrimitiveState, SamplerBindingType, SamplerDescriptor, ShaderStages,
-    TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureSampleType, TextureUsages,
-    TextureViewDescriptor, TextureViewDimension,
+    BlendState, BufferBindingType, BufferDescriptor, BufferUsages, ColorTargetState, ColorWrites, MultisampleState,
+    PrimitiveState, SamplerBindingType, SamplerDescriptor, ShaderStages, TextureFormat, TextureSampleType,
+    TextureViewDimension,
 };
 use acacia_shader::{Shader, ShaderVariantCache, VariantKey};
 use acacia_value::Value;
@@ -338,39 +336,14 @@ impl UIMaterialGpuState {
             min_filter: FilterMode::Linear,
             ..Default::default()
         })?;
-        let default_white_texture = gpu.create_texture(
-            &TextureDescriptor::new(
-                Extent3d {
-                    width: 1,
-                    height: 1,
-                    depth_or_array_layers: 1,
-                },
-                TextureDimension::D2,
-                TextureFormat::Rgba8Unorm,
-                TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-            )
-            .with_label("ui_material_default_white"),
+        let (default_white_texture, default_white_view) = acacia_render::texture_upload::create_rgba8_texture(
+            gpu,
+            "ui_material_default_white",
+            1,
+            1,
+            TextureColorSpace::Linear,
         )?;
-        gpu.write_texture(
-            TexelCopyTextureInfo {
-                texture: &default_white_texture,
-                mip_level: 0,
-                origin: Origin3d::default(),
-                aspect: TextureAspect::All,
-            },
-            &[255, 255, 255, 255],
-            BufferDataLayout {
-                offset: 0,
-                bytes_per_row: Some(4),
-                rows_per_image: Some(1),
-            },
-            Extent3d {
-                width: 1,
-                height: 1,
-                depth_or_array_layers: 1,
-            },
-        )?;
-        let default_white_view = default_white_texture.create_view(&TextureViewDescriptor::default());
+        acacia_render::texture_upload::write_rgba8_texture(gpu, &default_white_texture, 1, 1, &[255, 255, 255, 255])?;
         self.device = Some(DeviceResources {
             device_id: gpu.id(),
             group0_layout,

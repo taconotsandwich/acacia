@@ -1,4 +1,4 @@
-use super::{ImageTextureEntry, SampledTexture, UIGpuBuffers};
+use super::{ImageTextureEntry, SampledTexture, UIGpuBuffers, ensure_exchange_device};
 use crate::dynamic_source::{
     UIDynamicFrame, UIDynamicNv12Frame, UIDynamicPlanarFrame, UIDynamicSourceError, UIDynamicSourceId,
 };
@@ -103,9 +103,7 @@ impl UIGpuBuffers {
         nv12: UIDynamicNv12Frame<'_>,
     ) -> Result<(), UIDynamicSourceError> {
         let frame = nv12.frame;
-        if frame.device != gpu.id() {
-            return Err(UIDynamicSourceError::ForeignDevice);
-        }
+        ensure_exchange_device(gpu, frame)?;
         let acacia_gpu::ExchangeView::TwoPlane { luma, chroma } = &frame.view else {
             return Err(UIDynamicSourceError::UnsupportedFormat(frame.format));
         };
@@ -120,12 +118,12 @@ impl UIGpuBuffers {
             nv12_entry_is_reusable(entry.yuv.as_ref().map(|yuv| yuv.kind), entry.sampled.is_some())
         });
         if can_keep_entry {
-            nv12.consumer.mark_lent(frame.generation);
             let entry = self.sources.get_mut(&key).expect("checked Nv12 entry");
             let yuv = entry.yuv.as_mut().expect("checked Nv12 YUV state");
             let (write_uniform, rebind) =
                 nv12_update_action(entry.revision == Some(revision), yuv.uniform.as_ref() == Some(&uniform));
             if !write_uniform && !rebind {
+                nv12.consumer.mark_lent(frame.generation);
                 return Ok(());
             }
             if write_uniform {
@@ -139,10 +137,9 @@ impl UIGpuBuffers {
                 entry.texture = frame.texture.clone();
                 entry.view = luma.clone();
                 entry.revision = Some(revision);
-                entry.sampled = Some(SampledTexture {
-                    consumer: nv12.consumer.clone(),
-                    generation: frame.generation,
-                });
+                entry.sampled = Some(SampledTexture::lend(nv12.consumer, frame.generation));
+            } else {
+                nv12.consumer.mark_lent(frame.generation);
             }
             return Ok(());
         }
@@ -151,7 +148,7 @@ impl UIGpuBuffers {
         gpu.write_buffer(&color, 0, bytemuck::cast_slice(&uniform))
             .map_err(UIDynamicSourceError::Gpu)?;
         let bind_groups = nv12_bind_groups(gpu, pipeline, luma, chroma, &color).map_err(UIDynamicSourceError::Gpu)?;
-        nv12.consumer.mark_lent(frame.generation);
+        let sampled = SampledTexture::lend(nv12.consumer, frame.generation);
         self.sources.insert(
             key,
             ImageTextureEntry {
@@ -165,10 +162,7 @@ impl UIGpuBuffers {
                     color,
                     uniform: Some(uniform),
                 }),
-                sampled: Some(SampledTexture {
-                    consumer: nv12.consumer.clone(),
-                    generation: frame.generation,
-                }),
+                sampled: Some(sampled),
             },
         );
         Ok(())

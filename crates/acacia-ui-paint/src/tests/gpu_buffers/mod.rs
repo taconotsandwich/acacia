@@ -401,3 +401,32 @@ fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
         ))
     ));
 }
+
+#[test]
+fn sampled_texture_lend_protects_published_slot_from_reuse() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let (mut producer, consumer) = acacia_gpu::texture_exchange(
+        &gpu,
+        acacia_gpu::TextureExchangeDescriptor {
+            label: "ui sampled lend test",
+            format: acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+            usage: acacia_rhi::TextureUsages::COPY_DST,
+            slots: 2,
+        },
+    );
+    let first = producer.acquire(4, 2).unwrap().expect("first spare slot");
+    let frame = producer.publish(first);
+    assert!(ensure_exchange_device(&gpu, &frame).is_ok());
+
+    let lent = SampledTexture::lend(&consumer, frame.generation);
+    assert_eq!(lent.generation, frame.generation);
+    // Publishing a second slot makes slot 0 no longer latest, yet still lent.
+    let second = producer.acquire(4, 2).unwrap().expect("second spare slot");
+    producer.publish(second);
+    assert!(
+        !producer.is_spare(0).unwrap(),
+        "a slot lent via SampledTexture::lend stays protected until sampled"
+    );
+}
