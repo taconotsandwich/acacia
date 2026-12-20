@@ -74,7 +74,7 @@ code, pre { font-family: monospace; }
 pre { white-space: pre; }
 a[href] { color: #0000ee; text-decoration-line: underline; cursor: pointer; }
 hr { border-style: solid; border-width: 1px; margin: 0.5em 0; }
-table { display: table; border-spacing: 2px; }
+table { display: table; box-sizing: border-box; border-spacing: 2px; }
 caption { display: table-caption; text-align: center; }
 colgroup { display: table-column-group; }
 col { display: table-column; }

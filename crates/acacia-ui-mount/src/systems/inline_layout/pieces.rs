@@ -56,10 +56,10 @@ impl Formatter<'_> {
             .iter()
             .map(|item| {
                 let style = match item {
-                    InlineItem::Text { node, pseudo, .. } => item_style(self.state, *node, *pseudo),
-                    InlineItem::Break { node, .. } | InlineItem::Wbr { node, .. } | InlineItem::Box { node, .. } => {
-                        self.state.style(*node)
+                    InlineItem::Text { node, pseudo, .. } | InlineItem::Box { node, pseudo, .. } => {
+                        item_style(self.state, *node, *pseudo)
                     }
+                    InlineItem::Break { node, .. } | InlineItem::Wbr { node, .. } => self.state.style(*node),
                 };
                 ShapingRun {
                     edged: item
@@ -161,9 +161,16 @@ impl Formatter<'_> {
                     InlineItem::Text { node, pseudo, text, .. } => {
                         bidi.text_offset(*node, *pseudo, text.source_offset(0))
                     }
-                    InlineItem::Break { node, .. } | InlineItem::Wbr { node, .. } | InlineItem::Box { node, .. } => {
-                        bidi.mark_offset(*node)
+                    InlineItem::Break { node, .. } | InlineItem::Wbr { node, .. } => {
+                        bidi.mark_offset(BoxKey::Element(*node))
                     }
+                    InlineItem::Box { node, pseudo, .. } => bidi.mark_offset(match pseudo {
+                        Some(slot) => BoxKey::Generated {
+                            owner: *node,
+                            slot: *slot,
+                        },
+                        None => BoxKey::Element(*node),
+                    }),
                 });
                 self.empty_fragments.push(EmptyFragment {
                     owners: owners.to_vec(),

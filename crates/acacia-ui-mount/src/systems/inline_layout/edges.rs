@@ -103,10 +103,13 @@ pub(super) fn owner_edges(style: &ComputedStyle, basis: f32) -> OwnerEdgeInsets 
 }
 
 pub(super) fn item_style(state: &MountedUIInstance, node: u32, pseudo: Option<PseudoElement>) -> &ComputedStyle {
-    if let Some(slot) = pseudo
-        && let Some(style) = state.inline_layout.inline_pseudos.get(&(node, slot))
-    {
-        return style;
+    if let Some(slot) = pseudo {
+        if let Some(style) = state.inline_layout.inline_pseudos.get(&(node, slot)) {
+            return style;
+        }
+        if let Some(generated) = state.generated.get(node, slot) {
+            return &generated.computed_style;
+        }
     }
     state.style(node)
 }
@@ -192,14 +195,7 @@ pub(super) fn atomic_baseline(laid_out: &acacia_ui_layout::AtomicLayout) -> Opti
     laid_out.last_baseline.or(laid_out.first_baseline)
 }
 
-pub(super) fn box_metrics(
-    state: &MountedUIInstance,
-    node: u32,
-    size: [f32; 2],
-    baseline: Option<f32>,
-    basis: f32,
-) -> BoxMetrics {
-    let style = state.style(node);
+pub(super) fn box_metrics(style: &ComputedStyle, size: [f32; 2], baseline: Option<f32>, basis: f32) -> BoxMetrics {
     let margin_left = resolve_margin(style.margin.left, basis);
     let margin_right = resolve_margin(style.margin.right, basis);
     let margin_top = resolve_margin(style.margin.top, basis);

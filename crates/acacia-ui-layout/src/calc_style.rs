@@ -52,15 +52,32 @@ pub(crate) struct CalcOverrides {
     pub(crate) expected: taffy::Style,
 }
 
+/// A deferred `min-*` or `max-*` limit that `taffy::LengthPercentageAuto`
+/// cannot encode directly: either a mixed `calc()` expression or an intrinsic
+/// sizing keyword (`min-content`, `max-content`, `fit-content`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DeferredLimit {
+    Calc(CalcId),
+    MinContent,
+    MaxContent,
+    FitContent,
+}
+
+impl DeferredLimit {
+    pub(crate) fn is_intrinsic(self) -> bool {
+        !matches!(self, Self::Calc(_))
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct NodeCalc {
     pub(crate) width: Option<CalcId>,
     pub(crate) height: Option<CalcId>,
     pub(crate) flex_basis: Option<CalcId>,
-    pub(crate) min_width: Option<CalcId>,
-    pub(crate) min_height: Option<CalcId>,
-    pub(crate) max_width: Option<CalcId>,
-    pub(crate) max_height: Option<CalcId>,
+    pub(crate) min_width: Option<DeferredLimit>,
+    pub(crate) min_height: Option<DeferredLimit>,
+    pub(crate) max_width: Option<DeferredLimit>,
+    pub(crate) max_height: Option<DeferredLimit>,
     pub(crate) margin: taffy::Rect<Option<CalcId>>,
     pub(crate) padding: taffy::Rect<Option<(CalcId, f32)>>,
     pub(crate) border: taffy::Rect<Option<CalcId>>,
@@ -98,6 +115,13 @@ impl NodeCalc {
             && self.grid_auto_rows.is_none()
     }
 
+    pub(crate) fn has_intrinsic_limits(&self) -> bool {
+        self.min_width.is_some_and(DeferredLimit::is_intrinsic)
+            || self.min_height.is_some_and(DeferredLimit::is_intrinsic)
+            || self.max_width.is_some_and(DeferredLimit::is_intrinsic)
+            || self.max_height.is_some_and(DeferredLimit::is_intrinsic)
+    }
+
     /// Resolve node box properties against the containing block's percentage basis.
     pub(crate) fn resolve_box(
         &self,
@@ -108,10 +132,10 @@ impl NodeCalc {
         resolve_dim(self.width, parent_size.width, &mut style.size.width);
         resolve_dim(self.height, parent_size.height, &mut style.size.height);
         resolve_dim(self.flex_basis, flex_basis_parent, &mut style.flex_basis);
-        resolve_lpa_auto(self.min_width, parent_size.width, &mut style.min_size.width);
-        resolve_lpa_auto(self.min_height, parent_size.height, &mut style.min_size.height);
-        resolve_lpa_auto(self.max_width, parent_size.width, &mut style.max_size.width);
-        resolve_lpa_auto(self.max_height, parent_size.height, &mut style.max_size.height);
+        resolve_limit_calc(self.min_width, parent_size.width, &mut style.min_size.width);
+        resolve_limit_calc(self.min_height, parent_size.height, &mut style.min_size.height);
+        resolve_limit_calc(self.max_width, parent_size.width, &mut style.max_size.width);
+        resolve_limit_calc(self.max_height, parent_size.height, &mut style.max_size.height);
 
         resolve_lpa_zero(self.margin.left, parent_size.width, &mut style.margin.left);
         resolve_lpa_zero(self.margin.right, parent_size.width, &mut style.margin.right);
@@ -322,8 +346,8 @@ fn resolve_inset(
     };
 }
 
-fn resolve_lpa_auto(calc: Option<CalcId>, basis: Option<f32>, dst: &mut taffy::LengthPercentageAuto) {
-    if let Some(id) = calc {
+fn resolve_limit_calc(limit: Option<DeferredLimit>, basis: Option<f32>, dst: &mut taffy::LengthPercentageAuto) {
+    if let Some(DeferredLimit::Calc(id)) = limit {
         *dst = basis.map_or_else(taffy::LengthPercentageAuto::auto, |b| {
             taffy::LengthPercentageAuto::length(id.evaluate(b))
         });

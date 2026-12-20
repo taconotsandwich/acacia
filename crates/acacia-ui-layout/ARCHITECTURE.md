@@ -35,7 +35,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/tree/table.rs`, `src/tree/table/` | table layout: `grid` (captions, columns, row groups in display order, rows, cell slots), `sizing` (cell width bounds, automatic and fixed column widths), row heights, collapsed borders and placement |
 | `table` | `TableBox`, `TableRole`, `TableFormat`, `TableCellSpec`, `CellAlign`, `TableSpans`, `table_box`, and the `TableGeometry` (with `CollapsedBorders` and `CollapsedSegment`) a laid-out table reports |
 | `convert` | `computed_to_taffy`, `computed_to_taffy_for_element`, `computed_to_taffy_with_scrollbar`, `scrollbar_bar_thickness`, `establishes_fixed_containing_block` |
-| `calc_style` | `LayoutStyle`: a `taffy::Style` with the mixed `calc()` lengths it defers (`NodeCalc`), and the lengths the caller measured an inset's `anchor()` to |
+| `calc_style` | `LayoutStyle`: a `taffy::Style` with deferred mixed `calc()` lengths and intrinsic `min`/`max` limits (`NodeCalc`), and measured `anchor()` insets |
 | `order` | `VisualOrder` and `orders_children` |
 | `dirty` | `DirtyFlags` and its mapping from `UIDamage` |
 
@@ -70,9 +70,9 @@ Package: `acacia-ui`. Zone: runtime.
 2. `compute_with_inline` (or `compute_with_measure`, a delegate with no
    lines) resolves the root's deferred `calc()` against the viewport and
    runs `taffy::compute_root_layout` through `LayoutTreeView`. Each node
-   resolves its `calc()` against its containing block before layout
-   (root-level and top-layer out-of-flow boxes against the viewport) and
-   its container lengths against its inner size; leaves call `measure`,
+   resolves its `calc()` against its containing block and intrinsic `min`/`max`
+   limits by an uncached content-size probe before layout (root-level and
+   top-layer out-of-flow boxes against the viewport) and its container lengths against its inner size; leaves call `measure`,
    which can report a content baseline; an inline context calls
    `layout_inline` at a definite, fit-content, min- or max-content width.
 3. A walk from the root places every box it reaches where layout put it;
@@ -137,8 +137,8 @@ Package: `acacia-ui`. Zone: runtime.
 - Unit tests in `src/tests/`: `src/tests/lib/` covers flex, grid, block
   flow, box sizing, tracks, overflow, gutters, containing blocks,
   fractional boxes, `calc()`, box edges (`edges.rs`), tables (`tables.rs`),
-  margin collapsing (`margins.rs`), inline contexts (`inline.rs`) and
-  measured `anchor()` insets (`anchored.rs`);
+  margin collapsing (`margins.rs`), inline contexts (`inline.rs`),
+  intrinsic limits (`intrinsic_limits.rs`) and measured `anchor()` insets (`anchored.rs`);
   `src/tests/order/` covers `VisualOrder`; `src/tests/convert.rs` the
   style conversion.
 - `benches/ui_layout.rs` (target `ui-layout`) counts a cold layout of

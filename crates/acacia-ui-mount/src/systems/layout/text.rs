@@ -211,6 +211,11 @@ pub(in crate::systems) fn measure_text_node(
         return taffy::Size::ZERO;
     };
 
+    if derived.is_some() && text.is_empty() {
+        ctx.measured_baseline = None;
+        return taffy::Size::ZERO;
+    }
+
     let font_size = style.font_size;
     let line_height = view.line_height(style, font_size);
 

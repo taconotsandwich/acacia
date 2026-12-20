@@ -43,7 +43,7 @@ pub(super) struct BidiText {
     texts: TextOffsets,
     /// Where each atomic inline, forced break and word break opportunity
     /// sits in the paragraph text.
-    marks: HashMap<u32, usize>,
+    marks: HashMap<BoxKey, usize>,
 }
 
 impl BidiText {
@@ -73,14 +73,21 @@ impl BidiText {
             match item {
                 InlineItem::Text { node, pseudo, text, .. } => paragraph.push_text(*node, *pseudo, text),
                 InlineItem::Break { node, .. } => {
-                    paragraph.marks.insert(*node, paragraph.text.len());
+                    paragraph.marks.insert(BoxKey::Element(*node), paragraph.text.len());
                     paragraph.paragraph_break();
                 }
                 InlineItem::Wbr { node, .. } => {
-                    paragraph.marks.insert(*node, paragraph.text.len());
+                    paragraph.marks.insert(BoxKey::Element(*node), paragraph.text.len());
                 }
-                InlineItem::Box { node, .. } => {
-                    paragraph.marks.insert(*node, paragraph.text.len());
+                InlineItem::Box { node, pseudo, .. } => {
+                    let key = match pseudo {
+                        Some(slot) => BoxKey::Generated {
+                            owner: *node,
+                            slot: *slot,
+                        },
+                        None => BoxKey::Element(*node),
+                    };
+                    paragraph.marks.insert(key, paragraph.text.len());
                     paragraph.text.push(OBJECT_REPLACEMENT);
                 }
             }
@@ -131,9 +138,9 @@ impl BidiText {
     }
 
     /// Where the atomic inline, forced break or word break opportunity
-    /// `node` sits in the paragraph text.
-    pub(super) fn mark_offset(&self, node: u32) -> usize {
-        self.marks.get(&node).copied().unwrap_or(0)
+    /// `key` sits in the paragraph text.
+    pub(super) fn mark_offset(&self, key: BoxKey) -> usize {
+        self.marks.get(&key).copied().unwrap_or(0)
     }
 
     /// The level of the paragraph byte at `at`.
@@ -202,7 +209,7 @@ struct Paragraph<'a> {
     /// with the controls it opens and closes its content with.
     open: Vec<(BoxKey, Option<(&'static str, &'static str)>)>,
     texts: TextOffsets,
-    marks: HashMap<u32, usize>,
+    marks: HashMap<BoxKey, usize>,
     /// Whether any of the boxes runs right to left.
     rtl_box: bool,
 }

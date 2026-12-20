@@ -10,6 +10,7 @@ use taffy::{
 
 use super::inline::{InlineLayoutDelegate, compute_inline_layout};
 use super::{LayoutNode, LayoutTree};
+use crate::calc_style::DeferredLimit;
 use crate::table::TableRole;
 
 #[derive(Clone, Copy)]
@@ -221,14 +222,231 @@ where
         }
     }
 
-    fn resolve_node_box(&mut self, node_id: taffy::NodeId, parent_size: Size<Option<f32>>) {
+    pub(super) fn resolve_node_box(
+        &mut self,
+        node_id: taffy::NodeId,
+        parent_size: Size<Option<f32>>,
+        available_space: Size<AvailableSpace>,
+    ) {
         if self.tree.node(node_id).calc.is_none() {
             return;
         }
         let flex_basis_parent = self.flex_basis_parent_size(node_id, parent_size);
-        let entry = self.tree.node_mut(node_id);
-        if let Some(calc) = entry.calc.as_deref() {
+        let (has_intrinsic, limits) = {
+            let entry = self.tree.node_mut(node_id);
+            let Some(calc) = entry.calc.as_deref() else {
+                return;
+            };
             calc.resolve_box(&mut entry.style, parent_size, flex_basis_parent);
+            let run =
+                calc.has_intrinsic_limits() && !entry.resolving_limits && entry.style.display != taffy::Display::None;
+            (run, (calc.min_width, calc.max_width, calc.min_height, calc.max_height))
+        };
+        if has_intrinsic {
+            self.resolve_intrinsic_limits(node_id, parent_size, available_space, limits);
+        }
+    }
+
+    fn resolve_intrinsic_limits(
+        &mut self,
+        node_id: taffy::NodeId,
+        parent_size: Size<Option<f32>>,
+        available_space: Size<AvailableSpace>,
+        (min_width, max_width, min_height, max_height): (
+            Option<DeferredLimit>,
+            Option<DeferredLimit>,
+            Option<DeferredLimit>,
+            Option<DeferredLimit>,
+        ),
+    ) {
+        use taffy::ResolveOrZero;
+
+        let (prev_min, prev_max, box_adj, margin) = {
+            let entry = self.tree.node_mut(node_id);
+            entry.resolving_limits = true;
+            let style = &entry.style;
+            let padding = style.padding.resolve_or_zero(parent_size.width, |_, _| 0.0);
+            let border = style.border.resolve_or_zero(parent_size.width, |_, _| 0.0);
+            let pb_sum = Size {
+                width: padding.left + padding.right + border.left + border.right,
+                height: padding.top + padding.bottom + border.top + border.bottom,
+            };
+            let box_adj = if style.box_sizing == BoxSizing::ContentBox {
+                pb_sum
+            } else {
+                Size::ZERO
+            };
+            let margin = style.margin.resolve_or_zero(parent_size.width, |_, _| 0.0);
+            (style.min_size, style.max_size, box_adj, margin)
+        };
+
+        let mut next_min = prev_min;
+        let mut next_max = prev_max;
+
+        let horizontal_intrinsic =
+            min_width.is_some_and(DeferredLimit::is_intrinsic) || max_width.is_some_and(DeferredLimit::is_intrinsic);
+        if horizontal_intrinsic {
+            {
+                let style = &mut self.tree.node_mut(node_id).style;
+                style.min_size.width = taffy::LengthPercentageAuto::auto();
+                style.max_size.width = taffy::LengthPercentageAuto::auto();
+            }
+            let mut min_c = None;
+            let mut max_c = None;
+            let probe_width = |view: &mut Self, space: AvailableSpace| -> f32 {
+                view.compute_node_uncached(
+                    node_id,
+                    LayoutInput {
+                        run_mode: RunMode::ComputeSize,
+                        sizing_mode: taffy::SizingMode::ContentSize,
+                        axis: taffy::RequestedAxis::Horizontal,
+                        known_dimensions: Size::NONE,
+                        known_dimensions_are_definite: Size {
+                            width: false,
+                            height: false,
+                        },
+                        parent_size,
+                        available_space: Size {
+                            width: space,
+                            height: AvailableSpace::MaxContent,
+                        },
+                        vertical_margins_are_collapsible: taffy::Line::FALSE,
+                    },
+                    None,
+                )
+                .size
+                .width
+            };
+            let mut eval_horizontal = |view: &mut Self, limit: DeferredLimit| -> Option<f32> {
+                let outer = match limit {
+                    DeferredLimit::Calc(_) => return None,
+                    DeferredLimit::MinContent => {
+                        *min_c.get_or_insert_with(|| probe_width(view, AvailableSpace::MinContent))
+                    }
+                    DeferredLimit::MaxContent => {
+                        *max_c.get_or_insert_with(|| probe_width(view, AvailableSpace::MaxContent))
+                    }
+                    DeferredLimit::FitContent => {
+                        let avail = match available_space.width {
+                            AvailableSpace::Definite(w) => AvailableSpace::Definite(w),
+                            AvailableSpace::MinContent => AvailableSpace::MinContent,
+                            AvailableSpace::MaxContent => parent_size
+                                .width
+                                .map_or(AvailableSpace::MaxContent, AvailableSpace::Definite),
+                        };
+                        match avail {
+                            AvailableSpace::MinContent => {
+                                *min_c.get_or_insert_with(|| probe_width(view, AvailableSpace::MinContent))
+                            }
+                            AvailableSpace::MaxContent => {
+                                *max_c.get_or_insert_with(|| probe_width(view, AvailableSpace::MaxContent))
+                            }
+                            AvailableSpace::Definite(w) => {
+                                let lo = *min_c.get_or_insert_with(|| probe_width(view, AvailableSpace::MinContent));
+                                let hi = *max_c.get_or_insert_with(|| probe_width(view, AvailableSpace::MaxContent));
+                                let stretch = (w - margin.left - margin.right).max(0.0);
+                                lo.max(hi.min(stretch))
+                            }
+                        }
+                    }
+                };
+                Some((outer - box_adj.width).max(0.0))
+            };
+            if let Some(px) = min_width.and_then(|limit| eval_horizontal(self, limit)) {
+                next_min.width = taffy::LengthPercentageAuto::length(px);
+            }
+            if let Some(px) = max_width.and_then(|limit| eval_horizontal(self, limit)) {
+                next_max.width = taffy::LengthPercentageAuto::length(px);
+            }
+            let style = &mut self.tree.node_mut(node_id).style;
+            style.min_size.width = next_min.width;
+            style.max_size.width = next_max.width;
+        }
+
+        let vertical_intrinsic =
+            min_height.is_some_and(DeferredLimit::is_intrinsic) || max_height.is_some_and(DeferredLimit::is_intrinsic);
+        if vertical_intrinsic {
+            {
+                let style = &mut self.tree.node_mut(node_id).style;
+                style.min_size.height = taffy::LengthPercentageAuto::auto();
+                style.max_size.height = taffy::LengthPercentageAuto::auto();
+            }
+            let mut min_c = None;
+            let mut max_c = None;
+            let probe_height = |view: &mut Self, space: AvailableSpace| -> f32 {
+                view.compute_node_uncached(
+                    node_id,
+                    LayoutInput {
+                        run_mode: RunMode::ComputeSize,
+                        sizing_mode: taffy::SizingMode::ContentSize,
+                        axis: taffy::RequestedAxis::Vertical,
+                        known_dimensions: Size::NONE,
+                        known_dimensions_are_definite: Size {
+                            width: false,
+                            height: false,
+                        },
+                        parent_size,
+                        available_space: Size {
+                            width: available_space.width,
+                            height: space,
+                        },
+                        vertical_margins_are_collapsible: taffy::Line::FALSE,
+                    },
+                    None,
+                )
+                .size
+                .height
+            };
+            let mut eval_vertical = |view: &mut Self, limit: DeferredLimit| -> Option<f32> {
+                let outer = match limit {
+                    DeferredLimit::Calc(_) => return None,
+                    DeferredLimit::MinContent => {
+                        *min_c.get_or_insert_with(|| probe_height(view, AvailableSpace::MinContent))
+                    }
+                    DeferredLimit::MaxContent => {
+                        *max_c.get_or_insert_with(|| probe_height(view, AvailableSpace::MaxContent))
+                    }
+                    DeferredLimit::FitContent => {
+                        let avail = match available_space.height {
+                            AvailableSpace::Definite(h) => AvailableSpace::Definite(h),
+                            AvailableSpace::MinContent => AvailableSpace::MinContent,
+                            AvailableSpace::MaxContent => parent_size
+                                .height
+                                .map_or(AvailableSpace::MaxContent, AvailableSpace::Definite),
+                        };
+                        match avail {
+                            AvailableSpace::MinContent => {
+                                *min_c.get_or_insert_with(|| probe_height(view, AvailableSpace::MinContent))
+                            }
+                            AvailableSpace::MaxContent => {
+                                *max_c.get_or_insert_with(|| probe_height(view, AvailableSpace::MaxContent))
+                            }
+                            AvailableSpace::Definite(h) => {
+                                let lo = *min_c.get_or_insert_with(|| probe_height(view, AvailableSpace::MinContent));
+                                let hi = *max_c.get_or_insert_with(|| probe_height(view, AvailableSpace::MaxContent));
+                                let stretch = (h - margin.top - margin.bottom).max(0.0);
+                                lo.max(hi.min(stretch))
+                            }
+                        }
+                    }
+                };
+                Some((outer - box_adj.height).max(0.0))
+            };
+            if let Some(px) = min_height.and_then(|limit| eval_vertical(self, limit)) {
+                next_min.height = taffy::LengthPercentageAuto::length(px);
+            }
+            if let Some(px) = max_height.and_then(|limit| eval_vertical(self, limit)) {
+                next_max.height = taffy::LengthPercentageAuto::length(px);
+            }
+            let style = &mut self.tree.node_mut(node_id).style;
+            style.min_size.height = next_min.height;
+            style.max_size.height = next_max.height;
+        }
+
+        let entry = self.tree.node_mut(node_id);
+        entry.resolving_limits = false;
+        if entry.style.min_size != prev_min || entry.style.max_size != prev_max {
+            entry.cache.clear();
         }
     }
 
@@ -238,30 +456,28 @@ where
         if let Some(calc) = entry.calc.as_deref() {
             calc.resolve_container(&mut entry.style, inner_size);
         }
-        let flex_basis_parent = if entry.style.display == taffy::Display::Flex {
-            match entry.style.flex_direction {
-                taffy::FlexDirection::Row | taffy::FlexDirection::RowReverse => inner_size.width,
-                taffy::FlexDirection::Column | taffy::FlexDirection::ColumnReverse => inner_size.height,
-            }
-        } else {
-            inner_size.width
+        let child_available = Size {
+            width: inner_size
+                .width
+                .map_or(inputs.available_space.width, AvailableSpace::Definite),
+            height: inner_size
+                .height
+                .map_or(inputs.available_space.height, AvailableSpace::Definite),
         };
         let child_count = entry.children.len();
         for i in 0..child_count {
             let child_id = self.tree.node(node_id).children[i];
-            let child = self.tree.node_mut(child_id);
-            if let Some(calc) = child.calc.as_deref() {
-                calc.resolve_box(&mut child.style, inner_size, flex_basis_parent);
-            }
+            self.resolve_node_box(child_id, inner_size, child_available);
         }
     }
 
     fn resolve_oof_candidates_against(&mut self, candidates: &OofCandidates, size: Size<Option<f32>>) {
+        let available = Size {
+            width: size.width.map_or(AvailableSpace::MaxContent, AvailableSpace::Definite),
+            height: size.height.map_or(AvailableSpace::MaxContent, AvailableSpace::Definite),
+        };
         for &candidate in candidates.as_slice() {
-            let entry = self.tree.node_mut(candidate.node);
-            if let Some(calc) = entry.calc.as_deref() {
-                calc.resolve_box(&mut entry.style, size, size.width);
-            }
+            self.resolve_node_box(candidate.node, size, available);
         }
     }
 
@@ -300,6 +516,92 @@ where
         output
     }
 
+    fn compute_node_uncached(
+        &mut self,
+        node_id: taffy::NodeId,
+        inputs: LayoutInput,
+        block_ctx: Option<&mut BlockContext<'_>>,
+    ) -> LayoutOutput {
+        let display_mode = self.tree.node(node_id).style.display;
+        let has_children = self.child_count(node_id) > 0;
+        if has_children && display_mode != taffy::Display::None {
+            self.resolve_container_and_children(node_id, inputs);
+        }
+
+        let table = self
+            .tree
+            .node(node_id)
+            .table
+            .as_deref()
+            .and_then(|slot| match slot.part.role {
+                TableRole::Table(format) => Some(format),
+                _ => None,
+            });
+        let mut output = if display_mode != taffy::Display::None && self.tree.node(node_id).inline_context {
+            compute_inline_layout(self, node_id, inputs, block_ctx)
+        } else if display_mode != taffy::Display::None
+            && let Some(format) = table
+        {
+            super::table::compute_table_layout(self, node_id, inputs, format)
+        } else {
+            match (display_mode, has_children) {
+                (taffy::Display::None, _) => {
+                    self.clear_hoisted_children(node_id);
+                    self.tree.node_mut(node_id).final_layout = Layout::with_order(0);
+                    compute_hidden_layout(self, node_id)
+                }
+                (taffy::Display::Block, true) => compute_block_layout(self, node_id, inputs, block_ctx),
+                (taffy::Display::FlowRoot, true) => compute_block_layout(self, node_id, inputs, None),
+                (taffy::Display::Flex, true) => compute_flexbox_layout(self, node_id, inputs),
+                (taffy::Display::Grid, true) => compute_grid_layout(self, node_id, inputs),
+                (_, false) => {
+                    self.clear_hoisted_children(node_id);
+                    self.measure_leaf(node_id, inputs)
+                }
+            }
+        };
+
+        if has_children && let Some(baseline) = self.tree.node(node_id).data.explicit_baseline {
+            output.baselines = taffy::Baselines::from_first(Some(baseline));
+        }
+
+        if inputs.run_mode == RunMode::PerformLayout {
+            let mut deferred = OofCandidates::new();
+            if output
+                .oof_candidates
+                .as_slice()
+                .iter()
+                .any(|candidate| self.tree.node(candidate.node).is_top_layer)
+            {
+                let all = output.oof_candidates.take();
+                for &candidate in all.as_slice() {
+                    if self.tree.node(candidate.node).is_top_layer {
+                        deferred.push(candidate);
+                    } else {
+                        output.oof_candidates.push(candidate);
+                    }
+                }
+            }
+            self.resolve_oof_candidates(&output);
+            compute_oof_layout(self, node_id, &mut output);
+            if !deferred.is_empty() {
+                output.oof_candidates.append(&mut deferred);
+            }
+            if self.tree.root == Some(node_id)
+                && !output.oof_candidates.is_empty()
+                && let Some([w, h]) = self.tree.viewport_size
+            {
+                let viewport = Size {
+                    width: Some(w),
+                    height: Some(h),
+                };
+                self.resolve_oof_candidates_against(&output.oof_candidates, viewport);
+            }
+        }
+
+        output
+    }
+
     fn compute_child_layout_inner(
         &mut self,
         node_id: taffy::NodeId,
@@ -314,97 +616,19 @@ where
             return compute_hidden_layout(self, node_id);
         }
 
-        self.resolve_node_box(node_id, inputs.parent_size);
+        self.resolve_node_box(node_id, inputs.parent_size, inputs.available_space);
 
         // An inline formatting context beside floats shortens the lines the
         // floats reach, which the inputs do not record, so it is laid out
         // again each time rather than read back from the cache.
         let beside_floats =
             self.tree.node(node_id).inline_context && block_ctx.as_deref().is_some_and(BlockContext::has_floats);
-        let compute = |view: &mut Self, node_id: taffy::NodeId, inputs: LayoutInput| {
-            let display_mode = view.tree.node(node_id).style.display;
-            let has_children = view.child_count(node_id) > 0;
-            if has_children && display_mode != taffy::Display::None {
-                view.resolve_container_and_children(node_id, inputs);
-            }
-
-            let table = view
-                .tree
-                .node(node_id)
-                .table
-                .as_deref()
-                .and_then(|slot| match slot.part.role {
-                    TableRole::Table(format) => Some(format),
-                    _ => None,
-                });
-            let mut output = if display_mode != taffy::Display::None && view.tree.node(node_id).inline_context {
-                compute_inline_layout(view, node_id, inputs, block_ctx)
-            } else if display_mode != taffy::Display::None
-                && let Some(format) = table
-            {
-                super::table::compute_table_layout(view, node_id, inputs, format)
-            } else {
-                match (display_mode, has_children) {
-                    (taffy::Display::None, _) => {
-                        view.clear_hoisted_children(node_id);
-                        view.tree.node_mut(node_id).final_layout = Layout::with_order(0);
-                        compute_hidden_layout(view, node_id)
-                    }
-                    (taffy::Display::Block, true) => compute_block_layout(view, node_id, inputs, block_ctx),
-                    (taffy::Display::FlowRoot, true) => compute_block_layout(view, node_id, inputs, None),
-                    (taffy::Display::Flex, true) => compute_flexbox_layout(view, node_id, inputs),
-                    (taffy::Display::Grid, true) => compute_grid_layout(view, node_id, inputs),
-                    (_, false) => {
-                        view.clear_hoisted_children(node_id);
-                        view.measure_leaf(node_id, inputs)
-                    }
-                }
-            };
-
-            if has_children && let Some(baseline) = view.tree.node(node_id).data.explicit_baseline {
-                output.baselines = taffy::Baselines::from_first(Some(baseline));
-            }
-
-            if inputs.run_mode == RunMode::PerformLayout {
-                let mut deferred = OofCandidates::new();
-                if output
-                    .oof_candidates
-                    .as_slice()
-                    .iter()
-                    .any(|candidate| view.tree.node(candidate.node).is_top_layer)
-                {
-                    let all = output.oof_candidates.take();
-                    for &candidate in all.as_slice() {
-                        if view.tree.node(candidate.node).is_top_layer {
-                            deferred.push(candidate);
-                        } else {
-                            output.oof_candidates.push(candidate);
-                        }
-                    }
-                }
-                view.resolve_oof_candidates(&output);
-                compute_oof_layout(view, node_id, &mut output);
-                if !deferred.is_empty() {
-                    output.oof_candidates.append(&mut deferred);
-                }
-                if view.tree.root == Some(node_id)
-                    && !output.oof_candidates.is_empty()
-                    && let Some([w, h]) = view.tree.viewport_size
-                {
-                    let viewport = Size {
-                        width: Some(w),
-                        height: Some(h),
-                    };
-                    view.resolve_oof_candidates_against(&output.oof_candidates, viewport);
-                }
-            }
-
-            output
-        };
         let output = if beside_floats {
-            compute(self, node_id, inputs)
+            self.compute_node_uncached(node_id, inputs, block_ctx)
         } else {
-            compute_cached_layout(self, node_id, inputs, compute)
+            compute_cached_layout(self, node_id, inputs, |view, node_id, inputs| {
+                view.compute_node_uncached(node_id, inputs, block_ctx)
+            })
         };
         if inputs.run_mode == RunMode::PerformLayout {
             let data = &mut self.tree.node_mut(node_id).data;
