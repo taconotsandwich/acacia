@@ -83,78 +83,23 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
         let Ok(typed) = data.downcast::<T>() else {
             return false;
         };
-        // Replicate reload_with logic on HandleInner directly.
-        let entered_loading = self
-            .state
-            .compare_exchange(
-                AssetState::Loaded as u8,
-                AssetState::Loading as u8,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            )
-            .is_ok();
-        if !entered_loading {
-            return false;
-        }
-        self.publish(*typed, footprint);
-        *self.error.lock() = None;
-        self.state.store(AssetState::Loaded as u8, Ordering::Release);
-        true
+        self.transition_reload(*typed, footprint)
     }
 
     fn erased_set_loaded(&self, data: Box<dyn Any + Send + Sync>, footprint: crate::ResidentFootprint) -> bool {
         let Ok(typed) = data.downcast::<T>() else {
             return false;
         };
-        let ok = self
-            .state
-            .compare_exchange(
-                AssetState::Loading as u8,
-                AssetState::Loaded as u8,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            )
-            .is_ok();
-        if ok {
-            *self.error.lock() = None;
-            self.publish(*typed, footprint);
-            let mut wakers = self.wakers.lock();
-            for waker in wakers.drain(..) {
-                waker.wake();
-            }
-        }
-        ok
+        self.transition_loaded(*typed, footprint)
     }
 
     fn erased_set_failed(&self, error: Arc<crate::error::AssetError>) -> bool {
-        let ok = self
-            .state
-            .compare_exchange(
-                AssetState::Loading as u8,
-                AssetState::Failed as u8,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            )
-            .is_ok();
-        if ok {
-            *self.error.lock() = Some(error);
-            let mut wakers = self.wakers.lock();
-            for waker in wakers.drain(..) {
-                waker.wake();
-            }
-        }
-        ok
+        self.transition_failed(error)
     }
 
     fn erased_set_missing(&self) {
-        self.state.store(AssetState::Missing as u8, Ordering::Release);
-        // Clear data so readers see None.
-        self.data.store(None);
-        *self.error.lock() = None;
-        let mut wakers = self.wakers.lock();
-        for waker in wakers.drain(..) {
-            waker.wake();
-        }
+        self.transition_missing();
+        self.wake_all();
     }
 }
 

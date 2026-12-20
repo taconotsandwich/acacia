@@ -48,6 +48,7 @@ fn zone_profile_bytes(toml_source: &str) -> Vec<u8> {
     acacia_binary::binary_value::encode(&value).unwrap()
 }
 
+#[cfg(feature = "acacia-rendering")]
 fn zone_test_schema(type_name: &str, asset_type: Option<&str>) -> acacia_core::SettingSchema {
     let mut fields = vec![acacia_core::SettingField::new(
         "density".into(),
@@ -84,6 +85,7 @@ fn zone_test_schema(type_name: &str, asset_type: Option<&str>) -> acacia_core::S
     acacia_core::SettingSchema::new(type_name.into(), fields).unwrap()
 }
 
+#[cfg(feature = "acacia-rendering")]
 fn encode_schema_declaration(
     owner: &str,
     schema: &acacia_core::SettingSchema,
@@ -211,6 +213,7 @@ fields = [{ name = "enabled", overrides = true, value = true }]
     step_pack_content_groups(&ctx).unwrap();
 }
 
+#[cfg(feature = "acacia-rendering")]
 #[test]
 fn pack_validates_native_and_managed_zone_schemas_and_asset_references() {
     let dir = tempfile::tempdir().unwrap();

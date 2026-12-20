@@ -49,7 +49,8 @@ Package: `acacia-core`. Zone: runtime.
 - `Handle<T>`: an `Arc`-backed pointer. Its `ref_count` is a logical
   count separate from the `Arc`'s; at zero the asset becomes an eviction
   candidate, and its data stays until evicted. `get` returns an `Arc<T>`,
-  so a reader keeps its data across a reload.
+  so a reader keeps its data across a reload; transitions publish data
+  before storing `Loaded`.
 - `CatalogEntry`: asset id, type name, content group, offset, compressed
   and uncompressed sizes, dependencies, keys and labels. Its
   `GroupDescriptor` names the group file, compression and
