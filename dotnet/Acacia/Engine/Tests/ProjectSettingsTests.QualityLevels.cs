@@ -173,9 +173,8 @@ public partial class ProjectSettingsTests
         {
             Assert.Equal(StatusCode.Ok, NativeTestFixtures.acacia_test_world_assemble_renderers(1));
             var renderer = new AcaciaRenderer3DAsset();
-            var bloomId = new AcaciaRenderFeatureId(AcaciaRenderFeatureIdValues.Bloom);
-            var schema = renderer.GetSettingInfo(bloomId);
-            Assert.Equal(bloomId.Value, schema.TypeName);
+            var schema = renderer.GetSettingInfo(AcaciaRenderFeatureIdValues.Bloom);
+            Assert.Equal(AcaciaRenderFeatureIdValues.Bloom, schema.TypeName);
             Assert.NotEmpty(schema.Fields);
         }
         finally

@@ -1876,6 +1876,7 @@ files = [
 requirements = [["acacia-rendering2d", "acacia-rendering3d"]]
 files = [
   "Rendering/AcaciaRenderPipeline.cs",
+  "Rendering/AcaciaRenderPipelineFrame.cs",
   "Rendering/AcaciaUIOverlayFeatureAsset.cs",
   "Rendering/AcaciaUIScreenCameraFeatureAsset.cs",
   "Rendering/AcaciaUIWorldSpaceFeatureAsset.cs",
@@ -3567,6 +3568,7 @@ files = [
   "CameraOutputApiTests.cs",
   "CustomOutlineFeatureAsset.cs",
   "ProjectSettingsTests.QualityLevels.cs",
+  "RenderPipelineFrameTests.cs",
   "ScriptRenderFeatureTests.cs",
   "ZoneQueryRuntimeTests.cs",
 ]

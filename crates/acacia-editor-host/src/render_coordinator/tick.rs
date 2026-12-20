@@ -175,6 +175,9 @@ impl RenderCoordinator {
             },
         });
         surfaces.play_error = surfaces.play_error.or(step_error);
+        for diagnostic in self.take_render_pipeline_diagnostics() {
+            session.push_console_entry(acacia_editor::state::ConsoleEntry::warn(diagnostic, "rendering"));
+        }
         session.sync_profiler_target_with_play();
         let profiler = profiler_visible.then(|| {
             let (target, selected, follow_live, view_gpu, view_detail) = {

@@ -180,7 +180,7 @@ public sealed class ScriptRenderFeatureTests
             Assert.Equal(1, feature.AddPassesCallCount);
 
             var features = renderer.GetFeatures();
-            Assert.Contains(features, info => info.Id == feature.FeatureId && info.Enabled);
+            Assert.Contains(features, info => info.Id == feature.FeatureId.Value && info.Enabled);
 
             // Reject a buffer with an unknown format version cleanly without crashing.
             byte[] badVersion = [(byte)'A', (byte)'R', (byte)'P', (byte)'B', 99, 0, 0, 0, 0, 0, 0, 0];

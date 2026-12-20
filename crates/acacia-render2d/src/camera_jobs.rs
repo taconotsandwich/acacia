@@ -4,8 +4,8 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, World, WorldTransform2D};
 use acacia_render::{
-    RenderFrame, CameraClearMode, CameraRenderers, CameraSourceKind, CameraViewport, CurrentRenderView,
-    KindCameras, RenderOutputDescriptor,
+    CameraClearMode, CameraRenderers, CameraSourceKind, CameraViewport, CurrentRenderView, KindCameras, RenderFrame,
+    RenderOutputDescriptor,
 };
 
 use crate::camera_selection::{
@@ -227,12 +227,7 @@ fn render_camera2d(world: &mut World, frame: &mut RenderFrame<'_>, output: Rende
 
 /// Render `job`, clearing all of its target when it is the first output
 /// there.
-fn render_camera2d_job(
-    world: &mut World,
-    frame: &mut RenderFrame<'_>,
-    job: &RenderCamera2D,
-    is_main: bool,
-) {
+fn render_camera2d_job(world: &mut World, frame: &mut RenderFrame<'_>, job: &RenderCamera2D, is_main: bool) {
     let first_on_target = !frame.has_drawn(camera2d_target(&job.camera));
     let ppu = world
         .get_resource::<PixelsPerUnit>()

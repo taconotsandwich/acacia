@@ -40,6 +40,10 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
             .iter()
             .map(|stage| &stage.0),
     );
+    app.world
+        .insert_resource(acacia_render::RenderPipelineOverridePolicy::FallbackToDefault);
+    app.world
+        .insert_resource(acacia_render::RenderPipelineDiagnostics::default());
     app
 }
 

@@ -7,6 +7,7 @@ namespace Acacia.Engine.Rendering;
 
 /// <summary>Renderer asset containing the ordered render-feature list.</summary>
 [IgnoreUnknownKeys]
+[NoRustTwin("Authoring and runtime renderer asset; Rust AcaciaRenderer stays engine-only outside script.")]
 public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
 {
     private enum PipelineSlotKind

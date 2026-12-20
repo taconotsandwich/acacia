@@ -253,3 +253,123 @@ fn an_empty_pipeline_renders_a_cleared_frame_before_capture() {
         "an empty output must clear old pixels before capture"
     );
 }
+
+#[test]
+fn editor_view_runs_custom_render_pipeline_and_falls_back_with_diagnostic_on_failure() {
+    struct GreenOverridePipeline;
+
+    impl acacia_render::AcaciaRenderPipeline for GreenOverridePipeline {
+        fn render(&mut self, frame: &mut acacia_render::AcaciaRenderPipelineFrame<'_>) {
+            let mut passes = acacia_render::script_feature::AcaciaRenderPasses::new();
+            passes.clear_target(
+                acacia_render::script_feature::ClearTargetPass::new(
+                    acacia_render::script_feature::AcaciaRenderTarget::FRAME_OUTPUT,
+                )
+                .with_name("editor_override_green_clear")
+                .with_color(acacia_core::Color::GREEN),
+            );
+            frame.execute_passes(&passes).expect("override clear pass must execute");
+        }
+    }
+
+    struct PanickingOverridePipeline;
+
+    impl acacia_render::AcaciaRenderPipeline for PanickingOverridePipeline {
+        fn render(&mut self, _frame: &mut acacia_render::AcaciaRenderPipelineFrame<'_>) {
+            panic!("editor custom render override panic");
+        }
+    }
+
+    struct AbortingOverrideHost;
+
+    impl acacia_render::RenderPipelineCallback for AbortingOverrideHost {
+        fn render_frame(
+            &self,
+            _frame: &mut acacia_render::AcaciaRenderPipelineFrame<'_>,
+        ) -> Result<(), acacia_render::RenderPipelineOverrideError> {
+            Err(acacia_render::RenderPipelineOverrideError::ExecutionAborted {
+                detail: "managed Render threw".to_owned(),
+            })
+        }
+    }
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = frame_outcome_app(&gpu);
+    app.add_resource(acacia_render::AcaciaRenderer::new());
+    app.add_resource(acacia_render::RenderPipelineDiagnostics::default());
+    acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
+    app.add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);
+    let target = app.world.resource::<FrameTarget>().clone();
+
+    acacia_render::install_render_pipeline(&mut app.world, GreenOverridePipeline);
+    settle(&mut app).expect("custom render pipeline override must render in editor view");
+    let green_pixels = {
+        let textures = app.world.resource::<TextureStore>();
+        pollster::block_on(acacia_gpu::read_texture_rgba8(
+            &gpu,
+            textures.texture(target.texture).unwrap(),
+            16,
+            16,
+        ))
+    };
+    assert!(
+        green_pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| *pixel == [0, 255, 0, 255]),
+        "editor view must draw through the installed AcaciaRenderPipeline override"
+    );
+    assert!(
+        app.world
+            .resource::<acacia_render::RenderPipelineDiagnostics>()
+            .is_empty()
+    );
+
+    acacia_render::install_render_pipeline(&mut app.world, PanickingOverridePipeline);
+    settle(&mut app).expect("panicking override must fall back to default render_cameras");
+    let fallback_pixels = {
+        let textures = app.world.resource::<TextureStore>();
+        pollster::block_on(acacia_gpu::read_texture_rgba8(
+            &gpu,
+            textures.texture(target.texture).unwrap(),
+            16,
+            16,
+        ))
+    };
+    assert!(
+        fallback_pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| *pixel == [0, 0, 0, 255]),
+        "fallback must render default camera clear instead of freezing green pixels"
+    );
+    let diagnostics = app
+        .world
+        .resource_mut::<acacia_render::RenderPipelineDiagnostics>()
+        .take();
+    assert_eq!(diagnostics.len(), 1);
+    assert!(diagnostics[0].fell_back_to_default);
+    assert!(matches!(
+        diagnostics[0].error,
+        acacia_render::RenderPipelineOverrideError::Panicked { ref detail }
+            if detail.contains("editor custom render override panic")
+    ));
+
+    acacia_render::install_render_pipeline_host(&mut app.world, std::sync::Arc::new(AbortingOverrideHost));
+    settle(&mut app).expect("aborting override must fall back to default render_cameras");
+    let diagnostics = app
+        .world
+        .resource_mut::<acacia_render::RenderPipelineDiagnostics>()
+        .take();
+    assert_eq!(diagnostics.len(), 1);
+    assert!(diagnostics[0].fell_back_to_default);
+    assert!(matches!(
+        diagnostics[0].error,
+        acacia_render::RenderPipelineOverrideError::ExecutionAborted { ref detail }
+            if detail.contains("managed Render threw")
+    ));
+}

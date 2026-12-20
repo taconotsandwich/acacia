@@ -79,3 +79,7 @@ using Acacia;
     "acacia_render::AcaciaRenderFeatureScript",
     "C# script features subclass AcaciaRenderFeatureAsset and override AddPasses."
 )]
+[assembly: NoCSharpTwin(
+    "acacia_render::AcaciaRenderPipeline::render",
+    "C# exposes AcaciaRenderPipeline.Render as protected virtual for subclasses to override."
+)]

@@ -289,7 +289,7 @@ impl RenderFrame<'_> {
         };
         configure_graph_extents(self.graph, viewport, self.target_settings);
         self.graph.set_sample_count(self.target_settings.sample_count());
-        self.graph.color_start = ColorStart::LoadImported;
+        self.graph.set_color_load();
         self.graph.set_depth_clear(false);
         self.graph
             .import_texture(self.frame_target.output_resource(), self.frame_target.texture);

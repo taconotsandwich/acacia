@@ -654,3 +654,43 @@ fn game_view_pipelines_needing_a_frame_drive_continuous_rendering_when_idle() {
     assert!(driven.surfaces.renderer_advanced);
     render.shutdown();
 }
+
+#[test]
+fn render_pipeline_fallback_diagnostics_surface_as_console_warnings_once() {
+    let viewport = TestWorldView::new(1, 1);
+    let diagnostics = std::rc::Rc::clone(&viewport.render_pipeline_diagnostics);
+    diagnostics
+        .borrow_mut()
+        .push("custom render pipeline panicked: boom; fell back to default render_cameras".to_owned());
+    let render = RenderCoordinator::new(
+        Some(VisibleRenderers {
+            viewport: Box::new(viewport),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
+        }),
+        0,
+    );
+    let mut session = free_size_session(Backend::default());
+    let dock = DockState::new();
+
+    tick(&render, &mut session, &dock);
+    let first = session.publish_snapshot();
+    assert!(
+        first.console_entries.iter().any(|entry| {
+            entry.source == "rendering"
+                && entry.level == acacia_editor::state::ConsoleLevel::Warn
+                && entry.message.contains("fell back to default render_cameras")
+        }),
+        "render pipeline fallback diagnostic must appear as a rendering warning"
+    );
+
+    let count_after_first = first.console_entries.len();
+    tick(&render, &mut session, &dock);
+    let second = session.publish_snapshot();
+    assert_eq!(
+        second.console_entries.len(),
+        count_after_first,
+        "drained diagnostics must not repeat on subsequent ticks"
+    );
+    render.shutdown();
+}

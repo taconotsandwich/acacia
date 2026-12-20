@@ -373,6 +373,39 @@ impl ViewportRenderer {
         self.invalidate_convergence();
         Ok(diagnostics)
     }
+
+    /// Install a custom render pipeline host callback (Rust or managed C#) so
+    /// editor viewport and Game View frames render through its overridden `Render`.
+    pub fn install_render_pipeline_host(
+        &mut self,
+        callback: std::sync::Arc<dyn acacia_render::RenderPipelineCallback>,
+    ) {
+        acacia_render::install_render_pipeline_host(&mut self.app.world, callback);
+        self.invalidate_convergence();
+    }
+
+    /// Install a Rust [`acacia_render::AcaciaRenderPipeline`] override on this view.
+    pub fn install_render_pipeline<P: acacia_render::AcaciaRenderPipeline>(&mut self, pipeline: P) {
+        acacia_render::install_render_pipeline(&mut self.app.world, pipeline);
+        self.invalidate_convergence();
+    }
+
+    /// Remove any installed custom render pipeline override so this view renders
+    /// with the default camera loop.
+    pub fn clear_render_pipeline_host(&mut self) {
+        acacia_render::clear_render_pipeline_host(&mut self.app.world);
+        self.invalidate_convergence();
+    }
+
+    /// Drain diagnostics recorded when a custom render pipeline's overridden `Render`
+    /// failed and this view fell back to default camera rendering.
+    pub fn take_render_pipeline_diagnostics(&mut self) -> Vec<String> {
+        self.app
+            .world
+            .get_resource_mut::<acacia_render::RenderPipelineDiagnostics>()
+            .map(|diagnostics| diagnostics.take().into_iter().map(|entry| entry.to_string()).collect())
+            .unwrap_or_default()
+    }
 }
     };
 }

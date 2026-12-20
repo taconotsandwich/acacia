@@ -12,6 +12,10 @@ namespace Acacia.Engine.Rendering;
 /// <summary>Project-level Acacia render pipeline asset.</summary>
 [IgnoreUnknownKeys]
 [ProjectSettings("render_pipeline")]
+[NoRustTwin(
+    "Authoring pipeline asset; Rust AcaciaRenderPipelineAsset is engine settings outside script, while "
+        + "AcaciaRenderPipeline pairs with the Rust AcaciaRenderPipeline trait."
+)]
 public class AcaciaRenderPipelineAsset : AcaciaDataAsset
 {
     [SerializeField]
@@ -190,6 +194,20 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
                 : AssetRef<AcaciaRendererAsset>.Parse(_defaultCamera2dRenderer),
             _ => throw new ArgumentOutOfRangeException(nameof(sourceKind), sourceKind, null),
         };
+    }
+
+    /// <summary>
+    /// Create the runtime <see cref="AcaciaRenderPipeline"/> instance for this asset.
+    /// Override in a subclass to customize per-frame rendering.
+    /// </summary>
+    protected virtual AcaciaRenderPipeline CreatePipeline() => new(this);
+
+    internal AcaciaRenderPipeline CreatePipelineInstance()
+    {
+        var pipeline = CreatePipeline();
+        if (pipeline is null)
+            throw new InvalidOperationException($"{GetType().FullName}.CreatePipeline() returned null.");
+        return pipeline;
     }
 
     internal IReadOnlyList<AcaciaRenderPipelineDiagnostic> Validate()
