@@ -36017,121 +36017,241 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Get the number of features in the render pipeline.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_count")]
+    /// <summary>Get the number of features in the addressed renderer (kind, renderer ID; null or nil means the kind's default).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_renderer_get_feature_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_render_pipeline_get_feature_count_native();
+    private static partial int acacia_renderer_get_feature_count_native(uint kind, IntPtr renderer_id_ptr);
 
-    internal static int acacia_render_pipeline_get_feature_count()
+    internal static int acacia_renderer_get_feature_count(uint kind, IntPtr renderer_id_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_pipeline_get_feature_count_native();
+            return acacia_renderer_get_feature_count_native(kind, renderer_id_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_pipeline_get_feature_count_native();
+            return acacia_renderer_get_feature_count_native(kind, renderer_id_ptr);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_get_feature_count", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_renderer_get_feature_count", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the feature ID at the given index into a buffer. Returns bytes written, negative required size, or 0 if out of range.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_id")]
+    /// <summary>Read the feature ID at the given index of the addressed renderer into a buffer. Returns bytes written, negative required size, or 0 if out of range.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_renderer_get_feature_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_render_pipeline_get_feature_id_native(int index, IntPtr out_buf, int buf_len);
+    private static partial int acacia_renderer_get_feature_id_native(uint kind, IntPtr renderer_id_ptr, int index, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_render_pipeline_get_feature_id(int index, IntPtr out_buf, int buf_len)
+    internal static int acacia_renderer_get_feature_id(uint kind, IntPtr renderer_id_ptr, int index, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_pipeline_get_feature_id_native(index, out_buf, buf_len);
+            return acacia_renderer_get_feature_id_native(kind, renderer_id_ptr, index, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_pipeline_get_feature_id_native(index, out_buf, buf_len);
+            return acacia_renderer_get_feature_id_native(kind, renderer_id_ptr, index, out_buf, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_get_feature_id", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_renderer_get_feature_id", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the feature display name at the given index into a buffer. Returns bytes written, negative required size, or 0 if out of range.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_name")]
+    /// <summary>Read the feature display name at the given index of the addressed renderer into a buffer. Returns bytes written, negative required size, or 0 if out of range.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_renderer_get_feature_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_render_pipeline_get_feature_name_native(int index, IntPtr out_buf, int buf_len);
+    private static partial int acacia_renderer_get_feature_name_native(uint kind, IntPtr renderer_id_ptr, int index, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_render_pipeline_get_feature_name(int index, IntPtr out_buf, int buf_len)
+    internal static int acacia_renderer_get_feature_name(uint kind, IntPtr renderer_id_ptr, int index, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_pipeline_get_feature_name_native(index, out_buf, buf_len);
+            return acacia_renderer_get_feature_name_native(kind, renderer_id_ptr, index, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_pipeline_get_feature_name_native(index, out_buf, buf_len);
+            return acacia_renderer_get_feature_name_native(kind, renderer_id_ptr, index, out_buf, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_get_feature_name", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_renderer_get_feature_name", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Get whether the feature at the given index is enabled (1) or disabled (0).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_enabled")]
+    /// <summary>Get whether the feature at the given index of the addressed renderer is enabled (1) or disabled (0).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_renderer_get_feature_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_render_pipeline_get_feature_enabled_native(int index);
+    private static partial byte acacia_renderer_get_feature_enabled_native(uint kind, IntPtr renderer_id_ptr, int index);
 
-    internal static byte acacia_render_pipeline_get_feature_enabled(int index)
+    internal static byte acacia_renderer_get_feature_enabled(uint kind, IntPtr renderer_id_ptr, int index)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_pipeline_get_feature_enabled_native(index);
+            return acacia_renderer_get_feature_enabled_native(kind, renderer_id_ptr, index);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_pipeline_get_feature_enabled_native(index);
+            return acacia_renderer_get_feature_enabled_native(kind, renderer_id_ptr, index);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_get_feature_enabled", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_renderer_get_feature_enabled", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set a feature's enabled state by its stable ID string.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_set_feature_enabled")]
+    /// <summary>Set a feature's enabled state by its stable ID string on the addressed renderer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_renderer_set_feature_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render_pipeline_set_feature_enabled_native(IntPtr id_ptr, int id_len, byte enabled);
+    private static partial StatusCode acacia_renderer_set_feature_enabled_native(uint kind, IntPtr renderer_id_ptr, IntPtr id_ptr, int id_len, byte enabled);
 
-    internal static StatusCode acacia_render_pipeline_set_feature_enabled(IntPtr id_ptr, int id_len, byte enabled)
+    internal static StatusCode acacia_renderer_set_feature_enabled(uint kind, IntPtr renderer_id_ptr, IntPtr id_ptr, int id_len, byte enabled)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render_pipeline_set_feature_enabled_native(id_ptr, id_len, enabled);
+            return acacia_renderer_set_feature_enabled_native(kind, renderer_id_ptr, id_ptr, id_len, enabled);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render_pipeline_set_feature_enabled_native(id_ptr, id_len, enabled);
+            return acacia_renderer_set_feature_enabled_native(kind, renderer_id_ptr, id_ptr, id_len, enabled);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_set_feature_enabled", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_renderer_set_feature_enabled", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Set one setting of a feature on the addressed renderer from a binary-value encoded Value.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_renderer_set_feature_setting")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_renderer_set_feature_setting_native(uint kind, IntPtr renderer_id_ptr, IntPtr id_ptr, int id_len, IntPtr key_ptr, int key_len, IntPtr value_ptr, int value_len);
+
+    internal static StatusCode acacia_renderer_set_feature_setting(uint kind, IntPtr renderer_id_ptr, IntPtr id_ptr, int id_len, IntPtr key_ptr, int key_len, IntPtr value_ptr, int value_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_renderer_set_feature_setting_native(kind, renderer_id_ptr, id_ptr, id_len, key_ptr, key_len, value_ptr, value_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_renderer_set_feature_setting_native(kind, renderer_id_ptr, id_ptr, id_len, key_ptr, key_len, value_ptr, value_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_renderer_set_feature_setting", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Construct and insert a registered render feature into the addressed renderer. Empty event uses the feature default; has_order 0 uses default order; empty settings uses an empty table.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_renderer_insert_feature")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_renderer_insert_feature_native(uint kind, IntPtr renderer_id_ptr, IntPtr id_ptr, int id_len, byte enabled, IntPtr event_ptr, int event_len, byte has_order, int order, IntPtr settings_ptr, int settings_len);
+
+    internal static StatusCode acacia_renderer_insert_feature(uint kind, IntPtr renderer_id_ptr, IntPtr id_ptr, int id_len, byte enabled, IntPtr event_ptr, int event_len, byte has_order, int order, IntPtr settings_ptr, int settings_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_renderer_insert_feature_native(kind, renderer_id_ptr, id_ptr, id_len, enabled, event_ptr, event_len, has_order, order, settings_ptr, settings_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_renderer_insert_feature_native(kind, renderer_id_ptr, id_ptr, id_len, enabled, event_ptr, event_len, has_order, order, settings_ptr, settings_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_renderer_insert_feature", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Remove a render feature by ID from the addressed renderer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_renderer_remove_feature")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_renderer_remove_feature_native(uint kind, IntPtr renderer_id_ptr, IntPtr id_ptr, int id_len);
+
+    internal static StatusCode acacia_renderer_remove_feature(uint kind, IntPtr renderer_id_ptr, IntPtr id_ptr, int id_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_renderer_remove_feature_native(kind, renderer_id_ptr, id_ptr, id_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_renderer_remove_feature_native(kind, renderer_id_ptr, id_ptr, id_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_renderer_remove_feature", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Move a render feature within the addressed renderer by RenderPassEvent name (empty keeps the current event) and order.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_renderer_move_feature")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_renderer_move_feature_native(uint kind, IntPtr renderer_id_ptr, IntPtr id_ptr, int id_len, IntPtr event_ptr, int event_len, int order);
+
+    internal static StatusCode acacia_renderer_move_feature(uint kind, IntPtr renderer_id_ptr, IntPtr id_ptr, int id_len, IntPtr event_ptr, int event_len, int order)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_renderer_move_feature_native(kind, renderer_id_ptr, id_ptr, id_len, event_ptr, event_len, order);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_renderer_move_feature_native(kind, renderer_id_ptr, id_ptr, id_len, event_ptr, event_len, order);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_renderer_move_feature", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Encode the native SettingSchema for a feature ID (or the kind's renderer settings when id_len is 0) as a binary-value table.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_renderer_get_setting_info")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_renderer_get_setting_info_native(uint kind, IntPtr renderer_id_ptr, IntPtr id_ptr, int id_len, IntPtr out_ptr, uint capacity, IntPtr required);
+
+    internal static StatusCode acacia_renderer_get_setting_info(uint kind, IntPtr renderer_id_ptr, IntPtr id_ptr, int id_len, IntPtr out_ptr, uint capacity, IntPtr required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_renderer_get_setting_info_native(kind, renderer_id_ptr, id_ptr, id_len, out_ptr, capacity, required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_renderer_get_setting_info_native(kind, renderer_id_ptr, id_ptr, id_len, out_ptr, capacity, required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_renderer_get_setting_info", __ffiStart);
         }
     }
 

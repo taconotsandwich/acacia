@@ -457,7 +457,8 @@ fn three_dimensional_render_exports_infer_render3d_package() {
         "acacia_project_material_set_texture",
         "acacia_project_material_set_uniform",
         "acacia_mesh_asset_vertex_count",
-        "acacia_render_pipeline_get_feature_count",
+        "acacia_render_pipeline_get_quality_level",
+        "acacia_renderer_get_feature_count",
     ] {
         assert_eq!(inferred_ffi_package(name), Some("acacia-rendering3d"));
     }

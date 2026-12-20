@@ -2868,17 +2868,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_render_pipeline_apply_config();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-        fn acacia_render_pipeline_get_feature_count();
-        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-        fn acacia_render_pipeline_get_feature_enabled();
-        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-        fn acacia_render_pipeline_get_feature_id();
-        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-        fn acacia_render_pipeline_get_feature_name();
-        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_render_pipeline_get_quality_level();
-        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-        fn acacia_render_pipeline_set_feature_enabled();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_render_pipeline_set_quality_level();
         #[cfg(feature = "acacia-rendering")]
@@ -2891,6 +2881,26 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_render_texture_get_width();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_render_zones_get();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_renderer_get_feature_count();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_renderer_get_feature_enabled();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_renderer_get_feature_id();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_renderer_get_feature_name();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_renderer_get_setting_info();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_renderer_insert_feature();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_renderer_move_feature();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_renderer_remove_feature();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_renderer_set_feature_enabled();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_renderer_set_feature_setting();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_add_force();
         #[cfg(feature = "acacia-physics2d")]
@@ -6718,17 +6728,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_render_pipeline_apply_config as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-    black_box(acacia_render_pipeline_get_feature_count as *const () as usize);
-    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-    black_box(acacia_render_pipeline_get_feature_enabled as *const () as usize);
-    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-    black_box(acacia_render_pipeline_get_feature_id as *const () as usize);
-    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-    black_box(acacia_render_pipeline_get_feature_name as *const () as usize);
-    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_render_pipeline_get_quality_level as *const () as usize);
-    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-    black_box(acacia_render_pipeline_set_feature_enabled as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_render_pipeline_set_quality_level as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
@@ -6741,6 +6741,26 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_render_texture_get_width as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_render_zones_get as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_renderer_get_feature_count as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_renderer_get_feature_enabled as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_renderer_get_feature_id as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_renderer_get_feature_name as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_renderer_get_setting_info as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_renderer_insert_feature as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_renderer_move_feature as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_renderer_remove_feature as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_renderer_set_feature_enabled as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_renderer_set_feature_setting as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_add_force as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]

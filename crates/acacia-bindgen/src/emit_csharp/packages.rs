@@ -4,7 +4,7 @@ pub(super) fn csharp_function_package(function: &FunctionDesc) -> Option<&str> {
     // The render-pipeline natives are compiled under either renderer package
     // (see `emit_rust::ffi_retention_cfg`), so their managed declarations must
     // not be gated on the 3D package alone.
-    if function.name.starts_with("acacia_render_pipeline") {
+    if function.name.starts_with("acacia_render_pipeline") || function.name.starts_with("acacia_renderer_") {
         return Some("internal-render-pipeline");
     }
     let package = function.package.trim();

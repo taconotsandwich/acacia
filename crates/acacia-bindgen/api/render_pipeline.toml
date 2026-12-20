@@ -1,46 +1,129 @@
 [[functions]]
-name = "acacia_render_pipeline_get_feature_count"
-returns = "i32"
-params = []
-doc = "Get the number of features in the render pipeline."
-
-[[functions]]
-name = "acacia_render_pipeline_get_feature_id"
+name = "acacia_renderer_get_feature_count"
 returns = "i32"
 params = [
+    { name = "kind", type = "u32" },
+    { name = "renderer_id_ptr", type = "*const u8" },
+]
+doc = "Get the number of features in the addressed renderer (kind, renderer ID; null or nil means the kind's default)."
+
+[[functions]]
+name = "acacia_renderer_get_feature_id"
+returns = "i32"
+params = [
+    { name = "kind", type = "u32" },
+    { name = "renderer_id_ptr", type = "*const u8" },
     { name = "index", type = "i32" },
     { name = "out_buf", type = "*mut u8" },
     { name = "buf_len", type = "i32" },
 ]
-doc = "Read the feature ID at the given index into a buffer. Returns bytes written, negative required size, or 0 if out of range."
+doc = "Read the feature ID at the given index of the addressed renderer into a buffer. Returns bytes written, negative required size, or 0 if out of range."
 
 [[functions]]
-name = "acacia_render_pipeline_get_feature_name"
+name = "acacia_renderer_get_feature_name"
 returns = "i32"
 params = [
+    { name = "kind", type = "u32" },
+    { name = "renderer_id_ptr", type = "*const u8" },
     { name = "index", type = "i32" },
     { name = "out_buf", type = "*mut u8" },
     { name = "buf_len", type = "i32" },
 ]
-doc = "Read the feature display name at the given index into a buffer. Returns bytes written, negative required size, or 0 if out of range."
+doc = "Read the feature display name at the given index of the addressed renderer into a buffer. Returns bytes written, negative required size, or 0 if out of range."
 
 [[functions]]
-name = "acacia_render_pipeline_get_feature_enabled"
+name = "acacia_renderer_get_feature_enabled"
 returns = "u8"
 params = [
+    { name = "kind", type = "u32" },
+    { name = "renderer_id_ptr", type = "*const u8" },
     { name = "index", type = "i32" },
 ]
-doc = "Get whether the feature at the given index is enabled (1) or disabled (0)."
+doc = "Get whether the feature at the given index of the addressed renderer is enabled (1) or disabled (0)."
 
 [[functions]]
-name = "acacia_render_pipeline_set_feature_enabled"
+name = "acacia_renderer_set_feature_enabled"
 returns = "StatusCode"
 params = [
+    { name = "kind", type = "u32" },
+    { name = "renderer_id_ptr", type = "*const u8" },
     { name = "id_ptr", type = "*const u8" },
     { name = "id_len", type = "i32" },
     { name = "enabled", type = "u8" },
 ]
-doc = "Set a feature's enabled state by its stable ID string."
+doc = "Set a feature's enabled state by its stable ID string on the addressed renderer."
+
+[[functions]]
+name = "acacia_renderer_set_feature_setting"
+returns = "StatusCode"
+params = [
+    { name = "kind", type = "u32" },
+    { name = "renderer_id_ptr", type = "*const u8" },
+    { name = "id_ptr", type = "*const u8" },
+    { name = "id_len", type = "i32" },
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "value_ptr", type = "*const u8" },
+    { name = "value_len", type = "i32" },
+]
+doc = "Set one setting of a feature on the addressed renderer from a binary-value encoded Value."
+
+[[functions]]
+name = "acacia_renderer_insert_feature"
+returns = "StatusCode"
+params = [
+    { name = "kind", type = "u32" },
+    { name = "renderer_id_ptr", type = "*const u8" },
+    { name = "id_ptr", type = "*const u8" },
+    { name = "id_len", type = "i32" },
+    { name = "enabled", type = "u8" },
+    { name = "event_ptr", type = "*const u8" },
+    { name = "event_len", type = "i32" },
+    { name = "has_order", type = "u8" },
+    { name = "order", type = "i32" },
+    { name = "settings_ptr", type = "*const u8" },
+    { name = "settings_len", type = "i32" },
+]
+doc = "Construct and insert a registered render feature into the addressed renderer. Empty event uses the feature default; has_order 0 uses default order; empty settings uses an empty table."
+
+[[functions]]
+name = "acacia_renderer_remove_feature"
+returns = "StatusCode"
+params = [
+    { name = "kind", type = "u32" },
+    { name = "renderer_id_ptr", type = "*const u8" },
+    { name = "id_ptr", type = "*const u8" },
+    { name = "id_len", type = "i32" },
+]
+doc = "Remove a render feature by ID from the addressed renderer."
+
+[[functions]]
+name = "acacia_renderer_move_feature"
+returns = "StatusCode"
+params = [
+    { name = "kind", type = "u32" },
+    { name = "renderer_id_ptr", type = "*const u8" },
+    { name = "id_ptr", type = "*const u8" },
+    { name = "id_len", type = "i32" },
+    { name = "event_ptr", type = "*const u8" },
+    { name = "event_len", type = "i32" },
+    { name = "order", type = "i32" },
+]
+doc = "Move a render feature within the addressed renderer by RenderPassEvent name (empty keeps the current event) and order."
+
+[[functions]]
+name = "acacia_renderer_get_setting_info"
+returns = "StatusCode"
+params = [
+    { name = "kind", type = "u32" },
+    { name = "renderer_id_ptr", type = "*const u8" },
+    { name = "id_ptr", type = "*const u8" },
+    { name = "id_len", type = "i32" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "capacity", type = "u32" },
+    { name = "required", type = "*mut u32" },
+]
+doc = "Encode the native SettingSchema for a feature ID (or the kind's renderer settings when id_len is 0) as a binary-value table."
 
 [[functions]]
 name = "acacia_render_pipeline_apply_config"

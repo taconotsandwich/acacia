@@ -74,6 +74,10 @@ fn rendered_frame_reads_back_through_screen_capture_calls() {
     world.insert_resource(TexturePool::new());
     world.insert_resource(RenderGraph::new(width, height));
     world.insert_resource(AcaciaRenderer::new());
+    world.insert_resource(acacia_render::config::RenderFeatureConstructorRegistry::new());
+    let empty_config = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(acacia_binary::Table::new()))
+        .expect("empty config encodes");
+    acacia_render::config::apply_authored_config(&mut world, &empty_config).expect("empty renderer assembles");
     world.insert_resource(gpu);
 
     {
