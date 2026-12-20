@@ -22,6 +22,7 @@ Package: `acacia-graph`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
+| `geometry` | `GraphViewport`, `GraphNodeBoxMetrics`: pan/zoom clamping and node port anchor layout (crate-private) |
 | `graph_authoring` | `GraphEditorSnapshot`, `GraphViewState`, `GraphImportState`, `GraphEditOutcome`, palette and template options, `GraphAuthoringError`; the open graph's source, view, diagnostics and import feedback |
 | `session` | `GraphEditing` and `GraphSession` on `EditorSession`: open, reload, close, `apply_graph_commands`, nodes, edges, regions, lists, references, clipboard; `session::schemas` holds the declared domains and `GraphSchemaHookError` |
 | `project` | `open_graph_asset_source`, `create_graph_asset`, `commit_graph_edit_journaled` |
@@ -79,7 +80,7 @@ Package: `acacia-graph`. Zone: tooling.
   `acacia-editor-build` to build.
 - `schemas`: `acacia-editor-rs`, `acacia-script-rs`, `acacia-shader`.
   `host`: `acacia-editor`, `acacia-editor-host`, `acacia-import`,
-  `acacia-asset`, `acacia-graph-view`, `acacia-api-desc`.
+  `acacia-asset`, `acacia-api-desc`.
 - `behavior`: `acacia-behavior` (`graph-authoring`, `inspection`),
   `acacia-binary`, `acacia-paths`. `animation3d`: `acacia-animation3d`
   (`graph-authoring`), `acacia-value`. `shell`: `acacia-editor-ui`, the

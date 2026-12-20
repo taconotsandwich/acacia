@@ -426,11 +426,7 @@ fn collect_port_geometry(
                 (true, row)
             }
         };
-        let metrics = acacia_graph_view::geometry::GraphNodeBoxMetrics::new(
-            NODE_HEADER_HEIGHT,
-            NODE_HEADER_HEIGHT + 20.0,
-            PORT_ROW_HEIGHT,
-        );
+        let metrics = crate::geometry::GraphNodeBoxMetrics::new(NODE_HEADER_HEIGHT + 20.0, PORT_ROW_HEIGHT);
         let anchor = metrics.port_anchor([layout.x, layout.y], [layout.width, layout.height], on_right, Some(row));
         let [x, y] = anchor;
         let rect = Rect {
