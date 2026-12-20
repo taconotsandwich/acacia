@@ -1,7 +1,6 @@
 use acacia_editor::{host::EditorHost, session::EditorSession};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue, routes::route_spec};
 use acacia_graph_editor::routes::api;
-use acacia_graph_editor::session::GraphEditing;
 
 #[test]
 fn the_linked_graph_query_agrees_with_session_dispatch_without_a_graph() {
@@ -51,39 +50,4 @@ fn shader_graph_compile_route_accepts_graph_color_vector_args() {
     let response = host.dispatch(&mut session, request);
     assert!(response.is_success(), "{response:?}");
     assert_eq!(snapshot, response);
-}
-
-#[cfg(feature = "schemas")]
-#[test]
-fn executable_graph_schemas_follow_extension_install_reload_and_shutdown() {
-    crate::initialize_editor_registry();
-    use acacia_editor_host::editor_services::fixture::{install_linked_editors, services_for_session};
-
-    let project = tempfile::tempdir().unwrap();
-    std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"graph-extensions\"\n[engine.packages]\nenabled = []\n",
-    )
-    .unwrap();
-    let services = services_for_session(EditorSession::new());
-    let has_shader = || {
-        services
-            .session()
-            .borrow()
-            .graphs()
-            .graph_templates()
-            .iter()
-            .any(|template| template.key == "acacia.shader.template.unlit")
-    };
-    assert!(!has_shader());
-    install_linked_editors(&services, project.path(), &["acacia_graph_editor"]);
-    assert!(has_shader());
-    install_linked_editors(&services, project.path(), &["acacia_graph_editor"]);
-    assert!(has_shader());
-    install_linked_editors(&services, project.path(), &[]);
-    assert!(!has_shader());
-    install_linked_editors(&services, project.path(), &["acacia_graph_editor"]);
-    assert!(has_shader());
-    services.shutdown_with_host();
-    assert!(!has_shader());
 }

@@ -27,6 +27,20 @@ mod present;
 #[cfg(any(feature = "runtime", feature = "host"))]
 mod project_shaders;
 
+#[cfg(feature = "graph")]
+mod shader;
+
+#[cfg(feature = "graph")]
+pub use shader::ShaderGraphSchema;
+
+#[cfg(all(test, feature = "graph"))]
+#[path = "tests/shader.rs"]
+mod shader_tests;
+
+#[cfg(all(test, feature = "host", feature = "graph", feature = "test-support"))]
+#[path = "tests/shader_extension_hooks.rs"]
+mod shader_extension_hooks_tests;
+
 #[cfg(all(test, feature = "runtime"))]
 mod tests;
 
@@ -66,6 +80,8 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
 fn initialize_editor_registry() {
     acacia_editor_protocol::ensure_editor_registry_with(|registry| {
         register(registry);
+        #[cfg(feature = "graph")]
+        acacia_graph_editor::register(registry);
         // The 3D package marks its lights and cameras with icons; the tests
         // here link no package editor, so they mark the two they draw.
         for (component, kind) in [

@@ -10,17 +10,6 @@ publish = false
 # the package.
 
 [features]
-default = ["schemas"]
-# The graph domains' schemas, which run in the editor's script runtime. The
-# headless editor CLI links only the routes and their host handlers, so it
-# leaves them out and does not reach the script runtime.
-schemas = [
-    "dep:acacia-core",
-    "dep:acacia-editor-rs",
-    "dep:acacia-script-rs",
-    "dep:acacia-script-host",
-    "dep:acacia-shader",
-]
 routes = []
 host = [
     "dep:acacia-api-desc",
@@ -66,10 +55,8 @@ acacia-editor = { path = "../acacia-editor", default-features = false, optional 
 linkme.workspace = true
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
-acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"], optional = true }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
-acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-graph = { path = "../acacia-graph" }
 acacia-shader = { path = "../acacia-shader", features = ["graph-authoring"], optional = true }
 acacia-ui-script = { path = "../acacia-ui-script", optional = true }

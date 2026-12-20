@@ -45,10 +45,23 @@ post-test-support = ["test-support"]
 benchmarks = ["host", "test-support", "acacia-editor-host/benchmarks"]
 
 test-control = ["test-support"]
+graph = [
+    "dep:acacia-graph-editor",
+    "dep:acacia-graph",
+    "dep:acacia-editor-rs",
+    "acacia-editor-rs/graph",
+    "dep:acacia-script-rs",
+    "dep:acacia-script-host",
+    "dep:acacia-shader",
+    "acacia-shader/graph-authoring",
+]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-graph = { path = "../acacia-graph", optional = true }
+acacia-graph-editor = { path = "../acacia-graph-editor", default-features = false, optional = true }
 acacia-paths = { path = "../acacia-paths", optional = true }
 acacia-app = { path = "../acacia-app", features = ["authoring", "profiler-gpu"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
@@ -80,6 +93,8 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["world-view", "import-fixtures"], optional = true }
@@ -97,6 +112,7 @@ toml = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-graph-editor = { path = "../acacia-graph-editor", default-features = false, features = ["host"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
 acacia-paths = { path = "../acacia-paths" }

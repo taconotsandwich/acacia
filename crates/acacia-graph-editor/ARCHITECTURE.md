@@ -1,8 +1,8 @@
 # acacia-graph-editor
 
 The editor side of the `acacia-graph` package: the authoring session of an
-open graph and its routes, the shader schema, the shared inspector-line
-window helper, and with `shell` the Graph panel.
+open graph and its routes, the shared inspector-line window helper, and
+with `shell` the Graph panel.
 
 Package: `acacia-graph`. Zone: tooling.
 
@@ -12,8 +12,8 @@ Package: `acacia-graph`. Zone: tooling.
   commits each gesture as one graph transaction on its source bytes.
 - Projects the open graph into the rows, geometry and hit rects the Graph
   panel draws, and serves the `Acacia.Editor.Authoring.Graph.*` routes.
-- Declares the shader schema; other domain schemas and inspector windows
-  live in their own domain editor crates.
+- Holds no domain schema or inspector window: each domain declares its
+  schema and companion windows in its own editor crate.
 - Holds no compiler: compiling and baking are `acacia-graph-import` and
   the domain crates' compilers.
 
@@ -29,7 +29,6 @@ Package: `acacia-graph`. Zone: tooling.
 | `graph_surface`, `frame`, `snapshot` | `GraphSurfaceState`, gestures, menus, `GraphPanel` and `GraphProjectionError`; `GraphFrame` through `GraphSessionHandle`; `GraphPanelSnapshot` |
 | `routes`, `host` | `ROUTES` (`GraphRoute`), in a shader group and a package group; the `acacia-graph` package route handler |
 | `extension_hooks` | Installs the schemas running Rust editors declare, with hooks for connections and validation |
-| `shader` | `ShaderGraphSchema`: `graph_schema` provider for `acacia.shader` |
 | `inspector_lines` | Shared inspector window helper (`InspectorWindowCore`, `InspectorModel`, `InspectorLine`, `InspectorRouteError`, `InspectorRoutes`) and `editor-assets/inspector.css` used by domain editor crates |
 | `shell` (private) | `GRAPH_PANEL` in `SHELL_PANELS`, `GRAPH_ASSETS` in `ASSET_CREATE_ITEMS` |
 
@@ -65,29 +64,28 @@ Package: `acacia-graph`. Zone: tooling.
    framing are transient view state.
 4. A domain no editor declares keeps the generic rules: the palette offers
    the kinds the document holds and ports connect by type.
-5. The schemas run in the editor's Rust script runtime (`schemas`). The
-   headless editor CLI links `host` alone and does not reach that runtime.
+5. Domain schemas run in the editor's Rust script runtime in their own
+   editor crates. The headless editor CLI links `host` alone and does not
+   reach that runtime.
 6. Domain inspector models read only through editor routes, so a panel, a
    piped session and a test get the same answers.
 
 ## Dependencies
 
 - Always `acacia-graph`, `acacia-editor-protocol`, `linkme`.
-- `schemas`: `acacia-editor-rs`, `acacia-script-rs`, `acacia-shader`.
-  `host`: `acacia-editor`, `acacia-editor-host`, `acacia-import`,
-  `acacia-asset`, `acacia-api-desc`.
+- `host`: `acacia-editor`, `acacia-editor-host`, `acacia-import`,
+  `acacia-asset`, `acacia-api-desc`, `acacia-shader`.
 - `inspector`: `acacia-editor-rs`, `serde_json`.
   `shell`: `acacia-editor-ui`, the `acacia-ui-*` crates, `acacia-window`.
 - Dev: `acacia-paths`, for the shared editor driver the integration tests
   include, which finds the editor UI under the engine source root.
 - Dependents: `acacia-editor-app` (`host`, `shell`), `acacia-editor-cli`
   (`host`, no default features), `acacia-animation3d-editor`,
-  `acacia-behavior-editor`, `acacia-audio-media-editor` and
-  `acacia-audio-workspace-editor`.
+  `acacia-behavior-editor`, `acacia-audio-media-editor`,
+  `acacia-audio-workspace-editor` and `acacia-rendering-editor`.
 
 ## Features
 
-- `schemas` (default): the shader schema and the script runtime crates.
 - `routes`: the route declarations. `host`: the session, projection,
   route handler and extension hooks; implies `routes`.
 - `inspector`: exposes `inspector_lines` for domain inspector windows.
@@ -97,11 +95,10 @@ Package: `acacia-graph`. Zone: tooling.
 
 - `src/tests/`: projection (hit testing, wires, minimap and snap,
   properties), surface gestures and menus, the session (clipboard,
-  connections, hierarchy, previews, properties, schemas, an empty
-  domain) and the shader schema.
-- `tests/integration/main.rs` (needs `host`): route dispatch and the
-  schema lifecycle across extension reloads; with `shell`, the mounted
-  panel's drags, sliders, fields, menus, navigation and zoom.
+  connections, hierarchy, previews, properties, schemas and an empty
+  domain).
+- `tests/integration/main.rs` (needs `host`): route dispatch; with `shell`,
+  the mounted panel's drags, sliders, fields, menus, navigation and zoom.
 - Steps: `breadth.acacia-graph-editor` (features `host`, `shell`);
   `fast.graph-editor-tests` (the integration tests, with `host`, `shell`).
 

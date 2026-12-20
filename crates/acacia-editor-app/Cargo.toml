@@ -388,6 +388,7 @@ editor-package-acacia-graph = [
     "acacia-audio-workspace-editor?/graph",
     "acacia-audio-media-editor?/graph",
     "acacia-behavior-editor?/graph",
+    "acacia-rendering-editor?/graph",
     "dep:acacia-graph-editor",
 ]
 editor-package-acacia-tilemap = [
