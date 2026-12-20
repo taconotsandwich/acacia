@@ -59,7 +59,6 @@ mod reduce;
 mod routing;
 mod scrolling;
 mod select;
-mod shortcut;
 mod split;
 mod system;
 mod text_edit;

@@ -398,7 +398,7 @@ pub(super) fn actions() {
         scope.capture_stop_events,
         UIEventSet::of(UIEventId::Scroll, UIEventPhase::Update)
     );
-    a_chord_stands_for_the_command_the_element_named();
+    aria_keyshortcuts_is_a_label_only();
     a_release_over_a_compatible_target_drops_on_it_and_then_ends();
     event_delivery::a_listening_ancestor_receives_a_copy_naming_where_it_happened();
     event_delivery::an_element_an_event_stops_at_hears_it_and_ends_the_way_up();

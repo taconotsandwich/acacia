@@ -1,7 +1,8 @@
 use super::{CurveDomain, CurveEditor, CurveSurface, editor::CurveEdit};
 use crate::{EditorGui, EditorGuiError, UIPresentation, UIPresentationError};
 use acacia_ui_api::{
-    UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton, presentation::UIActionEvent,
+    UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton, UIValueData,
+    presentation::UIActionEvent,
 };
 use std::{fmt, rc::Rc};
 
@@ -233,11 +234,38 @@ where
         })?;
     }
     gui.on_action(&format!("{id}-surface"), move |window, gui, action| {
+        if let Some(key) = key_down(&action) {
+            match key {
+                "Escape" if editor(window).cancel() => {
+                    finish(window, gui, None)?;
+                }
+                "Delete" => {
+                    if let Some(edit) = editor(window).delete_selected() {
+                        finish(window, gui, Some(edit))?;
+                    }
+                }
+                _ => {}
+            }
+            return Ok(());
+        }
         if pan(editor(window), action) {
             finish(window, gui, None)?;
         }
         Ok(())
     })
+}
+
+fn key_down<'a>(action: &'a UIActionEvent<'a>) -> Option<&'a str> {
+    if action.event.what() != (UIEventId::Key, UIEventPhase::Start) {
+        return None;
+    }
+    let Ok(UIActionPayloadData::Value(value)) = action.event.payload.data() else {
+        return None;
+    };
+    let Ok(UIValueData::Text(text)) = value.data() else {
+        return None;
+    };
+    action.message.string(text).ok()
 }
 
 enum Gesture<I> {

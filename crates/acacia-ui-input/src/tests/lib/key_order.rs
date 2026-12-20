@@ -53,11 +53,10 @@ fn text_typed_before_a_click_in_the_same_frame_stays_where_it_was_typed() {
 }
 
 #[test]
-fn a_shortcut_and_a_tab_beside_typing_act_once_each() {
+fn a_modified_key_and_a_tab_beside_typing_act_once_each() {
     let (mut world, entity) = input_canvas(TWO_FIELDS_AND_A_CHORD, 300, 100);
     let first = node_index(&world, entity, "#first");
     let second = node_index(&world, entity, "#second");
-    let save = node_index(&world, entity, "#save");
     pointer_frame(&mut world, IN_FIRST, &["LeftButton"]);
     pointer_frame(&mut world, IN_FIRST, &[]);
 
@@ -68,8 +67,8 @@ fn a_shortcut_and_a_tab_beside_typing_act_once_each() {
     );
     assert_eq!(
         commands(&world),
-        vec![(entity, save, acacia_ui_api::UIActionId::from_name("--save"))],
-        "the chord pressed between letters should still ask for its command, once"
+        Vec::new(),
+        "aria-keyshortcuts is a label only and fires no command"
     );
     assert_eq!(field_text(&world, entity, first), "ab");
     assert_eq!(field_text(&world, entity, second), "cd");

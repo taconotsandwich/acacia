@@ -477,14 +477,10 @@ fn resolve_keyboard_ui_actions(
         key_name == "Escape" && !ctx.default_non_ui_claims_escape
     };
 
-    let navigation = if key_name == "Tab" {
-        Some(if facts.shift {
-            UIFocusDirection::Previous
-        } else {
-            UIFocusDirection::Next
+    let navigation = if ctx.ui_map_active {
+        nav_id.and_then(|id| {
+            crate::ui_actions::match_ui_navigate_path(ctx.maps, id, ctx.scheme, control_path, facts.shift)
         })
-    } else if ctx.ui_map_active {
-        nav_id.and_then(|id| crate::ui_actions::match_ui_navigate_path(ctx.maps, id, ctx.scheme, control_path))
     } else {
         raw_navigation(Some(key_name), facts.shift)
     };

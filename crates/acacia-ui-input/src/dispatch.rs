@@ -16,7 +16,7 @@ use super::routing::RoutedFrame;
 use super::scrolling::Scrolling;
 use super::system::WindowAnswer;
 use super::*;
-use super::{drag, focus, navigate, popup, shortcut, window};
+use super::{drag, focus, navigate, popup, window};
 
 mod key_defaults;
 mod keys;
@@ -112,18 +112,10 @@ pub(super) fn route_step(
         let escape_for_popup = takes_keys && keyboard.cancel && !escape_for_composition && popups.dismisses_on_escape();
         let key_recipient = navigate::answering_canvas(&store, osk_ref, canvases);
         let navigating = navigate::plan(&store, osk_ref, canvases, keyboard.navigation);
-        let commanding = shortcut::answering_canvas(
-            &store,
-            osk_ref,
-            canvases,
-            keyboard,
-            escape_for_composition || escape_for_popup,
-        );
         let keys = keys::Keys {
             keyboard,
             key_recipient,
             navigating,
-            commanding,
             time,
             allow_gamepad_osk,
             active_osk_canvas,

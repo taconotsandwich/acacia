@@ -50,6 +50,15 @@ pub(crate) fn ensure_ui_action_map(maps: &mut ActionMapSet) {
                     interaction: None,
                 },
                 Binding {
+                    id: Some("keyboard_tab".to_owned()),
+                    source: BindingSource::Simple {
+                        path: "Keyboard/Tab".to_owned(),
+                    },
+                    scheme: String::new(),
+                    processors: Vec::new(),
+                    interaction: None,
+                },
+                Binding {
                     id: Some("gamepad_dpad".to_owned()),
                     source: BindingSource::Composite(CompositeBinding::Directions {
                         up: "Gamepad/DpadUp".to_owned(),
@@ -206,12 +215,13 @@ pub(crate) fn matches_ui_button_path(
         })
 }
 
-/// Checks whether a keyboard press matches a directional binding on `UI/Navigate`.
+/// Checks whether a keyboard press matches a directional or sequential binding on `UI/Navigate`.
 pub(crate) fn match_ui_navigate_path(
     maps: &ActionMapSet,
     action: ActionId,
     active_scheme: &str,
     control_path: &str,
+    shift: bool,
 ) -> Option<UIFocusDirection> {
     let map = maps.maps.get(UI_MAP_NAME)?;
     let bindings = map.bindings.get(&action)?;
@@ -219,19 +229,34 @@ pub(crate) fn match_ui_navigate_path(
         .iter()
         .filter(|b| b.scheme.is_empty() || b.scheme == active_scheme)
     {
-        if let BindingSource::Composite(CompositeBinding::Directions { up, down, left, right }) = &binding.source {
-            if up.eq_ignore_ascii_case(control_path) {
-                return Some(UIFocusDirection::Up);
+        match &binding.source {
+            BindingSource::Composite(CompositeBinding::Directions { up, down, left, right }) => {
+                if up.eq_ignore_ascii_case(control_path) {
+                    return Some(UIFocusDirection::Up);
+                }
+                if down.eq_ignore_ascii_case(control_path) {
+                    return Some(UIFocusDirection::Down);
+                }
+                if left.eq_ignore_ascii_case(control_path) {
+                    return Some(UIFocusDirection::Left);
+                }
+                if right.eq_ignore_ascii_case(control_path) {
+                    return Some(UIFocusDirection::Right);
+                }
             }
-            if down.eq_ignore_ascii_case(control_path) {
-                return Some(UIFocusDirection::Down);
+            BindingSource::Simple { path } if path.eq_ignore_ascii_case(control_path) => {
+                return Some(if shift {
+                    UIFocusDirection::Previous
+                } else {
+                    UIFocusDirection::Next
+                });
             }
-            if left.eq_ignore_ascii_case(control_path) {
-                return Some(UIFocusDirection::Left);
+            BindingSource::Composite(CompositeBinding::OneModifier { binding, .. })
+                if shift && binding.eq_ignore_ascii_case(control_path) =>
+            {
+                return Some(UIFocusDirection::Previous);
             }
-            if right.eq_ignore_ascii_case(control_path) {
-                return Some(UIFocusDirection::Right);
-            }
+            _ => {}
         }
     }
     None

@@ -1,8 +1,8 @@
 # acacia-ui-input
 
 Routes each window's input frame through the UI canvases mounted on it:
-hover, pointer capture, focus, keys, text editing, scrolling, popups,
-drags and shortcuts, ending in semantic actions and mounted state.
+hover, pointer capture, focus, keys, text editing, scrolling, popups and
+drags, ending in semantic actions and mounted state.
 
 Package: `acacia-ui`. Zone: runtime.
 
@@ -28,7 +28,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/capture.rs` | `UIPointerCapture`: the element each pressed pointer belongs to, and whether its press asked for a context menu and stayed within the drag slop |
 | `src/reduce.rs`, `src/publish.rs` | the shared state changes (`::slider-thumb` hover/active part states) and published actions; button/`command`/`commandfor` activation resolves through the nearest activatable ancestor (a custom command's id hashes it with its `--`) while `click` targets the clicked child and bubbles, a label's then fires at its control; keys activate with a synthetic `click` (a link on Enter, a button on Enter down or Space up); a submit button reports `submit` at its form, a reset button reports `reset` at it and then resets it, and Enter in a single-line field submits implicitly |
 | `src/default_action.rs`, `src/dispatch/key_defaults.rs` | drain listeners and click-family continuations between steps; publish keys before applying their defaults |
-| `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `aria-keyshortcuts` chords |
+| `src/navigate.rs` | focus movement from `UI/Navigate` (arrows, Tab and gamepad) |
 | `src/field_input.rs`, `src/text_edit.rs`, `src/clipboard.rs` | text field keys, IME claims, copy, cut and paste |
 | `src/select.rs`, `src/picker.rs`, `src/date_field.rs`, `src/file.rs`, `src/collection.rs`, `src/tree.rs`, `src/panels.rs`, `src/split.rs` | selects; input pickers (activating a color or date-like input opens or closes its picker; a press on the input is no press away from it; in a color picker a pointer drags the colour area and strips and the arrows and Page Up/Down step the colour, each pick an `input`); date-like inputs (`date_field.rs`: closed, the arrows move between and step segments, digits fill and Backspace or Delete empty one, Alt with Up or Down opens; open, the arrows and Page Up/Down move through the calendar or step the time column and Enter or a click on a cell picks; each edit that changes the value is `input` then `change`); file inputs (`file.rs`: activating one asks its window's `WindowFileDialogs` for a dialog where a host shows them, and the answer is `input` then `change` for new files, `cancel` otherwise); collections, trees, tabs, split views |
 | `src/scrolling.rs`, `src/drag.rs` | wheel, pan, scrollbar and key scrolling; drag and drop |
@@ -80,8 +80,9 @@ Package: `acacia-ui`. Zone: runtime.
    own box. Escape routes once, to the top surface, in order: an active
    IME composition on a focused text field, then a dismissable dialog or
    popover, then a focused text field cancel.
-6. A shortcut publishes the same command as activating its element. A
-   chord naming a modifier or key no device reports matches nothing.
+6. `aria-keyshortcuts` is an accessibility and display label only; it
+   executes no commands. Focus navigation (arrows and Tab) routes
+   through `UI/Navigate`.
 7. A drop target accepts only the kinds its `acacia-drop` lists, split on
    ASCII whitespace as HTML splits a set of space-separated tokens.
 8. A clipboard read is a request answered on a later frame; a window

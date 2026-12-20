@@ -5,7 +5,7 @@
 use acacia_audio::{AudioEvent, BuiltinParameter, ParameterKind};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::ui::presentation::UIActionEvent;
-use acacia_editor_rs::ui::{UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton};
+use acacia_editor_rs::ui::{UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton, UIValueData};
 use acacia_editor_rs::{
     CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurveEditorError, CurvePoint, CurvePresentError, CurveSurface,
     UIPresentation,
@@ -179,7 +179,19 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
                 editor.zoom(if part == "zoom-in" { ZOOM_STEP } else { 1.0 / ZOOM_STEP })?;
                 CurveOutcome::Redraw
             }
-            "surface" => pan(editor, &mut self.panning, action),
+            "surface" => {
+                if let Some(key) = key_down(action) {
+                    match key {
+                        "Escape" if editor.cancel() => CurveOutcome::Redraw,
+                        "Delete" => editor
+                            .delete_selected()
+                            .map_or(CurveOutcome::Unrelated, CurveOutcome::Edit),
+                        _ => CurveOutcome::Unrelated,
+                    }
+                } else {
+                    pan(editor, &mut self.panning, action)
+                }
+            }
             _ => {
                 if let Some(index) = pooled(part, "point-") {
                     gesture(editor, action, |editor, at| editor.press_point(index, at))
@@ -196,6 +208,19 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
 
 fn pooled(part: &str, pool: &str) -> Option<usize> {
     part.strip_prefix(pool)?.parse().ok()
+}
+
+fn key_down<'a>(action: &'a UIActionEvent<'a>) -> Option<&'a str> {
+    if action.event.what() != (UIEventId::Key, UIEventPhase::Start) {
+        return None;
+    }
+    let Ok(UIActionPayloadData::Value(value)) = action.event.payload.data() else {
+        return None;
+    };
+    let Ok(UIValueData::Text(text)) = value.data() else {
+        return None;
+    };
+    action.message.string(text).ok()
 }
 
 fn gesture<D: PanelCurveDomain>(

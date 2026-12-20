@@ -105,25 +105,34 @@ fn focus_a_host_modal_took_from_a_mounted_field_comes_back_when_it_closes() {
 }
 
 #[test]
-fn a_host_modal_keeps_the_chords_of_a_canvas_mounted_outside_it_from_answering() {
+fn a_host_modal_keeps_the_keys_of_a_canvas_mounted_outside_it_from_answering() {
     let (mut world, host) = input_world_of(HOST_DOC);
     let panel = element(&world, host, "panel");
-    let markup = CONTROLS_DOC.replace(
-        r#"<div id="target"></div>"#,
-        r#"<div id="target" command="--child-command" aria-keyshortcuts="Control+S"></div>"#,
-    );
-    let child = mount_doc(&mut world, host, panel, &markup);
-    let target = node_index(&world, child, "#target");
-    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
+    let child = mount_controls(&mut world, host, panel);
+    let field = node_index(&world, child, "#field");
+    let field_elem = canvas(&world, child).identify(field);
+    acacia_ui_mount::try_presentation_focus(
+        world.resource_mut::<UIDocumentStore>().get_mut(child).unwrap(),
+        None,
+        child,
+        field_elem,
+    )
+    .unwrap();
+    hold_keys(&mut world, &["KeyS"]);
     assert_eq!(
-        sent(&world, (UIEventId::Command, UIEventPhase::End)),
-        vec![(child, target)]
+        sent(&world, (UIEventId::Key, UIEventPhase::Start)),
+        vec![(child, field)]
     );
     hold_keys(&mut world, &[]);
 
     open_host_modal(&mut world, host);
-    hold_keys(&mut world, &["ControlLeft", "KeyS"]);
-    assert_eq!(sent(&world, (UIEventId::Command, UIEventPhase::End)), vec![]);
+    hold_keys(&mut world, &["KeyS"]);
+    assert!(
+        !sent(&world, (UIEventId::Key, UIEventPhase::Start))
+            .iter()
+            .any(|&(c, _)| c == child),
+        "a canvas mounted outside a host modal receives no keys"
+    );
 }
 
 #[test]

@@ -57,7 +57,7 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
 }
 
 #[test]
-fn key_claims_leave_authored_shortcuts_unchanged() {
+fn aria_keyshortcuts_label_does_not_fire_with_key_claims() {
     let html = PAGE.replace(
         "id=\"right\"",
         "id=\"right\" aria-keyshortcuts=\"Control+S\" command=\"--save\"",
@@ -71,10 +71,7 @@ fn key_claims_leave_authored_shortcuts_unchanged() {
         acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
     }
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
-    assert_eq!(
-        addressed(&world, (UIEventId::Command, UIEventPhase::End)),
-        vec![(canvas, node_index(&world, canvas, "#right"))]
-    );
+    assert!(addressed(&world, (UIEventId::Command, UIEventPhase::End)).is_empty());
     assert_eq!(focused(&world, canvas), Some(target));
 }
 
