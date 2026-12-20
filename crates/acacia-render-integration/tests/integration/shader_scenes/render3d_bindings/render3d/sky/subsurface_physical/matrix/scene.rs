@@ -177,7 +177,6 @@ impl Scene {
         pipeline.add_feature(Box::new(AcaciaSubsurfaceFeature::new()));
         let trace = Trace::default();
         pipeline.add_feature(Box::new(trace.clone()));
-        acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
         Self {
             app,
             camera,

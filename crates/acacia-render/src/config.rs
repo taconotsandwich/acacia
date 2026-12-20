@@ -20,7 +20,7 @@ mod target_check;
 mod validation;
 
 pub(crate) use assembly::switch_quality_level;
-pub use assembly::{apply_authored_config, apply_renderer_settings, assemble_renderers};
+pub use assembly::{apply_authored_config, apply_renderer_settings, assemble_default_renderers, assemble_renderers};
 pub use compiler::compile_authored_renderer;
 pub(crate) use compiler::{renderer_integer, renderer_number};
 pub use descriptor::RenderFeatureDescriptor;

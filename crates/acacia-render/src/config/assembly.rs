@@ -69,6 +69,12 @@ pub fn assemble_renderers(
     assemble_on(world, manifest, capabilities.as_ref())
 }
 
+/// Assemble the renderers from what the plugins registered, with no baked
+/// renderers.
+pub fn assemble_default_renderers(world: &mut World) -> Result<Vec<RenderFeatureDiagnostic>, RenderConfigError> {
+    assemble_renderers(world, &RendererManifest::default())
+}
+
 /// What the graphics device of `world` can do, when it has one.
 fn device_capabilities(world: &World) -> Option<GraphicsCapabilities> {
     world

@@ -30,6 +30,9 @@ fn the_2d_view_frames_the_world_at_its_measured_size() {
         return;
     }
     acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut viewport, project.path()).unwrap();
+    viewport
+        .apply_authored_renderer(&acacia_loader::RendererManifest::default())
+        .unwrap();
     let render = RenderCoordinator::new(
         Some(VisibleRenderers {
             viewport: Box::new(viewport),
