@@ -118,37 +118,22 @@ impl<T: Asset> Handle<T> {
     /// Transition from `NotLoaded` to `Loading`.
     /// Returns `true` if the transition succeeded.
     pub fn set_loading(&self) -> bool {
-        self.inner
-            .state
-            .compare_exchange(
-                AssetState::NotLoaded as u8,
-                AssetState::Loading as u8,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            )
-            .is_ok()
+        self.inner.transition_loading()
     }
 
     /// Return a failed or missing handle to `NotLoaded` so its catalog load can
     /// be retried without replacing the shared handle identity.
     #[cfg(feature = "std")]
     pub(crate) fn prepare_retry(&self) -> bool {
-        loop {
-            let state = self.inner.state.load(Ordering::Acquire);
-            if state != AssetState::Failed as u8 && state != AssetState::Missing as u8 {
-                return false;
-            }
-            if self
-                .inner
-                .state
-                .compare_exchange(state, AssetState::NotLoaded as u8, Ordering::AcqRel, Ordering::Acquire)
-                .is_ok()
-            {
-                self.inner.data.store(None);
-                *self.inner.error.lock() = None;
-                return true;
-            }
+        let mut error = self.inner.error.lock();
+        let state = self.inner.state.load(Ordering::Acquire);
+        if state != AssetState::Failed as u8 && state != AssetState::Missing as u8 {
+            return false;
         }
+        self.inner.data.store(None);
+        *error = None;
+        self.inner.state.store(AssetState::NotLoaded as u8, Ordering::Release);
+        true
     }
 
     /// Transition from `Loading` to `Loaded` with the given data.
@@ -158,42 +143,13 @@ impl<T: Asset> Handle<T> {
     }
 
     pub(crate) fn set_loaded_with_footprint(&self, data: T, footprint: crate::ResidentFootprint) -> bool {
-        let ok = self
-            .inner
-            .state
-            .compare_exchange(
-                AssetState::Loading as u8,
-                AssetState::Loaded as u8,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            )
-            .is_ok();
-        if ok {
-            *self.inner.error.lock() = None;
-            self.inner.publish(data, footprint);
-            self.wake_all();
-        }
-        ok
+        self.inner.transition_loaded(data, footprint)
     }
 
     /// Transition from `Loading` to `Failed` with the given error.
     /// Returns `true` if the transition succeeded.
     pub fn set_failed(&self, error: Arc<AssetError>) -> bool {
-        let ok = self
-            .inner
-            .state
-            .compare_exchange(
-                AssetState::Loading as u8,
-                AssetState::Failed as u8,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            )
-            .is_ok();
-        if ok {
-            *self.inner.error.lock() = Some(error);
-            self.wake_all();
-        }
-        ok
+        self.inner.transition_failed(error)
     }
 
     /// Transition from any state to `Missing`.
@@ -202,10 +158,7 @@ impl<T: Asset> Handle<T> {
     /// When transitioning from `Loaded`, the data is cleared so readers
     /// see `None`. Returns `true` always (unconditional transition).
     pub fn set_missing(&self) -> bool {
-        self.inner.state.store(AssetState::Missing as u8, Ordering::Release);
-        // Clear data so readers see None.
-        self.inner.data.store(None);
-        *self.inner.error.lock() = None;
+        self.inner.transition_missing();
         true
     }
 
@@ -216,29 +169,7 @@ impl<T: Asset> Handle<T> {
     /// responsible for calling this only from a single reloader thread; the
     /// swap itself is atomic so readers always see either the old or new data.
     pub fn reload_with(&self, data: T) -> bool {
-        // Step 1: Loaded -> Loading (mark in-progress).
-        let entered_loading = self
-            .inner
-            .state
-            .compare_exchange(
-                AssetState::Loaded as u8,
-                AssetState::Loading as u8,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            )
-            .is_ok();
-        if !entered_loading {
-            return false;
-        }
-
-        // Step 2: Swap data atomically so concurrent readers are never blocked.
-        self.inner.publish(data, crate::ResidentFootprint::Unknown);
-        *self.inner.error.lock() = None;
-
-        // Step 3: Loading -> Loaded.
-        self.inner.state.store(AssetState::Loaded as u8, Ordering::Release);
-
-        true
+        self.inner.transition_reload(data, crate::ResidentFootprint::Unknown)
     }
 
     /// Register a waker to be notified when the handle transitions to
@@ -265,16 +196,73 @@ impl<T: Asset> Handle<T> {
     pub fn remove_ref(&self) {
         decrement_ref_count(&self.inner.ref_count);
     }
-
-    fn wake_all(&self) {
-        let mut wakers = self.inner.wakers.lock();
-        for waker in wakers.drain(..) {
-            waker.wake();
-        }
-    }
 }
 
 impl<T: Asset> HandleInner<T> {
+    fn transition_loading(&self) -> bool {
+        let _error = self.error.lock();
+        if self.state.load(Ordering::Acquire) != AssetState::NotLoaded as u8 {
+            return false;
+        }
+        self.state.store(AssetState::Loading as u8, Ordering::Release);
+        true
+    }
+
+    fn transition_loaded(&self, data: T, footprint: crate::ResidentFootprint) -> bool {
+        {
+            let mut error = self.error.lock();
+            if self.state.load(Ordering::Acquire) != AssetState::Loading as u8 {
+                return false;
+            }
+            *error = None;
+            // Publish the payload before storing `Loaded` with `Release` so readers
+            // observing `Loaded` via `Acquire` always see `Some(data)`.
+            self.publish(data, footprint);
+            self.state.store(AssetState::Loaded as u8, Ordering::Release);
+        }
+        self.wake_all();
+        true
+    }
+
+    fn transition_failed(&self, new_error: Arc<AssetError>) -> bool {
+        {
+            let mut error = self.error.lock();
+            if self.state.load(Ordering::Acquire) != AssetState::Loading as u8 {
+                return false;
+            }
+            *error = Some(new_error);
+            self.state.store(AssetState::Failed as u8, Ordering::Release);
+        }
+        self.wake_all();
+        true
+    }
+
+    fn transition_missing(&self) {
+        let mut error = self.error.lock();
+        self.state.store(AssetState::Missing as u8, Ordering::Release);
+        self.data.store(None);
+        *error = None;
+    }
+
+    fn transition_reload(&self, data: T, footprint: crate::ResidentFootprint) -> bool {
+        let mut error = self.error.lock();
+        if self.state.load(Ordering::Acquire) != AssetState::Loaded as u8 {
+            return false;
+        }
+        self.state.store(AssetState::Loading as u8, Ordering::Release);
+        self.publish(data, footprint);
+        *error = None;
+        self.state.store(AssetState::Loaded as u8, Ordering::Release);
+        true
+    }
+
+    fn wake_all(&self) {
+        let wakers: Vec<Waker> = self.wakers.lock().drain(..).collect();
+        for waker in wakers {
+            waker.wake();
+        }
+    }
+
     fn publish(&self, data: T, footprint: crate::ResidentFootprint) {
         let data = Arc::new(data);
         #[cfg(feature = "std")]

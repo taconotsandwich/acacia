@@ -226,6 +226,36 @@ fn concurrent_set_loaded_from_multiple_threads() {
 }
 
 #[test]
+#[cfg(feature = "std")]
+fn state_leaves_loading_only_after_payload_is_visible() {
+    use std::thread;
+
+    for iteration in 0..256u32 {
+        let h = Handle::<TestAsset>::new(AssetId::new());
+        h.set_loading();
+        let reader = h.clone();
+        let reader_thread = thread::spawn(move || {
+            while reader.state() == AssetState::Loading {
+                thread::yield_now();
+            }
+            assert_eq!(reader.state(), AssetState::Loaded);
+            let data = reader
+                .get()
+                .expect("payload must be visible as soon as state is Loaded");
+            assert_eq!(data.value, iteration);
+            assert!(reader.error().is_none());
+        });
+        if iteration % 2 == 0 {
+            assert!(h.set_loaded(TestAsset { value: iteration }));
+        } else {
+            let untyped = UntypedHandle::from_typed(&h);
+            assert!(untyped.erased_set_loaded(Box::new(TestAsset { value: iteration })));
+        }
+        reader_thread.join().unwrap();
+    }
+}
+
+#[test]
 fn handle_add_ref_remove_ref() {
     let h = Handle::<TestAsset>::new(AssetId::new());
     assert_eq!(h.ref_count(), 1);
