@@ -130,7 +130,6 @@ properties! {
         rows_text_paint,
         rows_scroll_motion,
         rows_web_markup,
-        rows_scrollbar_parts,
         rows_web_css,
         rows_svg_stroke,
         rows_transform_3d,

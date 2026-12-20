@@ -19,6 +19,7 @@
 
 use std::collections::HashMap;
 
+use acacia_ecs::World;
 use acacia_ui_api::{UIActionModifiers, UIPointerButton, UIPointerId};
 use acacia_ui_controls::StepOp;
 use acacia_window::WindowId;
@@ -58,6 +59,7 @@ impl Aim {
 
 /// What one canvas's frame does to the boxes on it that scroll.
 pub(super) struct Scrolling<'a> {
+    world: &'a World,
     /// What the window's popups leave reachable, and the canvas this is: a bar
     /// is drawn by its box, so a modal popup keeps a pointer off the bar
     /// exactly as off the box.
@@ -81,6 +83,7 @@ impl<'a> Scrolling<'a> {
     /// every pointer on `canvas` is over on a bar it can reach past `modal`,
     /// from where each pointer is in canvas space.
     pub(super) fn read(
+        world: &'a World,
         state: &mut MountedUIInstance,
         positions: &[Option<[f32; 2]>],
         modal: &'a UIModalReach,
@@ -88,9 +91,10 @@ impl<'a> Scrolling<'a> {
         carried: &mut Carried,
         now: f64,
     ) -> Self {
-        let mut moved = scroll::wheel::tick(state, now);
+        let mut moved = scroll::wheel::tick(world, canvas, state, now);
         moved.extend(carried.remove(&canvas).into_iter().flatten());
         let mut scrolling = Self {
+            world,
             modal,
             canvas,
             bars: Vec::new(),
@@ -173,7 +177,7 @@ impl<'a> Scrolling<'a> {
         };
         for host in &aim.reach[1..] {
             if let Some(state) = store.get_mut(host.canvas) {
-                let ticked = scroll::wheel::tick(state, now);
+                let ticked = scroll::wheel::tick(self.world, host.canvas, state, now);
                 carried.entry(host.canvas).or_default().extend(ticked);
             }
         }
@@ -189,7 +193,7 @@ impl<'a> Scrolling<'a> {
                 travel: wheel.travel,
             };
             let swapped = wheel_axes(turn.travel, modifiers, cfg!(target_os = "macos"));
-            let turned = scroll::wheel::turn(store, &aim.reach, aim.bar, turn, swapped, now);
+            let turned = scroll::wheel::turn(self.world, store, &aim.reach, aim.bar, turn, swapped, now);
             for (canvas, node, took) in turned {
                 if canvas == self.canvas {
                     self.moved.push((node, took));
@@ -208,10 +212,9 @@ impl<'a> Scrolling<'a> {
         self.seen = self.moved.len();
     }
 
-    /// Act on what one pointer does to a bar: a press takes hold of it or pages
-    /// the track, a pointer that is holding one moves the box as what it took
-    /// hold of says, and letting go of a button over itself clicks it. The
-    /// hold ends with the button, wherever the pointer has travelled to.
+    /// Act on what one pointer does to a bar: a press takes hold of its thumb
+    /// or pages the track, and dragging a held thumb moves the box. The hold
+    /// ends with the button, wherever the pointer has travelled to.
     pub(super) fn bar(
         &mut self,
         state: &mut MountedUIInstance,
@@ -221,10 +224,10 @@ impl<'a> Scrolling<'a> {
     ) {
         let hit = self.bars.get(index).copied().flatten();
         if !pointer.any_held
-            && let Some(grab) = state.scrollbar_grab.take()
-            && let (true, Some(hit)) = (grab.pointer == pointer.pointer, hit)
+            && let Some(grab) = state.scrollbar_grab
+            && grab.pointer == pointer.pointer
         {
-            self.moved.extend(scroll::bar::release(state, grab, hit));
+            state.scrollbar_grab = None;
         }
         let Some(position) = position else {
             return;
@@ -234,7 +237,7 @@ impl<'a> Scrolling<'a> {
             .filter(|grab| grab.pointer == pointer.pointer && pointer.any_held);
         let moved = match (pointer.down, hit, held) {
             (Some(button), Some(hit), _) => scroll::bar::press(state, pointer.pointer, button, hit, position),
-            (None, _, Some(grab)) => scroll::bar::drag(state, grab, position, pointer.delta != [0.0; 2]),
+            (None, _, Some(grab)) => scroll::bar::drag(state, grab, position),
             _ => None,
         };
         self.moved.extend(moved);
@@ -274,9 +277,9 @@ impl<'a> Scrolling<'a> {
 
     /// Stop every box holding `over` where the wheel had it gliding, when the
     /// primary button presses there, the way a press stops Slint's Flickable.
-    pub(super) fn press(state: &mut MountedUIInstance, pointer: &UIInputPointerFrame, over: Option<u32>) {
+    pub(super) fn press(&self, state: &mut MountedUIInstance, pointer: &UIInputPointerFrame, over: Option<u32>) {
         if let (Some(UIPointerButton::Primary), Some(over)) = (pointer.down, over) {
-            scroll::wheel::stop(state, over);
+            scroll::wheel::stop(self.world, self.canvas, state, over);
         }
     }
 
@@ -316,11 +319,12 @@ impl<'a> Scrolling<'a> {
             Panned::Moved(node, travel) => {
                 let moved = scroll::travel(state, node, travel);
                 scroll::wheel::touch::follow(state, &moved, now);
+                let _ = scroll::wheel::flush_pending(self.world, self.canvas, state);
                 self.moved.extend(moved);
             }
             Panned::Resting => {}
-            Panned::Lifted => scroll::wheel::touch::release(state, true, now),
-            Panned::Nothing => scroll::wheel::touch::release(state, false, now),
+            Panned::Lifted => scroll::wheel::touch::release(self.world, self.canvas, state, true, now),
+            Panned::Nothing => scroll::wheel::touch::release(self.world, self.canvas, state, false, now),
         }
     }
 

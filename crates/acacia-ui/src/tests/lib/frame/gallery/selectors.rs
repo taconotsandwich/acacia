@@ -57,11 +57,6 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (PseudoElement, "selection"),
             (PseudoElement, "placeholder"),
             (PseudoElement, "backdrop"),
-            (PseudoElement, "-acacia-scrollbar"),
-            (PseudoElement, "-acacia-scrollbar-thumb"),
-            (PseudoElement, "-acacia-scrollbar-track"),
-            (PseudoElement, "-acacia-scrollbar-button"),
-            (PseudoElement, "-acacia-scrollbar-corner"),
             (PseudoElement, "marker"),
             (PseudoElement, "details-content"),
         ],
@@ -304,14 +299,8 @@ fn generated() {
         #f { width: 120px; height: 24px; color: red; }
         #f::placeholder { color: #00ff00; }
         dialog::backdrop { background-color: rgb(0 0 0 / 0.5); }
-        #s { overflow: scroll; width: 100px; height: 50px; }
-        #s::-acacia-scrollbar { width: 12px; }
-        #s::-acacia-scrollbar-track { background-color: #111111; }
-        #s::-acacia-scrollbar-thumb { background-color: #888888; }
-        #s::-acacia-scrollbar-button { width: 8px; height: 6px; color: #aaaaaa; }
-        #s::-acacia-scrollbar-corner { background-color: #222222; }
     </style></head><body>
-        <input id="f" type="text" placeholder="HI"></input><dialog></dialog><div id="s"></div>
+        <input id="f" type="text" placeholder="HI"></input><dialog></dialog>
     </body></html>"#;
     let (mut world, entity) = input_canvas(placeholder_markup, 200, 100);
     ui_style_resolution_system(&mut world);

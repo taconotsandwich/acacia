@@ -179,12 +179,6 @@ fn damage_classes_match_documented_css_behavior() {
         // Scroll routing reads these when a wheel or a pan is routed.
         ("overscroll-behavior-x", UIDamage::NONE),
         ("overscroll-behavior-y", UIDamage::NONE),
-        // Tip radius paints onto button glyphs.
-        ("-acacia-scrollbar-glyph-radius", UIDamage::PAINT),
-        // What a press on the bar does or how far a button steps is read when
-        // the pointer event lands.
-        ("-acacia-scrollbar-step", UIDamage::NONE),
-        ("-acacia-scrollbar-track-press", UIDamage::NONE),
         // Declaring a transition changes nothing on screen by itself.
         ("transition-property", UIDamage::NONE),
         ("transition-duration", UIDamage::NONE),
@@ -259,8 +253,6 @@ fn damage_classes_match_documented_css_behavior() {
             "nav-down",
             "nav-left",
             "scroll-snap-stop",
-            "-acacia-scrollbar-step",
-            "-acacia-scrollbar-track-press",
             "-acacia-hit-test-alpha",
             "scroll-padding-top",
             "scroll-padding-right",
@@ -287,10 +279,6 @@ fn damage_classes_match_documented_css_behavior() {
 /// SVG fill/stroke, and `scrollbar-color` (while `scrollbar-width` and
 /// `user-select` are not inherited per CSS Scrollbars 1 § 3 and CSS Basic UI 4
 /// § 6.1).
-///
-/// The engine's `-acacia-scrollbar-*` properties inherit so an author decides
-/// once, at the top of a screen, how every list under it configures scrollbar
-/// behaviour.
 ///
 /// The table properties CSS 2.1 §17 marks inherited do so: every cell of a
 /// table takes the table's `border-collapse`, `border-spacing`,
@@ -336,9 +324,6 @@ fn inheritance_matches_documented_css_behavior() {
             "interest-delay-start",
             "interest-delay-end",
             "stroke",
-            "-acacia-scrollbar-step",
-            "-acacia-scrollbar-track-press",
-            "-acacia-scrollbar-glyph-radius",
             "-webkit-text-fill-color",
             "stroke-linecap",
             "stroke-linejoin",

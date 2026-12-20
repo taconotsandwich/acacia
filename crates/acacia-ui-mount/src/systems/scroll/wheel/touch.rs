@@ -3,17 +3,17 @@
 //! A pan moves a box through the same seam a stepping key does, and each box
 //! it moves holds it until the finger lifts, remembering how far the pan moved
 //! it and when. Lifting the finger flings every box the pan was still moving
-//! at the speed it last moved, with the fling a trackpad's lifted fingers
-//! start, so the box slows by the same deceleration and stops at its end the
-//! same way. A pan that is cancelled, or held still for longer than the fling
-//! window before it lifts, leaves its boxes where they are.
+//! through `UIMotionPort` with the same deceleration curve a trackpad fling uses.
+
+use acacia_core::Entity;
+use acacia_ecs::World;
 
 use super::super::area;
-use super::fling;
+use super::{fling, flush_pending, queue_stop};
 use crate::mounted::MountedUIInstance;
 
 /// Remember that a touch pan moved each box in `moved` by the pixels beside
-/// it at `now`, and stop whatever the box was doing before.
+/// it at `now`, and stop whatever motion the box was in before.
 pub fn follow(state: &mut MountedUIInstance, moved: &[(u32, [f32; 2])], now: f64) {
     for &(node, took) in moved {
         let needs_snap = super::super::snap::snap_axes(state.view().style(node)).is_some();
@@ -22,16 +22,16 @@ pub fn follow(state: &mut MountedUIInstance, moved: &[(u32, [f32; 2])], now: f64
             held.panned = true;
             held.recent.clear();
         }
-        held.motion = None;
         held.needs_snap = needs_snap;
         held.sample(now, took);
+        queue_stop(state, node);
     }
 }
 
 /// Let go of every box a touch pan held: fling it on when the finger
 /// `lifted` within [`FLING_WINDOW`](super::FLING_WINDOW) of the pan last
 /// moving it, and leave it where it is otherwise.
-pub fn release(state: &mut MountedUIInstance, lifted: bool, now: f64) {
+pub fn release(world: &World, canvas: Entity, state: &mut MountedUIInstance, lifted: bool, now: f64) {
     let panned: Vec<u32> = state
         .wheel_boxes
         .iter()
@@ -52,4 +52,5 @@ pub fn release(state: &mut MountedUIInstance, lifted: bool, now: f64) {
             state.wheel_boxes.insert(node, held);
         }
     }
+    let _ = flush_pending(world, canvas, state);
 }

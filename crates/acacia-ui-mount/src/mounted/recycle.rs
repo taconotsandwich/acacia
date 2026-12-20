@@ -159,6 +159,8 @@ impl MountedUIInstance {
             fresh.styled = false;
             self.text_fields.remove(&node);
             self.wheel_boxes.remove(&node);
+            self.pending_scroll_motions
+                .push(crate::systems::scroll::wheel::PendingScrollMotion::Stop { node });
             self.compositor_opacity.remove(&node);
             self.geometry_cache.remove(node);
             self.placements.invalidate(node);
@@ -348,6 +350,8 @@ impl MountedUIInstance {
         self.geometry_cache.remove(node);
         self.text_fields.remove(&node);
         self.wheel_boxes.remove(&node);
+        self.pending_scroll_motions
+            .push(crate::systems::scroll::wheel::PendingScrollMotion::Stop { node });
         self.compositor_opacity.remove(&node);
         self.parts.clear_node(node);
 

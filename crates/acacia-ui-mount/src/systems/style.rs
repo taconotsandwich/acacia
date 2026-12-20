@@ -645,11 +645,6 @@ fn resolve_dirty_styles(
 
         for &(slot, authored) in &parts_authored {
             let part_state = state.parts.state(idx, slot);
-            let prev_rest = if slot == PseudoElement::Scrollbar {
-                state.parts.get_in_state(idx, slot, PseudoState::empty()).cloned()
-            } else {
-                None
-            };
             let rest = authored_pseudo_style(state, idx, slot, PseudoState::empty(), media, authored);
             let active = if !part_state.is_empty() {
                 authored_pseudo_style(state, idx, slot, part_state, media, authored)
@@ -659,21 +654,8 @@ fn resolve_dirty_styles(
                 None
             };
             if state.parts.reconcile(idx, slot, rest, active) {
-                let mark_layout = slot == PseudoElement::Scrollbar
-                    && state.view().live_node(idx).is_some_and(|live| {
-                        let owner = live.style();
-                        if owner.scrollbar_gutter == acacia_ui_style::ScrollbarGutter::Auto {
-                            return false;
-                        }
-                        let next_rest = state.parts.get_in_state(idx, slot, PseudoState::empty());
-                        acacia_ui_layout::scrollbar_bar_thickness(owner, prev_rest.as_ref(), 1)
-                            != acacia_ui_layout::scrollbar_bar_thickness(owner, next_rest, 1)
-                    });
                 if let Some(mut live) = state.live_node_mut(idx) {
                     live.mark_local(DirtyFlags::PAINT_DIRTY);
-                    if mark_layout {
-                        live.mark_local(DirtyFlags::LAYOUT_DIRTY);
-                    }
                 }
                 if slot == PseudoElement::DetailsContent && state.view().node(idx).tag == "details" {
                     let children: Vec<u32> = state.view().children(idx).to_vec();

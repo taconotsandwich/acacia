@@ -74,7 +74,7 @@ impl UIAppHarness {
         app.world.add_component(
             canvas,
             UICanvas {
-                document: Handle::new(AssetId::new()),
+                document_id: Handle::new(AssetId::new()),
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                 target_window: PRIMARY_WINDOW_ID,

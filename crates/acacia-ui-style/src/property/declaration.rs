@@ -127,9 +127,6 @@ pub enum CssProperty {
     /// is routed, and only on a box that scrolls at all.
     OverscrollBehaviorX(Overscroll),
     OverscrollBehaviorY(Overscroll),
-    AcaciaScrollbarStep(ScrollbarLength),
-    AcaciaScrollbarTrackPress(ScrollbarTrackPress),
-    AcaciaScrollbarGlyphRadius(ScrollbarLength),
     ScrollbarWidth(ScrollbarWidth),
     ScrollbarColor(ScrollbarColors),
     ScrollbarGutter(ScrollbarGutter),

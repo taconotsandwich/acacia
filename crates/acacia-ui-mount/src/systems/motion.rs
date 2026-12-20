@@ -40,8 +40,8 @@ pub fn ui_motion_frame_system(world: &mut World) {
                     .as_deref()
                     .and_then(|frames| frames.get(state.target_window))
                     .is_none_or(WindowInputFrame::focused);
-                let smooth = super::scroll::wheel::tick_smooth(state, time_secs);
-                let snapped = super::scroll::wheel::snap_idle(state);
+                let smooth = super::scroll::wheel::tick_smooth(world, canvas, state, time_secs);
+                let snapped = super::scroll::wheel::snap_idle(world, canvas, state);
                 let window = state.target_window;
                 for (node, delta) in smooth.into_iter().chain(snapped) {
                     super::push_scroll(
@@ -54,18 +54,17 @@ pub fn ui_motion_frame_system(world: &mut World) {
                         delta,
                     );
                 }
-                let bar = super::scroll::bar::step(state, time_secs);
                 let caret = super::caret::step(state, window_focused, time_secs);
                 if let Some(scale) = super::active_clock_scale(time.as_deref(), state.clock) {
                     let scale = f64::from(scale);
-                    for next in [bar, caret].into_iter().flatten() {
+                    if let Some(next) = caret {
                         let wall_wait = next / scale;
                         due = Some(due.map_or(wall_wait, |due| due.min(wall_wait)));
                     }
-                    moving |= still_moving(state, time_secs);
+                    moving |= still_moving(world, canvas, state, time_secs);
                     active_clocks.push(canvas);
                 }
-                for node in super::scroll::wheel::rest::settle(state) {
+                for node in super::scroll::wheel::rest::settle(world, canvas, state) {
                     super::push_ui_event(
                         state,
                         stream.as_mut(),
@@ -105,7 +104,7 @@ pub fn ui_motion_frame_system(world: &mut World) {
     }
 }
 
-/// Whether a later frame writes something new on `state` from UI scroll physics.
-pub(crate) fn still_moving(state: &MountedUIInstance, time_secs: f64) -> bool {
-    super::scroll::wheel::moving(state, time_secs)
+/// Whether a later frame writes something new on `state` from UI scroll tweens.
+pub(crate) fn still_moving(world: &World, canvas: Entity, state: &MountedUIInstance, time_secs: f64) -> bool {
+    super::scroll::wheel::moving(world, canvas, state, time_secs)
 }

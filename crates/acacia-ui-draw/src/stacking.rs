@@ -662,9 +662,6 @@ fn paint_placement_scrollbars(ctx: &PaintContext<'_, '_>, placement: &NodePlacem
                     rect.color = acacia_ui_paint::linear_to_srgb(rect.color);
                     builder.push_rect(rect);
                 }
-                acacia_ui_mount::systems::scroll::bar::BarPaint::Path(vertex) => {
-                    builder.push_linear_path_vertex(vertex);
-                }
             },
         );
     });

@@ -15,10 +15,10 @@ use super::{
     FlexWrap, FontStyle, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridTemplateAreas, Isolation,
     IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode,
     NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection,
-    PointerEvents, Position, PositionAnchor, ScrollBehavior, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
-    ScrollbarTrackPress, ScrollbarWidth, SvgPaint, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk,
-    TextDecorationStyle, TextDecorationThickness, TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow,
-    TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    PointerEvents, Position, PositionAnchor, ScrollBehavior, ScrollbarColors, ScrollbarGutter, ScrollbarWidth,
+    SvgPaint, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness,
+    TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
+    UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -297,9 +297,6 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         CssProperty::OverscrollBehaviorX(Overscroll::None) | CssProperty::OverscrollBehaviorY(Overscroll::None) => {
             "none".to_string()
         }
-        CssProperty::AcaciaScrollbarStep(value) | CssProperty::AcaciaScrollbarGlyphRadius(value) => {
-            fmt_scrollbar_length(*value)
-        }
         CssProperty::ScrollbarWidth(ScrollbarWidth::Auto) => "auto".to_string(),
         CssProperty::ScrollbarWidth(ScrollbarWidth::Thin) => "thin".to_string(),
         CssProperty::ScrollbarWidth(ScrollbarWidth::None) => "none".to_string(),
@@ -316,8 +313,6 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         CssProperty::ScrollSnapAlign(value) => compound::fmt_scroll_snap_align(*value),
         CssProperty::OverflowAnchor(OverflowAnchor::Auto) => "auto".to_string(),
         CssProperty::OverflowAnchor(OverflowAnchor::None) => "none".to_string(),
-        CssProperty::AcaciaScrollbarTrackPress(ScrollbarTrackPress::Page) => "page".to_string(),
-        CssProperty::AcaciaScrollbarTrackPress(ScrollbarTrackPress::Drag) => "drag".to_string(),
         CssProperty::AnchorName(AnchorName(names)) => {
             if names.is_empty() {
                 "none".to_string()
@@ -914,13 +909,6 @@ fn fmt_align_content(v: AlignContent) -> &'static str {
         AlignContent::Normal => "normal",
         AlignContent::Start => "start",
         AlignContent::End => "end",
-    }
-}
-
-fn fmt_scrollbar_length(v: ScrollbarLength) -> String {
-    match v {
-        ScrollbarLength::Auto => "auto".to_string(),
-        ScrollbarLength::Px(px) => format!("{}px", fmt_num(px)),
     }
 }
 

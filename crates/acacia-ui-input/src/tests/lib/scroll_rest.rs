@@ -103,6 +103,7 @@ fn drag_up(world: &mut World, demand: &acacia_app::FrameDemand) {
 #[test]
 fn a_finger_lifted_while_it_drags_flings_the_box_on_the_trackpads_curve() {
     let (mut world, entity, demand, viewport) = tall();
+    super::wheel_motion::install_test_scroll_motion_host(&mut world);
     drag_up(&mut world, &demand);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 30.0]);
 
@@ -145,6 +146,7 @@ fn a_finger_lifted_while_it_drags_flings_the_box_on_the_trackpads_curve() {
 #[test]
 fn a_finger_held_still_before_it_lifts_leaves_the_box_where_it_is() {
     let (mut world, entity, demand, viewport) = tall();
+    super::wheel_motion::install_test_scroll_motion_host(&mut world);
     drag_up(&mut world, &demand);
 
     touch(&mut world, &demand, 0.15, [20.0, 8.0], true);
@@ -174,6 +176,7 @@ fn a_finger_held_still_before_it_lifts_leaves_the_box_where_it_is() {
 #[test]
 fn a_glide_comes_to_rest_once_however_many_notches_it_took() {
     let (mut world, entity, demand, viewport) = tall();
+    super::wheel_motion::install_test_scroll_motion_host(&mut world);
     let mut heard = Vec::new();
 
     wheel(&mut world, &demand, 0.125, &[notch()]);

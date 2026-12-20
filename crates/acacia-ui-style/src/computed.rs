@@ -17,11 +17,11 @@ use crate::property::{
     JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, ListStyleType, MaskClip,
     MaskMode, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes, OverflowWrap, Overscroll, PlayState,
     PlaybackDirection, PointerEvents, Position, PositionAnchor, PositionArea, PositionTryFallbacks, ScrollBehavior,
-    ScrollSnapAlign, ScrollSnapStop, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
-    ScrollbarTrackPress, ScrollbarWidth, Sides, StrokeLinecap, StrokeLinejoin, SvgPaint, TableLayout, TextAlign,
-    TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit,
-    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent,
-    TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
+    ScrollSnapAlign, ScrollSnapStop, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarWidth, Sides,
+    StrokeLinecap, StrokeLinejoin, SvgPaint, TableLayout, TextAlign, TextAlignSpec, TextDecorationLine,
+    TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit, TextOverflow, TextRendering,
+    TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent, TrackSize, UnicodeBidi,
+    UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -221,12 +221,6 @@ pub struct ComputedStyle {
     /// that does not scroll is never asked.
     pub overscroll_behavior_x: Overscroll,
     pub overscroll_behavior_y: Overscroll,
-    /// `-acacia-scrollbar-step`: how far a click on a scrollbar button steps.
-    pub acacia_scrollbar_step: ScrollbarLength,
-    /// `-acacia-scrollbar-track-press`: what a press on the bar beside the thumb does.
-    pub acacia_scrollbar_track_press: ScrollbarTrackPress,
-    /// `-acacia-scrollbar-glyph-radius`: tip radius of a scrollbar button triangle.
-    pub acacia_scrollbar_glyph_radius: ScrollbarLength,
     /// CSS `container-type`: what a `@container` rule may ask this box about.
     /// A box that answers nothing is not a query container, and the queries
     /// written under it read the nearest box above it that is one.
@@ -574,9 +568,6 @@ impl Default for ComputedStyle {
             overflow_y: Overflow::Visible,
             overscroll_behavior_x: Overscroll::Auto,
             overscroll_behavior_y: Overscroll::Auto,
-            acacia_scrollbar_step: ScrollbarLength::Auto,
-            acacia_scrollbar_track_press: ScrollbarTrackPress::Page,
-            acacia_scrollbar_glyph_radius: ScrollbarLength::Auto,
             container_type: ContainerType::Normal,
             container_name: None,
             pointer_events: PointerEvents::Auto,

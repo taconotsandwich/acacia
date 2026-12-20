@@ -4,7 +4,138 @@
 // asked for only while something is still moving.
 
 use super::*;
+use acacia_ui_api::UIElementId;
+use acacia_ui_api::motion::{UIMotionHost, UIMotionPort, UIScrollMotion};
 use acacia_window::{WindowInputFrames, WindowWheel, WindowWheelPhase, WindowWheelUnit};
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+#[derive(Default)]
+struct TestScrollTracks(Mutex<HashMap<(acacia_core::Entity, u32), UIScrollMotion>>);
+
+impl acacia_ecs::Resource for TestScrollTracks {}
+
+struct TestScrollMotionHost;
+
+impl UIMotionHost for TestScrollMotionHost {
+    fn collect_canvas_transition_elements(
+        &self,
+        _world: &World,
+        _canvas: acacia_core::Entity,
+        out: &mut Vec<UIElementId>,
+    ) {
+        out.clear();
+    }
+    fn reconcile_element_transitions(
+        &self,
+        _world: &mut World,
+        _canvas: acacia_core::Entity,
+        _clock: acacia_core::ClockId,
+        _element: UIElementId,
+        _reduced_motion: bool,
+        _candidates: &[acacia_ui_api::motion::UITransitionCandidate],
+    ) {
+    }
+    fn reconcile_element_animations(
+        &self,
+        _world: &mut World,
+        _canvas: acacia_core::Entity,
+        _clock: acacia_core::ClockId,
+        _element: UIElementId,
+        _reduced_motion: bool,
+        _inputs: &[acacia_ui_api::motion::UIKeyframeTrackInput],
+    ) {
+    }
+    fn flush_restyled_elements(
+        &self,
+        _world: &mut World,
+        _canvas: acacia_core::Entity,
+        _clock: acacia_core::ClockId,
+        _elements: &[UIElementId],
+    ) {
+    }
+    fn sync_canvas_clock(&self, _world: &mut World, _canvas: acacia_core::Entity, _clock: acacia_core::ClockId) {}
+    fn clear_canvas(&self, _world: &mut World, _canvas: acacia_core::Entity) {}
+    fn prune_element(&self, _world: &mut World, _canvas: acacia_core::Entity, _element: UIElementId) {}
+    fn has_moving_tracks(&self, _world: &World, _canvas: acacia_core::Entity) -> bool {
+        false
+    }
+    fn start_scroll_motion(
+        &self,
+        world: &World,
+        canvas: acacia_core::Entity,
+        _clock: acacia_core::ClockId,
+        node: u32,
+        motion: UIScrollMotion,
+    ) {
+        if let Some(tracks) = world.resources().borrow::<TestScrollTracks>() {
+            tracks.0.lock().unwrap().insert((canvas, node), motion);
+        }
+    }
+    fn stop_scroll_motion(&self, world: &World, canvas: acacia_core::Entity, node: u32) {
+        if let Some(tracks) = world.resources().borrow::<TestScrollTracks>() {
+            tracks.0.lock().unwrap().remove(&(canvas, node));
+        }
+    }
+    fn scroll_motion(&self, world: &World, canvas: acacia_core::Entity, node: u32) -> Option<UIScrollMotion> {
+        world
+            .resources()
+            .borrow::<TestScrollTracks>()?
+            .0
+            .lock()
+            .unwrap()
+            .get(&(canvas, node))
+            .copied()
+    }
+    fn set_scroll_motion_wrote(&self, world: &World, canvas: acacia_core::Entity, node: u32, wrote: [f32; 2]) {
+        if let Some(tracks) = world.resources().borrow::<TestScrollTracks>()
+            && let Some(motion) = tracks.0.lock().unwrap().get_mut(&(canvas, node))
+        {
+            motion.wrote = wrote;
+        }
+    }
+    fn disable_scroll_motion_merge(&self, world: &World, canvas: acacia_core::Entity, node: u32) {
+        if let Some(tracks) = world.resources().borrow::<TestScrollTracks>()
+            && let Some(motion) = tracks.0.lock().unwrap().get_mut(&(canvas, node))
+        {
+            motion.merges = false;
+        }
+    }
+    fn collect_scroll_motions(
+        &self,
+        world: &World,
+        canvas: acacia_core::Entity,
+        only_smooth: bool,
+        out: &mut Vec<(u32, UIScrollMotion)>,
+    ) {
+        out.clear();
+        if let Some(tracks) = world.resources().borrow::<TestScrollTracks>() {
+            for (&(c, node), &motion) in tracks.0.lock().unwrap().iter() {
+                if c == canvas && (!only_smooth || motion.smooth) {
+                    out.push((node, motion));
+                }
+            }
+            out.sort_unstable_by_key(|&(node, _)| node);
+        }
+    }
+    fn has_moving_scroll_tracks(&self, world: &World, canvas: acacia_core::Entity, now: f64) -> bool {
+        world.resources().borrow::<TestScrollTracks>().is_some_and(|tracks| {
+            tracks
+                .0
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|(&(c, _), motion)| c == canvas && now < motion.end())
+        })
+    }
+}
+
+static TEST_SCROLL_HOST: TestScrollMotionHost = TestScrollMotionHost;
+
+pub(super) fn install_test_scroll_motion_host(world: &mut World) {
+    world.insert_resource(TestScrollTracks::default());
+    world.insert_resource(UIMotionPort::new(&TEST_SCROLL_HOST));
+}
 
 /// 1000 pixels of content under the 100x50 viewport of `scroll_canvas`.
 const TALL: &str = r#"<div id="content" style="top: 0; width: 100px; height: 1000px;"></div>"#;
@@ -12,6 +143,7 @@ const TALL: &str = r#"<div id="content" style="top: 0; width: 100px; height: 100
 /// Put `world` on a clock that starts at zero, under a host that runs a frame
 /// only when asked to.
 fn clocked(world: &mut World) -> acacia_app::FrameDemand {
+    install_test_scroll_motion_host(world);
     world.insert_resource(acacia_app::Time::new());
     let demand = acacia_app::FrameDemand::new(
         acacia_app::FrameUpdateMode::OnDemand,

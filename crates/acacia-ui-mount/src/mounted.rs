@@ -469,8 +469,11 @@ pub struct MountedUIInstance {
     pub(crate) scrollbar_hover: Option<(u32, crate::systems::scroll::bar::BarHover)>,
     pub split_grabs: Vec<SplitGrab>,
     /// What each box the wheel turned remembers between reports: the gesture
-    /// it holds, when it last moved, and the glide or fling it is in.
+    /// it holds, when it last moved, and velocity samples.
     pub(crate) wheel_boxes: crate::systems::scroll::wheel::WheelBoxes,
+    /// Scroll motion start/stop commands queued by code without `&World`
+    /// access, flushed into `UIMotionPort` on the next scroll or motion pass.
+    pub(crate) pending_scroll_motions: Vec<crate::systems::scroll::wheel::PendingScrollMotion>,
     /// Latest elapsed time observed on this instance's clock, used to anchor
     /// programmatic `scroll-behavior: smooth` animations started outside `EarlyUpdate`.
     pub(crate) scroll_clock_secs: f64,
@@ -613,6 +616,7 @@ impl MountedUIInstance {
             scrollbar_hover: None,
             split_grabs: Vec::new(),
             wheel_boxes: BTreeMap::new(),
+            pending_scroll_motions: Vec::new(),
             scroll_clock_secs: 0.0,
             tooltip_hover: None,
             input_picker: None,

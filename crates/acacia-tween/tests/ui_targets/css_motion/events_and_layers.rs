@@ -112,7 +112,7 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
     };
 
     let make_canvas = |doc, mode, placement, clock| UICanvas {
-        document: doc,
+        document_id: doc,
         mode,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: PRIMARY_WINDOW_ID,
@@ -237,7 +237,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
     app.world.add_component(
         canvas,
         UICanvas {
-            document: Handle::new(AssetId::new()),
+            document_id: Handle::new(AssetId::new()),
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
