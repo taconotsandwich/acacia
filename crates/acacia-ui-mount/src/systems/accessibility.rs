@@ -330,12 +330,7 @@ fn append_canvas(
     let Some(root) = semantics.root else {
         return;
     };
-    let Some((rect, (viewport_width, viewport_height))) = canvas_window_placement(
-        state,
-        &frame_context.window_sizes,
-        frame_context.authoring_preview.as_ref(),
-        &frame_context.camera_viewports,
-    ) else {
+    let Some((rect, (viewport_width, viewport_height))) = canvas_window_placement(state, frame_context) else {
         return;
     };
     let (layout_width, layout_height) = canvas_layout_size(state, viewport_width, viewport_height);

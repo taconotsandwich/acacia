@@ -132,7 +132,7 @@ fn run_pending_default(world: &World, canvas: acacia_core::Entity, event: u64, c
     };
     let held = state.held_defaults.remove(position);
     let context = ui_frame_context(world);
-    let runtime_viewport = screen_camera_viewport_for_state(state, &context.camera_viewports);
+    let runtime_viewport = screen_camera_viewport_for_state(state, &context);
     let mut queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
     let mut stream = queue.as_deref_mut().map(UIActionSink::new);
     let mut menus = resources.borrow_mut::<acacia_window::WindowMenus>();

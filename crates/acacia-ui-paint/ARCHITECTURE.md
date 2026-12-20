@@ -16,9 +16,9 @@ Package: `acacia-ui`. Zone: runtime.
 - Implements the UI render features and registers their descriptors
   and constructors for the authored `acacia::ui_overlay`, `acacia::ui_screen_camera` and
   `acacia::ui_world_space` features.
-- Answers the renderer questions the mounting crates ask (camera
-  viewports, view projection, world canvas placement) with its own
-  records, so `acacia-ui` never names a render type for them.
+- Computes world-space canvas transforms and raster pixel metrics against
+  `acacia-render` views, and registers UI features onto renderer assembly
+  order.
 - Takes per-frame images from package-owned dynamic sources and
   catalog keys resolved by package `UIImageResolver`s.
 
@@ -37,7 +37,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/gpu_buffers.rs`, `src/gpu_buffers/` | `UIGpuBuffers`: frame slots, `AssetId`-deduplicated and `TextureStore`-bound image entries, `acacia-render` RGBA8 dynamic uploads, exchange `SampledTexture` lending, planar and path data |
 | `src/pipeline.rs`, `src/pipeline/` | `UIPipelines`, layouts, blend and stencil flavours |
 | `src/feature.rs`, `src/feature/` | overlay, screen-camera and world features, backdrop, stencil cuts |
-| `src/renderer.rs` | camera viewports, view projection, world canvas transform |
+| `src/renderer.rs` | world canvas transform, raster pixel metrics, assembly-order UI feature registration |
 | `src/authored_features.rs` | `register_authored_feature_constructors` |
 | `src/material/` | authored UI material loading and `UIMaterialGpuCache`; draws the pass tagged `MaterialPassTag::UI` and skips every other tag |
 | `src/image_metrics.rs`, `src/image_coverage.rs` | natural image sizes and alpha coverage for hit tests |

@@ -41,7 +41,7 @@ fn optional_entity_ref(
 }
 
 fn validate_target_camera(world: &acacia_ecs::World, target_camera: Entity) -> Result<(), NodeError> {
-    if acacia_ui_paint::is_ui_camera_target(world, target_camera) {
+    if acacia_render::is_camera_target(world, target_camera) {
         return Ok(());
     }
     Err(ui_canvas_deserialize_error(

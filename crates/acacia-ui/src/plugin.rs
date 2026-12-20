@@ -3,8 +3,8 @@ use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
 use acacia_ui_paint::{
     UIDrawList, UIDynamicFramePumps, UIDynamicImageSources, UIGpuBuffers, UIImageResolvers, UIOverlayDrawList,
-    UIScreenCameraDrawList, UIWorldSpaceDrawList, ensure_ui_camera_viewports, insert_ui_features,
-    install_authored_feature_constructors, register_ui_image_loader, ui_gpu_upload_system,
+    UIScreenCameraDrawList, UIWorldSpaceDrawList, insert_ui_features, install_authored_feature_constructors,
+    register_ui_image_loader, ui_gpu_upload_system,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::WindowAccessibility;
@@ -133,7 +133,13 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     if app.world.get_resource::<WindowAccessibility>().is_none() {
         app.add_resource(WindowAccessibility::default());
     }
-    ensure_ui_camera_viewports(&mut app.world);
+    if app
+        .world
+        .get_resource::<acacia_render::CameraViewportProviders>()
+        .is_none()
+    {
+        app.add_resource(acacia_render::CameraViewportProviders::new());
+    }
     if app.world.get_resource::<UIImageResolvers>().is_none() {
         app.add_resource(UIImageResolvers::new());
     }

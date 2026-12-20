@@ -429,12 +429,8 @@ fn local_from_canvas_pixels(entry: &UICanvasDrawEntry) -> Mat4 {
 }
 
 pub(crate) fn world_canvas_matrix(entry: &UICanvasDrawEntry, world: &World, view: &CurrentRenderView) -> Option<Mat4> {
-    let canvas_world = crate::renderer::ui_canvas_world_transform(
-        world,
-        entry.world_placement?,
-        entry.face_camera,
-        &crate::renderer::ui_view_projection(view),
-    )?;
+    let canvas_world =
+        crate::renderer::ui_canvas_world_transform(world, entry.world_placement?, entry.face_camera, view)?;
     Some(view.view_projection * canvas_world * local_from_canvas_pixels(entry))
 }
 

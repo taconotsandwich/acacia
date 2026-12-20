@@ -80,7 +80,7 @@ fn apply_requests(world: &World, asked: Vec<WindowAccessibilityAction>) {
         let Some(state) = store.get_mut(entity) else {
             continue;
         };
-        let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
+        let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context);
         let mut select_host = window_menus.as_deref_mut().map(|menus| select::SelectMenuHost {
             menus,
             context: &frame_context,

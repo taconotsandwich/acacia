@@ -64,10 +64,11 @@ fn overlay_authoring_pointer_maps_preview_rect_to_target_layout() {
     preview.set_main_target(camera, [120, 80, 600, 280], [1920, 896], 2.0);
     let sizes = HashMap::new();
 
-    assert_eq!(
-        canvas_viewport_size(&state, &sizes, Some(&preview), &HashMap::new()),
-        Some((960.0, 448.0))
-    );
+    let frame_context = UIFrameContext {
+        authoring_preview: Some(preview.clone()),
+        ..Default::default()
+    };
+    assert_eq!(canvas_viewport_size(&state, &frame_context), Some((960.0, 448.0)));
     assert_eq!(
         screen_space_rect(&state, 1024.0, 768.0, 2.0, Some([120, 80, 600, 280]), None,),
         Some([120, 80, 600, 280])
@@ -204,4 +205,61 @@ fn window_position_from_canvas_inverts_scaled_overlay_and_rejects_world_space() 
         crate::systems::hit_test::window_position_from_canvas(&world_space, [10.0, 10.0], &sizes, None, None),
         None
     );
+}
+
+#[test]
+fn camera_drawing_into_render_texture_reports_sanitized_viewport_and_texture_size() {
+    use acacia_core::Entity;
+    use acacia_gpu::{RenderTextureRegistry, TextureFormat};
+    use acacia_render::{CameraViewport, CameraViewportProviders};
+
+    struct DrawnInto(HashMap<Entity, u64>);
+    impl acacia_ecs::Resource for DrawnInto {}
+
+    fn providers_viewports(_: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
+        viewports.insert(Entity::new(1, 1), CameraViewport::FULL);
+        viewports.insert(Entity::new(2, 1), CameraViewport::FULL);
+        viewports.insert(
+            Entity::new(3, 1),
+            CameraViewport {
+                x: f32::NAN,
+                y: 0.0,
+                width: 0.5,
+                height: 0.5,
+            },
+        );
+    }
+
+    fn providers_targets(world: &World, targets: &mut HashMap<Entity, u64>) {
+        targets.extend(world.resource::<DrawnInto>().0.iter());
+    }
+
+    let mut world = World::new();
+    let mut registry = RenderTextureRegistry::new();
+    let live = registry
+        .create(64, 32, TextureFormat::Rgba8UnormSrgb)
+        .expect("a render texture with area is created");
+    let gone = registry
+        .create(8, 8, TextureFormat::Rgba8UnormSrgb)
+        .expect("a render texture with area is created");
+    assert!(registry.destroy(gone));
+    world.insert_resource(registry);
+    let (window_cam, texture_cam, destroyed_cam) = (Entity::new(1, 1), Entity::new(2, 1), Entity::new(3, 1));
+    world.insert_resource(DrawnInto(HashMap::from([
+        (texture_cam, live.value()),
+        (destroyed_cam, gone.value()),
+    ])));
+    let mut providers = CameraViewportProviders::new();
+    providers.register_viewport_provider(providers_viewports);
+    providers.register_target_texture_provider(providers_targets);
+    world.insert_resource(providers);
+
+    let mut viewports = HashMap::new();
+    let mut target_sizes = HashMap::new();
+    screen_camera_viewports_into(&world, &mut viewports, &mut target_sizes);
+
+    assert_eq!(viewports[&destroyed_cam], CameraViewport::FULL);
+    assert_eq!(target_sizes.get(&window_cam), None);
+    assert_eq!(target_sizes.get(&texture_cam), Some(&[64, 32]));
+    assert_eq!(target_sizes.get(&destroyed_cam), Some(&[0, 0]));
 }

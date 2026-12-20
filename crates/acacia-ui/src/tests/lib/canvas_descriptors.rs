@@ -45,7 +45,9 @@ fn ui_canvas_descriptor_accepts_screen_space_camera_with_registered_camera_targe
 
     let camera = app.world.spawn();
     let camera_id = app.world.assign_id(camera);
-    acacia_ui_paint::register_ui_camera_target_validator(&mut app.world, test_camera_target);
+    app.world
+        .resource_mut::<acacia_render::CameraViewportProviders>()
+        .register_target_validator(test_camera_target);
 
     let registry = app
         .world

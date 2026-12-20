@@ -68,9 +68,7 @@ pub use path::UIPathVertex;
 pub use pipeline::{UIPipelineRes, UIPipelines};
 pub use pixel_grid::UIPixelGrid;
 pub use renderer::{
-    UICameraTargetValidator, UICameraViewport, UIViewProjection, UIViewSpace, collect_ui_camera_viewports,
-    current_ui_view_projection, ensure_ui_camera_viewports, insert_ui_features, install_authored_feature_constructors,
-    is_ui_camera_target, register_ui_camera_target_validator, ui_canvas_world_transform, world_ui_raster_scale,
+    insert_ui_features, install_authored_feature_constructors, ui_canvas_world_transform, world_ui_raster_scale,
 };
 pub use upload::resolvers::{ResolvedUIImage, UIImageResolveContext, UIImageResolver, UIImageResolvers};
 pub use upload::{register_ui_image_loader, ui_gpu_upload_system};
