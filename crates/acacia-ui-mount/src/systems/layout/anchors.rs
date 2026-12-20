@@ -248,11 +248,9 @@ impl<'a> Anchoring<'a> {
                 return None;
             }
             let area = area.as_ref()?;
-            let length = calc.evaluate_anchored_with(
-                basis,
-                &mut |_, _| None,
-                &mut |name, dim| self.anchor_size(node, area, horizontal, name, dim),
-            );
+            let length = calc.evaluate_anchored_with(basis, &mut |_, _| None, &mut |name, dim| {
+                self.anchor_size(node, area, horizontal, name, dim)
+            });
             Some(length.map_or_else(taffy::LengthPercentageAuto::auto, taffy::LengthPercentageAuto::length))
         };
         let measure_dim = |value: LengthPercentageAuto, horizontal: bool| {
@@ -264,11 +262,9 @@ impl<'a> Anchoring<'a> {
             }
             let area = area.as_ref()?;
             let basis = if horizontal { area.rect[2] } else { area.rect[3] };
-            let length = calc.evaluate_anchored_with(
-                basis,
-                &mut |_, _| None,
-                &mut |name, dim| self.anchor_size(node, area, horizontal, name, dim),
-            );
+            let length = calc.evaluate_anchored_with(basis, &mut |_, _| None, &mut |name, dim| {
+                self.anchor_size(node, area, horizontal, name, dim)
+            });
             Some(length.map_or_else(taffy::Dimension::auto, taffy::Dimension::length))
         };
         let width_basis = area.as_ref().map_or(0.0, |a| a.rect[2]);

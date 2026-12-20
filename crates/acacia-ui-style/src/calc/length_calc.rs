@@ -123,10 +123,7 @@ impl AnchorSize {
     }
 
     fn keyword_position(self) -> usize {
-        KEYWORD_SIZES
-            .iter()
-            .position(|(size, _)| *size == self)
-            .unwrap_or(0)
+        KEYWORD_SIZES.iter().position(|(size, _)| *size == self).unwrap_or(0)
     }
 
     fn format(self) -> &'static str {
@@ -196,6 +193,8 @@ pub enum LengthCalc {
     },
 }
 
+type AnchorSizeResolver<'a> = dyn FnMut(Option<&str>, Option<AnchorSize>) -> Option<f32> + 'a;
+
 impl LengthCalc {
     /// Evaluate against `basis` (the percentage reference length in pixels).
     /// A result that is not a finite number is zero.
@@ -219,7 +218,7 @@ impl LengthCalc {
         &self,
         basis: f32,
         anchor: &mut dyn FnMut(Option<&str>, AnchorSide) -> Option<f32>,
-        anchor_size: &mut dyn FnMut(Option<&str>, Option<AnchorSize>) -> Option<f32>,
+        anchor_size: &mut AnchorSizeResolver<'_>,
     ) -> Option<f32> {
         Some(match self {
             Self::Px(value) | Self::Number(value) | Self::Deg(value) | Self::Seconds(value) => *value,
@@ -516,7 +515,7 @@ impl CalcId {
         self,
         basis: f32,
         anchor: &mut dyn FnMut(Option<&str>, AnchorSide) -> Option<f32>,
-        anchor_size: &mut dyn FnMut(Option<&str>, Option<AnchorSize>) -> Option<f32>,
+        anchor_size: &mut AnchorSizeResolver<'_>,
     ) -> Option<f32> {
         let expr = {
             let guard = INTERNER.read().expect("calc interner lock poisoned");

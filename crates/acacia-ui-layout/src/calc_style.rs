@@ -155,7 +155,12 @@ impl NodeCalc {
         } else {
             AnchoredSizes::default()
         };
-        resolve_anchored_dim(self.width, anchored_sizes.width, parent_size.width, &mut style.size.width);
+        resolve_anchored_dim(
+            self.width,
+            anchored_sizes.width,
+            parent_size.width,
+            &mut style.size.width,
+        );
         resolve_anchored_dim(
             self.height,
             anchored_sizes.height,
@@ -266,11 +271,7 @@ impl NodeCalc {
             }
         };
         let keep_dim = |now: Option<CalcId>, before: Option<CalcId>, measured: Option<taffy::Dimension>| {
-            if now.is_some() && now == before {
-                measured
-            } else {
-                None
-            }
+            if now.is_some() && now == before { measured } else { None }
         };
         self.anchored_sizes = AnchoredSizes {
             width: keep_dim(self.width, previous.width, previous.anchored_sizes.width),
@@ -280,10 +281,22 @@ impl NodeCalc {
             max_width: keep_limit(self.max_width, previous.max_width, previous.anchored_sizes.max_width),
             max_height: keep_limit(self.max_height, previous.max_height, previous.anchored_sizes.max_height),
             margin: taffy::Rect {
-                left: keep(self.margin.left, previous.margin.left, previous.anchored_sizes.margin.left),
-                right: keep(self.margin.right, previous.margin.right, previous.anchored_sizes.margin.right),
+                left: keep(
+                    self.margin.left,
+                    previous.margin.left,
+                    previous.anchored_sizes.margin.left,
+                ),
+                right: keep(
+                    self.margin.right,
+                    previous.margin.right,
+                    previous.anchored_sizes.margin.right,
+                ),
                 top: keep(self.margin.top, previous.margin.top, previous.anchored_sizes.margin.top),
-                bottom: keep(self.margin.bottom, previous.margin.bottom, previous.anchored_sizes.margin.bottom),
+                bottom: keep(
+                    self.margin.bottom,
+                    previous.margin.bottom,
+                    previous.anchored_sizes.margin.bottom,
+                ),
             },
         };
     }
@@ -514,7 +527,10 @@ fn resolve_anchored_margin(
         (Some(measured), _) => measured,
         (None, Some(b)) => id
             .evaluate_anchored_with(b, &mut |_, _| None, &mut |_, _| None)
-            .map_or_else(|| taffy::LengthPercentageAuto::length(0.0), taffy::LengthPercentageAuto::length),
+            .map_or_else(
+                || taffy::LengthPercentageAuto::length(0.0),
+                taffy::LengthPercentageAuto::length,
+            ),
         (None, None) => taffy::LengthPercentageAuto::length(0.0),
     };
 }

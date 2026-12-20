@@ -202,7 +202,9 @@ fn convert_justify_content(jc: &JustifyContent, direction: Direction) -> taffy::
         JustifyContent::SafeEnd => taffy::JustifyContent::END.with_safety(taffy::AlignmentSafety::Safe),
         JustifyContent::SafeLeft => left.with_safety(taffy::AlignmentSafety::Safe),
         JustifyContent::SafeRight => right.with_safety(taffy::AlignmentSafety::Safe),
-        JustifyContent::UnsafeFlexStart => taffy::JustifyContent::FLEX_START.with_safety(taffy::AlignmentSafety::Unsafe),
+        JustifyContent::UnsafeFlexStart => {
+            taffy::JustifyContent::FLEX_START.with_safety(taffy::AlignmentSafety::Unsafe)
+        }
         JustifyContent::UnsafeFlexEnd => taffy::JustifyContent::FLEX_END.with_safety(taffy::AlignmentSafety::Unsafe),
         JustifyContent::UnsafeCenter => taffy::JustifyContent::CENTER.with_safety(taffy::AlignmentSafety::Unsafe),
         JustifyContent::UnsafeStart => taffy::JustifyContent::START.with_safety(taffy::AlignmentSafety::Unsafe),
@@ -218,9 +220,7 @@ fn convert_align_items(ai: &AlignItems, direction: Direction, inline_axis: bool)
     } else {
         taffy::AlignItems::START
     };
-    let right = if !inline_axis {
-        taffy::AlignItems::START
-    } else if direction == Direction::Rtl {
+    let right = if !inline_axis || direction == Direction::Rtl {
         taffy::AlignItems::START
     } else {
         taffy::AlignItems::END

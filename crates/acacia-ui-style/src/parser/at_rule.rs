@@ -219,12 +219,10 @@ fn layer_name<'i>(input: &mut Parser<'i>) -> Result<Vec<LayerSegment>, ()> {
         if dot.is_err() {
             break;
         }
-        let next = input
-            .try_parse(|i| match i.next_including_whitespace() {
-                Ok(Token::Ident(ident)) if !is_css_wide_keyword(ident) => Ok(ident.as_ref().to_owned()),
-                _ => Err(()),
-            })
-            .map_err(|()| ())?;
+        let next = input.try_parse(|i| match i.next_including_whitespace() {
+            Ok(Token::Ident(ident)) if !is_css_wide_keyword(ident) => Ok(ident.as_ref().to_owned()),
+            _ => Err(()),
+        })?;
         segments.push(LayerSegment::Named(next));
     }
     Ok(segments)

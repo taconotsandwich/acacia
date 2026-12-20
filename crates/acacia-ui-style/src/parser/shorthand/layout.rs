@@ -404,11 +404,7 @@ fn parse_auto_flow_clause<'i>(input: &mut Parser<'i>) -> Result<bool, ()> {
     let mut saw_flow = false;
     let mut dense = false;
     while !input.is_exhausted() {
-        if !saw_flow
-            && input
-                .try_parse(|i| i.expect_ident_matching("auto-flow"))
-                .is_ok()
-        {
+        if !saw_flow && input.try_parse(|i| i.expect_ident_matching("auto-flow")).is_ok() {
             saw_flow = true;
             continue;
         }

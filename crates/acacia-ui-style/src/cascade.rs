@@ -1,13 +1,17 @@
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 
 mod blockify;
+mod helpers;
 mod layers;
 mod owner_open;
 mod structure;
 mod user_agent;
 pub use blockify::blockify_display;
+use helpers::{
+    custom_environment, font_unit_metrics, stops_text_decoration_propagation, svg_presentation_declarations,
+};
 use layers::LayerRankTable;
 pub use structure::{StructuralMatches, structural_matches};
 use user_agent::{
@@ -19,7 +23,7 @@ use user_agent::{
 use acacia_ui_api::UIPropertyId;
 
 use crate::computed::ComputedStyle;
-use crate::custom::{self, CustomDependencies, CustomProperties};
+use crate::custom::{CustomDependencies, CustomProperties};
 use crate::media::MediaEnvironment;
 use crate::media::container::QueryContainers;
 use crate::parser::{StyleRule, Stylesheet};
@@ -583,28 +587,6 @@ impl StyleResolver {
     }
 }
 
-fn svg_presentation_declarations(dom: &dyn DomAccess, node_index: u32) -> Vec<Declaration> {
-    if !matches!(dom.tag(node_index), "svg" | "path" | "circle" | "line" | "rect") {
-        return Vec::new();
-    }
-    let mut decls = Vec::new();
-    for attr in ["fill", "stroke", "stroke-linecap", "stroke-linejoin"] {
-        let Some(value) = dom.attribute(node_index, attr) else {
-            continue;
-        };
-        if value.contains(';') || value.contains('{') || value.contains('}') {
-            continue;
-        }
-        let css = format!("{attr}: {value};");
-        for decl in crate::parser::parse_inline_style(&css) {
-            if !decl.important {
-                decls.push(decl);
-            }
-        }
-    }
-    decls
-}
-
 /// Weigh every declaration that reached the cascade and read the winners into
 /// one computed style.
 ///
@@ -816,51 +798,6 @@ fn cascade_with_container(
     style.custom_dependencies = CustomDependencies::new(reads, declares);
     style.unit_dependencies = dependencies;
     (style, diagnostics)
-}
-
-/// The `ch` and `ex` of the first available font of the font `style` asks for.
-fn font_unit_metrics(fonts: &dyn units::FontMetrics, style: &ComputedStyle) -> units::FontUnitMetrics {
-    fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style)
-}
-
-fn stops_text_decoration_propagation(style: &ComputedStyle, is_replaced: bool) -> bool {
-    is_replaced
-        || matches!(
-            style.display,
-            Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable
-        )
-        || style.float != Float::None
-        || matches!(style.position, Position::Absolute | Position::Fixed)
-}
-
-/// Custom properties are resolved before anything reads them: a
-/// longhand's value can name one, and one can name another.
-fn custom_environment<'a>(
-    inherited: &Arc<CustomProperties>,
-    matched: &[MatchedDeclaration<'a>],
-    winners: &[usize],
-) -> (Arc<CustomProperties>, BTreeSet<String>, BTreeSet<String>) {
-    let mut declared: BTreeMap<&str, &SpecifiedValue> = BTreeMap::new();
-    let mut reads: BTreeSet<String> = BTreeSet::new();
-    for &index in winners {
-        let value = matched[index].value;
-        reads.extend(value.references().iter().cloned());
-        if let Some(name) = value.custom_property() {
-            declared.insert(name, value);
-        }
-    }
-    let environment = custom::environment(inherited, &declared);
-    let declares = declared
-        .iter()
-        .filter(|(_, value)| {
-            !matches!(
-                value.wide_keyword_kind(),
-                Some(CssWideKeyword::Inherit | CssWideKeyword::Unset)
-            )
-        })
-        .map(|(name, _)| (*name).to_owned())
-        .collect();
-    (environment, reads, declares)
 }
 
 /// Whether an attribute feeds the cascade or a selector in the UA or author stylesheets.

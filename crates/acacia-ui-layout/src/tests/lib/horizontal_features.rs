@@ -86,7 +86,8 @@ fn safe_alignment_prevents_start_overflow() {
 #[test]
 fn anchored_sizes_override_deferred_width_height_and_margin() {
     let sheet = acacia_ui_style::parse_stylesheet(
-        ".x { position: absolute; width: anchor-size(--a width, 40px); height: anchor-size(--a height, 20px); margin-left: anchor-size(--a width, 5px); }",
+        ".x { position: absolute; width: anchor-size(--a width, 40px); \
+         height: anchor-size(--a height, 20px); margin-left: anchor-size(--a width, 5px); }",
     )
     .unwrap();
     let mut style = ComputedStyle::default();
