@@ -76,8 +76,8 @@ fn unsupported_selector_reported() {
 fn unsupported_at_rule_reported_without_leaking_inner_rules() {
     for css in [
         "@font-face { font-family: x; }",
-        "@layer base { .x { color: red; } }",
-        "@supports (display: flex) { .x { color: red; } }",
+        "@scope (.card) { .x { color: red; } }",
+        "@counter-style thumbs { system: cyclic; }",
     ] {
         let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
         assert!(

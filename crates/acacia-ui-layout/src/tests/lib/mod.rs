@@ -18,6 +18,7 @@ include!("tables.rs");
 include!("margins.rs");
 include!("inline.rs");
 include!("anchored.rs");
+include!("horizontal_features.rs");
 include!("intrinsic_limits.rs");
 
 #[test]

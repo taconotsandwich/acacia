@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<title>anchor-size()</title>
+<style>
+body { margin: 0; }
+.stage { position: relative; width: 400px; height: 200px; }
+.anchor {
+    anchor-name: --ref;
+    width: 120px;
+    height: 40px;
+}
+.follower {
+    position: absolute;
+    position-anchor: --ref;
+    left: 0;
+    top: anchor-size(height);
+    width: anchor-size(--ref width);
+    height: calc(anchor-size(--ref block) + 10px);
+}
+</style>
+<div class=stage>
+    <div class=anchor></div>
+    <div class=follower data-offset-x="0" data-offset-y="40" data-expected-width="120" data-expected-height="50"></div>
+</div>
+<script>checkLayout('.follower')</script>

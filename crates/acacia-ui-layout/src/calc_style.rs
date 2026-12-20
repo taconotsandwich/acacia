@@ -69,6 +69,19 @@ impl DeferredLimit {
     }
 }
 
+/// Measured `anchor-size()` values for an out-of-flow box's sizing and margin
+/// properties.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct AnchoredSizes {
+    pub width: Option<taffy::Dimension>,
+    pub height: Option<taffy::Dimension>,
+    pub min_width: Option<taffy::LengthPercentageAuto>,
+    pub min_height: Option<taffy::LengthPercentageAuto>,
+    pub max_width: Option<taffy::LengthPercentageAuto>,
+    pub max_height: Option<taffy::LengthPercentageAuto>,
+    pub margin: taffy::Rect<Option<taffy::LengthPercentageAuto>>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct NodeCalc {
     pub(crate) width: Option<CalcId>,
@@ -86,6 +99,9 @@ pub(crate) struct NodeCalc {
     /// `anchor()` to (`LayoutTree::set_anchored_insets`), kept for the side's
     /// `CalcId` and read while the box is out of flow.
     pub(crate) anchored: taffy::Rect<Option<taffy::LengthPercentageAuto>>,
+    /// What the caller last measured each deferred sizing or margin slot that
+    /// reads an `anchor-size()` to (`LayoutTree::set_anchored_sizes`).
+    pub(crate) anchored_sizes: AnchoredSizes,
     pub(crate) column_gap: Option<CalcId>,
     pub(crate) row_gap: Option<CalcId>,
     pub(crate) grid_template_columns: Option<Vec<TrackComponent>>,
@@ -129,18 +145,78 @@ impl NodeCalc {
         parent_size: taffy::Size<Option<f32>>,
         flex_basis_parent: Option<f32>,
     ) {
-        resolve_dim(self.width, parent_size.width, &mut style.size.width);
-        resolve_dim(self.height, parent_size.height, &mut style.size.height);
+        let anchored = if style.position.is_out_of_flow() {
+            self.anchored
+        } else {
+            taffy::Rect::default()
+        };
+        let anchored_sizes = if style.position.is_out_of_flow() {
+            self.anchored_sizes
+        } else {
+            AnchoredSizes::default()
+        };
+        resolve_anchored_dim(
+            self.width,
+            anchored_sizes.width,
+            parent_size.width,
+            &mut style.size.width,
+        );
+        resolve_anchored_dim(
+            self.height,
+            anchored_sizes.height,
+            parent_size.height,
+            &mut style.size.height,
+        );
         resolve_dim(self.flex_basis, flex_basis_parent, &mut style.flex_basis);
-        resolve_limit_calc(self.min_width, parent_size.width, &mut style.min_size.width);
-        resolve_limit_calc(self.min_height, parent_size.height, &mut style.min_size.height);
-        resolve_limit_calc(self.max_width, parent_size.width, &mut style.max_size.width);
-        resolve_limit_calc(self.max_height, parent_size.height, &mut style.max_size.height);
+        resolve_limit_calc(
+            self.min_width,
+            anchored_sizes.min_width,
+            parent_size.width,
+            &mut style.min_size.width,
+        );
+        resolve_limit_calc(
+            self.min_height,
+            anchored_sizes.min_height,
+            parent_size.height,
+            &mut style.min_size.height,
+        );
+        resolve_limit_calc(
+            self.max_width,
+            anchored_sizes.max_width,
+            parent_size.width,
+            &mut style.max_size.width,
+        );
+        resolve_limit_calc(
+            self.max_height,
+            anchored_sizes.max_height,
+            parent_size.height,
+            &mut style.max_size.height,
+        );
 
-        resolve_lpa_zero(self.margin.left, parent_size.width, &mut style.margin.left);
-        resolve_lpa_zero(self.margin.right, parent_size.width, &mut style.margin.right);
-        resolve_lpa_zero(self.margin.top, parent_size.width, &mut style.margin.top);
-        resolve_lpa_zero(self.margin.bottom, parent_size.width, &mut style.margin.bottom);
+        resolve_anchored_margin(
+            self.margin.left,
+            anchored_sizes.margin.left,
+            parent_size.width,
+            &mut style.margin.left,
+        );
+        resolve_anchored_margin(
+            self.margin.right,
+            anchored_sizes.margin.right,
+            parent_size.width,
+            &mut style.margin.right,
+        );
+        resolve_anchored_margin(
+            self.margin.top,
+            anchored_sizes.margin.top,
+            parent_size.width,
+            &mut style.margin.top,
+        );
+        resolve_anchored_margin(
+            self.margin.bottom,
+            anchored_sizes.margin.bottom,
+            parent_size.width,
+            &mut style.margin.bottom,
+        );
 
         resolve_pad_side(self.padding.left, parent_size.width, &mut style.padding.left);
         resolve_pad_side(self.padding.right, parent_size.width, &mut style.padding.right);
@@ -152,11 +228,6 @@ impl NodeCalc {
         resolve_lp_zero(self.border.top, parent_size.width, &mut style.border.top);
         resolve_lp_zero(self.border.bottom, parent_size.width, &mut style.border.bottom);
 
-        let anchored = if style.position.is_out_of_flow() {
-            self.anchored
-        } else {
-            taffy::Rect::default()
-        };
         resolve_inset(self.inset.left, anchored.left, parent_size.width, &mut style.inset.left);
         resolve_inset(
             self.inset.right,
@@ -190,6 +261,67 @@ impl NodeCalc {
             top: keep(self.inset.top, previous.inset.top, previous.anchored.top),
             bottom: keep(self.inset.bottom, previous.inset.bottom, previous.anchored.bottom),
         };
+        let keep_limit = |now: Option<DeferredLimit>,
+                          before: Option<DeferredLimit>,
+                          measured: Option<taffy::LengthPercentageAuto>| {
+            if matches!(now, Some(DeferredLimit::Calc(_))) && now == before {
+                measured
+            } else {
+                None
+            }
+        };
+        let keep_dim = |now: Option<CalcId>, before: Option<CalcId>, measured: Option<taffy::Dimension>| {
+            if now.is_some() && now == before { measured } else { None }
+        };
+        self.anchored_sizes = AnchoredSizes {
+            width: keep_dim(self.width, previous.width, previous.anchored_sizes.width),
+            height: keep_dim(self.height, previous.height, previous.anchored_sizes.height),
+            min_width: keep_limit(self.min_width, previous.min_width, previous.anchored_sizes.min_width),
+            min_height: keep_limit(self.min_height, previous.min_height, previous.anchored_sizes.min_height),
+            max_width: keep_limit(self.max_width, previous.max_width, previous.anchored_sizes.max_width),
+            max_height: keep_limit(self.max_height, previous.max_height, previous.anchored_sizes.max_height),
+            margin: taffy::Rect {
+                left: keep(
+                    self.margin.left,
+                    previous.margin.left,
+                    previous.anchored_sizes.margin.left,
+                ),
+                right: keep(
+                    self.margin.right,
+                    previous.margin.right,
+                    previous.anchored_sizes.margin.right,
+                ),
+                top: keep(self.margin.top, previous.margin.top, previous.anchored_sizes.margin.top),
+                bottom: keep(
+                    self.margin.bottom,
+                    previous.margin.bottom,
+                    previous.anchored_sizes.margin.bottom,
+                ),
+            },
+        };
+    }
+
+    /// Take `measured` for each deferred sizing or margin slot and report
+    /// whether any changed.
+    pub(crate) fn set_anchored_sizes(&mut self, measured: AnchoredSizes) -> bool {
+        let is_calc = |limit: Option<DeferredLimit>| matches!(limit, Some(DeferredLimit::Calc(_)));
+        let anchored_sizes = AnchoredSizes {
+            width: self.width.and(measured.width),
+            height: self.height.and(measured.height),
+            min_width: is_calc(self.min_width).then_some(measured.min_width).flatten(),
+            min_height: is_calc(self.min_height).then_some(measured.min_height).flatten(),
+            max_width: is_calc(self.max_width).then_some(measured.max_width).flatten(),
+            max_height: is_calc(self.max_height).then_some(measured.max_height).flatten(),
+            margin: taffy::Rect {
+                left: self.margin.left.and(measured.margin.left),
+                right: self.margin.right.and(measured.margin.right),
+                top: self.margin.top.and(measured.margin.top),
+                bottom: self.margin.bottom.and(measured.margin.bottom),
+            },
+        };
+        let changed = anchored_sizes != self.anchored_sizes;
+        self.anchored_sizes = anchored_sizes;
+        changed
     }
 
     /// Take `measured` for each side whose inset is deferred, and report
@@ -323,6 +455,24 @@ fn resolve_dim(calc: Option<CalcId>, basis: Option<f32>, dst: &mut taffy::Dimens
     }
 }
 
+fn resolve_anchored_dim(
+    calc: Option<CalcId>,
+    anchored: Option<taffy::Dimension>,
+    basis: Option<f32>,
+    dst: &mut taffy::Dimension,
+) {
+    let Some(id) = calc else {
+        return;
+    };
+    *dst = match (anchored, basis) {
+        (Some(measured), _) => measured,
+        (None, Some(b)) => id
+            .evaluate_anchored_with(b, &mut |_, _| None, &mut |_, _| None)
+            .map_or_else(taffy::Dimension::auto, taffy::Dimension::length),
+        (None, None) => taffy::Dimension::auto(),
+    };
+}
+
 /// A deferred inset: what the caller measured its `anchor()` to, or else the
 /// expression against `basis` with no anchor to measure, where an `anchor()`
 /// is its fallback and one without a fallback leaves the inset `auto`, as a
@@ -340,24 +490,49 @@ fn resolve_inset(
     *dst = match (anchored, basis) {
         (Some(measured), _) => measured,
         (None, Some(b)) => id
-            .evaluate_anchored(b, &mut |_, _| None)
+            .evaluate_anchored_with(b, &mut |_, _| None, &mut |_, _| None)
             .map_or_else(taffy::LengthPercentageAuto::auto, taffy::LengthPercentageAuto::length),
         (None, None) => taffy::LengthPercentageAuto::auto(),
     };
 }
 
-fn resolve_limit_calc(limit: Option<DeferredLimit>, basis: Option<f32>, dst: &mut taffy::LengthPercentageAuto) {
-    if let Some(DeferredLimit::Calc(id)) = limit {
-        *dst = basis.map_or_else(taffy::LengthPercentageAuto::auto, |b| {
-            taffy::LengthPercentageAuto::length(id.evaluate(b))
-        });
-    }
+fn resolve_limit_calc(
+    limit: Option<DeferredLimit>,
+    anchored: Option<taffy::LengthPercentageAuto>,
+    basis: Option<f32>,
+    dst: &mut taffy::LengthPercentageAuto,
+) {
+    let Some(DeferredLimit::Calc(id)) = limit else {
+        return;
+    };
+    *dst = match (anchored, basis) {
+        (Some(measured), _) => measured,
+        (None, Some(b)) => id
+            .evaluate_anchored_with(b, &mut |_, _| None, &mut |_, _| None)
+            .map_or_else(taffy::LengthPercentageAuto::auto, taffy::LengthPercentageAuto::length),
+        (None, None) => taffy::LengthPercentageAuto::auto(),
+    };
 }
 
-fn resolve_lpa_zero(calc: Option<CalcId>, basis: Option<f32>, dst: &mut taffy::LengthPercentageAuto) {
-    if let Some(id) = calc {
-        *dst = taffy::LengthPercentageAuto::length(basis.map_or(0.0, |b| id.evaluate(b)));
-    }
+fn resolve_anchored_margin(
+    calc: Option<CalcId>,
+    anchored: Option<taffy::LengthPercentageAuto>,
+    basis: Option<f32>,
+    dst: &mut taffy::LengthPercentageAuto,
+) {
+    let Some(id) = calc else {
+        return;
+    };
+    *dst = match (anchored, basis) {
+        (Some(measured), _) => measured,
+        (None, Some(b)) => id
+            .evaluate_anchored_with(b, &mut |_, _| None, &mut |_, _| None)
+            .map_or_else(
+                || taffy::LengthPercentageAuto::length(0.0),
+                taffy::LengthPercentageAuto::length,
+            ),
+        (None, None) => taffy::LengthPercentageAuto::length(0.0),
+    };
 }
 
 fn resolve_lp_zero(calc: Option<CalcId>, basis: Option<f32>, dst: &mut taffy::LengthPercentage) {

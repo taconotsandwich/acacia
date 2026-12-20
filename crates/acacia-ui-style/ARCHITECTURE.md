@@ -9,8 +9,8 @@ Package: `acacia-ui`. Zone: runtime.
 ## Responsibilities
 
 - Parses stylesheets, inline styles, selectors, `@media`, `@container`,
-  `@keyframes` and `@font-face` into `Stylesheet` and its rules, with
-  `CssDiagnostic`s for what it drops.
+  `@supports`, `@layer`, `@keyframes` and `@font-face` into `Stylesheet`
+  and its rules, with `CssDiagnostic`s for what it drops.
 - Declares every longhand once in the property registry and reads
   parsing, inheritance, damage, interpolation and editor controls from
   that one row.
@@ -24,11 +24,11 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/parser.rs`, `src/parser/` | stylesheet and value grammar, shorthands, at-rules; `parse_wide_color` (`parser/color.rs`): a `WideColor`, unclamped linear sRGB in `f64`, so a `display-p3` colour read back from its serialization lands where it was |
+| `src/parser.rs`, `src/parser/` | stylesheet and value grammar, shorthands, at-rules, `@supports` (`supports.rs`); `parse_wide_color` (`parser/color.rs`): a `WideColor`, unclamped linear sRGB in `f64`, so a `display-p3` colour read back from its serialization lands where it was |
 | `src/property.rs`, `src/property/` | typed property values and `registry` (`UIPropertyDescriptor`, including `scroll-snap-stop` at 394, `scroll-padding-*`/`scroll-margin-*` in 550-569 (animating as lengths) and the CSS 2.1 §17 table longhands in 570-589) |
 | `src/specified.rs` | `Declaration` (`set_custom_property_number`, `write_custom_property`), `SpecifiedValue`, `StyleDiagnostic`, `StyleRefusal` |
 | `src/selector.rs`, `src/selector/` | `CanonicalSelector` wrapping `selectors::parser::Selector` (`reads_style_attribute`, `SelectorVisitor` scans), `selectors::Element` matching over `DomAccess` (`matching.rs`, `NodeTokens` for `OpaqueElement`), `StateReach`, authored pseudo-classes (`:link`, `:any-link` match `a`/`area` with `href`), `:dir()` (`direction.rs`) and `:lang()` (`language.rs`) |
-| `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach, the user-agent stylesheets (`user_agent.rs`: HTML's own rules; `engine_elements.css`: the rules of the engine's own elements, applied after them at the same origin, the file a browser check loads verbatim); `resolve_owned_box` for a box the runtime styles as a pseudo-element, and `resolve_picker_part` for what `::-acacia-picker` holds, which no author rule reaches |
+| `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, `LayerRankTable` (`layers.rs`), structural matches, state reach, UA sheets (`user_agent.rs`, `engine_elements.css`), `resolve_owned_box`, `resolve_picker_part` |
 | `src/computed.rs` | `ComputedStyle` |
 | `src/style_rules.rs` | `StyleRules`: immutable rules, selector candidates, attribute reads and relational candidate index |
 | `src/media.rs`, `src/media/` | media and container conditions, `MediaEnvironment` |
@@ -36,7 +36,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/custom.rs`, `src/custom_state.rs` | custom properties and `:state()` names |
 | `src/animation.rs`, `src/animation/`, `src/keyframes.rs`, `src/transition.rs` | interpolation, timelines, keyframes, transitions |
 | `src/transform.rs` | the canonical transform of a subtree and its origin |
-| `src/important.rs`, `src/pseudo.rs`, `src/range_class.rs`, `src/font_face.rs` | `!important` queries, pointer states, text range classes, font faces |
+| `src/important.rs`, `src/layer.rs`, `src/pseudo.rs`, `src/range_class.rs`, `src/font_face.rs` | `!important` queries, cascade layer types, pointer states, text range classes, font faces |
 | `src/authoring.rs` | `style_authoring_fragment` |
 
 ## Key types
@@ -59,12 +59,12 @@ Package: `acacia-ui`. Zone: runtime.
    numbers in the reserved `UI_PROPERTY_BLOCKS` ranges, never declaration
    positions.
 2. Shorthands have no identifier: they expand into longhands before the
-   cascade. `inset-inline`, `inset-inline-start` and `inset-inline-end`
-   resolve `left` and `right` by the element's computed `direction`.
+   cascade. Logical inline box shorthands (`inset-inline*`, `margin-inline*`,
+   `padding-inline*`, `border-inline*`) flip left and right under `direction: rtl`.
 3. The cascade follows CSS origin order (user-agent then author, reversed
-   under `!important`) with bound custom properties flowing through the
-   element's inline declarations. The UA sheet hides a non-`:open` `dialog`,
-   a non-`:popover-open` `[popover]`, a closed owned box; author `display` shows.
+   under `!important`) with CSS Cascade 5 `@layer` ordering (nested sub-layers
+   before their parent, inverted under `!important`). Bound custom properties
+   flow through inline declarations; UA hides closed `dialog`/`[popover]`.
 4. The cascade picks a winner before reading any value: a losing declaration
    is never read, and one that refuses to read leaves its longhand inherited
    or initial, with a `StyleDiagnostic` from `resolve_with_diagnostics`.
@@ -103,8 +103,8 @@ Package: `acacia-ui`. Zone: runtime.
     gives `ch`/`ex` (else half an em) and `normal` (else 1.2em; `LineHeight::resolve_on_device_pixels` snaps metrics).
 13. Math functions are typed per CSS Values 4 § 10.9. A
     `<length-percentage>` tree that needs its basis or an anchor stays an
-    interned `LengthCalc`; the rest folds where it is parsed. Insets alone read
-    `anchor()`; `CalcId::evaluate_anchored` is `None` where one has neither.
+    interned `LengthCalc`; the rest folds where it is parsed. Insets read
+    `anchor()` and `anchor-size()`; sizing and margins read `anchor-size()`.
 14. `img`, `video`, `svg` and `canvas` are inline by default and, as
     atomic inline boxes, stop `text-decoration` propagation.
 15. `cascade::blockify` blockifies (CSS Display 3 § 2.7) the root,

@@ -25,9 +25,23 @@ pub(crate) fn parse_length_percentage_auto<'i>(input: &mut Parser<'i>) -> Result
     }
 }
 
-/// `top`, `right`, `bottom` and `left`: `auto | <length-percentage>`, where an
-/// `anchor()` may stand for a length (CSS Anchor Positioning 1 § 3.2). No
-/// other property reads one.
+pub(crate) fn parse_margin<'i>(input: &mut Parser<'i>) -> Result<LengthPercentageAuto, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(LengthPercentageAuto::Auto);
+    }
+    if let Ok(math) = input.try_parse(calc::parse_anchor_size_length) {
+        return Ok(match math {
+            calc::LengthResult::Px(value) => LengthPercentageAuto::Px(value),
+            calc::LengthResult::Percent(value) => LengthPercentageAuto::Percent(value),
+            calc::LengthResult::Mixed(id) => LengthPercentageAuto::Calc(id),
+        });
+    }
+    parse_length_percentage_auto(input)
+}
+
+/// `top`, `right`, `bottom` and `left`: `auto | <length-percentage>`, where
+/// `anchor()` or `anchor-size()` may stand for a length (CSS Anchor
+/// Positioning 1 §§ 3.2, 3.3).
 pub(crate) fn parse_inset<'i>(input: &mut Parser<'i>) -> Result<LengthPercentageAuto, ()> {
     if let Ok(math) = input.try_parse(calc::parse_anchored_length) {
         return Ok(match math {
@@ -46,10 +60,18 @@ fn parse_intrinsic_size<'i>(input: &mut Parser<'i>) -> Result<LengthPercentageAu
             "min-content" => Ok(LengthPercentageAuto::MinContent),
             "max-content" => Ok(LengthPercentageAuto::MaxContent),
             "fit-content" => Ok(LengthPercentageAuto::FitContent),
+            "stretch" => Ok(LengthPercentageAuto::Stretch),
             _ => Err(()),
         }
     }) {
         return Ok(kind);
+    }
+    if let Ok(math) = input.try_parse(calc::parse_anchor_size_length) {
+        return Ok(match math {
+            calc::LengthResult::Px(value) => LengthPercentageAuto::Px(value),
+            calc::LengthResult::Percent(value) => LengthPercentageAuto::Percent(value),
+            calc::LengthResult::Mixed(id) => LengthPercentageAuto::Calc(id),
+        });
     }
     match parse_length_percentage(input)? {
         LengthPercentage::Px(v) => Ok(LengthPercentageAuto::Px(v)),
@@ -581,6 +603,32 @@ pub(crate) fn parse_flex_wrap<'i>(input: &mut Parser<'i>) -> Result<FlexWrap, ()
 pub(crate) fn parse_justify_content<'i>(input: &mut Parser<'i>) -> Result<JustifyContent, ()> {
     let ident = input.expect_ident_cloned().map_err(|_| ())?;
     match ident.to_ascii_lowercase().as_str() {
+        "safe" => {
+            let pos = input.expect_ident_cloned().map_err(|_| ())?;
+            match pos.to_ascii_lowercase().as_str() {
+                "flex-start" => Ok(JustifyContent::SafeFlexStart),
+                "flex-end" => Ok(JustifyContent::SafeFlexEnd),
+                "center" => Ok(JustifyContent::SafeCenter),
+                "start" => Ok(JustifyContent::SafeStart),
+                "end" => Ok(JustifyContent::SafeEnd),
+                "left" => Ok(JustifyContent::SafeLeft),
+                "right" => Ok(JustifyContent::SafeRight),
+                _ => Err(()),
+            }
+        }
+        "unsafe" => {
+            let pos = input.expect_ident_cloned().map_err(|_| ())?;
+            match pos.to_ascii_lowercase().as_str() {
+                "flex-start" => Ok(JustifyContent::UnsafeFlexStart),
+                "flex-end" => Ok(JustifyContent::UnsafeFlexEnd),
+                "center" => Ok(JustifyContent::UnsafeCenter),
+                "start" => Ok(JustifyContent::UnsafeStart),
+                "end" => Ok(JustifyContent::UnsafeEnd),
+                "left" => Ok(JustifyContent::UnsafeLeft),
+                "right" => Ok(JustifyContent::UnsafeRight),
+                _ => Err(()),
+            }
+        }
         "flex-start" => Ok(JustifyContent::FlexStart),
         "flex-end" => Ok(JustifyContent::FlexEnd),
         "center" => Ok(JustifyContent::Center),
@@ -591,6 +639,8 @@ pub(crate) fn parse_justify_content<'i>(input: &mut Parser<'i>) -> Result<Justif
         "start" => Ok(JustifyContent::Start),
         "end" => Ok(JustifyContent::End),
         "stretch" => Ok(JustifyContent::Stretch),
+        "left" => Ok(JustifyContent::Left),
+        "right" => Ok(JustifyContent::Right),
         _ => Err(()),
     }
 }
@@ -598,6 +648,44 @@ pub(crate) fn parse_justify_content<'i>(input: &mut Parser<'i>) -> Result<Justif
 pub(crate) fn parse_align_items<'i>(input: &mut Parser<'i>) -> Result<AlignItems, ()> {
     let ident = input.expect_ident_cloned().map_err(|_| ())?;
     match ident.to_ascii_lowercase().as_str() {
+        "safe" => {
+            let pos = input.expect_ident_cloned().map_err(|_| ())?;
+            match pos.to_ascii_lowercase().as_str() {
+                "flex-start" => Ok(AlignItems::SafeFlexStart),
+                "flex-end" => Ok(AlignItems::SafeFlexEnd),
+                "center" => Ok(AlignItems::SafeCenter),
+                "start" => Ok(AlignItems::SafeStart),
+                "end" => Ok(AlignItems::SafeEnd),
+                "self-start" => Ok(AlignItems::SafeSelfStart),
+                "self-end" => Ok(AlignItems::SafeSelfEnd),
+                "left" => Ok(AlignItems::SafeLeft),
+                "right" => Ok(AlignItems::SafeRight),
+                _ => Err(()),
+            }
+        }
+        "unsafe" => {
+            let pos = input.expect_ident_cloned().map_err(|_| ())?;
+            match pos.to_ascii_lowercase().as_str() {
+                "flex-start" => Ok(AlignItems::UnsafeFlexStart),
+                "flex-end" => Ok(AlignItems::UnsafeFlexEnd),
+                "center" => Ok(AlignItems::UnsafeCenter),
+                "start" => Ok(AlignItems::UnsafeStart),
+                "end" => Ok(AlignItems::UnsafeEnd),
+                "self-start" => Ok(AlignItems::UnsafeSelfStart),
+                "self-end" => Ok(AlignItems::UnsafeSelfEnd),
+                "left" => Ok(AlignItems::UnsafeLeft),
+                "right" => Ok(AlignItems::UnsafeRight),
+                _ => Err(()),
+            }
+        }
+        "first" => {
+            input.expect_ident_matching("baseline").map_err(|_| ())?;
+            Ok(AlignItems::FirstBaseline)
+        }
+        "last" => {
+            input.expect_ident_matching("baseline").map_err(|_| ())?;
+            Ok(AlignItems::LastBaseline)
+        }
         "flex-start" => Ok(AlignItems::FlexStart),
         "flex-end" => Ok(AlignItems::FlexEnd),
         "center" => Ok(AlignItems::Center),
@@ -608,8 +696,17 @@ pub(crate) fn parse_align_items<'i>(input: &mut Parser<'i>) -> Result<AlignItems
         "end" => Ok(AlignItems::End),
         "self-start" => Ok(AlignItems::SelfStart),
         "self-end" => Ok(AlignItems::SelfEnd),
+        "left" => Ok(AlignItems::Left),
+        "right" => Ok(AlignItems::Right),
         _ => Err(()),
     }
+}
+
+pub(crate) fn parse_align_items_with_auto<'i>(input: &mut Parser<'i>) -> Result<AlignItems, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(AlignItems::Normal);
+    }
+    parse_align_items(input)
 }
 
 pub(crate) fn parse_align_self<'i>(input: &mut Parser<'i>) -> Result<Option<AlignItems>, ()> {
@@ -622,6 +719,28 @@ pub(crate) fn parse_align_self<'i>(input: &mut Parser<'i>) -> Result<Option<Alig
 pub(crate) fn parse_align_content<'i>(input: &mut Parser<'i>) -> Result<AlignContent, ()> {
     let ident = input.expect_ident_cloned().map_err(|_| ())?;
     match ident.to_ascii_lowercase().as_str() {
+        "safe" => {
+            let pos = input.expect_ident_cloned().map_err(|_| ())?;
+            match pos.to_ascii_lowercase().as_str() {
+                "flex-start" => Ok(AlignContent::SafeFlexStart),
+                "flex-end" => Ok(AlignContent::SafeFlexEnd),
+                "center" => Ok(AlignContent::SafeCenter),
+                "start" => Ok(AlignContent::SafeStart),
+                "end" => Ok(AlignContent::SafeEnd),
+                _ => Err(()),
+            }
+        }
+        "unsafe" => {
+            let pos = input.expect_ident_cloned().map_err(|_| ())?;
+            match pos.to_ascii_lowercase().as_str() {
+                "flex-start" => Ok(AlignContent::UnsafeFlexStart),
+                "flex-end" => Ok(AlignContent::UnsafeFlexEnd),
+                "center" => Ok(AlignContent::UnsafeCenter),
+                "start" => Ok(AlignContent::UnsafeStart),
+                "end" => Ok(AlignContent::UnsafeEnd),
+                _ => Err(()),
+            }
+        }
         "flex-start" => Ok(AlignContent::FlexStart),
         "flex-end" => Ok(AlignContent::FlexEnd),
         "center" => Ok(AlignContent::Center),

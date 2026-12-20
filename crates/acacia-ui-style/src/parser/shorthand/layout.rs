@@ -72,13 +72,118 @@ pub(super) fn expand_interest_delay<'i>(input: &mut Parser<'i>) -> Result<Vec<Cs
 }
 
 pub(super) fn expand_margin<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
-    let (t, r, b, l) = expand_four(parse_shorthand_lpa(input, parse_length_percentage_auto)?)?;
+    let (t, r, b, l) = expand_four(parse_shorthand_lpa(input, parse_margin)?)?;
     Ok(vec![
         CssProperty::MarginTop(t),
         CssProperty::MarginRight(r),
         CssProperty::MarginBottom(b),
         CssProperty::MarginLeft(l),
     ])
+}
+
+/// Logical size shorthands for `horizontal-tb`.
+pub(super) fn expand_inline_size<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::Width(parse_sizing_length(input)?)])
+}
+
+pub(super) fn expand_block_size<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::Height(parse_sizing_length(input)?)])
+}
+
+pub(super) fn expand_min_inline_size<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::MinWidth(parse_sizing_length(input)?)])
+}
+
+pub(super) fn expand_max_inline_size<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::MaxWidth(parse_max_sizing_length(input)?)])
+}
+
+pub(super) fn expand_min_block_size<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::MinHeight(parse_sizing_length(input)?)])
+}
+
+pub(super) fn expand_max_block_size<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::MaxHeight(parse_max_sizing_length(input)?)])
+}
+
+pub(super) fn expand_margin_inline<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let start = parse_margin(input)?;
+    let end = if input.is_exhausted() {
+        start
+    } else {
+        parse_margin(input)?
+    };
+    Ok(vec![CssProperty::MarginLeft(start), CssProperty::MarginRight(end)])
+}
+
+pub(super) fn expand_margin_inline_start<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::MarginLeft(parse_margin(input)?)])
+}
+
+pub(super) fn expand_margin_inline_end<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::MarginRight(parse_margin(input)?)])
+}
+
+pub(super) fn expand_margin_block<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let start = parse_margin(input)?;
+    let end = if input.is_exhausted() {
+        start
+    } else {
+        parse_margin(input)?
+    };
+    Ok(vec![CssProperty::MarginTop(start), CssProperty::MarginBottom(end)])
+}
+
+pub(super) fn expand_margin_block_start<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::MarginTop(parse_margin(input)?)])
+}
+
+pub(super) fn expand_margin_block_end<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::MarginBottom(parse_margin(input)?)])
+}
+
+pub(super) fn expand_padding_inline<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let start = parse_length_percentage(input)?;
+    let end = if input.is_exhausted() {
+        start
+    } else {
+        parse_length_percentage(input)?
+    };
+    Ok(vec![CssProperty::PaddingLeft(start), CssProperty::PaddingRight(end)])
+}
+
+pub(super) fn expand_padding_inline_start<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::PaddingLeft(parse_length_percentage(input)?)])
+}
+
+pub(super) fn expand_padding_inline_end<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::PaddingRight(parse_length_percentage(input)?)])
+}
+
+pub(super) fn expand_padding_block<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let start = parse_length_percentage(input)?;
+    let end = if input.is_exhausted() {
+        start
+    } else {
+        parse_length_percentage(input)?
+    };
+    Ok(vec![CssProperty::PaddingTop(start), CssProperty::PaddingBottom(end)])
+}
+
+pub(super) fn expand_padding_block_start<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::PaddingTop(parse_length_percentage(input)?)])
+}
+
+pub(super) fn expand_padding_block_end<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::PaddingBottom(parse_length_percentage(input)?)])
+}
+
+pub(super) fn expand_grid_row_gap<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::RowGap(parse_gap(input)?)])
+}
+
+pub(super) fn expand_grid_column_gap<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    Ok(vec![CssProperty::ColumnGap(parse_gap(input)?)])
 }
 
 pub(super) fn expand_padding<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
@@ -203,6 +308,16 @@ fn align_content_to_justify_content(align: AlignContent) -> Option<JustifyConten
         AlignContent::Normal => Some(JustifyContent::Normal),
         AlignContent::Start => Some(JustifyContent::Start),
         AlignContent::End => Some(JustifyContent::End),
+        AlignContent::SafeFlexStart => Some(JustifyContent::SafeFlexStart),
+        AlignContent::SafeFlexEnd => Some(JustifyContent::SafeFlexEnd),
+        AlignContent::SafeCenter => Some(JustifyContent::SafeCenter),
+        AlignContent::SafeStart => Some(JustifyContent::SafeStart),
+        AlignContent::SafeEnd => Some(JustifyContent::SafeEnd),
+        AlignContent::UnsafeFlexStart => Some(JustifyContent::UnsafeFlexStart),
+        AlignContent::UnsafeFlexEnd => Some(JustifyContent::UnsafeFlexEnd),
+        AlignContent::UnsafeCenter => Some(JustifyContent::UnsafeCenter),
+        AlignContent::UnsafeStart => Some(JustifyContent::UnsafeStart),
+        AlignContent::UnsafeEnd => Some(JustifyContent::UnsafeEnd),
     }
 }
 
@@ -229,6 +344,77 @@ pub(super) fn expand_place_self<'i>(input: &mut Parser<'i>) -> Result<Vec<CssPro
         parse_align_self(input)?
     };
     Ok(vec![CssProperty::AlignSelf(align), CssProperty::JustifySelf(justify)])
+}
+
+/// `grid`: CSS Grid 2 § 7.4 shorthand setting all six template and auto
+/// track longhands.
+pub(super) fn expand_grid<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let auto_track = || vec![TrackSize::single(TrackBreadth::Auto)];
+    if let Ok(dense) = input.try_parse(parse_auto_flow_clause) {
+        let auto_rows = input
+            .try_parse(super::super::grid_tracks::parse_auto_track_list_prefix)
+            .unwrap_or_else(|()| auto_track());
+        input.expect_delim('/').map_err(|_| ())?;
+        let cols = super::super::grid_tracks::parse_track_list(input)?;
+        let flow = if dense {
+            GridAutoFlow::RowDense
+        } else {
+            GridAutoFlow::Row
+        };
+        return Ok(vec![
+            CssProperty::GridTemplateRows(Vec::new()),
+            CssProperty::GridTemplateColumns(cols),
+            CssProperty::GridTemplateAreas(GridTemplateAreas::default()),
+            CssProperty::GridAutoFlow(flow),
+            CssProperty::GridAutoRows(auto_rows),
+            CssProperty::GridAutoColumns(auto_track()),
+        ]);
+    }
+    if let Ok(result) = input.try_parse(|i| {
+        let rows = super::super::grid_tracks::parse_track_list_prefix(i)?;
+        i.expect_delim('/').map_err(|_| ())?;
+        let dense = parse_auto_flow_clause(i)?;
+        let auto_cols = i
+            .try_parse(super::super::grid_tracks::parse_auto_track_list)
+            .unwrap_or_else(|()| auto_track());
+        let flow = if dense {
+            GridAutoFlow::ColumnDense
+        } else {
+            GridAutoFlow::Column
+        };
+        Ok::<_, ()>(vec![
+            CssProperty::GridTemplateRows(rows),
+            CssProperty::GridTemplateColumns(Vec::new()),
+            CssProperty::GridTemplateAreas(GridTemplateAreas::default()),
+            CssProperty::GridAutoFlow(flow),
+            CssProperty::GridAutoRows(auto_track()),
+            CssProperty::GridAutoColumns(auto_cols),
+        ])
+    }) {
+        return Ok(result);
+    }
+    let mut expanded = expand_grid_template(input)?;
+    expanded.push(CssProperty::GridAutoFlow(GridAutoFlow::Row));
+    expanded.push(CssProperty::GridAutoRows(auto_track()));
+    expanded.push(CssProperty::GridAutoColumns(auto_track()));
+    Ok(expanded)
+}
+
+fn parse_auto_flow_clause<'i>(input: &mut Parser<'i>) -> Result<bool, ()> {
+    let mut saw_flow = false;
+    let mut dense = false;
+    while !input.is_exhausted() {
+        if !saw_flow && input.try_parse(|i| i.expect_ident_matching("auto-flow")).is_ok() {
+            saw_flow = true;
+            continue;
+        }
+        if !dense && input.try_parse(|i| i.expect_ident_matching("dense")).is_ok() {
+            dense = true;
+            continue;
+        }
+        break;
+    }
+    saw_flow.then_some(dense).ok_or(())
 }
 
 /// `grid-template: none | <'grid-template-rows'> / <'grid-template-columns'> |`

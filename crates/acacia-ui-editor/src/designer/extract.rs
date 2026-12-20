@@ -186,7 +186,8 @@ fn designer_length(length: LengthPercentageAuto) -> DesignerLength {
         | LengthPercentageAuto::MinContent
         | LengthPercentageAuto::MaxContent
         | LengthPercentageAuto::FitContent
-        | LengthPercentageAuto::Content => DesignerLength::Auto,
+        | LengthPercentageAuto::Content
+        | LengthPercentageAuto::Stretch => DesignerLength::Auto,
     }
 }
 

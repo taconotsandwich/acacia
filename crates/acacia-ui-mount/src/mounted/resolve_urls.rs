@@ -94,5 +94,6 @@ pub(crate) fn resolve_stylesheet(sheet: &Stylesheet, base: &str) -> Stylesheet {
             })
             .collect(),
         font_faces: sheet.font_faces.clone(),
+        layer_order: sheet.layer_order.clone(),
     }
 }

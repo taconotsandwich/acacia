@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<title>stretch sizing and alignment additions</title>
+<style>
+body { margin: 0; }
+.wrap { width: 300px; }
+.stretched { width: stretch; height: 20px; margin-inline: 20px 30px; }
+.safe { display: flex; justify-content: safe center; width: 100px; height: 20px; }
+.unsafe { display: flex; justify-content: unsafe center; width: 100px; height: 20px; }
+.wide { width: 180px; height: 20px; flex-shrink: 0; }
+.grid-self { display: grid; grid-template-columns: 200px; width: 200px; height: 40px; }
+.right-item { width: 50px; height: 20px; justify-self: right; }
+.left-item { width: 50px; height: 20px; justify-self: left; }
+</style>
+<div class=wrap>
+    <div class=stretched data-offset-x="20" data-expected-width="250" data-expected-height="20"></div>
+</div>
+<div class=safe>
+    <div class="wide s" data-offset-x="0" data-expected-width="180"></div>
+</div>
+<div class=unsafe>
+    <div class="wide u" data-offset-x="-40" data-expected-width="180"></div>
+</div>
+<div class=grid-self>
+    <div class=right-item data-offset-x="150"></div>
+    <div class=left-item data-offset-x="0"></div>
+</div>
+<script>checkLayout('.stretched, .s, .u, .right-item, .left-item')</script>

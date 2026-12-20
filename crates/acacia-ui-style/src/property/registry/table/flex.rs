@@ -22,16 +22,17 @@ macro_rules! rows_flex {
             grammar grammar!(parse_justify_content => CssProperty::JustifyContent,
                 values [
                     "flex-start", "flex-end", "center", "space-between", "space-around", "space-evenly",
-                    "normal", "start", "end", "stretch"
+                    "normal", "start", "end", "stretch", "left", "right"
                 ]),
             initial "flex-start",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
 
         23, "align-items", AlignItems -> align_items,
-            grammar grammar!(parse_align_items => CssProperty::AlignItems,
+            grammar grammar!(parse_align_items_with_auto => CssProperty::AlignItems,
                 values [
-                    "flex-start", "flex-end", "center", "stretch", "baseline",
-                    "normal", "start", "end", "self-start", "self-end"
+                    "auto", "flex-start", "flex-end", "center", "stretch", "baseline",
+                    "first baseline", "last baseline",
+                    "normal", "start", "end", "self-start", "self-end", "left", "right"
                 ]),
             initial "stretch",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
@@ -42,7 +43,8 @@ macro_rules! rows_flex {
             grammar grammar!(parse_align_self => CssProperty::AlignSelf,
                 values [
                     "auto", "flex-start", "flex-end", "center", "stretch", "baseline",
-                    "normal", "start", "end", "self-start", "self-end"
+                    "first baseline", "last baseline",
+                    "normal", "start", "end", "self-start", "self-end", "left", "right"
                 ]),
             initial "auto",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
@@ -62,7 +64,7 @@ macro_rules! rows_flex {
         27, "flex-basis", FlexBasis -> flex_basis,
             grammar grammar!(
                 parse_flex_basis => CssProperty::FlexBasis,
-                values ["auto", "content", "min-content", "max-content", "fit-content"]
+                values ["auto", "content", "min-content", "max-content", "fit-content", "stretch"]
             ),
             initial "auto",
             animate Length,
@@ -110,7 +112,8 @@ macro_rules! rows_flex {
             grammar grammar!(parse_align_items => CssProperty::JustifyItems,
                 values [
                     "flex-start", "flex-end", "center", "stretch", "baseline",
-                    "normal", "start", "end", "self-start", "self-end"
+                    "first baseline", "last baseline",
+                    "normal", "start", "end", "self-start", "self-end", "left", "right"
                 ]),
             initial "normal",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;
@@ -119,7 +122,8 @@ macro_rules! rows_flex {
             grammar grammar!(parse_align_self => CssProperty::JustifySelf,
                 values [
                     "auto", "flex-start", "flex-end", "center", "stretch", "baseline",
-                    "normal", "start", "end", "self-start", "self-end"
+                    "first baseline", "last baseline",
+                    "normal", "start", "end", "self-start", "self-end", "left", "right"
                 ]),
             initial "auto",
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT;

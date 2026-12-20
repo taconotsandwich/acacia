@@ -55,7 +55,8 @@ fn resolve_scroll_padding_edge(value: LengthPercentageAuto, basis: f32) -> f32 {
         | LengthPercentageAuto::MinContent
         | LengthPercentageAuto::MaxContent
         | LengthPercentageAuto::FitContent
-        | LengthPercentageAuto::Content => 0.0,
+        | LengthPercentageAuto::Content
+        | LengthPercentageAuto::Stretch => 0.0,
     }
 }
 

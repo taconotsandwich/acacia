@@ -16,8 +16,8 @@
 //! nothing leaves the box where it was, as the spec's remembered scroll offset
 //! does.
 
-use acacia_ui_layout::LayoutTree;
-use acacia_ui_style::calc::AnchorSide;
+use acacia_ui_layout::{AnchoredSizes, LayoutTree};
+use acacia_ui_style::calc::{AnchorSide, AnchorSize};
 use acacia_ui_style::{Direction, Display, LengthPercentageAuto, Position, Transform};
 
 use crate::mounted::{MountedDom, MountedUIInstance};
@@ -26,12 +26,16 @@ use crate::popup::authored;
 use crate::systems::coordinates::{absolute_node_coordinates, positioning_parent};
 use crate::systems::geometry::stacking::{establishes_abs_containing_block, establishes_fixed_containing_block};
 
-/// What each anchored box's insets measured in one pass, by layout node.
-pub(super) type Measures = Vec<(taffy::NodeId, taffy::Rect<Option<taffy::LengthPercentageAuto>>)>;
+/// What each anchored box's insets, sizes, and margins measured in one pass.
+pub(super) type Measures = Vec<(
+    taffy::NodeId,
+    taffy::Rect<Option<taffy::LengthPercentageAuto>>,
+    AnchoredSizes,
+)>;
 
-/// Measure every out-of-flow box's `anchor()` insets against the layout just
-/// produced and hand the measures to layout. Returns whether any changed, so
-/// the document needs another pass.
+/// Measure every out-of-flow box's `anchor()` and `anchor-size()` expressions
+/// against the layout just produced and hand the measures to layout. Returns
+/// whether any changed, so the document needs another pass.
 ///
 /// A measure this frame already took and left again is a document circling:
 /// an anchor that moves with the box anchored to it. The last measure stands
@@ -42,9 +46,25 @@ pub(super) fn settle(state: &mut MountedUIInstance, history: &mut Vec<Measures>)
         .filter_map(|node| {
             let style = node.style();
             let inset = &style.inset;
-            let anchored = [inset.top, inset.right, inset.bottom, inset.left]
-                .into_iter()
-                .any(reads_anchor);
+            let margin = &style.margin;
+            let anchored = [
+                inset.top,
+                inset.right,
+                inset.bottom,
+                inset.left,
+                style.width,
+                style.height,
+                style.min_width,
+                style.min_height,
+                style.max_width,
+                style.max_height,
+                margin.top,
+                margin.right,
+                margin.bottom,
+                margin.left,
+            ]
+            .into_iter()
+            .any(reads_anchor);
             (matches!(style.position, Position::Absolute | Position::Fixed) && anchored)
                 .then_some(node.state().taffy_node)
                 .flatten()
@@ -64,7 +84,10 @@ pub(super) fn settle(state: &mut MountedUIInstance, history: &mut Vec<Measures>)
         anchored
             .iter()
             .filter(|&&(node, _)| state.popups.origin(node).is_none())
-            .map(|&(node, taffy)| (taffy, anchoring.measure(node, taffy)))
+            .map(|&(node, taffy)| {
+                let (insets, sizes) = anchoring.measure(node, taffy);
+                (taffy, insets, sizes)
+            })
             .collect()
     };
     if history.last() != Some(&measures) && history.contains(&measures) {
@@ -77,8 +100,9 @@ pub(super) fn settle(state: &mut MountedUIInstance, history: &mut Vec<Measures>)
         return false;
     }
     let mut changed = false;
-    for &(taffy, measured) in &measures {
-        changed |= state.layout_tree.set_anchored_insets(taffy, measured);
+    for &(taffy, insets, sizes) in &measures {
+        changed |= state.layout_tree.set_anchored_insets(taffy, insets);
+        changed |= state.layout_tree.set_anchored_sizes(taffy, sizes);
     }
     if changed {
         history.push(measures);
@@ -86,17 +110,9 @@ pub(super) fn settle(state: &mut MountedUIInstance, history: &mut Vec<Measures>)
     changed
 }
 
-/// Whether `value` holds an `anchor()`.
+/// Whether `value` holds an `anchor()` or `anchor-size()`.
 fn reads_anchor(value: LengthPercentageAuto) -> bool {
-    let LengthPercentageAuto::Calc(calc) = value else {
-        return false;
-    };
-    let mut reads = false;
-    calc.evaluate_anchored(0.0, &mut |_, _| {
-        reads = true;
-        None
-    });
-    reads
+    matches!(value, LengthPercentageAuto::Calc(calc) if calc.reads_anchor())
 }
 
 /// One inset property.
@@ -198,35 +214,101 @@ impl<'a> Anchoring<'a> {
         &self.state.layout_tree
     }
 
-    /// What each of `node`'s insets that reads an `anchor()` measures, in
-    /// pixels, or `auto` where the declaration is invalid at computed-value
-    /// time; `None` for a side that reads no anchor.
-    fn measure(&self, node: u32, taffy: taffy::NodeId) -> taffy::Rect<Option<taffy::LengthPercentageAuto>> {
+    /// What each of `node`'s insets, sizing properties, and margins that reads
+    /// an `anchor()` or `anchor-size()` measures.
+    fn measure(
+        &self,
+        node: u32,
+        taffy: taffy::NodeId,
+    ) -> (taffy::Rect<Option<taffy::LengthPercentageAuto>>, AnchoredSizes) {
         let style = self.view.style(node);
         let area = self.inset_area(node, taffy);
         let side = |inset: Inset, value: LengthPercentageAuto| {
             let LengthPercentageAuto::Calc(calc) = value else {
                 return None;
             };
+            if !calc.reads_anchor() {
+                return None;
+            }
             let area = area.as_ref()?;
-            let basis = if inset.is_horizontal() {
-                area.rect[2]
-            } else {
-                area.rect[3]
-            };
-            let mut reads = false;
-            let length = calc.evaluate_anchored(basis, &mut |name, side| {
-                reads = true;
-                self.anchor_inset(node, area, inset, name, side)
-            });
-            reads.then(|| length.map_or_else(taffy::LengthPercentageAuto::auto, taffy::LengthPercentageAuto::length))
+            let horizontal = inset.is_horizontal();
+            let basis = if horizontal { area.rect[2] } else { area.rect[3] };
+            let length = calc.evaluate_anchored_with(
+                basis,
+                &mut |name, side| self.anchor_inset(node, area, inset, name, side),
+                &mut |name, dim| self.anchor_size(node, area, horizontal, name, dim),
+            );
+            Some(length.map_or_else(taffy::LengthPercentageAuto::auto, taffy::LengthPercentageAuto::length))
         };
-        taffy::Rect {
+        let measure_size = |value: LengthPercentageAuto, horizontal: bool, basis: f32| {
+            let LengthPercentageAuto::Calc(calc) = value else {
+                return None;
+            };
+            if !calc.reads_anchor() {
+                return None;
+            }
+            let area = area.as_ref()?;
+            let length = calc.evaluate_anchored_with(basis, &mut |_, _| None, &mut |name, dim| {
+                self.anchor_size(node, area, horizontal, name, dim)
+            });
+            Some(length.map_or_else(taffy::LengthPercentageAuto::auto, taffy::LengthPercentageAuto::length))
+        };
+        let measure_dim = |value: LengthPercentageAuto, horizontal: bool| {
+            let LengthPercentageAuto::Calc(calc) = value else {
+                return None;
+            };
+            if !calc.reads_anchor() {
+                return None;
+            }
+            let area = area.as_ref()?;
+            let basis = if horizontal { area.rect[2] } else { area.rect[3] };
+            let length = calc.evaluate_anchored_with(basis, &mut |_, _| None, &mut |name, dim| {
+                self.anchor_size(node, area, horizontal, name, dim)
+            });
+            Some(length.map_or_else(taffy::Dimension::auto, taffy::Dimension::length))
+        };
+        let width_basis = area.as_ref().map_or(0.0, |a| a.rect[2]);
+        let height_basis = area.as_ref().map_or(0.0, |a| a.rect[3]);
+        let insets = taffy::Rect {
             left: side(Inset::Left, style.inset.left),
             right: side(Inset::Right, style.inset.right),
             top: side(Inset::Top, style.inset.top),
             bottom: side(Inset::Bottom, style.inset.bottom),
-        }
+        };
+        let sizes = AnchoredSizes {
+            width: measure_dim(style.width, true),
+            height: measure_dim(style.height, false),
+            min_width: measure_size(style.min_width, true, width_basis),
+            min_height: measure_size(style.min_height, false, height_basis),
+            max_width: measure_size(style.max_width, true, width_basis),
+            max_height: measure_size(style.max_height, false, height_basis),
+            margin: taffy::Rect {
+                left: measure_size(style.margin.left, true, width_basis),
+                right: measure_size(style.margin.right, true, width_basis),
+                top: measure_size(style.margin.top, false, width_basis),
+                bottom: measure_size(style.margin.bottom, false, width_basis),
+            },
+        };
+        (insets, sizes)
+    }
+
+    fn anchor_size(
+        &self,
+        node: u32,
+        area: &InsetArea,
+        horizontal: bool,
+        name: Option<&str>,
+        dim: Option<AnchorSize>,
+    ) -> Option<f32> {
+        let anchor = self.target(node, name)?;
+        let coordinates = absolute_node_coordinates(self.view, self.layout_tree(), &self.state.inline_layout, anchor)?;
+        let [_, _, width, height] = area.from_canvas.map_rect(coordinates.canvas_border_box());
+        Some(match dim {
+            Some(AnchorSize::Width | AnchorSize::Inline | AnchorSize::SelfInline) => width,
+            Some(AnchorSize::Height | AnchorSize::Block | AnchorSize::SelfBlock) => height,
+            None if horizontal => width,
+            None => height,
+        })
     }
 
     /// The inset that puts `node`'s `inset` edge on `side` of the anchor

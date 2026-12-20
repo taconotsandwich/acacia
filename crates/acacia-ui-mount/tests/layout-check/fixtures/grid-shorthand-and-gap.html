@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<title>grid shorthand and grid-gap</title>
+<style>
+body { margin: 0; }
+.g1 {
+    display: grid;
+    grid: auto-flow 30px / 100px 100px;
+    grid-gap: 10px 20px;
+    width: 220px;
+}
+.g2 {
+    position: relative;
+    display: grid;
+    grid: 40px / auto-flow 60px;
+    grid-column-gap: 10px;
+    height: 40px;
+}
+</style>
+<div class=g1>
+    <div class=t data-offset-x="0" data-offset-y="0" data-expected-width="100" data-expected-height="30"></div>
+    <div class=t data-offset-x="120" data-offset-y="0" data-expected-width="100" data-expected-height="30"></div>
+    <div class=t data-offset-x="0" data-offset-y="40" data-expected-width="100" data-expected-height="30"></div>
+</div>
+<div class=g2>
+    <div class=t data-offset-x="0" data-offset-y="0" data-expected-width="60" data-expected-height="40"></div>
+    <div class=t data-offset-x="70" data-offset-y="0" data-expected-width="60" data-expected-height="40"></div>
+</div>
+<script>checkLayout('.t')</script>

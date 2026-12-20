@@ -297,6 +297,7 @@ fn empty_stylesheet() -> Stylesheet {
         rules: Vec::new().into(),
         keyframes: Vec::new(),
         font_faces: Vec::new(),
+        layer_order: Vec::new(),
     }
 }
 
@@ -309,14 +310,21 @@ fn compiled_stylesheets(compiled: &CompiledUIDocument, base: Option<&str>) -> Ve
     let mut rules = compiled_rules(compiled).into_iter();
     let mut keyframes = compiled_keyframes(compiled).into_iter();
     let mut font_faces = compiled_font_faces(compiled).into_iter();
-    let mut taken = (0, 0, 0);
+    let mut layer_order = compiled.layer_order().iter().cloned();
+    let mut taken = (0, 0, 0, 0);
     let mut sheets = Vec::with_capacity(linked_stylesheet_position(links.len()));
     for link in links {
-        let place = (link.rules as usize, link.keyframes as usize, link.font_faces as usize);
+        let place = (
+            link.rules as usize,
+            link.keyframes as usize,
+            link.font_faces as usize,
+            link.layers as usize,
+        );
         sheets.push(Stylesheet {
             rules: rules.by_ref().take(place.0 - taken.0).collect::<Vec<_>>().into(),
             keyframes: keyframes.by_ref().take(place.1 - taken.1).collect(),
             font_faces: font_faces.by_ref().take(place.2 - taken.2).collect(),
+            layer_order: layer_order.by_ref().take(place.3 - taken.3).collect(),
         });
         sheets.push(empty_stylesheet());
         taken = place;
@@ -325,6 +333,7 @@ fn compiled_stylesheets(compiled: &CompiledUIDocument, base: Option<&str>) -> Ve
         rules: rules.collect::<Vec<_>>().into(),
         keyframes: keyframes.collect(),
         font_faces: font_faces.collect(),
+        layer_order: layer_order.collect(),
     });
     match base {
         Some(base) => sheets
@@ -345,6 +354,7 @@ fn compiled_rules(compiled: &CompiledUIDocument) -> Vec<StyleRule> {
             selectors: vec![rule.selector.clone()],
             condition: rule.condition.clone(),
             containers: rule.containers.clone(),
+            layer: rule.layer.clone(),
             declarations: rule.declarations.clone(),
         })
         .collect()

@@ -93,6 +93,44 @@ impl AnchorSide {
     }
 }
 
+/// The dimension of its anchor's border box an `anchor-size()` measures
+/// (CSS Anchor Positioning 1 § 3.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AnchorSize {
+    Width,
+    Height,
+    Block,
+    Inline,
+    SelfBlock,
+    SelfInline,
+}
+
+const KEYWORD_SIZES: [(AnchorSize, &str); 6] = [
+    (AnchorSize::Width, "width"),
+    (AnchorSize::Height, "height"),
+    (AnchorSize::Block, "block"),
+    (AnchorSize::Inline, "inline"),
+    (AnchorSize::SelfBlock, "self-block"),
+    (AnchorSize::SelfInline, "self-inline"),
+];
+
+impl AnchorSize {
+    pub(crate) fn named(keyword: &str) -> Option<Self> {
+        KEYWORD_SIZES
+            .iter()
+            .find(|(_, word)| word.eq_ignore_ascii_case(keyword))
+            .map(|(size, _)| *size)
+    }
+
+    fn keyword_position(self) -> usize {
+        KEYWORD_SIZES.iter().position(|(size, _)| *size == self).unwrap_or(0)
+    }
+
+    fn format(self) -> &'static str {
+        KEYWORD_SIZES[self.keyword_position()].1
+    }
+}
+
 /// Unevaluated length-percentage arithmetic tree retained when pixels and
 /// percentages cannot fold until layout supplies a percentage basis, or until
 /// layout places the anchor an `anchor()` in it measures.
@@ -140,7 +178,22 @@ pub enum LengthCalc {
         /// declaration is invalid at computed-value time.
         fallback: Option<Box<LengthCalc>>,
     },
+    /// `anchor-size()`: the width or height of its anchor's border box, or
+    /// `fallback` where it has no anchor to measure.
+    AnchorSize {
+        /// The anchor name it asks for, or `None` for the box's default
+        /// anchor.
+        name: Option<String>,
+        /// The anchor dimension it measures, or `None` to match the axis of
+        /// the property holding it.
+        size: Option<AnchorSize>,
+        /// What it is where it measures nothing; without one the whole
+        /// declaration is invalid at computed-value time.
+        fallback: Option<Box<LengthCalc>>,
+    },
 }
+
+type AnchorSizeResolver<'a> = dyn FnMut(Option<&str>, Option<AnchorSize>) -> Option<f32> + 'a;
 
 impl LengthCalc {
     /// Evaluate against `basis` (the percentage reference length in pixels).
@@ -151,43 +204,74 @@ impl LengthCalc {
     }
 
     /// The magnitude this node computes against `basis`, finite or not. An
-    /// `anchor()` measures nothing here, so it is its fallback.
+    /// `anchor()` or `anchor-size()` measures nothing here, so it is its
+    /// fallback.
     pub(crate) fn magnitude(&self, basis: f32) -> f32 {
-        self.measure(basis, &mut |_, _| None).unwrap_or(f32::NAN)
+        self.measure(basis, &mut |_, _| None, &mut |_, _| None)
+            .unwrap_or(f32::NAN)
     }
 
     /// The magnitude this node computes against `basis` with each `anchor()`
-    /// in it measured by `anchor`, or `None` when one measures nothing and
-    /// has no fallback.
-    fn measure(&self, basis: f32, anchor: &mut dyn FnMut(Option<&str>, AnchorSide) -> Option<f32>) -> Option<f32> {
+    /// and `anchor-size()` in it measured by the given callbacks, or `None`
+    /// when one measures nothing and has no fallback.
+    fn measure(
+        &self,
+        basis: f32,
+        anchor: &mut dyn FnMut(Option<&str>, AnchorSide) -> Option<f32>,
+        anchor_size: &mut AnchorSizeResolver<'_>,
+    ) -> Option<f32> {
         Some(match self {
             Self::Px(value) | Self::Number(value) | Self::Deg(value) | Self::Seconds(value) => *value,
             Self::Percent(pct) => basis * pct / 100.0,
-            Self::Sum(a, b) => a.measure(basis, anchor)? + b.measure(basis, anchor)?,
-            Self::Difference(a, b) => a.measure(basis, anchor)? - b.measure(basis, anchor)?,
-            Self::Scale(a, factor) => a.measure(basis, anchor)? * *factor,
-            Self::Divide(a, divisor) => a.measure(basis, anchor)? / *divisor,
-            Self::Product(a, b) => a.measure(basis, anchor)? * b.measure(basis, anchor)?,
-            Self::Quotient(a, b) => a.measure(basis, anchor)? / b.measure(basis, anchor)?,
-            Self::Min(a, b) => a.measure(basis, anchor)?.min(b.measure(basis, anchor)?),
-            Self::Max(a, b) => a.measure(basis, anchor)?.max(b.measure(basis, anchor)?),
+            Self::Sum(a, b) => a.measure(basis, anchor, anchor_size)? + b.measure(basis, anchor, anchor_size)?,
+            Self::Difference(a, b) => a.measure(basis, anchor, anchor_size)? - b.measure(basis, anchor, anchor_size)?,
+            Self::Scale(a, factor) => a.measure(basis, anchor, anchor_size)? * *factor,
+            Self::Divide(a, divisor) => a.measure(basis, anchor, anchor_size)? / *divisor,
+            Self::Product(a, b) => a.measure(basis, anchor, anchor_size)? * b.measure(basis, anchor, anchor_size)?,
+            Self::Quotient(a, b) => a.measure(basis, anchor, anchor_size)? / b.measure(basis, anchor, anchor_size)?,
+            Self::Min(a, b) => a
+                .measure(basis, anchor, anchor_size)?
+                .min(b.measure(basis, anchor, anchor_size)?),
+            Self::Max(a, b) => a
+                .measure(basis, anchor, anchor_size)?
+                .max(b.measure(basis, anchor, anchor_size)?),
             Self::Clamp { min, val, max } => {
-                let lo = min.measure(basis, anchor)?;
-                let hi = max.measure(basis, anchor)?;
-                val.measure(basis, anchor)?.min(hi).max(lo)
+                let lo = min.measure(basis, anchor, anchor_size)?;
+                let hi = max.measure(basis, anchor, anchor_size)?;
+                val.measure(basis, anchor, anchor_size)?.min(hi).max(lo)
             }
             Self::Anchor { name, side, fallback } => match anchor(name.as_deref(), *side) {
                 Some(length) => length,
-                None => fallback.as_deref()?.measure(basis, anchor)?,
+                None => fallback.as_deref()?.measure(basis, anchor, anchor_size)?,
+            },
+            Self::AnchorSize { name, size, fallback } => match anchor_size(name.as_deref(), *size) {
+                Some(length) => length,
+                None => fallback.as_deref()?.measure(basis, anchor, anchor_size)?,
             },
         })
     }
 
-    /// Whether a percentage or an `anchor()` is anywhere in this tree, so its
-    /// magnitude waits for layout.
+    /// Whether an `anchor()` or `anchor-size()` appears anywhere in this tree.
+    pub(crate) fn reads_anchor(&self) -> bool {
+        match self {
+            Self::Anchor { .. } | Self::AnchorSize { .. } => true,
+            Self::Px(_) | Self::Percent(_) | Self::Number(_) | Self::Deg(_) | Self::Seconds(_) => false,
+            Self::Scale(a, _) | Self::Divide(a, _) => a.reads_anchor(),
+            Self::Sum(a, b)
+            | Self::Difference(a, b)
+            | Self::Product(a, b)
+            | Self::Quotient(a, b)
+            | Self::Min(a, b)
+            | Self::Max(a, b) => a.reads_anchor() || b.reads_anchor(),
+            Self::Clamp { min, val, max } => min.reads_anchor() || val.reads_anchor() || max.reads_anchor(),
+        }
+    }
+
+    /// Whether a percentage, `anchor()`, or `anchor-size()` is anywhere in this
+    /// tree, so its magnitude waits for layout.
     pub(crate) fn waits_for_layout(&self) -> bool {
         match self {
-            Self::Percent(_) | Self::Anchor { .. } => true,
+            Self::Percent(_) | Self::Anchor { .. } | Self::AnchorSize { .. } => true,
             Self::Px(_) | Self::Number(_) | Self::Deg(_) | Self::Seconds(_) => false,
             Self::Scale(a, _) | Self::Divide(a, _) => a.waits_for_layout(),
             Self::Sum(a, b)
@@ -225,6 +309,11 @@ impl LengthCalc {
                 side: side.key(),
                 fallback: fallback.as_ref().map(|fallback| Box::new(fallback.key())),
             },
+            Self::AnchorSize { name, size, fallback } => CalcKey::AnchorSize {
+                name: name.clone(),
+                size: *size,
+                fallback: fallback.as_ref().map(|fallback| Box::new(fallback.key())),
+            },
         }
     }
 
@@ -238,7 +327,7 @@ impl LengthCalc {
                 val.format_inner(false),
                 max.format_inner(false)
             ),
-            Self::Anchor { .. } => self.format_inner(false),
+            Self::Anchor { .. } | Self::AnchorSize { .. } => self.format_inner(false),
             _ => format!("calc({})", self.format_inner(false)),
         }
     }
@@ -302,6 +391,29 @@ impl LengthCalc {
                 css.push(')');
                 css
             }
+            Self::AnchorSize { name, size, fallback } => {
+                let mut css = String::from("anchor-size(");
+                if let Some(name) = name {
+                    css.push_str(name);
+                    if size.is_some() {
+                        css.push(' ');
+                    }
+                }
+                if let Some(size) = size {
+                    css.push_str(size.format());
+                }
+                if let Some(fallback) = fallback {
+                    if name.is_some() || size.is_some() {
+                        css.push_str(", ");
+                    }
+                    match **fallback {
+                        Self::Px(_) | Self::Percent(_) => css.push_str(&fallback.format_inner(false)),
+                        _ => css.push_str(&fallback.format_top_level()),
+                    }
+                }
+                css.push(')');
+                css
+            }
         }
     }
 }
@@ -346,6 +458,11 @@ enum CalcKey {
         side: u64,
         fallback: Option<Box<CalcKey>>,
     },
+    AnchorSize {
+        name: Option<String>,
+        size: Option<AnchorSize>,
+        fallback: Option<Box<CalcKey>>,
+    },
 }
 
 #[derive(Default)]
@@ -384,6 +501,31 @@ impl CalcId {
         guard.items.get(index).map_or(0.0, |expr| expr.evaluate(basis))
     }
 
+    /// Whether this expression contains an `anchor()` or `anchor-size()` call.
+    pub fn reads_anchor(self) -> bool {
+        let guard = INTERNER.read().expect("calc interner lock poisoned");
+        let index = (self.0.get() - 1) as usize;
+        guard.items.get(index).is_some_and(LengthCalc::reads_anchor)
+    }
+
+    /// Evaluate this expression against `basis` (pixels), with each
+    /// `anchor()` in it measured by `anchor` and each `anchor-size()` measured
+    /// by `anchor_size`.
+    pub fn evaluate_anchored_with(
+        self,
+        basis: f32,
+        anchor: &mut dyn FnMut(Option<&str>, AnchorSide) -> Option<f32>,
+        anchor_size: &mut AnchorSizeResolver<'_>,
+    ) -> Option<f32> {
+        let expr = {
+            let guard = INTERNER.read().expect("calc interner lock poisoned");
+            let index = (self.0.get() - 1) as usize;
+            guard.items.get(index)?.clone()
+        };
+        let raw = expr.measure(basis, anchor, anchor_size)?;
+        Some(if raw.is_finite() { raw } else { 0.0 })
+    }
+
     /// Evaluate this inset expression against `basis` (pixels), with each
     /// `anchor()` in it measured by `anchor`: given the anchor name it asks
     /// for (`None` for the default anchor) and the side it measures, the
@@ -398,13 +540,7 @@ impl CalcId {
         basis: f32,
         anchor: &mut dyn FnMut(Option<&str>, AnchorSide) -> Option<f32>,
     ) -> Option<f32> {
-        let expr = {
-            let guard = INTERNER.read().expect("calc interner lock poisoned");
-            let index = (self.0.get() - 1) as usize;
-            guard.items.get(index)?.clone()
-        };
-        let raw = expr.measure(basis, anchor)?;
-        Some(if raw.is_finite() { raw } else { 0.0 })
+        self.evaluate_anchored_with(basis, anchor, &mut |_, _| None)
     }
 
     /// Snapshot the underlying AST expression.

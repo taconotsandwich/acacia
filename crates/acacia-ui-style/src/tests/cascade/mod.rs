@@ -4,6 +4,8 @@ use crate::property::{BorderImageSliceValue, BorderImageWidthValue, Sides};
 use crate::units;
 use acacia_ui_api::UIBackgroundRepeatStyle;
 
+mod layers;
+
 #[test]
 fn browserquest_layout_and_stacking_properties_reach_computed_style() {
     let mut style = ComputedStyle::default();
@@ -138,6 +140,7 @@ fn background_fitting_longhands_reach_computed_style() {
             .map(|(i, d)| MatchedDeclaration {
                 value: &d.value,
                 important: false,
+                layer_rank: 1,
                 specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
@@ -263,6 +266,7 @@ fn important_inverts_user_agent_and_author() {
     let decl = |value, origin, important, specificity, source_order| MatchedDeclaration {
         value,
         important,
+        layer_rank: 1,
         specificity: [0, 0, specificity],
         source_order,
         origin,
@@ -290,6 +294,7 @@ fn revert_rolls_back_to_lower_origin_or_unsets() {
     let decl = |value, specificity, source_order, origin| MatchedDeclaration {
         value,
         important: false,
+        layer_rank: 1,
         specificity: [0, 0, specificity],
         source_order,
         origin,
@@ -325,6 +330,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
             .map(|(i, d)| MatchedDeclaration {
                 value: &d.value,
                 important: false,
+                layer_rank: 1,
                 specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
@@ -353,6 +359,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
             .map(|(i, d)| MatchedDeclaration {
                 value: &d.value,
                 important: false,
+                layer_rank: 1,
                 specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
@@ -392,6 +399,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
             .map(|(i, d)| MatchedDeclaration {
                 value: &d.value,
                 important: false,
+                layer_rank: 1,
                 specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
@@ -409,6 +417,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
             .map(|(i, d)| MatchedDeclaration {
                 value: &d.value,
                 important: false,
+                layer_rank: 1,
                 specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
@@ -450,6 +459,7 @@ fn border_and_outline_widths_default_to_medium_and_collapse_when_unstyled() {
             .map(|(i, d)| MatchedDeclaration {
                 value: &d.value,
                 important: d.important,
+                layer_rank: 1,
                 specificity: [0, 0, 10],
                 source_order: i,
                 origin: CascadeOrigin::Author,
@@ -512,6 +522,7 @@ fn var_resolving_to_css_wide_keywords_acts_as_keyword_including_revert_and_all()
             matched.push(MatchedDeclaration {
                 value: &d.value,
                 important: d.important,
+                layer_rank: 1,
                 specificity: [0, 0, 1],
                 source_order: order,
                 origin: CascadeOrigin::UserAgent,
@@ -523,6 +534,7 @@ fn var_resolving_to_css_wide_keywords_acts_as_keyword_including_revert_and_all()
             matched.push(MatchedDeclaration {
                 value: &d.value,
                 important: d.important,
+                layer_rank: 1,
                 specificity: [0, 0, 10],
                 source_order: order,
                 origin: CascadeOrigin::Author,

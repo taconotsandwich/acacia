@@ -120,8 +120,8 @@ Package: `acacia-ui`. Zone: runtime.
     only measured, as taffy does for a flex item's baseline: the line
     aligns to its last line box. An inline context in a block formatting
     context with floats skips the cache: the floats shorten its lines.
-12. An out-of-flow box's deferred inset is what the caller measured its `anchor()`
-    to (`set_anchored_insets`) while its `CalcId` stays; else its fallback, or `auto`.
+12. An out-of-flow box uses measured `anchor()` (`set_anchored_insets`) and
+    `anchor-size()` (`set_anchored_sizes`), else fallback or `auto`.
 
 ## Dependencies
 

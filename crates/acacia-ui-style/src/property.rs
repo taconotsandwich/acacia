@@ -59,6 +59,7 @@ pub enum LengthPercentageAuto {
     MaxContent,
     FitContent,
     Content,
+    Stretch,
     Calc(crate::calc::CalcId),
 }
 
@@ -71,9 +72,13 @@ impl LengthPercentageAuto {
             Self::Px(px) => Some(px),
             Self::Percent(pct) => Some(basis * pct / 100.0),
             Self::Calc(id) => Some(id.evaluate(basis)),
-            Self::Auto | Self::None | Self::MinContent | Self::MaxContent | Self::FitContent | Self::Content => {
-                Option::None
-            }
+            Self::Auto
+            | Self::None
+            | Self::MinContent
+            | Self::MaxContent
+            | Self::FitContent
+            | Self::Content
+            | Self::Stretch => Option::None,
         }
     }
 }
@@ -189,6 +194,22 @@ pub enum JustifyContent {
     Start,
     End,
     Stretch,
+    Left,
+    Right,
+    SafeFlexStart,
+    SafeFlexEnd,
+    SafeCenter,
+    SafeStart,
+    SafeEnd,
+    SafeLeft,
+    SafeRight,
+    UnsafeFlexStart,
+    UnsafeFlexEnd,
+    UnsafeCenter,
+    UnsafeStart,
+    UnsafeEnd,
+    UnsafeLeft,
+    UnsafeRight,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -203,6 +224,28 @@ pub enum AlignItems {
     End,
     SelfStart,
     SelfEnd,
+    Left,
+    Right,
+    FirstBaseline,
+    LastBaseline,
+    SafeFlexStart,
+    SafeFlexEnd,
+    SafeCenter,
+    SafeStart,
+    SafeEnd,
+    SafeSelfStart,
+    SafeSelfEnd,
+    SafeLeft,
+    SafeRight,
+    UnsafeFlexStart,
+    UnsafeFlexEnd,
+    UnsafeCenter,
+    UnsafeStart,
+    UnsafeEnd,
+    UnsafeSelfStart,
+    UnsafeSelfEnd,
+    UnsafeLeft,
+    UnsafeRight,
 }
 
 /// CSS `box-sizing`: whether a definite `width`/`height` (and the min and max
@@ -234,6 +277,16 @@ pub enum AlignContent {
     Normal,
     Start,
     End,
+    SafeFlexStart,
+    SafeFlexEnd,
+    SafeCenter,
+    SafeStart,
+    SafeEnd,
+    UnsafeFlexStart,
+    UnsafeFlexEnd,
+    UnsafeCenter,
+    UnsafeStart,
+    UnsafeEnd,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

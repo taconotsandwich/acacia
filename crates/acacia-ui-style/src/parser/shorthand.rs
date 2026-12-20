@@ -49,6 +49,21 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         longhands: &["row-gap", "column-gap"],
     },
     Shorthand {
+        name: "grid-gap",
+        expand: layout::expand_gap,
+        longhands: &["row-gap", "column-gap"],
+    },
+    Shorthand {
+        name: "grid-row-gap",
+        expand: layout::expand_grid_row_gap,
+        longhands: &["row-gap"],
+    },
+    Shorthand {
+        name: "grid-column-gap",
+        expand: layout::expand_grid_column_gap,
+        longhands: &["column-gap"],
+    },
+    Shorthand {
         name: "place-items",
         expand: layout::expand_place_items,
         longhands: &["align-items", "justify-items"],
@@ -62,6 +77,18 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         name: "place-self",
         expand: layout::expand_place_self,
         longhands: &["align-self", "justify-self"],
+    },
+    Shorthand {
+        name: "grid",
+        expand: layout::expand_grid,
+        longhands: &[
+            "grid-template-rows",
+            "grid-template-columns",
+            "grid-template-areas",
+            "grid-auto-flow",
+            "grid-auto-rows",
+            "grid-auto-columns",
+        ],
     },
     Shorthand {
         name: "grid-template",
@@ -104,14 +131,104 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         longhands: &["interest-delay-start", "interest-delay-end"],
     },
     Shorthand {
+        name: "inline-size",
+        expand: layout::expand_inline_size,
+        longhands: &["width"],
+    },
+    Shorthand {
+        name: "block-size",
+        expand: layout::expand_block_size,
+        longhands: &["height"],
+    },
+    Shorthand {
+        name: "min-inline-size",
+        expand: layout::expand_min_inline_size,
+        longhands: &["min-width"],
+    },
+    Shorthand {
+        name: "max-inline-size",
+        expand: layout::expand_max_inline_size,
+        longhands: &["max-width"],
+    },
+    Shorthand {
+        name: "min-block-size",
+        expand: layout::expand_min_block_size,
+        longhands: &["min-height"],
+    },
+    Shorthand {
+        name: "max-block-size",
+        expand: layout::expand_max_block_size,
+        longhands: &["max-height"],
+    },
+    Shorthand {
         name: "margin",
         expand: layout::expand_margin,
         longhands: &["margin-top", "margin-right", "margin-bottom", "margin-left"],
     },
     Shorthand {
+        name: "margin-inline",
+        expand: layout::expand_margin_inline,
+        longhands: &["margin-left", "margin-right"],
+    },
+    Shorthand {
+        name: "margin-inline-start",
+        expand: layout::expand_margin_inline_start,
+        longhands: &["margin-left"],
+    },
+    Shorthand {
+        name: "margin-inline-end",
+        expand: layout::expand_margin_inline_end,
+        longhands: &["margin-right"],
+    },
+    Shorthand {
+        name: "margin-block",
+        expand: layout::expand_margin_block,
+        longhands: &["margin-top", "margin-bottom"],
+    },
+    Shorthand {
+        name: "margin-block-start",
+        expand: layout::expand_margin_block_start,
+        longhands: &["margin-top"],
+    },
+    Shorthand {
+        name: "margin-block-end",
+        expand: layout::expand_margin_block_end,
+        longhands: &["margin-bottom"],
+    },
+    Shorthand {
         name: "padding",
         expand: layout::expand_padding,
         longhands: &["padding-top", "padding-right", "padding-bottom", "padding-left"],
+    },
+    Shorthand {
+        name: "padding-inline",
+        expand: layout::expand_padding_inline,
+        longhands: &["padding-left", "padding-right"],
+    },
+    Shorthand {
+        name: "padding-inline-start",
+        expand: layout::expand_padding_inline_start,
+        longhands: &["padding-left"],
+    },
+    Shorthand {
+        name: "padding-inline-end",
+        expand: layout::expand_padding_inline_end,
+        longhands: &["padding-right"],
+    },
+    Shorthand {
+        name: "padding-block",
+        expand: layout::expand_padding_block,
+        longhands: &["padding-top", "padding-bottom"],
+    },
+    Shorthand {
+        name: "padding-block-start",
+        expand: layout::expand_padding_block_start,
+        longhands: &["padding-top"],
+    },
+    Shorthand {
+        name: "padding-block-end",
+        expand: layout::expand_padding_block_end,
+        longhands: &["padding-bottom"],
     },
     Shorthand {
         name: "scroll-padding",
@@ -233,6 +350,188 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
             )
         },
         longhands: &["border-left-width", "border-left-style", "border-left-color"],
+    },
+    Shorthand {
+        name: "border-inline",
+        expand: |i| {
+            border::expand_border_axis(
+                i,
+                CssProperty::BorderLeftWidth,
+                CssProperty::BorderRightWidth,
+                CssProperty::BorderLeftStyle,
+                CssProperty::BorderRightStyle,
+                CssProperty::BorderLeftColor,
+                CssProperty::BorderRightColor,
+            )
+        },
+        longhands: &[
+            "border-left-width",
+            "border-right-width",
+            "border-left-style",
+            "border-right-style",
+            "border-left-color",
+            "border-right-color",
+        ],
+    },
+    Shorthand {
+        name: "border-inline-start",
+        expand: |i| {
+            border::expand_border_side(
+                i,
+                CssProperty::BorderLeftWidth,
+                CssProperty::BorderLeftStyle,
+                CssProperty::BorderLeftColor,
+            )
+        },
+        longhands: &["border-left-width", "border-left-style", "border-left-color"],
+    },
+    Shorthand {
+        name: "border-inline-end",
+        expand: |i| {
+            border::expand_border_side(
+                i,
+                CssProperty::BorderRightWidth,
+                CssProperty::BorderRightStyle,
+                CssProperty::BorderRightColor,
+            )
+        },
+        longhands: &["border-right-width", "border-right-style", "border-right-color"],
+    },
+    Shorthand {
+        name: "border-inline-width",
+        expand: |i| border::expand_border_axis_width(i, CssProperty::BorderLeftWidth, CssProperty::BorderRightWidth),
+        longhands: &["border-left-width", "border-right-width"],
+    },
+    Shorthand {
+        name: "border-inline-style",
+        expand: |i| border::expand_border_axis_style(i, CssProperty::BorderLeftStyle, CssProperty::BorderRightStyle),
+        longhands: &["border-left-style", "border-right-style"],
+    },
+    Shorthand {
+        name: "border-inline-color",
+        expand: |i| border::expand_border_axis_color(i, CssProperty::BorderLeftColor, CssProperty::BorderRightColor),
+        longhands: &["border-left-color", "border-right-color"],
+    },
+    Shorthand {
+        name: "border-inline-start-width",
+        expand: |i| Ok(vec![CssProperty::BorderLeftWidth(parse_line_width(i)?)]),
+        longhands: &["border-left-width"],
+    },
+    Shorthand {
+        name: "border-inline-start-style",
+        expand: |i| Ok(vec![CssProperty::BorderLeftStyle(parse_border_style(i)?)]),
+        longhands: &["border-left-style"],
+    },
+    Shorthand {
+        name: "border-inline-start-color",
+        expand: |i| Ok(vec![CssProperty::BorderLeftColor(parse_color_or_current(i)?)]),
+        longhands: &["border-left-color"],
+    },
+    Shorthand {
+        name: "border-inline-end-width",
+        expand: |i| Ok(vec![CssProperty::BorderRightWidth(parse_line_width(i)?)]),
+        longhands: &["border-right-width"],
+    },
+    Shorthand {
+        name: "border-inline-end-style",
+        expand: |i| Ok(vec![CssProperty::BorderRightStyle(parse_border_style(i)?)]),
+        longhands: &["border-right-style"],
+    },
+    Shorthand {
+        name: "border-inline-end-color",
+        expand: |i| Ok(vec![CssProperty::BorderRightColor(parse_color_or_current(i)?)]),
+        longhands: &["border-right-color"],
+    },
+    Shorthand {
+        name: "border-block",
+        expand: |i| {
+            border::expand_border_axis(
+                i,
+                CssProperty::BorderTopWidth,
+                CssProperty::BorderBottomWidth,
+                CssProperty::BorderTopStyle,
+                CssProperty::BorderBottomStyle,
+                CssProperty::BorderTopColor,
+                CssProperty::BorderBottomColor,
+            )
+        },
+        longhands: &[
+            "border-top-width",
+            "border-bottom-width",
+            "border-top-style",
+            "border-bottom-style",
+            "border-top-color",
+            "border-bottom-color",
+        ],
+    },
+    Shorthand {
+        name: "border-block-start",
+        expand: |i| {
+            border::expand_border_side(
+                i,
+                CssProperty::BorderTopWidth,
+                CssProperty::BorderTopStyle,
+                CssProperty::BorderTopColor,
+            )
+        },
+        longhands: &["border-top-width", "border-top-style", "border-top-color"],
+    },
+    Shorthand {
+        name: "border-block-end",
+        expand: |i| {
+            border::expand_border_side(
+                i,
+                CssProperty::BorderBottomWidth,
+                CssProperty::BorderBottomStyle,
+                CssProperty::BorderBottomColor,
+            )
+        },
+        longhands: &["border-bottom-width", "border-bottom-style", "border-bottom-color"],
+    },
+    Shorthand {
+        name: "border-block-width",
+        expand: |i| border::expand_border_axis_width(i, CssProperty::BorderTopWidth, CssProperty::BorderBottomWidth),
+        longhands: &["border-top-width", "border-bottom-width"],
+    },
+    Shorthand {
+        name: "border-block-style",
+        expand: |i| border::expand_border_axis_style(i, CssProperty::BorderTopStyle, CssProperty::BorderBottomStyle),
+        longhands: &["border-top-style", "border-bottom-style"],
+    },
+    Shorthand {
+        name: "border-block-color",
+        expand: |i| border::expand_border_axis_color(i, CssProperty::BorderTopColor, CssProperty::BorderBottomColor),
+        longhands: &["border-top-color", "border-bottom-color"],
+    },
+    Shorthand {
+        name: "border-block-start-width",
+        expand: |i| Ok(vec![CssProperty::BorderTopWidth(parse_line_width(i)?)]),
+        longhands: &["border-top-width"],
+    },
+    Shorthand {
+        name: "border-block-start-style",
+        expand: |i| Ok(vec![CssProperty::BorderTopStyle(parse_border_style(i)?)]),
+        longhands: &["border-top-style"],
+    },
+    Shorthand {
+        name: "border-block-start-color",
+        expand: |i| Ok(vec![CssProperty::BorderTopColor(parse_color_or_current(i)?)]),
+        longhands: &["border-top-color"],
+    },
+    Shorthand {
+        name: "border-block-end-width",
+        expand: |i| Ok(vec![CssProperty::BorderBottomWidth(parse_line_width(i)?)]),
+        longhands: &["border-bottom-width"],
+    },
+    Shorthand {
+        name: "border-block-end-style",
+        expand: |i| Ok(vec![CssProperty::BorderBottomStyle(parse_border_style(i)?)]),
+        longhands: &["border-bottom-style"],
+    },
+    Shorthand {
+        name: "border-block-end-color",
+        expand: |i| Ok(vec![CssProperty::BorderBottomColor(parse_color_or_current(i)?)]),
+        longhands: &["border-bottom-color"],
     },
     Shorthand {
         name: "border-width",
