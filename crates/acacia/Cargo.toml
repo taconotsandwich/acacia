@@ -194,9 +194,6 @@ acacia-audio = [
     "dep:acacia-audio",
     "acacia-tween?/audio",
 ]
-acacia-graph = [
-    "acacia-ui",
-]
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
