@@ -104,6 +104,9 @@ pub fn asset_preview_render(project: &Path) -> Option<(RenderCoordinator, crate:
         return None;
     }
     acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut asset_preview, project).unwrap();
+    asset_preview
+        .apply_authored_renderer(&acacia_loader::RendererManifest::default())
+        .unwrap();
     let frames = asset_preview.published_frames();
     let render = RenderCoordinator::new(
         Some(VisibleRenderers {

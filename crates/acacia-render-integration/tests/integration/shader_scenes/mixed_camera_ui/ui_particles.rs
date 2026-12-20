@@ -339,6 +339,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     app.add_plugin(UIPlugin::with_overlay_target(FRAME_TARGET_GRAPH_OUTPUT));
     app.add_plugin(Camera2DJobsPlugin);
     app.add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
+    acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
 
     // Main camera sees only layer 0 and clears to opaque dark blue.
     let main_cam = app.world.spawn();

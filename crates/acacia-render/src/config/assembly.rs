@@ -69,6 +69,12 @@ pub fn assemble_renderers(
     assemble_on(world, manifest, capabilities.as_ref())
 }
 
+/// Assemble the renderers from what the plugins registered, with no baked
+/// renderers.
+pub fn assemble_default_renderers(world: &mut World) -> Result<Vec<RenderFeatureDiagnostic>, RenderConfigError> {
+    assemble_renderers(world, &RendererManifest::default())
+}
+
 /// What the graphics device of `world` can do, when it has one.
 fn device_capabilities(world: &World) -> Option<GraphicsCapabilities> {
     world
@@ -217,6 +223,7 @@ pub(crate) fn assemble_on(
     let camera_renderers = world.resource_mut::<CameraRenderers>();
     camera_renderers.assembled(baseline, kinds, renderers, default_ids);
     camera_renderers.assembled_at(manifest.clone(), level, substitutions);
+    camera_renderers.set_live_kind(live_kind);
     RenderFeatureConstructorRegistry::ensure_in(world).mark_assembled();
     for kind in KINDS {
         let Some(default) = defaults.get(&kind) else {
@@ -224,6 +231,7 @@ pub(crate) fn assemble_on(
         };
         apply_renderer_settings(world, kind, &default.config);
     }
+    super::runtime::replay_after_assembly(world);
     tracing::info!("assembled the camera renderers from {} baked renderers", baked.len());
     Ok(diagnostics)
 }
@@ -319,6 +327,30 @@ pub(crate) fn switch_quality_level(world: &mut World) {
             world.resource_mut::<CameraRenderers>().cancel_quality_switch();
         }
     }
+}
+
+/// Apply a single binary-encoded [`AcaciaRendererConfig`] through
+/// [`assemble_renderers`], replacing the renderers with a one-renderer manifest
+/// for that config's camera kind.
+pub fn apply_authored_config(
+    world: &mut World,
+    config_bytes: &[u8],
+) -> Result<Vec<RenderFeatureDiagnostic>, RenderConfigError> {
+    let config = AcaciaRendererConfig::from_binary(config_bytes)?;
+    let kind = renderer_config_kind(&config);
+    let id = match kind {
+        CameraSourceKind::Camera3D => AssetId::from_stable_name("acacia.apply_config.camera3d"),
+        CameraSourceKind::Camera2D => AssetId::from_stable_name("acacia.apply_config.camera2d"),
+    };
+    let manifest = RendererManifest {
+        defaults: vec![id],
+        renderers: vec![acacia_loader::BakedRenderer {
+            id,
+            pipeline: config_bytes.to_vec(),
+        }],
+        ..RendererManifest::default()
+    };
+    assemble_renderers(world, &manifest)
 }
 
 /// Apply the renderer settings of `config`, a renderer of camera kind

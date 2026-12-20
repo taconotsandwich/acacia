@@ -204,7 +204,7 @@ fn ffi_retention_features(function: &crate::schema::FunctionDesc) -> FfiRetentio
     // renderer package -- a 2D-only player constructs its authored sprites/ui
     // features through the same entry points -- so these natives must be
     // retained under either renderer feature, not the 3D one alone.
-    if function.name.starts_with("acacia_render_pipeline") {
+    if function.name.starts_with("acacia_render_pipeline") || function.name.starts_with("acacia_renderer_") {
         return FfiRetentionFeatures::Any(vec!["acacia-rendering2d".to_string(), "acacia-rendering3d".to_string()]);
     }
     let package = function.package.trim();
@@ -395,6 +395,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         "acacia_project_material",
         "acacia_mesh",
         "acacia_render_pipeline",
+        "acacia_renderer_",
     ]
     .iter()
     .any(|prefix| name.starts_with(prefix))

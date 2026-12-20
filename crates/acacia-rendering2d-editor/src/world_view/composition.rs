@@ -73,10 +73,9 @@ pub(super) fn select_project_composition(world: &mut World, enabled: bool) -> bo
     }
 }
 
-/// Draw the `Camera2D` layer where the player of the project at
-/// `project_root` draws it: into `hdr` just before the tone map, or into
+/// Draw the `Camera2D` layer into `target`: `hdr` just before the tone map, or
 /// `ldr` just after it.
-fn place_camera2d_layer(pipeline: &mut AcaciaRenderer, project_root: &Path) {
+fn place_camera2d_layer(pipeline: &mut AcaciaRenderer, target: &'static str) {
     if !pipeline.has_feature("acacia::tonemap") {
         return;
     }
@@ -89,11 +88,6 @@ fn place_camera2d_layer(pipeline: &mut AcaciaRenderer, project_root: &Path) {
         return;
     };
     pipeline.remove_feature(SPRITES_FEATURE_ID);
-    let target = if player_tone_maps_2d_layer(project_root) {
-        "hdr"
-    } else {
-        "ldr"
-    };
     pipeline.add_feature_enabled(Box::new(AcaciaSpritesFeature::camera_2d_layer(target)), enabled);
 }
 
@@ -124,8 +118,14 @@ struct Composition;
 
 impl WorldViewExtension for Composition {
     fn set_project_root(&self, app: &mut App, root: &Path) {
+        let target = if player_tone_maps_2d_layer(root) { "hdr" } else { "ldr" };
         if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
-            place_camera2d_layer(pipeline, root);
+            place_camera2d_layer(pipeline, target);
+            if let Some(renderers) = app.world.get_resource_mut::<CameraRenderers>() {
+                renderers.record_kind_post_assembly(CameraSourceKind::Camera3D, "camera2d_layer", move |pipeline| {
+                    place_camera2d_layer(pipeline, target);
+                });
+            }
             configure_project_composition(app, root);
         }
     }

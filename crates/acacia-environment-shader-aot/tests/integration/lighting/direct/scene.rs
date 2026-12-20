@@ -201,6 +201,7 @@ impl LitScene {
             .iter()
             .any(|feature| feature.id == "acacia::gbuffer" && feature.enabled);
         assert_eq!(gbuffer, config.path == RenderingPath::Deferred, "{config}");
+        acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
         let (camera, transform) = camera();
         let entity = app.world.spawn();
         app.world.add_component(entity, camera);

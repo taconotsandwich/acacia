@@ -236,11 +236,13 @@ impl FrameApp {
         let mut live = AcaciaRenderer::new();
         live.add_feature(Box::new(TallyFeature));
         app.add_resource(live);
-        let mut renderers = CameraRenderers::default();
+        acacia_render::config::RenderFeatureConstructorRegistry::ensure_in(&mut app.world);
+        let empty =
+            acacia_binary::binary_value::encode(&acacia_binary::Value::Table(acacia_binary::Table::new())).unwrap();
+        acacia_render::config::apply_authored_config(&mut app.world, &empty).unwrap();
         let mut other = AcaciaRenderer::new();
         other.add_feature(Box::new(TallyFeature));
-        renderers.insert(renderer(), other);
-        app.add_resource(renderers);
+        app.world.resource_mut::<CameraRenderers>().insert(renderer(), other);
         let render_texture = app
             .world
             .resource_mut::<RenderTextureRegistry>()

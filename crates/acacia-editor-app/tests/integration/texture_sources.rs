@@ -26,6 +26,9 @@ fn every_presented_frame_is_a_texture_the_ui_samples() {
     sources.register(source, UIDynamicSourceFormat::Texture);
     for surface in [ViewportSurfaceKind::EditorWorld, ViewportSurfaceKind::RuntimeGameView] {
         let mut renderer = ViewportRenderer::new_with_gpu(WIDTH, HEIGHT, gpu.clone());
+        renderer
+            .apply_authored_renderer(&acacia_loader::RendererManifest::default())
+            .unwrap();
         let published = renderer.published_frames();
         // The UI draws every frame it is handed before the next one is drawn.
         for _ in 0..3 * MAX_TEXTURE_EXCHANGE_SLOTS {

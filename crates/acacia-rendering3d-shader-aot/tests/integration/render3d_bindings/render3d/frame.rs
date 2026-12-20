@@ -18,6 +18,7 @@ pub fn camera_clear_reaches_the_frame_target(fixture: &Fixture) {
     app.add_plugin(acacia_material::LitPlugin);
     app.add_plugin(acacia_material::PbrPlugin);
     app.add_plugin(acacia_line::LinePlugin);
+    acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
     app.world
         .resource::<acacia_render::AcaciaRenderer>()
         .validate()

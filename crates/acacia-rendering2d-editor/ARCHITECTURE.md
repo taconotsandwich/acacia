@@ -55,6 +55,8 @@ Package: `acacia-rendering2d`. Zone: tooling.
 4. Assembly applies an authored 2D renderer's sort settings through the
    Camera2D settings hook sprite prep registers; when a 2D-only project's
    cameras draw directly, assembly merges that renderer into their kind's.
+   `set_project_root` records the `Camera2D` layer placement via
+   `CameraRenderers::record_kind_post_assembly` so re-assembly keeps it.
 
 ## Dependencies
 

@@ -151,6 +151,7 @@ pub(super) fn composed_mixed_app(
     if camera2d_jobs {
         app.add_plugin(InterleavedCamera2DPlugin);
     }
+    acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
         .with_debug_readback()

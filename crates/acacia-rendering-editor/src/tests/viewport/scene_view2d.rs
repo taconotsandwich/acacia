@@ -125,6 +125,9 @@ pub fn square_and_background(packages: &[&str]) -> Option<([u8; 4], [u8; 4])> {
         return None;
     }
     acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
+    renderer
+        .apply_authored_renderer(&acacia_loader::RendererManifest::default())
+        .unwrap();
     let mut world = camera_and_sprite_world(sprite_id);
     let camera = world
         .nodes
@@ -159,6 +162,9 @@ pub fn no_post_scene() -> Option<(tempfile::TempDir, ViewportRenderer, NodeFile)
         return None;
     }
     acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
+    renderer
+        .apply_authored_renderer(&acacia_loader::RendererManifest::default())
+        .unwrap();
     let mut world = camera_and_sprite_world(sprite);
     *world
         .nodes

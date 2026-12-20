@@ -48,6 +48,7 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
         &depth_copy,
     )
     .expect("the entry names an event");
+    acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
     acacia_vfx::unstable::set_gpu_particle_readback(&mut app.world, false);
 
     let material = MaterialId(AssetId::new());

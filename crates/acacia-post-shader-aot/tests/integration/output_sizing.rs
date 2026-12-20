@@ -214,6 +214,7 @@ fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32, 
     pipeline.add_feature(Box::new(CheckPost));
     pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     app.add_resource(pipeline);
+    acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
     let frame = FrameTargetDescriptor::new(
         FrameTargetKind::GameView,
         "output_sizing_frame",

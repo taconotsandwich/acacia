@@ -358,6 +358,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
             .resource_mut::<AcaciaRenderer>()
             .remove_feature("acacia::temporal_anti_aliasing")
     );
+    acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<RenderLayers>("RenderLayers");
 

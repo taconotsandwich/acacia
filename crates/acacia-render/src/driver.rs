@@ -58,6 +58,8 @@ enum RenderDriverError {
     PipelineValidation(Vec<crate::pipeline::PipelineValidationError>),
     #[error("camera render target is unavailable")]
     CameraTargetUnavailable,
+    #[error("camera renderers have not been assembled; call assemble_renderers before rendering")]
+    RenderersNotAssembled,
 }
 
 /// Prepares what an output draws, such as the buffers holding what its camera
@@ -510,6 +512,14 @@ pub fn drive_render_pipeline<P>(
             frame_target.record_render_failure(Box::new(RenderDriverError::MissingResource(name)));
             return;
         }
+    }
+    if !world
+        .get_resource::<CameraRenderers>()
+        .as_deref()
+        .is_some_and(CameraRenderers::is_assembled)
+    {
+        frame_target.record_render_failure(Box::new(RenderDriverError::RenderersNotAssembled));
+        return;
     }
     let target_settings = world
         .get_resource::<RenderTargetSettings>()

@@ -397,6 +397,9 @@ fn editor_viewport_renders_screen_space_overlay_pixels() {
         eprintln!("skipping editor UI overlay render test: no GPU adapter available");
         return;
     }
+    renderer
+        .apply_authored_renderer(&acacia_loader::RendererManifest::default())
+        .unwrap();
 
     let project = tempfile::tempdir().expect("create temp project");
     write_ui_fixture(project.path());
@@ -424,6 +427,9 @@ fn editor_viewport_renders_screen_space_camera_pixels_in_2d_authoring_view() {
         eprintln!("skipping editor screen-space camera UI render test: no GPU adapter available");
         return;
     }
+    renderer
+        .apply_authored_renderer(&acacia_loader::RendererManifest::default())
+        .unwrap();
 
     let project = tempfile::tempdir().expect("create temp project");
     write_ui_fixture(project.path());
@@ -453,6 +459,9 @@ fn editor_viewport_renders_world_space_ui_pixels() {
         eprintln!("skipping editor world-space UI render test: no GPU adapter available");
         return;
     }
+    renderer
+        .apply_authored_renderer(&acacia_loader::RendererManifest::default())
+        .unwrap();
 
     let project = tempfile::tempdir().expect("create temp project");
     write_ui_fixture(project.path());

@@ -196,6 +196,7 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
             .remove_feature("acacia::temporal_anti_aliasing")
     );
     app.add_plugin(InterleavedCamera2DPlugin);
+    acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");

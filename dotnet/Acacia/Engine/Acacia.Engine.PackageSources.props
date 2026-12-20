@@ -1752,6 +1752,7 @@
     <Compile Include="Rendering/AcaciaRenderFeature3DAsset.cs" />
     <Compile Include="Rendering/AcaciaRenderFeatureAsset.cs" />
     <Compile Include="Rendering/AcaciaRendererAsset.cs" />
+    <Compile Include="Rendering/AcaciaRendererAsset.Runtime.cs" />
     <Compile Include="Rendering/AcaciaRenderFeatureDescriptor.cs" />
     <Compile Include="Rendering/AcaciaRenderFeatureId.cs" />
     <Compile Include="Rendering/AcaciaRenderFeatureIdValues.cs" />
@@ -1759,7 +1760,7 @@
     <Compile Include="Rendering/AcaciaRenderFeatureSetting.cs" />
     <Compile Include="Rendering/AcaciaRenderPipelineAsset.cs" />
     <Compile Include="Rendering/AcaciaRenderPipelineDiagnostic.cs" />
-    <Compile Include="Rendering/AcaciaRenderPipelineFeatureInfo.cs" />
+    <Compile Include="Rendering/AcaciaRenderFeatureInfo.cs" />
     <Compile Include="Rendering/AcaciaRenderQualityLevel.cs" />
     <Compile Include="Post/AntiAliasingMode.cs" />
     <Compile Include="Rendering/CameraSourceKind.cs" />

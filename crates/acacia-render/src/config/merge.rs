@@ -34,6 +34,7 @@ fn configured_entry(
     }
     entry.event = event;
     entry.order = config.order.unwrap_or(entry.order);
+    entry.settings = config.settings.clone();
     Ok(entry)
 }
 

@@ -165,6 +165,7 @@ impl Scene {
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
         app.add_plugin(acacia_water::WaterPlugin);
+        acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
         app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)

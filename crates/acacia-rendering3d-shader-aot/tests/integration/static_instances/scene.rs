@@ -39,6 +39,7 @@ impl Scene {
         app.add_plugin(acacia_material::UnlitPlugin);
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
+        acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
         app.add_resource(acacia_render::ScreenSize {
             width: SIZE,
             height: SIZE,

@@ -332,6 +332,9 @@ fn capture_frames(specs: &[FrameSpec]) -> Option<Vec<Vec<u8>>> {
 
     let project = tempfile::tempdir().unwrap();
     publish_scene_assets(project.path());
+    renderer
+        .apply_authored_renderer(&acacia_loader::RendererManifest::default())
+        .unwrap();
     renderer.set_project_root(project.path().to_path_buf());
     renderer
         .set_project_import_store(project.path().to_path_buf(), ImportTarget::default())

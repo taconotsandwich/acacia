@@ -150,6 +150,7 @@ fn install_offscreen(app: &mut App, gpu: GpuDevice) {
     if app.world.get_resource::<AcaciaRenderer>().is_none() {
         app.add_resource(AcaciaRenderer::new());
     }
+    acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
     app.add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);
     app.add_plugin(acacia_ui::UIPlugin::with_overlay_target(
         acacia_render::FRAME_TARGET_GRAPH_OUTPUT,

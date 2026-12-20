@@ -143,6 +143,7 @@ fn app(
     pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
     pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     app.add_resource(pipeline);
+    acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
     let frame = FrameTargetDescriptor::new(
         FrameTargetKind::GameView,
         "capture_outputs_frame",

@@ -88,6 +88,7 @@ impl SurfaceRenderer {
             .with_debug_readback()
             .create(gpu, app.world.resource_mut::<TextureStore>());
         app.add_resource(target.clone());
+        acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
 
         let baseline = app.world.resource::<AcaciaRenderer>().clone();
         Self {

@@ -118,4 +118,69 @@ public partial class ProjectSettingsTests
             Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
         }
     }
+
+    [Fact]
+    public void SettingSchema_DecodesBinaryValueTableProducedByNativeRenderer()
+    {
+        var table = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["type_name"] = "acacia::bloom",
+            ["fields"] = new object[]
+            {
+                new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["name"] = "intensity",
+                    ["value_kind"] = "F32",
+                    ["default_value"] = new Dictionary<string, object>(StringComparer.Ordinal) { ["F32"] = 0.5 },
+                    ["blend"] = "Lerp",
+                    ["label"] = "Intensity",
+                    ["units"] = "",
+                    ["range"] = new Dictionary<string, object>(StringComparer.Ordinal) { ["min"] = 0.0, ["max"] = 4.0 },
+                    ["enum_values"] = Array.Empty<object>(),
+                },
+            },
+        };
+        var schema = SettingSchema.Decode(Serialization.BinaryValueWriter.EncodeTable(table));
+
+        Assert.Equal("acacia::bloom", schema.TypeName);
+        Assert.Single(schema.Fields);
+        Assert.Equal("intensity", schema.Fields[0].Name);
+        Assert.Equal(SettingValueKind.F32, schema.Fields[0].ValueKind);
+        Assert.Equal(SettingBlend.Lerp, schema.Fields[0].Blend);
+        Assert.Equal(new SettingValue.F32(0.5f), schema.Fields[0].DefaultValue);
+        Assert.Equal(0.0, schema.Fields[0].Range?.Min);
+        Assert.Equal(4.0, schema.Fields[0].Range?.Max);
+    }
+
+    [Fact]
+    public void AcaciaRendererAsset_GetSettingInfo_RoundTripsNativeFeatureSchema()
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "rendering.setting-info",
+                "acacia_test_world_install",
+                "acacia_test_world_uninstall",
+                "acacia_test_world_assemble_renderers",
+                "acacia_renderer_get_feature_count",
+                "acacia_renderer_get_setting_info"
+            )
+        )
+            return;
+
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            Assert.Equal(StatusCode.Ok, NativeTestFixtures.acacia_test_world_assemble_renderers(1));
+            var renderer = new AcaciaRenderer3DAsset();
+            var bloomId = new AcaciaRenderFeatureId(AcaciaRenderFeatureIdValues.Bloom);
+            var schema = renderer.GetSettingInfo(bloomId);
+            Assert.Equal(bloomId.Value, schema.TypeName);
+            Assert.NotEmpty(schema.Fields);
+        }
+        finally
+        {
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
+    }
 }

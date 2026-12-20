@@ -14,10 +14,10 @@ Package: `acacia-rendering`. Zone: runtime.
   `acacia_graphics_blit` between them.
 - Exports screen captures (`acacia_screen_capture_request`, poll, size,
   data, release) over `acacia-render`'s `ScreenCaptureRequests`.
-- Exports the live pipeline's feature list and switches,
-  `acacia_render_pipeline_apply_config`, which replaces the pipeline from
-  a baked binary `AcaciaRendererConfig`, and the quality level set for
-  the `CameraRenderers` (`acacia_render_pipeline_get_quality_level`,
+- Exports runtime renderer feature control (`acacia_renderer_*`), addressed
+  by `(kind, renderer)`, `acacia_renderer_get_setting_info` (native
+  `SettingSchema`), `acacia_render_pipeline_apply_config` (routed through
+  `assemble_renderers`), and the quality level (`acacia_render_pipeline_get_quality_level`,
   `_set_quality_level`, with -1 for automatic selection).
 - Exports `acacia_render_zones_get` for the output being drawn, and
   `acacia_graphics_snapshot`, the active backend and adapter as JSON.
@@ -33,7 +33,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `src/lib.rs` | The `domain_ffi_exports!` table; `register` |
 | `texture` | RuntimeTexture lifecycle, pixels, properties, image upload; render textures; blit |
 | `screen_capture`, `render_zones`, `graphics` | Captures, zone query handles, adapter snapshot |
-| `render_pipeline` | Feature accessors, `acacia_render_pipeline_apply_config`, the quality level (`src/render_pipeline/quality.rs`), pipeline building (`src/render_pipeline/builder.rs`) |
+| `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, quality level (`src/render_pipeline/quality.rs`) |
 | `gpu_resources` | `GpuResourcesMask` and `RemovedGpuResources` |
 | `particle_system`, `particle_system_testkit` | Shared particle exports; their shared test suite |
 | `registration`, `loaded_asset` | `register` and the `Texture` loaded-asset query |
@@ -47,16 +47,13 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. A pipeline replacement constructs features only through the world's
-   `RenderFeatureConstructorRegistry`, which applies each entry's settings,
-   so a script cannot build a feature whose package is not in the
-   composition: an enabled entry no package registered is refused, a
-   disabled one left out. Features a plugin added to the replaced pipeline
-   that no package registered are carried over. Each feature lands at the
-   event and order its entry or itself names.
-2. Any refused entry leaves the pipeline as it was and returns
-   `InvalidArgument`. Once the new pipeline is in, the settings hooks of
-   the config's camera kind run (`apply_renderer_settings`).
+1. `acacia_render_pipeline_apply_config` calls `acacia_render::config::apply_authored_config`,
+   routing through `assemble_renderers` so package construction, rendering-path
+   shaping, device drops, slot validation, settings hooks and runtime override
+   replay all share one path.
+2. Runtime feature edits (`acacia_renderer_*`) validate and record overrides
+   on `CameraRenderers` through `acacia_render::config`, leaving the live
+   renderer untouched on error and surviving subsequent assembly calls.
 3. Without `ScreenCaptureRequests` and `ReadbackRegistry`, capture calls
    return `InternalError` instead of creating them.
 4. The descriptors (texture, screen capture, render pipeline, render
