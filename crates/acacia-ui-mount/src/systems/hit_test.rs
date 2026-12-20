@@ -7,8 +7,9 @@
 use std::collections::HashMap;
 
 use acacia_ecs::World;
+use acacia_render::{CurrentRenderView, RenderViewSpace};
 use acacia_ui_layout::LayoutTree;
-use acacia_ui_paint::{ClipId, ClipShape, ClipTree, UIScreenCameraAuthoringPreview, UIViewSpace};
+use acacia_ui_paint::{ClipId, ClipShape, ClipTree, UIScreenCameraAuthoringPreview};
 use acacia_ui_style::{Display, PointerEvents, PseudoElement, Visibility};
 use acacia_window::WindowId;
 use glam::{Mat4, Vec3, Vec4};
@@ -413,7 +414,7 @@ pub fn canvas_position_from_window(
     if state.render_mode == crate::canvas::RenderMode::WorldSpace && state.mount.is_none() {
         return world_space_canvas_position(world, state, window_position, &frame_context.window_sizes);
     }
-    let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
+    let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context);
     canvas_pointer_position(
         state,
         window_position,
@@ -453,7 +454,7 @@ pub fn world_space_canvas_position(
     window_position: [f32; 2],
     sizes: &HashMap<WindowId, (f32, f32)>,
 ) -> Option<[f32; 2]> {
-    let view = acacia_ui_paint::current_ui_view_projection(world)?;
+    let view = world.get_resource::<CurrentRenderView>()?;
     let (viewport_width, viewport_height) = sizes.get(&state.target_window).copied()?;
     if viewport_width <= 0.0 || viewport_height <= 0.0 {
         return None;
@@ -467,12 +468,12 @@ pub fn world_space_canvas_position(
     let world_to_canvas = canvas_to_world.inverse();
 
     let world_point = match view.space {
-        UIViewSpace::World2D => {
+        RenderViewSpace::World2D => {
             let inv = view.view_projection.inverse();
             let p = inv * Vec4::new(ndc_x, ndc_y, 0.0, 1.0);
             Vec3::new(p.x / p.w, p.y / p.w, 0.0)
         }
-        UIViewSpace::World3D => {
+        RenderViewSpace::World3D => {
             let inv = view.view_projection.inverse();
             let near = inv * Vec4::new(ndc_x, ndc_y, -1.0, 1.0);
             let far = inv * Vec4::new(ndc_x, ndc_y, 1.0, 1.0);
@@ -498,11 +499,18 @@ pub fn world_space_canvas_ray_position(
         return None;
     }
     let placement = state.world_placement?;
-    let view = acacia_ui_paint::current_ui_view_projection(world).unwrap_or(acacia_ui_paint::UIViewProjection {
-        space: UIViewSpace::World3D,
-        view_projection: Mat4::IDENTITY,
-        camera_rotation: glam::Quat::IDENTITY,
-    });
+    let view = world
+        .get_resource::<CurrentRenderView>()
+        .map(|view| *view)
+        .unwrap_or_else(|| {
+            CurrentRenderView::new(
+                None,
+                RenderViewSpace::World3D,
+                Mat4::IDENTITY,
+                glam::Quat::IDENTITY,
+                None,
+            )
+        });
     let canvas_world = acacia_ui_paint::ui_canvas_world_transform(world, placement, state.face_camera, &view)?;
     let canvas_to_world = canvas_world * local_from_canvas_pixels_state(state);
     let world_to_canvas = canvas_to_world.inverse();

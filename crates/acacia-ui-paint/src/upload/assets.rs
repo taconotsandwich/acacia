@@ -21,6 +21,7 @@ pub(super) fn resolve_referenced_ui_images_into(
     resolved_images: &mut HashMap<UIImageSource, ResolvedUIImage>,
 ) {
     let UIImageUploadInput {
+        world,
         asset_server,
         gpu,
         pipeline_res,
@@ -42,7 +43,8 @@ pub(super) fn resolve_referenced_ui_images_into(
         };
         if let Some(image_resolvers) = image_resolvers {
             let resolved = {
-                let mut context = UIImageResolveContext::new(asset_server, source, gpu, pipeline_res, gpu_buffers);
+                let mut context =
+                    UIImageResolveContext::new(world, asset_server, source, gpu, pipeline_res, gpu_buffers);
                 image_resolvers.resolve(&mut context)
             };
             if let Some(resolved) = resolved {
@@ -69,7 +71,7 @@ pub(super) fn resolve_referenced_ui_images_into(
             coverage.record(key, &image);
         }
         if !gpu_buffers.has_image_source(source) {
-            match gpu_buffers.ensure_image_source_texture(gpu, pipeline_res, source, &image) {
+            match gpu_buffers.ensure_asset_image_source_texture(gpu, pipeline_res, source, handle.id(), &image) {
                 Ok(_) => {}
                 Err(error) => {
                     tracing::warn!(%error, key, "failed to upload a UI image");

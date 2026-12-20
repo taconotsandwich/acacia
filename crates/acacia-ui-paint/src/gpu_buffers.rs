@@ -144,6 +144,28 @@ pub(crate) struct SampledTexture {
     generation: u64,
 }
 
+impl SampledTexture {
+    /// Mark `generation` lent on `consumer` and track it for release after the
+    /// next GPU submission.
+    pub(crate) fn lend(consumer: &acacia_gpu::TextureConsumer, generation: u64) -> Self {
+        consumer.mark_lent(generation);
+        Self {
+            consumer: consumer.clone(),
+            generation,
+        }
+    }
+}
+
+pub(crate) fn ensure_exchange_device(
+    gpu: &acacia_gpu::GpuDevice,
+    frame: &acacia_gpu::ExchangeFrame,
+) -> Result<(), crate::dynamic_source::UIDynamicSourceError> {
+    if frame.device != gpu.id() {
+        return Err(crate::dynamic_source::UIDynamicSourceError::ForeignDevice);
+    }
+    Ok(())
+}
+
 pub struct UIGpuBuffers {
     /// What every frame writes anew, in a copy for each frame the GPU may still
     /// be drawing when the next one is written.
@@ -156,11 +178,14 @@ pub struct UIGpuBuffers {
     pub text_atlas_bg: Option<acacia_gpu::api::BindGroup>,
 
     /// Every image the UI samples, under the one identity a batch names it by:
-    /// a catalog key, or the dynamic source a mounted element owns. Each entry
-    /// owns its own texture, so several images are presented in the same frame;
-    /// a dynamic source's texture is reallocated only when its dimensions
-    /// change, and a catalog image's is never reallocated at all.
+    /// a catalog key, or the dynamic source a mounted element owns. Several
+    /// catalog sources naming the same `AssetId` (for example sprites sharing
+    /// an atlas) share one uploaded GPU texture through `asset_textures`.
     sources: HashMap<UIImageSource, ImageTextureEntry>,
+
+    /// Uploaded engine textures keyed by `AssetId`, shared across catalog keys
+    /// and package-resolved sub-rects that refer to the same image asset.
+    asset_textures: HashMap<acacia_core::AssetId, (acacia_gpu::api::Texture, acacia_gpu::api::TextureView)>,
 
     /// The layout the atlas and image groups were created from. `UIPipelines`
     /// is rebuilt whenever the formats the UI draws into change, and a bind

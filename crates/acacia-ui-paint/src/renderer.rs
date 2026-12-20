@@ -1,177 +1,19 @@
-//! The renderer facts the UI layer is allowed to ask for.
-//!
-//! `acacia-ui` decides where a canvas sits and what the pointer hit; both
-//! answers depend on the renderer -- which cameras exist, what rectangle each
-//! one owns, and what view the frame is being drawn through. Those questions
-//! are asked here, and the answers come back as this crate's own records, so
-//! the layer that mounts documents never names a render type.
-//!
-//! Nothing here is a translation layer for its own sake: every function is a
-//! question `acacia-ui` used to ask `acacia-render` directly, and every record
-//! is the part of the answer the UI actually reads.
+//! World-space UI placement math, raster pixel metrics, and UI render feature
+//! registration onto `acacia-render` pipelines.
 
 use std::collections::HashMap;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_gpu::RenderTextureRegistry;
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::{
-    AcaciaRenderer, CameraRenderers, CameraSourceKind, CameraViewport, CameraViewportProviders, CurrentRenderView,
-    FRAME_TARGET_GRAPH_OUTPUT, RenderViewSpace,
+    AcaciaRenderer, CameraRenderers, CameraSourceKind, CurrentRenderView, FRAME_TARGET_GRAPH_OUTPUT, RenderViewSpace,
 };
-use acacia_rhi::Handle;
 use glam::{Mat4, Quat, Vec3};
 
 use crate::authored_features::register_authored_feature_constructors;
 use crate::feature::{AcaciaUIOverlayTargetFeature, AcaciaUIScreenCameraTargetFeature, AcaciaUIWorldSpaceFeature};
-
-/// The fraction of its render target a camera draws into.
-///
-/// Already sanitized: the values are finite, inside `0..=1`, and the rectangle
-/// has area, because [`collect_ui_camera_viewports`] sanitizes on the way in.
-/// A canvas can therefore multiply by them without checking anything.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct UICameraViewport {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-    /// The size in pixels of the render texture the camera draws into, or
-    /// `None` when it draws into its window. A texture no longer registered
-    /// has no size, `[0, 0]`.
-    pub texture_size: Option<[u32; 2]>,
-}
-
-impl UICameraViewport {
-    /// The whole window.
-    pub const FULL: Self = Self {
-        x: 0.0,
-        y: 0.0,
-        width: 1.0,
-        height: 1.0,
-        texture_size: None,
-    };
-
-    /// `[x, y, width, height]`, the shape layout, paint and hit testing pass
-    /// around.
-    pub fn as_array(self) -> [f32; 4] {
-        [self.x, self.y, self.width, self.height]
-    }
-}
-
-impl From<CameraViewport> for UICameraViewport {
-    fn from(viewport: CameraViewport) -> Self {
-        let viewport = viewport.sanitized();
-        Self {
-            x: viewport.x,
-            y: viewport.y,
-            width: viewport.width,
-            height: viewport.height,
-            texture_size: None,
-        }
-    }
-}
-
-/// The space the frame's view draws in. UI canvases placed in the world are
-/// oriented differently in each.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UIViewSpace {
-    World2D,
-    World3D,
-}
-
-/// The view a world-space canvas is being looked at through.
-///
-/// Hit testing needs exactly three things from the frame's camera: which space
-/// it draws in, the matrix that carries a world point to clip space, and the
-/// rotation a canvas copies when it faces the camera.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct UIViewProjection {
-    pub space: UIViewSpace,
-    pub view_projection: Mat4,
-    pub camera_rotation: Quat,
-}
-
-/// Answers whether an entity is a camera a canvas may target.
-///
-/// The same shape the renderer packages register: a 2D renderer says yes to its
-/// own camera component, a 3D renderer to its own.
-pub type UICameraTargetValidator = fn(world: &World, target: Entity) -> bool;
-
-/// Make sure the world can answer camera questions at all.
-///
-/// The registry is shared with the renderer packages, which register into it
-/// from their own plugins; whichever plugin builds first creates it.
-pub fn ensure_ui_camera_viewports(world: &mut World) {
-    if world.get_resource::<CameraViewportProviders>().is_none() {
-        world.insert_resource(CameraViewportProviders::new());
-    }
-}
-
-/// Teach the world that `validator` recognises camera targets.
-///
-/// Renderer packages register through `acacia-render` directly; this is the
-/// door for a caller that owns UI but not a renderer.
-pub fn register_ui_camera_target_validator(world: &mut World, validator: UICameraTargetValidator) {
-    ensure_ui_camera_viewports(world);
-    world
-        .resource_mut::<CameraViewportProviders>()
-        .register_target_validator(validator);
-}
-
-/// Replace `viewports` with the rectangle every live camera owns, and the
-/// render texture it draws into when it draws into one.
-pub fn collect_ui_camera_viewports(world: &World, viewports: &mut HashMap<Entity, UICameraViewport>) {
-    let mut collected: HashMap<Entity, CameraViewport> = HashMap::new();
-    acacia_render::collect_camera_viewports(world, &mut collected);
-    let mut targets: HashMap<Entity, u64> = HashMap::new();
-    acacia_render::collect_camera_target_textures(world, &mut targets);
-    let registry = world.get_resource::<RenderTextureRegistry>();
-    let texture_size = |entity: &Entity| {
-        let bits = *targets.get(entity)?;
-        Some(
-            registry
-                .as_deref()
-                .and_then(|registry| registry.get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER)))
-                .map_or([0, 0], |texture| [texture.width, texture.height]),
-        )
-    };
-    viewports.clear();
-    viewports.extend(collected.into_iter().map(|(entity, viewport)| {
-        let texture_size = texture_size(&entity);
-        (
-            entity,
-            UICameraViewport {
-                texture_size,
-                ..UICameraViewport::from(viewport)
-            },
-        )
-    }));
-}
-
-/// Whether `target` is an entity a canvas may name as its screen camera.
-pub fn is_ui_camera_target(world: &World, target: Entity) -> bool {
-    acacia_render::is_camera_target(world, target)
-}
-
-/// The view the frame is being drawn through, if one is current.
-pub fn current_ui_view_projection(world: &World) -> Option<UIViewProjection> {
-    let view = world.get_resource::<CurrentRenderView>()?;
-    Some(ui_view_projection(&view))
-}
-
-pub(crate) fn ui_view_projection(view: &CurrentRenderView) -> UIViewProjection {
-    UIViewProjection {
-        space: match view.space {
-            RenderViewSpace::World2D => UIViewSpace::World2D,
-            RenderViewSpace::World3D => UIViewSpace::World3D,
-        },
-        view_projection: view.view_projection,
-        camera_rotation: view.camera_rotation,
-    }
-}
 
 /// Where a world-space canvas on `placement` sits in the world `view` draws:
 /// on its 3D transform in a 3D view, and on its 2D transform at z = 0 in a 2D
@@ -181,16 +23,16 @@ pub fn ui_canvas_world_transform(
     world: &World,
     placement: Entity,
     face_camera: bool,
-    view: &UIViewProjection,
+    view: &CurrentRenderView,
 ) -> Option<Mat4> {
-    let placed_3d = (view.space == UIViewSpace::World3D)
+    let placed_3d = (view.space == RenderViewSpace::World3D)
         .then(|| placement_3d(world, placement))
         .flatten();
     let (scale, rotation, position) = placed_3d.or_else(|| placement_2d(world, placement))?;
     let rotation = match (face_camera, view.space) {
         (false, _) => rotation,
-        (true, UIViewSpace::World3D) => view.camera_rotation,
-        (true, UIViewSpace::World2D) => Quat::IDENTITY,
+        (true, RenderViewSpace::World3D) => view.camera_rotation,
+        (true, RenderViewSpace::World2D) => Quat::IDENTITY,
     };
     Some(Mat4::from_scale_rotation_translation(scale, rotation, position))
 }
@@ -306,7 +148,9 @@ pub fn install_authored_feature_constructors(world: &mut World) {
 }
 
 /// Put world UI, camera UI and the screen overlay into the world's pipeline,
-/// if it has one, and into the chain 2D cameras draw with.
+/// if it has one, and register the `Camera2D` kind initializer and baseline
+/// hook so target and depth selection settle once every render plugin has
+/// registered.
 ///
 /// A world assembled without a renderer simply has no pipeline, and the UI
 /// still mounts, lays out and paints into its draw lists.
@@ -317,9 +161,9 @@ pub fn insert_ui_features(world: &mut World, overlay_target: &'static str) {
     if world.get_resource::<CameraRenderers>().is_none() {
         world.insert_resource(CameraRenderers::default());
     }
-    world
-        .resource_mut::<CameraRenderers>()
-        .register_kind_initializer(CameraSourceKind::Camera2D, insert_camera2d_ui_features);
+    let renderers = world.resource_mut::<CameraRenderers>();
+    renderers.register_kind_initializer(CameraSourceKind::Camera2D, insert_camera2d_ui_features);
+    renderers.register_baseline_hook(reconcile_ui_features);
 }
 
 fn insert_camera2d_ui_features(pipeline: &mut AcaciaRenderer) {
@@ -327,21 +171,65 @@ fn insert_camera2d_ui_features(pipeline: &mut AcaciaRenderer) {
 }
 
 fn insert_ui_features_into(pipeline: &mut AcaciaRenderer, overlay_target: &'static str) {
+    insert_overlay_feature_into(pipeline, overlay_target);
+    reconcile_ui_features_with_target(pipeline, Some(overlay_target));
+}
+
+/// Reconcile `acacia::ui_world_space`, `acacia::ui_screen_camera` and
+/// `acacia::ui_overlay` against the full set of registered pipeline features
+/// when assembly builds the baseline, so plugin registration order cannot pin
+/// UI features to the wrong target or depth slot.
+fn reconcile_ui_features(pipeline: &mut AcaciaRenderer) {
+    let overlay_target = existing_overlay_target(pipeline);
+    if overlay_target.is_none() && !pipeline.has_feature("acacia::ui_overlay") {
+        let depth = pipeline.has_feature("acacia::opaque") || pipeline.has_feature("acacia::gbuffer");
+        let default_overlay = if depth { "ldr" } else { FRAME_TARGET_GRAPH_OUTPUT };
+        insert_overlay_feature_into(pipeline, default_overlay);
+        reconcile_ui_features_with_target(pipeline, Some(default_overlay));
+        return;
+    }
+    reconcile_ui_features_with_target(pipeline, overlay_target);
+}
+
+fn existing_overlay_target(pipeline: &AcaciaRenderer) -> Option<&'static str> {
+    let overlay = pipeline
+        .feature_info()
+        .into_iter()
+        .find(|feature| feature.id == "acacia::ui_overlay")?;
+    match overlay.produces.as_slice() {
+        [acacia_render::PipelineSlot::Color(name)] if name == "ldr" => Some("ldr"),
+        [acacia_render::PipelineSlot::Color(name)] if name == FRAME_TARGET_GRAPH_OUTPUT => {
+            Some(FRAME_TARGET_GRAPH_OUTPUT)
+        }
+        _ => None,
+    }
+}
+
+fn reconcile_ui_features_with_target(pipeline: &mut AcaciaRenderer, overlay_target: Option<&'static str>) {
     let depth = pipeline.has_feature("acacia::opaque") || pipeline.has_feature("acacia::gbuffer");
     let target = if pipeline.has_feature("acacia::composite") {
-        "ldr"
+        Some("ldr")
     } else {
         overlay_target
     };
+    let Some(target) = target else {
+        return;
+    };
+    let info = pipeline.feature_info();
     for feature in [
         Box::new(AcaciaUIWorldSpaceFeature::new(target, depth)) as Box<dyn AcaciaRenderFeature>,
         Box::new(AcaciaUIScreenCameraTargetFeature::new(target, depth)),
     ] {
-        if !pipeline.has_feature(feature.id()) {
-            pipeline.add_feature(feature);
+        let id = feature.id();
+        let existing = info.iter().find(|entry| entry.id == id);
+        let matches =
+            existing.is_some_and(|entry| entry.requires == feature.requires() && entry.event == feature.event());
+        if !matches {
+            let enabled = existing.is_none_or(|entry| entry.enabled);
+            pipeline.remove_feature(id);
+            pipeline.add_feature_enabled(feature, enabled);
         }
     }
-    insert_overlay_feature_into(pipeline, overlay_target);
 }
 
 /// Add the screen overlay drawing into `overlay_target`, unless the pipeline

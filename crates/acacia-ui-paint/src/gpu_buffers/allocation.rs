@@ -11,6 +11,7 @@ impl UIGpuBuffers {
             atlas_size: (0, 0),
             text_atlas_bg: None,
             sources: HashMap::new(),
+            asset_textures: HashMap::new(),
             bound_text_layout: None,
             filter_uniforms: acacia_render::FilterUniforms::new("ui_layer_filter_uniforms"),
             mask_stop_ranges: HashMap::new(),

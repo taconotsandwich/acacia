@@ -1,6 +1,7 @@
 use super::*;
 use acacia_render::RenderPassEvent;
-use acacia_render::feature::AcaciaRenderFeature;
+use acacia_render::config::assemble_default_renderers;
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 
 /// A stand-in for the built-in feature `id`, drawing at its event and order.
@@ -15,6 +16,7 @@ impl AcaciaRenderFeature for TestFeature {
 
     fn event(&self) -> Option<RenderPassEvent> {
         Some(match self.id {
+            "acacia::opaque" => RenderPassEvent::Opaques,
             "acacia::tonemap" => RenderPassEvent::PostProcessing,
             "acacia::sprites" => RenderPassEvent::AfterPostProcessing,
             "acacia::composite" => RenderPassEvent::Composite,
@@ -113,106 +115,6 @@ fn a_ui_only_pipeline_accepts_the_imported_frame_target() {
         .expect("the frame driver imports the output before UI renders");
 }
 
-#[test]
-fn a_collected_viewport_is_sanitized_on_the_way_in() {
-    let unusable = CameraViewport {
-        x: f32::NAN,
-        y: 0.0,
-        width: 0.5,
-        height: 0.5,
-    };
-
-    assert_eq!(
-        UICameraViewport::from(unusable).as_array(),
-        UICameraViewport::FULL.as_array()
-    );
-}
-
-#[test]
-fn an_ordinary_viewport_survives_the_crossing_unchanged() {
-    let half = CameraViewport {
-        x: 0.25,
-        y: 0.5,
-        width: 0.5,
-        height: 0.25,
-    };
-
-    assert_eq!(UICameraViewport::from(half).as_array(), [0.25, 0.5, 0.5, 0.25]);
-}
-
-/// Which camera draws into which render texture, for the providers below.
-struct DrawnInto(HashMap<Entity, u64>);
-
-impl acacia_ecs::Resource for DrawnInto {}
-
-fn three_cameras(_: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
-    for index in 1..=3 {
-        viewports.insert(Entity::new(index, 1), CameraViewport::FULL);
-    }
-}
-
-fn drawn_into(world: &World, targets: &mut HashMap<Entity, u64>) {
-    targets.extend(world.resource::<DrawnInto>().0.iter());
-}
-
-#[test]
-fn a_camera_drawing_into_a_render_texture_reports_the_texture_size() {
-    use acacia_gpu::{RenderTextureRegistry, TextureFormat};
-
-    let mut world = World::new();
-    let mut registry = RenderTextureRegistry::new();
-    let live = registry
-        .create(64, 32, TextureFormat::Rgba8UnormSrgb)
-        .expect("a render texture with area is created");
-    let gone = registry
-        .create(8, 8, TextureFormat::Rgba8UnormSrgb)
-        .expect("a render texture with area is created");
-    assert!(registry.destroy(gone));
-    world.insert_resource(registry);
-    let (window, texture, destroyed) = (Entity::new(1, 1), Entity::new(2, 1), Entity::new(3, 1));
-    world.insert_resource(DrawnInto(HashMap::from([
-        (texture, live.value()),
-        (destroyed, gone.value()),
-    ])));
-    let mut providers = CameraViewportProviders::new();
-    providers.register_viewport_provider(three_cameras);
-    providers.register_target_texture_provider(drawn_into);
-    world.insert_resource(providers);
-
-    let mut viewports = HashMap::new();
-    collect_ui_camera_viewports(&world, &mut viewports);
-
-    let size = |camera| viewports[&camera].texture_size;
-    assert_eq!(size(window), None);
-    assert_eq!(size(texture), Some([64, 32]));
-    assert_eq!(size(destroyed), Some([0, 0]));
-}
-
-#[test]
-fn a_world_with_no_camera_registry_reports_no_targets_and_no_viewports() {
-    let world = World::new();
-    let mut viewports = HashMap::new();
-    viewports.insert(Entity::new(0, 1), UICameraViewport::FULL);
-
-    collect_ui_camera_viewports(&world, &mut viewports);
-
-    assert!(viewports.is_empty());
-    assert!(!is_ui_camera_target(&world, Entity::new(0, 1)));
-}
-
-#[test]
-fn a_registered_validator_answers_for_the_ui() {
-    fn only_the_first_entity(_world: &World, target: Entity) -> bool {
-        target == Entity::new(0, 1)
-    }
-
-    let mut world = World::new();
-    register_ui_camera_target_validator(&mut world, only_the_first_entity);
-
-    assert!(is_ui_camera_target(&world, Entity::new(0, 1)));
-    assert!(!is_ui_camera_target(&world, Entity::new(1, 1)));
-}
-
 /// A world-space canvas sits on its node's transform, so one on a node with no
 /// transform the view can read is placed nowhere, rather than at the origin
 /// with no size.
@@ -220,41 +122,14 @@ fn a_registered_validator_answers_for_the_ui() {
 fn a_canvas_on_a_node_with_no_transform_is_placed_nowhere() {
     let mut world = World::new();
     let placement = world.spawn();
-    for space in [UIViewSpace::World3D, UIViewSpace::World2D] {
-        let view = UIViewProjection {
-            space,
-            view_projection: Mat4::IDENTITY,
-            camera_rotation: Quat::IDENTITY,
-        };
+    for space in [RenderViewSpace::World3D, RenderViewSpace::World2D] {
+        let view = CurrentRenderView::new(None, space, Mat4::IDENTITY, Quat::IDENTITY, None);
         assert_eq!(
             ui_canvas_world_transform(&world, placement, false, &view),
             None,
             "{space:?}"
         );
     }
-}
-
-#[test]
-fn a_world_with_no_current_view_has_no_view_projection() {
-    assert!(current_ui_view_projection(&World::new()).is_none());
-}
-
-#[test]
-fn the_current_view_crosses_as_the_ui_view_projection() {
-    let mut world = World::new();
-    world.insert_resource(CurrentRenderView::new(
-        None,
-        RenderViewSpace::World2D,
-        Mat4::from_scale(glam::Vec3::splat(2.0)),
-        Quat::from_rotation_z(0.5),
-        None,
-    ));
-
-    let view = current_ui_view_projection(&world).expect("a current view is present");
-
-    assert_eq!(view.space, UIViewSpace::World2D);
-    assert_eq!(view.view_projection, Mat4::from_scale(glam::Vec3::splat(2.0)));
-    assert_eq!(view.camera_rotation, Quat::from_rotation_z(0.5));
 }
 
 #[test]
@@ -277,10 +152,118 @@ fn default_2d_ui_pipeline_places_world_text_before_composite_without_scene_depth
     let info = pipeline.feature_info();
     for id in ["acacia::ui_world_space", "acacia::ui_screen_camera"] {
         let ui = info.iter().find(|feature| feature.id == id).unwrap();
+        assert_eq!(ui.requires, vec![PipelineSlot::Color("ldr".into())], "{id}");
+    }
+}
+
+#[test]
+fn ui_features_resolve_identically_at_assembly_regardless_of_plugin_order() {
+    fn assemble_case(
+        base_features: &[&'static str],
+        overlay_target: &'static str,
+        ui_first: bool,
+    ) -> Vec<(&'static str, Vec<PipelineSlot>)> {
+        let mut world = World::new();
+        world.insert_resource(AcaciaRenderer::new());
+        if ui_first {
+            insert_ui_features(&mut world, overlay_target);
+            let pipeline = world.resource_mut::<AcaciaRenderer>();
+            for &id in base_features {
+                pipeline.add_feature(Box::new(TestFeature { id }));
+            }
+        } else {
+            let pipeline = world.resource_mut::<AcaciaRenderer>();
+            for &id in base_features {
+                pipeline.add_feature(Box::new(TestFeature { id }));
+            }
+            insert_ui_features(&mut world, overlay_target);
+        }
+        assemble_default_renderers(&mut world).unwrap();
+        world
+            .resource::<AcaciaRenderer>()
+            .feature_info()
+            .into_iter()
+            .map(|feature| (feature.id, feature.requires))
+            .collect()
+    }
+
+    let forward_3d = assemble_case(&["acacia::opaque", "acacia::composite"], "ldr", false);
+    let reversed_3d = assemble_case(&["acacia::opaque", "acacia::composite"], "ldr", true);
+    assert_eq!(forward_3d, reversed_3d);
+    let expected_3d = vec![PipelineSlot::Color("ldr".into()), PipelineSlot::Depth("depth".into())];
+    for id in ["acacia::ui_world_space", "acacia::ui_screen_camera"] {
+        let (_, requires) = forward_3d.iter().find(|(entry_id, _)| *entry_id == id).unwrap();
+        assert_eq!(requires, &expected_3d, "{id}");
+    }
+
+    let forward_2d = assemble_case(
+        &["acacia::sprites", "acacia::composite"],
+        FRAME_TARGET_GRAPH_OUTPUT,
+        false,
+    );
+    let reversed_2d = assemble_case(
+        &["acacia::sprites", "acacia::composite"],
+        FRAME_TARGET_GRAPH_OUTPUT,
+        true,
+    );
+    assert_eq!(forward_2d, reversed_2d);
+    for id in ["acacia::ui_world_space", "acacia::ui_screen_camera"] {
+        let (_, requires) = forward_2d.iter().find(|(entry_id, _)| *entry_id == id).unwrap();
+        assert_eq!(requires, &vec![PipelineSlot::Color("ldr".into())], "{id}");
+    }
+}
+
+#[test]
+fn baseline_hook_preserves_live_ldr_and_camera2d_graph_output_targets() {
+    let mut world = World::new();
+    world.insert_resource(AcaciaRenderer::new());
+    insert_ui_features(&mut world, "ldr");
+    {
+        let pipeline = world.resource_mut::<AcaciaRenderer>();
+        pipeline.add_feature(Box::new(TestFeature { id: "acacia::opaque" }));
+        pipeline.add_feature(Box::new(TestFeature {
+            id: "acacia::composite",
+        }));
+    }
+    let camera2d_chain = pipeline_with(&["acacia::sprites"]);
+    world
+        .resource_mut::<CameraRenderers>()
+        .insert_kind(CameraSourceKind::Camera2D, camera2d_chain);
+
+    assemble_default_renderers(&mut world).unwrap();
+
+    let live = world.resource::<AcaciaRenderer>().feature_info();
+    let live_overlay = live.iter().find(|feature| feature.id == "acacia::ui_overlay").unwrap();
+    assert_eq!(live_overlay.produces, vec![PipelineSlot::Color("ldr".into())]);
+    for id in ["acacia::ui_world_space", "acacia::ui_screen_camera"] {
+        let feature = live.iter().find(|entry| entry.id == id).unwrap();
         assert_eq!(
-            ui.requires,
-            vec![acacia_render::feature::PipelineSlot::Color("ldr".into())],
-            "{id}"
+            feature.requires,
+            vec![PipelineSlot::Color("ldr".into()), PipelineSlot::Depth("depth".into())],
+            "live {id}"
+        );
+    }
+
+    let camera2d = world
+        .resource::<CameraRenderers>()
+        .kind_renderer(CameraSourceKind::Camera2D)
+        .expect("Camera2D chain exists")
+        .feature_info();
+    for id in [
+        "acacia::ui_world_space",
+        "acacia::ui_screen_camera",
+        "acacia::ui_overlay",
+    ] {
+        let feature = camera2d.iter().find(|entry| entry.id == id).unwrap();
+        assert_eq!(
+            feature.produces,
+            vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())],
+            "camera2d {id}"
+        );
+        assert_eq!(
+            feature.requires,
+            vec![PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.into())],
+            "camera2d {id}"
         );
     }
 }

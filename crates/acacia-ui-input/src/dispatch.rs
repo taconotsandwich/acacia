@@ -258,7 +258,7 @@ pub(super) fn route_step(
             let extend = keyboard.edit_keys.extend;
             pointer::hold(state, stream.as_mut(), &routed, &primary, extend);
 
-            let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
+            let runtime_viewport = screen_camera_viewport_for_state(state, frame_context);
             let dragged = drag::recognize(state, stream.as_mut(), &routed, gestures);
             let menu = captures.menu_on(window, pointer.pointer, entity);
             let clicked_node = {
@@ -430,7 +430,7 @@ pub(super) fn route_step(
                 if let Some(focused) = state.focused_node
                     && control_kind(state.view(), focused) == Some(ControlKind::TextInput)
                 {
-                    let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
+                    let runtime_viewport = screen_camera_viewport_for_state(state, frame_context);
                     if !answer.any_focused_input {
                         answer.text_input_purpose = crate::text_edit::element_text_input_purpose(state.view(), focused);
                     }

@@ -259,12 +259,7 @@ fn canvas_to_window(canvas: &MountedUIInstance, frame_context: &UIFrameContext) 
     if let Some(mount) = &canvas.mount {
         return mount.placement?.to_window;
     }
-    let (placement, (viewport_width, viewport_height)) = canvas_window_placement(
-        canvas,
-        &frame_context.window_sizes,
-        frame_context.authoring_preview.as_ref(),
-        &frame_context.camera_viewports,
-    )?;
+    let (placement, (viewport_width, viewport_height)) = canvas_window_placement(canvas, frame_context)?;
     let (layout_width, layout_height) = canvas_layout_size(canvas, viewport_width, viewport_height);
     if layout_width <= 0.0 || layout_height <= 0.0 {
         return None;

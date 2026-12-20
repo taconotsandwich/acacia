@@ -8,7 +8,10 @@
 use std::collections::HashMap;
 
 use acacia_ecs::World;
-use acacia_ui_paint::{UICameraViewport, UIScreenCameraAuthoringPreview, UIScreenCameraAuthoringTarget};
+use acacia_gpu::RenderTextureRegistry;
+use acacia_render::CameraViewport;
+use acacia_rhi::Handle;
+use acacia_ui_paint::{UIScreenCameraAuthoringPreview, UIScreenCameraAuthoringTarget};
 use acacia_ui_style::{ColorScheme, SafeArea};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState, WindowTheme, Windows};
 
@@ -175,63 +178,78 @@ pub fn authoring_screen_camera_target(
     }
 }
 
-pub fn screen_camera_viewports_into(world: &World, viewports: &mut HashMap<acacia_core::Entity, UICameraViewport>) {
-    acacia_ui_paint::collect_ui_camera_viewports(world, viewports);
+pub fn screen_camera_viewports_into(
+    world: &World,
+    viewports: &mut HashMap<acacia_core::Entity, CameraViewport>,
+    target_sizes: &mut HashMap<acacia_core::Entity, [u32; 2]>,
+) {
+    acacia_render::collect_camera_viewports(world, viewports);
+    for viewport in viewports.values_mut() {
+        *viewport = viewport.sanitized();
+    }
+    let mut targets: HashMap<acacia_core::Entity, u64> = HashMap::new();
+    acacia_render::collect_camera_target_textures(world, &mut targets);
+    let registry = world.get_resource::<RenderTextureRegistry>();
+    target_sizes.clear();
+    for (entity, bits) in targets {
+        let size = registry
+            .as_deref()
+            .and_then(|registry| registry.get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER)))
+            .map_or([0, 0], |texture| [texture.width, texture.height]);
+        target_sizes.insert(entity, size);
+    }
 }
 
-/// The camera a screen-camera canvas is drawn through, while it has one.
+fn viewport_array(viewport: CameraViewport) -> [f32; 4] {
+    [viewport.x, viewport.y, viewport.width, viewport.height]
+}
+
+/// The camera entity and rectangle a screen-camera canvas is drawn through,
+/// while it has one.
 fn screen_camera_for_state(
     state: &MountedUIInstance,
-    viewports: &HashMap<acacia_core::Entity, UICameraViewport>,
-) -> Option<UICameraViewport> {
+    viewports: &HashMap<acacia_core::Entity, CameraViewport>,
+) -> Option<(acacia_core::Entity, CameraViewport)> {
     if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera || state.mount.is_some() {
         return None;
     }
-    viewports.get(&state.target_camera?).copied()
+    let camera = state.target_camera?;
+    Some((camera, *viewports.get(&camera)?))
 }
 
 /// The part of its window a screen-camera canvas is drawn on. A canvas whose
 /// camera draws into a render texture is on no window.
-pub fn screen_camera_viewport_for_state(
-    state: &MountedUIInstance,
-    viewports: &HashMap<acacia_core::Entity, UICameraViewport>,
-) -> Option<[f32; 4]> {
-    screen_camera_for_state(state, viewports)
-        .filter(|viewport| viewport.texture_size.is_none())
-        .map(UICameraViewport::as_array)
+pub fn screen_camera_viewport_for_state(state: &MountedUIInstance, frame_context: &UIFrameContext) -> Option<[f32; 4]> {
+    let (camera, viewport) = screen_camera_for_state(state, &frame_context.camera_viewports)?;
+    (!frame_context.camera_target_sizes.contains_key(&camera)).then_some(viewport_array(viewport))
 }
 
 /// The size in pixels of the render texture a screen-camera canvas is drawn
 /// into, and the part of it the camera draws, when its camera draws into one.
 fn screen_camera_texture_for_state(
     state: &MountedUIInstance,
-    viewports: &HashMap<acacia_core::Entity, UICameraViewport>,
+    frame_context: &UIFrameContext,
 ) -> Option<([u32; 2], [f32; 4])> {
-    let viewport = screen_camera_for_state(state, viewports)?;
-    Some((viewport.texture_size?, viewport.as_array()))
+    let (camera, viewport) = screen_camera_for_state(state, &frame_context.camera_viewports)?;
+    let size = *frame_context.camera_target_sizes.get(&camera)?;
+    Some((size, viewport_array(viewport)))
 }
 
-pub fn canvas_viewport_size(
-    state: &MountedUIInstance,
-    sizes: &HashMap<WindowId, (f32, f32)>,
-    preview: Option<&UIScreenCameraAuthoringPreview>,
-    camera_viewports: &HashMap<acacia_core::Entity, UICameraViewport>,
-) -> Option<(f32, f32)> {
+pub fn canvas_viewport_size(state: &MountedUIInstance, frame_context: &UIFrameContext) -> Option<(f32, f32)> {
     if let Some(mount) = &state.mount {
         return mount.placement.map(|placement| (placement.size[0], placement.size[1]));
     }
-    if let Some(target) = authoring_screen_camera_target(state, preview) {
+    if let Some(target) = authoring_screen_camera_target(state, frame_context.authoring_preview.as_ref()) {
         return Some(target.logical_target_size());
     }
     // A render texture has no scale factor: its pixels are layout pixels.
-    if let Some(([width, height], [_, _, vp_width, vp_height])) =
-        screen_camera_texture_for_state(state, camera_viewports)
+    if let Some(([width, height], [_, _, vp_width, vp_height])) = screen_camera_texture_for_state(state, frame_context)
     {
         let size = (width as f32 * vp_width, height as f32 * vp_height);
         return (size.0 >= 1.0 && size.1 >= 1.0).then_some(size);
     }
-    let (width, height) = sizes.get(&state.target_window).copied()?;
-    if let Some([_, _, vp_width, vp_height]) = screen_camera_viewport_for_state(state, camera_viewports) {
+    let (width, height) = frame_context.window_sizes.get(&state.target_window).copied()?;
+    if let Some([_, _, vp_width, vp_height]) = screen_camera_viewport_for_state(state, frame_context) {
         return Some(((width * vp_width).max(1.0), (height * vp_height).max(1.0)));
     }
     Some((width, height))
@@ -251,9 +269,7 @@ pub fn canvas_viewport_size(
 /// window, and reports nothing while that box is not on one.
 pub fn canvas_window_placement(
     state: &MountedUIInstance,
-    sizes: &HashMap<WindowId, (f32, f32)>,
-    preview: Option<&UIScreenCameraAuthoringPreview>,
-    camera_viewports: &HashMap<acacia_core::Entity, UICameraViewport>,
+    frame_context: &UIFrameContext,
 ) -> Option<([f32; 4], (f32, f32))> {
     if let Some(mount) = &state.mount {
         let placement = mount.placement?;
@@ -264,7 +280,7 @@ pub fn canvas_window_placement(
     if state.render_mode == crate::canvas::RenderMode::WorldSpace {
         return None;
     }
-    if let Some(target) = authoring_screen_camera_target(state, preview) {
+    if let Some(target) = authoring_screen_camera_target(state, frame_context.authoring_preview.as_ref()) {
         let [x, y, width, height] = target.rect;
         if width <= 0 || height <= 0 {
             return None;
@@ -274,9 +290,9 @@ pub fn canvas_window_placement(
             target.logical_target_size(),
         ));
     }
-    let (window_width, window_height) = sizes.get(&state.target_window).copied()?;
+    let (window_width, window_height) = frame_context.window_sizes.get(&state.target_window).copied()?;
     if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
-        let [x, y, width, height] = screen_camera_viewport_for_state(state, camera_viewports)?;
+        let [x, y, width, height] = screen_camera_viewport_for_state(state, frame_context)?;
         let rect = [
             x * window_width,
             y * window_height,
@@ -320,12 +336,7 @@ pub fn canvas_layout_size(state: &MountedUIInstance, viewport_width: f32, viewpo
 /// Layout measures the document against it and the viewport units are
 /// hundredths of it, so both read the same answer from here.
 pub(crate) fn canvas_size(state: &MountedUIInstance, frame_context: &UIFrameContext) -> Option<(f32, f32)> {
-    let (viewport_width, viewport_height) = canvas_viewport_size(
-        state,
-        &frame_context.window_sizes,
-        frame_context.authoring_preview.as_ref(),
-        &frame_context.camera_viewports,
-    )?;
+    let (viewport_width, viewport_height) = canvas_viewport_size(state, frame_context)?;
     Some(canvas_layout_size(state, viewport_width, viewport_height))
 }
 
@@ -362,8 +373,7 @@ pub fn canvas_screen_rect(state: &MountedUIInstance, frame_context: &UIFrameCont
     let authoring_rect =
         authoring_screen_camera_target(state, frame_context.authoring_preview.as_ref()).map(|target| target.rect);
     if authoring_rect.is_none()
-        && let Some(([width, height], viewport)) =
-            screen_camera_texture_for_state(state, &frame_context.camera_viewports)
+        && let Some(([width, height], viewport)) = screen_camera_texture_for_state(state, frame_context)
     {
         if width == 0 || height == 0 {
             return None;
@@ -377,7 +387,7 @@ pub fn canvas_screen_rect(state: &MountedUIInstance, frame_context: &UIFrameCont
         height,
         frame_context.window_scale(state.target_window),
         authoring_rect,
-        screen_camera_viewport_for_state(state, &frame_context.camera_viewports),
+        screen_camera_viewport_for_state(state, frame_context),
     )
 }
 

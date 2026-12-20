@@ -328,7 +328,7 @@ fn screen_positions(
     frame_context: &UIFrameContext,
     pointers: &[UIPointerSample],
 ) -> Vec<Option<[f32; 2]>> {
-    let viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
+    let viewport = screen_camera_viewport_for_state(state, frame_context);
     pointers
         .iter()
         .map(|pointer| {

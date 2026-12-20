@@ -412,3 +412,62 @@ fn an_nv12_exchange_source_matches_the_planar_yuv_reference() {
         "an unchanged resident NV12 frame stays lent across subsequent UI uploads"
     );
 }
+
+#[test]
+fn shared_asset_and_texture_store_sources_reuse_one_engine_texture() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut world, _feature) = configured_world(&gpu, UIDrawList::new(), OUTPUT, CanvasMode::Overlay, |_| {});
+    let pipelines = world.remove_resource::<UIPipelines>().unwrap();
+    let bindings = pipelines.bindings();
+    let buffers = world.resource_mut::<UIGpuBuffers>();
+    let image = acacia_image::Texture {
+        width: 2,
+        height: 2,
+        format: acacia_image::ImageFormat::Rgba8,
+        data: vec![255; 16],
+        mips: Vec::new(),
+    };
+    let asset_id = acacia_core::AssetId::new();
+    let first = UIImageSource::Asset("sprite/a".to_string());
+    let second = UIImageSource::Asset("sprite/b".to_string());
+    assert!(
+        buffers
+            .ensure_asset_image_source_texture(&gpu, bindings, &first, asset_id, &image)
+            .unwrap()
+    );
+    assert!(
+        buffers
+            .ensure_asset_image_source_texture(&gpu, bindings, &second, asset_id, &image)
+            .unwrap()
+    );
+    assert_eq!(buffers.image_source_size(&first), Some([2, 2]));
+    assert_eq!(buffers.image_source_size(&second), Some([2, 2]));
+    assert_eq!(
+        format!("{:?}", buffers.image_source_view(&first).unwrap()),
+        format!("{:?}", buffers.image_source_view(&second).unwrap()),
+        "two UI sources referencing one AssetId share the same engine GPU texture view"
+    );
+
+    let mut store = acacia_gpu::TextureStore::new();
+    let stored = acacia_render::texture_upload::upload_image_texture(
+        &gpu,
+        &mut store,
+        &image,
+        acacia_core::TextureColorSpace::Srgb,
+        "shared_ui_store_tex",
+    )
+    .expect("texture uploads into TextureStore");
+    let external = UIImageSource::Asset("atlas/shared".to_string());
+    assert!(
+        buffers
+            .bind_gpu_texture(&gpu, bindings, &external, &store, stored)
+            .unwrap()
+    );
+    assert_eq!(
+        format!("{:?}", buffers.image_source_view(&external).unwrap()),
+        format!("{:?}", store.view(stored).unwrap()),
+        "bind_gpu_texture binds the TextureStore view directly without copying"
+    );
+}

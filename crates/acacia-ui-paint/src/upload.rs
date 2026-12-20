@@ -66,6 +66,7 @@ struct UIGpuUploadScratch {
 impl Resource for UIGpuUploadScratch {}
 
 struct UIImageUploadInput<'a> {
+    world: &'a World,
     asset_server: Option<&'a AssetServer>,
     gpu: &'a acacia_gpu::GpuDevice,
     pipeline_res: &'a UIPipelineRes,
@@ -289,6 +290,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         resolve_referenced_ui_images_into(
             gpu_buffers,
             UIImageUploadInput {
+                world,
                 asset_server: asset_server.as_deref(),
                 gpu,
                 pipeline_res,

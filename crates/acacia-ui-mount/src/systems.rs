@@ -151,7 +151,8 @@ pub struct UIFrameContext {
     window_safe_areas: HashMap<WindowId, acacia_ui_style::SafeArea>,
     window_keyboard_insets: HashMap<WindowId, f32>,
     window_color_schemes: HashMap<WindowId, acacia_ui_style::ColorScheme>,
-    pub camera_viewports: HashMap<acacia_core::Entity, acacia_ui_paint::UICameraViewport>,
+    pub camera_viewports: HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
+    pub camera_target_sizes: HashMap<acacia_core::Entity, [u32; 2]>,
     pub authoring_preview: Option<UIScreenCameraAuthoringPreview>,
 }
 
@@ -164,7 +165,7 @@ impl UIFrameContext {
         window_safe_areas_into(world, &mut self.window_safe_areas);
         layout::window_keyboard_insets_into(world, &mut self.window_keyboard_insets);
         layout::window_color_schemes_into(world, &mut self.window_color_schemes);
-        screen_camera_viewports_into(world, &mut self.camera_viewports);
+        screen_camera_viewports_into(world, &mut self.camera_viewports, &mut self.camera_target_sizes);
         self.authoring_preview = world
             .get_resource::<UIScreenCameraAuthoringPreview>()
             .map(|preview| preview.clone());
@@ -265,12 +266,7 @@ pub fn node_window_rect(world: &World, state: &crate::mounted::MountedUIInstance
 /// against: the two things that carry a laid-out box onto the window.
 pub fn canvas_window_frame(world: &World, state: &crate::mounted::MountedUIInstance) -> Option<([f32; 4], (f32, f32))> {
     let frame_context = ui_frame_context(world);
-    let (placement, (viewport_width, viewport_height)) = canvas_window_placement(
-        state,
-        &frame_context.window_sizes,
-        frame_context.authoring_preview.as_ref(),
-        &frame_context.camera_viewports,
-    )?;
+    let (placement, (viewport_width, viewport_height)) = canvas_window_placement(state, &frame_context)?;
     Some((placement, canvas_layout_size(state, viewport_width, viewport_height)))
 }
 

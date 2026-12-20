@@ -15,9 +15,21 @@ pub fn register_ui_integration(app: &mut App) {
 pub fn resolve_sprite_ui_image(context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage> {
     let handle = context.asset_server.load_key::<Sprite>(context.key()).ok()?;
     let sprite = handle.get()?;
-    let (atlas, image) = resolve_sprite_dependencies(context.asset_server, &sprite)?;
-    if !context.is_uploaded() && !context.upload_texture(&image) {
-        return None;
+    let atlas = context.asset_server.load::<TextureAtlas>(sprite.atlas.id()).get()?;
+    if !context.is_uploaded() {
+        let gpu_texture = atlas.gpu_texture.or_else(|| {
+            context
+                .world()
+                .get_resource::<crate::SpriteAtlasTextures>()
+                .and_then(|atlases| atlases.get(sprite.atlas.id()))
+        });
+        if !gpu_texture.is_some_and(|handle| context.bind_gpu_texture(handle)) {
+            let (_, image) = resolve_sprite_dependencies(context.asset_server, &sprite)?;
+            let texture_id = atlas.texture.as_ref()?.id();
+            if !context.upload_asset_texture(texture_id, &image) {
+                return None;
+            }
+        }
     }
     Some(sprite_ui_image_uv(&sprite, &atlas))
 }

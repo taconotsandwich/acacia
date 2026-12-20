@@ -69,3 +69,20 @@ fn image_texture_format_distinguishes_color_spaces() {
         acacia_rhi::TextureFormat::Bc7RgbaUnormSrgb
     );
 }
+
+#[test]
+fn create_rgba8_texture_uses_color_space_format_and_dimensions() {
+    let device = Fixture::with_resources();
+    let (srgb, _view) = create_rgba8_texture(&device.gpu, "rgba8_srgb", 4, 2, TextureColorSpace::Srgb).unwrap();
+    assert_eq!(srgb.format(), acacia_rhi::TextureFormat::Rgba8UnormSrgb);
+    assert_eq!((srgb.width(), srgb.height()), (4, 2));
+
+    let (linear, _view) = create_rgba8_texture(&device.gpu, "rgba8_linear", 1, 1, TextureColorSpace::Linear).unwrap();
+    assert_eq!(linear.format(), acacia_rhi::TextureFormat::Rgba8Unorm);
+    assert_eq!((linear.width(), linear.height()), (1, 1));
+
+    let (layout, extent) = mip_write_layout_and_extent(ImageFormat::Rgba8, 4, 2);
+    assert_eq!(layout.bytes_per_row, Some(16));
+    assert_eq!(layout.rows_per_image, Some(2));
+    assert_eq!((extent.width, extent.height, extent.depth_or_array_layers), (4, 2, 1));
+}

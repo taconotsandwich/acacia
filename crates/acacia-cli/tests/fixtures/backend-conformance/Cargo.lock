@@ -1256,6 +1256,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-loader",
  "acacia-node",
+ "acacia-render",
  "acacia-rhi",
  "acacia-ui-api",
  "acacia-ui-controls",
