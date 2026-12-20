@@ -19,6 +19,7 @@ acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-value = { path = "../acacia-value" }
 glam = { workspace = true }
 cssparser = { workspace = true }
+cssparser-color = { workspace = true }
 selectors = { workspace = true }
 precomputed-hash = "=0.1.1"
 serde = { workspace = true }
