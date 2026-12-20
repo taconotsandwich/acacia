@@ -141,10 +141,7 @@ fn build_and_per_target_dependencies_are_checked() {
     );
     let (_, _, dependency, use_instead) = refusal(&build, &build_manifest);
     assert_eq!(dependency, "acacia-text");
-    assert_eq!(
-        use_instead,
-        "`acacia::rendering` with feature `acacia-rendering` or `acacia::rendering3d` with feature `acacia-rendering3d`"
-    );
+    assert_eq!(use_instead, "`acacia::rendering` with feature `acacia-rendering`");
 
     let (target, target_manifest) = project(
         "runtime",

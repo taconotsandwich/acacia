@@ -52,6 +52,7 @@ fn shared_render_selects_resolves_and_gizmo_shaders() {
             "separable_blur",
             "color_matrix",
             "shadow",
+            "world_text",
         ])
     );
 }

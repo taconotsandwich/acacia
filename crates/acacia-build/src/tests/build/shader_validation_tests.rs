@@ -133,6 +133,7 @@ enabled = ["acacia-rendering2d"]
             "shadow",
             "sprite",
             "sprite_cull",
+            "world_text",
         ])
     );
 }
