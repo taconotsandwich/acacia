@@ -27,7 +27,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/parser.rs`, `src/parser/` | stylesheet and value grammar, shorthands, at-rules; `parse_wide_color` (`parser/color.rs`): a `WideColor`, unclamped linear sRGB in `f64`, so a `display-p3` colour read back from its serialization lands where it was |
 | `src/property.rs`, `src/property/` | typed property values and `registry` (`UIPropertyDescriptor`, including `scroll-snap-stop` at 394, `scroll-padding-*`/`scroll-margin-*` in 550-569 (animating as lengths) and the CSS 2.1 §17 table longhands in 570-589) |
 | `src/specified.rs` | `Declaration` (`set_custom_property_number`, `write_custom_property`), `SpecifiedValue`, `StyleDiagnostic`, `StyleRefusal` |
-| `src/selector.rs`, `src/selector/` | `CanonicalSelector` (`reads_style_attribute`), authored pseudo-classes (`:link` and `:any-link` match an `a` or `area` with an `href`), compile and match; what `:dir()` and `:lang()` match, the directionality (`direction.rs`) and content language (`language.rs`) |
+| `src/selector.rs`, `src/selector/` | `CanonicalSelector` wrapping `selectors::parser::Selector` (`reads_style_attribute`, `SelectorVisitor` scans), `selectors::Element` matching over `DomAccess` (`matching.rs`, `NodeTokens` for `OpaqueElement`), `StateReach`, authored pseudo-classes (`:link`, `:any-link` match `a`/`area` with `href`), `:dir()` (`direction.rs`) and `:lang()` (`language.rs`) |
 | `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach, the user-agent stylesheets (`user_agent.rs`: HTML's own rules; `engine_elements.css`: the rules of the engine's own elements, applied after them at the same origin, the file a browser check loads verbatim); `resolve_owned_box` for a box the runtime styles as a pseudo-element, and `resolve_picker_part` for what `::-acacia-picker` holds, which no author rule reaches |
 | `src/computed.rs` | `ComputedStyle` |
 | `src/style_rules.rs` | `StyleRules`: immutable rules, selector candidates, attribute reads and relational candidate index |
@@ -46,7 +46,7 @@ Package: `acacia-ui`. Zone: runtime.
 - `UIPropertyDescriptor`: one longhand's identifier, name, grammar,
   initial value, inheritance, `UIDamage`, interpolation and editor
   control.
-- `CanonicalSelector`: a compiled selector matched through `DomAccess`.
+- `CanonicalSelector`: a compiled selector wrapping `selectors::parser::Selector<AcaciaSelector>`, matched through `DomAccess`.
 - `StyleResolver` with `StyleContext`: the cascade into `ComputedStyle`,
   with the media environment, query containers and `units::FontMetrics`
   (`ch`, `ex`, and the ascent, descent and line gap line layout reads).
@@ -115,7 +115,7 @@ Package: `acacia-ui`. Zone: runtime.
     `caption-side` and `empty-cells` inherit, `table-layout` does not;
     `visibility: collapse` acts as `hidden` outside table tracks.
 17. An option reads disabled state from itself and its parent optgroup.
-18. Specificity compares independent ID, class and type counts in order.
+18. Specificity unpacks `selectors` counts with an exact `[usize; 3]` fallback above 1023.
 
 ## Dependencies
 
