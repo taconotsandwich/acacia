@@ -3,10 +3,8 @@
 //! follows the pointer the same way and activates an item on the same
 //! release.
 
-use acacia_ui_api::{
-    UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPointerButton, UIPopupReason,
-};
-use acacia_ui_script::{UIActionEvent, UICollectionRows, UIPresentationCommands};
+use acacia_ui_api::{UIDocumentInstanceId, UIPointerButton, UIPopupReason};
+use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands};
 use acacia_window::WindowMenu;
 
 use super::{Level, Menus, model, rows};
@@ -49,14 +47,11 @@ impl Menus {
     /// focus and the keys as Slint's `show_popup` does.
     pub(super) fn raised(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         elements: &Elements,
         commands: &mut UIPresentationCommands,
     ) -> bool {
-        if event.what() != (UIEventId::Popup, UIEventPhase::Start) {
-            return false;
-        }
-        let Some(UIActionPayloadData::Popup(opened)) = event.payload() else {
+        let Some(opened) = event.as_toggle().filter(|toggle| toggle.is_open) else {
             return false;
         };
         if matches!(opened.reason, UIPopupReason::Hover | UIPopupReason::Focus) {
@@ -105,17 +100,17 @@ impl Menus {
     /// A primary press and release on an item is the click it runs anyway.
     pub(super) fn released(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         elements: &Elements,
         commands: &mut UIPresentationCommands,
     ) -> bool {
-        let Some(UIActionPayloadData::Pointer(pointer)) = event.payload() else {
+        let Some(pointer) = event.as_pointer() else {
             return false;
         };
         let Some((group, index)) = self.hovered else {
             return false;
         };
-        if event.what() != (UIEventId::Press, UIEventPhase::End) {
+        if event.event_type() != "pointerup" {
             return false;
         }
         let Some(level) = self.levels.iter().position(|open| open.group == group) else {

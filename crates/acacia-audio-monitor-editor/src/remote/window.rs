@@ -2,7 +2,6 @@
 
 use std::time::Instant;
 
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 use acacia_editor_rs::{EditorGui, EditorGuiError, EditorWindow, WindowHandle, editor_window};
 
 use crate::live::views::{Refresh, Shown};
@@ -38,7 +37,7 @@ type Act = fn(&mut AudioRemoteWindow) -> Result<String, String>;
 
 fn bind_click(gui: &EditorGui<AudioRemoteWindow>, id: &str, act: Act) -> Result<(), EditorGuiError> {
     gui.on_action(id, move |window, _, action| {
-        if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
+        if action.event_type() == "click" {
             window.result = act(window).unwrap_or_else(|error| error);
             window.refresh.hurry();
         }
@@ -52,7 +51,7 @@ fn bind_text(
     field: fn(&mut AudioRemoteWindow) -> &mut String,
 ) -> Result<(), EditorGuiError> {
     gui.on_action(id, move |window, _, action| {
-        if let Some(text) = action_text(&action)? {
+        if let Some(text) = action_text(action)? {
             *field(window) = text;
         }
         Ok(())

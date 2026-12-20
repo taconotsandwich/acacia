@@ -177,7 +177,7 @@
     <Compile Include="Inspection/ComponentEditorRegistry.cs" />
     <Compile Include="Inspection/ComponentEditorDeclaration.cs" />
     <Compile Include="Inspection/FieldDrawerDeclaration.cs" />
-    <Compile Include="EditorActionReads.cs" />
+    <Compile Include="WireUIEvent.cs" />
     <Compile Include="Assets/AssetInfo.cs" />
     <Compile Include="Assets/AssetFolderInfo.cs" />
     <Compile Include="Assets/AssetSearchQuery.cs" />

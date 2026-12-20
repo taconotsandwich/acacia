@@ -6,12 +6,13 @@ use acacia_editor_host::{
     profiler_projection as rows, render_coordinator::tick::ProfilerPanelUpdate, session_thread::SessionHandle,
 };
 use acacia_profiler::{ProfilerDetailLevel, ProfilerTarget};
-use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId, UIValueData};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
+use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
+use acacia_ui_script::{UIEvent, UIPresentationCommands};
 
 use crate::{
     platform::{EditorPlatform, PlatformRequest},
     presentation::{flag, text},
+    ui_event,
 };
 
 #[derive(Default, Clone)]
@@ -40,25 +41,21 @@ impl Profiler {
 
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
         platform: &mut EditorPlatform,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
-        match (event.authored_id(), event.what(), event.payload()) {
-            ("profiler-export", (UIEventId::Command, UIEventPhase::End), _) => {
+        match (event.authored_id(), event.event_type()) {
+            ("profiler-export", "command") => {
                 if !platform.dialog_open {
                     platform.requests.push(PlatformRequest::ExportTrace);
                 }
             }
-            ("profiler-frame", (UIEventId::Command, UIEventPhase::End), _) => {
-                let frame = event.item_text_key()?.parse::<u64>().ok()?;
+            ("profiler-frame", "command") => {
+                let frame = ui_event::item_text_key(event)?.parse::<u64>().ok()?;
                 session.with_services(move |services| services.select_profiler_frame(frame))?;
             }
-            (
-                id @ ("profiler-target-viewport" | "profiler-target-play" | "profiler-target-remote"),
-                (UIEventId::Command, UIEventPhase::End),
-                _,
-            ) => {
+            (id @ ("profiler-target-viewport" | "profiler-target-play" | "profiler-target-remote"), "command") => {
                 let target = match id {
                     "profiler-target-viewport" => ProfilerTarget::EditorViewport,
                     "profiler-target-play" => ProfilerTarget::PlayMode,
@@ -66,11 +63,7 @@ impl Profiler {
                 };
                 session.with_services(move |services| services.set_profiler_target(target))?;
             }
-            (
-                id @ ("profiler-detail-minimal" | "profiler-detail-standard" | "profiler-detail-detailed"),
-                (UIEventId::Command, UIEventPhase::End),
-                _,
-            ) => {
+            (id @ ("profiler-detail-minimal" | "profiler-detail-standard" | "profiler-detail-detailed"), "command") => {
                 let level = match id {
                     "profiler-detail-minimal" => ProfilerDetailLevel::Minimal,
                     "profiler-detail-standard" => ProfilerDetailLevel::Standard,
@@ -78,15 +71,10 @@ impl Profiler {
                 };
                 session.with_services(move |services| services.set_profiler_detail_level(level))?;
             }
-            (
-                id @ ("profiler-enabled" | "profiler-live" | "profiler-gpu-toggle"),
-                (UIEventId::Change, UIEventPhase::End),
-                Some(UIActionPayloadData::Value(value)),
-            ) if event.changed() == Some(UIPropertyId::VALUE) => {
-                let UIValueData::Boolean(enabled) = value.data().ok()? else {
-                    return None;
-                };
-                let enabled = enabled.get();
+            (id @ ("profiler-enabled" | "profiler-live" | "profiler-gpu-toggle"), "change")
+                if event.changed() == Some(UIPropertyId::VALUE) =>
+            {
+                let enabled = ui_event::boolean(event)?;
                 match id {
                     "profiler-enabled" => {
                         session.with_services(move |services| services.set_profiling_enabled(enabled))?;

@@ -477,7 +477,6 @@ fn the_readout_spells_the_selected_point_in_the_domains_units() {
 }
 
 mod binding {
-    use super::super::action_reads::Stream;
     use super::super::presentation_writes::{Host, answer};
     use super::super::windows_edges::{Retained, retired_gui};
     use super::*;
@@ -521,15 +520,18 @@ mod binding {
         let session = EditorPluginSession::with_transport(move |request| match request {
             HostRequest::ClaimToken => Ok(json!(1)),
             HostRequest::Presentation {
-                operation: PresentationOperation::ReadActions { cursor },
+                operation: PresentationOperation::TakeEvents,
                 ..
             } => {
-                let bytes = if sent.replace(true) {
-                    Stream::holding(2, 2, &[]).read(cursor)
+                let events = if sent.replace(true) {
+                    Vec::new()
                 } else {
-                    Stream::holding(0, 2, &[(0, "env-zoom-in"), (1, "probe-visible")]).read(cursor)
+                    vec![
+                        super::super::action_reads::click_wire(0, "env-zoom-in"),
+                        super::super::action_reads::click_wire(1, "probe-visible"),
+                    ]
                 };
-                Ok(json!(bytes))
+                Ok(json!(events))
             }
             HostRequest::Presentation {
                 operation: PresentationOperation::Execute { message },
@@ -583,17 +585,12 @@ mod binding {
         let session = EditorPluginSession::with_transport(move |request| match request {
             HostRequest::ClaimToken => Ok(json!(1)),
             HostRequest::Presentation {
-                operation: PresentationOperation::ReadActions { cursor },
+                operation: PresentationOperation::TakeEvents,
                 ..
             } => {
                 let n = batch_ref.get();
                 batch_ref.set(n + 1);
-                let bytes = if cursor <= n {
-                    Stream::holding(0, n + 1, &[(n, "present-curve")]).read(cursor)
-                } else {
-                    Stream::holding(0, n, &[]).read(cursor)
-                };
-                Ok(json!(bytes))
+                Ok(json!([super::super::action_reads::click_wire(n, "present-curve")]))
             }
             HostRequest::Presentation {
                 operation: PresentationOperation::Execute { message },
@@ -671,15 +668,15 @@ mod binding {
         let session = EditorPluginSession::with_transport(move |request| match request {
             HostRequest::ClaimToken => Ok(json!(1)),
             HostRequest::Presentation {
-                operation: PresentationOperation::ReadActions { cursor },
+                operation: PresentationOperation::TakeEvents,
                 ..
             } => {
-                let bytes = if sent_ref.replace(true) {
-                    super::super::action_reads::command_batch(1, 1, &[])
+                let events = if sent_ref.replace(true) {
+                    Vec::new()
                 } else {
-                    super::super::action_reads::command_batch(cursor, 1, &[(0, "env-cancel")])
+                    vec![super::super::action_reads::command_wire(0, "env-cancel")]
                 };
-                Ok(json!(bytes))
+                Ok(json!(events))
             }
             HostRequest::Presentation {
                 operation: PresentationOperation::Execute { .. },

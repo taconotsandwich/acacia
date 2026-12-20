@@ -10,7 +10,7 @@ acacia-launcher = { path = "../../../../acacia-launcher" }
 acacia-core = { path = "../../../../acacia-core" }
 acacia-editor-protocol = { path = "../../../../acacia-editor-protocol" }
 acacia-engine-identity = { path = "../../../../acacia-engine-identity" }
-acacia-script-rs = { path = "../../../../acacia-script-rs" }
+acacia-script-rs = { path = "../../../../acacia-script-rs", features = ["ui"] }
 acacia-ui-script = { path = "../../../../acacia-ui-script" }
 acacia-ui-core = { path = "../../../../acacia-ui-core" }
 acacia-ui-mount = { path = "../../../../acacia-ui-mount" }

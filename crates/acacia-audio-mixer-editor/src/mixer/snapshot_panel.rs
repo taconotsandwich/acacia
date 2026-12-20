@@ -4,7 +4,7 @@
 //! the page takes them for the audition and writes none.
 
 use acacia_audio::AudioSnapshot;
-use acacia_editor_rs::ui::presentation::UIActionEvent;
+use acacia_editor_rs::ui::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::SNAPSHOT_DATA_TYPE;
@@ -190,7 +190,7 @@ impl AudioPanel for SnapshotMixPanel {
         host.set_text(RESULT, result)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: &UIEvent) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }

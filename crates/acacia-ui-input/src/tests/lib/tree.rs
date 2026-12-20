@@ -51,7 +51,7 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
         );
     }
     for expanded in [true, false] {
-        let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+        let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
         super::click_at(&mut world, [8.0, 10.0]);
         ui_style_resolution_system(&mut world);
         ui_layout_system(&mut world);
@@ -66,24 +66,20 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
             Ok(vec![key(4)]),
             "folding must preserve the selected record"
         );
-        let bytes = world
+        let (_, events) = world
             .resource::<acacia_events::EngineEventQueue>()
-            .read_ui_actions(acacia_ui_api::UIActionCursor::new(cursor), Some(entity))
-            .unwrap();
-        let message = acacia_ui_api::UIMessage::parse(&bytes).unwrap();
-        let batch = message.root::<acacia_ui_api::UIActionBatch>().unwrap();
-        let actions = message.list(batch.events).unwrap();
-        let action = actions
+            .ui_events_since(cursor, Some(entity));
+        let event = events
             .iter()
             .rev()
-            .find(|action| action.changed() == Some(acacia_ui_api::UIPropertyId::VALUE))
+            .find(|event| event.changed() == Some(acacia_ui_api::UIPropertyId::VALUE))
             .unwrap();
-        assert_eq!(action.collection_view.get(), state.element_handle("tree"));
+        assert_eq!(event.collection_view(), state.element_handle("tree"));
         assert_eq!(
-            action.collection_key.get(),
-            Some(acacia_ui_api::UICollectionKey::integer(1))
+            event.collection_key(),
+            Some(&acacia_ui_api::presentation::UICollectionKey::Integer(1))
         );
-        assert_eq!(message.string(action.authored_id).unwrap(), "row");
+        assert_eq!(event.authored_id(), "row");
     }
 }
 

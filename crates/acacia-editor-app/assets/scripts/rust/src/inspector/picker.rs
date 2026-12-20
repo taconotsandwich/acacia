@@ -9,10 +9,8 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIPropertyId};
-use acacia_ui_script::{
-    UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot,
-};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIPropertyId, presentation::UICollectionKey};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::{
     actions,
@@ -20,6 +18,7 @@ use crate::{
     elements::Elements,
     presentation::{flag, text},
     reference_field::{OptionRow, ReferenceField, ReferenceTarget},
+    ui_event,
 };
 use acacia_script_rs::script::EditorIcons;
 use std::sync::Arc;
@@ -461,26 +460,26 @@ pub(super) fn publish(
 
 pub(super) fn handle(
     picker: &mut Option<Picker>,
-    event: &UIActionEvent,
+    event: &UIEvent,
     session: &SessionHandle,
 ) -> Option<Result<(), crate::actions::ShellActionError>> {
     use crate::actions::ShellActionError;
     let current = picker.as_mut()?;
     let id = event.authored_id();
-    if (id == "component-cancel" && event.what() == (UIEventId::Command, UIEventPhase::End))
+    if (id == "component-cancel" && event.event_type() == "command")
         || (matches!(
             id,
             "field-picker-popup" | "field-enum-select" | "component-picker-popup"
-        ) && event.what() == (UIEventId::Popup, UIEventPhase::End))
+        ) && ui_event::is_popup_close(event))
     {
         *picker = None;
         return Some(Ok(()));
     }
     if id == "field-enum-select" && event.changed() == Some(UIPropertyId::SELECTED_KEYS) {
-        let chosen = event
-            .keys()
-            .and_then(|keys| keys.into_iter().next())
-            .and_then(|key| acacia_ui_script::arena_str(event.arena(), key.text))?;
+        let chosen = ui_event::keys(event).and_then(|keys| match keys.first()? {
+            UICollectionKey::Text(text) => Some(text.as_str()),
+            _ => None,
+        })?;
         let snapshot = session.read().snapshot;
         if !current.matches(&snapshot) {
             *picker = None;
@@ -502,16 +501,16 @@ pub(super) fn handle(
         return Some(result);
     }
     if matches!(id, "picker-filter" | "component-filter")
-        && event.what() == (UIEventId::Input, UIEventPhase::End)
+        && event.event_type() == "input"
         && event.subject() == UIPropertyId::TEXT.value()
     {
-        current.view.filter = event.text()?.to_owned();
+        current.view.filter = ui_event::text(event)?.to_owned();
         return Some(Ok(()));
     }
-    if !matches!(id, "field-option" | "component-option") || event.what() != (UIEventId::Command, UIEventPhase::End) {
+    if !matches!(id, "field-option" | "component-option") || event.event_type() != "command" {
         return None;
     }
-    let key = event.item_text_key()?;
+    let key = ui_event::item_text_key(event)?;
     let snapshot = session.read().snapshot;
     if !current.matches(&snapshot) {
         *picker = None;

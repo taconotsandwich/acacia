@@ -1,12 +1,12 @@
 use acacia_editor::{session::AssetCreation, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIEventId, UIEventPhase};
-use acacia_ui_script::UIActionEvent;
+use acacia_ui_script::UIEvent;
 
 use crate::{
     actions,
     authoring::{self, EditorAuthoring},
     elements::Elements,
+    ui_event,
 };
 
 #[derive(Clone)]
@@ -40,18 +40,16 @@ impl Hierarchy {
     /// as the editor's menus do.
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
         elements: &Elements,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let id = event.authored_id();
         let in_tree = id == "hierarchy"
             || event
-                .action
-                .collection_view
-                .get()
+                .collection_view()
                 .is_some_and(|view| Some(view) == elements.get("hierarchy"));
-        if in_tree && event.what() == (UIEventId::ContextMenu, UIEventPhase::End) {
+        if in_tree && event.event_type() == "contextmenu" {
             // The disclosure chevron raises no menu, as Slint's does, and
             // leaves the selection alone.
             if id == "hierarchy-disclosure" {
@@ -60,7 +58,7 @@ impl Hierarchy {
             // Only a row raises the menu, as in Slint: a press that misses
             // every row targets nothing and leaves the selection alone.
             self.target = None;
-            let key = event.item_text_key()?.to_owned();
+            let key = ui_event::item_text_key(event)?.to_owned();
             let result = session.command(move |session| session.select_node_for_context(&key))?;
             if result.is_success() {
                 let snapshot = session.read().snapshot;

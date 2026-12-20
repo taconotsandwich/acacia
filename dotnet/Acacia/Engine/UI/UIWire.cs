@@ -7,23 +7,19 @@ using Acacia.Engine.Serialization;
 namespace Acacia.Engine.UI;
 
 /// <summary>
-/// Decoding of the ActionBatch wire message the engine writes. The layout is
-/// the engine's own ABI manifest: one 32-byte header, one root record, and one
-/// byte arena that variable-length payloads point into with message-relative
-/// offsets. Every reference is resolved against the declared arena and every
-/// field against its declared constraint before a record is exposed, so a
-/// malformed message raises instead of reaching a caller.
+/// Decoding of UI event records and direct command result messages written by
+/// the engine's canonical ABI manifest. Every reference is resolved against the
+/// declared arena and every field against its declared constraint before a
+/// record is exposed, so a malformed message raises instead of reaching a caller.
 /// </summary>
 internal static partial class UIWire
 {
     private const uint SchemaVersion = UIAbi.Schema;
-    private const uint RootKindActionBatch = 2;
     private const uint MaxMessageBytes = 64 * 1024 * 1024;
     private const uint MaxListCount = 1024 * 1024;
     private const int MessageAlign = 8;
     private const int HeaderBytes = 32;
-    private const int BatchBytes = 56;
-    private const int EventBytes = UIAbi.UIActionEvent.Size;
+    private const int EventBytes = UIAbi.UIEventRecord.Size;
     private const int ElementIdBytes = 16;
     private const int PointerFactsBytes = UIAbi.UIPointerFacts.Size;
     private const int ValueBytes = 32;
@@ -34,33 +30,17 @@ internal static partial class UIWire
     private const int ValueDataBytes = 24;
 
     /// <summary>
-    /// Decode one ActionBatch message.
+    /// Decode one <c>EngineEventQueue</c> UI event payload (<c>[UIEventRecord][local arena]</c>).
     /// </summary>
-    /// <exception cref="InvalidDataException">The message is not a well-formed action batch.</exception>
-    internal static UIActionEvent ReadEngineUIEvent(ReadOnlySpan<byte> payload, ulong frame, ulong sequence)
+    /// <exception cref="InvalidDataException">The payload is not a well-formed UI event record.</exception>
+    internal static UIEvent ReadEngineUIEvent(ReadOnlySpan<byte> payload, ulong frame, ulong sequence)
     {
         if (payload.Length < EventBytes)
-            throw Malformed($"UI action payload {payload.Length} is shorter than {EventBytes} bytes");
+            throw Malformed($"UI event payload {payload.Length} is shorter than {EventBytes} bytes");
         ReadOnlySpan<byte> record = payload[..EventBytes];
         ReadOnlySpan<byte> localArena = payload[EventBytes..];
         var envelope = new Envelope(0, 0, (uint)localArena.Length);
-        return ReadEvent(localArena, envelope, record) with { Frame = frame, Sequence = sequence };
-    }
-
-    internal static UIActionBatch DecodeActions(ReadOnlySpan<byte> message)
-    {
-        Envelope envelope = Envelope.Read(message, RootKindActionBatch, BatchBytes);
-        ReadOnlySpan<byte> root = message.Slice((int)envelope.RootOffset, BatchBytes);
-        UIActionReadError? error = ReadReadError(root.Slice(16, 32));
-        ImmutableArray<UIActionEvent> events = ReadEvents(message, envelope, root.Slice(48, 8));
-        if (error is not null && events.Length != 0)
-            throw Malformed("an action batch that reports an error carries no events");
-        return new UIActionBatch(
-            new UIActionCursor(ReadU64(root, 0)),
-            new UIActionCursor(ReadU64(root, 8)),
-            error,
-            events
-        );
+        return ReadEvent(localArena, envelope, record, frame, sequence);
     }
 
     internal readonly record struct Envelope(uint RootOffset, uint ArenaOffset, uint ArenaLength)
@@ -138,35 +118,17 @@ internal static partial class UIWire
         return message.Slice((int)offset, (int)length);
     }
 
-    private static ImmutableArray<UIActionEvent> ReadEvents(
+    private static UIEvent ReadEvent(
         ReadOnlySpan<byte> message,
         Envelope envelope,
-        ReadOnlySpan<byte> reference
+        ReadOnlySpan<byte> record,
+        ulong frame,
+        ulong sequence
     )
-    {
-        uint offset = ReadU32(reference, 0);
-        uint count = ReadU32(reference, 4);
-        if (count > MaxListCount)
-            throw Malformed($"an action list of {count} is longer than the ABI allows");
-        ReadOnlySpan<byte> bytes = ArenaSlice(
-            message,
-            envelope,
-            "action list",
-            offset,
-            count * (uint)EventBytes,
-            MessageAlign
-        );
-        ImmutableArray<UIActionEvent>.Builder events = ImmutableArray.CreateBuilder<UIActionEvent>((int)count);
-        for (int index = 0; index < count; index++)
-            events.Add(ReadEvent(message, envelope, bytes.Slice(index * EventBytes, EventBytes)));
-        return events.MoveToImmutable();
-    }
-
-    private static UIActionEvent ReadEvent(ReadOnlySpan<byte> message, Envelope envelope, ReadOnlySpan<byte> record)
     {
         UIEventId @event = (UIEventId)ReadEnum(
             record,
-            UIAbi.UIActionEvent.@event,
+            UIAbi.UIEventRecord.@event,
             (uint)UIEventId.Reset,
             "action event"
         );
@@ -174,35 +136,31 @@ internal static partial class UIWire
             throw Malformed($"unknown action event {(uint)@event}");
         UIEventPhase phase = (UIEventPhase)ReadEnum(
             record,
-            UIAbi.UIActionEvent.phase,
+            UIAbi.UIEventRecord.phase,
             (uint)UIEventPhase.Cancel,
             "action phase"
         );
+        string eventType = @event.EventName(phase);
+        if (string.IsNullOrEmpty(eventType))
+            throw Malformed($"no {@event} {phase} action is published");
         var dispatchPhase = (UIDispatchPhase)ReadEnum(
             record,
-            UIAbi.UIActionEvent.dispatch_phase,
+            UIAbi.UIEventRecord.dispatch_phase,
             (uint)UIDispatchPhase.Bubble,
             "dispatch phase"
         );
-        RequireZero(record.Slice(UIAbi.UIActionEvent.reserved, 4), "action record");
+        RequireZero(record.Slice(UIAbi.UIEventRecord.reserved, 4), "action record");
         UIActionModifiers modifiers = (UIActionModifiers)ReadMask(
             record,
-            UIAbi.UIActionEvent.modifiers,
+            UIAbi.UIEventRecord.modifiers,
             0b1111u,
             "action modifiers"
         );
-        UIActionPayload payload = ReadPayload(
-            message,
-            envelope,
-            record.Slice(UIAbi.UIActionEvent.payload, UIAbi.UIActionPayload.Size),
-            @event,
-            phase
-        );
         UIElementId? view = ReadOptionalElementId(
-            record.Slice(UIAbi.UIActionEvent.collection_view, UIAbi.UIOptionElementId.Size)
+            record.Slice(UIAbi.UIEventRecord.collection_view, UIAbi.UIOptionElementId.Size)
         );
         ReadOnlySpan<byte> keyOption = record.Slice(
-            UIAbi.UIActionEvent.collection_key,
+            UIAbi.UIEventRecord.collection_key,
             UIAbi.UIOptionCollectionKey.Size
         );
         UICollectionKey? key = null;
@@ -212,24 +170,39 @@ internal static partial class UIWire
             RequireZero(keyOption.Slice(8, CollectionKeyBytes), "absent collection key");
         if ((view is null) != (key is null))
             throw Malformed("an action's collection view and key must both be present or absent");
-        return new UIActionEvent(
-            ReadU64(record, 0),
-            ReadU64(record, 8),
-            ReadU64(record, 16),
-            ReadElementId(record.Slice(UIAbi.UIActionEvent.source, ElementIdBytes)),
+
+        uint subject = ReadU32(record, UIAbi.UIEventRecord.subject);
+        var init = new UIEventInit(
+            EventType: eventType,
+            Target: ReadElementId(record.Slice(UIAbi.UIEventRecord.origin, ElementIdBytes)),
+            CurrentTarget: ReadElementId(record.Slice(UIAbi.UIEventRecord.source, ElementIdBytes)),
+            DispatchPhase: dispatchPhase,
+            Bubbles: @event.Bubbles(phase),
+            Cancelable: @event.Cancelable(phase),
+            Composed: @event.Composed(phase),
+            IsTrusted: true,
+            Frame: frame,
+            Sequence: sequence,
+            Window: ReadU64(record, UIAbi.UIEventRecord.window),
+            Modifiers: modifiers,
+            AuthoredId: ReadText(
+                message,
+                envelope,
+                record.Slice(UIAbi.UIEventRecord.authored_id, UIAbi.UIStringRef.Size)
+            ),
+            CollectionView: view,
+            CollectionKey: key,
+            Subject: subject
+        );
+
+        return ReadEventDetail(
+            message,
+            envelope,
+            record.Slice(UIAbi.UIEventRecord.payload, UIAbi.UIActionPayload.Size),
             @event,
             phase,
-            modifiers,
-            payload,
-            ReadText(message, envelope, record.Slice(UIAbi.UIActionEvent.authored_id, UIAbi.UIStringRef.Size)),
-            view,
-            key
-        )
-        {
-            Origin = ReadElementId(record.Slice(UIAbi.UIActionEvent.origin, ElementIdBytes)),
-            Subject = ReadU32(record, UIAbi.UIActionEvent.subject),
-            DispatchPhase = dispatchPhase,
-        };
+            in init
+        );
     }
 
     /// <summary>How many payload bytes one variant occupies; the rest is zero.</summary>
@@ -237,7 +210,6 @@ internal static partial class UIWire
         kind switch
         {
             UIActionPayloadKind.None => 0,
-            UIActionPayloadKind.Mount => UIAbi.UIActionMount.Size,
             UIActionPayloadKind.Pointer => PointerFactsBytes,
             UIActionPayloadKind.Scroll => UIAbi.UIActionScroll.Size,
             UIActionPayloadKind.Focus => UIAbi.UIOptionElementId.Size,
@@ -249,12 +221,13 @@ internal static partial class UIWire
             _ => throw Malformed($"unknown action payload kind {(uint)kind}"),
         };
 
-    private static UIActionPayload ReadPayload(
+    private static UIEvent ReadEventDetail(
         ReadOnlySpan<byte> message,
         Envelope envelope,
         ReadOnlySpan<byte> union,
         UIEventId @event,
-        UIEventPhase phase
+        UIEventPhase phase,
+        in UIEventInit init
     )
     {
         var payloadKind = (UIActionPayloadKind)ReadEnum(
@@ -271,48 +244,88 @@ internal static partial class UIWire
             throw Malformed($"a {@event} {phase} action cannot carry a {payloadKind} payload");
         ReadOnlySpan<byte> data = union.Slice(PayloadDataOffset, PayloadDataBytes);
         RequireZero(data[PayloadBytesOf(payloadKind)..], "action payload");
-        return payloadKind switch
+        switch (payloadKind)
         {
-            UIActionPayloadKind.None => new UIActionPayload.None(),
-            UIActionPayloadKind.Mount => new UIActionPayload.Mount(ReadU32(data, 0)),
-            UIActionPayloadKind.Pointer => new UIActionPayload.Pointer(ReadPointerFacts(data)),
-            UIActionPayloadKind.Scroll => new UIActionPayload.Scroll(
-                new Vector2(ReadF32(data, 0, "scroll delta"), ReadF32(data, 4, "scroll delta"))
-            ),
-            UIActionPayloadKind.Focus => new UIActionPayload.Focus(ReadOptionalElementId(data.Slice(0, 24))),
-            UIActionPayloadKind.Value => new UIActionPayload.Value(
-                ReadValue(message, envelope, data.Slice(0, ValueBytes))
-            ),
-            UIActionPayloadKind.Command => ReadCommand(message, envelope, data.Slice(0, UIAbi.UIActionCommand.Size)),
-            UIActionPayloadKind.Drag => ReadDrag(message, envelope, data.Slice(0, UIAbi.UIActionDrag.Size)),
-            UIActionPayloadKind.Wheel => ReadWheel(data),
-            UIActionPayloadKind.Popup => new UIActionPayload.Popup(
-                ReadElementId(data.Slice(UIAbi.UIActionPopup.popup, ElementIdBytes)),
-                (UIPopupReason)ReadEnum(data, UIAbi.UIActionPopup.reason, (uint)UIPopupReason.Replaced, "popup reason")
-            ),
-            _ => throw Malformed($"unknown action payload kind {(uint)payloadKind}"),
-        };
+            case UIActionPayloadKind.None:
+                return new UIEvent(in init);
+            case UIActionPayloadKind.Pointer:
+            {
+                UIPointerFacts facts = ReadPointerFacts(data);
+                return new PointerEvent(in init, in facts);
+            }
+            case UIActionPayloadKind.Scroll:
+            {
+                var scroll = new Vector2(ReadF32(data, 0, "scroll delta"), ReadF32(data, 4, "scroll delta"));
+                var withScroll = init with { ScrollDelta = scroll };
+                return new UIEvent(in withScroll);
+            }
+            case UIActionPayloadKind.Focus:
+                return new FocusEvent(in init, ReadOptionalElementId(data.Slice(0, 24)));
+            case UIActionPayloadKind.Value:
+            {
+                UIValue value = ReadValue(message, envelope, data.Slice(0, ValueBytes));
+                if (@event == UIEventId.Key)
+                {
+                    string key = value is UIValue.Text text ? text.Value : string.Empty;
+                    return new KeyboardEvent(
+                        in init,
+                        key,
+                        (init.Modifiers & UIActionModifiers.Shift) != 0,
+                        (init.Modifiers & UIActionModifiers.Control) != 0,
+                        (init.Modifiers & UIActionModifiers.Alt) != 0,
+                        (init.Modifiers & UIActionModifiers.Meta) != 0
+                    );
+                }
+                return new InputEvent(in init, (UIPropertyId)init.Subject, value);
+            }
+            case UIActionPayloadKind.Command:
+                return ReadCommand(message, envelope, data.Slice(0, UIAbi.UIActionCommand.Size), in init);
+            case UIActionPayloadKind.Drag:
+                return ReadDrag(message, envelope, data.Slice(0, UIAbi.UIActionDrag.Size), in init);
+            case UIActionPayloadKind.Wheel:
+                return ReadWheel(data, in init);
+            case UIActionPayloadKind.Popup:
+                return new ToggleEvent(
+                    in init,
+                    ReadElementId(data.Slice(UIAbi.UIActionPopup.popup, ElementIdBytes)),
+                    phase == UIEventPhase.Start,
+                    (UIPopupReason)ReadEnum(
+                        data,
+                        UIAbi.UIActionPopup.reason,
+                        (uint)UIPopupReason.Replaced,
+                        "popup reason"
+                    )
+                );
+            default:
+                throw Malformed($"unknown action payload kind {(uint)payloadKind}");
+        }
     }
 
-    private static UIActionPayload ReadWheel(ReadOnlySpan<byte> data)
+    private static WheelEvent ReadWheel(ReadOnlySpan<byte> data, in UIEventInit init)
     {
         RequireZero(data.Slice(UIAbi.UIActionWheel.reserved, 4), "wheel payload");
-        return new UIActionPayload.Wheel(
-            ReadPointerFacts(data.Slice(UIAbi.UIActionWheel.facts, PointerFactsBytes)),
-            new Vector2(
-                ReadF32(data, UIAbi.UIActionWheel.delta_x, "wheel delta"),
-                ReadF32(data, UIAbi.UIActionWheel.delta_y, "wheel delta")
-            ),
+        UIPointerFacts facts = ReadPointerFacts(data.Slice(UIAbi.UIActionWheel.facts, PointerFactsBytes));
+        return new WheelEvent(
+            in init,
+            ReadF32(data, UIAbi.UIActionWheel.delta_x, "wheel delta"),
+            ReadF32(data, UIAbi.UIActionWheel.delta_y, "wheel delta"),
             (UIWheelDeltaMode)ReadEnum(
                 data,
                 UIAbi.UIActionWheel.delta_mode,
                 (uint)UIWheelDeltaMode.Page,
                 "wheel delta mode"
-            )
+            ),
+            facts.Window.X,
+            facts.Window.Y
         );
     }
 
-    private static UIActionPayload ReadCommand(ReadOnlySpan<byte> message, Envelope envelope, ReadOnlySpan<byte> record)
+    private static CommandEvent ReadCommand(
+        ReadOnlySpan<byte> message,
+        Envelope envelope,
+        ReadOnlySpan<byte> record,
+        in UIEventInit init
+    )
     {
         UIValue? argument = null;
         ReadOnlySpan<byte> option = record.Slice(8, 40);
@@ -320,15 +333,23 @@ internal static partial class UIWire
             argument = ReadValue(message, envelope, option.Slice(8, ValueBytes));
         else
             RequireZero(option.Slice(8, ValueBytes), "absent command argument");
-        return new UIActionPayload.Command(new UIActionId(ReadU32(record, 0)), argument);
+        return new CommandEvent(in init, new UIActionId(ReadU32(record, 0)), argument);
     }
 
-    private static UIActionPayload ReadDrag(ReadOnlySpan<byte> message, Envelope envelope, ReadOnlySpan<byte> record)
+    private static DragEvent ReadDrag(
+        ReadOnlySpan<byte> message,
+        Envelope envelope,
+        ReadOnlySpan<byte> record,
+        in UIEventInit init
+    )
     {
-        return new UIActionPayload.Drag(
+        UIPointerFacts facts = ReadPointerFacts(record.Slice(UIAbi.UIActionDrag.facts, PointerFactsBytes));
+        return new DragEvent(
+            in init,
             ReadElementId(record.Slice(UIAbi.UIActionDrag.source, ElementIdBytes)),
             ReadOptionalElementId(record.Slice(UIAbi.UIActionDrag.target, UIAbi.UIOptionElementId.Size)),
-            ReadPointerFacts(record.Slice(UIAbi.UIActionDrag.facts, PointerFactsBytes)),
+            facts.Window.X,
+            facts.Window.Y,
             ReadValue(message, envelope, record.Slice(UIAbi.UIActionDrag.value, ValueBytes))
         );
     }
@@ -443,29 +464,6 @@ internal static partial class UIWire
         if (kind == UICollectionKeyKind.Text && integer != 0)
             throw Malformed("a text collection key carries no integer");
         return new UICollectionKey(kind, integer, text);
-    }
-
-    private static UIActionReadError? ReadReadError(ReadOnlySpan<byte> option)
-    {
-        if (!ReadPresence(option, "read error"))
-        {
-            RequireZero(option.Slice(8, 24), "absent read error");
-            return null;
-        }
-        ReadOnlySpan<byte> union = option.Slice(8, 24);
-        var kind = (UIActionReadErrorKind)ReadEnum(
-            union,
-            0,
-            (uint)UIActionReadErrorKind.CursorOverrun,
-            "read error kind"
-        );
-        ReadOnlySpan<byte> data = union.Slice(8, 16);
-        if (kind == UIActionReadErrorKind.InvalidCursor)
-        {
-            RequireZero(data, "invalid-cursor payload");
-            return UIActionReadError.InvalidCursor.Instance;
-        }
-        return new UIActionReadError.CursorOverrun(new UIActionCursor(ReadU64(data, 0)), ReadU64(data, 8));
     }
 
     private static UIElementId ReadElementId(ReadOnlySpan<byte> record)

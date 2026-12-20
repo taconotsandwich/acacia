@@ -17,7 +17,7 @@ public sealed class TurretEditor : ComponentEditor<Turret>
         gui.Load("assets/editor/Turret.html");
         gui.OnAction("turret-fire", action =>
         {
-            if (action.Is(UIEventId.Click) && gui.Presentation.TryFindElement("turret-status", out var status))
+            if (action.EventType == "click" && gui.Presentation.TryFindElement("turret-status", out var status))
                 gui.Presentation.TrySetText(status, "fired");
         });
     }

@@ -16,19 +16,16 @@ pub use payload::{
     UIActionScroll, UIActionWheel,
 };
 
-use crate::abi::{AbiDecodeError, AbiPayload8, AbiType, UIReserved32};
-use crate::arena::{UISliceRef, UIStringRef};
-use crate::ids::{UIActionCursor, UIElementId, UIPropertyId};
+use crate::abi::{AbiDecodeError, AbiType, UIReserved32};
+use crate::arena::UIStringRef;
+use crate::ids::{UIElementId, UIPropertyId};
 use crate::input::UIActionModifiers;
-use crate::option::{UIOptionActionReadError, UIOptionCollectionKey, UIOptionElementId};
+use crate::option::{UIOptionCollectionKey, UIOptionElementId};
 
 crate::abi_record! {
-    /// One published semantic action.
-    ///
-    /// `frame` and `sequence` order actions across the whole presentation;
-    /// `sequence` is unique and strictly increasing for the life of the
-    /// retained action stream.
-    pub struct UIActionEvent {
+    /// Internal wire record for one published UI event inside `EngineEventQueue`
+    /// and listener callback dispatch.
+    pub struct UIEventRecord {
         /// Frame that produced the action.
         pub frame: u64,
         /// Position of the action in the retained stream.
@@ -66,7 +63,7 @@ crate::abi_record! {
     }
     validate(this) {
         if this.collection_view.is_present() != this.collection_key.is_present() {
-            return Err(AbiDecodeError::OutOfRange { record: "UIActionEvent", field: "collection_key" });
+            return Err(AbiDecodeError::OutOfRange { record: "UIEventRecord", field: "collection_key" });
         }
         if this.event.payload_kind(this.phase) != Some(this.payload.kind()) {
             return Err(AbiDecodeError::PayloadKindMismatch {
@@ -78,7 +75,7 @@ crate::abi_record! {
     }
 }
 
-impl UIActionEvent {
+impl UIEventRecord {
     /// One action that happened on `source` and is delivered there, carrying
     /// `payload`.
     ///
@@ -128,58 +125,6 @@ impl UIActionEvent {
     /// The property this action reports a change of, when it reports one.
     pub fn changed(&self) -> Option<UIPropertyId> {
         (self.event == UIEventId::Change).then(|| UIPropertyId::new(self.subject))
-    }
-}
-
-crate::abi_record! {
-    /// How far behind the retained action stream a stale cursor is.
-    pub struct UIActionCursorOverrun {
-        /// Oldest cursor the stream can still serve.
-        pub oldest_available: UIActionCursor,
-        /// Frame that produced the oldest retained action.
-        pub oldest_frame: u64,
-    }
-}
-
-crate::abi_union! {
-    /// Why an action-stream read could not be served.
-    pub struct UIActionReadError {
-        /// Which read failure occurred.
-        kind: UIActionReadErrorKind,
-        /// Decoded read failure.
-        data: UIActionReadErrorData,
-        payload: AbiPayload8<16>,
-        variants {
-            /// The cursor was never issued by this stream.
-            InvalidCursor = 0,
-            /// The cursor is older than the retained window.
-            CursorOverrun = 1 (overrun: UIActionCursorOverrun),
-        }
-    }
-}
-
-crate::abi_record! {
-    /// One contiguous read of the retained action stream.
-    ///
-    /// `next_cursor` is where the next read starts. When `error` is present
-    /// the batch carries no events.
-    pub struct UIActionBatch {
-        /// Cursor this read started at.
-        pub first_cursor: UIActionCursor,
-        /// Cursor the next read starts at.
-        pub next_cursor: UIActionCursor,
-        /// Why the read could not be served, when it could not.
-        pub error: UIOptionActionReadError,
-        /// Actions in the owning message arena.
-        pub events: UISliceRef<UIActionEvent>,
-    }
-    validate(this) {
-        if this.error.is_present() && !this.events.is_empty() {
-            return Err(AbiDecodeError::OutOfRange {
-                record: "UIActionBatch",
-                field: "events",
-            });
-        }
     }
 }
 

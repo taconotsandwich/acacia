@@ -23,6 +23,8 @@ pub struct UIDocumentSnapshot {
     pub document_instance: UIDocumentInstanceId,
     /// Mount generation; changes when a reload invalidates element handles.
     pub generation: u32,
+    /// Root element of the mounted document.
+    pub root: UIElementId,
     /// Element holding keyboard focus, when one does.
     pub focused: UIOptionElementId,
     /// One record per declared element, in declaration order.

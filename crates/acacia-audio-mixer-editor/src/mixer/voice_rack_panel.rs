@@ -1,7 +1,7 @@
 //! The chain an event gives its voices, beside what the game has registered.
 
 use acacia_audio::AudioProcessorsInspection;
-use acacia_editor_rs::ui::presentation::UIActionEvent;
+use acacia_editor_rs::ui::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
@@ -151,7 +151,7 @@ impl AudioPanel for VoiceRackPanel {
         host.set_text(DESCRIPTORS, &descriptors)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: &UIEvent) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }

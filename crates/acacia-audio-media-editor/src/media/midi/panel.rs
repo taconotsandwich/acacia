@@ -5,8 +5,7 @@ use acacia_audio_event_model::schema::midi_sampler::MidiSamplerDocument;
 use std::str::FromStr;
 
 use acacia_audio::{MidiInstrument, MidiRegion};
-use acacia_editor_rs::ui::presentation::UIActionEvent;
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
+use acacia_editor_rs::ui::UIEvent;
 
 use super::{
     document::MIDI_SAMPLER_DATA_TYPE, document::channels_text, document::loop_text, document::new_instrument,
@@ -116,16 +115,16 @@ impl AudioPanel for MidiSamplerPanel {
         self.show_region(host, regions.get(self.region))
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id()?;
-        if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: &UIEvent) -> Result<(), PanelError> {
+        let id = action.authored_id();
+        if action.event_type() == "click" {
             return if self.click(host, id)? {
                 self.present(host)
             } else {
                 Ok(())
             };
         }
-        let Some(text) = action_text(&action)? else {
+        let Some(text) = action_text(action)? else {
             return Ok(());
         };
         let (instrument, region) = (self.instrument, self.region);

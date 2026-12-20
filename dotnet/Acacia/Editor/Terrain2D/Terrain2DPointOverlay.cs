@@ -16,7 +16,6 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
     private EditorGui? _gui;
     private Target? _target;
     private bool _mounted;
-    private ulong _firstAction;
 
     private sealed record Target(Terrain2DShapeTool Tool, NodeRef Node, int Index, ShapePoint Point, bool Editable);
 
@@ -33,16 +32,7 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
     {
         _gui = content;
         content.Load("package://acacia-terrain2d/PointOverlay.html");
-        content.OnAction("point-overlay", action =>
-        {
-            if (action.Is(UIEventId.Mount, UIEventPhase.Start))
-            {
-                _mounted = true;
-                Refresh(force: true);
-            }
-            else if (action.Is(UIEventId.Mount))
-                _mounted = false;
-        });
+        content.Presented += OnPresented;
         foreach (string field in Fields)
             content.OnAction(field, EditField);
         for (int index = 0; index < Modes.Length; index++)
@@ -50,23 +40,31 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             var mode = (ShapeTangentMode)index;
             content.OnAction(Modes[index], action =>
             {
-                if (action.Is(UIEventId.Click) && CanEdit(action) is { } current && current.Point.Mode != mode)
+                if (action.EventType == "click" && CanEdit(action) is { } current && current.Point.Mode != mode)
                     Apply(current, current.Tool.PointWithMode(current.Index, mode));
             });
         }
         content.OnAction("point-corner", action =>
         {
             if (
-                action.Is(UIEventId.Change)
-                && action.Payload is UIActionPayload.Value { Data: UIValue.Boolean value }
+                action.EventType == "change"
+                && action is InputEvent { Value: UIValue.Boolean value }
                 && CanEdit(action) is { } current
             )
                 Apply(current, current.Point with { Corner = value.Value });
         });
     }
 
+    private void OnPresented()
+    {
+        _mounted = true;
+        Refresh(force: true);
+    }
+
     protected override void OnWillBeDestroyed()
     {
+        if (_gui is not null)
+            _gui.Presented -= OnPresented;
         _gui = null;
         _mounted = false;
         _target = null;
@@ -96,13 +94,6 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
         try
         {
             var presentation = _gui.Presentation;
-            // Actions already retained belong to the previous point/value, so
-            // join the stream at its live end.
-            _firstAction = EditorActionReads
-                .Unread(presentation.ReadActions, null, failure =>
-                    EditorReports.Error($"Acacia editor overlay 'acacia.terrain2d.point': {failure}")
-                )
-                .NextCursor.Value;
             SetText("point-x", next.Point.Position.X.ToString("R", CultureInfo.InvariantCulture));
             SetText("point-y", next.Point.Position.Y.ToString("R", CultureInfo.InvariantCulture));
             SetText("point-height", next.Point.Height.ToString("R", CultureInfo.InvariantCulture));
@@ -124,7 +115,7 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
         catch (InvalidEntityException)
         {
             // Hiding or closing the viewport can retire its canvas before the
-            // next snapshot. Its replacement hydrates from its Mounted action.
+            // next snapshot. Its replacement hydrates when Presented runs.
             _mounted = false;
         }
     }
@@ -141,7 +132,7 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             _gui.Presentation.TrySetEnabled(element, enabled);
     }
 
-    private Target? CanEdit(UIActionEvent action)
+    private Target? CanEdit(UIEvent action)
     {
         var previous = _target;
         Refresh();
@@ -150,23 +141,22 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             || _gui is null
             || _target is not { Editable: true } current
             || previous != current
-            || action.Sequence < _firstAction
             || !_gui.Presentation.TryFindElement(action.AuthoredId, out var element)
-            || element != action.Source
+            || element != action.CurrentTarget
         )
             return null;
         return current;
     }
 
-    private void EditField(UIActionEvent action)
+    private void EditField(UIEvent action)
     {
         if (CanEdit(action) is not { } current)
             return;
-        if (action.Is(UIEventId.Input) && action.Payload is UIActionPayload.Value { Data: UIValue.Text text })
+        if (action.EventType == "input" && action is InputEvent { Value: UIValue.Text text })
             _drafts[action.AuthoredId] = text.Value;
-        else if (action.Is(UIEventId.Submit, UIEventPhase.Cancel))
+        else if (action.EventType == "cancel")
             Refresh(force: true);
-        else if (action.Is(UIEventId.Submit) || action.Is(UIEventId.Focus))
+        else if (action.EventType is "submit" or "blur")
         {
             if (
                 _drafts.Remove(action.AuthoredId, out var draft)

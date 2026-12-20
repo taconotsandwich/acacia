@@ -152,7 +152,7 @@ fn a_proxy_presents_only_the_canvases_forwarded_to_it_while_they_live() {
 }
 
 #[test]
-fn forwarded_actions_read_on_a_proxy_as_they_read_on_the_owning_world() {
+fn forwarded_events_decode_on_a_proxy_for_its_presented_canvas() {
     let (mut world, canvas) = world(PRESENTED);
     let other = add_canvas(&mut world, PRESENTED, 1);
     let (mut forwarder, proxy) = presenting(&world, canvas);
@@ -162,79 +162,48 @@ fn forwarded_actions_read_on_a_proxy_as_they_read_on_the_owning_world() {
     push_click(&mut world, other, other_go);
     push_text(&mut world, canvas, go, "typed");
 
-    let forward = forwarder.forward(&world).expect("new actions");
-    assert_eq!(forward.actions().len(), 2, "only presented canvases forward");
+    let forward = forwarder.forward(&world).expect("new events");
+    assert_eq!(forward.events().len(), 2, "only presented canvases forward");
     proxy.receive(forward);
-    let start = acacia_ui_api::UIActionCursor::new(0);
-    let owner = world
-        .resource::<acacia_events::EngineEventQueue>()
-        .read_ui_actions(start, Some(canvas))
-        .unwrap();
+    let events = proxy.take_events(canvas);
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0].event_type(), "click");
+    assert_eq!(events[1].event_type(), "change");
     assert_eq!(
-        proxy.read_actions(start, Some(canvas)).unwrap(),
-        owner,
-        "the proxy answers the bytes the owner answers"
+        events[1].as_input().map(|input| &input.value),
+        Some(&acacia_ui_api::presentation::UIValue::Text("typed".to_owned()))
     );
-    assert!(forwarder.forward(&world).is_none(), "each action goes once");
+    assert!(forwarder.forward(&world).is_none(), "each event goes once");
 
-    // Retirement on the owner is retirement on the proxy: once the stream no
-    // longer serves the first frame, neither does the proxy.
     for _ in 0..acacia_ui_mount::action_events::UI_RETAINED_ACTION_FRAMES {
         frame(&mut world);
     }
     push_click(&mut world, canvas, go);
-    proxy.receive(forwarder.forward(&world).expect("a later action"));
-    let owner = world
-        .resource::<acacia_events::EngineEventQueue>()
-        .read_ui_actions(start, Some(canvas))
-        .unwrap();
-    assert_eq!(proxy.read_actions(start, Some(canvas)).unwrap(), owner);
-}
-
-/// One read the way a window reads each frame: the cursor moves on to what the
-/// answer names next, and the answer says how many actions it carried.
-fn read_forwarded(
-    proxy: &UIPresentationProxy,
-    canvas: Entity,
-    cursor: &mut acacia_ui_api::UIActionCursor,
-) -> usize {
-    let bytes = proxy.read_actions(*cursor, Some(canvas)).unwrap();
-    let message = acacia_ui_api::UIMessage::parse(&bytes).unwrap();
-    let batch = message.root::<acacia_ui_api::UIActionBatch>().unwrap();
-    assert!(
-        batch.error.get().is_none(),
-        "a reader that read every frame has not overrun"
-    );
-    *cursor = batch.next_cursor;
-    message.list(batch.events).unwrap().len()
+    proxy.receive(forwarder.forward(&world).expect("a later event"));
+    let later = proxy.take_events(canvas);
+    assert_eq!(later.len(), 1);
+    assert_eq!(later[0].event_type(), "click");
 }
 
 #[test]
-fn an_action_after_a_quiet_stretch_reaches_the_reader_that_kept_up() {
+fn an_event_after_a_quiet_stretch_reaches_the_reader_that_kept_up() {
     let (mut world, canvas) = world(PRESENTED);
     let other = add_canvas(&mut world, PRESENTED, 1);
     let (mut forwarder, proxy) = presenting(&world, canvas);
-    let mut cursor = acacia_ui_api::UIActionCursor::new(0);
-    read_forwarded(&proxy, canvas, &mut cursor);
+    assert!(proxy.take_events(canvas).is_empty());
 
-    // A canvas the proxy does not present moves the stream on, and the frames
-    // holding its action retire while the presented canvas stays quiet.
     let other_go = element(&world, other, "go");
     push_click(&mut world, other, other_go);
     for _ in 0..=acacia_ui_mount::action_events::UI_RETAINED_ACTION_FRAMES {
         if let Some(forward) = forwarder.forward(&world) {
             proxy.receive(forward);
         }
-        assert_eq!(read_forwarded(&proxy, canvas, &mut cursor), 0);
+        assert!(proxy.take_events(canvas).is_empty());
         frame(&mut world);
     }
 
     let go = element(&world, canvas, "go");
     push_click(&mut world, canvas, go);
     proxy.receive(forwarder.forward(&world).expect("the click"));
-    assert_eq!(
-        read_forwarded(&proxy, canvas, &mut cursor),
-        1,
-        "the click reaches the window"
-    );
+    assert_eq!(proxy.take_events(canvas).len(), 1, "the click reaches the window");
 }

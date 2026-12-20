@@ -101,19 +101,29 @@ fn restore(state: &mut MountedUIInstance, pre_activation: PreActivation) {
 
 /// Drain listeners and their defaults while no routing resources are borrowed.
 pub fn ui_event_dispatch_system(world: &mut World) {
-    drain(world, None);
+    if drain_with_count(world, None).1 > 0
+        && let Some(demand) = world.get_resource::<acacia_app::FrameDemand>()
+    {
+        demand.request_frame();
+    }
 }
 
 pub(super) fn drain(world: &mut World, watched: Option<u64>) -> bool {
+    drain_with_count(world, watched).0
+}
+
+fn drain_with_count(world: &mut World, watched: Option<u64>) -> (bool, usize) {
     let mut prevented = false;
+    let mut dispatched = 0;
     while let Some((canvas, event, outcome)) = dispatch_next(world) {
+        dispatched += 1;
         if watched == Some(event) {
             prevented = outcome.default_prevented;
         }
         run_pending_default(world, canvas, event, outcome.default_prevented);
         acacia_ui_mount::systems::selection_actions::flush_world(world);
     }
-    prevented
+    (prevented, dispatched)
 }
 
 fn run_pending_default(world: &World, canvas: acacia_core::Entity, event: u64, canceled: bool) {

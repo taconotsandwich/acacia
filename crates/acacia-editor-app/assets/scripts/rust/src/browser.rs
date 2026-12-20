@@ -3,16 +3,14 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{
-    UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPointerButton, UIPropertyId,
-};
+use acacia_ui_api::{UIDocumentInstanceId, UIPointerButton, UIPropertyId};
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
-use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
 
 use crate::{
     component_icons::{self, IconImages, IconView},
     elements::Elements,
-    presentation,
+    presentation, ui_event,
 };
 use acacia_script_rs::script::EditorIcons;
 
@@ -120,37 +118,34 @@ pub(crate) fn row_tooltip(row: &hierarchy::HierarchyRow) -> String {
 }
 
 pub(crate) fn handle_tree_panel_action(
-    event: &UIActionEvent,
+    event: &UIEvent,
     session: &SessionHandle,
     filter_id: &str,
     disclosure_id: &str,
     set_filter: fn(&mut acacia_editor::session::EditorSession, String),
     toggle_disclosure: fn(&mut acacia_editor::session::EditorSession, &str),
 ) -> Option<Result<(), crate::actions::ShellActionError>> {
-    match (event.authored_id(), event.payload()?) {
-        (id, UIActionPayloadData::Value(_))
-            if id == filter_id
-                && event.what() == (UIEventId::Input, UIEventPhase::End)
-                && event.subject() == UIPropertyId::TEXT.value() =>
-        {
-            let text = event.text()?.to_owned();
-            session.with_session(move |session| set_filter(session, text))?;
-        }
-        // The chevron folds its row, as Slint's DisclosureChevron does.
-        (id, UIActionPayloadData::Pointer(pointer))
-            if id == disclosure_id
-                && event.what() == (UIEventId::Click, UIEventPhase::End)
-                && pointer.button == UIPointerButton::Primary =>
-        {
-            let key = event.item_text_key()?.to_owned();
-            session.with_session(move |session| toggle_disclosure(session, &key))?;
-        }
-        _ => return None,
+    let id = event.authored_id();
+    if id == filter_id && event.event_type() == "input" && event.subject() == UIPropertyId::TEXT.value() {
+        let text = ui_event::text(event)?.to_owned();
+        session.with_session(move |session| set_filter(session, text))?;
+        return Some(Ok(()));
     }
-    Some(Ok(()))
+    // The chevron folds its row, as Slint's DisclosureChevron does.
+    if id == disclosure_id
+        && event.event_type() == "click"
+        && event
+            .as_pointer()
+            .is_some_and(|pointer| pointer.button == UIPointerButton::Primary)
+    {
+        let key = ui_event::item_text_key(event)?.to_owned();
+        session.with_session(move |session| toggle_disclosure(session, &key))?;
+        return Some(Ok(()));
+    }
+    None
 }
 
-pub fn handle(event: &UIActionEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
+pub fn handle(event: &UIEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
     handle_tree_panel_action(
         event,
         session,

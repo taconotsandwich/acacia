@@ -1,17 +1,16 @@
 //! What the console page reads off the actions a fader sends.
 
-use acacia_editor_rs::ui::presentation::UIActionEvent;
+use acacia_editor_rs::native::PresentationUIEvent;
 use acacia_editor_rs::ui::{
-    UIActionBatch, UIActionCursor, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIElementId, UIEventId,
-    UIEventPhase, UIMessage, UIMessageRootKind, UIMessageWriter, UIOptionActionReadError, UIValue, UIValueData,
+    AbiType, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIElementId, UIEvent, UIEventId, UIEventPhase,
+    UIEventRecord, UIValue, UIValueData,
 };
 
 use super::action_number;
 
-/// A batch of one change action carrying `payload`.
-fn batch(payload: UIActionPayloadData) -> Vec<u8> {
-    let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
-    let event = acacia_editor_rs::ui::UIActionEvent::new(
+/// One change event carrying `payload`.
+fn change_event(payload: UIActionPayloadData) -> UIEvent {
+    let record = UIEventRecord::new(
         1,
         1,
         1,
@@ -21,30 +20,23 @@ fn batch(payload: UIActionPayloadData) -> Vec<u8> {
         UIActionPayload::new(payload),
     )
     .unwrap();
-    let events = writer.push_list(&[event]).unwrap();
-    writer
-        .finish(&UIActionBatch {
-            first_cursor: UIActionCursor::new(0),
-            next_cursor: UIActionCursor::new(1),
-            error: UIOptionActionReadError::none(),
-            events,
-        })
-        .unwrap()
-}
-
-fn number_in(bytes: &[u8]) -> Option<f64> {
-    let message = UIMessage::parse(bytes).unwrap();
-    let batch = message.root::<UIActionBatch>().unwrap();
-    let event = message.list(batch.events).unwrap()[0];
-    action_number(&UIActionEvent { event, message })
+    let mut wire = vec![0u8; <UIEventRecord as AbiType>::ABI_SIZE as usize];
+    record.abi_write(&mut wire);
+    PresentationUIEvent {
+        frame: 1,
+        sequence: 1,
+        wire,
+    }
+    .decode(1)
+    .unwrap()
 }
 
 #[test]
 fn a_fader_action_carries_its_number_and_any_other_value_none() {
-    let moved = batch(UIActionPayloadData::Value(UIValue::new(UIValueData::Number(-6.5))));
-    assert_eq!(number_in(&moved), Some(-6.5));
-    let toggled = batch(UIActionPayloadData::Value(UIValue::boolean(true)));
-    assert_eq!(number_in(&toggled), None);
+    let moved = change_event(UIActionPayloadData::Value(UIValue::new(UIValueData::Number(-6.5))));
+    assert_eq!(action_number(&moved), Some(-6.5));
+    let toggled = change_event(UIActionPayloadData::Value(UIValue::boolean(true)));
+    assert_eq!(action_number(&toggled), None);
 }
 
 /// A bus typed is the strip the page shows, and one the mixer does not

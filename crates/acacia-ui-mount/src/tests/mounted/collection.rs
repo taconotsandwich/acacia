@@ -417,13 +417,7 @@ fn a_row_leaving_the_collection_releases_its_listeners_and_a_kept_row_keeps_them
             once: false.into(),
         };
         let listener = state
-            .add_event_listener(
-                element,
-                acacia_ui_api::UIEventId::Click,
-                acacia_ui_api::UIEventPhase::End,
-                options,
-                Arc::new(Released(Arc::clone(&released))),
-            )
+            .add_event_listener(element, "click", options, Arc::new(Released(Arc::clone(&released))))
             .unwrap();
         (listener, released)
     };

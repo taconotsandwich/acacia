@@ -138,9 +138,17 @@ fn presentation(
             .execute(&message)
             .map(|bytes| serde_json::json!(bytes))
             .map_err(|error| error.to_string()),
-        PresentationOperation::ReadActions { cursor } => proxy
-            .read_actions(cursor, entity)
-            .map(|bytes| serde_json::json!(bytes))
-            .map_err(|error| error.to_string()),
+        PresentationOperation::TakeEvents => {
+            let events: Vec<acacia_editor_rs::native::PresentationUIEvent> = proxy
+                .take_events(entity)
+                .into_iter()
+                .map(|event| acacia_editor_rs::native::PresentationUIEvent {
+                    frame: event.frame,
+                    sequence: event.sequence,
+                    wire: event.wire,
+                })
+                .collect();
+            Ok(serde_json::json!(events))
+        }
     }
 }

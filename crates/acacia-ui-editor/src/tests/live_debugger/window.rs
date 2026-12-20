@@ -3,28 +3,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use acacia_editor_protocol::routes::api::EDITOR_APPLICATION_PLAY_INSPECTION_SESSION;
-use acacia_editor_rs::native::{HostRequest, PresentationOperation};
+use acacia_editor_rs::native::{HostRequest, PresentationOperation, PresentationUIEvent};
 use acacia_editor_rs::ui::{
-    UIActionBatch, UIActionCursor, UIActionEvent, UIBindingId, UICollectionId, UICommandResult, UICommandResultValue,
-    UICommandResultValueData, UIDirectResult, UIDocumentInstanceId, UIMessage, UIMessageRootKind, UIMessageWriter,
-    UIOptionActionReadError, UIPresentationCommandData, UIValueData,
+    UIBindingId, UICollectionId, UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult,
+    UIDocumentInstanceId, UIMessage, UIMessageRootKind, UIMessageWriter, UIPresentationCommandData, UIValueData,
 };
 use acacia_editor_rs::{DeclaredEditorWindow, LinkedEditorSession, LinkedEditors, json};
 
 use super::UILiveDebuggerWindow;
-
-fn empty_actions(cursor: u64) -> Vec<u8> {
-    let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
-    let events = writer.push_list::<UIActionEvent>(&[]).unwrap();
-    writer
-        .finish(&UIActionBatch {
-            first_cursor: UIActionCursor::new(cursor),
-            next_cursor: UIActionCursor::new(cursor),
-            error: UIOptionActionReadError::none(),
-            events,
-        })
-        .unwrap()
-}
 
 #[test]
 fn window_update_paints_bindings_and_collections() {
@@ -41,9 +27,9 @@ fn window_update_paints_bindings_and_collections() {
         HostRequest::Editor { api, .. } => Err(format!("unexpected route '{api}'")),
         HostRequest::ClaimToken => Ok(json!(tokens.replace(tokens.get() + 1))),
         HostRequest::Presentation {
-            operation: PresentationOperation::ReadActions { cursor },
+            operation: PresentationOperation::TakeEvents,
             ..
-        } => Ok(json!(empty_actions(cursor))),
+        } => Ok(json!(Vec::<PresentationUIEvent>::new())),
         HostRequest::Presentation {
             operation: PresentationOperation::Execute { message },
             ..

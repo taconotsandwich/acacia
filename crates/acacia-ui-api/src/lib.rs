@@ -42,16 +42,17 @@ mod property;
 pub mod snapshot;
 pub mod style;
 pub mod value;
+pub mod web_event;
 
 pub use abi::{
     AbiConstraint, AbiDecodeError, AbiEnum, AbiFieldDesc, AbiId, AbiMask, AbiRecord, AbiType, AbiUnion, AbiVariantDesc,
     UI_ABI_SCHEMA_VERSION, UIBool, UIBool8, UIExtent, UIReserved32, UIUnitScalar,
 };
 pub use action::{
-    UI_EVENT_NAMES, UI_EVENT_TABLE, UIActionBatch, UIActionCommand, UIActionCursorOverrun, UIActionDrag, UIActionEvent,
-    UIActionPayload, UIActionPayloadData, UIActionPayloadKind, UIActionPopup, UIActionReadError, UIActionReadErrorData,
-    UIActionReadErrorKind, UIActionScroll, UIActionWheel, UIDispatchPhase, UIEventId, UIEventKey, UIEventNameRow,
-    UIEventPhase, UIEventRow, UIEventSet, dom_event_name, dom_event_pairs, is_dom_event_name,
+    UI_EVENT_NAMES, UI_EVENT_TABLE, UIActionCommand, UIActionDrag, UIActionPayload, UIActionPayloadData,
+    UIActionPayloadKind, UIActionPopup, UIActionScroll, UIActionWheel, UIDispatchPhase, UIEventId, UIEventKey,
+    UIEventNameRow, UIEventPhase, UIEventRecord, UIEventRow, UIEventSet, dom_event_name, dom_event_pairs,
+    is_dom_event_name,
 };
 pub use arena::{UISliceRef, UIStringRef};
 pub use authoring::{
@@ -75,8 +76,8 @@ pub use command::{
 };
 pub use geometry::{UIElementRect, UIPresentationHit};
 pub use ids::{
-    UIActionCursor, UIActionId, UIBindingId, UICollectionFieldId, UICollectionId, UICommandId, UIDocumentInstanceId,
-    UIElementId, UIKeywordId, UIListenerId, UIPointerId, UIPropertyId, UIStateId,
+    UIActionId, UIBindingId, UICollectionFieldId, UICollectionId, UICommandId, UIDocumentInstanceId, UIElementId,
+    UIKeywordId, UIListenerId, UIPointerId, UIPropertyId, UIStateId,
 };
 pub use input::{
     UIActionModifiers, UICursorIcon, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType, UIWheelDeltaMode,
@@ -93,8 +94,8 @@ pub use navigation::{
     UIScrollAlignment, UISelectionMode,
 };
 pub use option::{
-    UIOptionActionReadError, UIOptionCollectionKey, UIOptionCommandError, UIOptionElementId, UIOptionElementRect,
-    UIOptionI64, UIOptionLengthPercentage, UIOptionValue,
+    UIOptionCollectionKey, UIOptionCommandError, UIOptionElementId, UIOptionElementRect, UIOptionI64,
+    UIOptionLengthPercentage, UIOptionValue,
 };
 pub use property::{STATE_PROPERTIES, UIPropertyAccess, UIStateProperty};
 pub use snapshot::{UIElementSnapshot, UIPresentationSnapshot};
@@ -109,5 +110,8 @@ pub use style::{
     UITransformOpKind, UITransformRotation3d, UITransformScale, UITransformScale3d,
 };
 pub use value::{UICollectionKey, UICollectionKeyKind, UIValue, UIValueData, UIValueKind};
+pub use web_event::{
+    CommandEvent, DragEvent, FocusEvent, InputEvent, KeyboardEvent, PointerEvent, ToggleEvent, UIEvent, WheelEvent,
+};
 
 pub mod script;

@@ -54,22 +54,20 @@ impl Inspectors {
         if canvas == 0 {
             return vec!["The inspector canvas is not mounted".into()];
         }
-        if entry.gui.canvas.replace(canvas) != canvas {
-            entry.gui.cursor.set(None);
-        }
-        crate::gui::read_actions(
-            &entry.gui,
-            |cursor| {
+        entry.gui.canvas.set(canvas);
+        crate::gui::take_events(
+            canvas,
+            || {
                 let value = self.context.transport(HostRequest::Presentation {
                     owner: entry.surface.target.clone(),
                     instance: entry.surface.instance,
                     canvas,
-                    operation: PresentationOperation::ReadActions { cursor },
+                    operation: PresentationOperation::TakeEvents,
                 })?;
                 Ok(serde_json::from_value(value)?)
             },
             || entry.surface.active.get() && entry.gui.canvas.get() == canvas,
-            |action| {
+            |event| {
                 let mut code = entry
                     .code
                     .try_borrow_mut()
@@ -78,7 +76,7 @@ impl Inspectors {
                         id: entry.section.id.clone(),
                     })?;
                 if let Some(code) = code.as_mut() {
-                    catch_panic(|| code.action(action), EditorSessionError::CallbackPanicked)?;
+                    catch_panic(|| code.action(event), EditorSessionError::CallbackPanicked)?;
                 }
                 Ok(())
             },

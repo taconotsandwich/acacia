@@ -95,6 +95,7 @@ pub(super) fn project(
                 canvas,
                 document_instance: state.document_instance(),
                 generation: state.generation(),
+                root: state.identify(state.root()),
                 focused: focus
                     .iter()
                     .find(|path| path.contains_canvas(canvas))

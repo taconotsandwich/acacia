@@ -4,6 +4,10 @@ use acacia_loader::{
     Handle,
     loader::{AssetLoader, LoadContext},
 };
+use acacia_ui_api::{
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton,
+    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
+};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowState, Windows};
 use {
     acacia_ui::UIPlugin,
@@ -156,8 +160,7 @@ impl acacia_script_rs::script::Update for ListenerDriver {
             presentation
                 .add_event_listener(
                     title,
-                    UIEventId::Click,
-                    UIEventPhase::End,
+                    "click",
                     acacia_ui_api::UIListenerOptions {
                         capture: false.into(),
                         passive: false.into(),
@@ -172,15 +175,11 @@ impl acacia_script_rs::script::Update for ListenerDriver {
 }
 
 impl ListenerDriver {
-    fn fault(
-        &mut self,
-        _event: &mut acacia_ui_script::UIEvent<'_>,
-        _ctx: &mut acacia_script_rs::script::ScriptCtx<'_>,
-    ) {
+    fn fault(&mut self, _event: &mut acacia_ui_script::UIEvent, _ctx: &mut acacia_script_rs::script::ScriptCtx<'_>) {
         panic!("listener fault fixture");
     }
 
-    fn write(&mut self, event: &mut acacia_ui_script::UIEvent<'_>, ctx: &mut acacia_script_rs::script::ScriptCtx<'_>) {
+    fn write(&mut self, event: &mut acacia_ui_script::UIEvent, ctx: &mut acacia_script_rs::script::ScriptCtx<'_>) {
         assert_eq!(event.target(), event.current_target());
         event.prevent_default();
         ctx.resource_mut::<UIPresentationCommands>()
@@ -315,25 +314,25 @@ impl acacia_script_rs::script::Update for PresentationDriver {
                 let wrong_canvas = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
                 assert!(
                     ctx.ui_presentation(canvas_a)
-                        .add_event_listener(title_b, UIEventId::Click, UIEventPhase::End, opts, wrong_canvas)
+                        .add_event_listener(title_b, "click", opts, wrong_canvas)
                         .is_none()
                 );
-                // Invalid (event_id, phase) pair must be rejected without leaking.
-                let bad_pair = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
+                // Unknown DOM event name must be rejected without leaking.
+                let bad_event = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
                 assert!(
                     ctx.ui_presentation(canvas_a)
-                        .add_event_listener(title_a, UIEventId::Click, UIEventPhase::Start, opts, bad_pair)
+                        .add_event_listener(title_a, "not-a-dom-event", opts, bad_event)
                         .is_none()
                 );
                 let listener_a = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
                 let id_a = ctx
                     .ui_presentation(canvas_a)
-                    .add_event_listener(title_a, UIEventId::Click, UIEventPhase::End, opts, listener_a)
+                    .add_event_listener(title_a, "click", opts, listener_a)
                     .expect("owning canvas registers listener");
                 let listener_b = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
                 let id_b = ctx
                     .ui_presentation(canvas_b)
-                    .add_event_listener(title_b, UIEventId::Click, UIEventPhase::End, opts, listener_b)
+                    .add_event_listener(title_b, "click", opts, listener_b)
                     .expect("second canvas registers listener");
                 assert_ne!(id_a, id_b);
                 // Wrong canvas and wrong element must not remove id_a.
@@ -350,7 +349,7 @@ impl acacia_script_rs::script::Update for PresentationDriver {
                 let replacement = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
                 let id_fresh = ctx
                     .ui_presentation(canvas_a)
-                    .add_event_listener(title_a, UIEventId::Click, UIEventPhase::End, opts, replacement)
+                    .add_event_listener(title_a, "click", opts, replacement)
                     .expect("replacement listener registers");
                 assert_ne!(id_fresh, id_a);
                 assert!(!ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_a));
@@ -363,11 +362,7 @@ impl acacia_script_rs::script::Update for PresentationDriver {
 }
 
 impl PresentationDriver {
-    fn on_click(
-        &mut self,
-        event: &mut acacia_ui_script::UIEvent<'_>,
-        ctx: &mut acacia_script_rs::script::ScriptCtx<'_>,
-    ) {
+    fn on_click(&mut self, event: &mut acacia_ui_script::UIEvent, ctx: &mut acacia_script_rs::script::ScriptCtx<'_>) {
         event.prevent_default();
         ctx.resource_mut::<UIPresentationCommands>()
             .unwrap()

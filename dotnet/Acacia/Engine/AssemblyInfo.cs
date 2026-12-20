@@ -83,3 +83,43 @@ using Acacia;
     "acacia_render::AcaciaRenderPipeline::render",
     "C# exposes AcaciaRenderPipeline.Render as protected virtual for subclasses to override."
 )]
+[assembly: NoCSharpTwin(
+    "acacia_ui_api::UIEvent::as_pointer",
+    "C# narrows UIEvent with pattern matching on sealed subclass PointerEvent."
+)]
+[assembly: NoCSharpTwin(
+    "acacia_ui_api::UIEvent::as_keyboard",
+    "C# narrows UIEvent with pattern matching on sealed subclass KeyboardEvent."
+)]
+[assembly: NoCSharpTwin(
+    "acacia_ui_api::UIEvent::as_focus",
+    "C# narrows UIEvent with pattern matching on sealed subclass FocusEvent."
+)]
+[assembly: NoCSharpTwin(
+    "acacia_ui_api::UIEvent::as_input",
+    "C# narrows UIEvent with pattern matching on sealed subclass InputEvent."
+)]
+[assembly: NoCSharpTwin(
+    "acacia_ui_api::UIEvent::as_wheel",
+    "C# narrows UIEvent with pattern matching on sealed subclass WheelEvent."
+)]
+[assembly: NoCSharpTwin(
+    "acacia_ui_api::UIEvent::as_drag",
+    "C# narrows UIEvent with pattern matching on sealed subclass DragEvent."
+)]
+[assembly: NoCSharpTwin(
+    "acacia_ui_api::UIEvent::as_toggle",
+    "C# narrows UIEvent with pattern matching on sealed subclass ToggleEvent."
+)]
+[assembly: NoCSharpTwin(
+    "acacia_ui_api::UIEvent::as_command",
+    "C# narrows UIEvent with pattern matching on sealed subclass CommandEvent."
+)]
+[assembly: NoCSharpTwin(
+    "acacia_ui_api::UIEvent::edited",
+    "C# matches InputEvent and reads InputEvent.Property directly."
+)]
+[assembly: NoCSharpTwin(
+    "acacia_ui_api::UIEvent::changed",
+    "C# matches InputEvent with EventType == \"change\" and reads InputEvent.Property directly."
+)]

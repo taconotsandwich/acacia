@@ -183,19 +183,9 @@ fn sent_by(host: Host, command: &str) -> Vec<Vec<u8>> {
             Ok(json!(answer(host, &message)))
         }
         HostRequest::Presentation {
-            operation: PresentationOperation::ReadActions { .. },
+            operation: PresentationOperation::TakeEvents,
             ..
-        } => {
-            let bytes = UIMessageWriter::new(UIMessageRootKind::ActionBatch)
-                .finish(&crate::ui::UIActionBatch {
-                    first_cursor: crate::ui::UIActionCursor::new(0),
-                    next_cursor: crate::ui::UIActionCursor::new(0),
-                    error: crate::ui::UIOptionActionReadError::none(),
-                    events: crate::ui::UISliceRef::EMPTY,
-                })
-                .unwrap();
-            Ok(json!(bytes))
-        }
+        } => Ok(json!([])),
         _ => panic!("unexpected host call"),
     });
     session.call("windowOpen", &json!("presentation-writer")).unwrap();

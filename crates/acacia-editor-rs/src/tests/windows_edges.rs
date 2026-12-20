@@ -230,27 +230,16 @@ pub(super) fn retired_gui() -> (EditorPluginSession, EditorGui<Retained>) {
 #[test]
 fn old_canvas_presentations_and_retired_gui_handles_cannot_write() {
     use crate::native::{HostRequest, PresentationOperation};
-    use crate::ui::{
-        UIActionBatch, UIActionCursor, UIMessageRootKind, UIMessageWriter, UIOptionActionReadError, UISliceRef,
-    };
     let calls = Rc::new(Cell::new(0));
     let count = calls.clone();
     let session = EditorPluginSession::with_transport(move |request| match request {
         HostRequest::ClaimToken => Ok(json!(10)),
         HostRequest::Presentation {
-            operation: PresentationOperation::ReadActions { .. },
+            operation: PresentationOperation::TakeEvents,
             ..
         } => {
             count.set(count.get() + 1);
-            let bytes = UIMessageWriter::new(UIMessageRootKind::ActionBatch)
-                .finish(&UIActionBatch {
-                    first_cursor: UIActionCursor::new(0),
-                    next_cursor: UIActionCursor::new(0),
-                    error: UIOptionActionReadError::none(),
-                    events: UISliceRef::EMPTY,
-                })
-                .unwrap();
-            Ok(json!(bytes))
+            Ok(json!([]))
         }
         _ => panic!("a stale presentation reached the host"),
     });
@@ -301,25 +290,12 @@ fn presence_retired() {
 #[test]
 fn presentation_is_absent_before_the_canvas_mounts_present_after_and_an_error_once_retired() {
     use crate::native::{HostRequest, PresentationOperation};
-    use crate::ui::{
-        UIActionBatch, UIActionCursor, UIMessageRootKind, UIMessageWriter, UIOptionActionReadError, UISliceRef,
-    };
     let session = EditorPluginSession::with_transport(|request| match request {
         HostRequest::ClaimToken => Ok(json!(20)),
         HostRequest::Presentation {
-            operation: PresentationOperation::ReadActions { .. },
+            operation: PresentationOperation::TakeEvents,
             ..
-        } => {
-            let bytes = UIMessageWriter::new(UIMessageRootKind::ActionBatch)
-                .finish(&UIActionBatch {
-                    first_cursor: UIActionCursor::new(0),
-                    next_cursor: UIActionCursor::new(0),
-                    error: UIOptionActionReadError::none(),
-                    events: UISliceRef::EMPTY,
-                })
-                .unwrap();
-            Ok(json!(bytes))
-        }
+        } => Ok(json!([])),
         _ => Err("unexpected host request".into()),
     });
     session.call("windowOpen", &json!("presence")).unwrap();

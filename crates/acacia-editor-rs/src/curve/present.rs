@@ -1,9 +1,6 @@
 use super::{CurveDomain, CurveEditor, CurveSurface, editor::CurveEdit};
 use crate::{EditorGui, EditorGuiError, UIPresentation, UIPresentationError};
-use acacia_ui_api::{
-    UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton, UIValueData,
-    presentation::UIActionEvent,
-};
+use acacia_ui_api::{UIElementId, UIEvent, UIPointerButton};
 use std::{fmt, rc::Rc};
 
 /// Why presenting a [`CurveEditor`] to its UI document failed.
@@ -189,9 +186,9 @@ where
     };
     for index in 0..capacity {
         let finish = finish.clone();
-        gui.on_action(&format!("{id}-point-{index}"), move |window, gui, action| {
-            let started = action.event.what() == (UIEventId::Press, UIEventPhase::Start);
-            match gesture(editor(window), action, |editor, at| editor.press_point(index, at)) {
+        gui.on_action(&format!("{id}-point-{index}"), move |window, gui, event| {
+            let started = event.event_type() == "pointerdown";
+            match gesture(editor(window), event, |editor, at| editor.press_point(index, at)) {
                 Gesture::Unrelated => Ok(()),
                 Gesture::Preview => finish(window, gui, None, started),
                 Gesture::Finished(edit) => finish(window, gui, edit, false),
@@ -200,9 +197,9 @@ where
     }
     for index in 0..capacity.saturating_sub(1) {
         let finish = finish.clone();
-        gui.on_action(&format!("{id}-insert-{index}"), move |window, gui, action| {
-            let started = action.event.what() == (UIEventId::Press, UIEventPhase::Start);
-            match gesture(editor(window), action, |editor, at| editor.press_insert(index, at)) {
+        gui.on_action(&format!("{id}-insert-{index}"), move |window, gui, event| {
+            let started = event.event_type() == "pointerdown";
+            match gesture(editor(window), event, |editor, at| editor.press_insert(index, at)) {
                 Gesture::Unrelated => Ok(()),
                 Gesture::Preview => finish(window, gui, None, started),
                 Gesture::Finished(edit) => finish(window, gui, edit, false),
@@ -210,15 +207,15 @@ where
         })?;
     }
     let cancel = finish.clone();
-    gui.on_action(&format!("{id}-cancel"), move |window, gui, action| {
-        if action.event.what() == (UIEventId::Command, UIEventPhase::End) && editor(window).cancel() {
+    gui.on_action(&format!("{id}-cancel"), move |window, gui, event| {
+        if event.event_type() == "command" && editor(window).cancel() {
             cancel(window, gui, None, false)?;
         }
         Ok(())
     })?;
     let delete = finish.clone();
-    gui.on_action(&format!("{id}-delete"), move |window, gui, action| {
-        if action.event.what() == (UIEventId::Command, UIEventPhase::End)
+    gui.on_action(&format!("{id}-delete"), move |window, gui, event| {
+        if event.event_type() == "command"
             && let Some(edit) = editor(window).delete_selected()
         {
             delete(window, gui, Some(edit), false)?;
@@ -227,16 +224,16 @@ where
     })?;
     for (name, factor) in [("in", ZOOM_STEP), ("out", 1.0 / ZOOM_STEP)] {
         let finish = finish.clone();
-        gui.on_action(&format!("{id}-zoom-{name}"), move |window, gui, action| {
-            if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
+        gui.on_action(&format!("{id}-zoom-{name}"), move |window, gui, event| {
+            if event.event_type() == "click" {
                 editor(window).zoom(factor)?;
                 finish(window, gui, None, false)?;
             }
             Ok(())
         })?;
     }
-    gui.on_action(&format!("{id}-surface"), move |window, gui, action| {
-        if let Some(key) = key_down(&action) {
+    gui.on_action(&format!("{id}-surface"), move |window, gui, event| {
+        if let Some(key) = key_down(event) {
             match key {
                 "Escape" if editor(window).cancel() => {
                     finish(window, gui, None, false)?;
@@ -250,24 +247,17 @@ where
             }
             return Ok(());
         }
-        if pan(editor(window), action) {
+        if pan(editor(window), event) {
             finish(window, gui, None, false)?;
         }
         Ok(())
     })
 }
 
-fn key_down<'a>(action: &'a UIActionEvent<'a>) -> Option<&'a str> {
-    if action.event.what() != (UIEventId::Key, UIEventPhase::Start) {
-        return None;
-    }
-    let Ok(UIActionPayloadData::Value(value)) = action.event.payload.data() else {
-        return None;
-    };
-    let Ok(UIValueData::Text(text)) = value.data() else {
-        return None;
-    };
-    action.message.string(text).ok()
+fn key_down(event: &UIEvent) -> Option<&str> {
+    (event.event_type() == "keydown")
+        .then(|| event.as_keyboard().map(|kb| kb.key.as_str()))
+        .flatten()
 }
 
 enum Gesture<I> {
@@ -278,40 +268,36 @@ enum Gesture<I> {
 
 fn gesture<D: CurveDomain>(
     editor: &mut CurveEditor<D>,
-    action: UIActionEvent<'_>,
+    event: &UIEvent,
     press: impl FnOnce(&mut CurveEditor<D>, [f32; 2]) -> bool,
 ) -> Gesture<D::Interpolation> {
-    let what = action.event.what();
-    if matches!(
-        what,
-        (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
-    ) {
+    if event.event_type() == "pointercancel" {
         return if editor.cancel() {
             Gesture::Preview
         } else {
             Gesture::Unrelated
         };
     }
-    let Ok(UIActionPayloadData::Pointer(pointer)) = action.event.payload.data() else {
+    let Some(pointer) = event.as_pointer() else {
         return Gesture::Unrelated;
     };
-    let at = [pointer.window_x, pointer.window_y];
-    match what {
-        (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary => {
+    let at = [pointer.client_x, pointer.client_y];
+    match event.event_type() {
+        "pointerdown" if pointer.button == UIPointerButton::Primary => {
             if press(editor, at) {
                 Gesture::Preview
             } else {
                 Gesture::Unrelated
             }
         }
-        (UIEventId::Hover, UIEventPhase::Update) if editor.is_dragging() => {
+        "pointermove" if editor.is_dragging() => {
             if editor.drag_to(at) {
                 Gesture::Preview
             } else {
                 Gesture::Unrelated
             }
         }
-        (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary && editor.is_dragging() => {
+        "pointerup" if pointer.button == UIPointerButton::Primary && editor.is_dragging() => {
             editor.drag_to(at);
             Gesture::Finished(editor.release())
         }
@@ -320,15 +306,15 @@ fn gesture<D: CurveDomain>(
 }
 
 /// Follow a press on the surface itself: its travel slides the view.
-fn pan<D: CurveDomain>(editor: &mut CurveEditor<D>, action: UIActionEvent<'_>) -> bool {
-    match action.event.what() {
-        (UIEventId::Press, UIEventPhase::Start) => editor.panning = true,
-        (UIEventId::Press, UIEventPhase::End | UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End) => {
+fn pan<D: CurveDomain>(editor: &mut CurveEditor<D>, event: &UIEvent) -> bool {
+    match event.event_type() {
+        "pointerdown" => editor.panning = true,
+        "pointerup" | "pointercancel" => {
             editor.panning = false;
         }
-        (UIEventId::Hover, UIEventPhase::Update) if editor.panning => {
-            if let Ok(UIActionPayloadData::Pointer(pointer)) = action.event.payload.data() {
-                editor.pan([pointer.delta_x, pointer.delta_y]);
+        "pointermove" if editor.panning => {
+            if let Some(pointer) = event.as_pointer() {
+                editor.pan([pointer.movement_x, pointer.movement_y]);
                 return true;
             }
         }

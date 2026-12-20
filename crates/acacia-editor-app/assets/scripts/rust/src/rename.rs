@@ -3,10 +3,10 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIEventId, UIEventPhase, UIPropertyId};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
+use acacia_ui_api::UIPropertyId;
+use acacia_ui_script::{UIEvent, UIPresentationCommands};
 
-use crate::{actions, elements::Elements};
+use crate::{actions, elements::Elements, ui_event};
 
 #[derive(Clone, Default)]
 pub struct Rename {
@@ -18,7 +18,7 @@ pub struct Rename {
 impl Rename {
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if !matches!(event.authored_id(), "hierarchy-rename-input" | "structure-rename-input") {
@@ -26,17 +26,17 @@ impl Rename {
         }
         let edit = self.active.clone()?;
         let snapshot = session.read().snapshot;
-        if current(&snapshot) != Some(&edit) || event.item_text_key() != Some(edit.target.as_str()) {
+        if current(&snapshot) != Some(&edit) || ui_event::item_text_key(event) != Some(edit.target.as_str()) {
             return Some(Ok(()));
         }
-        match event.what() {
-            (UIEventId::Input, UIEventPhase::End) if event.subject() == UIPropertyId::TEXT.value() => {
-                self.draft = Some(event.text()?.to_owned());
+        match event.event_type() {
+            "input" if event.subject() == UIPropertyId::TEXT.value() => {
+                self.draft = Some(ui_event::text(event)?.to_owned());
             }
-            (UIEventId::Submit, UIEventPhase::End) | (UIEventId::Focus, UIEventPhase::End) => {
+            "submit" | "blur" => {
                 // Enter takes the field down as Escape does, so it lets go of
                 // the keyboard too; a blur has already moved focus on.
-                if event.what() == (UIEventId::Submit, UIEventPhase::End) {
+                if event.event_type() == "submit" {
                     self.clear_focus = Some(event.window());
                 }
                 let text = self.draft.take().unwrap_or_else(|| edit.text.clone());
@@ -49,7 +49,7 @@ impl Rename {
             }
             // Escape keeps the old name and lets go of the keyboard, as
             // Slint's FlatField does once the field closes.
-            (UIEventId::Submit, UIEventPhase::Cancel) => {
+            "cancel" => {
                 self.draft = None;
                 self.clear_focus = Some(event.window());
                 session.with_session(move |session| session.cancel_rename(edit.kind, &edit.target))?;

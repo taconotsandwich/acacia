@@ -12,28 +12,18 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 /// The text one drag action carries, read the way a language surface reads it:
 /// out of a batch message that owns its own bytes.
 fn dragged_text(world: &World, kind: (UIEventId, UIEventPhase)) -> Option<String> {
-    let bytes = world
+    let expected_type = acacia_ui_api::dom_event_name(kind.0, kind.1).expect("known DOM event");
+    let (_, events) = world
         .resource::<acacia_events::EngineEventQueue>()
-        .read_ui_actions(acacia_ui_api::UIActionCursor::new(0), None)
-        .expect("the retained stream reads");
-    let message = acacia_ui_api::UIMessage::parse(&bytes).expect("the batch parses");
-    let batch = message
-        .root::<acacia_ui_api::UIActionBatch>()
-        .expect("the root decodes as an action batch");
-    let events = message.list(batch.events).expect("the events decode");
+        .ui_events_since(0, None);
     let event = events
         .iter()
-        .find(|event| event.what() == kind)
+        .find(|event| event.event_type() == expected_type)
         .unwrap_or_else(|| panic!("{kind:?} should be published"));
-    let drag = match event.payload.data().expect("the payload decodes") {
-        UIActionPayloadData::Drag(drag) => drag,
-        other => panic!("a drag action must carry drag state, got {other:?}"),
-    };
-    match drag.value.data().expect("the dragged value decodes") {
-        acacia_ui_api::UIValueData::None => None,
-        acacia_ui_api::UIValueData::Text(text) => {
-            Some(message.string(text).expect("the text decodes").to_owned())
-        }
+    let drag = event.as_drag().expect("a drag action must carry drag state");
+    match &drag.value {
+        acacia_ui_api::presentation::UIValue::None => None,
+        acacia_ui_api::presentation::UIValue::Text(text) => Some(text.clone()),
         other => panic!("a dragged value is text or nothing, got {other:?}"),
     }
 }

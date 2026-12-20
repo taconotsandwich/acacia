@@ -5407,15 +5407,13 @@ acacia-ui-api	Acacia.Engine	const	UIActionModifiers	CONTROL		script
 acacia-ui-api	Acacia.Engine	const	UIActionModifiers	EMPTY		script
 acacia-ui-api	Acacia.Engine	const	UIActionModifiers	META		script
 acacia-ui-api	Acacia.Engine	const	UIActionModifiers	SHIFT		script
-acacia-ui-api	Acacia.Engine	const	UIActionPayloadKind	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIBindingId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UICollectionFieldId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UICollectionId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UICommandError	ALL		script
+acacia-ui-api	Acacia.Engine	const	UIDispatchPhase	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIDocumentInstanceId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UIElementId	NONE		script
-acacia-ui-api	Acacia.Engine	const	UIEventId	ALL		script
-acacia-ui-api	Acacia.Engine	const	UIEventPhase	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIFillRule	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIFocusDirection	ALL		script
 acacia-ui-api	Acacia.Engine	const	UILengthPercentage	ZERO		script
@@ -5462,10 +5460,8 @@ acacia-ui-api	Acacia.Engine	const	UIWheelDeltaMode	ALL		script
 acacia-ui-api	Acacia.Engine	data_enum	UICollectionChange			script
 acacia-ui-api	Acacia.Engine	data_enum	UICollectionKey			script
 acacia-ui-api	Acacia.Engine	data_enum	UIValue			script
-acacia-ui-api	Acacia.Engine	enum	UIActionPayloadKind			script
 acacia-ui-api	Acacia.Engine	enum	UICommandError			script
-acacia-ui-api	Acacia.Engine	enum	UIEventId			script
-acacia-ui-api	Acacia.Engine	enum	UIEventPhase			script
+acacia-ui-api	Acacia.Engine	enum	UIDispatchPhase			script
 acacia-ui-api	Acacia.Engine	enum	UIFillRule			script
 acacia-ui-api	Acacia.Engine	enum	UIFocusDirection			script
 acacia-ui-api	Acacia.Engine	enum	UILengthPercentageUnit			script
@@ -5475,21 +5471,34 @@ acacia-ui-api	Acacia.Engine	enum	UIPopupReason			script
 acacia-ui-api	Acacia.Engine	enum	UIScrollAlignment			script
 acacia-ui-api	Acacia.Engine	enum	UIValueKind			script
 acacia-ui-api	Acacia.Engine	enum	UIWheelDeltaMode			script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	authored_id		script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	collection_key		script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	collection_view		script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	dispatch_phase		script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	event		script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	frame		script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	message		script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	modifiers		script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	origin		script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	payload		script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	phase		script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	sequence		script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	source		script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	subject		script
-acacia-ui-api	Acacia.Engine	field	UIActionEvent	window		script
+acacia-ui-api	Acacia.Engine	field	CommandEvent	argument		script
+acacia-ui-api	Acacia.Engine	field	CommandEvent	command		script
+acacia-ui-api	Acacia.Engine	field	DragEvent	client_x		script
+acacia-ui-api	Acacia.Engine	field	DragEvent	client_y		script
+acacia-ui-api	Acacia.Engine	field	DragEvent	drop_target		script
+acacia-ui-api	Acacia.Engine	field	DragEvent	source		script
+acacia-ui-api	Acacia.Engine	field	DragEvent	value		script
+acacia-ui-api	Acacia.Engine	field	FocusEvent	related_target		script
+acacia-ui-api	Acacia.Engine	field	InputEvent	property		script
+acacia-ui-api	Acacia.Engine	field	InputEvent	value		script
+acacia-ui-api	Acacia.Engine	field	KeyboardEvent	alt_key		script
+acacia-ui-api	Acacia.Engine	field	KeyboardEvent	ctrl_key		script
+acacia-ui-api	Acacia.Engine	field	KeyboardEvent	key		script
+acacia-ui-api	Acacia.Engine	field	KeyboardEvent	meta_key		script
+acacia-ui-api	Acacia.Engine	field	KeyboardEvent	shift_key		script
+acacia-ui-api	Acacia.Engine	field	PointerEvent	button		script
+acacia-ui-api	Acacia.Engine	field	PointerEvent	buttons		script
+acacia-ui-api	Acacia.Engine	field	PointerEvent	click_count		script
+acacia-ui-api	Acacia.Engine	field	PointerEvent	client_x		script
+acacia-ui-api	Acacia.Engine	field	PointerEvent	client_y		script
+acacia-ui-api	Acacia.Engine	field	PointerEvent	movement_x		script
+acacia-ui-api	Acacia.Engine	field	PointerEvent	movement_y		script
+acacia-ui-api	Acacia.Engine	field	PointerEvent	pointer_id		script
+acacia-ui-api	Acacia.Engine	field	PointerEvent	pointer_type		script
+acacia-ui-api	Acacia.Engine	field	PointerEvent	pressure		script
+acacia-ui-api	Acacia.Engine	field	ToggleEvent	is_open		script
+acacia-ui-api	Acacia.Engine	field	ToggleEvent	popup		script
+acacia-ui-api	Acacia.Engine	field	ToggleEvent	reason		script
 acacia-ui-api	Acacia.Engine	field	UIBindingWrite	binding		script
 acacia-ui-api	Acacia.Engine	field	UIBindingWrite	value		script
 acacia-ui-api	Acacia.Engine	field	UICollectionField	field		script
@@ -5525,11 +5534,11 @@ acacia-ui-api	Acacia.Engine	field	UIPointerFacts	window_x		script
 acacia-ui-api	Acacia.Engine	field	UIPointerFacts	window_y		script
 acacia-ui-api	Acacia.Engine	field	UIPosition2	x		script
 acacia-ui-api	Acacia.Engine	field	UIPosition2	y		script
-acacia-ui-api	Acacia.Engine	method	UIActionEvent	authored_id	self|fallible	script
-acacia-ui-api	Acacia.Engine	method	UIActionEvent	changed	self|fallible	script
-acacia-ui-api	Acacia.Engine	method	UIActionEvent	edited	self|fallible	script
-acacia-ui-api	Acacia.Engine	method	UIActionEvent	new	assoc|fallible	script
-acacia-ui-api	Acacia.Engine	method	UIActionEvent	what	self	script
+acacia-ui-api	Acacia.Engine	field	WheelEvent	client_x		script
+acacia-ui-api	Acacia.Engine	field	WheelEvent	client_y		script
+acacia-ui-api	Acacia.Engine	field	WheelEvent	delta_mode		script
+acacia-ui-api	Acacia.Engine	field	WheelEvent	delta_x		script
+acacia-ui-api	Acacia.Engine	field	WheelEvent	delta_y		script
 acacia-ui-api	Acacia.Engine	method	UIActionId	from_name	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIActionId	is_none	self	script
 acacia-ui-api	Acacia.Engine	method	UIActionId	new	assoc	script
@@ -5538,9 +5547,6 @@ acacia-ui-api	Acacia.Engine	method	UIActionModifiers	bits	self	script
 acacia-ui-api	Acacia.Engine	method	UIActionModifiers	contains	self	script
 acacia-ui-api	Acacia.Engine	method	UIActionModifiers	from_bits	assoc|fallible	script
 acacia-ui-api	Acacia.Engine	method	UIActionModifiers	with	self	script
-acacia-ui-api	Acacia.Engine	method	UIActionPayload	data	self|fallible	script
-acacia-ui-api	Acacia.Engine	method	UIActionPayload	kind	self	script
-acacia-ui-api	Acacia.Engine	method	UIActionPayload	new	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIBindingId	from_name	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIBindingId	is_none	self	script
 acacia-ui-api	Acacia.Engine	method	UIBindingId	new	assoc	script
@@ -5568,11 +5574,36 @@ acacia-ui-api	Acacia.Engine	method	UIDocumentInstanceId	value	self	script
 acacia-ui-api	Acacia.Engine	method	UIElementId	is_none	self	script
 acacia-ui-api	Acacia.Engine	method	UIElementId	new	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIElementRect	empty	assoc	script
-acacia-ui-api	Acacia.Engine	method	UIEventId	at	self	script
-acacia-ui-api	Acacia.Engine	method	UIEventId	bubbles	self	script
-acacia-ui-api	Acacia.Engine	method	UIEventId	cancelable	self	script
-acacia-ui-api	Acacia.Engine	method	UIEventId	composed	self	script
-acacia-ui-api	Acacia.Engine	method	UIEventId	payload_kind	self|fallible	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	as_command	self|fallible	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	as_drag	self|fallible	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	as_focus	self|fallible	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	as_input	self|fallible	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	as_keyboard	self|fallible	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	as_pointer	self|fallible	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	as_toggle	self|fallible	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	as_wheel	self|fallible	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	authored_id	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	bubbles	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	cancelable	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	changed	self|fallible	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	collection_key	self|fallible	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	collection_view	self|fallible	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	composed	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	current_target	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	default_prevented	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	dispatch_phase	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	edited	self|fallible	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	event_type	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	frame	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	is_trusted	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	modifiers	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	prevent_default	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	scroll_delta	self|fallible	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	stop_immediate_propagation	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	stop_propagation	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	subject	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	target	self	script
+acacia-ui-api	Acacia.Engine	method	UIEvent	window	self	script
 acacia-ui-api	Acacia.Engine	method	UILengthPercentage	from_value_length	assoc	script
 acacia-ui-api	Acacia.Engine	method	UILengthPercentage	percent	assoc	script
 acacia-ui-api	Acacia.Engine	method	UILengthPercentage	px	assoc	script
@@ -5601,10 +5632,15 @@ acacia-ui-api	Acacia.Engine	method	UIValue	value_shape	self|fallible	script
 acacia-ui-api	Acacia.Engine	method	UIValue	vec3	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIValue	vec4	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIValueKind	value_shape	self|fallible	script
-acacia-ui-api	Acacia.Engine	struct	UIActionEvent		pub_fields=event,message	script
+acacia-ui-api	Acacia.Engine	struct	CommandEvent		pub_fields=command,argument	script
+acacia-ui-api	Acacia.Engine	struct	DragEvent		pub_fields=source,drop_target,client_x,client_y,value	script
+acacia-ui-api	Acacia.Engine	struct	FocusEvent		pub_fields=related_target	script
+acacia-ui-api	Acacia.Engine	struct	InputEvent		pub_fields=property,value	script
+acacia-ui-api	Acacia.Engine	struct	KeyboardEvent		pub_fields=key,shift_key,ctrl_key,alt_key,meta_key	script
+acacia-ui-api	Acacia.Engine	struct	PointerEvent		pub_fields=pointer_id,pointer_type,button,buttons,client_x,client_y,movement_x,movement_y,pressure,click_count	script
+acacia-ui-api	Acacia.Engine	struct	ToggleEvent		pub_fields=popup,is_open,reason	script
 acacia-ui-api	Acacia.Engine	struct	UIActionId			script
 acacia-ui-api	Acacia.Engine	struct	UIActionModifiers			script
-acacia-ui-api	Acacia.Engine	struct	UIActionPayload			script
 acacia-ui-api	Acacia.Engine	struct	UIBindingId			script
 acacia-ui-api	Acacia.Engine	struct	UIBindingWrite		pub_fields=binding,value	script
 acacia-ui-api	Acacia.Engine	struct	UICollectionChange			script
@@ -5616,6 +5652,7 @@ acacia-ui-api	Acacia.Engine	struct	UICollectionRecord		pub_fields=key,parent,fie
 acacia-ui-api	Acacia.Engine	struct	UIDocumentInstanceId			script
 acacia-ui-api	Acacia.Engine	struct	UIElementId			script
 acacia-ui-api	Acacia.Engine	struct	UIElementRect			script
+acacia-ui-api	Acacia.Engine	struct	UIEvent			script
 acacia-ui-api	Acacia.Engine	struct	UILengthPercentage			script
 acacia-ui-api	Acacia.Engine	struct	UIListenerId			script
 acacia-ui-api	Acacia.Engine	struct	UIListenerOptions			script
@@ -5625,16 +5662,7 @@ acacia-ui-api	Acacia.Engine	struct	UIPosition2			script
 acacia-ui-api	Acacia.Engine	struct	UIPropertyId			script
 acacia-ui-api	Acacia.Engine	struct	UIStateId			script
 acacia-ui-api	Acacia.Engine	struct	UIValue			script
-acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Command	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Drag	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Focus	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Mount	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	None	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Pointer	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Popup	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Scroll	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Value	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIActionPayloadKind	Wheel	unit	script
+acacia-ui-api	Acacia.Engine	struct	WheelEvent		pub_fields=delta_x,delta_y,delta_mode,client_x,client_y	script
 acacia-ui-api	Acacia.Engine	variant	UICollectionChange	Clear	unit	script
 acacia-ui-api	Acacia.Engine	variant	UICollectionChange	Insert	data	script
 acacia-ui-api	Acacia.Engine	variant	UICollectionChange	Move	data	script
@@ -5650,34 +5678,9 @@ acacia-ui-api	Acacia.Engine	variant	UICommandError	TransactionRejected	unit	scri
 acacia-ui-api	Acacia.Engine	variant	UICommandError	UnknownElement	unit	script
 acacia-ui-api	Acacia.Engine	variant	UICommandError	UnknownProperty	unit	script
 acacia-ui-api	Acacia.Engine	variant	UICommandError	WrongValueKind	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Animation	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Change	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Click	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Command	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	ContextMenu	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	DoubleClick	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Drag	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	DragOver	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Focus	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	FocusIn	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	FocusOut	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Hover	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Input	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Key	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Layout	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Load	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Mount	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Popup	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Press	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Reset	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Scroll	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Submit	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Transition	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventId	Wheel	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventPhase	Cancel	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventPhase	End	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventPhase	Start	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIEventPhase	Update	unit	script
+acacia-ui-api	Acacia.Engine	variant	UIDispatchPhase	Bubble	unit	script
+acacia-ui-api	Acacia.Engine	variant	UIDispatchPhase	Capture	unit	script
+acacia-ui-api	Acacia.Engine	variant	UIDispatchPhase	Target	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIFillRule	EvenOdd	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIFillRule	NonZero	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIFocusDirection	Down	unit	script
@@ -5729,6 +5732,9 @@ acacia-ui-api	Acacia.Engine	variant	UIValue	Integer	data	script
 acacia-ui-api	Acacia.Engine	variant	UIValue	None	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIValue	Number	data	script
 acacia-ui-api	Acacia.Engine	variant	UIValue	Text	data	script
+acacia-ui-api	Acacia.Engine	variant	UIValue	Vec2	data	script
+acacia-ui-api	Acacia.Engine	variant	UIValue	Vec3	data	script
+acacia-ui-api	Acacia.Engine	variant	UIValue	Vec4	data	script
 acacia-ui-api	Acacia.Engine	variant	UIValueKind	AssetId	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIValueKind	Boolean	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIValueKind	CollectionKey	unit	script
@@ -5791,18 +5797,6 @@ acacia-ui-mount	Acacia.Engine	variant	CanvasScreenMatchMode	Shrink	unit	script
 acacia-ui-mount	Acacia.Engine	variant	RenderMode	ScreenSpaceCamera	unit	script
 acacia-ui-mount	Acacia.Engine	variant	RenderMode	ScreenSpaceOverlay	unit	script
 acacia-ui-mount	Acacia.Engine	variant	RenderMode	WorldSpace	unit	script
-acacia-ui-script	Acacia.Engine	method	UIEvent	action	self	script
-acacia-ui-script	Acacia.Engine	method	UIEvent	bubbles	self	script
-acacia-ui-script	Acacia.Engine	method	UIEvent	cancelable	self	script
-acacia-ui-script	Acacia.Engine	method	UIEvent	current_target	self	script
-acacia-ui-script	Acacia.Engine	method	UIEvent	default_prevented	self	script
-acacia-ui-script	Acacia.Engine	method	UIEvent	dispatch_phase	self	script
-acacia-ui-script	Acacia.Engine	method	UIEvent	new	assoc|fallible	script
-acacia-ui-script	Acacia.Engine	method	UIEvent	prevent_default	self	script
-acacia-ui-script	Acacia.Engine	method	UIEvent	stop_immediate_propagation	self	script
-acacia-ui-script	Acacia.Engine	method	UIEvent	stop_propagation	self	script
-acacia-ui-script	Acacia.Engine	method	UIEvent	target	self	script
-acacia-ui-script	Acacia.Engine	struct	UIEvent			script
 acacia-vfx	Acacia.Engine	enum	ParticleBackend			script
 acacia-vfx	Acacia.Engine	enum	ParticleFinishedAction			script
 acacia-vfx	Acacia.Engine	enum	ParticleSeedMode			script

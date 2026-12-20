@@ -270,18 +270,24 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
     // The presenting thread holds no world, only a proxy for the one canvas
     // this thread presents to it.
     let (deliver, deliveries) = std::sync::mpsc::channel::<(u32, UIPresentationForward)>();
-    let (answer, answers) = std::sync::mpsc::channel::<(i32, Vec<Vec<u8>>)>();
+    let (answer, answers) = std::sync::mpsc::channel::<(i32, Vec<Vec<u8>>, Vec<acacia_ui_api::UIEvent>)>();
+    let target_canvas = canvases[1];
     let presenter = std::thread::spawn(move || {
         let proxy = UIPresentationProxy::default();
         let _bound = proxy.bind();
         for (stage, forward) in deliveries {
             proxy.receive(forward);
-            // SAFETY: `step` is `UIPresentationProxyProbe.Step`, resolved above with its exact
-            // native signature from the static shared runtime, which accepts calls from any native
-            // thread. It takes only plain values (stage and canvas bits); this thread binds no
-            // world, so the probe reaches presentation state only through the bound `proxy`.
-            let status = unsafe { step(stage, bits[0], bits[1]) };
-            answer.send((status, proxy.take_recorded())).unwrap();
+            let status = if stage == 0 {
+                // SAFETY: `step` is `UIPresentationProxyProbe.Step`, resolved above with its exact
+                // native signature from the static shared runtime, which accepts calls from any native
+                // thread. It takes only plain values (stage and canvas bits); this thread binds no
+                // world, so the probe reaches presentation state only through the bound `proxy`.
+                unsafe { step(stage, bits[0], bits[1]) }
+            } else {
+                0
+            };
+            let events = proxy.take_events(target_canvas);
+            answer.send((status, proxy.take_recorded(), events)).unwrap();
         }
     });
     let mut forwarder = UIPresentationForwarder::default();
@@ -289,12 +295,12 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
     let mut run = |app: &mut App, stage: u32| {
         let forward = forwarder.forward(&app.world).expect("something to deliver");
         deliver.send((stage, forward)).unwrap();
-        let (status, recorded) = answers.recv().unwrap();
+        let (status, recorded, events) = answers.recv().unwrap();
         assert_eq!(status, 0, "managed proxy stage {stage}");
-        recorded
+        (recorded, events)
     };
 
-    let recorded = run(&mut app, 0);
+    let (recorded, _) = run(&mut app, 0);
     assert_eq!(recorded.len(), 2, "each write batch is recorded once");
     apply_presentation_messages(&app.world, &recorded);
     app.update();
@@ -314,7 +320,14 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
     };
 
     click(&mut app, canvases[1], note);
-    assert!(run(&mut app, 1).is_empty(), "reading actions records nothing");
+    let (recorded, events) = run(&mut app, 1);
+    assert!(recorded.is_empty(), "taking forwarded events records nothing");
+    let clicks: Vec<_> = events
+        .iter()
+        .filter(|event| event.event_type() == "click" && event.target() == note)
+        .collect();
+    assert_eq!(clicks.len(), 1, "expected one forwarded click on the note");
+    assert!(clicks[0].as_pointer().is_some());
     drop(deliver);
     presenter.join().unwrap();
 }

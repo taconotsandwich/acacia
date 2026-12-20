@@ -141,7 +141,7 @@ fn canvas_add_loads_document_through_asset_server() {
 }
 
 /// Read one canvas's batch through the unified FFI drain and decode its UI action events.
-fn read_decoded_actions(canvas: FfiEntity, mut cursor: u64) -> (Vec<acacia_ui_api::UIActionEvent>, u64) {
+fn read_decoded_actions(canvas: FfiEntity, mut cursor: u64) -> (Vec<acacia_ui_api::UIEventRecord>, u64) {
     let mut out = Vec::new();
     let mut events = vec![FfiEngineEvent::default(); 64];
     let mut arena = vec![0u8; 16 * 1024];

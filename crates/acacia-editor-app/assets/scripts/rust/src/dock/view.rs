@@ -2,12 +2,12 @@ use acacia_ui_script::{UICollectionRow, UICollectionRows};
 use std::collections::BTreeSet;
 
 use acacia_editor::dock::controller::{DockTab, DockWindow};
-use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
 use acacia_ui_controls::pointer::{Effect, Event, Phase, PointerGesture, Policy};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 use super::{DockAction, DockFrame, DockRequest, EditorDock};
-use crate::elements::Elements;
+use crate::{elements::Elements, ui_event};
 
 #[derive(Clone, Default)]
 pub struct DockView {
@@ -98,41 +98,28 @@ impl DockView {
         self.items.poll(snapshot)
     }
 
-    pub fn handle(&mut self, event: &UIActionEvent, dock: &mut EditorDock) -> bool {
-        if self.capture.is_some_and(|(source, _)| source == event.source())
-            && matches!(
-                event.what(),
-                (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
-            )
-        {
+    pub fn handle(&mut self, event: &UIEvent, dock: &mut EditorDock) -> bool {
+        if self.capture.is_some_and(|(source, _)| source == event.target()) && event.event_type() == "pointercancel" {
             return self.cancel(dock);
         }
-        let action = match (event.authored_id(), event.payload()) {
-            ("dock-tab", Some(UIActionPayloadData::Pointer(pointer))) => {
-                let transition = match event.what() {
-                    (UIEventId::Press, UIEventPhase::Start)
-                        if pointer.button == acacia_ui_api::UIPointerButton::Primary =>
-                    {
-                        Event::Press
-                    }
-                    (UIEventId::Hover, UIEventPhase::Update) => Event::Move,
-                    (UIEventId::Press, UIEventPhase::End)
-                        if pointer.button == acacia_ui_api::UIPointerButton::Primary =>
-                    {
-                        Event::Release
-                    }
-                    (UIEventId::Press, UIEventPhase::Cancel) => Event::Cancel,
+        let action = match (event.authored_id(), event.as_pointer(), event.as_command()) {
+            ("dock-tab", Some(pointer), _) => {
+                let transition = match event.event_type() {
+                    "pointerdown" if pointer.button == acacia_ui_api::UIPointerButton::Primary => Event::Press,
+                    "pointermove" => Event::Move,
+                    "pointerup" if pointer.button == acacia_ui_api::UIPointerButton::Primary => Event::Release,
+                    "pointercancel" => Event::Cancel,
                     _ => return false,
                 };
-                let Some(panel) = event.item_text_key() else {
+                let Some(panel) = ui_event::item_text_key(event) else {
                     return false;
                 };
-                let position = [pointer.window_x, pointer.window_y];
+                let position = [pointer.client_x, pointer.client_y];
                 self.pointer_terminal = transition == Event::Release;
                 if transition == Event::Press {
                     self.cancel(dock);
-                    self.capture = Some((event.source(), event.window()));
-                } else if self.capture != Some((event.source(), event.window())) {
+                    self.capture = Some((event.target(), event.window()));
+                } else if self.capture != Some((event.target(), event.window())) {
                     return true;
                 }
                 if transition == Event::Release {
@@ -150,27 +137,25 @@ impl DockView {
                     Effect::None => None,
                 }
             }
-            ("dock-tab", Some(UIActionPayloadData::Command(_))) => {
+            ("dock-tab", _, Some(_)) => {
                 if std::mem::take(&mut self.pointer_terminal) {
                     return true;
                 }
-                event.item_text_key().map(|panel| DockAction::Select(panel.to_owned()))
+                ui_event::item_text_key(event).map(|panel| DockAction::Select(panel.to_owned()))
             }
-            ("dock-float", Some(UIActionPayloadData::Command(_))) => {
-                event.item_text_key().map(|panel| DockAction::Float(panel.to_owned()))
+            ("dock-float", _, Some(_)) => {
+                ui_event::item_text_key(event).map(|panel| DockAction::Float(panel.to_owned()))
             }
-            ("dock-close", Some(UIActionPayloadData::Command(_))) => {
-                event.item_text_key().map(|panel| DockAction::Toggle(panel.to_owned()))
+            ("dock-close", _, Some(_)) => {
+                ui_event::item_text_key(event).map(|panel| DockAction::Toggle(panel.to_owned()))
             }
-            ("dock-reset" | "top-layout-reset", Some(UIActionPayloadData::Command(_))) => Some(DockAction::Reset),
-            ("dock-redock", Some(UIActionPayloadData::Command(_))) => {
-                self.frame.as_ref().and_then(|frame| match &frame.owner {
-                    DockWindow::Floating(panel) => Some(DockAction::Redock(panel.clone())),
-                    _ => None,
-                })
-            }
-            ("dock-splitter", Some(UIActionPayloadData::Pointer(pointer))) => {
-                let index = event.item_text_key().and_then(|key| key.parse::<usize>().ok());
+            ("dock-reset" | "top-layout-reset", _, Some(_)) => Some(DockAction::Reset),
+            ("dock-redock", _, Some(_)) => self.frame.as_ref().and_then(|frame| match &frame.owner {
+                DockWindow::Floating(panel) => Some(DockAction::Redock(panel.clone())),
+                _ => None,
+            }),
+            ("dock-splitter", Some(pointer), _) => {
+                let index = ui_event::item_text_key(event).and_then(|key| key.parse::<usize>().ok());
                 let Some(vertical) = index
                     .and_then(|index| self.frame.as_ref()?.splitters.get(index))
                     .map(|splitter| splitter.vertical)
@@ -179,30 +164,28 @@ impl DockView {
                 };
                 let origin = dock.bounds.get(&event.window()).copied().unwrap_or_default();
                 let cursor = if vertical {
-                    pointer.window_x - origin[0]
+                    pointer.client_x - origin[0]
                 } else {
-                    pointer.window_y - origin[1]
+                    pointer.client_y - origin[1]
                 };
-                match event.what() {
-                    (UIEventId::Press, UIEventPhase::Start)
-                        if pointer.button == acacia_ui_api::UIPointerButton::Primary =>
-                    {
+                match event.event_type() {
+                    "pointerdown" if pointer.button == acacia_ui_api::UIPointerButton::Primary => {
                         self.cancel(dock);
-                        self.capture = Some((event.source(), event.window()));
+                        self.capture = Some((event.target(), event.window()));
                         self.splitter = Some(vertical);
                         Some(DockAction::BeginSplitterDrag {
                             index: index.unwrap(),
                             cursor,
                         })
                     }
-                    (UIEventId::Hover, UIEventPhase::Update)
-                        if self.splitter.is_some() && self.capture == Some((event.source(), event.window())) =>
+                    "pointermove"
+                        if self.splitter.is_some() && self.capture == Some((event.target(), event.window())) =>
                     {
                         Some(DockAction::MoveSplitterDrag(cursor))
                     }
-                    (UIEventId::Press, UIEventPhase::End)
+                    "pointerup"
                         if pointer.button == acacia_ui_api::UIPointerButton::Primary
-                            && self.capture == Some((event.source(), event.window()))
+                            && self.capture == Some((event.target(), event.window()))
                             && self.splitter.take().is_some() =>
                     {
                         self.capture = None;

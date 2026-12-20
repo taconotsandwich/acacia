@@ -16,8 +16,8 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIElementId, UIEventId, UIEventPhase};
-use acacia_ui_script::UIActionEvent;
+use acacia_ui_api::UIElementId;
+use acacia_ui_script::UIEvent;
 
 use acacia_editor_ui::reference_field::{ReferenceField, ReferenceTarget};
 
@@ -167,13 +167,13 @@ fn bone_rows(view: &MotionDatabaseEditorSnapshot) -> Vec<ReferenceOptionRow> {
 
 /// The reference field a press in the motion database panel asks to open.
 pub(in crate::shell::animation) fn reference_field(
-    event: &UIActionEvent,
+    event: &UIEvent,
     session: &SessionHandle,
 ) -> Option<(ReferenceField, UIElementId)> {
-    if event.what() != (UIEventId::Command, UIEventPhase::End) {
+    if event.event_type() != "command" {
         return None;
     }
-    let row = event.item_text_key().and_then(|key| key.parse().ok());
+    let row = acacia_editor_ui::ui_event::item_text_key(event).and_then(|key| key.parse().ok());
     let slot = Slot::of(event.authored_id(), row)?;
     let snapshot = session.read().snapshot;
     let view = snapshot.extensions.get::<MotionDatabaseEditorSnapshot>()?;
@@ -192,5 +192,5 @@ pub(in crate::shell::animation) fn reference_field(
             stamp: stamp(view),
         }),
     };
-    Some((field, event.source()))
+    Some((field, event.target()))
 }

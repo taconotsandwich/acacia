@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use acacia_audio::{AudioEvent, Instrument, SelectionMode};
 use acacia_audio_event_model::{playlist::MusicPlaylist, playlist::PlaylistItem};
-use acacia_editor_rs::ui::presentation::{UIActionEvent, UICollectionField, UICollectionRecord};
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
+use acacia_editor_rs::ui::UIEvent;
+use acacia_editor_rs::ui::presentation::{UICollectionField, UICollectionKey, UICollectionRecord};
 
 use crate::event::instrument_kind;
 use acacia_audio_session_editor::audio_panel;
@@ -368,14 +368,13 @@ impl PlaylistPanel {
         self.show(host)
     }
 
-    fn pick(&mut self, host: &mut PanelHost<'_>, action: &UIActionEvent<'_>) -> Result<(), PanelError> {
-        let event: AudioEvent = host.document.read()?;
-        let row = action
-            .event
-            .collection_key
-            .get()
-            .and_then(|key| usize::try_from(key.integer).ok());
-        if let (Some(row), Instrument::Playlist(playlist)) = (row, &event.instrument)
+    fn pick(&mut self, host: &mut PanelHost<'_>, event: &UIEvent) -> Result<(), PanelError> {
+        let audio_event: AudioEvent = host.document.read()?;
+        let row = event.collection_key().and_then(|key| match key {
+            UICollectionKey::Integer(value) => usize::try_from(*value).ok(),
+            _ => None,
+        });
+        if let (Some(row), Instrument::Playlist(playlist)) = (row, &audio_event.instrument)
             && let Some(row) = tree_rows(&playlist.root).into_iter().nth(row)
         {
             self.selected = row.path;
@@ -389,10 +388,10 @@ impl AudioPanel for PlaylistPanel {
         self.show(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, event: &UIEvent) -> Result<(), PanelError> {
+        let id = event.authored_id();
         let selected = self.selected.clone();
-        if let Some(text) = action_text(&action)? {
+        if let Some(text) = action_text(event)? {
             if id == REFERENCE {
                 self.reference = text;
                 return Ok(());
@@ -403,12 +402,12 @@ impl AudioPanel for PlaylistPanel {
                 None => Ok(()),
             };
         }
-        if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
+        if event.event_type() != "click" {
             return Ok(());
         }
         host.document.clear_diagnostics();
         if id == ROW {
-            return self.pick(host, &action);
+            return self.pick(host, event);
         }
         if let Some(label) = gesture_label(id) {
             return self.commit(host, id, label);

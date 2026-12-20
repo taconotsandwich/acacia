@@ -2,7 +2,6 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_editor_rs::{
     CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurvePoint, CurveSurface, EditorContext,
     EditorGui, EditorWindow, WindowHandle, bind_curve, editor_window, json,
-    ui::{UIEventId, UIEventPhase},
 };
 use std::{path::PathBuf, time::Duration};
 
@@ -148,10 +147,10 @@ fn commit(
 fn interpolation(
     window: &mut CurveWindow,
     gui: &EditorGui<CurveWindow>,
-    what: (UIEventId, UIEventPhase),
+    event_type: &str,
     mode: CurveInterpolation,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    if what != (UIEventId::Click, UIEventPhase::End) {
+    if event_type != "click" {
         return Ok(());
     }
     if let Some(edit) = curve(window).set_interpolation(mode)? {
@@ -200,21 +199,21 @@ impl EditorWindow for CurveWindow {
             Ok(())
         })?;
         gui.on_action("curve-step", |window, gui, action| {
-            interpolation(window, gui, action.event.what(), CurveInterpolation::Step)?;
+            interpolation(window, gui, action.event_type(), CurveInterpolation::Step)?;
             Ok(())
         })?;
         gui.on_action("curve-cubic", |window, gui, action| {
             interpolation(
                 window,
                 gui,
-                action.event.what(),
+                action.event_type(),
                 CurveInterpolation::CubicSpline,
             )?;
             Ok(())
         })?;
         // The runtime's curve, rebuilt from nothing but the written document.
         gui.on_action("curve-probe", |_, _, action| {
-            if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
+            if action.event_type() != "click" {
                 return Ok(());
             }
             let text = std::fs::read_to_string(project_file(DOCUMENT)?)?;

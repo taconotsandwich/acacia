@@ -4,8 +4,8 @@
 //! Code on another thread -- an editor window's managed code on the editor
 //! session thread, presenting into the shell's world on the main thread --
 //! still speaks the one presentation surface every caller speaks: the same
-//! command batches, the same handles, the same action reads. What it reaches
-//! instead of the world is a [`UIPresentationProxy`] bound to its thread.
+//! command batches and handles. What it reaches instead of the world is a
+//! [`UIPresentationProxy`] bound to its thread.
 //!
 //! The proxy answers only what it can answer without the world, and is
 //! explicit about the rest:
@@ -23,10 +23,10 @@
 //!   reads one is refused whole with [`UIProxyError::NeedsWorld`], so nothing
 //!   in it is recorded and the caller is never answered with a guess.
 //!
-//! Actions travel the other way. The owning thread forwards every action its
-//! presented canvases raised, and the proxy retains them under the owner's own
-//! sequence numbers, so a cursor means the same action on both threads and a
-//! read here answers the bytes a read there would.
+//! UI events travel the other way. The owning thread forwards every UI event
+//! its presented canvases raised, and the proxy buffers them per canvas until
+//! taken with [`UIPresentationProxy::take_events`] or
+//! [`UIPresentationProxy::take_event_wire`].
 
 #[path = "proxy/forward.rs"]
 mod forward;
@@ -38,17 +38,18 @@ use std::rc::Rc;
 
 use acacia_core::Entity;
 use acacia_ui_api::{
-    AbiDecodeError, UIActionCursor, UICommandError, UICommandFindElement, UICommandResult, UICommandResultValue,
-    UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIMessage, UIPresentationCommandData,
+    AbiDecodeError, UICommandError, UICommandFindElement, UICommandResult, UICommandResultValue,
+    UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIEvent, UIMessage, UIPresentationCommandData,
     UIPresentationCommandKind,
 };
 
-pub use forward::{UIPresentationForward, UIPresentationForwarder};
+pub use forward::{ForwardedUIEvent, UIPresentationForward, UIPresentationForwarder};
 
-use super::action::UIActionEvent;
 use super::arena::UIMessageArena;
 use super::value::arena_text;
-use acacia_ui_mount::action_events::{UIActionWindow, action_batch};
+
+/// Maximum buffered forwarded UI events before dropping oldest entries.
+const MAX_FORWARDED_EVENTS: usize = 4096;
 
 /// The presentation surface of canvases whose world runs on another thread.
 ///
@@ -61,7 +62,7 @@ pub struct UIPresentationProxy(Rc<RefCell<Proxy>>);
 struct Proxy {
     canvases: Vec<PresentedCanvas>,
     recorded: Vec<Vec<u8>>,
-    actions: ForwardedActions,
+    events: VecDeque<ForwardedUIEvent>,
 }
 
 /// One canvas the owning thread presents, and the document mounted on it.
@@ -166,8 +167,6 @@ impl UIPresentationProxy {
         let mut results = Vec::with_capacity(commands.len());
         let mut writes = false;
         for command in &commands {
-            // As on the owning thread: a command whose identity cannot be
-            // read has no result to name it.
             let Ok(id) = command.command() else {
                 continue;
             };
@@ -193,10 +192,28 @@ impl UIPresentationProxy {
         Ok(super::direct::direct_result(results, &UIMessageArena::new())?)
     }
 
-    /// Read the forwarded actions of `canvas` from `cursor` as one
-    /// `ActionBatch` message, as the owning world's stream would answer it.
-    pub fn read_actions(&self, cursor: UIActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError> {
-        self.0.borrow().actions.read(cursor, canvas)
+    /// Drain forwarded wire events for `canvas` in arrival order.
+    pub fn take_event_wire(&self, canvas: Entity) -> Vec<ForwardedUIEvent> {
+        let mut proxy = self.0.borrow_mut();
+        let mut matched = Vec::new();
+        let mut remaining = VecDeque::with_capacity(proxy.events.len());
+        while let Some(event) = proxy.events.pop_front() {
+            if event.canvas == canvas {
+                matched.push(event);
+            } else {
+                remaining.push_back(event);
+            }
+        }
+        proxy.events = remaining;
+        matched
+    }
+
+    /// Drain and decode forwarded UI events for `canvas` in arrival order.
+    pub fn take_events(&self, canvas: Entity) -> Vec<UIEvent> {
+        self.take_event_wire(canvas)
+            .into_iter()
+            .filter_map(|event| event.decode().ok())
+            .collect()
     }
 
     /// The batches recorded since this was last called, oldest first, for the
@@ -208,11 +225,14 @@ impl UIPresentationProxy {
     /// Take in what the owning thread forwarded.
     pub fn receive(&self, forward: UIPresentationForward) {
         let mut proxy = self.0.borrow_mut();
-        let (canvases, window, actions) = forward.into_parts();
+        let (canvases, events) = forward.into_parts();
         if let Some(canvases) = canvases {
             proxy.canvases = canvases;
         }
-        proxy.actions.receive(window, actions);
+        proxy.events.extend(events);
+        while proxy.events.len() > MAX_FORWARDED_EVENTS {
+            proxy.events.pop_front();
+        }
     }
 }
 
@@ -293,44 +313,4 @@ enum Reach {
     Recorded,
     /// A read of the live presentation, which only the owning world holds.
     Live,
-}
-
-/// The owning world's actions on the presented canvases, retained the way its
-/// stream retains them.
-#[derive(Default)]
-struct ForwardedActions {
-    window: UIActionWindow,
-    events: VecDeque<UIActionEvent>,
-}
-
-impl ForwardedActions {
-    /// Take in one forward: its actions, and the window the owning stream
-    /// held when it was made. Whatever that stream no longer serves, this does
-    /// not serve either.
-    fn receive(&mut self, window: UIActionWindow, actions: Vec<UIActionEvent>) {
-        self.events.extend(actions);
-        self.window.next = self.window.next.max(window.next);
-        if window.oldest > self.window.oldest {
-            self.window.oldest = window.oldest;
-            self.window.oldest_frame = window.oldest_frame;
-        }
-        while self
-            .events
-            .front()
-            .is_some_and(|event| event.sequence() < self.window.oldest)
-        {
-            self.events.pop_front();
-        }
-    }
-
-    fn read(&self, cursor: UIActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError> {
-        action_batch(
-            self.window,
-            cursor,
-            canvas,
-            self.events
-                .iter()
-                .map(|event| (event.canvas, &event.action, event.arena())),
-        )
-    }
 }

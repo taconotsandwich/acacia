@@ -60,7 +60,7 @@ public static class UIPresentationProbe
         Require(_secondary.TryFindElement("title", out _title), "title lookup");
         Require(_secondary.TryFindElement("note", out _note), "note lookup");
         var listener = _secondary.AddEventListener(
-            _note, UIEventId.Click, UIEventPhase.End, new(Passive: true), static evt => evt.StopPropagation())
+            _note, "click", new(Passive: true), static evt => evt.StopPropagation())
             ?? throw new InvalidOperationException($"register live listener: {_secondary.LastCommandError}");
         Require(_secondary.RemoveEventListener(_note, listener), "remove live listener");
         Require(!_secondary.RemoveEventListener(_note, listener), "removed listener is absent");

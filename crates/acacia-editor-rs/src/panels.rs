@@ -4,7 +4,7 @@ use crate::{
     session::{catch_callback, catch_panic},
 };
 use acacia_script_host::editor::EditorDeclaration;
-use acacia_ui_api::presentation::UIActionEvent;
+use acacia_ui_api::UIEvent;
 use std::{cell::RefCell, fmt, rc::Rc};
 
 mod registry;
@@ -126,7 +126,7 @@ pub trait PanelInstance {
     fn gui(&mut self, surface: Rc<Surface>, state: Rc<GuiState>) -> Result<(), EditorSessionError>;
     fn visible(&self) -> bool;
     fn leave(&mut self) -> Result<(), EditorSessionError>;
-    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), EditorSessionError>;
+    fn action(&mut self, event: &UIEvent) -> Result<(), EditorSessionError>;
     fn clear(&mut self);
 }
 
@@ -156,11 +156,11 @@ impl<T: EditorOverlay> PanelInstance for Overlay<T> {
     fn leave(&mut self) -> Result<(), EditorSessionError> {
         self.value.on_will_be_destroyed().map_err(EditorSessionError::Callback)
     }
-    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), EditorSessionError> {
+    fn action(&mut self, event: &UIEvent) -> Result<(), EditorSessionError> {
         self.gui
             .as_ref()
             .ok_or(EditorSessionError::PanelNoGui { kind: "overlay" })?
-            .dispatch(&mut self.value, action)
+            .dispatch(&mut self.value, event)
     }
     fn clear(&mut self) {
         self.gui = None;
@@ -181,11 +181,11 @@ impl<T: SettingsPage> PanelInstance for Page<T> {
     fn leave(&mut self) -> Result<(), EditorSessionError> {
         self.value.on_deactivate().map_err(EditorSessionError::Callback)
     }
-    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), EditorSessionError> {
+    fn action(&mut self, event: &UIEvent) -> Result<(), EditorSessionError> {
         self.gui
             .as_ref()
             .ok_or(EditorSessionError::PanelNoGui { kind: "settings page" })?
-            .dispatch(&mut self.value, action)
+            .dispatch(&mut self.value, event)
     }
     fn clear(&mut self) {
         self.gui = None;

@@ -5,10 +5,12 @@ use acacia_value::Value;
 fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners_and_immediate_suppression() {
     use std::sync::{Arc, Mutex};
 
+    type HeardEvents = Arc<Mutex<Vec<(u32, UIEventId, UIEventPhase, u32)>>>;
+
     struct MotionListener {
         node: u32,
         stop: bool,
-        log: Arc<Mutex<Vec<(u32, UIEventId, UIEventPhase, u32)>>>,
+        log: HeardEvents,
     }
 
     impl acacia_ui_api::UIListenerCallback for MotionListener {
@@ -55,14 +57,14 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
     let spin_node = h.node("#spin");
     let muted_node = h.node("#muted");
     let blocked_node = h.node("#blocked");
-    let heard: Arc<Mutex<Vec<(u32, UIEventId, UIEventPhase, u32)>>> = Arc::default();
+    let heard: HeardEvents = Arc::default();
     let add = |h: &mut UIAppHarness, node: u32, events: &[&str], stop: bool| {
         let store = h.app.world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(h.canvas).unwrap();
         let el = state.identify(node);
         for &event_type in events {
             state
-                .add_event_listener_by_name(
+                .add_event_listener(
                     el,
                     event_type,
                     acacia_ui_api::UIListenerOptions {
@@ -438,7 +440,7 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
         let tr_el = state.identify(tr_node);
         for event_type in ["transitionstart", "transitionend", "transitioncancel"] {
             state
-                .add_event_listener_by_name(tr_el, event_type, options, Arc::new(NoopListener))
+                .add_event_listener(tr_el, event_type, options, Arc::new(NoopListener))
                 .unwrap();
         }
         for node in [multi_node, frac_node, single_node, neg_node] {
@@ -450,7 +452,7 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
                 "animationcancel",
             ] {
                 state
-                    .add_event_listener_by_name(el, event_type, options, Arc::new(NoopListener))
+                    .add_event_listener(el, event_type, options, Arc::new(NoopListener))
                     .unwrap();
             }
         }

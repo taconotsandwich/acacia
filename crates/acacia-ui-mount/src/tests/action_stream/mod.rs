@@ -2,9 +2,9 @@ use crate::action_events::UIActionQueueExt;
 use acacia_core::Entity;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
-    UIActionBatch, UIActionCursor, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionReadErrorData,
-    UIActionScroll, UIElementId, UIEventId, UIEventKey, UIEventPhase, UIMessage, UIPointerButton, UIPointerButtons,
-    UIPointerFacts, UIPointerId, UIPointerType, UIPropertyId, UIUnitScalar, UIValue, UIValueData,
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIElementId, UIEvent, UIEventId,
+    UIEventKey, UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
+    UIPropertyId, UIUnitScalar, UIValue,
 };
 
 use super::*;
@@ -66,18 +66,8 @@ fn push_text(stream: &mut EngineEventQueue, canvas: Entity, node: u32, text: &st
     )
 }
 
-/// Decode one batch message into its error and its events.
-fn batch(bytes: &[u8]) -> (Option<UIActionReadErrorData>, Vec<UIActionEvent>, u64) {
-    let message = UIMessage::parse(bytes).expect("a batch read is a well-formed message");
-    let batch = message
-        .root::<UIActionBatch>()
-        .expect("the root decodes as an action batch");
-    let error = batch
-        .error
-        .get()
-        .map(|error| error.data().expect("the read error decodes"));
-    let events = message.list(batch.events).expect("the events decode");
-    (error, events, batch.next_cursor.value())
+fn read_events(stream: &EngineEventQueue, cursor: u64, canvas: Option<Entity>) -> (u64, Vec<UIEvent>) {
+    stream.ui_events_since(cursor, canvas)
 }
 
 #[test]
@@ -86,21 +76,19 @@ fn reads_do_not_drain_and_a_cursor_replays_the_same_actions() {
     assert!(push_click(&mut stream, canvas_entity(), 7));
     assert!(push_click(&mut stream, canvas_entity(), 8));
 
-    let first = stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads");
-    let again = stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads");
+    let (next, first) = read_events(&stream, 0, None);
+    let (again_next, again) = read_events(&stream, 0, None);
+    assert_eq!(next, again_next);
     assert_eq!(
         first, again,
-        "a read never drains, so the same cursor answers the same bytes"
+        "a read never drains, so the same cursor answers the same events"
     );
+    assert_eq!(first.len(), 2);
+    assert_eq!(first[0].event_type(), "click");
+    assert_eq!(next, 2, "the read reports where the reader should resume");
 
-    let (error, events, next) = batch(&first);
-    assert!(error.is_none());
-    assert_eq!(events.len(), 2);
-    assert_eq!(next, 2, "the batch reports where the reader should resume");
-
-    let (error, events, _) = batch(&stream.read_ui_actions(UIActionCursor::new(next), None).expect("reads"));
-    assert!(error.is_none());
-    assert!(events.is_empty(), "resuming at the reported cursor yields nothing new");
+    let (_, tail) = read_events(&stream, next, None);
+    assert!(tail.is_empty(), "resuming at the reported cursor yields nothing new");
 }
 
 #[test]
@@ -109,93 +97,33 @@ fn a_read_narrows_to_one_canvas_without_hiding_it_from_another_reader() {
     assert!(push_click(&mut stream, canvas_entity(), 1));
     assert!(push_click(&mut stream, other_entity(), 2));
 
-    let (_, mine, _) = batch(
-        &stream
-            .read_ui_actions(UIActionCursor::new(0), Some(canvas_entity()))
-            .expect("reads"),
-    );
-    let (_, theirs, _) = batch(
-        &stream
-            .read_ui_actions(UIActionCursor::new(0), Some(other_entity()))
-            .expect("reads"),
-    );
-    let (_, all, _) = batch(&stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads"));
+    let (_, mine) = read_events(&stream, 0, Some(canvas_entity()));
+    let (_, theirs) = read_events(&stream, 0, Some(other_entity()));
+    let (_, all) = read_events(&stream, 0, None);
     assert_eq!(mine.len(), 1);
     assert_eq!(theirs.len(), 1);
     assert_eq!(all.len(), 2, "narrowing one reader hides nothing from another");
 }
 
 #[test]
-fn a_cursor_that_fell_out_of_retention_overruns_instead_of_going_silent() {
-    let mut stream = acacia_events::EngineEventQueue::new();
-    assert!(push_click(&mut stream, canvas_entity(), 1));
-    for _ in 0..(UI_RETAINED_ACTION_FRAMES + 1) {
-        stream.begin_frame();
-        assert!(push_click(&mut stream, canvas_entity(), 2));
-    }
-
-    let (error, events, _) = batch(&stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads"));
-    assert!(
-        events.is_empty(),
-        "an overrun answers no actions, so a reader cannot mistake a gap for a quiet frame"
-    );
-    match error {
-        Some(UIActionReadErrorData::CursorOverrun(overrun)) => {
-            assert_eq!(overrun.oldest_available.value(), stream.ui_oldest_cursor());
-            assert_eq!(overrun.oldest_frame, stream.ui_oldest_frame());
-            assert!(
-                overrun.oldest_available.value() > 0,
-                "the overrun names a cursor ahead of the one that was asked for"
-            );
-        }
-        other => panic!("a retired cursor must overrun, got {other:?}"),
-    }
-
-    let (error, _, _) = batch(
-        &stream
-            .read_ui_actions(UIActionCursor::new(stream.ui_oldest_cursor()), None)
-            .expect("reads"),
-    );
-    assert!(
-        error.is_none(),
-        "the cursor the overrun names is one the stream can serve"
-    );
-}
-
-#[test]
-fn a_cursor_beyond_the_stream_is_an_invalid_cursor() {
-    let mut stream = acacia_events::EngineEventQueue::new();
-    assert!(push_click(&mut stream, canvas_entity(), 1));
-    let (error, events, _) = batch(&stream.read_ui_actions(UIActionCursor::new(99), None).expect("reads"));
-    assert!(events.is_empty());
-    assert!(matches!(error, Some(UIActionReadErrorData::InvalidCursor)));
-}
-
-#[test]
-fn payload_text_is_copied_into_the_message_and_outlives_its_frame() {
+fn wire_reads_decode_to_owned_ui_events_and_outlive_their_frame() {
     let mut stream = acacia_events::EngineEventQueue::new();
     assert!(push_text(&mut stream, canvas_entity(), 3, "héllo"));
 
-    let bytes = stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads");
-    // Retire the frame that owns the arena the action was published into.
+    let (_, wire) = stream.ui_event_wire_since(0, None);
     for _ in 0..(UI_RETAINED_ACTION_FRAMES + 1) {
         stream.begin_frame();
     }
 
-    let message = UIMessage::parse(&bytes).expect("the message parses");
-    let root = message.root::<UIActionBatch>().expect("the root decodes");
-    let events = message.list(root.events).expect("the events decode");
-    let text = match events[0].payload.data().expect("the payload decodes") {
-        UIActionPayloadData::Value(value) => match value.data().expect("the value decodes") {
-            UIValueData::Text(text) => text,
-            other => panic!("a text change carries text, got {other:?}"),
-        },
-        other => panic!("a text change carries a value, got {other:?}"),
-    };
+    assert_eq!(wire.len(), 1);
+    let record = &wire[0];
+    let event = UIEvent::from_wire_bytes(record.canvas, &record.wire, record.frame, record.sequence)
+        .expect("wire bytes decode");
+    assert_eq!(event.event_type(), "change");
+    let input = event.as_input().expect("text change decodes as InputEvent");
     assert_eq!(
-        message.string(text).expect("the text decodes"),
-        "héllo",
-        "the message owns its bytes, so it stays readable after its frame retires"
+        input.value,
+        acacia_ui_api::presentation::UIValue::Text("héllo".to_owned())
     );
 }
 
@@ -221,11 +149,6 @@ fn a_payload_that_does_not_belong_to_the_kind_is_refused() {
         "a click does not carry scroll facts"
     );
     assert_eq!(stream.ui_actions().len(), 0);
-    assert_eq!(
-        stream.ui_next_cursor(),
-        0,
-        "a refused action consumes no sequence number"
-    );
 }
 
 #[test]
@@ -247,10 +170,7 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
         "a non-finite coordinate is not a decodable pointer position"
     );
     assert_eq!(stream.ui_actions().len(), 0);
-    assert!(
-        stream.read_ui_actions(UIActionCursor::new(0), None).is_ok(),
-        "nothing malformed was retained, so the read cannot fail on it"
-    );
+    assert!(read_events(&stream, 0, None).1.is_empty());
 }
 
 #[test]
@@ -263,8 +183,7 @@ fn a_full_frame_arena_refuses_the_text_rather_than_publishing_a_dangling_referen
         assert!(published < 1024, "the arena must be bounded");
     }
     assert!(published > 0, "the arena holds at least one payload");
-    let (error, events, _) = batch(&stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads"));
-    assert!(error.is_none());
+    let (_, events) = read_events(&stream, 0, None);
     assert_eq!(
         events.len(),
         published,
@@ -273,9 +192,8 @@ fn a_full_frame_arena_refuses_the_text_rather_than_publishing_a_dangling_referen
 }
 
 #[test]
-fn mount_actions_stay_readable_from_a_later_frame() {
+fn reset_events_stay_readable_from_a_later_frame() {
     let mut stream = acacia_events::EngineEventQueue::new();
-    // The generation is the mounted instance's; the stream only carries it.
     assert!(stream.push_ui_action(
         canvas_entity(),
         crate::UIActionSource {
@@ -290,15 +208,9 @@ fn mount_actions_stay_readable_from_a_later_frame() {
     ));
 
     stream.begin_frame();
-    let (error, events, _) = batch(&stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads"));
-    assert!(error.is_none());
+    let (_, events) = read_events(&stream, 0, None);
     assert_eq!(events.len(), 1);
-    assert_eq!(events[0].what(), (UIEventId::Reset, UIEventPhase::End));
-    assert_eq!(
-        events[0].payload.data().expect("the payload decodes"),
-        UIActionPayloadData::None,
-        "the next frame reads the event the previous frame published"
-    );
+    assert_eq!(events[0].event_type(), "reset");
 }
 
 #[test]
@@ -321,29 +233,15 @@ fn target_event_carries_text_payload_and_single_target_record() {
         UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text))),
     ));
 
-    let bytes = stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads");
-    let message = UIMessage::parse(&bytes).expect("the message parses");
-    let root = message.root::<UIActionBatch>().expect("the root decodes");
-    let events = message.list(root.events).expect("the events decode");
-    let read: Vec<_> = events
-        .iter()
-        .map(|event| {
-            let text = match event.payload.data().expect("the payload decodes") {
-                UIActionPayloadData::Value(value) => match value.data().expect("decodes") {
-                    UIValueData::Text(text) => message.string(text).expect("the text decodes"),
-                    other => panic!("a text change carries text, got {other:?}"),
-                },
-                other => panic!("a text change carries a value, got {other:?}"),
-            };
-            (
-                event.source,
-                event.origin,
-                message.string(event.authored_id).expect("the name decodes"),
-                text,
-            )
-        })
-        .collect();
-    assert_eq!(read, [(happened_at, happened_at, "field", "héllo")]);
+    let (_, events) = read_events(&stream, 0, None);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].target(), happened_at);
+    assert_eq!(events[0].current_target(), happened_at);
+    assert_eq!(events[0].authored_id(), "field");
+    assert_eq!(
+        events[0].as_input().map(|input| &input.value),
+        Some(&acacia_ui_api::presentation::UIValue::Text("héllo".to_owned()))
+    );
 }
 
 /// A sink stages over the stream it was opened on, so what it reads back is
@@ -472,7 +370,7 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules_via_code_list
                 ..listeners::Recorder::new(idx)
             };
             state
-                .add_event_listener_by_name(
+                .add_event_listener(
                     state.identify(node),
                     event_type,
                     UIListenerOptions {
@@ -606,7 +504,7 @@ fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_
             }
         }
         state
-            .add_event_listener_by_name(
+            .add_event_listener(
                 state.identify(form),
                 event_type,
                 UIListenerOptions {
@@ -678,12 +576,12 @@ fn a_listener_on_the_path_is_what_hears_an_event() {
     );
     let mut state = mounted(html);
     use acacia_ui_api::UIListenerOptions;
-    for (element, event, phase, capture) in [
-        ("outer", UIEventId::Click, UIEventPhase::End, false),
-        ("outer", UIEventId::Focus, UIEventPhase::Start, false),
-        ("outer", UIEventId::Key, UIEventPhase::Start, true),
-        ("child", UIEventId::Submit, UIEventPhase::End, false),
-        ("aside", UIEventId::Reset, UIEventPhase::End, false),
+    for (element, event_type, capture) in [
+        ("outer", "click", false),
+        ("outer", "focus", false),
+        ("outer", "keydown", true),
+        ("child", "submit", false),
+        ("aside", "reset", false),
     ] {
         let options = UIListenerOptions {
             capture: capture.into(),
@@ -693,8 +591,7 @@ fn a_listener_on_the_path_is_what_hears_an_event() {
         state
             .add_event_listener(
                 state.element_handle(element).unwrap(),
-                event,
-                phase,
+                event_type,
                 options,
                 listeners::Recorder::new(0).build(),
             )

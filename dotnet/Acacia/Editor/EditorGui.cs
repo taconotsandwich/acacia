@@ -8,7 +8,7 @@ namespace Acacia.Editor;
 /// </summary>
 public class EditorGui
 {
-    private readonly Dictionary<string, List<Action<UIActionEvent>>> _handlers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<Action<UIEvent>>> _handlers = new(StringComparer.Ordinal);
     private readonly Action _repaint;
     private UIPresentation? _presentation;
 
@@ -16,6 +16,9 @@ public class EditorGui
     {
         _repaint = repaint;
     }
+
+    /// <summary>Raised when this surface binds to a mounted canvas presentation.</summary>
+    internal event Action? Presented;
 
     /// <summary>
     /// The project-relative path or package URI of the loaded document, or null before <see cref="Load"/>.
@@ -28,7 +31,11 @@ public class EditorGui
         _presentation ?? throw new InvalidOperationException("The editor UI canvas has not been mounted yet.");
 
     /// <summary>Binds the presentation of this surface's canvas once the editor mounts its document.</summary>
-    internal void Present(UIPresentation canvasPresentation) => _presentation = canvasPresentation;
+    internal void Present(UIPresentation canvasPresentation)
+    {
+        _presentation = canvasPresentation;
+        Presented?.Invoke();
+    }
 
     /// <summary>
     /// Shows the HTML/CSS document at <paramref name="documentPath"/>, relative to the project root or embedded in an
@@ -71,16 +78,16 @@ public class EditorGui
     }
 
     /// <summary>
-    /// Runs <paramref name="handler"/> for each action of the element whose authored id is
+    /// Runs <paramref name="handler"/> for each UI event of the element whose authored id is
     /// <paramref name="elementId"/>.
     /// </summary>
-    public void OnAction(string elementId, Action<UIActionEvent> handler)
+    public void OnAction(string elementId, Action<UIEvent> handler)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(elementId);
         ArgumentNullException.ThrowIfNull(handler);
         if (!_handlers.TryGetValue(elementId, out var list))
         {
-            _handlers[elementId] = list = new List<Action<UIActionEvent>>();
+            _handlers[elementId] = list = new List<Action<UIEvent>>();
         }
 
         list.Add(handler);
@@ -89,17 +96,17 @@ public class EditorGui
     /// <summary>Asks the editor to present this surface again.</summary>
     public void RequestRepaint() => _repaint();
 
-    /// <summary>Runs the handlers of the action's element in registration order; false when it has none.</summary>
-    internal bool Dispatch(UIActionEvent action)
+    /// <summary>Runs the handlers of the event's element in registration order; false when it has none.</summary>
+    internal bool Dispatch(UIEvent uiEvent)
     {
-        if (!_handlers.TryGetValue(action.AuthoredId, out var list))
+        if (!_handlers.TryGetValue(uiEvent.AuthoredId, out var list))
         {
             return false;
         }
 
         foreach (var handler in list.ToArray())
         {
-            handler(action);
+            handler(uiEvent);
         }
 
         return true;

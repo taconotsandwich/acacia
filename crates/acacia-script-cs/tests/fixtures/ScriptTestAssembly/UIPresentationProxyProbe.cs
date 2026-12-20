@@ -22,7 +22,6 @@ public static class UIPresentationProxyProbe
             switch (stage)
             {
                 case 0: Write(unpresentedBits, presentedBits); break;
-                case 1: ReadForwardedClick(); break;
                 default: throw new InvalidOperationException($"Unknown UI proxy probe stage {stage}");
             }
             return 0;
@@ -59,13 +58,5 @@ public static class UIPresentationProxyProbe
         RequireThrows<InvalidOperationException>(() => ui.TryGetText(_note, out _), "a live read without the world");
         var unpresented = new UICanvas(new Entity(unpresentedBits)).Presentation;
         RequireThrows<InvalidEntityException>(() => unpresented.TryGetDocumentInstance(out _), "a canvas nobody presented");
-    }
-
-    private static void ReadForwardedClick()
-    {
-        var batch = _presented!.ReadActions(UIActionCursor.Start);
-        Require(batch.Error is null, $"forwarded actions read cleanly: {batch.Error}");
-        Require(batch.Events.Count(e => e.Is(UIEventId.Click) && e.Source == _note) == 1, "the forwarded click on the note");
-        Require(batch.NextCursor.Value == batch.Events[^1].Sequence + 1, "the cursor resumes after the last forwarded action");
     }
 }

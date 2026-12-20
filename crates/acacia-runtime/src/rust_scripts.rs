@@ -563,11 +563,6 @@ mod wiring {
         events.register::<acacia_net::core::net::NetEvent>();
         #[cfg(feature = "acacia-video")]
         events.register::<acacia_video::VideoEvent>();
-        // Semantic UI actions, when the UI package is in the graph. The stream
-        // is published before any script's `Update`, so a script reacts to the
-        // click on the frame it happened.
-        #[cfg(feature = "acacia-ui")]
-        events.register::<acacia_ui_script::UIActionEvent>();
         events
     }
 

@@ -18,7 +18,7 @@ use crate::navigation::{UIFocusDirection, UIScrollAlignment};
 use crate::option::UIOptionElementId;
 use crate::style::UIPropertyValue;
 use crate::value::UIValue;
-use crate::{UIEventId, UIEventPhase, UIListenerId, UIListenerOptions};
+use crate::{UIListenerId, UIListenerOptions};
 
 crate::abi_record! {
     /// A command naming only its target element.
@@ -230,8 +230,8 @@ crate::abi_record! {
         /// callback: a GC handle for managed code. The slot owns it once the
         /// command is served.
         pub callback: u64,
-        pub event: UIEventId,
-        pub phase: UIEventPhase,
+        /// Lowercase DOM event name (for example `"click"`, `"keydown"`).
+        pub event_type: UIStringRef,
         pub options: UIListenerOptions,
     }
 }

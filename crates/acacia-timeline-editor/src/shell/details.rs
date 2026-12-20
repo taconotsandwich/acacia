@@ -9,9 +9,12 @@ use acacia_editor::{
     state::{EditorPanelSnapshot, TimelineFieldView},
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_editor_ui::presentation::{flag, text};
-use acacia_ui_api::{UIDocumentInstanceId, UIEventId, UIEventPhase};
-use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_editor_ui::{
+    presentation::{flag, text},
+    ui_event,
+};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
 
 use crate::{project::BUILTIN_TRACK_TYPES, session::TimelineKeys};
 
@@ -62,8 +65,8 @@ impl Details {
         self.drafts.clear();
     }
 
-    pub(super) fn forget(&mut self, event: &UIActionEvent) {
-        if let Some(row) = event.item_text_key() {
+    pub(super) fn forget(&mut self, event: &UIEvent) {
+        if let Some(row) = ui_event::item_text_key(event) {
             self.drafts.remove(&format!("{}#{row}", event.authored_id()));
         }
     }
@@ -173,19 +176,19 @@ impl Details {
 
     pub(super) fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();
         match id {
             "timeline-track-type" => {
-                if event.what() == (UIEventId::Input, UIEventPhase::End) {
-                    self.track_type = event.text()?.to_owned();
+                if event.event_type() == "input" {
+                    self.track_type = ui_event::text(event)?.to_owned();
                 }
                 return Some(Ok(()));
             }
             "timeline-track-type-next" => {
-                if event.what() == (UIEventId::Command, UIEventPhase::End) {
+                if event.event_type() == "command" {
                     // The panel offers the built-in tracks, then the registered.
                     let snapshot = session.read().snapshot;
                     let offered = snapshot
@@ -204,12 +207,12 @@ impl Details {
                 return Some(Ok(()));
             }
             "timeline-first-key-value" => {
-                match event.what() {
-                    (UIEventId::Input, UIEventPhase::End) => {
-                        self.first_key = event.text()?.to_owned();
+                match event.event_type() {
+                    "input" => {
+                        self.first_key = ui_event::text(event)?.to_owned();
                         self.window = Some(event.window());
                     }
-                    (UIEventId::Submit, UIEventPhase::End) => {
+                    "submit" => {
                         let value = self.first_key.clone();
                         let result = session.command(move |session| session.timeline_add_key_at_playhead(&value))?;
                         let result = acacia_editor_ui::actions::result(result);
@@ -229,31 +232,31 @@ impl Details {
             | "timeline-key-remove" => {}
             _ => return None,
         }
-        let row = event.item_text_key()?.to_owned();
+        let row = ui_event::item_text_key(event)?.to_owned();
         let field = format!("{id}#{row}");
-        let value = match event.what() {
+        let value = match event.event_type() {
             // A field holds a draft from the first keystroke, so one only
             // visited edits nothing.
-            (UIEventId::Focus, UIEventPhase::Start) => return Some(Ok(())),
-            (UIEventId::Input, UIEventPhase::End) => {
-                let value = event.text()?.to_owned();
+            "focus" => return Some(Ok(())),
+            "input" => {
+                let value = ui_event::text(event)?.to_owned();
                 let stamp = self.stamp.clone();
                 self.drafts.entry(field).or_insert_with(|| (String::new(), stamp)).0 = value;
                 self.window = Some(event.window());
                 return Some(Ok(()));
             }
-            (UIEventId::Submit, UIEventPhase::Cancel) => {
+            "cancel" => {
                 self.drafts.remove(&field);
                 return Some(Ok(()));
             }
-            (UIEventId::Submit, UIEventPhase::End) | (UIEventId::Focus, UIEventPhase::End) => {
+            "submit" | "blur" => {
                 let (value, stamp) = self.drafts.remove(&field)?;
                 if stamp != self.stamp {
                     return Some(Ok(()));
                 }
                 value
             }
-            (UIEventId::Command, UIEventPhase::End) => String::new(),
+            "command" => String::new(),
             _ => return None,
         };
         let id = id.to_owned();

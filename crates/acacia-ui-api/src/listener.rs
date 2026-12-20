@@ -23,15 +23,17 @@ crate::abi_record! {
 
 #[cfg(feature = "ecs")]
 mod callback {
+    use acacia_core::Entity;
     use acacia_ecs::World;
 
-    use crate::{UIActionEvent, UIListenerHostKind, UIListenerOptions};
+    use crate::{UIEventRecord, UIListenerHostKind, UIListenerOptions};
 
-    /// The options and action record for one delivery on a frozen event path.
+    /// The canvas, options and wire event record for one delivery on a frozen event path.
     #[derive(Clone, Copy)]
     pub struct UIListenerCall<'a> {
+        pub canvas: Entity,
         pub options: UIListenerOptions,
-        pub action: UIActionEvent,
+        pub action: UIEventRecord,
         pub arena: &'a [u8],
     }
 

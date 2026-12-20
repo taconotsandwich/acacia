@@ -1,13 +1,11 @@
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{
-    UIActionId, UIActionPayloadData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIPropertyId,
-};
-use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_api::{UIActionId, UIDocumentInstanceId, UIElementId, UIPropertyId};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
 
 use crate::{
     elements::Elements,
     platform::{EditorPlatform, PlatformRequest},
-    presentation,
+    presentation, ui_event,
 };
 
 #[derive(Clone, Default)]
@@ -67,41 +65,35 @@ impl Projects {
         true
     }
 
-    pub fn handle(&mut self, event: &UIActionEvent, platform: &mut EditorPlatform) -> bool {
+    pub fn handle(&mut self, event: &UIEvent, platform: &mut EditorPlatform) -> bool {
         if platform.project_window != Some(event.window()) || !platform.new_project.open || platform.dialog_open {
             return false;
         }
-        if event.authored_id() == "new-project-dialog" && event.what() == (UIEventId::Popup, UIEventPhase::End) {
+        if event.authored_id() == "new-project-dialog" && ui_event::is_popup_close(event) {
             self.dialog = None;
             platform.new_project.cancel();
             platform.project_window = None;
             return true;
         }
-        match event.payload() {
-            Some(UIActionPayloadData::Value(_))
-                if event.what() == (UIEventId::Input, UIEventPhase::End)
-                    && event.subject() == UIPropertyId::TEXT.value() =>
-            {
-                let Some(field) = event.authored_id().strip_prefix("new-project-") else {
-                    return false;
-                };
-                if !matches!(field, "name" | "location") {
-                    return false;
-                }
-                if let Some(text) = event.text() {
-                    platform.new_project.edit(field, text);
-                }
+        if event.event_type() == "input" && event.subject() == UIPropertyId::TEXT.value() {
+            let Some(field) = event.authored_id().strip_prefix("new-project-") else {
+                return false;
+            };
+            if !matches!(field, "name" | "location") {
+                return false;
             }
-            Some(UIActionPayloadData::Value(_))
-                if event.changed() == Some(UIPropertyId::VALUE) && event.authored_id() == "project-template-radio" =>
-            {
-                if let Some(template) = event.item_text_key() {
-                    platform.new_project.edit("template", template);
-                }
+            if let Some(text) = ui_event::text(event) {
+                platform.new_project.edit(field, text);
             }
-            _ => return false,
+            return true;
         }
-        true
+        if event.changed() == Some(UIPropertyId::VALUE) && event.authored_id() == "project-template-radio" {
+            if let Some(template) = ui_event::item_text_key(event) {
+                platform.new_project.edit("template", template);
+            }
+            return true;
+        }
+        false
     }
 
     pub fn publish(

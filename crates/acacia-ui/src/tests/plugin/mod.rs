@@ -4,10 +4,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_input::InputPlugin;
 use acacia_loader::Handle;
-use acacia_ui_api::{
-    UIActionBatch, UIActionCommand, UIActionCursor, UIActionId, UIActionPayloadData, UIEventId, UIEventPhase,
-    UIMessage, UIOptionValue,
-};
+use acacia_ui_api::{UIActionCommand, UIActionId, UIActionPayloadData, UIEventId, UIEventPhase, UIOptionValue};
 use acacia_ui_mount::UIActionQueueExt;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
@@ -293,7 +290,7 @@ fn event_published_after_update_is_readable_from_the_next_frame() {
             acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::None),
         ));
     }
-    let cursor = app.world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = app.world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     let event_frame = app.world.resource::<acacia_events::EngineEventQueue>().frame();
 
     assert!(app.world.resource::<UpdateActionProbe>().frames[0].is_empty());
@@ -304,24 +301,13 @@ fn event_published_after_update_is_readable_from_the_next_frame() {
         stream.ui_frame() > event_frame,
         "a new frame is open by the second Update"
     );
-    let bytes = stream
-        .read_ui_actions(UIActionCursor::new(0), Some(canvas))
-        .expect("a cursor inside the retained window reads");
-    let message = UIMessage::parse(&bytes).expect("the batch is a well-formed message");
-    let batch = message.root::<UIActionBatch>().expect("the root is an action batch");
-    assert!(!batch.error.is_present(), "an in-window read reports no error");
-    let events = message.list(batch.events).expect("the batch names its events");
+    let (next_cursor, events) = stream.ui_events_since(0, Some(canvas));
     assert!(
-        events
-            .iter()
-            .any(|event| event.what() == (UIEventId::Reset, UIEventPhase::End)),
+        events.iter().any(|event| event.event_type() == "reset"),
         "the previous frame's event must still be readable, got {:?}",
-        events.iter().map(|event| event.what()).collect::<Vec<_>>()
+        events.iter().map(|event| event.event_type()).collect::<Vec<_>>()
     );
-    assert!(
-        cursor <= batch.next_cursor.value(),
-        "the batch advances the cursor past the event"
-    );
+    assert!(cursor <= next_cursor, "reading advances the cursor past the event");
 }
 
 #[test]

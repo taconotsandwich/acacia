@@ -97,7 +97,7 @@ pub fn listener_delivery_and_suppression() {
     for node in [boxed, spin] {
         let el = state(&mut world, entity).identify(node);
         state(&mut world, entity)
-            .add_event_listener_by_name(
+            .add_event_listener(
                 el,
                 "transitionstart",
                 acacia_ui_api::UIListenerOptions {
@@ -150,7 +150,7 @@ pub fn listener_delivery_and_suppression() {
     let outer_el = state(&mut world, entity).identify(outer);
     let box_el = state(&mut world, entity).identify(boxed);
     state(&mut world, entity)
-        .add_event_listener_by_name(
+        .add_event_listener(
             outer_el,
             "animationstart",
             acacia_ui_api::UIListenerOptions {
@@ -166,7 +166,7 @@ pub fn listener_delivery_and_suppression() {
         )
         .unwrap();
     state(&mut world, entity)
-        .add_event_listener_by_name(
+        .add_event_listener(
             box_el,
             "animationstart",
             acacia_ui_api::UIListenerOptions {

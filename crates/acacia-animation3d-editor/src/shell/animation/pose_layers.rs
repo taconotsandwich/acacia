@@ -9,8 +9,8 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_graph_editor::session::GraphEditing;
 #[cfg(feature = "graph")]
 use acacia_graph_editor::snapshot::GraphSnapshot;
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase};
-use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -28,23 +28,27 @@ impl Drafts {
     /// when a changed text is committed.
     pub(super) fn follow(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
         current: impl Fn(&EditorPanelSnapshot) -> Option<String>,
         commit: impl FnOnce(&mut EditorSession, String) -> EditorCommandResult + Send + 'static,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
-        let key = format!("{}\n{}", event.authored_id(), event.item_text_key().unwrap_or_default());
+        let key = format!(
+            "{}\n{}",
+            event.authored_id(),
+            acacia_editor_ui::ui_event::item_text_key(event).unwrap_or_default()
+        );
         let mut result = Ok(());
         let mut back_to_row = false;
-        match event.what() {
-            (UIEventId::Focus, UIEventPhase::Start) => {
-                let value = event.text()?.to_owned();
+        match event.event_type() {
+            "focus" => {
+                let value = acacia_editor_ui::ui_event::text(event)?.to_owned();
                 self.held.insert(key, (value.clone(), value));
             }
-            (UIEventId::Input, UIEventPhase::End) => {
-                self.held.entry(key).or_default().1 = event.text()?.to_owned();
+            "input" => {
+                self.held.entry(key).or_default().1 = acacia_editor_ui::ui_event::text(event)?.to_owned();
             }
-            (UIEventId::Submit, UIEventPhase::End) | (UIEventId::Focus, UIEventPhase::End) => {
+            "submit" | "blur" => {
                 if let Some((_, draft)) = self.held.remove(&key).filter(|(original, draft)| draft != original) {
                     let done = session.command(move |session| commit(session, draft))?;
                     session.with_services(|services| services.render().request_asset_preview(3));
@@ -52,17 +56,14 @@ impl Drafts {
                     back_to_row = result.is_err();
                 }
             }
-            (UIEventId::Submit, UIEventPhase::Cancel) => {
+            "cancel" => {
                 self.held.remove(&key);
                 back_to_row = true;
-            }
-            (UIEventId::Mount, UIEventPhase::End) => {
-                self.held.remove(&key);
             }
             _ => {}
         }
         if back_to_row && let Some(value) = current(&session.read().snapshot) {
-            self.replacements.push((event.source(), value));
+            self.replacements.push((event.target(), value));
         }
         Some(result)
     }
@@ -140,14 +141,16 @@ impl PoseLayers {
 
     pub(super) fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id().to_string();
         if !id.starts_with("pose-layer-") && !id.starts_with("pose-mask-") {
             return None;
         }
-        let row = event.item_text_key().unwrap_or_default().to_string();
+        let row = acacia_editor_ui::ui_event::item_text_key(event)
+            .unwrap_or_default()
+            .to_string();
         if id == "pose-mask-weight" {
             let bone = row.parse::<usize>().ok()?;
             return self.weights.follow(
@@ -160,7 +163,7 @@ impl PoseLayers {
                 move |session, value| session.set_pose_mask_weight(bone, &value),
             );
         }
-        if event.what() != (UIEventId::Command, UIEventPhase::End) {
+        if event.event_type() != "command" {
             return None;
         }
         let result = session.command(move |session| command(session, &id, &row))?;

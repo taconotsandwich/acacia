@@ -5,10 +5,9 @@ use std::path::PathBuf;
 
 use acacia_launcher::presentation::{movable_to_trash, removable_from_list};
 use acacia_ui_api::{
-    UIActionId, UIActionPayloadData, UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId,
-    UIEventId, UIEventPhase,
+    UIActionId, UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId, presentation::UICollectionKey,
 };
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowContextMenuId, WindowContextMenuResult, WindowMenu, WindowMenuEntry, WindowMenuItem};
 
 use crate::commands;
@@ -42,7 +41,7 @@ pub(crate) struct Menu {
     /// `Some(false)` on a section header or empty list background.
     context_card_hit: Option<bool>,
     /// Deferred popup open event processed after the frame's input batch.
-    pending_popup: Option<UIActionEvent>,
+    pending_popup: Option<UIEvent>,
     /// Active native context menu id and project path while awaiting a pick.
     active_native: Option<(WindowContextMenuId, PathBuf)>,
 }
@@ -66,12 +65,12 @@ impl Menu {
         }
     }
 
-    /// Follow one UI action: More opens the menu, asking for the context menu
+    /// Follow one UI event: More opens the menu, asking for the context menu
     /// of a project card selects it, and menu commands close it.
-    pub(crate) fn follow(&mut self, event: &UIActionEvent, state: &mut LauncherState) {
-        if event.what() == (UIEventId::ContextMenu, UIEventPhase::End) {
+    pub(crate) fn follow(&mut self, event: &UIEvent, state: &mut LauncherState) {
+        if event.event_type() == "contextmenu" {
             self.button_opened = false;
-            if let Some(key) = event.item_text_key() {
+            if let Some(UICollectionKey::Text(key)) = event.collection_key() {
                 if !key.starts_with("header:") && event.authored_id() != "section-header" {
                     state.select(key);
                     self.context_card_hit = Some(true);
@@ -84,28 +83,27 @@ impl Menu {
             return;
         }
         if event.authored_id() == "project-menu" {
-            match event.what() {
-                (UIEventId::Popup, UIEventPhase::Start) => {
+            if event.event_type() == "toggle"
+                && let Some(toggle) = event.as_toggle()
+            {
+                if toggle.is_open {
                     self.pending_popup = Some(event.clone());
-                }
-                (UIEventId::Popup, UIEventPhase::End)
-                    if self
-                        .pending_popup
-                        .as_ref()
-                        .is_some_and(|pending| pending.source() == event.source()) =>
+                } else if self
+                    .pending_popup
+                    .as_ref()
+                    .is_some_and(|pending| pending.target() == event.target())
                 {
                     self.pending_popup = None;
                 }
-                _ => {}
             }
             return;
         }
-        let Some(UIActionPayloadData::Command(command)) = event.payload() else {
+        let Some(command) = event.as_command() else {
             return;
         };
-        let named = |name: &str| command.action == UIActionId::from_name(&format!("--{name}"));
+        let named = |name: &str| command.command == UIActionId::from_name(&format!("--{name}"));
         if named("more-actions") {
-            self.change = Some(Change::Open(event.source()));
+            self.change = Some(Change::Open(event.target()));
             self.button_opened = true;
         } else if named("open-editor")
             || named("reveal")

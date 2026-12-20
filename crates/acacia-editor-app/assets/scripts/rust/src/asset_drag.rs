@@ -7,11 +7,11 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::{game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle};
-use acacia_ui_api::{UIActionPayloadData, UIElementId, UIEventId, UIEventPhase};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::UIElementId;
+use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::WindowInputFrames;
 
-use crate::{actions, elements::Elements};
+use crate::{actions, elements::Elements, ui_event};
 
 #[derive(Clone)]
 struct Capture {
@@ -33,7 +33,7 @@ impl Capture {
                 .any(|asset| asset.id == self.asset && asset.path == self.path)
     }
 
-    fn accepts(&self, event: &UIActionEvent, snapshot: &EditorPanelSnapshot) -> bool {
+    fn accepts(&self, event: &UIEvent, snapshot: &EditorPanelSnapshot) -> bool {
         match event.authored_id() {
             "hierarchy-row" | "world-input" => self.world.is_some(),
             "field-picker" => field(event, snapshot).is_some(),
@@ -44,11 +44,13 @@ impl Capture {
 
 /// The editable asset field under the drag, as the session shows it now:
 /// Slint's field reads its live row, whose stamp Play changes every tick.
-fn field(event: &UIActionEvent, snapshot: &EditorPanelSnapshot) -> Option<InspectorRow> {
+fn field(event: &UIEvent, snapshot: &EditorPanelSnapshot) -> Option<InspectorRow> {
     InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot))
         .rows
         .into_iter()
-        .find(|row| Some(row.key.as_str()) == event.item_text_key() && row.editable && row.editor_kind == "asset")
+        .find(|row| {
+            Some(row.key.as_str()) == ui_event::item_text_key(event) && row.editable && row.editor_kind == "asset"
+        })
 }
 
 #[derive(Clone, Default)]
@@ -101,20 +103,18 @@ impl AssetDrag {
 
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         snapshot: &UIPresentationSnapshot,
         elements: &Elements,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
-        let UIActionPayloadData::Drag(drag) = event.payload()? else {
-            return None;
-        };
-        if event.what() == (UIEventId::Drag, UIEventPhase::Start)
-            && event.action.collection_view.get() == elements.get("assets")
+        let drag = event.as_drag()?;
+        if event.event_type() == "dragstart"
+            && event.collection_view() == elements.get("assets")
             && event.authored_id() == "asset-entry"
         {
             self.cancel();
-            let asset = event.item_text_key()?.strip_prefix("asset:")?;
+            let asset = ui_event::item_text_key(event)?.strip_prefix("asset:")?;
             // Slint's tiles drag while Play runs too.
             let model = session.read().snapshot;
             let entry = model.assets.iter().find(|entry| entry.id == asset)?;
@@ -137,28 +137,28 @@ impl AssetDrag {
             self.cancel();
             return Some(Ok(()));
         }
-        match event.what() {
+        match event.event_type() {
             // A hierarchy row and an asset field light up under the drag;
             // Slint's viewport takes the drop without a highlight.
-            (UIEventId::DragOver, UIEventPhase::Start) => {
+            "dragenter" => {
                 self.hover(
-                    (capture.accepts(event, &model) && event.authored_id() != "world-input").then_some(event.source()),
+                    (capture.accepts(event, &model) && event.authored_id() != "world-input").then_some(event.target()),
                 );
                 Some(Ok(()))
             }
             // The next target hears the drag arrive before this one hears it
             // leave, so leaving darkens only the target still lit.
-            (UIEventId::DragOver, UIEventPhase::Cancel) => {
-                if self.hover == Some(event.source()) {
+            "dragleave" => {
+                if self.hover == Some(event.target()) {
                     self.hover(None);
                 }
                 Some(Ok(()))
             }
-            (UIEventId::Drag, UIEventPhase::End) | (UIEventId::Drag, UIEventPhase::Cancel) => {
+            "dragend" => {
                 self.cancel();
                 Some(Ok(()))
             }
-            (UIEventId::DragOver, UIEventPhase::End) => {
+            "drop" => {
                 let accepted = capture.accepts(event, &model);
                 let capture = self.capture.take().unwrap();
                 self.hover(None);
@@ -181,7 +181,7 @@ impl AssetDrag {
 
 fn drop_asset(
     capture: Capture,
-    event: &UIActionEvent,
+    event: &UIEvent,
     model: &EditorPanelSnapshot,
     snapshot: &UIPresentationSnapshot,
     session: &SessionHandle,
@@ -189,7 +189,7 @@ fn drop_asset(
     use crate::actions::ShellActionError;
     let result = match event.authored_id() {
         "hierarchy-row" => {
-            let parent = event.item_text_key().map(str::to_owned);
+            let parent = ui_event::item_text_key(event).map(str::to_owned);
             session.command(move |session| {
                 session.drop_asset_into_world(
                     &capture.asset,
@@ -208,13 +208,13 @@ fn drop_asset(
         }
         "world-input" => {
             let rect = snapshot
-                .element(event.source())
+                .element(event.target())
                 .and_then(|element| element.rect.get())
                 .ok_or_else(|| ShellActionError::refused("The viewport is unavailable."))?;
-            let Some(UIActionPayloadData::Drag(drag)) = event.payload() else {
+            let Some(drag) = event.as_drag() else {
                 return Err(ShellActionError::refused("The asset drag is unavailable."));
             };
-            let point = [drag.facts.window_x - rect.x, drag.facts.window_y - rect.y];
+            let point = [drag.client_x - rect.x, drag.client_y - rect.y];
             let position = session
                 .with_services(move |services| {
                     let render = services.render();

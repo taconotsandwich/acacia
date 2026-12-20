@@ -13,7 +13,7 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -191,7 +191,7 @@ impl Retarget {
 
     pub(super) fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();
@@ -201,7 +201,7 @@ impl Retarget {
         if id == "retarget-create-name" {
             return self.fields.handle_create_name(event);
         }
-        let index = event.item_text_key().and_then(|key| key.parse::<usize>().ok());
+        let index = acacia_editor_ui::ui_event::item_text_key(event).and_then(|key| key.parse::<usize>().ok());
         let draft_key = index.map_or_else(|| id.to_owned(), |index| format!("{id}\n{index}"));
         let (value, expected) = match self.fields.handle_field_event(event, &draft_key, true)? {
             DraftFieldAction::Pending => return Some(Ok(())),

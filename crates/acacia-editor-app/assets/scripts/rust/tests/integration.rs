@@ -113,22 +113,31 @@ fn position_source(app: &App, thread: &SessionThread, entity: acacia_core::Entit
 }
 
 fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mount::UIActionSource, value: &str) {
-    let store = app.world.resource_mut::<UIDocumentStore>();
-    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
-    let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
-    queue.begin_frame();
-    let mut stream = acacia_ui_mount::UIActionSink::new(queue);
-    let value = stream.push_text(value).unwrap();
-    assert!(stream.push(
-        entity,
-        source.clone(),
-        0,
-        acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
-        acacia_ui_api::UIActionModifiers::EMPTY,
-        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::text(
-            value
-        )))
-    ));
+    {
+        let mut store = app.world.resources().borrow_mut::<UIDocumentStore>().unwrap();
+        let document = store.get_mut(entity).unwrap();
+        acacia_ui_mount::set_presentation_text(document, source.element, value).unwrap();
+        let mut queue = app
+            .world
+            .resources()
+            .borrow_mut::<acacia_events::EngineEventQueue>()
+            .unwrap();
+        queue.begin_frame();
+        let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
+        let value = stream.push_text(value).unwrap();
+        assert!(stream.push_mounted(
+            document,
+            entity,
+            source.clone(),
+            0,
+            acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
+            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
+                acacia_ui_api::UIValue::text(value)
+            ))
+        ));
+    }
+    while acacia_ui_mount::action_events::dispatch::dispatch_next(&mut app.world).is_some() {}
     run_until_idle(app);
 }
 
@@ -147,22 +156,32 @@ fn finish_field(
     source: acacia_ui_mount::UIActionSource,
     key: acacia_ui_api::UIEventKey,
 ) {
-    use acacia_ui_mount::UIActionQueueExt;
-    let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
-    stream.begin_frame();
-    assert!(stream.push_ui_action(
-        entity,
-        source,
-        0,
-        key,
-        acacia_ui_api::UIActionModifiers::EMPTY,
-        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
-            acacia_ui_api::UIActionCommand {
-                action: acacia_ui_api::UIActionId::from_name("submit"),
-                argument: acacia_ui_api::UIOptionValue::none()
-            }
-        ))
-    ));
+    {
+        let store = app.world.resources().borrow::<UIDocumentStore>().unwrap();
+        let document = store.get(entity).unwrap();
+        let mut queue = app
+            .world
+            .resources()
+            .borrow_mut::<acacia_events::EngineEventQueue>()
+            .unwrap();
+        queue.begin_frame();
+        let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
+        assert!(stream.push_mounted(
+            document,
+            entity,
+            source,
+            0,
+            key,
+            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
+                acacia_ui_api::UIActionCommand {
+                    action: acacia_ui_api::UIActionId::from_name("submit"),
+                    argument: acacia_ui_api::UIOptionValue::none()
+                }
+            ))
+        ));
+    }
+    while acacia_ui_mount::action_events::dispatch::dispatch_next(&mut app.world).is_some() {}
     run_until_idle(app);
 }
 

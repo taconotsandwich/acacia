@@ -127,7 +127,7 @@ crates/acacia-audio-spatial/src/spatial/listeners.rs	-	1
 crates/acacia-audio-spatial/src/tests/spatial/doppler/mod.rs	-	1
 crates/acacia-audio-voice/src/voice/modulation.rs	-	1
 crates/acacia-audio-workspace-editor/tests/integration/audio/audio_documents.rs	-	6
-crates/acacia-audio-workspace-editor/tests/integration/audio/audio_documents/documents_window.cs	-	4
+crates/acacia-audio-workspace-editor/tests/integration/audio/audio_documents/documents_window.cs	-	3
 crates/acacia-audio-workspace-editor/tests/integration/audio/audio_editor.rs	-	1
 crates/acacia-audio-workspace-editor/tests/integration/audio/audio_event/instrument.rs	-	1
 crates/acacia-audio-workspace-editor/tests/integration/audio/audio_mixer/bus_bindings.rs	-	3
@@ -269,11 +269,10 @@ crates/acacia-dev-probe/src/ui_session.rs	-	1
 crates/acacia-dylib/src/importer_dependencies.rs	-	4
 crates/acacia-dylib/src/prebuilt_library.rs	-	1
 crates/acacia-dylib/src/tests/importer_dependencies.rs	-	2
-crates/acacia-editor-app/assets/scripts/rust/src/tree_input.rs	-	1
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/asset_actions.rs	-	1
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/build.rs	-	2
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/component_guis.rs	-	1
-crates/acacia-editor-app/assets/scripts/rust/tests/editor/component_guis/turret_editor.rs	-	4
+crates/acacia-editor-app/assets/scripts/rust/tests/editor/component_guis/turret_editor.rs	-	3
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/dock.rs	-	1
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/dock_gestures.rs	-	3
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/field_drawers/drawer.cs	-	5
@@ -581,7 +580,7 @@ crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/InputTimingScript.cs	-
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/NetworkActor.cs	-	3
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/NetworkActorOrders.cs	-	2
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UIPresentationProbe.cs	-	14
-crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UIPresentationProxyProbe.cs	-	3
+crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UIPresentationProxyProbe.cs	-	1
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/WovenCollectionReferenceScript.cs	-	1
 crates/acacia-script-cs/tests/script_lifecycle/aggregates_and_lookup.rs	-	1
 crates/acacia-script-cs/tests/script_lifecycle/basic_lifecycle.rs	-	1
@@ -728,7 +727,6 @@ crates/acacia-ui-input/src/tests/lib/press_focus.rs	-	1
 crates/acacia-ui-input/src/tests/lib/scrollbars.rs	-	2
 crates/acacia-ui-input/src/tests/lib/window_keyboard.rs	-	1
 crates/acacia-ui-input/src/tests/test_support/drag.rs	-	1
-crates/acacia-ui-input/src/tests/test_support/event_delivery.rs	-	1
 crates/acacia-ui-input/src/tests/test_support/focus_scopes.rs	-	1
 crates/acacia-ui-input/src/tests/test_support/key_claims.rs	-	1
 crates/acacia-ui-input/src/tests/test_support/native_controls.rs	-	1

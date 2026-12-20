@@ -176,8 +176,7 @@ fn listen_on(
         .unwrap()
         .add_event_listener(
             element,
-            UIEventId::Click,
-            UIEventPhase::End,
+            "click",
             UIListenerOptions {
                 capture: UIBool::new(capture),
                 passive: UIBool::new(passive),

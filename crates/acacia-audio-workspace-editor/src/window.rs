@@ -46,7 +46,7 @@ impl EditorWindow for AudioWindow {
         gui.load(HOME)?;
         self.deck.attach(gui, Some(HOME), |window| &mut window.deck)?;
         gui.on_action(HUB_NAME, |window, _, action| {
-            if let Some(text) = document::action_text(&action)? {
+            if let Some(text) = document::action_text(action)? {
                 window.new_name = text;
             }
             Ok(())

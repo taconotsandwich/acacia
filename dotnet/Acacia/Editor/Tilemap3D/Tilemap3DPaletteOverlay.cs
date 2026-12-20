@@ -24,14 +24,10 @@ internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
     {
         _gui = content;
         _gui.Load("package://acacia-tilemap3d/Palette.html");
-        _gui.OnAction("tilemap-palette", action =>
-        {
-            if (ApplyMountAction(action))
-                Refresh();
-        });
+        _gui.Presented += OnPresented;
         _gui.OnAction("tile-search", action =>
         {
-            if (action.Payload is UIActionPayload.Value { Data: UIValue.Text text })
+            if (action is InputEvent { Value: UIValue.Text text })
                 _search = text.Value;
             else
                 return;
@@ -43,19 +39,19 @@ internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
         foreach (var mode in Enum.GetValues<Tilemap3DPaintMode>())
             _gui.OnAction("mode-" + mode.ToString().ToLowerInvariant(), action =>
             {
-                if (action.Is(UIEventId.Click))
+                if (action.EventType == "click")
                     Tilemap3DBrush.Current.Mode = mode;
             });
         foreach (var axis in new[] { CellAxis.PositiveX, CellAxis.PositiveY, CellAxis.PositiveZ })
             _gui.OnAction("floor-" + axis, action =>
             {
-                if (action.Is(UIEventId.Click))
+                if (action.EventType == "click")
                     Tilemap3DBrush.Current.FloorAxis = axis;
             });
         _gui.OnAction("floor-level", action =>
         {
             if (
-                action.Payload is UIActionPayload.Value { Data: UIValue.Number number }
+                action is InputEvent { Value: UIValue.Number number }
                 && number.Value is >= int.MinValue and < int.MaxValue
             )
                 Tilemap3DBrush.Current.FloorLevel = (int)number.Value;
@@ -64,18 +60,10 @@ internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
 
     internal bool IsMounted => _mounted;
 
-    internal bool ApplyMountAction(UIActionEvent action)
+    internal void OnPresented()
     {
-        if (action.Is(UIEventId.Mount, UIEventPhase.Start))
-        {
-            _mounted = true;
-            return true;
-        }
-        else if (action.Is(UIEventId.Mount))
-        {
-            _mounted = false;
-        }
-        return false;
+        _mounted = true;
+        Refresh();
     }
 
     internal static Tilemap3DTile[] Filter(Tilemap3DTile[] tiles, string query) =>
@@ -86,10 +74,10 @@ internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
             )
             .ToArray();
 
-    private void Select(UIActionEvent action)
+    private void Select(UIEvent action)
     {
         if (
-            !action.Is(UIEventId.Click)
+            action.EventType != "click"
             || action.CollectionKey is not { Kind: UICollectionKeyKind.Integer } key
             || key.Integer is < 0 or > int.MaxValue
             || Tilemap3DPaintTool.Active is not { } tool
@@ -135,6 +123,8 @@ internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
     {
         Tilemap3DBrush.Current.Changed -= Refresh;
         Tilemap3DPaintTool.ContentChanged -= Refresh;
+        if (_gui is not null)
+            _gui.Presented -= OnPresented;
         _gui = null;
         _mounted = false;
     }

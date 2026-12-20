@@ -247,7 +247,7 @@ select { width: 100px; height: 20px; }
     let select = node_index(&world, canvas, "#pick");
     tab_key(&mut world);
 
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     tap_key(&mut world, &[], "End");
     let edits: Vec<_> = world
         .resource::<acacia_events::EngineEventQueue>()

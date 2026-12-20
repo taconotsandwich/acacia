@@ -90,17 +90,17 @@ fn a_proxy_answers_lookups_from_the_facts_forwarded_to_it() {
 
 #[test]
 fn proxy_listener_registration_requires_the_world() {
-    use acacia_ui_api::{UICommandListener, UIEventId, UIEventPhase, UIListenerOptions, UIPresentationCommandKind};
+    use acacia_ui_api::{UICommandListener, UIListenerOptions, UIPresentationCommandKind};
 
     let (world, canvas) = world(CONTROLS);
     let (_, proxy) = presenting(&world, canvas);
-    let add = batch(|_| {
+    let add = batch(|writer| {
+        let event_type = writer.push_str("click").unwrap();
         vec![UIPresentationCommandData::AddEventListener(UICommandListener {
             command: UICommandId::new(1),
             element: element(&world, canvas, "go"),
             callback: 1,
-            event: UIEventId::Click,
-            phase: UIEventPhase::End,
+            event_type,
             options: UIListenerOptions {
                 capture: false.into(),
                 passive: false.into(),
@@ -115,8 +115,24 @@ fn proxy_listener_registration_requires_the_world() {
     assert!(proxy.take_recorded().is_empty());
 }
 
+fn push_click(world: &mut World, canvas: Entity, source: UIElementId) {
+    let pushed = world.resource_mut::<EngineEventQueue>().push_ui_action(
+        canvas,
+        acacia_ui_mount::UIActionSource {
+            node: 0,
+            element: source,
+            ..Default::default()
+        },
+        WINDOW,
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(facts())),
+    );
+    assert!(pushed, "the stream accepts a well-formed action");
+}
+
 #[test]
-fn forwarded_actions_read_on_a_proxy_as_they_read_on_the_owning_world() {
+fn forwarded_events_decode_on_a_proxy_for_its_presented_canvas_only() {
     let (mut world, canvas) = world(CONTROLS);
     let other = add_canvas(&mut world, CONTROLS, acacia_window::PRIMARY_WINDOW_ID, 1);
     let (mut forwarder, proxy) = presenting(&world, canvas);
@@ -125,20 +141,15 @@ fn forwarded_actions_read_on_a_proxy_as_they_read_on_the_owning_world() {
     let other_go = element(&world, other, "go");
     push_click(&mut world, other, other_go);
 
-    let forward = forwarder.forward(&world).expect("new actions");
-    assert_eq!(forward.actions().len(), 1, "only presented canvases forward");
+    let forward = forwarder.forward(&world).expect("new events");
+    assert_eq!(forward.events().len(), 1, "only presented canvases forward");
     proxy.receive(forward);
 
-    let start = UIActionCursor::new(0);
-    let owner = world
-        .resource::<EngineEventQueue>()
-        .read_ui_actions(start, Some(canvas))
-        .expect("the owner answers");
-    let read = proxy.read_actions(start, Some(canvas)).expect("the proxy answers");
-    assert_eq!(read, owner, "the proxy answers the bytes the owner answers");
-    let message = UIMessage::parse(&read).expect("the answer is a message");
-    let batch: UIActionBatch = message.root().expect("an action batch");
-    assert_eq!(message.list(batch.events).expect("the events decode").len(), 1);
+    let events = proxy.take_events(canvas);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].event_type(), "click");
+    assert_eq!(events[0].target(), go);
+    assert!(proxy.take_events(canvas).is_empty());
 }
 
 #[test]

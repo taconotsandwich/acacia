@@ -65,12 +65,18 @@ fn a_click_on_undo_takes_back_the_unsaved_edit() {
         editor.call("windowSnapshot", Value::Null)["open"][WINDOW]["document"],
         "package://acacia-audio/document/source.html"
     );
-    let click = UIEventId::Click.at(UIEventPhase::End);
+    let click = acacia_editor_rs::ui::UIEventId::Click.at(acacia_editor_rs::ui::UIEventPhase::End);
 
     // A press that ends is not a click: the pointer may have left the button.
     editor.act(
         WINDOW,
-        &[(UIEventId::Press.at(UIEventPhase::End), UNDO), (click, PROBE)],
+        &[
+            (
+                acacia_editor_rs::ui::UIEventId::Press.at(acacia_editor_rs::ui::UIEventPhase::End),
+                UNDO,
+            ),
+            (click, PROBE),
+        ],
     );
     assert_eq!(DIRTY.take(), Some(true));
 
@@ -108,7 +114,7 @@ mod deck_edges {
     use super::*;
     use crate::catalog::EVENT_DATA_TYPE;
     use crate::tests::{Action, Assets, Editor};
-    use acacia_editor_rs::ui::presentation::UIActionEvent as PresentedActionEvent;
+    use acacia_editor_rs::ui::UIEvent;
     use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window, json};
 
     const EDGE_WINDOW: &str = "tests.audio-session-editor.deck-edge";
@@ -161,11 +167,7 @@ mod deck_edges {
         fn present(&mut self, _host: &mut PanelHost<'_>) -> Result<(), crate::document::PanelError> {
             Ok(())
         }
-        fn action(
-            &mut self,
-            _host: &mut PanelHost<'_>,
-            _action: PresentedActionEvent<'_>,
-        ) -> Result<(), crate::document::PanelError> {
+        fn action(&mut self, _host: &mut PanelHost<'_>, _event: &UIEvent) -> Result<(), crate::document::PanelError> {
             Ok(())
         }
         fn poll(&mut self) -> Option<(&'static str, String)> {

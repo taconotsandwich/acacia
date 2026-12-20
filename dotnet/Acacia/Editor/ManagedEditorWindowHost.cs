@@ -1,3 +1,4 @@
+using System.Globalization;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Acacia.Engine.UI;
@@ -107,28 +108,33 @@ internal sealed partial class ManagedEditorWindowHost
         );
 
     /// <summary>
-    /// Runs the open window's handlers for <paramref name="action"/>; false when the window is not open.
+    /// Runs the open window's handlers for <paramref name="uiEvent"/>; false when the window is not open.
     /// </summary>
-    public bool DispatchAction(string id, UIActionEvent action)
+    public bool DispatchAction(string id, UIEvent uiEvent)
     {
         if (!_openWindows.TryGetValue(id, out var open))
         {
             return false;
         }
 
-        open.Gui.Dispatch(action);
+        open.Gui.Dispatch(uiEvent);
         return true;
     }
 
-    internal void Present(IReadOnlyDictionary<string, ulong> canvases)
+    internal void Present(
+        IReadOnlyDictionary<string, ulong> canvases,
+        IReadOnlyDictionary<string, WireUIEvent[]>? events = null
+    )
     {
         foreach (var (id, canvas) in canvases)
         {
             if (!_openWindows.TryGetValue(id, out var open))
                 continue;
+            WireUIEvent[]? canvasEvents = null;
+            events?.TryGetValue(canvas.ToString(CultureInfo.InvariantCulture), out canvasEvents);
             open.Session.PresentAndDispatch(
                 canvas,
-                $"Acacia editor window '{id}'",
+                canvasEvents,
                 $"Acacia editor window '{id}' presentation failed",
                 () => _openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open)
             );

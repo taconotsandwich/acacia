@@ -31,7 +31,8 @@ Package: none. Zone: runtime.
 | `src/ids.rs`, `src/property.rs` | `UIElementId`, event-visible and control `UIPropertyId`s, and the other identities |
 | `src/value.rs`, `src/option.rs` | `UIValue`, collection keys, named option records |
 | `src/style.rs`, `src/style/` | shared wire value types and geometry/paint primitives used by controls, draw lists and CSS |
-| `src/action.rs`, `src/action/`, `src/input.rs` | semantic action records, `UI_EVENT_TABLE`, `UI_EVENT_NAMES`, `UIEventSet`, pointer facts |
+| `src/action.rs`, `src/action/`, `src/input.rs` | internal wire event record (`UIEventRecord`), `UI_EVENT_TABLE`, `UI_EVENT_NAMES`, `dom_event_name`, `UIEventSet`, pointer facts |
+| `src/web_event.rs` | script-facing DOM `UIEvent` and typed web event structs (`PointerEvent`, `KeyboardEvent`, `FocusEvent`, `InputEvent`, `WheelEvent`, `DragEvent`, `ToggleEvent`, `CommandEvent`) |
 | `src/command.rs`, `src/command/` | control-property, class, state, binding, collection, query and draw commands and their results |
 | `src/binding.rs`, `src/snapshot.rs`, `src/geometry.rs` | bindings, collections, snapshots, rects and hit tests |
 | `src/presentation.rs` | owned Rust-side presentation records |
@@ -44,16 +45,16 @@ Package: none. Zone: runtime.
 ## Key types
 
 - `UIMessage` / `UIMessageWriter`: one wire message and its builder.
-- `UIActionBatch`, `UIActionEvent`, `UIActionPayload`: what happened,
-  keyed by `UIEventId` and `UIEventPhase` through `UI_EVENT_TABLE`,
-  with bubbling, composed and cancelable metadata on each row, and
-  the dispatch phase on each record. Wheel actions preserve pointer
-  facts and the unit of their signed deltas. `UIEventSet` addresses `(id, phase)` pairs by bit.
+- `UIEvent` and the 8 typed web events (`PointerEvent`, `KeyboardEvent`,
+  `FocusEvent`, `InputEvent`, `WheelEvent`, `DragEvent`, `ToggleEvent`,
+  `CommandEvent`): decoded from internal wire `UIEventRecord`s keyed by DOM
+  event name via `UI_EVENT_NAMES`. Wheel events preserve pointer facts and
+  delta unit.
 - `UIPresentationCommand` and `UICommandResult`: control, class, state,
   binding, collection and query operations and their answers.
-  `AddEventListener` names its callable by a `callback` value the
-  registering side resolves (a GC handle for managed code) and answers
-  with the engine-minted `UIListenerId` in
+  `AddEventListener` names a DOM event string (`event_type`) and a
+  `callback` value the registering side resolves (a GC handle for managed
+  code) and answers with the engine-minted `UIListenerId` in
   `UICommandResultValueData::Listener`; `RemoveEventListener` names the
   element and that id.
 - `UIListenerCallback` (feature `ecs`): the callable a listener slot
@@ -119,4 +120,4 @@ Package: none. Zone: runtime.
 
 ## Entry points
 
-- `script`: opt-in script surface re-exporting UI values, ids, actions, bindings and input types.
+- `script`: opt-in script surface re-exporting UI values, ids, DOM `UIEvent` + 8 typed web events, bindings and input types.

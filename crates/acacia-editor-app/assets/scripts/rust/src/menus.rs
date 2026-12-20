@@ -1,8 +1,8 @@
-use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIPopupReason};
-use acacia_ui_script::{UIActionEvent, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIPopupReason};
+use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowKeyPress, WindowMenu, WindowMenuEntry};
 
-use crate::{collection_elements::CollectionElements, elements::Elements, presentation};
+use crate::{collection_elements::CollectionElements, elements::Elements, presentation, ui_event};
 
 pub(crate) mod assets;
 mod context;
@@ -99,7 +99,7 @@ pub struct Menus {
 }
 
 impl Menus {
-    pub fn is_bar_trigger(event: &UIActionEvent) -> bool {
+    pub fn is_bar_trigger(event: &UIEvent) -> bool {
         model::popups().any(|group| event.authored_id().strip_suffix("-open") == Some(group))
             || event.authored_id() == "project-switcher"
     }
@@ -108,29 +108,23 @@ impl Menus {
         self.dismissed_click_away
     }
 
-    pub fn begin_events(
-        &mut self,
-        canvas: acacia_core::Entity,
-        after_sequence: u64,
-        events: &[UIActionEvent],
-        elements: &Elements,
-    ) {
+    pub fn begin_events(&mut self, canvas: acacia_core::Entity, events: &[UIEvent], elements: &Elements) {
         let mut open = self.is_open();
         for event in events {
-            if event.canvas != canvas || event.sequence() <= after_sequence {
+            if event.canvas() != canvas {
                 continue;
             }
-            if !open && event.what() == (UIEventId::Press, UIEventPhase::Start) {
+            if !open && event.event_type() == "pointerdown" {
                 self.dismissed_click_away = false;
             }
             if open
-                && event.what() == (UIEventId::Popup, UIEventPhase::End)
-                && matches!(
-                    event.payload(),
-                    Some(UIActionPayloadData::Popup(closed))
-                        if closed.reason == UIPopupReason::ClickAway
-                            && self.levels.iter().any(|item| elements.get(item.group) == Some(closed.popup))
-                )
+                && let Some(closed) = event.as_toggle()
+                && !closed.is_open
+                && closed.reason == UIPopupReason::ClickAway
+                && self
+                    .levels
+                    .iter()
+                    .any(|item| elements.get(item.group) == Some(closed.popup))
             {
                 self.dismissed_click_away = true;
                 open = false;
@@ -138,16 +132,10 @@ impl Menus {
         }
     }
 
-    pub fn finish_events(&mut self, canvas: acacia_core::Entity, after_sequence: u64, events: &[UIActionEvent]) {
+    pub fn finish_events(&mut self, canvas: acacia_core::Entity, events: &[UIEvent]) {
         if !self.is_open()
             && events.iter().any(|event| {
-                event.canvas == canvas
-                    && event.sequence() > after_sequence
-                    && matches!(
-                        event.what(),
-                        (UIEventId::Press, UIEventPhase::End | UIEventPhase::Cancel)
-                            | (UIEventId::Click, UIEventPhase::End)
-                    )
+                event.canvas() == canvas && matches!(event.event_type(), "pointerup" | "pointercancel" | "click")
             })
         {
             self.dismissed_click_away = false;
@@ -159,7 +147,7 @@ impl Menus {
     /// Slint's popups do.
     pub fn observe(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         elements: &Elements,
         commands: &mut UIPresentationCommands,
         now: f64,
@@ -168,53 +156,52 @@ impl Menus {
         if self.raised(event, elements, commands) || self.released(event, elements, commands) {
             return true;
         }
-        match event.payload() {
-            Some(UIActionPayloadData::Popup(opened)) if event.what() == (UIEventId::Popup, UIEventPhase::Start) => {
-                if !matches!(opened.reason, UIPopupReason::Hover | UIPopupReason::Focus)
-                    && !self.popups.contains(&opened.popup)
-                {
-                    self.popups.push(opened.popup);
-                }
-                false
+        let Some(toggle) = event.as_toggle() else {
+            return false;
+        };
+        if toggle.is_open {
+            if !matches!(toggle.reason, UIPopupReason::Hover | UIPopupReason::Focus)
+                && !self.popups.contains(&toggle.popup)
+            {
+                self.popups.push(toggle.popup);
             }
-            Some(UIActionPayloadData::Popup(closed)) if event.what() == (UIEventId::Popup, UIEventPhase::End) => {
-                self.popups.retain(|popup| *popup != closed.popup);
-                // The Escape that closes the component picker goes on to the
-                // editor scope and clears the selection, as in Slint.
-                self.escaped |= closed.reason == UIPopupReason::Escape
-                    && elements.get("component-picker-popup") != Some(closed.popup);
-                let Some(level) = self
-                    .levels
-                    .iter()
-                    .position(|open| elements.get(open.group) == Some(closed.popup))
-                else {
-                    return false;
-                };
-                if level == 0 {
-                    self.finish(commands);
-                } else {
-                    self.levels.truncate(level);
-                    self.focus = self.focus.min(level - 1);
-                    self.forget_hover();
-                }
-                true
+            false
+        } else {
+            self.popups.retain(|popup| *popup != toggle.popup);
+            // The Escape that closes the component picker goes on to the
+            // editor scope and clears the selection, as in Slint.
+            self.escaped |=
+                toggle.reason == UIPopupReason::Escape && elements.get("component-picker-popup") != Some(toggle.popup);
+            let Some(level) = self
+                .levels
+                .iter()
+                .position(|open| elements.get(open.group) == Some(toggle.popup))
+            else {
+                return false;
+            };
+            if level == 0 {
+                self.finish(commands);
+            } else {
+                self.levels.truncate(level);
+                self.focus = self.focus.min(level - 1);
+                self.forget_hover();
             }
-            _ => false,
+            true
         }
     }
 
     /// Runs a press, hover or click on a menu title or row.
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         elements: &Elements,
         commands: &mut UIPresentationCommands,
         text_focused: bool,
         now: f64,
     ) -> bool {
         self.now = now;
-        let kind = event.what();
-        if kind == (UIEventId::Press, UIEventPhase::Start) {
+        let kind = event.event_type();
+        if kind == "pointerdown" {
             self.pressed = None;
         }
         let bar_group = model::popups().find(|group| event.authored_id().strip_suffix("-open") == Some(*group));
@@ -222,36 +209,32 @@ impl Menus {
         if let Some(group) = bar_group.or(switcher) {
             let show = match kind {
                 // Slint's `MenuBarItem` shows its menu as the press lands.
-                (UIEventId::Press, UIEventPhase::Start) => {
+                "pointerdown" => {
                     self.pressed = Some(group);
                     true
                 }
                 // Moving along the bar while a bar menu is up shows the menu
                 // under the pointer instead.
-                (UIEventId::Hover, UIEventPhase::Start) if bar_group.is_some() => {
-                    self.levels.first().is_some_and(|open| {
-                        open.group != group
-                            && open.group != "project-switcher-menu"
-                            && context::root(open.group).is_none()
-                    })
-                }
-                (UIEventId::Command, UIEventPhase::End) => self.pressed.take() != Some(group),
+                "pointerenter" if bar_group.is_some() => self.levels.first().is_some_and(|open| {
+                    open.group != group && open.group != "project-switcher-menu" && context::root(open.group).is_none()
+                }),
+                "command" => self.pressed.take() != Some(group),
                 _ => false,
             };
             if show {
-                self.show(group, event.source(), event.window(), elements, commands, text_focused);
+                self.show(group, event.target(), event.window(), elements, commands, text_focused);
             }
-            return show || kind == (UIEventId::Command, UIEventPhase::End);
+            return show || kind == "command";
         }
         let Some((level, index)) = self.row_of(event, elements) else {
             return false;
         };
         let group = self.levels[level].group;
         match kind {
-            (UIEventId::Hover, UIEventPhase::Start) | (UIEventId::Hover, UIEventPhase::Update) => {
+            "pointerenter" | "pointermove" => {
                 self.hovered = Some((group, index));
             }
-            (UIEventId::Hover, UIEventPhase::End) if self.hovered == Some((group, index)) => {
+            "pointerleave" if self.hovered == Some((group, index)) => {
                 self.hovered = None;
             }
             _ => {}
@@ -260,7 +243,7 @@ impl Menus {
         match kind {
             // A row the pointer moves on becomes current and starts the
             // submenu timer, unless the timer already runs.
-            (UIEventId::Hover, UIEventPhase::Start) | (UIEventId::Hover, UIEventPhase::Update) if row.is_some() => {
+            "pointerenter" | "pointermove" if row.is_some() => {
                 let open = &mut self.levels[level];
                 if open.current == Some(index) {
                     return false;
@@ -270,20 +253,20 @@ impl Menus {
                 self.focus = level;
                 true
             }
-            (UIEventId::Hover, UIEventPhase::End) if row.is_some() && self.levels[level].current == Some(index) => {
+            "pointerleave" if row.is_some() && self.levels[level].current == Some(index) => {
                 self.levels[level].current = None;
                 true
             }
             // A submenu opens as its row is pressed.
-            (UIEventId::Press, UIEventPhase::Start) => {
+            "pointerdown" => {
                 if let Some(Row::Menu(child)) = row {
-                    self.activate(level, Row::Menu(child), Some(event.source()), elements, commands);
+                    self.activate(level, Row::Menu(child), Some(event.target()), elements, commands);
                 }
                 true
             }
-            (UIEventId::Command, UIEventPhase::End) => {
+            "command" => {
                 if let Some(row) = row {
-                    self.activate(level, row, Some(event.source()), elements, commands);
+                    self.activate(level, row, Some(event.target()), elements, commands);
                 }
                 true
             }
@@ -494,16 +477,16 @@ impl Menus {
     }
 
     /// The open level and the row a menu item's event comes from.
-    fn row_of(&self, event: &UIActionEvent, elements: &Elements) -> Option<(usize, usize)> {
+    fn row_of(&self, event: &UIEvent, elements: &Elements) -> Option<(usize, usize)> {
         if event.authored_id() != "menu-command" {
             return None;
         }
-        let view = event.action.collection_view.get()?;
+        let view = event.collection_view()?;
         let level = self
             .levels
             .iter()
             .position(|open| elements.get(open.group) == Some(view))?;
-        let key = event.item_text_key()?;
+        let key = ui_event::item_text_key(event)?;
         let index = lookup(&self.model, &self.context, self.levels[level].group)?
             .entries
             .iter()

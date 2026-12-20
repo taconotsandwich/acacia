@@ -64,17 +64,12 @@ pub fn run_until_idle(app: &mut App) {
         .map(|platform| platform.follow_ups.clone())
         .unwrap_or_default();
     panic!(
-        "the editor still asks for a frame after {FRAME_CAP} frames; the last one {}, {}, asked \
+        "the editor still asks for a frame after {FRAME_CAP} frames; the last one {}, asked \
          for the next frame for {follow_ups:?} and queued the window commands {commands:?}",
         if news {
             "published snapshot news"
         } else {
             "published no snapshot news"
-        },
-        if unread_actions(app) {
-            "left actions unread"
-        } else {
-            "left no action unread"
         },
     );
 }
@@ -194,20 +189,6 @@ fn published_documents(app: &App) -> Option<(Vec<acacia_ui_script::UIDocumentSna
     app.world
         .get_resource::<acacia_ui_script::UIPresentationSnapshot>()
         .map(|snapshot| (snapshot.documents().to_vec(), snapshot.arena().to_vec()))
-}
-
-/// Whether actions were raised that the editor's script has not read yet.
-fn unread_actions(app: &App) -> bool {
-    let (Some(queue), Some(cursor)) = (
-        app.world.get_resource::<acacia_events::EngineEventQueue>(),
-        app.world.get_resource::<acacia_ui_script::UIScriptActionCursor>(),
-    ) else {
-        return false;
-    };
-    queue
-        .iter_from(acacia_events::EventBlock::UI_MASK, cursor.cursor().value())
-        .next()
-        .is_some()
 }
 
 pub fn compiled_document_bytes(markup: &str) -> Vec<u8> {

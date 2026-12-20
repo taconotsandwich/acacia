@@ -43,7 +43,7 @@ impl UIListenerCallback for ManagedListener {
         payload.extend_from_slice(&u32::from(call.options.passive.get()).to_le_bytes());
         payload.extend_from_slice(&u32::from(call.options.once.get()).to_le_bytes());
         let record = payload.len();
-        payload.resize(record + <acacia_ui_api::UIActionEvent as AbiType>::ABI_SIZE as usize, 0);
+        payload.resize(record + <acacia_ui_api::UIEventRecord as AbiType>::ABI_SIZE as usize, 0);
         call.action.abi_write(&mut payload[record..]);
         payload.extend_from_slice(call.arena);
         if let Some(word) = acacia_scripting_ffi::systems::dispatch_ui_event(world, payload) {

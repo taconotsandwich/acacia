@@ -4,11 +4,10 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIEventId, UIEventPhase};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
+use acacia_ui_script::{UIEvent, UIPresentationCommands};
 use acacia_window::{WindowMenu, WindowMenuEntry};
 
-use crate::{actions, elements::Elements, menus::model::item};
+use crate::{actions, elements::Elements, menus::model::item, ui_event};
 
 const COMPONENT: &str = "inspector-component-menu";
 const OVERRIDES: &str = "inspector-overrides-menu";
@@ -44,14 +43,14 @@ impl Menus {
 
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         panel: &InspectorPanel,
         session: &SessionHandle,
         elements: &Elements,
         commands: &mut UIPresentationCommands,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let id = event.authored_id();
-        if event.what() == (UIEventId::Popup, UIEventPhase::End) && matches!(id, COMPONENT | OVERRIDES | MORE) {
+        if ui_event::is_popup_close(event) && matches!(id, COMPONENT | OVERRIDES | MORE) {
             self.cancel();
             return Some(Ok(()));
         }
@@ -59,9 +58,7 @@ impl Menus {
         if snapshot.play_session_state.is_active() {
             return None;
         }
-        let (popup, target) = if id == "inspector-more"
-            && event.what() == (UIEventId::Command, UIEventPhase::End)
-            && panel.target.has_selection
+        let (popup, target) = if id == "inspector-more" && event.event_type() == "command" && panel.target.has_selection
         {
             (MORE, Target::More)
         } else {
@@ -69,16 +66,19 @@ impl Menus {
                 return None;
             }
             // As Slint's header, the menu opens from the title, not the chevron.
-            let asked = id == "field-fold" && event.what() == (UIEventId::ContextMenu, UIEventPhase::End);
+            let asked = matches!(
+                id,
+                "field-fold" | "field-title" | "field-icon" | "field-icon-default" | "field-icon-image"
+            ) && event.event_type() == "contextmenu";
             if id == "inspector-overrides"
-                && event.what() == (UIEventId::Command, UIEventPhase::End)
+                && event.event_type() == "command"
                 && snapshot.selected_is_node_instance
                 && snapshot.inspector_selection_count <= 1
             {
                 (OVERRIDES, Target::Overrides)
-            } else if (id == "field-menu" && event.what() == (UIEventId::Command, UIEventPhase::End)) || asked {
+            } else if (id == "field-menu" && event.event_type() == "command") || asked {
                 let row = panel.rows.iter().find(|row| {
-                    Some(row.key.as_str()) == event.item_text_key()
+                    Some(row.key.as_str()) == ui_event::item_text_key(event)
                         && row.editor_kind == "section-header"
                         && row.is_removable
                 })?;
@@ -98,8 +98,8 @@ impl Menus {
             target,
         });
         if let Some(popup) = elements.get(popup) {
-            commands.declare_access(event.source());
-            commands.open_popup(popup, Some(event.source()));
+            commands.declare_access(event.target());
+            commands.open_popup(popup, Some(event.target()));
         }
         Some(Ok(()))
     }

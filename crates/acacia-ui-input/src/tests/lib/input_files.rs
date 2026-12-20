@@ -180,7 +180,7 @@ fn dialog_answers_dispatch_input_change_and_cancel_in_the_receiving_pass() {
     let (mut world, canvas, one, _) = page(Some(true));
     let seen = Arc::new(Mutex::new(Vec::new()));
     let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
-    for (event, phase) in [INPUT, CHANGE, CANCEL] {
+    for event_type in ["input", "change", "cancel"] {
         let options = UIListenerOptions {
             capture: false.into(),
             passive: true.into(),
@@ -188,7 +188,7 @@ fn dialog_answers_dispatch_input_change_and_cancel_in_the_receiving_pass() {
         };
         let observe = Arc::new(Observe(seen.clone()));
         state
-            .add_event_listener(state.identify(one), event, phase, options, observe)
+            .add_event_listener(state.identify(one), event_type, options, observe)
             .unwrap();
     }
 

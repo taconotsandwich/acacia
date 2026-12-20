@@ -1,4 +1,4 @@
-use acacia_editor_rs::{overlay, EditorOverlay, EditorGui, EditorContext, json, ui::{UIEventId, UIEventPhase}};
+use acacia_editor_rs::{overlay, EditorOverlay, EditorGui, EditorContext, json};
 #[derive(Default)]
 struct Stats;
 #[overlay(id = "fixture.stats", title = "Stats", default_display = true)]
@@ -10,7 +10,7 @@ impl EditorOverlay for Stats {
     fn create_panel_content(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.load("assets/editor/Stats.html")?;
         gui.on_action("stats-apply", |_, gui, action| {
-            if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
+            if action.event_type() == "click" {
                 let presentation = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
                 if let Some(status) = presentation.find_element("stats-status")? {
                     presentation.set_text(status, "applied")?;

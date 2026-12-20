@@ -2,12 +2,12 @@ use acacia_editor::presentation::activity::{debugger_rows, task_rows};
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle};
-use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId, UIValueData};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands, arena_str};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationSnapshot};
+use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId, presentation::UICollectionKey};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::elements::Elements;
 use crate::presentation::{flag, text};
+use crate::ui_event;
 
 mod follow;
 
@@ -45,16 +45,16 @@ impl Activity {
 
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let id = event.authored_id();
         if id == "console-command" {
-            match event.what() {
-                (UIEventId::Input, UIEventPhase::End) if event.subject() == UIPropertyId::TEXT.value() => {
-                    self.command = event.text()?.to_owned();
+            match event.event_type() {
+                "input" if event.subject() == UIPropertyId::TEXT.value() => {
+                    self.command = ui_event::text(event)?.to_owned();
                 }
-                (UIEventId::Submit, UIEventPhase::End) => {
+                "submit" => {
                     let input = std::mem::take(&mut self.command);
                     self.clear_command = true;
                     return Some(
@@ -63,7 +63,7 @@ impl Activity {
                             .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED)),
                     );
                 }
-                (UIEventId::Submit, UIEventPhase::Cancel) => {
+                "cancel" => {
                     self.command.clear();
                     self.clear_command = true;
                 }
@@ -72,20 +72,19 @@ impl Activity {
             return Some(Ok(()));
         }
         if id == "logs" {
-            if event.what() == (UIEventId::Scroll, UIEventPhase::Update) {
+            if event.event_type() == "scroll" {
                 self.follow.scrolled();
                 return Some(Ok(()));
             }
             if matches!(
                 event.changed(),
                 Some(UIPropertyId::SELECTED_INDEX | UIPropertyId::SELECTED_KEYS)
-            ) && let Some(keys) = event.keys()
+            ) && let Some(keys) = ui_event::keys(event)
             {
-                let index = keys
-                    .first()
-                    .and_then(|key| arena_str(event.arena(), key.text))?
-                    .parse::<i32>()
-                    .ok()?;
+                let index = keys.first().and_then(|key| match key {
+                    UICollectionKey::Text(text) => text.parse::<i32>().ok(),
+                    _ => None,
+                })?;
                 return Some(
                     session
                         .with_session(move |session| session.log_view().select(index))
@@ -94,12 +93,8 @@ impl Activity {
             }
         }
         if matches!(id, "log-info" | "log-warn" | "log-error" | "log-collapse")
-            && let Some(UIActionPayloadData::Value(value)) = event.payload()
+            && let Some(value) = ui_event::boolean(event)
         {
-            let UIValueData::Boolean(value) = value.data().ok()? else {
-                return None;
-            };
-            let value = value.get();
             let id = id.to_owned();
             return Some(
                 session
@@ -117,7 +112,7 @@ impl Activity {
                     .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED)),
             );
         }
-        if event.what() != (UIEventId::Command, UIEventPhase::End) {
+        if event.event_type() != "command" {
             return None;
         }
         match id {
@@ -146,7 +141,7 @@ impl Activity {
                     .and_then(crate::actions::result),
             ),
             "task-cancel" => {
-                let job = event.item_text_key()?.parse::<u64>().ok()?;
+                let job = ui_event::item_text_key(event)?.parse::<u64>().ok()?;
                 Some(
                     session
                         .with_services(move |services| {

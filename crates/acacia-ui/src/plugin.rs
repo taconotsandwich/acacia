@@ -31,8 +31,8 @@ use acacia_ui_mount::element_image::{UIElementImages, ui_element_image_pump, ui_
 use acacia_ui_mount::extension::{UIExtensionAttachments, UIMountedExtensions, ui_extension_system};
 use acacia_ui_mount::mounted::UIDocumentStore;
 use acacia_ui_script::{
-    UIPresentationCommands, UIPresentationSnapshot, UIScriptActionCursor, UIScriptCommandResults,
-    ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
+    UIPresentationCommands, UIPresentationSnapshot, UIScriptCommandResults, ui_script_command_system,
+    ui_script_snapshot_system,
 };
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_input::UIOnScreenKeyboard, acacia_ui_input::UIPointerCapture,
@@ -102,9 +102,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // does and the two are never two different things.
     app.add_resource(UIPresentationCommands::new());
     app.add_resource(UIPresentationSnapshot::new());
-    app.add_resource(UIScriptActionCursor::new());
     app.add_resource(UIScriptCommandResults::default());
-    app.world.register_event::<acacia_ui_script::UIActionEvent>();
     if app.world.get_resource::<UIDocumentAssets>().is_none() {
         app.add_resource(UIDocumentAssets::new());
     }
@@ -234,9 +232,6 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // pointer and keys, through the same reducers they use.
     app.add_exclusive_system_to_set(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, ui_accessibility_action_system);
     app.add_exclusive_system_to_set(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, ui_input_system);
-    // Straight after routing, so the actions this frame's input produced are in
-    // front of every reader before any `Update` runs.
-    app.add_exclusive_system_to_set(Phase::EarlyUpdate, UI_EARLY_INPUT_SET, ui_script_action_publish_system);
     app.add_exclusive_system_to_set(
         Phase::EarlyUpdate,
         UI_EARLY_CURSOR_SYNC_SET,

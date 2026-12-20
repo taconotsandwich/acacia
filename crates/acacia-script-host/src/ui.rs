@@ -6,8 +6,8 @@ use core::any::Any;
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 use acacia_ui_api::{
     UICommandId, UICommandListener, UICommandListenerId, UICommandResultValueData, UIDirectResult, UIDispatchOutcome,
-    UIElementId, UIEventId, UIEventPhase, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId,
-    UIListenerOptions, UIMessage, UIMessageRootKind, UIMessageWriter, UIPresentationCommand, UIPresentationCommandData,
+    UIElementId, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, UIMessage,
+    UIMessageRootKind, UIMessageWriter, UIPresentationCommand, UIPresentationCommandData,
     UIPresentationCommands as UICommandBatch,
 };
 use acacia_ui_script::{
@@ -20,7 +20,7 @@ use crate::methods::invoke_instance_callback;
 use crate::registry::records::CallbackStatus;
 use crate::{ctx::ScriptCtx, registry::NativeScriptRegistry};
 
-type Callback = dyn Fn(&mut dyn Any, &mut UIEvent<'_>, &mut ScriptCtx<'_>) -> CallbackStatus + Send + Sync;
+type Callback = dyn Fn(&mut dyn Any, &mut UIEvent, &mut ScriptCtx<'_>) -> CallbackStatus + Send + Sync;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ListenerInstance {
@@ -37,7 +37,7 @@ pub struct UIListener {
 
 impl UIListener {
     /// Bind a method to the instance whose callback owns `ctx`.
-    pub fn method<S: 'static>(ctx: &ScriptCtx<'_>, method: fn(&mut S, &mut UIEvent<'_>, &mut ScriptCtx<'_>)) -> Self {
+    pub fn method<S: 'static>(ctx: &ScriptCtx<'_>, method: fn(&mut S, &mut UIEvent, &mut ScriptCtx<'_>)) -> Self {
         Self {
             instance: ctx.ui_listener_instance(),
             callback: Arc::new(move |instance, event, ctx| {
@@ -74,13 +74,12 @@ impl<'a, 'w> UIPresentation<'a, 'w> {
         Self { ctx, canvas }
     }
 
-    /// Register `listener` on `element` when `element` belongs to this canvas.
-    /// The listener's slot on the element owns it from then on.
+    /// Register `listener` on `element` for DOM `event_type` when `element`
+    /// belongs to this canvas. The listener's slot owns it from then on.
     pub fn add_event_listener(
         &mut self,
         element: UIElementId,
-        event_id: UIEventId,
-        phase: UIEventPhase,
+        event_type: &str,
         options: UIListenerOptions,
         listener: UIListener,
     ) -> Option<UIListenerId> {
@@ -93,16 +92,17 @@ impl<'a, 'w> UIPresentation<'a, 'w> {
         if !canvas_owns_element(world, self.canvas, element) {
             return None;
         }
+        let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
+        let event_type = writer.push_str(event_type).ok()?;
         let command = UIPresentationCommand::new(UIPresentationCommandData::AddEventListener(UICommandListener {
             command: UICommandId::new(1),
             element,
             callback: 0,
-            event: event_id,
-            phase,
+            event_type,
             options,
         }));
         let mut callback: Option<Arc<dyn UIListenerCallback>> = Some(Arc::new(ScriptListener { listener, registry }));
-        match execute_single_command(world, command, &mut |_| callback.take())? {
+        match execute_single_command_with_writer(world, writer, command, &mut |_| callback.take())? {
             UICommandResultValueData::Listener(id) if id.value() != 0 => Some(id),
             _ => None,
         }
@@ -123,19 +123,20 @@ impl<'a, 'w> UIPresentation<'a, 'w> {
             element,
             listener,
         }));
+        let writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
         matches!(
-            execute_single_command(world, command, &mut |_| None),
+            execute_single_command_with_writer(world, writer, command, &mut |_| None),
             Some(UICommandResultValueData::Boolean(value)) if value.get()
         )
     }
 }
 
-fn execute_single_command(
+fn execute_single_command_with_writer(
     world: &World,
+    mut writer: UIMessageWriter,
     command: UIPresentationCommand,
     callbacks: &mut dyn FnMut(u64) -> Option<Arc<dyn UIListenerCallback>>,
 ) -> Option<UICommandResultValueData> {
-    let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
     let commands = writer.push_list(&[command]).ok()?;
     let request = writer
         .finish(&UICommandBatch {
@@ -167,11 +168,6 @@ struct ScriptListener {
 impl UIListenerCallback for ScriptListener {
     fn call(&self, world: &mut World, call: UIListenerCall<'_>, outcome: &mut UIDispatchOutcome) {
         let instance = self.listener.instance;
-        // An attached instance that is disabled keeps its listeners, which wait
-        // until it is enabled again. Teardown removes a detached instance's
-        // listeners, but not while a UI extension or an element image holds
-        // the document store out of the world; the identity keeps those from
-        // calling a script attached to the entity later.
         let live = world.get_resource::<NativeScriptStates>().is_some_and(|states| {
             states.attachment_identity(instance.entity, instance.component) == Some(instance.identity)
                 && states.is_lifecycle_active(instance.entity, instance.component)
@@ -186,7 +182,7 @@ impl UIListenerCallback for ScriptListener {
         else {
             return;
         };
-        let Some(mut event) = UIEvent::new(world, call, outcome) else {
+        let Ok(mut event) = UIEvent::from_listener_call(&call, outcome) else {
             return;
         };
         let callback = &self.listener.callback;
@@ -199,6 +195,7 @@ impl UIListenerCallback for ScriptListener {
             "UI event listener",
             |instance, ctx| callback(instance, &mut event, ctx),
         );
+        event.write_dispatch_outcome(outcome);
         ui_script_command_system(world);
     }
 

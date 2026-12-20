@@ -63,13 +63,13 @@ public sealed partial class EditorApiSurfaceTests
             RegisterGuiWindow();
             EditorWindows.Open<GuiWindow>();
             var window = GuiWindow.Last!;
-            window.Gui!.OnAction("apply", action => window.Handled.Add("second:" + action.Event));
+            window.Gui!.OnAction("apply", action => window.Handled.Add("second:" + action.EventType));
 
             Assert.True(host.Windows.DispatchAction(GuiWindowId, Click("apply")));
             Assert.True(host.Windows.DispatchAction(GuiWindowId, Click("unhandled")));
             Assert.False(host.Windows.DispatchAction("acacia.tests.closed", Click("apply")));
 
-            Assert.Equal(new[] { "first:Click", "second:Click" }, window.Handled);
+            Assert.Equal(new[] { "first:click", "second:click" }, window.Handled);
         }
     }
 
@@ -142,19 +142,26 @@ public sealed partial class EditorApiSurfaceTests
             () => new GuiWindow()
         );
 
-    private static UIActionEvent Click(string authoredId) =>
+    private static UIEvent Click(string authoredId) =>
         new(
-            Frame: 1,
-            Sequence: 1,
-            Window: 0,
-            Source: new UIElementId(1, 1),
-            Event: UIEventId.Click,
-            Phase: UIEventPhase.End,
-            Modifiers: UIActionModifiers.None,
-            Payload: new UIActionPayload.Mount(1),
-            AuthoredId: authoredId,
-            CollectionView: null,
-            CollectionKey: null
+            new UIEventInit(
+                EventType: "click",
+                Target: new UIElementId(1, 1),
+                CurrentTarget: new UIElementId(1, 1),
+                DispatchPhase: UIDispatchPhase.Target,
+                Bubbles: true,
+                Cancelable: true,
+                Composed: true,
+                IsTrusted: true,
+                Frame: 1,
+                Sequence: 1,
+                Window: 0,
+                Modifiers: UIActionModifiers.None,
+                AuthoredId: authoredId,
+                CollectionView: null,
+                CollectionKey: null,
+                Subject: 0
+            )
         );
 
     private sealed class GuiWindow : EditorWindow
@@ -172,7 +179,7 @@ public sealed partial class EditorApiSurfaceTests
         {
             Gui = gui;
             gui.Load("Editor/Palette.html");
-            gui.OnAction("apply", action => Handled.Add("first:" + action.Event));
+            gui.OnAction("apply", action => Handled.Add("first:" + action.EventType));
         }
     }
 }

@@ -7,8 +7,8 @@ use crate::{
 };
 use acacia_editor::{presentation::options::ReferenceOptionRow, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIElementId, UIEventId, UIEventPhase};
-use acacia_ui_script::UIActionEvent;
+use acacia_ui_api::UIElementId;
+use acacia_ui_script::UIEvent;
 
 use super::{run, stamp};
 use acacia_editor_ui::reference_field::{ReferenceField, ReferenceTarget};
@@ -96,13 +96,13 @@ fn rows(view: &IKPanelView, row: &IKRow) -> Vec<ReferenceOptionRow> {
 
 /// The reference field a press in the panel asks to open.
 pub(in crate::shell::animation) fn reference_field(
-    event: &UIActionEvent,
+    event: &UIEvent,
     session: &SessionHandle,
 ) -> Option<(ReferenceField, UIElementId)> {
-    if event.what() != (UIEventId::Command, UIEventPhase::End) || event.authored_id() != "ik-pick" {
+    if event.event_type() != "command" || event.authored_id() != "ik-pick" {
         return None;
     }
-    let path = event.item_text_key()?.to_owned();
+    let path = acacia_editor_ui::ui_event::item_text_key(event)?.to_owned();
     let snapshot = session.read().snapshot;
     let view = snapshot.extensions.get::<IKPanelView>()?;
     let row = view.rows.iter().find(|row| row.path == path)?;
@@ -115,5 +115,5 @@ pub(in crate::shell::animation) fn reference_field(
             stamp: stamp(view),
         }),
     };
-    Some((field, event.source()))
+    Some((field, event.target()))
 }

@@ -73,7 +73,7 @@ internal sealed class ManagedEditorSettingsPageHost
     /// canvas raised since the last call. A canvas mounted for an earlier
     /// showing is ignored.
     /// </summary>
-    internal void Present(ulong instance, ulong canvas)
+    internal void Present(ulong instance, ulong canvas, IReadOnlyList<WireUIEvent>? events = null)
     {
         if (_shown is not { } entry || entry.Instance != instance)
         {
@@ -82,7 +82,7 @@ internal sealed class ManagedEditorSettingsPageHost
 
         entry.Session.PresentAndDispatch(
             canvas,
-            $"Acacia editor settings page '{entry.Path}'",
+            events,
             $"Acacia editor settings page '{entry.Path}' presentation failed",
             () => ReferenceEquals(_shown, entry)
         );

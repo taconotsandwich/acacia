@@ -3,9 +3,9 @@
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}
 
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_script_rs::script::{ScriptCtx, Update, script};
-use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_script_rs::script::{ScriptCtx, UIListener, Update, script};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIListenerOptions};
+use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{TextInputClaims, WindowCommands, WindowInputFrames, WindowMenus, Windows};
 use dock::EditorDock;
 use game_text::GameTextInput;
@@ -66,6 +66,7 @@ pub mod thumbnails;
 mod tree_drag;
 mod tree_input;
 pub mod ui_designer;
+pub mod ui_event;
 mod viewport;
 pub mod wheel;
 pub mod workflow;
@@ -90,12 +91,13 @@ pub mod workflow;
         WindowMenus,
         WindowCommands,
         GameTextInput
-    ),
-    event_read(UIActionEvent)
+    )
 ))]
 #[derive(Default, Clone)]
 pub struct EditorShell {
     document: Option<(UIDocumentInstanceId, u32)>,
+    listened_document: Option<(UIDocumentInstanceId, u32)>,
+    pending_events: Vec<UIEvent>,
     /// Whether the document is shown: it stays hidden until it is laid out
     /// for its window, so a window never opens on the unfilled markup.
     presented: bool,
@@ -108,7 +110,6 @@ pub struct EditorShell {
     component_guis_generation: u64,
     viewport_view: ((i32, bool), String),
     viewport_follows_game_camera_effects: bool,
-    last_action: u64,
     elements: elements::Elements,
     workflow: EditorWorkflow,
     collections: acacia_ui_script::UICollectionRows,
@@ -122,7 +123,7 @@ pub struct EditorShell {
     palette: command_palette::CommandPalette,
     native_context: Option<native_context::NativeContext>,
     native_menus: bool,
-    pending_native_context: Option<UIActionEvent>,
+    pending_native_context: Option<UIEvent>,
     switcher_pressed: bool,
     menu_text_focused: bool,
     projects: projects::Projects,
@@ -142,12 +143,47 @@ pub struct EditorShell {
     follow_up: follow_up::FollowUp,
 }
 
+impl EditorShell {
+    fn bind_listeners(&mut self, cx: &mut ScriptCtx, canvas: acacia_core::Entity, root: UIElementId) {
+        let options = UIListenerOptions {
+            capture: true.into(),
+            passive: true.into(),
+            once: false.into(),
+        };
+        let mut seen = std::collections::BTreeSet::new();
+        for row in acacia_ui_api::UI_EVENT_NAMES {
+            if !seen.insert(row.name) {
+                continue;
+            }
+            let listener = UIListener::method(cx, Self::on_ui_event);
+            let _ = cx
+                .ui_presentation(canvas)
+                .add_event_listener(root, row.name, options, listener);
+        }
+    }
+
+    fn on_ui_event(&mut self, event: &mut UIEvent, _cx: &mut ScriptCtx) {
+        self.pending_events.push(event.clone());
+    }
+}
+
 impl Update for EditorShell {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let Some(session) = cx.resource::<SessionHandle>().map(|handle| handle.clone()) else {
             return;
         };
         let canvas = cx.entity();
+        if let Some((document, generation, root)) = cx.resource::<UIPresentationSnapshot>().and_then(|snapshot| {
+            snapshot
+                .documents()
+                .iter()
+                .find(|document| document.canvas == canvas)
+                .map(|document| (document.document_instance, document.generation, document.root))
+        }) && self.listened_document != Some((document, generation))
+        {
+            self.bind_listeners(cx, canvas, root);
+            self.listened_document = Some((document, generation));
+        }
         let mut found = cx
             .resource::<UIPresentationSnapshot>()
             .map(|snapshot| self.elements.poll(&snapshot))
@@ -262,22 +298,20 @@ impl Update for EditorShell {
         let (menu_changed, claimed) = self.menu_actions(cx, &session, window, text_focused, metrics);
         changed |= menu_changed;
         let now = cx.elapsed();
-        let events: Vec<_> = cx.events::<UIActionEvent>().iter().cloned().collect();
+        let events = std::mem::take(&mut self.pending_events);
         self.dock.begin_frame();
-        let prev_action = self.last_action;
-        self.menus.begin_events(canvas, prev_action, &events, &self.elements);
+        self.menus.begin_events(canvas, &events, &self.elements);
         let modal_before = cx
             .resource::<EditorPlatform>()
             .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
             || self.palette.is_open()
             || self.inspector.picker_open();
         for event in &events {
-            if event.canvas != canvas || event.sequence() <= self.last_action {
+            if event.canvas() != canvas {
                 continue;
             }
-            self.last_action = event.sequence();
             if self.menus.dismissed_click_away() && !menus::Menus::is_bar_trigger(event) {
-                if event.what().0 == acacia_ui_api::UIEventId::Popup
+                if event.event_type() == "toggle"
                     && let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>()
                 {
                     self.menus.observe(event, &self.elements, &mut commands, now);
@@ -381,8 +415,8 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some(UIActionPayloadData::Command(command)) = event.payload()
-                && let Some(result) = self.command(command.action, cx, &session, metrics)
+            if let Some(command) = event.as_command()
+                && let Some(result) = self.command(command.command, cx, &session, metrics)
             {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
@@ -485,7 +519,7 @@ impl Update for EditorShell {
                 continue;
             }
         }
-        self.menus.finish_events(canvas, prev_action, &events);
+        self.menus.finish_events(canvas, &events);
         if let Some(window) = window
             && self.palette.is_open()
         {

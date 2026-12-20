@@ -459,16 +459,23 @@ fn timeline_commands_do_not_apply_while_bounds_are_zero() {
     };
     asset_preview::show(&mut app, "timeline", "assets");
     {
-        let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
+        let store = app.world.resources().borrow::<UIDocumentStore>().unwrap();
+        let document = store.get(entity).unwrap();
+        let mut queue = app
+            .world
+            .resources()
+            .borrow_mut::<acacia_events::EngineEventQueue>()
+            .unwrap();
         queue.begin_frame();
-        let mut stream = acacia_ui_mount::UIActionSink::new(queue);
+        let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
         let payload = acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
             acacia_ui_api::UIActionCommand {
                 action: acacia_ui_api::UIActionId::from_name("timeline-add-track"),
                 argument: acacia_ui_api::UIOptionValue::none(),
             },
         ));
-        assert!(stream.push(
+        assert!(stream.push_mounted(
+            document,
             entity,
             add_track,
             0,
@@ -477,6 +484,7 @@ fn timeline_commands_do_not_apply_while_bounds_are_zero() {
             payload,
         ));
     }
+    while acacia_ui_mount::action_events::dispatch::dispatch_next(&mut app.world).is_some() {}
     run_until_idle(&mut app);
 
     let snapshot = thread.handle().read().snapshot;

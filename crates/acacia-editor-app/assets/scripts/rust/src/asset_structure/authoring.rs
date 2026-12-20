@@ -1,9 +1,8 @@
 use acacia_editor::{presentation::asset_structure::AssetStructurePanel, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIEventId, UIEventPhase};
-use acacia_ui_script::UIActionEvent;
+use acacia_ui_script::UIEvent;
 
-use crate::{actions, elements::Elements};
+use crate::{actions, elements::Elements, ui_event};
 
 #[derive(Clone)]
 struct Target {
@@ -22,17 +21,15 @@ impl Authoring {
     /// runs as the editor's menus do.
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
         elements: &Elements,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if (event.authored_id() == "asset-structure"
             || event
-                .action
-                .collection_view
-                .get()
+                .collection_view()
                 .is_some_and(|view| Some(view) == elements.get("asset-structure")))
-            && event.what() == (UIEventId::ContextMenu, UIEventPhase::End)
+            && event.event_type() == "contextmenu"
         {
             self.target = None;
             let snapshot = session.read().snapshot;
@@ -43,8 +40,7 @@ impl Authoring {
             // Slint selects the row's own id, which is empty for a row without
             // one, as it is for the space below the rows: the menu then acts on
             // the document's body.
-            let element = event
-                .item_text_key()
+            let element = ui_event::item_text_key(event)
                 .filter(|key| !key.starts_with("unidentified:"))
                 .unwrap_or_default()
                 .to_owned();

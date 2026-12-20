@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 
 use acacia_audio_source_graph::authoring::AudioGraphDescriptorKeys as Keys;
 use acacia_editor_protocol::routes::api;
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window, json};
 use acacia_graph::GraphSourceDocument;
 use acacia_graph_editor::routes::api as graph_api;
@@ -50,13 +49,13 @@ impl EditorWindow for AudioGraphWindow {
         self.gui = Some(gui.clone());
         gui.load(DOCUMENT)?;
         gui.on_action(NEW_NAME, |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(action)? {
                 window.new_name = text;
             }
             Ok(())
         })?;
         gui.on_action(CLIP_PATH, |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(action)? {
                 window.clip_path = text;
             }
             Ok(())
@@ -144,7 +143,7 @@ fn button(
     run: fn(&mut AudioGraphWindow) -> Result<(), String>,
 ) -> Result<(), acacia_editor_rs::EditorGuiError> {
     gui.on_action(id, move |window, gui, action| {
-        if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
+        if action.event_type() != "click" {
             return Ok(());
         }
         let message = run(window).err().unwrap_or_default();

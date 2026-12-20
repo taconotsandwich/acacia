@@ -11,9 +11,9 @@ use acacia_events::{
     propagate,
 };
 use acacia_ui_api::{
-    AbiType, UIActionEvent, UIBool, UICommandError, UIDispatchOutcome, UIDispatchPhase, UIElementId, UIEventId,
-    UIEventKey, UIEventPhase, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions,
-    dom_event_name, is_dom_event_name,
+    AbiType, UIBool, UICommandError, UIDispatchOutcome, UIDispatchPhase, UIElementId, UIEventKey, UIEventRecord,
+    UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, dom_event_name,
+    is_dom_event_name,
 };
 
 use super::{BorrowedSource, DeliveryTarget, UIAction, UIActionSource, action_for_delivery};
@@ -136,7 +136,7 @@ impl MountedUIInstance {
     /// Install `callback` for DOM `event_type` on a live element and return
     /// the id of its slot. The slot owns the callback from here; a refused
     /// listener drops it.
-    pub fn add_event_listener_by_name(
+    pub fn add_event_listener(
         &mut self,
         element: UIElementId,
         event_type: &str,
@@ -148,20 +148,6 @@ impl MountedUIInstance {
             return Err(UICommandError::TransactionRejected);
         }
         Ok(self.code_listeners.add(element, event_type, options, callback))
-    }
-
-    /// Install `callback` for `(event, phase)` on a live element and return
-    /// the id of its slot.
-    pub fn add_event_listener(
-        &mut self,
-        element: UIElementId,
-        event: UIEventId,
-        phase: UIEventPhase,
-        options: UIListenerOptions,
-        callback: Arc<dyn UIListenerCallback>,
-    ) -> Result<UIListenerId, UICommandError> {
-        let event_type = dom_event_name(event, phase).ok_or(UICommandError::TransactionRejected)?;
-        self.add_event_listener_by_name(element, event_type, options, callback)
     }
 
     /// Remove the listener `listener` from `element`, dropping its slot and
@@ -392,7 +378,7 @@ fn dispatch_calls(
     action: &UIAction,
     element: UIElementId,
     listeners: Vec<UIListenerSlot>,
-    event: UIActionEvent,
+    event: UIEventRecord,
     arena: &[u8],
     outcome: &mut PropagationOutcome,
 ) {
@@ -425,6 +411,7 @@ fn dispatch_calls(
         listener.callback.call(
             world,
             UIListenerCall {
+                canvas: action.canvas,
                 options: to_ui_options(listener.options),
                 action: event,
                 arena,

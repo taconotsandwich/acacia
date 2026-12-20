@@ -3,16 +3,16 @@ use acacia_editor::{
     state::{DropPosition, EditorPanelSnapshot},
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionModifiers, UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton};
+use acacia_ui_api::{UIActionModifiers, UIElementId, UIPointerButton};
 use acacia_ui_controls::{
     TreeDropTarget, TreeDropZone,
     pointer::{Effect, Event, Phase, PointerGesture, Policy},
     tree_drop_target,
 };
-use acacia_ui_script::{UIActionEvent, UIPresentationSnapshot};
+use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
-use crate::{actions, asset_structure, elements::Elements};
+use crate::{actions, asset_structure, elements::Elements, ui_event};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tree {
@@ -125,7 +125,7 @@ impl TreeDrag {
 
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         snapshot: &UIPresentationSnapshot,
         elements: &Elements,
         session: &SessionHandle,
@@ -133,21 +133,16 @@ impl TreeDrag {
         if self
             .capture
             .as_ref()
-            .is_some_and(|capture| capture.element == event.source())
-            && matches!(
-                event.what(),
-                (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
-            )
+            .is_some_and(|capture| capture.element == event.target())
+            && event.event_type() == "pointercancel"
         {
             self.cancel(session);
             return Some(Ok(()));
         }
-        let UIActionPayloadData::Pointer(pointer) = event.payload()? else {
-            return None;
-        };
-        let point = [pointer.window_x, pointer.window_y];
+        let pointer = event.as_pointer()?;
+        let point = [pointer.client_x, pointer.client_y];
         let model = session.read().snapshot;
-        if event.what() == (UIEventId::Press, UIEventPhase::Start) && pointer.button == UIPointerButton::Primary {
+        if event.event_type() == "pointerdown" && pointer.button == UIPointerButton::Primary {
             // The disclosure chevron and the inline rename field keep their
             // own presses, as they do in Slint.
             if event.authored_id().ends_with("-disclosure") || event.authored_id().ends_with("rename-input") {
@@ -155,12 +150,10 @@ impl TreeDrag {
             }
             let tree = [Tree::Hierarchy, Tree::Structure].into_iter().find(|tree| {
                 event
-                    .action
-                    .collection_view
-                    .get()
+                    .collection_view()
                     .is_some_and(|view| Some(view) == elements.get(tree.element()))
             })?;
-            let key = event.item_text_key()?;
+            let key = ui_event::item_text_key(event)?;
             if key.is_empty() {
                 return None;
             }
@@ -169,19 +162,19 @@ impl TreeDrag {
                 tree,
                 project: model.project_path.clone(),
                 document: tree.document(&model).to_owned(),
-                element: event.source(),
+                element: event.target(),
                 window: event.window(),
             });
             self.gesture.transition(Event::Press, key, point, true, Policy::TREE);
             return Some(Ok(()));
         }
         let capture = self.capture.clone()?;
-        if capture.element != event.source() {
+        if capture.element != event.target() {
             return None;
         }
-        let transition = match event.what() {
-            (UIEventId::Hover, UIEventPhase::Update) => Event::Move,
-            (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary => Event::Release,
+        let transition = match event.event_type() {
+            "pointermove" => Event::Move,
+            "pointerup" if pointer.button == UIPointerButton::Primary => Event::Release,
             _ => return None,
         };
         let key = self.gesture.target.clone();

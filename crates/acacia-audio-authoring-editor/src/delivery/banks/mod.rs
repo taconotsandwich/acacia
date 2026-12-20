@@ -8,7 +8,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use acacia_editor_protocol::routes::api;
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 use acacia_editor_rs::{
     EditorContext, EditorEventKind, EditorGui, EditorWindow, Value, WindowHandle, editor_window, json,
 };
@@ -55,14 +54,14 @@ impl EditorWindow for AudioBanksWindow {
         self.gui = Some(gui.clone());
         gui.load(DOCUMENT)?;
         gui.on_action(GROUP, |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(action)? {
                 window.group = text.trim().to_owned();
                 window.stale = true;
             }
             Ok(())
         })?;
         gui.on_action(BYTES, |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(action)? {
                 window.bytes = text;
             }
             Ok(())
@@ -229,7 +228,7 @@ fn button(
     run: fn(&mut AudioBanksWindow) -> Result<(), String>,
 ) -> Result<(), acacia_editor_rs::EditorGuiError> {
     gui.on_action(id, move |window, gui, action| {
-        if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
+        if action.event_type() != "click" {
             return Ok(());
         }
         window.message = run(window).err().unwrap_or_default();

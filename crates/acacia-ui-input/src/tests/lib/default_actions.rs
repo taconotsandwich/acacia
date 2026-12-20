@@ -30,7 +30,7 @@ const ON_BOX: [f32; 2] = [10.0, 10.0];
 
 /// The sequence the next action published takes.
 fn cursor(world: &World) -> u64 {
-    world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor()
+    world.resource::<acacia_events::EngineEventQueue>().next_cursor()
 }
 
 /// Where each record of `what` published since `from` was delivered, and
@@ -99,14 +99,9 @@ fn listen_once(
         passive: false.into(),
         once: true.into(),
     };
+    let event_type = acacia_ui_api::dom_event_name(what.0, what.1).expect("known DOM event");
     state
-        .add_event_listener(
-            state.identify(node),
-            what.0,
-            what.1,
-            options,
-            std::sync::Arc::new(listener),
-        )
+        .add_event_listener(state.identify(node), event_type, options, std::sync::Arc::new(listener))
         .unwrap();
 }
 

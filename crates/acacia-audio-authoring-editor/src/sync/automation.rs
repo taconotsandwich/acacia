@@ -3,8 +3,7 @@
 
 use acacia_audio::{AudioEvent, Automation, AutomationTarget, ParameterKind};
 use acacia_audio_effects::CurveShape;
-use acacia_editor_rs::ui::presentation::UIActionEvent;
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
+use acacia_editor_rs::ui::UIEvent;
 use acacia_editor_rs::{CurveEdit, CurveEditKind};
 
 use crate::curve::{CurveOutcome, parameter_axis};
@@ -406,17 +405,17 @@ impl AudioPanel for AutomationPanel {
         self.show(host, true)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id()?;
-        if let Some(text) = action_text(&action)? {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: &UIEvent) -> Result<(), PanelError> {
+        let id = action.authored_id();
+        if let Some(text) = action_text(action)? {
             return self.field(host, id, text);
         }
-        match self.curve.action(id, &action)? {
+        match self.curve.action(id, action)? {
             CurveOutcome::Unrelated => {}
             CurveOutcome::Redraw => return Ok(self.curve.present(host.presentation)?),
             CurveOutcome::Edit(edit) => return self.commit(host, edit),
         }
-        if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
+        if action.event_type() != "click" {
             return Ok(());
         }
         host.document.clear_diagnostics();

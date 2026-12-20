@@ -130,17 +130,27 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
     assert_eq!(rows(&app, canvas, "debugger").len(), 3);
     show(&mut app, "log");
     let toggle = source(&app, canvas, "log-info");
-    use acacia_ui_mount::UIActionQueueExt;
-    let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
-    stream.begin_frame();
-    assert!(stream.push_ui_action(
-        canvas,
-        toggle,
-        0,
-        UIEventKey::change(UIPropertyId::VALUE),
-        acacia_ui_api::UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Value(UIValue::boolean(false)))
-    ));
+    {
+        let store = app.world.resources().borrow::<UIDocumentStore>().unwrap();
+        let document = store.get(canvas).unwrap();
+        let mut queue = app
+            .world
+            .resources()
+            .borrow_mut::<acacia_events::EngineEventQueue>()
+            .unwrap();
+        queue.begin_frame();
+        let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
+        assert!(stream.push_mounted(
+            document,
+            canvas,
+            toggle,
+            0,
+            UIEventKey::change(UIPropertyId::VALUE),
+            acacia_ui_api::UIActionModifiers::EMPTY,
+            UIActionPayload::new(UIActionPayloadData::Value(UIValue::boolean(false)))
+        ));
+    }
+    while acacia_ui_mount::action_events::dispatch::dispatch_next(&mut app.world).is_some() {}
     run_until_idle(&mut app);
     assert_eq!(rows(&app, canvas, "logs").len(), 1);
     assert!(!thread.handle().read().snapshot.log_panel.options.show_info);

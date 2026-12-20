@@ -67,11 +67,6 @@ internal static class UIAbi
         internal const int Size = 8;
         internal const int Align = 8;
     }
-    internal static class UIActionCursor
-    {
-        internal const int Size = 8;
-        internal const int Align = 8;
-    }
     internal static class UIElementId
     {
         internal const int Size = 16;
@@ -779,14 +774,6 @@ internal static class UIAbi
         internal const int @reserved = 4;
         internal const int @value = 8;
     }
-    internal static class UIOptionActionReadError
-    {
-        internal const int Size = 32;
-        internal const int Align = 8;
-        internal const int @present = 0;
-        internal const int @reserved = 4;
-        internal const int @value = 8;
-    }
     internal static class UIBindingUpdate
     {
         internal const int Size = 40;
@@ -865,12 +852,6 @@ internal static class UIAbi
         internal const uint Remove = 3;
         internal const uint Clear = 4;
     }
-    internal static class UIActionMount
-    {
-        internal const int Size = 4;
-        internal const int Align = 4;
-        internal const int @mounted_generation = 0;
-    }
     internal static class UIActionScroll
     {
         internal const int Size = 8;
@@ -916,7 +897,6 @@ internal static class UIAbi
         internal const int Size = 4;
         internal const int Align = 4;
         internal const uint None = 0;
-        internal const uint Mount = 1;
         internal const uint Pointer = 2;
         internal const uint Scroll = 3;
         internal const uint Focus = 5;
@@ -932,7 +912,6 @@ internal static class UIAbi
         internal const int Align = 8;
         internal const int Payload = 8;
         internal const uint None = 0;
-        internal const uint Mount = 1;
         internal const uint Pointer = 2;
         internal const uint Scroll = 3;
         internal const uint Focus = 5;
@@ -946,7 +925,6 @@ internal static class UIAbi
     {
         internal const int Size = 4;
         internal const int Align = 4;
-        internal const uint Mount = 0;
         internal const uint Hover = 1;
         internal const uint Press = 2;
         internal const uint Click = 3;
@@ -961,7 +939,6 @@ internal static class UIAbi
         internal const uint Key = 14;
         internal const uint Transition = 15;
         internal const uint Animation = 16;
-        internal const uint Layout = 17;
         internal const uint Load = 18;
         internal const uint Input = 19;
         internal const uint DoubleClick = 20;
@@ -988,7 +965,7 @@ internal static class UIAbi
         internal const uint Target = 1;
         internal const uint Bubble = 2;
     }
-    internal static class UIActionEvent
+    internal static class UIEventRecord
     {
         internal const int Size = 272;
         internal const int Align = 8;
@@ -1007,37 +984,6 @@ internal static class UIAbi
         internal const int @collection_key = 232;
         internal const int @dispatch_phase = 264;
         internal const int @reserved = 268;
-    }
-    internal static class UIActionCursorOverrun
-    {
-        internal const int Size = 16;
-        internal const int Align = 8;
-        internal const int @oldest_available = 0;
-        internal const int @oldest_frame = 8;
-    }
-    internal static class UIActionReadErrorKind
-    {
-        internal const int Size = 4;
-        internal const int Align = 4;
-        internal const uint InvalidCursor = 0;
-        internal const uint CursorOverrun = 1;
-    }
-    internal static class UIActionReadError
-    {
-        internal const int Size = 24;
-        internal const int Align = 8;
-        internal const int Payload = 8;
-        internal const uint InvalidCursor = 0;
-        internal const uint CursorOverrun = 1;
-    }
-    internal static class UIActionBatch
-    {
-        internal const int Size = 56;
-        internal const int Align = 8;
-        internal const int @first_cursor = 0;
-        internal const int @next_cursor = 8;
-        internal const int @error = 16;
-        internal const int @events = 48;
     }
     internal static class UICommandCanvas
     {
@@ -1290,8 +1236,7 @@ internal static class UIAbi
         internal const int @command = 0;
         internal const int @element = 8;
         internal const int @callback = 24;
-        internal const int @event = 32;
-        internal const int @phase = 36;
+        internal const int @event_type = 32;
         internal const int @options = 40;
     }
     internal static class UICommandListenerId
@@ -1501,7 +1446,6 @@ internal static class UIAbi
         internal const int Align = 4;
         internal const uint PresentationCommands = 0;
         internal const uint PresentationSnapshot = 1;
-        internal const uint ActionBatch = 2;
         internal const uint DirectResult = 3;
     }
     internal static class UIAbiMessageHeader
@@ -1522,8 +1466,6 @@ internal static class UIAbi
     {
         switch ((@event, phase))
         {
-            case (0, 0): payload = 1; return true;
-            case (0, 2): payload = 1; return true;
             case (1, 0): payload = 2; return true;
             case (1, 1): payload = 2; return true;
             case (1, 2): payload = 2; return true;
@@ -1559,7 +1501,6 @@ internal static class UIAbi
             case (16, 1): payload = 0; return true;
             case (16, 2): payload = 0; return true;
             case (16, 3): payload = 0; return true;
-            case (17, 2): payload = 0; return true;
             case (19, 2): payload = 6; return true;
             case (19, 3): payload = 6; return true;
             case (20, 2): payload = 2; return true;
@@ -1573,10 +1514,9 @@ internal static class UIAbi
     }
 }
 
-/// <summary>What a semantic UI action is about.</summary>
-public enum UIEventId : uint
+/// <summary>Internal wire identifier for a UI event.</summary>
+internal enum UIEventId : uint
 {
-    Mount = 0,
     Hover = 1,
     Press = 2,
     Click = 3,
@@ -1591,7 +1531,6 @@ public enum UIEventId : uint
     Key = 14,
     Transition = 15,
     Animation = 16,
-    Layout = 17,
     Load = 18,
     Input = 19,
     DoubleClick = 20,
@@ -1602,8 +1541,8 @@ public enum UIEventId : uint
     Reset = 25,
 }
 
-/// <summary>Which stage of an event an action reports.</summary>
-public enum UIEventPhase : uint
+/// <summary>Internal wire stage for a UI event.</summary>
+internal enum UIEventPhase : uint
 {
     Start = 0,
     Update = 1,
@@ -1611,8 +1550,22 @@ public enum UIEventPhase : uint
     Cancel = 3,
 }
 
-/// <summary>Which part of DOM dispatch delivered an action.</summary>
-internal enum UIDispatchPhase : uint
+/// <summary>Internal wire payload kind for a UI event record.</summary>
+internal enum UIActionPayloadKind : uint
+{
+    None = 0,
+    Pointer = 2,
+    Scroll = 3,
+    Focus = 5,
+    Value = 6,
+    Command = 7,
+    Drag = 8,
+    Popup = 9,
+    Wheel = 10,
+}
+
+/// <summary>Which part of DOM dispatch delivered an event.</summary>
+public enum UIDispatchPhase : uint
 {
     Capture = 0,
     Target = 1,
@@ -1745,7 +1698,7 @@ public enum UIPointerButtons : uint
 internal static class UIEventIdExtensions
 {
     /// <summary>Whether the published event at <paramref name="phase"/> bubbles.</summary>
-    public static bool Bubbles(this UIEventId id, UIEventPhase phase) => (id, phase) switch
+    internal static bool Bubbles(this UIEventId id, UIEventPhase phase) => (id, phase) switch
     {
         (UIEventId.Hover, UIEventPhase.Update) => true,
         (UIEventId.Press, UIEventPhase.Start) => true,
@@ -1785,7 +1738,7 @@ internal static class UIEventIdExtensions
     };
 
     /// <summary>Whether the published event at <paramref name="phase"/> is composed.</summary>
-    public static bool Composed(this UIEventId id, UIEventPhase phase) => (id, phase) switch
+    internal static bool Composed(this UIEventId id, UIEventPhase phase) => (id, phase) switch
     {
         (UIEventId.Hover, UIEventPhase.Update) => true,
         (UIEventId.Press, UIEventPhase.Start) => true,
@@ -1823,7 +1776,7 @@ internal static class UIEventIdExtensions
     };
 
     /// <summary>Whether the published event at <paramref name="phase"/> is cancelable.</summary>
-    public static bool Cancelable(this UIEventId id, UIEventPhase phase) => (id, phase) switch
+    internal static bool Cancelable(this UIEventId id, UIEventPhase phase) => (id, phase) switch
     {
         (UIEventId.Click, UIEventPhase.End) => true,
         (UIEventId.Command, UIEventPhase.End) => true,
@@ -1832,5 +1785,54 @@ internal static class UIEventIdExtensions
         (UIEventId.Key, UIEventPhase.End) => true,
         (UIEventId.Reset, UIEventPhase.End) => true,
         _ => false,
+    };
+
+    /// <summary>Canonical lowercase DOM event name for the wire event and phase.</summary>
+    internal static string EventName(this UIEventId id, UIEventPhase phase) => (id, phase) switch
+    {
+        (UIEventId.Hover, UIEventPhase.Start) => "pointerenter",
+        (UIEventId.Hover, UIEventPhase.Update) => "pointermove",
+        (UIEventId.Hover, UIEventPhase.End) => "pointerleave",
+        (UIEventId.Press, UIEventPhase.Start) => "pointerdown",
+        (UIEventId.Press, UIEventPhase.End) => "pointerup",
+        (UIEventId.Press, UIEventPhase.Cancel) => "pointercancel",
+        (UIEventId.Click, UIEventPhase.End) => "click",
+        (UIEventId.Scroll, UIEventPhase.Update) => "scroll",
+        (UIEventId.Scroll, UIEventPhase.End) => "scrollend",
+        (UIEventId.Focus, UIEventPhase.Start) => "focus",
+        (UIEventId.Focus, UIEventPhase.End) => "blur",
+        (UIEventId.Change, UIEventPhase.End) => "change",
+        (UIEventId.Command, UIEventPhase.End) => "command",
+        (UIEventId.Submit, UIEventPhase.End) => "submit",
+        (UIEventId.Submit, UIEventPhase.Cancel) => "cancel",
+        (UIEventId.Input, UIEventPhase.Cancel) => "cancel",
+        (UIEventId.Drag, UIEventPhase.Start) => "dragstart",
+        (UIEventId.Drag, UIEventPhase.Update) => "drag",
+        (UIEventId.Drag, UIEventPhase.End) => "dragend",
+        (UIEventId.Drag, UIEventPhase.Cancel) => "dragend",
+        (UIEventId.DragOver, UIEventPhase.Start) => "dragenter",
+        (UIEventId.DragOver, UIEventPhase.Update) => "dragover",
+        (UIEventId.DragOver, UIEventPhase.End) => "drop",
+        (UIEventId.DragOver, UIEventPhase.Cancel) => "dragleave",
+        (UIEventId.Popup, UIEventPhase.Start) => "toggle",
+        (UIEventId.Popup, UIEventPhase.End) => "toggle",
+        (UIEventId.Key, UIEventPhase.Start) => "keydown",
+        (UIEventId.Key, UIEventPhase.End) => "keyup",
+        (UIEventId.Key, UIEventPhase.Cancel) => "keyup",
+        (UIEventId.Transition, UIEventPhase.Start) => "transitionstart",
+        (UIEventId.Transition, UIEventPhase.End) => "transitionend",
+        (UIEventId.Transition, UIEventPhase.Cancel) => "transitioncancel",
+        (UIEventId.Animation, UIEventPhase.Start) => "animationstart",
+        (UIEventId.Animation, UIEventPhase.Update) => "animationiteration",
+        (UIEventId.Animation, UIEventPhase.End) => "animationend",
+        (UIEventId.Animation, UIEventPhase.Cancel) => "animationcancel",
+        (UIEventId.Input, UIEventPhase.End) => "input",
+        (UIEventId.DoubleClick, UIEventPhase.End) => "dblclick",
+        (UIEventId.ContextMenu, UIEventPhase.End) => "contextmenu",
+        (UIEventId.Wheel, UIEventPhase.End) => "wheel",
+        (UIEventId.FocusIn, UIEventPhase.End) => "focusin",
+        (UIEventId.FocusOut, UIEventPhase.End) => "focusout",
+        (UIEventId.Reset, UIEventPhase.End) => "reset",
+        _ => string.Empty,
     };
 }

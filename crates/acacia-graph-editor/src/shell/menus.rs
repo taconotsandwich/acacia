@@ -4,14 +4,15 @@ use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId};
-use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use super::geometry;
 use acacia_editor_ui::{
     elements::Elements,
     presentation::{flag, text},
+    ui_event,
 };
 
 #[derive(Clone, Default)]
@@ -127,19 +128,19 @@ impl Menus {
 
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
         bounds: [f32; 4],
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if event.authored_id().starts_with("graph-") {
             self.window = event.window();
         }
-        if event.what() == (UIEventId::Popup, UIEventPhase::End) && self.current == Some(event.authored_id()) {
+        if ui_event::is_popup_close(event) && self.current == Some(event.authored_id()) {
             self.cancel(session);
             return Some(Ok(()));
         }
         let owner = self.owner.clone()?;
-        if event.authored_id() == "graph-enum-popup" && event.what() == (UIEventId::Popup, UIEventPhase::Start) {
+        if event.authored_id() == "graph-enum-popup" && ui_event::is_popup_open(event) {
             self.enum_focus = self
                 .view
                 .enum_options
@@ -150,14 +151,10 @@ impl Menus {
         // Hover writes the shared highlight, as Slint's rows do, so the
         // pointer and the arrow keys move one cursor. An enum row also takes
         // focus under the pointer, because Return chooses the focused row.
-        if matches!(
-            event.what(),
-            (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Hover, UIEventPhase::Start)
-        ) && event.authored_id() == "graph-enum-option"
-        {
-            let key = event.item_text_key()?;
+        if matches!(event.event_type(), "focus" | "pointerenter") && event.authored_id() == "graph-enum-option" {
+            let key = ui_event::item_text_key(event)?;
             let index = self.view.enum_options.iter().position(|option| option.value == key)?;
-            if event.what() == (UIEventId::Hover, UIEventPhase::Start) {
+            if event.event_type() == "pointerenter" {
                 self.enum_focus = Some(key.to_owned());
             }
             session.with_services(move |services| {
@@ -167,12 +164,12 @@ impl Menus {
             })?;
             return Some(Ok(()));
         }
-        if event.authored_id() == "graph-create-option" && event.what() == (UIEventId::Hover, UIEventPhase::Start) {
+        if event.authored_id() == "graph-create-option" && event.event_type() == "pointerenter" {
             let index = self
                 .view
                 .rows
                 .iter()
-                .position(|row| Some(row.kind.as_str()) == event.item_text_key())?;
+                .position(|row| Some(row.kind.as_str()) == ui_event::item_text_key(event))?;
             session.with_services(move |services| {
                 services
                     .domain::<GraphSurfaceState>()
@@ -181,18 +178,18 @@ impl Menus {
             return Some(Ok(()));
         }
         if event.authored_id() == "graph-create-filter" {
-            if event.what() == (UIEventId::Input, UIEventPhase::End) && event.subject() == UIPropertyId::TEXT.value() {
-                let filter = event.text()?.to_owned();
+            if event.event_type() == "input" && event.subject() == UIPropertyId::TEXT.value() {
+                let filter = ui_event::text(event)?.to_owned();
                 session.with_services(move |services| {
                     services.domain::<GraphSurfaceState>().filter_create(&owner, &filter)
                 })?;
                 return Some(Ok(()));
             }
-            if event.what() == (UIEventId::Submit, UIEventPhase::End) {
+            if event.event_type() == "submit" {
                 return Some(self.choose(session, None));
             }
         }
-        if event.what() != (UIEventId::Command, UIEventPhase::End) {
+        if event.event_type() != "command" {
             return None;
         }
         match event.authored_id() {
@@ -206,13 +203,15 @@ impl Menus {
                 })?))
             }
             "graph-create-option" | "graph-enum-option" => {
-                Some(self.choose(session, event.item_text_key().map(str::to_owned)))
+                Some(self.choose(session, ui_event::item_text_key(event).map(str::to_owned)))
             }
             "graph-create-exact" if !self.view.filter.is_empty() => {
                 Some(self.choose(session, Some(self.view.filter.clone())))
             }
             "graph-property-enum" => {
-                let (element, property) = event.item_text_key()?.strip_prefix("property:")?.split_once(':')?;
+                let (element, property) = ui_event::item_text_key(event)?
+                    .strip_prefix("property:")?
+                    .split_once(':')?;
                 let element = element.to_owned();
                 let property = property.to_owned();
                 self.cancel(session);

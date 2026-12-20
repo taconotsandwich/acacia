@@ -30,7 +30,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `UIActionSink`: emits one target `EngineEventQueue` record per dispatched DOM event; when a code listener
   hears the event, queues it on the store's shared dispatch queue for `acacia-events::propagate`.
-- Listener slots: `MountedUIInstance::add_event_listener_by_name` stores slots in `acacia-events::ListenerSlots`
+- Listener slots: `MountedUIInstance::add_event_listener` stores slots in `acacia-events::ListenerSlots`
   keyed by element and DOM event name, owning `UIListenerCallback` under a monotonic `UIListenerId`. Dropping the
   slot (removal, `once`, node removal, document replacement, unmount, canvas overwrite, `retain`, store drop)
   releases the callback. `UIDocumentStore::remove_listeners_of` drops every slot one owner holds.

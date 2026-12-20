@@ -109,11 +109,6 @@ impl crate::abi::AbiId for UIListenerId {
     const ABI_REPR: &'static str = <u64 as crate::abi::AbiType>::ABI_NAME;
 }
 
-crate::abi_id! {
-    /// Position in the retained semantic action stream.
-    pub struct UIActionCursor(u64);
-}
-
 impl UIActionId {
     /// Derive the identifier of an authored action name.
     ///

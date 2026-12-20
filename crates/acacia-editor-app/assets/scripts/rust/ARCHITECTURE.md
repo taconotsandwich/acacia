@@ -42,7 +42,7 @@ Package: `acacia-editor`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | crate root | `EditorShell` and its `Update` |
-| `elements`, `collection_elements`, `presentation`, `follow_up` | Element lookup, collection rows, presentation checks, follow-up frames |
+| `elements`, `collection_elements`, `presentation`, `follow_up`, `ui_event` | Element lookup, collection rows, presentation checks, follow-up frames, and `UIEvent` payload helpers |
 | `dock`, `shell_dock` | `EditorDock`, the dock view in `src/dock/view.rs` |
 | `hierarchy`, `tree_drag`, `tree_input`, `rename` | Hierarchy rows, drag and drop, keyboard and rename |
 | `inspector`, `component_guis`, `component_icons` | Inspector rows, drafts, pickers, menus, pointer scrubbing (`src/inspector/scrub.rs`) and component editor GUIs |

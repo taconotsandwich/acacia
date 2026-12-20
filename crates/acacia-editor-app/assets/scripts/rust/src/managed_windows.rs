@@ -398,9 +398,10 @@ mod tests {
     use acacia_core::{AssetId, Entity};
     use acacia_ecs::World;
     use acacia_events::EngineEventQueue;
+    use acacia_ui_api::UIDocumentInstanceId;
+    use acacia_ui_mount::UIDocumentStore;
     use acacia_ui_mount::systems::ui_canvas_sync_system;
     use acacia_ui_mount::test_support::document;
-    use acacia_ui_mount::{UIDocumentStore, UIEventId, UIEventPhase};
     use acacia_ui_script::UIPresentationForwarder;
 
     use super::present_document;
@@ -414,7 +415,7 @@ mod tests {
 
     /// A world presenting [`PALETTE`] on a window canvas that has mounted it,
     /// with the canvas and the document's asset.
-    fn palette_window() -> (World, Entity, AssetId) {
+    fn palette_window() -> (World, Entity, AssetId, UIDocumentInstanceId) {
         let mut world = World::new();
         acacia_ui_mount::canvas::register_canvas_components(&mut world);
         world.insert_resource(EngineEventQueue::new());
@@ -422,43 +423,29 @@ mod tests {
         world.insert_resource(UIPresentationForwarder::default());
         let palette = AssetId::new();
         let canvas = present_document(&mut world, None, palette, document(PALETTE));
-        assert_eq!(sync(&mut world, canvas), [UIEventPhase::Start]);
-        (world, canvas, palette)
+        let instance = sync(&mut world, canvas);
+        (world, canvas, palette, instance)
     }
 
-    /// Run the canvas sync in a frame of its own, and return the mount
-    /// actions the forwarder hands the editor code for `canvas`, in order.
-    fn sync(world: &mut World, canvas: Entity) -> Vec<UIEventPhase> {
+    /// Run the canvas sync in a frame of its own and return the canvas's mounted
+    /// document instance id.
+    fn sync(world: &mut World, canvas: Entity) -> UIDocumentInstanceId {
         world.resource_mut::<EngineEventQueue>().begin_frame();
         ui_canvas_sync_system(world);
-        let world = &*world;
-        let forward = world
-            .resources()
-            .borrow_mut::<UIPresentationForwarder>()
-            .expect("the forwarder is a resource")
-            .forward(world);
-        forward
-            .map(|forward| {
-                forward
-                    .actions()
-                    .iter()
-                    .filter(|action| action.canvas == canvas && action.what().0 == UIEventId::Mount)
-                    .map(|action| action.what().1)
-                    .collect()
-            })
-            .unwrap_or_default()
+        world
+            .resource::<UIDocumentStore>()
+            .get(canvas)
+            .expect("the canvas mounts a document")
+            .document_instance()
     }
 
     #[test]
     fn a_window_given_another_document_unmounts_the_old_one_and_mounts_the_new_one() {
-        let (mut world, canvas, _) = palette_window();
+        let (mut world, canvas, _, before) = palette_window();
         let shown = present_document(&mut world, Some(canvas), AssetId::new(), document(SWATCH));
         assert_eq!(shown, canvas, "the window keeps its canvas");
-        assert_eq!(
-            sync(&mut world, canvas),
-            [UIEventPhase::End, UIEventPhase::Start],
-            "the old document unmounts before the new one mounts"
-        );
+        let after = sync(&mut world, canvas);
+        assert_ne!(after, before, "the old document unmounts before the new one mounts");
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert_eq!(state.element_handle("palette-status"), None);
@@ -467,14 +454,9 @@ mod tests {
 
     #[test]
     fn a_new_revision_of_a_windows_document_replaces_it_in_place() {
-        let (mut world, canvas, palette) = palette_window();
-        let instance = world
-            .resource::<UIDocumentStore>()
-            .get(canvas)
-            .unwrap()
-            .document_instance();
+        let (mut world, canvas, palette, instance) = palette_window();
         present_document(&mut world, Some(canvas), palette, document(PALETTE_REVISED));
-        assert_eq!(sync(&mut world, canvas), [], "a revision does not remount");
+        assert_eq!(sync(&mut world, canvas), instance, "a revision does not remount");
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert_eq!(state.document_instance(), instance);

@@ -296,24 +296,16 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
     // then `Update` forwards it before editor code reads.
     click(&mut shell, canvas, go);
     forward_presentation(&mut shell);
-    let start = acacia_ui_api::UIActionCursor::new(0);
     let read = handle
-        .with_services(move |_| UIPresentationProxy::bound()?.read_actions(start, Some(canvas)).ok())
+        .with_services(move |_| Some(UIPresentationProxy::bound()?.take_events(canvas)))
         .flatten()
-        .expect("the session thread reads the canvas's actions");
+        .expect("the session thread reads the canvas's events");
 
-    let owner = shell
-        .resource::<EngineEventQueue>()
-        .read_ui_actions(start, Some(canvas))
-        .unwrap();
+    let (_, owner) = shell.resource::<EngineEventQueue>().ui_events_since(0, Some(canvas));
     assert_eq!(read, owner, "it reads what the shell's world answers");
-    let message = acacia_ui_api::UIMessage::parse(&read).unwrap();
-    let batch = message.root::<acacia_ui_api::UIActionBatch>().unwrap();
-    let clicks = message
-        .list(batch.events)
-        .unwrap()
-        .into_iter()
-        .filter(|event| event.what() == (UIEventId::Click, UIEventPhase::End) && event.source == go)
+    let clicks = read
+        .iter()
+        .filter(|event| event.event_type() == "click" && event.target() == go)
         .count();
     assert_eq!(clicks, 1);
     thread.stop().unwrap();

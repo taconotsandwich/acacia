@@ -13,10 +13,9 @@ use std::path::Path;
 
 use acacia_launcher::presentation::list::ProjectRow;
 use acacia_ui_api::{
-    UIActionId, UIActionPayloadData, UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId,
-    UIEventId, UIEventPhase,
+    UIActionId, UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId, presentation::UICollectionKey,
 };
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowKeyModifiers, WindowKeyPress};
 
 use crate::commands;
@@ -53,31 +52,36 @@ impl Keys {
         }
     }
 
-    /// Follow one UI action: focus that lands on a project row selects it,
+    /// Follow one UI event: focus that lands on a project row selects it,
     /// and `/` asks for the filter field.
-    pub(crate) fn follow(&mut self, state: &mut LauncherState, event: &UIActionEvent) {
-        match event.what() {
-            (UIEventId::Focus, UIEventPhase::Start) => {
-                let key = event.item_text_key().filter(|key| {
-                    state
-                        .controller
-                        .projects()
-                        .iter()
-                        .any(|project| project.path == Path::new(key))
-                });
+    pub(crate) fn follow(&mut self, state: &mut LauncherState, event: &UIEvent) {
+        match event.event_type() {
+            "focus" => {
+                let key = match event.collection_key() {
+                    Some(UICollectionKey::Text(key))
+                        if state
+                            .controller
+                            .projects()
+                            .iter()
+                            .any(|project| project.path == Path::new(key)) =>
+                    {
+                        Some(key.as_str())
+                    }
+                    _ => None,
+                };
                 self.row = key.map(|key| {
                     if !selected(state, key) {
                         state.select(key);
                     }
-                    event.source()
+                    event.target()
                 });
             }
-            (UIEventId::Focus, UIEventPhase::End) if self.row == Some(event.source()) => {
+            "blur" if self.row == Some(event.target()) => {
                 self.row = None;
             }
             _ => {
-                if let Some(UIActionPayloadData::Command(command)) = event.payload()
-                    && command.action == UIActionId::from_name("--focus-filter")
+                if let Some(command) = event.as_command()
+                    && command.command == UIActionId::from_name("--focus-filter")
                 {
                     self.find = true;
                 }

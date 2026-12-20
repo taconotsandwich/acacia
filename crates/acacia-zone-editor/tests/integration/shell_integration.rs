@@ -161,26 +161,13 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
     use std::collections::{BTreeMap, BTreeSet};
     use std::rc::Rc;
 
-    use acacia_editor_rs::native::{HostRequest, PresentationOperation};
+    use acacia_editor_rs::native::{HostRequest, PresentationOperation, PresentationUIEvent};
     use acacia_editor_rs::ui::{
-        UIActionBatch, UIActionCursor, UIActionEvent, UICommandResult, UICommandResultValue, UICommandResultValueData,
-        UIDirectResult, UIDocumentInstanceId, UIElementId, UIMessage, UIMessageRootKind, UIMessageWriter,
-        UIOptionActionReadError, UIPresentationCommandData, UIPropertyId, UIPropertyValueData,
+        UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult, UIDocumentInstanceId,
+        UIElementId, UIMessage, UIMessageRootKind, UIMessageWriter, UIPresentationCommandData, UIPropertyId,
+        UIPropertyValueData,
     };
     use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, json};
-
-    fn empty_actions(cursor: u64) -> Vec<u8> {
-        let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
-        let events = writer.push_list::<UIActionEvent>(&[]).unwrap();
-        writer
-            .finish(&UIActionBatch {
-                first_cursor: UIActionCursor::new(cursor),
-                next_cursor: UIActionCursor::new(cursor),
-                error: UIOptionActionReadError::none(),
-                events,
-            })
-            .unwrap()
-    }
 
     fn execute(
         message: &[u8],
@@ -246,9 +233,9 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
         HostRequest::Editor { api, .. } => Err(format!("No route '{api}'")),
         HostRequest::ClaimToken => Ok(json!(tokens.replace(tokens.get() + 1))),
         HostRequest::Presentation {
-            operation: PresentationOperation::ReadActions { cursor },
+            operation: PresentationOperation::TakeEvents,
             ..
-        } => Ok(json!(empty_actions(cursor).as_slice())),
+        } => Ok(json!(Vec::<PresentationUIEvent>::new())),
         HostRequest::Presentation {
             operation: PresentationOperation::Execute { message },
             ..

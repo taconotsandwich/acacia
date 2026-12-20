@@ -4,8 +4,7 @@
 use acacia_audio::{
     AudioCodec, AudioConversionProfile, AudioConversionSettings, AudioConversionTarget, CONVERSION_TARGETS,
 };
-use acacia_editor_rs::ui::presentation::UIActionEvent;
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
+use acacia_editor_rs::ui::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelError, PanelHost, action_text};
@@ -219,16 +218,16 @@ impl AudioPanel for ConversionPanel {
         host.set_text(TARGETS, &target_lines(&profile))
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: &UIEvent) -> Result<(), PanelError> {
+        let id = action.authored_id();
         if id == REMOVE {
-            if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
+            if action.event_type() != "click" {
                 return Ok(());
             }
             self.remove_target(host)?;
             return self.present(host);
         }
-        let Some(text) = action_text(&action)? else {
+        let Some(text) = action_text(action)? else {
             return Ok(());
         };
         let result = match id {

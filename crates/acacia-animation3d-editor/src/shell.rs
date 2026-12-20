@@ -1,7 +1,6 @@
 use acacia_editor::state::{EditorPanelSnapshot, SkeletonPreviewMode};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIEventId, UIEventPhase};
-use acacia_ui_script::UIActionEvent;
+use acacia_ui_script::UIEvent;
 
 use acacia_editor_ui::panels::{SHELL_PANELS, ShellPanel, ShellPanelProvider};
 
@@ -36,11 +35,11 @@ impl ShellPanel for SkeletonPreview {
 
     fn handle_preview(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         _bounds: [f32; 4],
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
-        if event.what() != (UIEventId::Command, UIEventPhase::End) {
+        if event.event_type() != "command" {
             return None;
         }
         let mode = match event.authored_id() {

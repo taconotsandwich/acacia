@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
 use acacia_script_rs::script::{ScriptCtx, Update, script};
 use acacia_ui_api::UIElementId;
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
 
 // The mounted driver's test compiles its document from markup, which only a
 // `test-support` build can do.
@@ -28,38 +28,19 @@ static SNAPSHOT_FRAME: AtomicU64 = AtomicU64::new(0);
 static SNAPSHOT_RESULTS: AtomicUsize = AtomicUsize::new(0);
 static RESULT_COMMAND: AtomicU64 = AtomicU64::new(0);
 static RESULT_ERROR: AtomicU32 = AtomicU32::new(NONE);
-static ACTION_COUNT: AtomicUsize = AtomicUsize::new(0);
-static ACTION_EVENT: AtomicU32 = AtomicU32::new(NONE);
-static ACTION_WINDOW: AtomicU64 = AtomicU64::new(0);
 static DRIVER_UPDATES: AtomicUsize = AtomicUsize::new(0);
 static QUEUED: AtomicUsize = AtomicUsize::new(0);
 static DECLARED: AtomicUsize = AtomicUsize::new(0);
 static FIRST_COMMAND: AtomicU64 = AtomicU64::new(0);
 
-/// Read the committed snapshot and this frame's actions.
-#[script(access(resource_read(UIPresentationSnapshot), event_read(UIActionEvent)))]
+/// Read the committed snapshot.
+#[script(access(resource_read(UIPresentationSnapshot)))]
 #[derive(Default, Clone)]
-struct Reader {
-    /// Actions this instance has seen, kept as script state.
-    seen: u32,
-}
+struct Reader;
 
 impl Update for Reader {
     fn update(&mut self, cx: &mut ScriptCtx) {
         READER_UPDATES.fetch_add(1, Ordering::SeqCst);
-        let actions = cx.events::<UIActionEvent>();
-        self.seen += actions.len() as u32;
-        ACTION_COUNT.store(actions.len(), Ordering::SeqCst);
-        match actions.first() {
-            Some(action) => {
-                ACTION_EVENT.store(action.what().0.to_u32(), Ordering::SeqCst);
-                ACTION_WINDOW.store(action.window(), Ordering::SeqCst);
-            }
-            None => {
-                ACTION_EVENT.store(NONE, Ordering::SeqCst);
-                ACTION_WINDOW.store(0, Ordering::SeqCst);
-            }
-        }
         let Some(snapshot) = cx.resource::<UIPresentationSnapshot>() else {
             return;
         };
@@ -135,22 +116,6 @@ pub(crate) fn script_ui_plugin_result_error() -> u32 {
     RESULT_ERROR.load(Ordering::SeqCst)
 }
 
-/// Actions the reader's last update read.
-pub(crate) fn script_ui_plugin_action_count() -> usize {
-    ACTION_COUNT.load(Ordering::SeqCst)
-}
-
-/// The event the first of those actions reports, or `u32::MAX` when there
-/// was none.
-pub(crate) fn script_ui_plugin_action_event() -> u32 {
-    ACTION_EVENT.load(Ordering::SeqCst)
-}
-
-/// The window that action names.
-pub(crate) fn script_ui_plugin_action_window() -> u64 {
-    ACTION_WINDOW.load(Ordering::SeqCst)
-}
-
 /// Number of `Driver::update` calls so far.
 pub(crate) fn script_ui_plugin_driver_updates() -> usize {
     DRIVER_UPDATES.load(Ordering::SeqCst)
@@ -181,9 +146,6 @@ pub(crate) fn script_ui_plugin_reset() {
     SNAPSHOT_RESULTS.store(0, Ordering::SeqCst);
     RESULT_COMMAND.store(0, Ordering::SeqCst);
     RESULT_ERROR.store(NONE, Ordering::SeqCst);
-    ACTION_COUNT.store(0, Ordering::SeqCst);
-    ACTION_EVENT.store(NONE, Ordering::SeqCst);
-    ACTION_WINDOW.store(0, Ordering::SeqCst);
     DRIVER_UPDATES.store(0, Ordering::SeqCst);
     QUEUED.store(0, Ordering::SeqCst);
     DECLARED.store(0, Ordering::SeqCst);

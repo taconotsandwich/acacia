@@ -1,3 +1,4 @@
+using System.Globalization;
 using Acacia.Editor.World;
 
 namespace Acacia.Editor.Inspection;
@@ -212,7 +213,10 @@ internal sealed partial class ComponentEditorRegistry
     /// document on, then run the handlers of the actions that canvas raised
     /// since the last call. Canvases of other surfaces are left alone.
     /// </summary>
-    public void Present(IReadOnlyDictionary<string, ulong> canvases)
+    public void Present(
+        IReadOnlyDictionary<string, ulong> canvases,
+        IReadOnlyDictionary<string, WireUIEvent[]>? events = null
+    )
     {
         foreach (var (id, canvas) in canvases)
         {
@@ -221,9 +225,11 @@ internal sealed partial class ComponentEditorRegistry
                 continue;
             }
 
+            WireUIEvent[]? canvasEvents = null;
+            events?.TryGetValue(canvas.ToString(CultureInfo.InvariantCulture), out canvasEvents);
             open.Session.PresentAndDispatch(
                 canvas,
-                $"The inspector GUI of '{id}'",
+                canvasEvents,
                 $"The inspector GUI of '{id}' failed to present",
                 () => _shown.TryGetValue(id, out var current) && ReferenceEquals(current, open)
             );

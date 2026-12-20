@@ -1,7 +1,4 @@
-use acacia_editor_rs::{
-    EditorGui, FieldDrawer, FieldHandle, PropertyValue, field_drawer,
-    ui::{UIEventId, UIEventPhase},
-};
+use acacia_editor_rs::{EditorGui, FieldDrawer, FieldHandle, PropertyValue, field_drawer};
 #[derive(Default)]
 struct Range;
 #[field_drawer(drawer_attributes::RangeSlider)]
@@ -26,7 +23,7 @@ impl FieldDrawer for Range {
         let field = field.clone();
         gui.load("assets/editor/Turret.html")?;
         gui.on_action("turret-fire", move |_, gui, action| {
-            if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
+            if action.event_type() == "click" {
                 assert!(field.set_value(PropertyValue::Array { items: vec![] }).is_err());
                 field.set_value(PropertyValue::float(max))?;
                 if field.get_value()? != PropertyValue::float(max) {

@@ -19,7 +19,7 @@ public sealed class PresentationProbeWindow : EditorWindow
         gui.Load("assets/editor/Probe.html");
         gui.OnAction("probe-apply", action =>
         {
-            if (!action.Is(UIEventId.Click)) return;
+            if (action.EventType != "click") return;
             var ui = gui.Presentation;
             ui.TryFindElement("probe-note", out var note);
             ui.TryFindElement("probe-gain", out var gain);
@@ -44,7 +44,7 @@ public sealed class PresentationProbeWindow : EditorWindow
         });
         gui.OnAction("probe-restore", action =>
         {
-            if (!action.Is(UIEventId.Click)) return;
+            if (action.EventType != "click") return;
             var ui = gui.Presentation;
             ui.TryFindElement("probe-note", out var note);
             ui.TryFindElement("probe-gain", out var gain);
@@ -56,7 +56,7 @@ public sealed class PresentationProbeWindow : EditorWindow
         });
         gui.OnAction("probe-refused", action =>
         {
-            if (!action.Is(UIEventId.Click)) return;
+            if (action.EventType != "click") return;
             var ui = gui.Presentation;
             ui.TrySetBinding(UIBindingId.FromName("note-width"), new UIValue.Text("not-a-number"));
             ui.ReplaceCollection(Rows, [Row(Key(1), "kept")]);

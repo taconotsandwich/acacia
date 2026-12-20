@@ -283,7 +283,7 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
     }
     let shown_ev = state.identify(state.find_authored_node("shown-ev").unwrap());
     state
-        .add_event_listener_by_name(
+        .add_event_listener(
             shown_ev,
             "click",
             acacia_ui_api::UIListenerOptions {

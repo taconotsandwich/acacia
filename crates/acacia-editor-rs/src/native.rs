@@ -79,12 +79,34 @@ pub enum GuiTarget {
     Inspector { section: String },
 }
 
+/// One wire-encoded UI event forwarded from the host presentation proxy.
+#[doc(hidden)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PresentationUIEvent {
+    pub frame: u64,
+    pub sequence: u64,
+    pub wire: Vec<u8>,
+}
+
+#[cfg(feature = "plugin")]
+impl PresentationUIEvent {
+    /// Decode the wire event for a canvas entity encoded as raw bits.
+    pub fn decode(&self, canvas_bits: u64) -> Result<acacia_ui_api::UIEvent, acacia_ui_api::AbiDecodeError> {
+        acacia_ui_api::UIEvent::from_wire_bytes(
+            acacia_core::Entity::new(canvas_bits as u32, (canvas_bits >> 32) as u32),
+            &self.wire,
+            self.frame,
+            self.sequence,
+        )
+    }
+}
+
 #[doc(hidden)]
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum PresentationOperation {
     Execute { message: Vec<u8> },
-    ReadActions { cursor: u64 },
+    TakeEvents,
 }
 pub type HostDispatch = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
 pub type PluginDispatch = unsafe extern "C" fn(*const u8, i32, *mut u8, i32, Option<HostDispatch>) -> i32;

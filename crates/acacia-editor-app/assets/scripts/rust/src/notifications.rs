@@ -1,6 +1,8 @@
 use acacia_editor_host::notifications::{AUTO_DISMISS, EditorNotification, NotificationKind, NotificationQueue};
-use acacia_ui_api::{UIActionId, UIActionPayloadData, UIDocumentInstanceId};
-use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_api::{UIActionId, UIDocumentInstanceId};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+
+use crate::ui_event;
 
 #[derive(Clone, Default)]
 pub struct Notifications {
@@ -61,14 +63,14 @@ impl Notifications {
             .reduce(f64::min)
     }
 
-    pub fn handle(&mut self, event: &UIActionEvent) -> bool {
-        let Some(UIActionPayloadData::Command(command)) = event.payload() else {
+    pub fn handle(&mut self, event: &UIEvent) -> bool {
+        let Some(command) = event.as_command() else {
             return false;
         };
-        if command.action != UIActionId::from_name("--dismiss-notification") {
+        if command.command != UIActionId::from_name("--dismiss-notification") {
             return false;
         }
-        if let Some(id) = event.item_text_key().and_then(|key| key.parse().ok()) {
+        if let Some(id) = ui_event::item_text_key(event).and_then(|key| key.parse().ok()) {
             self.queue.dismiss(id);
             self.deadlines.retain(|(known, _)| *known != id);
         }

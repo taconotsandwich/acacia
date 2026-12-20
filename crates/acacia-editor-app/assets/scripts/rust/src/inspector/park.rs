@@ -9,9 +9,8 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIEventId, UIEventPhase};
 use acacia_ui_controls::field::FieldEvent;
-use acacia_ui_script::UIActionEvent;
+use acacia_ui_script::UIEvent;
 
 use super::{Edit, Inspector, commit};
 
@@ -25,11 +24,11 @@ impl Inspector {
     /// or the target the edit was typed against.
     pub fn commit_before_press(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
-        if event.what() != (UIEventId::Press, UIEventPhase::Start)
-            || self.draft.as_ref().is_none_or(|(source, _)| *source == event.source())
+        if event.event_type() != "pointerdown"
+            || self.draft.as_ref().is_none_or(|(source, _)| *source == event.target())
         {
             return None;
         }

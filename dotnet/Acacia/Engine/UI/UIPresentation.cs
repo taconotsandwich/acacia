@@ -223,29 +223,29 @@ public sealed partial class UIPresentation
         }).Success;
 
     /// <summary>
-    /// Register a callback on a live element. The listener's slot on the
-    /// element holds the callback until the listener is removed, its
-    /// <c>once</c> delivery runs, or its element leaves the document.
+    /// Register a callback on a live element for the lowercase DOM event name
+    /// <paramref name="eventType"/> (for example <c>"click"</c> or <c>"keydown"</c>).
+    /// The listener's slot on the element holds the callback until the listener
+    /// is removed, its <c>once</c> delivery runs, or its element leaves the document.
     /// </summary>
     public UIListenerId? AddEventListener(
         UIElementId element,
-        UIEventId eventId,
-        UIEventPhase phase,
+        string eventType,
         UIListenerOptions options,
         UIListener listener
     )
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(eventType);
         ArgumentNullException.ThrowIfNull(listener);
         ulong handle = MarshalHelper.AllocTarget(listener);
         UIWire.Result answer;
         try
         {
-            answer = Call(UIAbi.UIPresentationCommand.AddEventListener, UIAbi.UICommandListener.Size, (_, a) =>
+            answer = Call(UIAbi.UIPresentationCommand.AddEventListener, UIAbi.UICommandListener.Size, (b, a) =>
             {
                 UIMessageBuilder.Element(a, UIAbi.UICommandListener.element, element);
                 UIMessageBuilder.U64(a, UIAbi.UICommandListener.callback, handle);
-                UIMessageBuilder.U32(a, UIAbi.UICommandListener.@event, (uint)eventId);
-                UIMessageBuilder.U32(a, UIAbi.UICommandListener.phase, (uint)phase);
+                b.Text(a, UIAbi.UICommandListener.event_type, eventType);
                 int offset = UIAbi.UICommandListener.options;
                 UIMessageBuilder.U32(a, offset + UIAbi.UIListenerOptions.capture, options.Capture ? 1U : 0U);
                 UIMessageBuilder.U32(a, offset + UIAbi.UIListenerOptions.passive, options.Passive ? 1U : 0U);
@@ -273,12 +273,6 @@ public sealed partial class UIPresentation
             UIMessageBuilder.U64(a, UIAbi.UICommandListenerId.listener, listener.Value);
         });
         return answer.Success && answer.Boolean;
-    }
-
-    internal UIActionBatch ReadActions(UIActionCursor cursor)
-    {
-        EnsurePresented();
-        return EngineEventDispatcher.ReadUIActions(_canvas.Bits, cursor);
     }
 
     public bool TryGetBinding(UIBindingId binding, out UIValue value)

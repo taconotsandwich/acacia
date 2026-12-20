@@ -5,16 +5,12 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_theme as theme;
-use acacia_ui_api::{
-    UIActionPayloadData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIPointerButton, UIPropertyId,
-};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIPointerButton, UIPropertyId};
 use acacia_ui_controls::value_edit::{ValueContext, ValueEffect};
-use acacia_ui_script::{
-    UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot,
-};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::WindowInputFrames;
 
-use crate::{collection_elements::CollectionElements, elements::Elements, presentation};
+use crate::{collection_elements::CollectionElements, elements::Elements, presentation, ui_event};
 
 /// The folder pane's width bounds, as Slint's splitter clamps them.
 const FOLDER_PANE: (f32, f32) = (120.0, 400.0);
@@ -114,7 +110,7 @@ impl AssetBrowser {
 
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
         elements: &Elements,
         now: f64,
@@ -124,9 +120,9 @@ impl AssetBrowser {
             apply_zoom(effect, session);
             return Some(Ok(()));
         }
-        match (event.authored_id(), event.what(), event.payload()) {
-            ("asset-entry", (UIEventId::Command, UIEventPhase::End), _) => {
-                let key = event.item_text_key()?.to_owned();
+        match (event.authored_id(), event.event_type()) {
+            ("asset-entry", "command") => {
+                let key = ui_event::item_text_key(event)?.to_owned();
                 return Some(crate::actions::result(session.command(move |session| {
                     if let Some(folder) = key.strip_prefix("folder:") {
                         session.set_asset_browser_folder(folder)
@@ -138,50 +134,47 @@ impl AssetBrowser {
                 })?));
             }
             // One click anywhere on a folder row scopes the browser to it.
-            (_, (UIEventId::Click, UIEventPhase::End), Some(UIActionPayloadData::Pointer(pointer)))
-                if pointer.button == UIPointerButton::Primary
+            (_, "click")
+                if event
+                    .as_pointer()
+                    .is_some_and(|pointer| pointer.button == UIPointerButton::Primary)
                     && event
-                        .action
-                        .collection_view
-                        .get()
+                        .collection_view()
                         .is_some_and(|view| Some(view) == elements.get("folders")) =>
             {
-                let folder = event.item_text_key()?.to_owned();
+                let folder = ui_event::item_text_key(event)?.to_owned();
                 if folder != session.read().snapshot.asset_browser_folder {
                     return Some(crate::actions::result(
                         session.command(move |session| session.set_asset_browser_folder(&folder))?,
                     ));
                 }
             }
-            ("asset-filter", (UIEventId::Input, UIEventPhase::End), _)
-                if event.subject() == UIPropertyId::TEXT.value() =>
-            {
-                let text = event.text()?.to_owned();
+            ("asset-filter", "input") if event.subject() == UIPropertyId::TEXT.value() => {
+                let text = ui_event::text(event)?.to_owned();
                 session.with_session(move |session| session.presentation_mut().assets.filter = text)?;
             }
             // Escape empties the search and leaves it, as Slint's field does.
-            ("asset-filter", (UIEventId::Submit, UIEventPhase::Cancel), _) => {
+            ("asset-filter", "cancel") => {
                 session.with_session(|session| session.presentation_mut().assets.filter.clear())?;
                 self.clear_focus = Some(event.window());
             }
             // The splitter sets the folder pane's width from the pointer on
             // press and through the drag, as Slint's does.
-            ("asset-splitter", kind, Some(UIActionPayloadData::Pointer(pointer))) => {
+            ("asset-splitter", "pointercancel") => {
+                self.splitting = false;
+            }
+            ("asset-splitter", kind) => {
+                let pointer = event.as_pointer()?;
                 match kind {
-                    (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary => {
-                        self.splitting = true
-                    }
-                    (UIEventId::Hover, UIEventPhase::Update) if self.splitting => {}
-                    (UIEventId::Press, UIEventPhase::End) | (UIEventId::Press, UIEventPhase::Cancel) => {
+                    "pointerdown" if pointer.button == UIPointerButton::Primary => self.splitting = true,
+                    "pointermove" if self.splitting => {}
+                    "pointerup" => {
                         self.splitting = false;
                         return Some(Ok(()));
                     }
                     _ => return None,
                 }
-                self.folder_width = (pointer.window_x - self.body).clamp(FOLDER_PANE.0, FOLDER_PANE.1);
-            }
-            ("asset-splitter", (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End), _) => {
-                self.splitting = false;
+                self.folder_width = (pointer.client_x - self.body).clamp(FOLDER_PANE.0, FOLDER_PANE.1);
             }
             _ => return None,
         }

@@ -10,7 +10,7 @@ use crate::{
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -251,7 +251,7 @@ impl MontagePanel {
 
     pub(super) fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();
@@ -261,7 +261,7 @@ impl MontagePanel {
         if id == "montage-create-name" {
             return self.fields.handle_create_name(event);
         }
-        let row = event.item_text_key().map(str::to_owned);
+        let row = acacia_editor_ui::ui_event::item_text_key(event).map(str::to_owned);
         let field = row.as_ref().map_or_else(|| id.to_owned(), |row| format!("{id}#{row}"));
         let (value, expected) = match self.fields.handle_field_event(event, &field, false)? {
             DraftFieldAction::Pending => return Some(Ok(())),

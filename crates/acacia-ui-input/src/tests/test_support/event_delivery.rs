@@ -41,7 +41,7 @@ pub(crate) fn listen(world: &mut World, node: u32, event_type: &str, capture: bo
     let (_, state) = store.iter_mut().next().unwrap();
     let target = state.identify(node);
     state
-        .add_event_listener_by_name(
+        .add_event_listener(
             target,
             event_type,
             UIListenerOptions {
