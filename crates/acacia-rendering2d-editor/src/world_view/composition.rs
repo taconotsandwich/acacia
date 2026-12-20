@@ -47,7 +47,7 @@ fn configure_project_composition(app: &mut App, root: &Path) {
     }
     let features = app.world.resource::<AcaciaRenderer>().feature_info();
     app.add_plugin(acacia_render2d::InterleavedCamera2DPlugin);
-    let mut renderers = app.world.resource_mut::<CameraRenderers>();
+    let renderers = app.world.resource_mut::<CameraRenderers>();
     let jobs = renderers.remove_kind_cameras(CameraSourceKind::Camera2D).unwrap();
     let pipeline = renderers.kind_renderer_mut(CameraSourceKind::Camera2D).unwrap();
     pipeline.add_feature(Box::new(AcaciaImmediateOverlayFeature));
@@ -63,7 +63,7 @@ pub(super) fn select_project_composition(world: &mut World, enabled: bool) -> bo
     let Some(jobs) = world.get_resource::<DirectCameraJobs>().map(|jobs| jobs.0) else {
         return false;
     };
-    let mut renderers = world.resource_mut::<CameraRenderers>();
+    let renderers = world.resource_mut::<CameraRenderers>();
     if enabled {
         renderers.register_kind_cameras(CameraSourceKind::Camera2D, jobs);
         true
