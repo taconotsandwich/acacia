@@ -575,5 +575,38 @@ fn prepare_lights_keeps_shadow_slots_independent_for_co_resident_area_components
     shadow_slots::check_co_resident_components(world);
 }
 
+#[test]
+fn prepare_lights_new_light_buffer_starts_zeroed_even_over_recycled_memory() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let size = crate::light_buffer::BUFFER_SIZE;
+    let mut buffers = BufferStore::new();
+    let mut bind_groups = acacia_gpu::BindGroupStore::new();
+
+    let dirty = vec![0xFFu8; size as usize];
+    for _ in 0..8 {
+        let scratch = buffers.create(
+            &gpu,
+            &BufferDescriptor::labeled(
+                "dirty_light_buffer_seed",
+                size,
+                BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+            ),
+        );
+        buffers.write(&gpu, scratch, 0, &dirty).unwrap();
+        let _ = pollster::block_on(gpu.read_buffer(buffers.get(scratch).unwrap(), 0..16, None)).unwrap();
+        buffers.destroy(scratch).unwrap();
+    }
+
+    let light_buffer = LightBuffer3D::new(&gpu, &mut buffers, &mut bind_groups);
+    let bytes = pollster::block_on(gpu.read_buffer(buffers.get(light_buffer.buffer).unwrap(), 0..size, None))
+        .expect("newly created light buffer can be read back");
+    assert!(
+        bytes.iter().all(|&byte| byte == 0),
+        "new LightBuffer3D must start zeroed before any upload_lights call"
+    );
+}
+
 #[path = "cloud_cookie.rs"]
 mod prepare_lights_cloud_cookie;

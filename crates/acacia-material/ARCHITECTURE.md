@@ -94,7 +94,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `AcaciaTransparentFeature` GPU-culls per view (`transparent_cull_sort.wgsl`),
    sorts back to front via `KeyedSort`, and compacts indirect draws.
 7. Missing lighting inputs bind placeholders that change nothing: zeroed
-   shadow uniforms, zero sky irradiance, an occlusion of 1.
+   light buffer and shadow uniforms, zero sky irradiance, an occlusion of 1.
 8. `retarget_material_pipelines` rebuilds pipelines built for other
    formats or sample counts before anything binds them this frame.
 9. `shader-authoring` is a tooling feature no game-linked edge turns on
