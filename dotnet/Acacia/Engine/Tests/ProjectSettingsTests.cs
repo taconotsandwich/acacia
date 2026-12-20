@@ -410,17 +410,17 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderPipeline_LoadProjectCameraRenderer_ThrowsWhenUnset()
+    public void AcaciaRenderPipelineAsset_LoadProjectCameraRenderer_ThrowsWhenUnset()
     {
         DataBridge.ClearCache();
 
         Assert.Throws<InvalidOperationException>(() =>
-            AcaciaRenderPipeline.LoadProjectCameraRenderer(CameraSourceKind.Camera3D)
+            AcaciaRenderPipelineAsset.LoadProjectCameraRenderer(CameraSourceKind.Camera3D)
         );
     }
 
     [Fact]
-    public void AcaciaRenderPipeline_LoadProjectCameraRenderer_LoadsConfiguredRenderer()
+    public void AcaciaRenderPipelineAsset_LoadProjectCameraRenderer_LoadsConfiguredRenderer()
     {
         DataBridge.ClearCache();
         var rendererId = AssetId.New();
@@ -437,7 +437,7 @@ public partial class ProjectSettingsTests
             $"type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"{rendererId}\""
         );
 
-        var renderer = AcaciaRenderPipeline.LoadProjectCameraRenderer(CameraSourceKind.Camera3D);
+        var renderer = AcaciaRenderPipelineAsset.LoadProjectCameraRenderer(CameraSourceKind.Camera3D);
 
         Assert.Equal(rendererId, renderer.Id);
         Assert.Equal(new[] { gbufferId, tonemapId }, renderer.FeatureAssets.Select(asset => asset.Id).ToArray());

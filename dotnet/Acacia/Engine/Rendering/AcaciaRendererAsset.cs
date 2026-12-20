@@ -919,5 +919,5 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
         return settings;
     }
 
-    public void ApplyToNative() => AcaciaRenderPipeline.ApplyRenderer(this);
+    public void ApplyToNative() => ApplyRenderer(this);
 }

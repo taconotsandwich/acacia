@@ -289,4 +289,56 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
 
         diagnostics.AddRange(handle.Asset.Validate());
     }
+
+    internal static AcaciaRendererAsset LoadProjectCameraRenderer(CameraSourceKind sourceKind)
+    {
+        var renderer = TryLoadProjectCameraRenderer(sourceKind);
+        if (renderer is null)
+            throw new InvalidOperationException(
+                $"Project render pipeline has no default {sourceKind} renderer assigned."
+            );
+        return renderer;
+    }
+
+    /// <summary>
+    /// Load the project's configured renderer asset, or <c>null</c> when the
+    /// project has no default renderer assigned. Throws when a renderer is
+    /// configured but cannot be loaded -- the startup merge surfaces that as a
+    /// hard failure rather than a silent skip.
+    /// </summary>
+    internal static AcaciaRendererAsset? TryLoadProjectCameraRenderer(CameraSourceKind sourceKind)
+    {
+        var settings = ProjectSettings.Get<AcaciaRenderPipelineAsset>();
+        return sourceKind switch
+        {
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            CameraSourceKind.Camera3D => LoadProjectCameraRenderer(settings.DefaultCameraRenderer3D, sourceKind),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+            CameraSourceKind.Camera2D => LoadProjectCameraRenderer(settings.DefaultCameraRenderer2D, sourceKind),
+#endif
+            _ => throw new ArgumentOutOfRangeException(nameof(sourceKind), sourceKind, null),
+        };
+    }
+
+    private static AcaciaRendererAsset? LoadProjectCameraRenderer<T>(
+        AssetRef<T> rendererRef,
+        CameraSourceKind sourceKind
+    )
+        where T : AcaciaRendererAsset
+    {
+        if (rendererRef.IsEmpty)
+            return null;
+
+        using var handle = Assets.Load(rendererRef);
+        if (!handle.IsLoaded)
+        {
+            var error = handle.Error ?? "Unknown asset load failure.";
+            throw new InvalidOperationException(
+                $"Project render pipeline {sourceKind} renderer '{rendererRef}' failed to load: {error}"
+            );
+        }
+
+        return handle.Asset;
+    }
 }
