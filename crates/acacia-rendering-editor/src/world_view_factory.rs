@@ -63,7 +63,12 @@ fn compile_renderers(project: &std::path::Path) -> Result<acacia_loader::Rendere
         &acacia_asset::ImportTarget::editor(),
         &acacia_runtime::render_feature_registry(packages.enabled()),
     )
-    .map_err(WorldViewError::renderer)
+    .map_err(|error| match error {
+        acacia_render::config::ProjectRendererCompileError::MissingTargetManifest { .. } => {
+            WorldViewError::MissingEditorImportManifest
+        }
+        other => WorldViewError::renderer(other),
+    })
 }
 
 /// The project's baked camera renderers, which a World View assembles as a

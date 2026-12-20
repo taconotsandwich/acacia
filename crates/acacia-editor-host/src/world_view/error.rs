@@ -26,6 +26,9 @@ pub enum WorldViewError {
     #[error("{0}")]
     AcaciaRendererConfig(#[source] Box<acacia_render::config::RenderConfigError>),
 
+    #[error("project import store has no editor manifest yet")]
+    MissingEditorImportManifest,
+
     #[error("{0}")]
     Renderer(#[source] Box<dyn std::error::Error + Send + Sync>),
 }

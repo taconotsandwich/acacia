@@ -392,3 +392,66 @@ fn initialize_renderers_sets_project_root_when_project_omits_rendering() {
         );
     }
 }
+
+#[test]
+fn missing_editor_import_manifest_reports_waiting_state_without_error() {
+    crate::initialize_editor_registry();
+    let mut session = EditorSession::from_state(acacia_editor::state::EditorState::default());
+    let mut views = crate::world_view::WorldViews {
+        viewport: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+        asset_preview: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+        game_view: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+        thumbnails: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+    };
+
+    renderers::apply_compiled_world_view_renderer(
+        &mut session,
+        &mut views,
+        Err(crate::world_view::WorldViewError::MissingEditorImportManifest),
+    );
+
+    let entries = session.snapshot().console_entries;
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0].level, acacia_editor::state::ConsoleLevel::Info);
+    assert!(
+        entries[0].message.contains("first editor import"),
+        "{}",
+        entries[0].message
+    );
+    assert!(
+        !entries[0].message.contains("authored renderer failed"),
+        "{}",
+        entries[0].message
+    );
+}
+
+#[test]
+fn broken_authored_renderer_still_reports_console_error() {
+    crate::initialize_editor_registry();
+    let mut session = EditorSession::from_state(acacia_editor::state::EditorState::default());
+    let mut views = crate::world_view::WorldViews {
+        viewport: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+        asset_preview: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+        game_view: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+        thumbnails: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+    };
+
+    renderers::apply_compiled_world_view_renderer(
+        &mut session,
+        &mut views,
+        Err(crate::world_view::WorldViewError::renderer(std::io::Error::other(
+            "invalid render_pipeline settings",
+        ))),
+    );
+
+    let entries = session.snapshot().console_entries;
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0].level, acacia_editor::state::ConsoleLevel::Error);
+    assert!(
+        entries[0]
+            .message
+            .contains("authored renderer failed: invalid render_pipeline settings"),
+        "{}",
+        entries[0].message
+    );
+}

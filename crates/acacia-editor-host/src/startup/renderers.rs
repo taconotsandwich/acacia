@@ -1,6 +1,6 @@
 use crate::scene_view_mode;
 use crate::viewport_startup::{configure_viewport_project_assets, load_initial_world, project_supports_render};
-use crate::world_view::WorldViews;
+use crate::world_view::{WorldViewConfiguration, WorldViewError, WorldViews};
 use acacia_editor::{session::EditorSession, state::ConsoleEntry};
 use acacia_paths::AcaciaPaths;
 
@@ -57,7 +57,40 @@ pub fn initialize_renderers(session: &mut EditorSession, visible: &mut WorldView
     visible
         .viewport
         .set_view_mode(saved.unwrap_or_else(|| scene_view_mode::project_default(&project)));
-    match crate::world_view::factory::compile_world_view_renderer(&project) {
+    apply_compiled_world_view_renderer(
+        session,
+        visible,
+        crate::world_view::factory::compile_world_view_renderer(&project),
+    );
+    match load_initial_world(session) {
+        Ok(Some(world)) => {
+            if let Err(error) = visible.viewport.reload_world(&world) {
+                session.push_console_entry(ConsoleEntry::error(
+                    format!("viewport world load failed: {error}"),
+                    "viewport",
+                ));
+            }
+            if let Err(error) = visible.game_view.reload_runtime_world(&world) {
+                session.push_console_entry(ConsoleEntry::error(
+                    format!("game view world load failed: {error}"),
+                    "game view",
+                ));
+            }
+        }
+        Ok(None) => {}
+        Err(error) => session.push_console_entry(ConsoleEntry::error(
+            format!("viewport world load failed: {error}"),
+            "viewport",
+        )),
+    }
+}
+
+pub(crate) fn apply_compiled_world_view_renderer(
+    session: &mut EditorSession,
+    visible: &mut WorldViews,
+    compiled: Result<Option<Box<dyn WorldViewConfiguration>>, WorldViewError>,
+) {
+    match compiled {
         Ok(Some(config)) => {
             for (renderer, source) in [
                 (&mut *visible.viewport, "viewport"),
@@ -80,29 +113,17 @@ pub fn initialize_renderers(session: &mut EditorSession, visible: &mut WorldView
             }
         }
         Ok(None) => {}
+        Err(WorldViewError::MissingEditorImportManifest) => {
+            tracing::info!(
+                "skipping authored renderer startup configuration: editor import manifest is not yet present"
+            );
+            session.push_console_entry(ConsoleEntry::info(
+                "Authored renderers are waiting for the project's first editor import; using default view renderers.",
+                "viewport",
+            ));
+        }
         Err(error) => session.push_console_entry(ConsoleEntry::error(
             format!("authored renderer failed: {error}"),
-            "viewport",
-        )),
-    }
-    match load_initial_world(session) {
-        Ok(Some(world)) => {
-            if let Err(error) = visible.viewport.reload_world(&world) {
-                session.push_console_entry(ConsoleEntry::error(
-                    format!("viewport world load failed: {error}"),
-                    "viewport",
-                ));
-            }
-            if let Err(error) = visible.game_view.reload_runtime_world(&world) {
-                session.push_console_entry(ConsoleEntry::error(
-                    format!("game view world load failed: {error}"),
-                    "game view",
-                ));
-            }
-        }
-        Ok(None) => {}
-        Err(error) => session.push_console_entry(ConsoleEntry::error(
-            format!("viewport world load failed: {error}"),
             "viewport",
         )),
     }

@@ -92,3 +92,32 @@ fn the_world_view_compiles_the_3d_default_renderer_when_2d_package_is_absent() {
         "{error}"
     );
 }
+
+#[test]
+fn the_world_view_distinguishes_missing_editor_import_manifest_from_broken_renderers() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path();
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
+    )
+    .unwrap();
+    let settings = project.join("settings/project/render_pipeline.acaciadata");
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    std::fs::write(
+        &settings,
+        "type = \"AcaciaRenderPipelineAsset\"\n\
+         default_camera3d_renderer = \"11111111-1111-4111-8111-111111111111\"\n",
+    )
+    .unwrap();
+    let error = (crate::world_view_factory::WORLD_VIEW_FACTORY.compile_renderer)(project)
+        .err()
+        .expect("a project opened before its first import has no editor manifest");
+    assert!(
+        matches!(
+            error,
+            acacia_editor_host::world_view::WorldViewError::MissingEditorImportManifest
+        ),
+        "{error}"
+    );
+}
