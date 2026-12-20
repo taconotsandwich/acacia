@@ -214,6 +214,7 @@ editor-package-acacia-audio = [
 editor-package-acacia-graph = [
     "editor-package-acacia-ui",
     "acacia-editor-manifest?/editor-package-acacia-graph",
+    "acacia-editor-shaders?/acacia-graph",
 ]
 editor-package-acacia-video = [
     "editor-package-acacia-ui",

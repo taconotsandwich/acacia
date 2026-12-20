@@ -382,6 +382,8 @@ editor-package-acacia-http-server = [
 editor-package-acacia-graph = [
     "editor-package-acacia-ui",
     "acacia-editor-manifest/editor-package-acacia-graph",
+    "acacia-import/acacia-graph",
+    "acacia-editor-shaders/acacia-graph",
     "acacia-graph-editor/host",
     "acacia-graph-editor/shell",
     "acacia-animation3d-editor?/graph",
