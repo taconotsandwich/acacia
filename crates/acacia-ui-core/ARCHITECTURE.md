@@ -28,7 +28,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/compiled.rs` | `CompiledUIDocument`, `CompiledUIDocumentParts`, schema version |
 | `src/compiled/validate.rs` | the check every document passes before it exists |
 | `src/compiled/node.rs`, `src/compiled/strings.rs`, `src/compiled/source.rs` | nodes, the string table, source locations |
-| `src/compiled/style.rs` | compiled rules, keyframes, font faces and stylesheet links |
+| `src/compiled/style.rs` | compiled rules (with cascade layer paths), keyframes, font faces and stylesheet links |
 | `src/compiled/binding.rs`, `src/compiled/collection.rs`, `src/compiled/table.rs`, `src/compiled/text.rs` | `CompiledBindingTarget`, bindings, item templates, tables, writable text slots |
 | `src/compiled/component.rs`, `src/compiled/package.rs` | component expansions, package requirements |
 | `src/compiled/loader.rs`, `src/compiled/error.rs` | `CompiledUIDocumentLoader`, `CompiledUIDocumentError` |
@@ -70,9 +70,9 @@ Package: `acacia-ui`. Zone: runtime.
    `acacia-ui-paint`.
 7. The CSS loader drops what it cannot honor and logs each
    `CssDiagnostic` against the asset.
-8. Inline rules, `@keyframes` and `@font-face` rules are stored in tree
-   order, and each `CompiledStylesheetLink` records how many of each
-   precede it, so a runtime cascades a linked sheet at its link.
+8. Inline rules, `@keyframes`, `@font-face` and `@layer` declarations are
+   stored in tree order, and each `CompiledStylesheetLink` records how many
+   of each precede it, so a runtime cascades a linked sheet at its link.
    Validation refuses a link placed before an earlier one or past the
    styles the document holds.
 9. Selector specificity is derived from the stored selector components

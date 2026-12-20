@@ -78,6 +78,7 @@ fn document_parts(components: &[&str]) -> (CompiledUIDocumentParts, Vec<Compiled
         rules: Vec::new(),
         keyframes: Vec::new(),
         font_faces: Vec::new(),
+        layer_order: Vec::new(),
         stylesheet_links: Vec::new(),
         local_ids: vec![CompiledLocalId { name, element: LABEL }],
         text_slots: vec![CompiledTextSlot {
@@ -163,6 +164,7 @@ fn link(href: CompiledStringId, (rules, keyframes, font_faces): (u32, u32, u32))
         rules,
         keyframes,
         font_faces,
+        layers: 0,
     }
 }
 
@@ -176,6 +178,7 @@ fn styled_parts() -> (CompiledUIDocumentParts, CompiledStringId) {
         order: 0,
         condition: None,
         containers: Vec::new(),
+        layer: Vec::new(),
         declarations: Vec::new(),
     });
     parts.keyframes.push(CompiledKeyframes {

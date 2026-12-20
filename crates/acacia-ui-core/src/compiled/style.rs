@@ -23,6 +23,9 @@ pub struct CompiledStyleRule {
     /// The container conditions the rule was written under, outermost first,
     /// in canonical form. Empty for a rule written under no `@container`.
     pub containers: Vec<acacia_ui_style::ContainerCondition>,
+    /// The cascade layer path the rule belongs to, outermost segment first.
+    /// Empty for an unlayered rule.
+    pub layer: Vec<acacia_ui_style::LayerSegment>,
     /// The rule's declarations, in authored order.
     pub declarations: Vec<acacia_ui_style::Declaration>,
 }
@@ -80,4 +83,6 @@ pub struct CompiledStylesheetLink {
     pub keyframes: u32,
     /// How many of the document's `@font-face` rules precede the link.
     pub font_faces: u32,
+    /// How many of the document's `@layer` declarations precede the link.
+    pub layers: u32,
 }

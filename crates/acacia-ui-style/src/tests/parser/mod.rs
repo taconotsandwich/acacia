@@ -57,4 +57,5 @@ include!("clip_path.rs");
 include!("filter.rs");
 include!("math.rs");
 include!("media.rs");
+include!("supports.rs");
 include!("text_paint.rs");

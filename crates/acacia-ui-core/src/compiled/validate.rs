@@ -515,16 +515,18 @@ impl Checker<'_> {
             self.string(face.family)?;
             self.string(face.src)?;
         }
-        let mut earlier = (0, 0, 0);
+        let mut earlier = (0, 0, 0, 0);
         for (index, link) in self.parts.stylesheet_links.iter().enumerate() {
             self.string(link.href)?;
-            let place = (link.rules, link.keyframes, link.font_faces);
+            let place = (link.rules, link.keyframes, link.font_faces, link.layers);
             if place.0 < earlier.0
                 || place.1 < earlier.1
                 || place.2 < earlier.2
+                || place.3 < earlier.3
                 || place.0 as usize > self.parts.rules.len()
                 || place.1 as usize > self.parts.keyframes.len()
                 || place.2 as usize > self.parts.font_faces.len()
+                || place.3 as usize > self.parts.layer_order.len()
             {
                 return Err(CompiledUIDocumentError::StylesheetLinkOutOfPlace { index: index as u32 });
             }

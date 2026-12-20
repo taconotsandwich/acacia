@@ -7,6 +7,7 @@ use cssparser::{
 
 use crate::font_face::FontFaceRule;
 use crate::keyframes::KeyframesRule;
+use crate::layer::{LayerDeclaration, LayerSegment};
 use crate::media::container::{ContainerCondition, QueryContainers};
 use crate::media::parse::{container_condition, media_condition};
 use crate::media::{MediaCondition, MediaEnvironment};
@@ -25,6 +26,7 @@ pub(crate) mod gradient;
 pub(crate) mod grid_tracks;
 mod keyframes;
 pub(crate) mod shorthand;
+mod supports;
 pub(crate) mod text_paint;
 pub(crate) mod transform;
 pub(crate) mod values;
@@ -127,6 +129,9 @@ pub struct StyleRule {
     /// The container conditions the rule was written under, outermost first,
     /// one per `@container` block it stands inside. All of them have to hold.
     pub containers: Vec<ContainerCondition>,
+    /// The cascade layer path the rule belongs to, outermost segment first.
+    /// Empty for an unlayered rule.
+    pub layer: Vec<LayerSegment>,
 }
 
 impl StyleRule {
@@ -171,6 +176,8 @@ pub struct Stylesheet {
     pub keyframes: Vec<KeyframesRule>,
     /// The `@font-face` rules declared by the sheet, in authored order.
     pub font_faces: Vec<FontFaceRule>,
+    /// The `@layer` declarations encountered in the sheet, in authored order.
+    pub layer_order: Vec<LayerDeclaration>,
 }
 
 pub fn parse_stylesheet(css: &str) -> Result<Stylesheet, StyleParseError> {
@@ -207,11 +214,13 @@ pub fn parse_stylesheet_with_diagnostics(css: &str) -> (Stylesheet, Vec<CssDiagn
     diagnostics.sort_by_key(|d| (d.location.line, d.location.column));
     let keyframes = std::mem::take(&mut rule_parser.keyframes);
     let font_faces = std::mem::take(&mut rule_parser.font_faces);
+    let layer_order = std::mem::take(&mut rule_parser.layer_order);
     (
         Stylesheet {
             rules: rules.into(),
             keyframes,
             font_faces,
+            layer_order,
         },
         diagnostics,
     )
@@ -316,6 +325,7 @@ pub fn parse_style_rule(
         declarations,
         condition,
         containers,
+        layer: Vec::new(),
     })
 }
 
@@ -493,6 +503,12 @@ struct TopLevelParser {
     keyframes: Vec<KeyframesRule>,
     /// The `@font-face` rules read so far, in authored order.
     font_faces: Vec<FontFaceRule>,
+    /// The cascade layer declarations encountered so far, in authored order.
+    layer_order: Vec<LayerDeclaration>,
+    /// The enclosing `@layer` path while parsing nested blocks.
+    layer_stack: Vec<LayerSegment>,
+    /// Counter for unique anonymous `@layer { ... }` blocks in this sheet.
+    next_anonymous_layer: u32,
 }
 
 type CssParseError = ParseError<DropPayload>;
@@ -526,6 +542,7 @@ impl<'i> QualifiedRuleParser<'i> for TopLevelParser {
             declarations,
             condition: None,
             containers: Vec::new(),
+            layer: self.layer_stack.clone(),
         }])
     }
 }

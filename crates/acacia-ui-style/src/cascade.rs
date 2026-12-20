@@ -3,10 +3,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 
 mod blockify;
+mod layers;
 mod owner_open;
 mod structure;
 mod user_agent;
 pub use blockify::blockify_display;
+use layers::LayerRankTable;
 pub use structure::{StructuralMatches, structural_matches};
 use user_agent::{
     UA_BASE_SELECT_STYLESHEET, UA_CONTROL_DEFAULTS_STYLESHEET, UA_ENGINE_ELEMENTS_STYLESHEET,
@@ -114,6 +116,7 @@ impl StyleContext<'_> {
 struct MatchedDeclaration<'a> {
     value: &'a SpecifiedValue,
     important: bool,
+    layer_rank: usize,
     specificity: Specificity,
     source_order: usize,
     origin: CascadeOrigin,
@@ -122,16 +125,22 @@ struct MatchedDeclaration<'a> {
 
 impl MatchedDeclaration<'_> {
     /// What the cascade orders this declaration by, weakest first.
-    fn weight(&self) -> (u8, u8, Specificity, usize) {
+    fn weight(&self) -> (u8, u8, usize, Specificity, usize) {
         let origin_rank = match (self.origin, self.important) {
             (CascadeOrigin::UserAgent, false) => 0,
             (CascadeOrigin::Author, false) => 1,
             (CascadeOrigin::Author, true) => 0,
             (CascadeOrigin::UserAgent, true) => 1,
         };
+        let layer_weight = if self.important {
+            usize::MAX - self.layer_rank
+        } else {
+            self.layer_rank
+        };
         (
             u8::from(self.important),
             origin_rank,
+            layer_weight,
             self.specificity,
             self.source_order,
         )
@@ -170,12 +179,16 @@ impl StyleResolver {
         scope: StyleContext<'_>,
     ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
         let svg_pres_decls = svg_presentation_declarations(dom, node_index);
+        let author_layers = LayerRankTable::from_stylesheets(stylesheets, scope.media);
+        let ua_layers = LayerRankTable::empty();
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
 
         // Collect UA stylesheet matches first.
         Self::collect_matches(
             &UA_STYLESHEET,
+            0,
+            &ua_layers,
             CascadeOrigin::UserAgent,
             AppearanceGate::Always,
             dom,
@@ -187,6 +200,8 @@ impl StyleResolver {
         );
         Self::collect_matches(
             &UA_ENGINE_ELEMENTS_STYLESHEET,
+            0,
+            &ua_layers,
             CascadeOrigin::UserAgent,
             AppearanceGate::Always,
             dom,
@@ -198,6 +213,8 @@ impl StyleResolver {
         );
         Self::collect_matches(
             &UA_CONTROL_DEFAULTS_STYLESHEET,
+            0,
+            &ua_layers,
             CascadeOrigin::UserAgent,
             AppearanceGate::ReplaceableControl,
             dom,
@@ -209,6 +226,8 @@ impl StyleResolver {
         );
         Self::collect_matches(
             &UA_BASE_SELECT_STYLESHEET,
+            0,
+            &ua_layers,
             CascadeOrigin::UserAgent,
             AppearanceGate::BaseSelect,
             dom,
@@ -219,13 +238,14 @@ impl StyleResolver {
             &mut order,
         );
 
-        // SVG presentation attributes sit at author origin with zero
-        // specificity before any author stylesheet rule, so every CSS rule
+        // SVG presentation attributes sit at author origin below all `@layer`
+        // and unlayered CSS rules with zero specificity, so every CSS rule
         // (including `*`) overrides them while they beat UA rules and inheritance.
         for decl in &svg_pres_decls {
             matched.push(MatchedDeclaration {
                 value: &decl.value,
                 important: false,
+                layer_rank: LayerRankTable::presentation_attr_rank(),
                 specificity: [0; 3],
                 source_order: order,
                 origin: CascadeOrigin::Author,
@@ -238,9 +258,11 @@ impl StyleResolver {
         // reached by the `::picker(select)` rules its select matches, with the
         // picker's own state after the pseudo-element.
         let picker_owner = dom.select_picker_owner(node_index);
-        for stylesheet in stylesheets {
+        for (sheet_index, stylesheet) in stylesheets.iter().enumerate() {
             Self::collect_matches(
                 stylesheet,
+                sheet_index,
+                &author_layers,
                 CascadeOrigin::Author,
                 AppearanceGate::Always,
                 dom,
@@ -253,6 +275,8 @@ impl StyleResolver {
             if picker_owner.is_some() {
                 Self::collect_matches(
                     stylesheet,
+                    sheet_index,
+                    &author_layers,
                     CascadeOrigin::Author,
                     AppearanceGate::Always,
                     dom,
@@ -267,6 +291,7 @@ impl StyleResolver {
 
         Self::collect_declarations(
             dom.inline_declarations(node_index),
+            author_layers.unlayered_rank(),
             CascadeOrigin::Author,
             &mut matched,
             &mut order,
@@ -314,12 +339,15 @@ impl StyleResolver {
         stylesheets: &[Stylesheet],
         scope: StyleContext<'_>,
     ) -> Option<ComputedStyle> {
+        let author_layers = LayerRankTable::from_stylesheets(stylesheets, scope.media);
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
 
-        for stylesheet in stylesheets {
+        for (sheet_index, stylesheet) in stylesheets.iter().enumerate() {
             Self::collect_matches(
                 stylesheet,
+                sheet_index,
+                &author_layers,
                 CascadeOrigin::Author,
                 AppearanceGate::Always,
                 dom,
@@ -381,6 +409,8 @@ impl StyleResolver {
             owner: node_index,
             open,
         };
+        let author_layers = LayerRankTable::from_stylesheets(stylesheets, scope.media);
+        let ua_layers = LayerRankTable::empty();
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
         let defaults = match slot {
@@ -389,14 +419,27 @@ impl StyleResolver {
             PseudoElement::FileSelectorButton => Some(&*UA_FILE_SELECTOR_BUTTON_STYLESHEET),
             _ => None,
         };
-        let origins = defaults
-            .map(|sheet| (sheet, CascadeOrigin::UserAgent))
-            .into_iter()
-            .chain(stylesheets.iter().map(|sheet| (sheet, CascadeOrigin::Author)));
-        for (stylesheet, origin) in origins {
+        if let Some(sheet) = defaults {
+            Self::collect_matches(
+                sheet,
+                0,
+                &ua_layers,
+                CascadeOrigin::UserAgent,
+                AppearanceGate::Always,
+                dom,
+                node_index,
+                Some((slot, PseudoState::empty())),
+                scope,
+                &mut matched,
+                &mut order,
+            );
+        }
+        for (sheet_index, stylesheet) in stylesheets.iter().enumerate() {
             Self::collect_matches(
                 stylesheet,
-                origin,
+                sheet_index,
+                &author_layers,
+                CascadeOrigin::Author,
                 AppearanceGate::Always,
                 dom,
                 node_index,
@@ -422,6 +465,7 @@ impl StyleResolver {
         parent_style: &ComputedStyle,
         scope: StyleContext<'_>,
     ) -> ComputedStyle {
+        let ua_layers = LayerRankTable::empty();
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
         for stylesheet in [
@@ -431,6 +475,8 @@ impl StyleResolver {
         ] {
             Self::collect_matches(
                 stylesheet,
+                0,
+                &ua_layers,
                 CascadeOrigin::UserAgent,
                 AppearanceGate::Always,
                 dom,
@@ -443,6 +489,7 @@ impl StyleResolver {
         }
         Self::collect_declarations(
             dom.inline_declarations(node_index),
+            ua_layers.unlayered_rank(),
             CascadeOrigin::Author,
             &mut matched,
             &mut order,
@@ -461,6 +508,8 @@ impl StyleResolver {
     #[allow(clippy::too_many_arguments)]
     fn collect_matches<'a>(
         stylesheet: &'a Stylesheet,
+        sheet_index: usize,
+        layers: &LayerRankTable,
         origin: CascadeOrigin,
         gate: AppearanceGate,
         dom: &dyn DomAccess,
@@ -491,10 +540,12 @@ impl StyleResolver {
                 )
                 .then(|| selector.specificity());
             if let Some(spec) = matched_here {
+                let layer_rank = layers.rank_of(sheet_index, &rule.layer);
                 for declaration in &rule.declarations {
                     matched.push(MatchedDeclaration {
                         value: &declaration.value,
                         important: declaration.important,
+                        layer_rank,
                         specificity: spec,
                         source_order: *order,
                         origin,
@@ -512,6 +563,7 @@ impl StyleResolver {
     /// origin, which is what a runtime override beats an authored one with.
     fn collect_declarations<'a>(
         declarations: &'a [Declaration],
+        unlayered_rank: usize,
         origin: CascadeOrigin,
         matched: &mut Vec<MatchedDeclaration<'a>>,
         order: &mut usize,
@@ -520,6 +572,7 @@ impl StyleResolver {
             matched.push(MatchedDeclaration {
                 value: &declaration.value,
                 important: declaration.important,
+                layer_rank: unlayered_rank,
                 specificity: [usize::MAX; 3],
                 source_order: *order,
                 origin,

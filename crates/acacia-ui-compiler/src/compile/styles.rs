@@ -58,7 +58,31 @@ impl DocumentBuilder<'_> {
         };
         let (stylesheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
         self.report_css(&diagnostics, range);
+        let anon_base = self.next_anonymous_layer;
+        let mut max_anon = 0u32;
+        let remap_layer = |layer: &[acacia_ui_style::LayerSegment], max_anon: &mut u32| {
+            layer
+                .iter()
+                .map(|seg| match seg {
+                    acacia_ui_style::LayerSegment::Named(name) => acacia_ui_style::LayerSegment::Named(name.clone()),
+                    acacia_ui_style::LayerSegment::Anonymous(id) => {
+                        let shifted = id.saturating_add(1);
+                        if shifted > *max_anon {
+                            *max_anon = shifted;
+                        }
+                        acacia_ui_style::LayerSegment::Anonymous(anon_base.saturating_add(*id))
+                    }
+                })
+                .collect()
+        };
+        for decl in &stylesheet.layer_order {
+            self.layer_order.push(acacia_ui_style::LayerDeclaration {
+                path: remap_layer(&decl.path, &mut max_anon),
+                condition: decl.condition.clone(),
+            });
+        }
         for rule in &stylesheet.rules {
+            let layer = remap_layer(&rule.layer, &mut max_anon);
             for selector in &rule.selectors {
                 let order = self.rules.len() as u32;
                 self.rules.push(CompiledStyleRule {
@@ -66,10 +90,12 @@ impl DocumentBuilder<'_> {
                     order,
                     condition: rule.condition.clone(),
                     containers: rule.containers.clone(),
+                    layer: layer.clone(),
                     declarations: rule.declarations.clone(),
                 });
             }
         }
+        self.next_anonymous_layer = self.next_anonymous_layer.saturating_add(max_anon);
         for rule in &stylesheet.keyframes {
             let name = self.strings.intern(&rule.name);
             self.keyframes.push(CompiledKeyframes {
@@ -114,6 +140,7 @@ impl DocumentBuilder<'_> {
             rules: self.rules.len() as u32,
             keyframes: self.keyframes.len() as u32,
             font_faces: self.font_faces.len() as u32,
+            layers: self.layer_order.len() as u32,
         });
     }
 

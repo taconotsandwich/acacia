@@ -61,7 +61,7 @@ pub use text::{CompiledTextSlot, writable_text_slot};
 /// `compiled/declarations.txt` tracks both the schema version and every stored
 /// declaration shape, and the importer's cache key follows its digest so stale
 /// imports rebuild.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 2;
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 3;
 
 /// The tables a compiled document is made of.
 ///
@@ -87,6 +87,9 @@ pub struct CompiledUIDocumentParts {
     /// Every `@font-face` rule from the document's inline `<style>` blocks, in
     /// the same tree order as `rules`.
     pub font_faces: Vec<CompiledFontFace>,
+    /// Every `@layer` declaration from the document's inline `<style>` blocks,
+    /// in the same tree order as `rules`.
+    pub layer_order: Vec<acacia_ui_style::LayerDeclaration>,
     /// Every linked stylesheet, in tree order, each with its place among the
     /// inline styles.
     pub stylesheet_links: Vec<CompiledStylesheetLink>,
@@ -285,6 +288,12 @@ impl CompiledUIDocument {
     #[doc(hidden)]
     pub fn font_faces(&self) -> &[CompiledFontFace] {
         &self.parts.font_faces
+    }
+
+    /// Every `@layer` declaration the document makes, in tree order.
+    #[doc(hidden)]
+    pub fn layer_order(&self) -> &[acacia_ui_style::LayerDeclaration] {
+        &self.parts.layer_order
     }
 
     /// Every linked stylesheet, in tree order, each with its place among the

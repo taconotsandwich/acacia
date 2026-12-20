@@ -27,6 +27,7 @@ fn compiled_conditions_preserve_evaluation_and_dependencies() {
             .unwrap(),
         ),
         containers: vec![parse_container_condition("card (min-height: 200px)").unwrap()],
+        layer: Vec::new(),
         declarations: Vec::new(),
     });
     let document = CompiledUIDocument::new(parts).unwrap();

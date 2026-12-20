@@ -47,18 +47,42 @@ pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUIDocument {
     let mut rules = Vec::new();
     let mut keyframes = Vec::new();
     let mut font_faces = Vec::new();
+    let mut layer_order = Vec::new();
+    let mut next_anon = 0u32;
     for sheet in sheets {
+        let anon_base = next_anon;
+        let mut max_anon = 0u32;
+        let remap = |path: &[acacia_ui_style::LayerSegment], max_anon: &mut u32| {
+            path.iter()
+                .map(|seg| match seg {
+                    acacia_ui_style::LayerSegment::Named(name) => acacia_ui_style::LayerSegment::Named(name.clone()),
+                    acacia_ui_style::LayerSegment::Anonymous(id) => {
+                        *max_anon = (*max_anon).max(id.saturating_add(1));
+                        acacia_ui_style::LayerSegment::Anonymous(anon_base.saturating_add(*id))
+                    }
+                })
+                .collect()
+        };
+        for decl in sheet.layer_order {
+            layer_order.push(acacia_ui_style::LayerDeclaration {
+                path: remap(&decl.path, &mut max_anon),
+                condition: decl.condition,
+            });
+        }
         for rule in sheet.rules {
+            let layer = remap(&rule.layer, &mut max_anon);
             for selector in rule.selectors {
                 rules.push(CompiledStyleRule {
                     selector,
                     order: rules.len() as u32,
                     condition: rule.condition.clone(),
                     containers: rule.containers.clone(),
+                    layer: layer.clone(),
                     declarations: rule.declarations.clone(),
                 });
             }
         }
+        next_anon = next_anon.saturating_add(max_anon);
         keyframes.extend(sheet.keyframes.into_iter().map(|rule| {
             CompiledKeyframes {
                 name: strings.intern(&rule.name),
@@ -97,6 +121,7 @@ pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUIDocument {
         rules,
         keyframes,
         font_faces,
+        layer_order,
         text_slots,
         local_ids,
         instances: Vec::new(),

@@ -32,7 +32,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/compile/component.rs`, `src/compile/expand.rs`, `src/compile/slot.rs` | component definitions, expansion, slot projection |
 | `src/compile/template.rs`, `src/compile/table.rs` | item templates and tables |
 | `src/compile/select.rs`, `src/compile/panels.rs` | select option and optgroup popups and a select's leading `button`, `acacia-tabs` and `acacia-split-view` checks |
-| `src/compile/styles.rs` | inline `<style>` and stylesheet links in tree order, `style` attributes |
+| `src/compile/styles.rs` | inline `<style>` (including `@layer` order and anonymous layer remapping) and stylesheet links in tree order, `style` attributes |
 | `src/descriptor.rs` | `UIDocumentDescription`, `UIAttributeRole`, `UIBindingTargetDescription` |
 | `src/diagnostic.rs` | `UICompileError`, `UICompileErrorKind`, `UICompileErrors` |
 | `src/manifest.rs` | `assemble_authoring_manifest`, `AUTHORING_MANIFEST_PATH` |
