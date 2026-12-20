@@ -114,6 +114,8 @@ pub struct TestWorldView {
     pub(crate) frame_bounds_result: bool,
     /// Last `(center, extents)` passed to `frame_node_bounds`.
     pub(crate) framed_bounds: Rc<Cell<Option<(Vec3, Vec3)>>>,
+    /// Pending custom render pipeline fallback diagnostics to drain on tick.
+    pub(crate) render_pipeline_diagnostics: Rc<std::cell::RefCell<Vec<String>>>,
 }
 
 impl TestWorldView {
@@ -151,6 +153,7 @@ impl TestWorldView {
             pipelines_need_frame: Rc::default(),
             frame_bounds_result: false,
             framed_bounds: Rc::default(),
+            render_pipeline_diagnostics: Rc::default(),
         }
     }
 
@@ -640,6 +643,10 @@ impl WorldView for TestWorldView {
 
     fn set_marquee(&mut self, rect: Option<Aabb2D>) {
         self.marquee.set(rect);
+    }
+
+    fn take_render_pipeline_diagnostics(&mut self) -> Vec<String> {
+        std::mem::take(&mut *self.render_pipeline_diagnostics.borrow_mut())
     }
 }
 

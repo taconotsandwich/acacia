@@ -10,10 +10,10 @@ public abstract partial class AcaciaRendererAsset
 
     private CameraSourceKind TargetCameraKind => IsRenderer2D ? CameraSourceKind.Camera2D : CameraSourceKind.Camera3D;
 
-    internal int FeatureCount =>
+    public int FeatureCount =>
         WithRendererAddress((kind, ptr) => NativeMethods.acacia_renderer_get_feature_count(kind, ptr));
 
-    internal AcaciaRenderFeatureInfo? GetFeature(int index) =>
+    public AcaciaRenderFeatureInfo? GetFeature(int index) =>
         WithRendererAddress(
             (kind, ptr) =>
             {
@@ -29,11 +29,11 @@ public abstract partial class AcaciaRendererAsset
                     NativeMethods.acacia_renderer_get_feature_enabled(kind, ptr, index),
                     nameof(AcaciaRenderFeatureInfo.Enabled)
                 );
-                return new AcaciaRenderFeatureInfo(index, new AcaciaRenderFeatureId(id), name, enabled);
+                return new AcaciaRenderFeatureInfo(index, id, name, enabled);
             }
         );
 
-    internal IReadOnlyList<AcaciaRenderFeatureInfo> GetFeatures()
+    public IReadOnlyList<AcaciaRenderFeatureInfo> GetFeatures()
     {
         int count = FeatureCount;
         var result = new List<AcaciaRenderFeatureInfo>(count);
@@ -46,12 +46,11 @@ public abstract partial class AcaciaRendererAsset
         return result;
     }
 
-    internal void SetFeatureEnabled(AcaciaRenderFeatureId id, bool enabled)
+    public void SetFeatureEnabled(string featureId, bool enabled)
     {
-        if (id.IsEmpty)
-            throw new ArgumentException("Render feature ID cannot be empty.", nameof(id));
+        ArgumentException.ThrowIfNullOrWhiteSpace(featureId);
 
-        var bytes = RuntimeReferenceGuards.GetUtf8Bytes(id.Value, nameof(id));
+        var bytes = RuntimeReferenceGuards.GetUtf8Bytes(featureId, nameof(featureId));
         WithRendererAddress(
             (kind, rendererPtr) =>
             {
@@ -69,7 +68,7 @@ public abstract partial class AcaciaRendererAsset
                         if (status != StatusCode.Ok)
                         {
                             throw new InvalidOperationException(
-                                NativeErrors.Describe($"Failed to set render feature '{id}'", status)
+                                NativeErrors.Describe($"Failed to set render feature '{featureId}'", status)
                             );
                         }
                     }
@@ -79,14 +78,13 @@ public abstract partial class AcaciaRendererAsset
         );
     }
 
-    internal void SetFeatureSetting(AcaciaRenderFeatureId id, string key, object value)
+    public void SetFeatureSetting(string featureId, string key, object value)
     {
-        if (id.IsEmpty)
-            throw new ArgumentException("Render feature ID cannot be empty.", nameof(id));
+        ArgumentException.ThrowIfNullOrWhiteSpace(featureId);
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentNullException.ThrowIfNull(value);
 
-        var idBytes = RuntimeReferenceGuards.GetUtf8Bytes(id.Value, nameof(id));
+        var idBytes = RuntimeReferenceGuards.GetUtf8Bytes(featureId, nameof(featureId));
         var keyBytes = RuntimeReferenceGuards.GetUtf8Bytes(key, nameof(key));
         var valueBytes = BinaryValueWriter.EncodeValue(value);
         WithRendererAddress(
@@ -111,7 +109,10 @@ public abstract partial class AcaciaRendererAsset
                         if (status != StatusCode.Ok)
                         {
                             throw new InvalidOperationException(
-                                NativeErrors.Describe($"Failed to set setting '{key}' on render feature '{id}'", status)
+                                NativeErrors.Describe(
+                                    $"Failed to set setting '{key}' on render feature '{featureId}'",
+                                    status
+                                )
                             );
                         }
                     }
@@ -121,21 +122,22 @@ public abstract partial class AcaciaRendererAsset
         );
     }
 
-    internal void InsertFeature(
-        AcaciaRenderFeatureId id,
+    public void InsertFeature(
+        string featureId,
         bool enabled = true,
-        string? eventName = null,
+        RenderPassEvent? renderPassEvent = null,
         int? order = null,
         IReadOnlyDictionary<string, object>? settings = null
     )
     {
-        if (id.IsEmpty)
-            throw new ArgumentException("Render feature ID cannot be empty.", nameof(id));
+        ArgumentException.ThrowIfNullOrWhiteSpace(featureId);
+        if (renderPassEvent is { } passEvent)
+            EnumGuards.ThrowIfUndefined(passEvent, nameof(renderPassEvent));
 
-        var idBytes = RuntimeReferenceGuards.GetUtf8Bytes(id.Value, nameof(id));
-        var eventBytes = string.IsNullOrEmpty(eventName)
-            ? Array.Empty<byte>()
-            : RuntimeReferenceGuards.GetUtf8Bytes(eventName, nameof(eventName));
+        var idBytes = RuntimeReferenceGuards.GetUtf8Bytes(featureId, nameof(featureId));
+        var eventBytes = renderPassEvent is { } specifiedEvent
+            ? RuntimeReferenceGuards.GetUtf8Bytes(specifiedEvent.ToString(), nameof(renderPassEvent))
+            : Array.Empty<byte>();
         var settingsBytes = settings is { Count: > 0 } ? BinaryValueWriter.EncodeTable(settings) : Array.Empty<byte>();
 
         WithRendererAddress(
@@ -163,7 +165,7 @@ public abstract partial class AcaciaRendererAsset
                         if (status != StatusCode.Ok)
                         {
                             throw new InvalidOperationException(
-                                NativeErrors.Describe($"Failed to insert render feature '{id}'", status)
+                                NativeErrors.Describe($"Failed to insert render feature '{featureId}'", status)
                             );
                         }
                     }
@@ -173,12 +175,11 @@ public abstract partial class AcaciaRendererAsset
         );
     }
 
-    internal void RemoveFeature(AcaciaRenderFeatureId id)
+    public void RemoveFeature(string featureId)
     {
-        if (id.IsEmpty)
-            throw new ArgumentException("Render feature ID cannot be empty.", nameof(id));
+        ArgumentException.ThrowIfNullOrWhiteSpace(featureId);
 
-        var idBytes = RuntimeReferenceGuards.GetUtf8Bytes(id.Value, nameof(id));
+        var idBytes = RuntimeReferenceGuards.GetUtf8Bytes(featureId, nameof(featureId));
         WithRendererAddress(
             (kind, rendererPtr) =>
             {
@@ -195,7 +196,7 @@ public abstract partial class AcaciaRendererAsset
                         if (status != StatusCode.Ok)
                         {
                             throw new InvalidOperationException(
-                                NativeErrors.Describe($"Failed to remove render feature '{id}'", status)
+                                NativeErrors.Describe($"Failed to remove render feature '{featureId}'", status)
                             );
                         }
                     }
@@ -205,15 +206,16 @@ public abstract partial class AcaciaRendererAsset
         );
     }
 
-    internal void MoveFeature(AcaciaRenderFeatureId id, string? eventName, int order)
+    public void MoveFeature(string featureId, RenderPassEvent? renderPassEvent, int order)
     {
-        if (id.IsEmpty)
-            throw new ArgumentException("Render feature ID cannot be empty.", nameof(id));
+        ArgumentException.ThrowIfNullOrWhiteSpace(featureId);
+        if (renderPassEvent is { } passEvent)
+            EnumGuards.ThrowIfUndefined(passEvent, nameof(renderPassEvent));
 
-        var idBytes = RuntimeReferenceGuards.GetUtf8Bytes(id.Value, nameof(id));
-        var eventBytes = string.IsNullOrEmpty(eventName)
-            ? Array.Empty<byte>()
-            : RuntimeReferenceGuards.GetUtf8Bytes(eventName, nameof(eventName));
+        var idBytes = RuntimeReferenceGuards.GetUtf8Bytes(featureId, nameof(featureId));
+        var eventBytes = renderPassEvent is { } specifiedEvent
+            ? RuntimeReferenceGuards.GetUtf8Bytes(specifiedEvent.ToString(), nameof(renderPassEvent))
+            : Array.Empty<byte>();
         WithRendererAddress(
             (kind, rendererPtr) =>
             {
@@ -234,7 +236,7 @@ public abstract partial class AcaciaRendererAsset
                         if (status != StatusCode.Ok)
                         {
                             throw new InvalidOperationException(
-                                NativeErrors.Describe($"Failed to move render feature '{id}'", status)
+                                NativeErrors.Describe($"Failed to move render feature '{featureId}'", status)
                             );
                         }
                     }
@@ -244,10 +246,10 @@ public abstract partial class AcaciaRendererAsset
         );
     }
 
-    internal SettingSchema GetSettingInfo(AcaciaRenderFeatureId? id = null)
+    public SettingSchema GetSettingInfo(string? featureId = null)
     {
-        var idBytes = id is { IsEmpty: false } featureId
-            ? RuntimeReferenceGuards.GetUtf8Bytes(featureId.Value, nameof(id))
+        var idBytes = !string.IsNullOrWhiteSpace(featureId)
+            ? RuntimeReferenceGuards.GetUtf8Bytes(featureId, nameof(featureId))
             : Array.Empty<byte>();
         return WithRendererAddress(
             (kind, rendererPtr) =>

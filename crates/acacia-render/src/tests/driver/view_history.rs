@@ -44,12 +44,13 @@ fn render_history_frame(
         acacia_rhi::TextureFormat::Rgba8UnormSrgb,
     );
     let settings = RenderTargetSettings::default();
-    let mut frame = AcaciaRenderPipelineFrame {
+    let mut frame = RenderFrame {
         graph: &mut graph,
         frame_target: &target,
         target_settings: &settings,
         drawn_targets: Vec::new(),
         once_per_frame: OncePerFrame::Every,
+        last_output_succeeded: false,
     };
     for output in outputs {
         frame.render_output(world, output.clone());

@@ -4375,6 +4375,11 @@ acacia-render	Acacia.Engine	method	AcaciaRenderPasses	draw_material_pass	self	sc
 acacia-render	Acacia.Engine	method	AcaciaRenderPasses	is_empty	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderPasses	len	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderPasses	new	assoc	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPipeline	render	trait	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPipelineFrame	cameras	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPipelineFrame	execute_passes	self|fallible	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPipelineFrame	render_camera	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPipelineFrame	render_cameras	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderTarget	is_built_in	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderTarget	name	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderTarget	named	assoc	script
@@ -4427,6 +4432,7 @@ acacia-render	Acacia.Engine	method	RenderPassEvent	from_name	assoc|fallible	scri
 acacia-render	Acacia.Engine	method	RenderPassEvent	name	self	script
 acacia-render	Acacia.Engine	struct	AcaciaRenderCamera			script
 acacia-render	Acacia.Engine	struct	AcaciaRenderPasses			script
+acacia-render	Acacia.Engine	struct	AcaciaRenderPipelineFrame			script
 acacia-render	Acacia.Engine	struct	AcaciaRenderTarget			script
 acacia-render	Acacia.Engine	struct	BlitPass			script
 acacia-render	Acacia.Engine	struct	BlurPass			script
@@ -4439,6 +4445,7 @@ acacia-render	Acacia.Engine	struct	ScreenSize		pub_fields=width,height	script
 acacia-render	Acacia.Engine	struct	SortLayerSettings		pub_fields=layers	script
 acacia-render	Acacia.Engine	struct	TextureSampler		pub_fields=wrap_u,wrap_v,mag,min,mip	script
 acacia-render	Acacia.Engine	trait	AcaciaRenderFeatureScript			script
+acacia-render	Acacia.Engine	trait	AcaciaRenderPipeline			script
 acacia-render	Acacia.Engine	variant	CameraClearMode	DepthOnly	unit	script
 acacia-render	Acacia.Engine	variant	CameraClearMode	DontClear	unit	script
 acacia-render	Acacia.Engine	variant	CameraClearMode	Sky	unit	script

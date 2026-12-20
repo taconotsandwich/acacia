@@ -5,7 +5,7 @@
 use super::*;
 use acacia_ecs::World;
 use acacia_render::{
-    AcaciaRenderPipelineFrame, CameraRenderers, CameraSourceKind, FrameRenderViews, KindCameras, PlannedRenderView,
+    CameraRenderers, CameraSourceKind, FrameRenderViews, KindCameras, PlannedRenderView, RenderFrame,
     RenderOutputDescriptor, RenderOutputPreparers,
 };
 
@@ -46,7 +46,7 @@ pub(super) fn camera_3d_cameras(world: &World) -> Vec<(i32, RenderOutputDescript
 }
 
 /// Prepare the draws of the `Camera3D` that `output` renders, then render it.
-fn render_camera_3d(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>, output: RenderOutputDescriptor) {
+fn render_camera_3d(world: &mut World, frame: &mut RenderFrame<'_>, output: RenderOutputDescriptor) {
     if let Some(job) = CameraRenderJob::of_output(world, &output) {
         prepare_camera_render_job(world, &job);
         frame.render_output(world, output);
@@ -116,7 +116,7 @@ fn prepare_probe_captures(world: &mut World, _: &[RenderOutputDescriptor]) -> Fr
 }
 
 /// Render the planned probe captures, which the camera outputs sample.
-fn render_probe_captures(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>) {
+fn render_probe_captures(world: &mut World, frame: &mut RenderFrame<'_>) {
     crate::reflections::realtime::render_frame_capture(world, frame);
 }
 

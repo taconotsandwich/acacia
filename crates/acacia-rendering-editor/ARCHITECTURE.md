@@ -60,7 +60,9 @@ Package: `acacia-rendering`. Zone: tooling.
    and `pipelines_need_frame` wait for observed assets, in-flight
    `AssetServer` loads and import refreshes; capture reads back under one
    timeout without cached pixels, and device loss freezes the last frame.
-3. A panicking tick freezes the viewport instead of ticking mid-unwind.
+3. A panicking tick freezes the viewport; custom `AcaciaRenderPipeline`
+   overrides run under `FallbackToDefault`, falling back to `render_cameras`
+   and surfacing `RenderPipelineDiagnostics` via `WorldView::take_render_pipeline_diagnostics`.
 4. The editor renderer applies the project's renderer through the same
    compiler as player bakes, so the Game View draws what the player draws.
 5. Play draws at the Game View's size only. With every ring slot taken a
@@ -108,9 +110,8 @@ Package: `acacia-rendering`. Zone: tooling.
 15. `nodes_in_rect` meets an active loaded node by its framing sphere's
     screen rectangle or its icon. The marquee (`viewport/box_select.rs`) is
     drawn last on the authoring overlay: the accent at 0.12, ringed in it.
-16. `WorldViewProjection::screen_point` follows the 2D view's rectangle or
-    the 3D camera. `extension_pointer` offers a press to each extension in
-    turn; the first that takes it keeps the drag and release.
+16. `WorldViewProjection::screen_point` follows the 2D view's rectangle or 3D
+    camera; `extension_pointer` hands a press to the first extension that takes it.
 
 ## Dependencies
 

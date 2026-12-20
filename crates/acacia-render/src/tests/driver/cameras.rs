@@ -40,7 +40,7 @@ fn no_cameras(_: &World) -> Vec<(i32, RenderOutputDescriptor)> {
 /// A kind's cameras, as [`KindCameras::new`] takes them.
 type Cameras = fn(&World) -> Vec<(i32, RenderOutputDescriptor)>;
 
-fn render(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>, output: RenderOutputDescriptor) {
+fn render(world: &mut World, frame: &mut RenderFrame<'_>, output: RenderOutputDescriptor) {
     frame.render_output(world, output);
 }
 
@@ -63,7 +63,7 @@ fn world_with(kinds: &[(CameraSourceKind, Cameras)]) -> World {
 /// Render one frame as [`render_pipeline_system`] does once the frame is
 /// admitted.
 fn render_frame(world: &mut World, target: &FrameTarget) {
-    render_admitted_frame(
+    render_admitted_frame_owned(
         world,
         target,
         &RenderTargetSettings::default(),
@@ -189,7 +189,7 @@ fn prepare_frame_step(
     Ok(())
 }
 
-fn before_cameras_step(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>) {
+fn before_cameras_step(world: &mut World, frame: &mut RenderFrame<'_>) {
     step(world, format!("before cameras, drawn {}", frame.has_drawn(None)));
 }
 

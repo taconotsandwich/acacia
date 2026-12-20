@@ -1,7 +1,7 @@
 use super::*;
 use acacia_ecs::{Resource, World};
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::{AcaciaRenderPipelineFrame, CurrentRenderCamera, CurrentRenderZones, CurrentViewHistory};
+use acacia_render::{CurrentRenderCamera, CurrentRenderZones, CurrentViewHistory, RenderFrame};
 use acacia_render3d::{CaptureCamera3D, ProjectionType};
 use glam::{Mat3, Quat};
 
@@ -138,12 +138,7 @@ pub(crate) fn plan_probe_face(
     }
 }
 
-pub(crate) fn render_probe_face(
-    world: &mut World,
-    frame: &mut AcaciaRenderPipelineFrame<'_>,
-    face: &ProbeFace,
-    target: u64,
-) -> bool {
+pub(crate) fn render_probe_face(world: &mut World, frame: &mut RenderFrame<'_>, face: &ProbeFace, target: u64) -> bool {
     let mut job = face.job.clone();
     job.camera.target_texture = target;
     job.settings.target_texture = Some(target);

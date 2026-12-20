@@ -67,7 +67,7 @@ fn a_frame_runs_the_frame_passes_of_every_pipeline_once_before_its_outputs() {
     };
 
     for _ in 0..2 {
-        let mut frame = AcaciaRenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
+        let mut frame = RenderFrame::begin(&mut world, &mut graph, &target, &settings);
         assert_eq!(
             take_builds(&world),
             ["frame shadows", "frame live", "frame probes", "frame lut"],

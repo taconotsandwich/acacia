@@ -18,7 +18,9 @@ Package: `acacia-rendering`. Zone: runtime.
   by `(kind, renderer)`, `acacia_renderer_get_setting_info` (native
   `SettingSchema`), `acacia_render_pipeline_apply_config` (routed through
   `assemble_renderers`), `acacia_render_pipeline_submit_script_feature_passes`
-  (versioned per-camera script pass buffers) and the quality level
+  (versioned per-camera script pass buffers), active-frame pipeline control
+  (`acacia_render_pipeline_frame_render_cameras`, `_render_camera`,
+  `_execute_passes` over `enter_render_pipeline_frame`) and the quality level
   (`acacia_render_pipeline_get_quality_level`, `_set_quality_level`, with -1
   for automatic selection).
 - Exports `acacia_render_zones_get` for the output being drawn, and
@@ -35,7 +37,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `src/lib.rs` | The `domain_ffi_exports!` table; `register` |
 | `texture` | RuntimeTexture lifecycle, pixels, properties, image upload; render textures; blit |
 | `screen_capture`, `render_zones`, `graphics` | Captures, zone query handles, adapter snapshot |
-| `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, quality level (`src/render_pipeline/quality.rs`), script pass submission (`src/render_pipeline/script_feature.rs`) |
+| `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, quality level (`src/render_pipeline/quality.rs`), script pass submission (`src/render_pipeline/script_feature.rs`), active-frame scope and C ABI (`src/render_pipeline/frame.rs`) |
 | `gpu_resources` | `GpuResourcesMask` and `RemovedGpuResources` |
 | `particle_system`, `particle_system_testkit` | Shared particle exports; their shared test suite |
 | `registration`, `loaded_asset` | `register` and the `Texture` loaded-asset query |
@@ -58,7 +60,10 @@ Package: `acacia-rendering`. Zone: runtime.
    renderer untouched on error and surviving subsequent assembly calls.
 3. Without `ScreenCaptureRequests` and `ReadbackRegistry`, capture calls
    return `InternalError` instead of creating them.
-4. The descriptors (texture, screen capture, render pipeline, render
+4. `enter_render_pipeline_frame` binds an `AcaciaRenderPipelineFrame` on a
+   thread-local stack with RAII guards that pop on unwind and reject re-entrant
+   or out-of-frame calls with `StatusCode::NotReady`.
+5. The descriptors (texture, screen capture, render pipeline, render
    zones, graphics) live in the core catalog, `crates/acacia-bindgen/api`,
    from which `acacia-bindgen` writes the C header and P/Invokes.
 
@@ -83,8 +88,9 @@ Package: `acacia-rendering`. Zone: runtime.
   captures, zones, the snapshot, pipeline building and features,
   `RemovedGpuResources`, particle system helpers, loaded-asset queries,
   and that `Texture` and `Shader` requests resolve to their declared ids.
-- `tests/integration/readback.rs`: GPU screen capture readback and image
-  texture upload/oversize rejection through the FFI surface.
+- `tests/integration/readback.rs`: GPU screen capture readback, image
+  texture upload/oversize rejection, and active-frame camera, pass-buffer
+  and unwind-recovery coverage through the FFI surface.
 - Steps: `breadth.acacia-rendering-ffi`, `gpu.rendering-ffi-readback`;
   `fast.bindgen-consistency` checks the generated bindings.
 

@@ -332,6 +332,17 @@ impl RenderCoordinator {
         })
     }
 
+    /// Diagnostics recorded by visible World Views whose custom render pipeline
+    /// override failed and fell back to default camera rendering.
+    pub fn take_render_pipeline_diagnostics(&self) -> Vec<String> {
+        self.views_mut(|views| {
+            let mut diagnostics = views.viewport.take_render_pipeline_diagnostics();
+            diagnostics.extend(views.asset_preview.take_render_pipeline_diagnostics());
+            diagnostics.extend(views.game_view.take_render_pipeline_diagnostics());
+            diagnostics
+        })
+    }
+
     pub fn reset_asset_preview_and_request_all(&self, frames: u8) {
         let mut state = self.state_mut();
         state.active_asset_preview = None;

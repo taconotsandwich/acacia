@@ -224,9 +224,10 @@ pub mod rendering {
     pub use acacia_core::script::TextureWrapMode;
     pub use acacia_gpu::script::{RenderTexture, RuntimeTexture, Texture, TextureFilterMode, TextureFormat};
     pub use acacia_render::script::{
-        AcaciaRenderCamera, AcaciaRenderFeatureScript, AcaciaRenderPasses, AcaciaRenderTarget, BlitPass, BlurPass,
-        CameraClearMode, CameraSourceKind, CameraViewport, ClearTargetPass, DrawMaterialPass, MaterialPassTag,
-        RenderPassEvent, ScreenSize, SortLayerSettings,
+        AcaciaRenderCamera, AcaciaRenderFeatureScript, AcaciaRenderPasses, AcaciaRenderPipeline,
+        AcaciaRenderPipelineFrame, AcaciaRenderTarget, BlitPass, BlurPass, CameraClearMode, CameraSourceKind,
+        CameraViewport, ClearTargetPass, DrawMaterialPass, MaterialPassTag, RenderPassEvent, ScreenSize,
+        SortLayerSettings,
     };
 }
 #[cfg(feature = "acacia-rendering2d")]

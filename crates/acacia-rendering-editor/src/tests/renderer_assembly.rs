@@ -94,3 +94,19 @@ fn the_world_view_and_the_player_assemble_the_same_renderers_from_one_manifest()
         )
     );
 }
+
+#[test]
+fn editor_viewport_app_installs_fallback_override_policy_and_diagnostics() {
+    let app = crate::viewport_world::build_editor_viewport_app_with_gpu(None);
+    assert_eq!(
+        app.world
+            .get_resource::<acacia_render::RenderPipelineOverridePolicy>()
+            .map(|policy| *policy),
+        Some(acacia_render::RenderPipelineOverridePolicy::FallbackToDefault),
+    );
+    let diagnostics = app
+        .world
+        .get_resource::<acacia_render::RenderPipelineDiagnostics>()
+        .expect("editor viewport app must install RenderPipelineDiagnostics");
+    assert!(diagnostics.is_empty());
+}

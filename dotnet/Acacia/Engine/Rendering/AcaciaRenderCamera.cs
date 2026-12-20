@@ -21,4 +21,5 @@ public sealed class AcaciaRenderCamera
     public bool IsCapture { get; init; }
     public CameraClearMode ClearMode { get; init; } = CameraClearMode.Sky;
     public AssetId? Renderer { get; init; }
+    internal int? FrameIndex { get; init; }
 }

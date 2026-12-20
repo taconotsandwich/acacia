@@ -673,6 +673,7 @@
     <Compile Include="CameraOutputApiTests.cs" />
     <Compile Include="CustomOutlineFeatureAsset.cs" />
     <Compile Include="ProjectSettingsTests.QualityLevels.cs" />
+    <Compile Include="RenderPipelineFrameTests.cs" />
     <Compile Include="ScriptRenderFeatureTests.cs" />
     <Compile Include="ZoneQueryRuntimeTests.cs" />
   </ItemGroup>

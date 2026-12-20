@@ -23,13 +23,20 @@ use crate::view_history::{ViewKey, ViewShape, ViewTarget, begin_view_history, ke
 
 mod cameras;
 mod output;
+mod pipeline_frame;
 mod warmup;
 pub(crate) use cameras::FrameCamera;
 pub use cameras::KindCameras;
 pub use output::RenderOutputDescriptor;
+pub use pipeline_frame::{
+    AcaciaRenderPipeline, AcaciaRenderPipelineFrame, RenderPipelineCallback, RenderPipelineDiagnostics,
+    RenderPipelineHost, RenderPipelineOverrideDiagnostic, RenderPipelineOverrideError, RenderPipelineOverridePolicy,
+    clear_render_pipeline_host, frame_execute_pass_buffer, frame_render_camera_by_address, install_render_pipeline,
+    install_render_pipeline_host,
+};
 pub use warmup::warm_output_pipeline;
 
-/// Error executing a [`RenderGraph`] through [`AcaciaRenderPipelineFrame::execute_graph`].
+/// Error executing a [`RenderGraph`] through [`RenderFrame::execute_graph`].
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum RenderGraphExecuteError {
     #[error("rendering requires TextureStore, BufferStore, BufferPool and TexturePool")]
@@ -75,7 +82,7 @@ pub type PrepareRenderFrame =
 
 /// Renders what a frame's camera outputs read, such as captures, after its
 /// frame passes and before its first camera output.
-pub type RenderBeforeCameras = fn(&mut World, &mut AcaciaRenderPipelineFrame<'_>);
+pub type RenderBeforeCameras = fn(&mut World, &mut RenderFrame<'_>);
 
 /// The [`PrepareRenderOutput`]s run for every output, before its graph is
 /// built, and the frame steps every frame [`render_pipeline_system`] renders
@@ -156,15 +163,19 @@ enum OncePerFrame {
     Planned(Vec<PlannedOutput>),
 }
 
-pub struct AcaciaRenderPipelineFrame<'a> {
+/// Engine-internal frame driver used by camera kinds, frame steps, and
+/// [`drive_render_pipeline`]. Script code interacts with the narrowed
+/// [`AcaciaRenderPipelineFrame`] instead.
+pub struct RenderFrame<'a> {
     graph: &'a mut RenderGraph,
-    frame_target: &'a FrameTarget,
-    target_settings: &'a RenderTargetSettings,
+    pub(crate) frame_target: &'a FrameTarget,
+    pub(crate) target_settings: &'a RenderTargetSettings,
     drawn_targets: Vec<Option<u64>>,
     once_per_frame: OncePerFrame,
+    last_output_succeeded: bool,
 }
 
-impl<'a> AcaciaRenderPipelineFrame<'a> {
+impl<'a> RenderFrame<'a> {
     /// Begin a frame into `frame_target`: run the frame passes of every
     /// pipeline, which come before any of the frame's outputs.
     pub(crate) fn begin(
@@ -182,11 +193,27 @@ impl<'a> AcaciaRenderPipelineFrame<'a> {
             target_settings,
             drawn_targets: Vec::new(),
             once_per_frame: OncePerFrame::Every,
+            last_output_succeeded: false,
         }
     }
 }
 
-impl AcaciaRenderPipelineFrame<'_> {
+impl RenderFrame<'_> {
+    pub(crate) fn clear_last_output_succeeded(&mut self) {
+        self.last_output_succeeded = false;
+    }
+
+    pub(crate) fn last_output_succeeded(&self) -> bool {
+        self.last_output_succeeded
+    }
+
+    pub(crate) fn reset_for_fallback(&mut self) {
+        self.frame_target.begin_frame();
+        self.drawn_targets.clear();
+        self.once_per_frame = OncePerFrame::Every;
+        self.last_output_succeeded = false;
+    }
+
     /// Plan the outputs the frame will render, given in render order, so the
     /// features that draw once per frame draw over the frame target once where
     /// they can. Of the outputs into the frame target whose pipeline has such
@@ -218,28 +245,6 @@ impl AcaciaRenderPipelineFrame<'_> {
         self.once_per_frame = OncePerFrame::Planned(planned);
     }
 
-    /// Render the `cameras` [`render_pipeline_system`] planned for this frame:
-    /// plan their outputs, run every [`RenderBeforeCameras`] step, then render
-    /// each output in order through its kind.
-    pub(crate) fn render_cameras(&mut self, world: &mut World, cameras: Vec<FrameCamera>) {
-        self.plan(world, cameras.iter().map(|camera| PlannedOutput::from(&camera.output)));
-        let steps = world
-            .get_resource::<RenderOutputPreparers>()
-            .map(|preparers| preparers.before_cameras.clone())
-            .unwrap_or_default();
-        for step in steps {
-            step(world, self);
-        }
-        for camera in cameras {
-            match camera.render {
-                Some(render) => render(world, self, camera.output),
-                None => {
-                    self.render_output(world, camera.output);
-                }
-            }
-        }
-    }
-
     /// Whether an output of this frame drew into `target`, a render texture or
     /// the frame target when `None`.
     pub fn has_drawn(&self, target: Option<u64>) -> bool {
@@ -263,8 +268,66 @@ impl AcaciaRenderPipelineFrame<'_> {
         result
     }
 
+    /// Execute declared script passes natively on this frame's graph with the
+    /// frame target imported as the output resource.
+    pub(crate) fn execute_script_passes(
+        &mut self,
+        world: &mut World,
+        buffer: &crate::script_feature::ScriptPassBuffer,
+    ) -> Result<(), crate::script_feature::ScriptPassError> {
+        if buffer.commands.is_empty() {
+            return Ok(());
+        }
+        let saved_frame_scoped = self.graph.frame_scoped;
+        self.graph.frame_scoped = true;
+        self.graph.clear();
+        let viewport = crate::camera::CameraViewportPixels {
+            x: 0,
+            y: 0,
+            width: self.frame_target.width.max(1),
+            height: self.frame_target.height.max(1),
+        };
+        configure_graph_extents(self.graph, viewport, self.target_settings);
+        self.graph.set_sample_count(self.target_settings.sample_count());
+        self.graph.set_color_load();
+        self.graph.set_depth_clear(false);
+        self.graph
+            .import_texture(self.frame_target.output_resource(), self.frame_target.texture);
+        self.graph.set_output(self.frame_target.output_resource());
+
+        if let Err(error) = crate::script_feature::record_script_passes(self.graph, world, buffer) {
+            self.graph.frame_scoped = saved_frame_scoped;
+            return Err(error);
+        }
+        let writes_frame = self
+            .graph
+            .resource_names
+            .get(self.frame_target.output_resource())
+            .is_some_and(|id| !self.graph.resources[id.0 as usize].writers.is_empty());
+        let exec_result = execute::graph(self.graph, world);
+        self.graph.frame_scoped = saved_frame_scoped;
+        match exec_result {
+            Ok(()) => {
+                if writes_frame {
+                    if !self.has_drawn(None) {
+                        self.drawn_targets.push(None);
+                    }
+                    self.frame_target.record_rendered();
+                }
+                Ok(())
+            }
+            Err(error) => {
+                self.frame_target.record_render_failure(Box::new(error.clone()));
+                Err(crate::script_feature::ScriptPassError::RenderGraph {
+                    detail: error.to_string(),
+                })
+            }
+        }
+    }
+
     /// Render and copy this output, returning whether both submissions succeeded.
     pub fn render_output(&mut self, world: &mut World, output: RenderOutputDescriptor) -> bool {
+        self.last_output_succeeded = false;
         let _pipelines = acacia_gpu::PipelineCache::rendering();
         if let Err(errors) = with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
             pipeline.validate_for_output(self.frame_target.output_resource())
@@ -435,6 +498,7 @@ impl AcaciaRenderPipelineFrame<'_> {
             kept
         };
         keep_view_history(world, view, kept, output.capture);
+        self.last_output_succeeded = succeeded;
         succeeded
     }
 }
@@ -508,7 +572,15 @@ pub(crate) fn configure_graph_extents(
 pub fn drive_render_pipeline<P>(
     world: &mut World,
     prepare: impl FnOnce(&mut World) -> Result<P, Box<dyn std::error::Error + Send + Sync>>,
-    render: impl FnOnce(&mut World, &mut AcaciaRenderPipelineFrame<'_>, P),
+    render: impl FnOnce(&mut World, &mut RenderFrame<'_>, P),
+) {
+    drive_render_pipeline_owned(world, prepare, |world, mut frame, plan| render(world, &mut frame, plan));
+}
+
+fn drive_render_pipeline_owned<P>(
+    world: &mut World,
+    prepare: impl FnOnce(&mut World) -> Result<P, Box<dyn std::error::Error + Send + Sync>>,
+    render: impl FnOnce(&mut World, RenderFrame<'_>, P),
 ) {
     let Some(frame_target) = world.get_resource::<FrameTarget>().map(|target| target.clone()) else {
         return;
@@ -536,17 +608,36 @@ pub fn drive_render_pipeline<P>(
         .map(|settings| *settings)
         .unwrap_or_default();
 
-    render_admitted_frame(world, &frame_target, &target_settings, prepare, render);
+    render_admitted_frame_owned(world, &frame_target, &target_settings, prepare, render);
 }
 
 /// Execute one admitted attempt. Preparation owns its data and releases every
 /// world/store borrow before frame passes begin.
+#[cfg(test)]
 fn render_admitted_frame<P>(
     world: &mut World,
     frame_target: &FrameTarget,
     target_settings: &RenderTargetSettings,
     prepare: impl FnOnce(&mut World) -> Result<P, Box<dyn std::error::Error + Send + Sync>>,
-    render: impl FnOnce(&mut World, &mut AcaciaRenderPipelineFrame<'_>, P),
+    render: impl FnOnce(&mut World, &mut RenderFrame<'_>, P),
+) {
+    render_admitted_frame_owned(
+        world,
+        frame_target,
+        target_settings,
+        prepare,
+        |world, mut frame, plan| {
+            render(world, &mut frame, plan);
+        },
+    );
+}
+
+fn render_admitted_frame_owned<P>(
+    world: &mut World,
+    frame_target: &FrameTarget,
+    target_settings: &RenderTargetSettings,
+    prepare: impl FnOnce(&mut World) -> Result<P, Box<dyn std::error::Error + Send + Sync>>,
+    render: impl FnOnce(&mut World, RenderFrame<'_>, P),
 ) {
     world.remove_resource::<crate::FrameRenderViews>();
     let plan = match prepare(world) {
@@ -558,8 +649,8 @@ fn render_admitted_frame<P>(
     };
     let mut graph = world.remove_resource::<RenderGraph>().unwrap();
     {
-        let mut frame = AcaciaRenderPipelineFrame::begin(world, &mut graph, frame_target, target_settings);
-        render(world, &mut frame, plan);
+        let frame = RenderFrame::begin(world, &mut graph, frame_target, target_settings);
+        render(world, frame, plan);
     }
     world.insert_resource(graph);
     // After every output, so a capture copies the frame as finally composed.
@@ -569,14 +660,27 @@ fn render_admitted_frame<P>(
 /// The `Render` system: renders the cameras of every kind registered through
 /// [`CameraRenderers::register_kind_cameras`] by priority, the earlier kind
 /// first at equal priority, after the frame steps of
-/// [`RenderOutputPreparers`]. The default output renders first when the first
-/// kind has no camera, or alone when no kind is registered.
+/// [`RenderOutputPreparers`]. When a [`RenderPipelineHost`] is installed,
+/// delegates the frame to its [`AcaciaRenderPipeline::render`] override,
+/// applying [`RenderPipelineOverridePolicy`] if the override fails. The default
+/// output renders first when the first kind has no camera, or alone when no
+/// kind is registered.
 pub fn render_pipeline_system(world: &mut World) {
-    drive_render_pipeline(world, cameras::prepare_frame, render_planned_cameras);
+    drive_render_pipeline_owned(world, cameras::prepare_frame, render_planned_cameras);
 }
 
-fn render_planned_cameras(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>, cameras: Vec<FrameCamera>) {
-    frame.render_cameras(world, cameras);
+fn render_planned_cameras(world: &mut World, engine_frame: RenderFrame<'_>, cameras: Vec<FrameCamera>) {
+    let host = world.get_resource::<RenderPipelineHost>().map(|host| host.clone());
+    let Some(host) = host else {
+        let mut frame = AcaciaRenderPipelineFrame::new(world, engine_frame, cameras);
+        frame.render_cameras();
+        return;
+    };
+    let policy = RenderPipelineOverridePolicy::resolve(world, engine_frame.frame_target.kind);
+    let mut frame = AcaciaRenderPipelineFrame::new(world, engine_frame, cameras);
+    if let Err(error) = host.render_frame(&mut frame) {
+        frame.record_override_failure(error, policy);
+    }
 }
 
 pub fn viewport_covers_target(

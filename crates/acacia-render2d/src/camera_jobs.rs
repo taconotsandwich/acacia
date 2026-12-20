@@ -4,8 +4,8 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, World, WorldTransform2D};
 use acacia_render::{
-    AcaciaRenderPipelineFrame, CameraClearMode, CameraRenderers, CameraSourceKind, CameraViewport, CurrentRenderView,
-    KindCameras, RenderOutputDescriptor,
+    CameraClearMode, CameraRenderers, CameraSourceKind, CameraViewport, CurrentRenderView, KindCameras, RenderFrame,
+    RenderOutputDescriptor,
 };
 
 use crate::camera_selection::{
@@ -219,7 +219,7 @@ fn camera2d_cameras(world: &World) -> Vec<(i32, RenderOutputDescriptor)> {
 }
 
 /// Render the job of the `Camera2D` `output` renders, as the camera is now.
-fn render_camera2d(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>, output: RenderOutputDescriptor) {
+fn render_camera2d(world: &mut World, frame: &mut RenderFrame<'_>, output: RenderOutputDescriptor) {
     if let Some(job) = output.camera_entity().and_then(|entity| camera2d_job(world, entity)) {
         render_camera2d_job(world, frame, &job, output.is_main_camera());
     }
@@ -227,12 +227,7 @@ fn render_camera2d(world: &mut World, frame: &mut AcaciaRenderPipelineFrame<'_>,
 
 /// Render `job`, clearing all of its target when it is the first output
 /// there.
-fn render_camera2d_job(
-    world: &mut World,
-    frame: &mut AcaciaRenderPipelineFrame<'_>,
-    job: &RenderCamera2D,
-    is_main: bool,
-) {
+fn render_camera2d_job(world: &mut World, frame: &mut RenderFrame<'_>, job: &RenderCamera2D, is_main: bool) {
     let first_on_target = !frame.has_drawn(camera2d_target(&job.camera));
     let ppu = world
         .get_resource::<PixelsPerUnit>()

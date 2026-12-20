@@ -225,6 +225,10 @@ impl WorldView for ViewportRenderer {
         ViewportRenderer::take_failed_loads(self)
     }
 
+    fn take_render_pipeline_diagnostics(&mut self) -> Vec<String> {
+        ViewportRenderer::take_render_pipeline_diagnostics(self)
+    }
+
     fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), WorldViewError> {
         drive_world_view!(self, {
             ViewportRenderer::reload_runtime_world(self, world).map_err(WorldViewError::renderer)

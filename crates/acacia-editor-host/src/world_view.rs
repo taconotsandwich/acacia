@@ -107,6 +107,11 @@ pub trait WorldView {
     /// The loads of imported outputs the view failed to decode since the
     /// last call, for the editor to import them again from source.
     fn take_failed_loads(&mut self) -> Vec<acacia_asset::FailedLoad>;
+    /// Diagnostics recorded when a custom render pipeline's overridden `Render`
+    /// failed and the view fell back to default camera rendering.
+    fn take_render_pipeline_diagnostics(&mut self) -> Vec<String> {
+        Vec::new()
+    }
     fn reload_world(&mut self, world: &NodeFile) -> Result<(), WorldViewError>;
     fn render_runtime(&mut self) -> Vec<u8>;
     fn resize(&mut self, width: u32, height: u32);
