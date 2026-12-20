@@ -346,29 +346,8 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> LayoutStyle {
     computed_to_taffy_for_element(style, false)
 }
 
-pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -> LayoutStyle {
-    computed_to_taffy_with_scrollbar(style, is_replaced, None)
-}
-
-/// Thickness in pixels of the scrollbar along `axis` (`0` horizontal, `1` vertical),
-/// read from the box's `scrollbar-width` and optional `::-acacia-scrollbar` style.
-pub fn scrollbar_bar_thickness(style: &ComputedStyle, scrollbar_style: Option<&ComputedStyle>, axis: usize) -> f32 {
-    if style.scrollbar_width == ScrollbarWidth::None {
-        return 0.0;
-    }
-    if let Some(bar) = scrollbar_style {
-        if bar.display == Display::None {
-            return 0.0;
-        }
-        let primary = if axis == 1 { bar.width } else { bar.height };
-        let fallback = if axis == 1 { bar.height } else { bar.width };
-        if let LengthPercentageAuto::Px(px) = primary {
-            return px.max(0.0);
-        }
-        if let LengthPercentageAuto::Px(px) = fallback {
-            return px.max(0.0);
-        }
-    }
+/// Thickness in pixels of the scrollbar, read from the box's `scrollbar-width`.
+pub fn scrollbar_bar_thickness(style: &ComputedStyle) -> f32 {
     match style.scrollbar_width {
         ScrollbarWidth::Auto => DEFAULT_SCROLLBAR_WIDTH,
         ScrollbarWidth::Thin => THIN_SCROLLBAR_WIDTH,
@@ -376,11 +355,7 @@ pub fn scrollbar_bar_thickness(style: &ComputedStyle, scrollbar_style: Option<&C
     }
 }
 
-pub fn computed_to_taffy_with_scrollbar(
-    style: &ComputedStyle,
-    is_replaced: bool,
-    scrollbar_style: Option<&ComputedStyle>,
-) -> LayoutStyle {
+pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -> LayoutStyle {
     let non_replaced_inline = style.display == Display::Inline
         && !is_replaced
         && style.float == Float::None
@@ -392,7 +367,7 @@ pub fn computed_to_taffy_with_scrollbar(
     } else {
         style.overflow()
     };
-    let bar_thickness = scrollbar_bar_thickness(style, scrollbar_style, 1);
+    let bar_thickness = scrollbar_bar_thickness(style);
     let scrollbar_width = if non_replaced_inline {
         0.0
     } else {

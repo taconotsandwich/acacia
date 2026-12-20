@@ -54,11 +54,10 @@ pub fn ui_motion_frame_system(world: &mut World) {
                         delta,
                     );
                 }
-                let bar = super::scroll::bar::step(state, time_secs);
                 let caret = super::caret::step(state, window_focused, time_secs);
                 if let Some(scale) = super::active_clock_scale(time.as_deref(), state.clock) {
                     let scale = f64::from(scale);
-                    for next in [bar, caret].into_iter().flatten() {
+                    if let Some(next) = caret {
                         let wall_wait = next / scale;
                         due = Some(due.map_or(wall_wait, |due| due.min(wall_wait)));
                     }

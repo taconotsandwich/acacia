@@ -407,20 +407,6 @@ pub(crate) fn parse_outline_offset<'i>(input: &mut Parser<'i>) -> Result<f32, ()
     }
 }
 
-/// The engine's `scrollbar-*` lengths: `auto | <length [0,inf]>`.
-///
-/// A bar is no box, so a percentage has nothing to resolve against and is
-/// refused.
-pub(crate) fn parse_scrollbar_length<'i>(input: &mut Parser<'i>) -> Result<ScrollbarLength, ()> {
-    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
-        return Ok(ScrollbarLength::Auto);
-    }
-    match parse_length_percentage(input)? {
-        LengthPercentage::Px(px) if px >= 0.0 => Ok(ScrollbarLength::Px(px)),
-        _ => Err(()),
-    }
-}
-
 /// `auto | <color>` (`scrollbar-*-color` and `accent-color`).
 pub(crate) fn parse_auto_color<'i>(input: &mut Parser<'i>) -> Result<AutoColor, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {

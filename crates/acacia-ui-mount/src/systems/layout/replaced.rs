@@ -3,11 +3,10 @@ use acacia_gpu::{RenderTextureRegistry, RuntimeTextureRegistry};
 use acacia_loader::AssetServer;
 use acacia_rhi::Handle;
 use acacia_ui_core::UIVectorImage;
-use acacia_ui_layout::{DirtyFlags, computed_to_taffy_with_scrollbar, establishes_fixed_containing_block};
+use acacia_ui_layout::{DirtyFlags, computed_to_taffy_for_element, establishes_fixed_containing_block};
 use acacia_ui_paint::{UIImageMetrics, UIImageSource};
 use acacia_ui_style::{
     BoxSizing, ComputedStyle, Display, GeneratedContent, LengthPercentage, LengthPercentageAuto, PseudoElement,
-    PseudoState,
 };
 use acacia_ui_text::{FontSystem, PreparedText, TextAttributes, TextShaper};
 
@@ -52,10 +51,7 @@ pub(crate) fn sync_node_taffy_style(state: &mut MountedUIInstance, idx: u32) {
         };
         let is_replaced = is_replaced_node(view, idx);
         let style = live.style();
-        let scrollbar_style = state
-            .parts
-            .get_in_state(idx, PseudoElement::Scrollbar, PseudoState::empty());
-        let mut taffy_style = computed_to_taffy_with_scrollbar(style, is_replaced, scrollbar_style);
+        let mut taffy_style = computed_to_taffy_for_element(style, is_replaced);
         center_button_content(&live.node().tag, &mut taffy_style);
         if live.node().tag == "svg"
             && let Some([iw, ih]) = live.state().last_replaced_size

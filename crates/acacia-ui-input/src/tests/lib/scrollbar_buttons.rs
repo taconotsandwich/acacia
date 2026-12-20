@@ -65,7 +65,11 @@ fn pointer_on_scrollbar_keeps_owner_hover_while_leaving_hovered_node_none() {
     assert!(!state.view().live_node(under).unwrap().state().pseudo_state.contains(PseudoState::HOVER));
     assert!(state.view().live_node(viewport).unwrap().state().pseudo_state.contains(PseudoState::HOVER));
     assert_eq!(
-        state.parts.state(viewport, acacia_ui_style::PseudoElement::Scrollbar),
-        PseudoState::HOVER
+        scroll::bar::hovered(&state, viewport),
+        Some(acacia_ui_mount::systems::scroll::bar::BarHover {
+            axis: 1,
+            part: acacia_ui_mount::systems::scroll::bar::Part::Track,
+            pressed: None,
+        })
     );
 }

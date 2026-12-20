@@ -208,10 +208,9 @@ impl<'a> Scrolling<'a> {
         self.seen = self.moved.len();
     }
 
-    /// Act on what one pointer does to a bar: a press takes hold of it or pages
-    /// the track, a pointer that is holding one moves the box as what it took
-    /// hold of says, and letting go of a button over itself clicks it. The
-    /// hold ends with the button, wherever the pointer has travelled to.
+    /// Act on what one pointer does to a bar: a press takes hold of its thumb
+    /// or pages the track, and dragging a held thumb moves the box. The hold
+    /// ends with the button, wherever the pointer has travelled to.
     pub(super) fn bar(
         &mut self,
         state: &mut MountedUIInstance,
@@ -221,10 +220,10 @@ impl<'a> Scrolling<'a> {
     ) {
         let hit = self.bars.get(index).copied().flatten();
         if !pointer.any_held
-            && let Some(grab) = state.scrollbar_grab.take()
-            && let (true, Some(hit)) = (grab.pointer == pointer.pointer, hit)
+            && let Some(grab) = state.scrollbar_grab
+            && grab.pointer == pointer.pointer
         {
-            self.moved.extend(scroll::bar::release(state, grab, hit));
+            state.scrollbar_grab = None;
         }
         let Some(position) = position else {
             return;
@@ -234,7 +233,7 @@ impl<'a> Scrolling<'a> {
             .filter(|grab| grab.pointer == pointer.pointer && pointer.any_held);
         let moved = match (pointer.down, hit, held) {
             (Some(button), Some(hit), _) => scroll::bar::press(state, pointer.pointer, button, hit, position),
-            (None, _, Some(grab)) => scroll::bar::drag(state, grab, position, pointer.delta != [0.0; 2]),
+            (None, _, Some(grab)) => scroll::bar::drag(state, grab, position),
             _ => None,
         };
         self.moved.extend(moved);

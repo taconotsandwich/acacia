@@ -35,38 +35,6 @@ impl Overscroll {
     }
 }
 
-/// One of the engine's `-acacia-scrollbar-*` lengths: `auto` or a pixel length.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-pub enum ScrollbarLength {
-    /// The engine's own bar.
-    #[default]
-    Auto,
-    /// A pixel length.
-    Px(f32),
-}
-
-impl ScrollbarLength {
-    /// This length, with `auto` standing for `fallback`.
-    pub fn or(self, fallback: f32) -> f32 {
-        match self {
-            Self::Auto => fallback,
-            Self::Px(value) => value,
-        }
-    }
-}
-
-/// `-acacia-scrollbar-track-press`: what a press on the bar beside the thumb does.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ScrollbarTrackPress {
-    /// The box pages once toward the press, as a desktop bar does.
-    #[default]
-    Page,
-    /// The press moves nothing. Dragging from it, or from the thumb, moves
-    /// the box by the pointer's travel at the thumb's own rate, so the box
-    /// never jumps to where the press landed.
-    Drag,
-}
-
 /// CSS `scrollbar-width`: preferred thickness of scrollbars on a box.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ScrollbarWidth {

@@ -193,9 +193,8 @@ impl NonTSPseudoClass for PseudoClass {
 /// Two of them are boxes the runtime derives: `::before` is the first box
 /// inside the element and `::after` the last, and each exists only while its
 /// own `content` says it does. `::selection` styles the selected run of text,
-/// `::placeholder` styles derived placeholder text, `::backdrop` styles
-/// the backdrop behind top-layer dialogs and popovers, and the
-/// `::-acacia-scrollbar*` pseudo-elements style a scroll container's bars.
+/// `::placeholder` styles derived placeholder text, and `::backdrop` styles
+/// the backdrop behind top-layer dialogs and popovers.
 /// `::-acacia-tooltip` styles the hint an element's `title` attribute shows.
 /// `::marker` styles the disclosure marker the engine draws for a `summary`,
 /// and `::details-content` the body a `details` shows below its summary.
@@ -220,16 +219,6 @@ pub enum PseudoElement {
     Placeholder,
     /// The backdrop layer rendered behind a top-layer element.
     Backdrop,
-    /// A scroll container's scrollbar strip.
-    Scrollbar,
-    /// A scrollbar's draggable thumb.
-    ScrollbarThumb,
-    /// A scrollbar's track region.
-    ScrollbarTrack,
-    /// A scrollbar's end step buttons.
-    ScrollbarButton,
-    /// The corner where both axes' scrollbars meet.
-    ScrollbarCorner,
     /// The UA hint tooltip shown for an element's `title` attribute.
     Tooltip,
     /// The disclosure marker drawn at the start of a `summary`.
@@ -265,17 +254,12 @@ pub enum PseudoElement {
 
 impl PseudoElement {
     /// Every pseudo-element, in the order they are named above.
-    pub const ALL: [PseudoElement; 22] = [
+    pub const ALL: [PseudoElement; 17] = [
         PseudoElement::Before,
         PseudoElement::After,
         PseudoElement::Selection,
         PseudoElement::Placeholder,
         PseudoElement::Backdrop,
-        PseudoElement::Scrollbar,
-        PseudoElement::ScrollbarThumb,
-        PseudoElement::ScrollbarTrack,
-        PseudoElement::ScrollbarButton,
-        PseudoElement::ScrollbarCorner,
         PseudoElement::Tooltip,
         PseudoElement::Marker,
         PseudoElement::DetailsContent,
@@ -297,11 +281,6 @@ impl PseudoElement {
     /// The pseudo-elements resolved as full-style parts without layout boxes.
     pub const PARTS: &'static [PseudoElement] = &[
         PseudoElement::Backdrop,
-        PseudoElement::Scrollbar,
-        PseudoElement::ScrollbarThumb,
-        PseudoElement::ScrollbarTrack,
-        PseudoElement::ScrollbarButton,
-        PseudoElement::ScrollbarCorner,
         PseudoElement::Marker,
         PseudoElement::DetailsContent,
         PseudoElement::PickerIcon,
@@ -322,11 +301,6 @@ impl PseudoElement {
             PseudoElement::Selection
             | PseudoElement::Placeholder
             | PseudoElement::Backdrop
-            | PseudoElement::Scrollbar
-            | PseudoElement::ScrollbarThumb
-            | PseudoElement::ScrollbarTrack
-            | PseudoElement::ScrollbarButton
-            | PseudoElement::ScrollbarCorner
             | PseudoElement::Tooltip
             | PseudoElement::Marker
             | PseudoElement::DetailsContent
@@ -350,11 +324,6 @@ impl PseudoElement {
             PseudoElement::Selection => "::selection",
             PseudoElement::Placeholder => "::placeholder",
             PseudoElement::Backdrop => "::backdrop",
-            PseudoElement::Scrollbar => "::-acacia-scrollbar",
-            PseudoElement::ScrollbarThumb => "::-acacia-scrollbar-thumb",
-            PseudoElement::ScrollbarTrack => "::-acacia-scrollbar-track",
-            PseudoElement::ScrollbarButton => "::-acacia-scrollbar-button",
-            PseudoElement::ScrollbarCorner => "::-acacia-scrollbar-corner",
             PseudoElement::Tooltip => "::-acacia-tooltip",
             PseudoElement::Marker => "::marker",
             PseudoElement::DetailsContent => "::details-content",
@@ -482,11 +451,6 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "selection" => Ok(PseudoElement::Selection),
             "placeholder" => Ok(PseudoElement::Placeholder),
             "backdrop" => Ok(PseudoElement::Backdrop),
-            "-acacia-scrollbar" => Ok(PseudoElement::Scrollbar),
-            "-acacia-scrollbar-thumb" => Ok(PseudoElement::ScrollbarThumb),
-            "-acacia-scrollbar-track" => Ok(PseudoElement::ScrollbarTrack),
-            "-acacia-scrollbar-button" => Ok(PseudoElement::ScrollbarButton),
-            "-acacia-scrollbar-corner" => Ok(PseudoElement::ScrollbarCorner),
             "-acacia-tooltip" => Ok(PseudoElement::Tooltip),
             "marker" => Ok(PseudoElement::Marker),
             "details-content" => Ok(PseudoElement::DetailsContent),

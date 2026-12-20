@@ -145,11 +145,8 @@ fn theme_stylesheet_carries_widget_classes_and_scrollbar_parts() {
         ".banner {",
         ".toast {",
         ".tooltip {",
-        "::-acacia-scrollbar {",
-        "::-acacia-scrollbar-track {",
-        "::-acacia-scrollbar-thumb {",
-        "::-acacia-scrollbar-thumb:hover {",
-        "::-acacia-scrollbar-button {",
+        "scrollbar-width: thin;",
+        "scrollbar-color: var(--scrollbar-thumb) transparent;",
     ] {
         assert!(THEME_CSS.contains(selector), "missing {selector} in THEME_CSS");
     }
