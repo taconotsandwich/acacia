@@ -1,4 +1,5 @@
 mod ids;
+mod propagation;
 mod queue;
 mod wire;
 
@@ -39,8 +40,8 @@ fn table_domain_blocks_and_uniqueness_are_sound() {
 }
 
 #[test]
-fn ui_block_preserves_ids_zero_through_eighteen_and_reserved_entries() {
-    assert_eq!(EventId::UI_MOUNT.0, 0x0500);
+fn ui_block_preserves_ids_and_reserved_entries() {
+    assert_eq!(EventId::UI_HOVER.0, 0x0500 + 1);
     assert_eq!(EventId::UI_KEY.0, 0x0500 + 14);
     assert_eq!(EventId::UI_LOAD.0, 0x0500 + 18);
 
@@ -57,6 +58,8 @@ fn ui_block_preserves_ids_zero_through_eighteen_and_reserved_entries() {
         EventPhase::Cancel,
     ] {
         assert_eq!(lookup_event_row(EventId::UI_LOAD, phase), None);
+        assert_eq!(lookup_event_row(EventId::from_raw(EventBlock::UI), phase), None);
+        assert_eq!(lookup_event_row(EventId::from_raw(EventBlock::UI + 17), phase), None);
     }
 }
 
@@ -238,7 +241,7 @@ fn non_draining_cursor_reports_overrun_after_frame_window_retires() {
     let mut queue = EngineEventQueue::new();
     for frame_num in 0..=4 {
         queue.begin_frame();
-        let mut draft = EventDraft::new(EventId::UI_LAYOUT, EventPhase::End);
+        let mut draft = EventDraft::new(EventId::UI_CLICK, EventPhase::End);
         draft.u32_0 = frame_num;
         queue.push(draft).unwrap();
     }
@@ -246,7 +249,7 @@ fn non_draining_cursor_reports_overrun_after_frame_window_retires() {
     let mut out = [FfiEngineEvent::default(); 4];
     let info = queue.read_batch(
         EventDrainQuery {
-            domain_mask: EventBlock::mask_for(EventId::UI_LAYOUT),
+            domain_mask: EventBlock::mask_for(EventId::UI_CLICK),
             cursor: 0,
             flags: 0,
             ..Default::default()

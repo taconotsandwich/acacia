@@ -5,8 +5,7 @@ use acacia_app::FrameExecution;
 use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_events::{
-    BATCH_STATUS_INSUFFICIENT_BUFFER, DRAIN_FLAG_ALLOW_UI_PROXY, EngineEventQueue, EventBlock, FfiEngineEvent,
-    FfiEngineEventBatchInfo,
+    BATCH_STATUS_INSUFFICIENT_BUFFER, EngineEventQueue, EventBlock, FfiEngineEvent, FfiEngineEventBatchInfo,
 };
 use acacia_ffi_abi::Out;
 use acacia_loader::loader::{AssetLoader, LoadContext};
@@ -154,7 +153,7 @@ fn read_decoded_actions(canvas: FfiEntity, mut cursor: u64) -> (Vec<acacia_ui_ap
                 EventBlock::UI_MASK,
                 canvas.0,
                 cursor,
-                DRAIN_FLAG_ALLOW_UI_PROXY,
+                0,
                 events.as_mut_ptr(),
                 events.len() as i32,
                 arena.as_mut_ptr(),
@@ -270,7 +269,7 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
                 EventBlock::UI_MASK,
                 FfiEntity::from(canvas).0,
                 0,
-                DRAIN_FLAG_ALLOW_UI_PROXY,
+                0,
                 slot.as_mut_ptr(),
                 1,
                 small.as_mut_ptr(),

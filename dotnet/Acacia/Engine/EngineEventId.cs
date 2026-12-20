@@ -37,7 +37,6 @@ internal static class EngineEventId
     internal const ushort TweenObserver = 0x0405;
 
     // UI (0x0500..=0x05FF)
-    internal const ushort UIMount = 0x0500;
     internal const ushort UIHover = 0x0501;
     internal const ushort UIPress = 0x0502;
     internal const ushort UIClick = 0x0503;
@@ -52,7 +51,6 @@ internal static class EngineEventId
     internal const ushort UIKey = 0x050E;
     internal const ushort UITransition = 0x050F;
     internal const ushort UIAnimation = 0x0510;
-    internal const ushort UILayout = 0x0511;
     internal const ushort UILoad = 0x0512;
 
     // Animation & Timeline (0x0600..=0x06FF)

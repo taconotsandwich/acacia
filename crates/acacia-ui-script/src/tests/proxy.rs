@@ -141,53 +141,6 @@ fn forwarded_actions_read_on_a_proxy_as_they_read_on_the_owning_world() {
     assert_eq!(message.list(batch.events).expect("the events decode").len(), 1);
 }
 
-/// Drain a bound proxy's actions from `cursor` as engine events, keeping
-/// those raised on `entity_filter` (every entity when zero), into room for
-/// `room` events.
-fn drain(cursor: u64, entity_filter: u64, room: usize) -> FfiEngineEventBatchInfo {
-    let mut events: Vec<_> = std::iter::repeat_with(MaybeUninit::<FfiEngineEvent>::uninit)
-        .take(room)
-        .collect();
-    let mut arena: Vec<_> = std::iter::repeat_with(MaybeUninit::<u8>::uninit).take(4096).collect();
-    let query = EventDrainQuery {
-        domain_mask: EventBlock::UI_MASK,
-        entity_filter,
-        cursor,
-        flags: 0,
-    };
-    acacia_events::read_thread_event_proxy(query, &mut events, &mut arena).expect("a proxy is bound")
-}
-
-#[test]
-fn a_bound_proxy_drains_its_forwarded_actions_as_engine_events() {
-    let (mut world, canvas) = world(CONTROLS);
-    let (mut forwarder, proxy) = presenting(&world, canvas);
-    let go = element(&world, canvas, "go");
-    push_click(&mut world, canvas, go);
-    push_click(&mut world, canvas, go);
-    proxy.receive(forwarder.forward(&world).expect("new actions"));
-    let next = world.resource::<EngineEventQueue>().ui_next_cursor();
-    let _binding = proxy.bind();
-
-    let every = drain(0, 0, 4);
-    assert_eq!(every.read_count, 2, "an empty filter keeps every entity");
-    assert_eq!(every.total_available, 2);
-    assert_eq!(every.next_cursor, next);
-    assert_eq!(every.status_flags, 0);
-    assert!(every.arena_written > 0, "a click carries its pointer facts");
-
-    let mine = drain(0, acacia_events::entity_to_u64(canvas), 4);
-    assert_eq!(mine.read_count, 2, "a filter naming the canvas keeps its actions");
-    let others = drain(0, acacia_events::entity_to_u64(Entity::new(40, 1)), 4);
-    assert_eq!(others.read_count, 0, "a filter naming another entity keeps none");
-
-    let cramped = drain(0, 0, 1);
-    assert_eq!(cramped.read_count, 1, "a read stops when its room runs out");
-    assert_eq!(cramped.total_available, 2);
-    assert_eq!(cramped.status_flags, BATCH_STATUS_INSUFFICIENT_BUFFER);
-    assert_eq!(cramped.next_cursor, cramped.first_cursor + 1);
-}
-
 #[test]
 fn proxy_decode_error_preserves_abi_source() {
     let (world, canvas) = world(CONTROLS);

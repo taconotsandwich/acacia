@@ -27,9 +27,7 @@ fn begin_frame_moves_the_open_frame_that_new_events_carry() {
     queue.begin_frame();
     assert_eq!(queue.frame(), 2);
 
-    queue
-        .push(EventDraft::new(EventId::UI_LAYOUT, EventPhase::End))
-        .unwrap();
+    queue.push(EventDraft::new(EventId::UI_RESET, EventPhase::End)).unwrap();
     let mut out = [FfiEngineEvent::default(); 1];
     assert_eq!(drain(&mut queue, EventBlock::ALL_MASK, &mut out, &mut []).read_count, 1);
     assert_eq!(out[0].frame, 2);
@@ -79,14 +77,10 @@ fn an_update_after_its_key_was_drained_is_a_new_event() {
 fn retained_len_counts_the_events_of_every_retained_frame() {
     let mut queue = EngineEventQueue::new();
     assert_eq!(queue.retained_len(), 0);
-    queue
-        .push(EventDraft::new(EventId::UI_LAYOUT, EventPhase::End))
-        .unwrap();
+    queue.push(EventDraft::new(EventId::UI_RESET, EventPhase::End)).unwrap();
     queue.push(EventDraft::new(EventId::UI_CLICK, EventPhase::End)).unwrap();
     queue.begin_frame();
-    queue
-        .push(EventDraft::new(EventId::UI_LAYOUT, EventPhase::End))
-        .unwrap();
+    queue.push(EventDraft::new(EventId::UI_RESET, EventPhase::End)).unwrap();
     assert_eq!(queue.retained_len(), 3);
 
     for _ in 0..3 {
@@ -103,9 +97,7 @@ fn unread_counts_follow_each_domains_drain_cursor() {
         .push(EventDraft::new(EventId::TWEEN_COMPLETED, EventPhase::End))
         .unwrap();
     queue.push(EventDraft::new(EventId::UI_CLICK, EventPhase::End)).unwrap();
-    queue
-        .push(EventDraft::new(EventId::UI_LAYOUT, EventPhase::End))
-        .unwrap();
+    queue.push(EventDraft::new(EventId::UI_RESET, EventPhase::End)).unwrap();
     assert_eq!(queue.unread_len(EventBlock::ALL_MASK), 3);
     assert_eq!(queue.unread_len(EventBlock::TWEEN_MASK), 1);
     assert_eq!(queue.unread_len(EventBlock::UI_MASK), 2);
@@ -129,9 +121,7 @@ fn map_open_domain_rewrites_only_the_unread_events_of_its_domains() {
     queue
         .push(EventDraft::new(EventId::TWEEN_COMPLETED, EventPhase::End))
         .unwrap();
-    queue
-        .push(EventDraft::new(EventId::UI_LAYOUT, EventPhase::End))
-        .unwrap();
+    queue.push(EventDraft::new(EventId::UI_RESET, EventPhase::End)).unwrap();
 
     queue.map_open_domain(EventBlock::UI_MASK, |record| record.u32_0 = 7);
 
@@ -151,45 +141,7 @@ fn map_open_domain_rewrites_only_the_unread_events_of_its_domains() {
         [
             (EventId::UI_CLICK, 0),
             (EventId::TWEEN_COMPLETED, 0),
-            (EventId::UI_LAYOUT, 7)
+            (EventId::UI_RESET, 7)
         ]
     );
-}
-
-#[cfg(feature = "std")]
-mod thread_proxy {
-    use core::mem::MaybeUninit;
-
-    use crate::{
-        EventDrainQuery, FfiEngineEvent, FfiEngineEventBatchInfo, read_thread_event_proxy, set_thread_event_proxy,
-    };
-
-    fn answer(
-        query: EventDrainQuery,
-        _: &mut [MaybeUninit<FfiEngineEvent>],
-        _: &mut [MaybeUninit<u8>],
-    ) -> Option<FfiEngineEventBatchInfo> {
-        Some(FfiEngineEventBatchInfo {
-            first_cursor: query.cursor,
-            read_count: 3,
-            ..Default::default()
-        })
-    }
-
-    #[test]
-    fn the_thread_proxy_answers_drains_until_it_is_handed_back() {
-        let query = EventDrainQuery {
-            cursor: 9,
-            ..Default::default()
-        };
-        assert_eq!(read_thread_event_proxy(query, &mut [], &mut []), None);
-        assert!(set_thread_event_proxy(Some(answer)).is_none());
-
-        let info = read_thread_event_proxy(query, &mut [], &mut []).expect("the installed proxy answers");
-        assert_eq!((info.first_cursor, info.read_count), (9, 3));
-
-        let previous = set_thread_event_proxy(None).expect("the installed proxy is handed back");
-        assert_eq!(previous(query, &mut [], &mut []), Some(info));
-        assert_eq!(read_thread_event_proxy(query, &mut [], &mut []), None);
-    }
 }

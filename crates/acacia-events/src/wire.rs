@@ -11,10 +11,6 @@ use uuid::Uuid;
 /// for each domain bit matched by `domain_mask`.
 pub const DRAIN_FLAG_ADVANCE_CURSOR: u32 = 1 << 0;
 
-/// Flag for `acacia_events_drain`: allow reading from the bound thread-local
-/// presentation proxy when no ECS world pointer is active on this thread.
-pub const DRAIN_FLAG_ALLOW_UI_PROXY: u32 = 1 << 1;
-
 /// Batch status bit: caller supplied a cursor strictly beyond `next_cursor`.
 pub const BATCH_STATUS_INVALID_CURSOR: u32 = 1 << 0;
 

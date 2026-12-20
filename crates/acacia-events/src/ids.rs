@@ -159,9 +159,8 @@ impl EventId {
     pub const TWEEN_OBSERVER: Self = Self(EventBlock::TWEEN + 5);
 
     // ------------------------------------------------------------------
-    // 0x0500..=0x05FF: UI (IDs 0..=24 preserved at 0x0500 + id)
+    // 0x0500..=0x05FF: UI (IDs preserved at 0x0500 + id)
     // ------------------------------------------------------------------
-    pub const UI_MOUNT: Self = Self(EventBlock::UI);
     pub const UI_HOVER: Self = Self(EventBlock::UI + 1);
     pub const UI_PRESS: Self = Self(EventBlock::UI + 2);
     pub const UI_CLICK: Self = Self(EventBlock::UI + 3);
@@ -177,7 +176,6 @@ impl EventId {
     pub const UI_KEY: Self = Self(EventBlock::UI + 14);
     pub const UI_TRANSITION: Self = Self(EventBlock::UI + 15);
     pub const UI_ANIMATION: Self = Self(EventBlock::UI + 16);
-    pub const UI_LAYOUT: Self = Self(EventBlock::UI + 17);
     /// Reserved UI Load event (`0x0500 + 18`).
     pub const UI_LOAD: Self = Self(EventBlock::UI + 18);
     pub const UI_INPUT: Self = Self(EventBlock::UI + 19);

@@ -9,7 +9,6 @@ namespace Acacia.Engine;
 internal static class EngineEventDispatcher
 {
     internal const uint DrainFlagAdvanceCursor = 1u << 0;
-    internal const uint DrainFlagAllowUIProxy = 1u << 1;
 
     internal const uint BatchStatusInvalidCursor = 1u << 0;
     internal const uint BatchStatusCursorOverrun = 1u << 1;
@@ -556,7 +555,7 @@ internal static class EngineEventDispatcher
                         EngineEventBlock.UIMask,
                         canvasEntityBits,
                         queryCursor,
-                        DrainFlagAllowUIProxy,
+                        0,
                         (IntPtr)eventPtr,
                         events.Length,
                         (IntPtr)arenaPtr,

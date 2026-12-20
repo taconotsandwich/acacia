@@ -189,7 +189,6 @@ const fn ui_phase_from_engine(phase: acacia_events::EventPhase) -> UIEventPhase 
 const fn ui_payload_from_engine(kind: acacia_events::EventPayloadKind) -> Option<UIActionPayloadKind> {
     match kind {
         acacia_events::EventPayloadKind::None => Some(UIActionPayloadKind::None),
-        acacia_events::EventPayloadKind::UIMount => Some(UIActionPayloadKind::Mount),
         acacia_events::EventPayloadKind::UIPointer => Some(UIActionPayloadKind::Pointer),
         acacia_events::EventPayloadKind::UIScroll => Some(UIActionPayloadKind::Scroll),
         acacia_events::EventPayloadKind::UIFocus => Some(UIActionPayloadKind::Focus),
@@ -217,7 +216,7 @@ const fn count_ui_rows() -> usize {
 
 const UI_ROW_COUNT: usize = count_ui_rows();
 const UI_EVENT_ROWS: [UIEventRow; UI_ROW_COUNT] = {
-    let placeholder = row(UIEventId::Mount, UIEventPhase::Start, UIActionPayloadKind::None);
+    let placeholder = row(UIEventId::Click, UIEventPhase::End, UIActionPayloadKind::None);
     let mut rows = [placeholder; UI_ROW_COUNT];
     let mut out = 0;
     let mut i = 0;

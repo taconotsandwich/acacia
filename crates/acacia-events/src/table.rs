@@ -11,7 +11,6 @@ use crate::ids::{EventBlock, EventId, EventPhase};
 pub enum EventPayloadKind {
     // Shared / UI action schemas.
     None = 0,
-    UIMount = 1,
     UIPointer = 2,
     UIScroll = 3,
     UIFocus = 5,
@@ -160,9 +159,7 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::TWEEN_RELEASE, End, S::Id, Kind::TweenRelease),
         row(Id::TWEEN_OBSERVER, End, S::List, Kind::TweenObserver),
         row(Id::TWEEN_OBSERVER, Cancel, S::List, Kind::TweenObserver),
-        // 0x0500..=0x05FF: UI (45 rows; Load = 0x0512 reserved)
-        row(Id::UI_MOUNT, Start, S::Int, Kind::UIMount),
-        row(Id::UI_MOUNT, End, S::Int, Kind::UIMount),
+        // 0x0500..=0x05FF: UI (42 rows; Load = 0x0512 reserved)
         row(Id::UI_HOVER, Start, S::List, Kind::UIPointer),
         row(Id::UI_HOVER, Update, S::List, Kind::UIPointer),
         row(Id::UI_HOVER, End, S::List, Kind::UIPointer),
@@ -198,7 +195,6 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::UI_ANIMATION, Update, S::Bool, Kind::None),
         row(Id::UI_ANIMATION, End, S::Bool, Kind::None),
         row(Id::UI_ANIMATION, Cancel, S::Bool, Kind::None),
-        row(Id::UI_LAYOUT, End, S::Bool, Kind::None),
         row(Id::UI_INPUT, End, S::List, Kind::UIValue),
         row(Id::UI_INPUT, Cancel, S::List, Kind::UIValue),
         row(Id::UI_DOUBLE_CLICK, End, S::List, Kind::UIPointer),
