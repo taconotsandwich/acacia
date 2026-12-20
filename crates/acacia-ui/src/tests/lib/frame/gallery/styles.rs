@@ -61,9 +61,17 @@ fn declaration(name: &str, value: &str) {
         return;
     }
     let companion = match name {
-        "border-top-width" | "border-right-width" | "border-bottom-width" | "border-left-width" | "border-width" => {
-            "border-style: solid; "
-        }
+        "border-top-width"
+        | "border-right-width"
+        | "border-bottom-width"
+        | "border-left-width"
+        | "border-width"
+        | "border-inline-width"
+        | "border-inline-start-width"
+        | "border-inline-end-width"
+        | "border-block-width"
+        | "border-block-start-width"
+        | "border-block-end-width" => "border-style: solid; ",
         "outline-width" => "outline-style: solid; ",
         _ => "",
     };
