@@ -36352,6 +36352,78 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Render every planned camera of the active AcaciaRenderPipelineFrame in default priority order.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_frame_render_cameras")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_pipeline_frame_render_cameras_native();
+
+    internal static StatusCode acacia_render_pipeline_frame_render_cameras()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_frame_render_cameras_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_frame_render_cameras_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render_pipeline_frame_render_cameras", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Render one camera of the active AcaciaRenderPipelineFrame. Uses camera_index when non-negative, else matches by camera_entity and optional kind.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_frame_render_camera")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_pipeline_frame_render_camera_native(int camera_index, ulong camera_entity, byte has_kind, uint kind);
+
+    internal static StatusCode acacia_render_pipeline_frame_render_camera(int camera_index, ulong camera_entity, byte has_kind, uint kind)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_frame_render_camera_native(camera_index, camera_entity, has_kind, kind);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_frame_render_camera_native(camera_index, camera_entity, has_kind, kind);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render_pipeline_frame_render_camera", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Validate and execute a versioned ARPB declared pass buffer natively on the active AcaciaRenderPipelineFrame.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_frame_execute_passes")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_pipeline_frame_execute_passes_native(IntPtr passes_ptr, int passes_len);
+
+    internal static StatusCode acacia_render_pipeline_frame_execute_passes(IntPtr passes_ptr, int passes_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_frame_execute_passes_native(passes_ptr, passes_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_frame_execute_passes_native(passes_ptr, passes_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_frame_execute_passes", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Acquire the active render output's frozen zone query handle and optional selected anchor.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_zones_get")]

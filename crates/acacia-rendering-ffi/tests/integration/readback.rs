@@ -1,16 +1,29 @@
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use acacia_ecs::World;
+use acacia_core::{Color, Entity};
+use acacia_ecs::{Resource, World};
 use acacia_ffi_abi::{Out, out_value};
 use acacia_gpu::readback::ReadbackRegistry;
 use acacia_gpu::runtime_texture::RuntimeTextureRegistry;
 use acacia_gpu::{
-    BufferPool, BufferStore, GpuDevice, ReadbackStatus, TextureFormat as GpuTextureFormat, TexturePool, TextureStore,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, ReadbackStatus, SamplerCache,
+    TextureFormat as GpuTextureFormat, TexturePool, TextureStore,
 };
 use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat};
+use acacia_render::config::assemble_default_renderers;
+use acacia_render::script_feature::{
+    AcaciaRenderPasses, AcaciaRenderTarget, ClearTargetPass, PASS_BUFFER_MAGIC, PASS_BUFFER_VERSION, encode_pass_buffer,
+};
 use acacia_render::{
-    AcaciaRenderer, FrameTargetDescriptor, FrameTargetKind, RenderGraph, ScreenCaptureRequests, render_pipeline_system,
+    AcaciaRenderPipelineFrame, AcaciaRenderer, CameraRenderers, CameraSourceKind, CurrentRenderCamera,
+    FrameTargetDescriptor, FrameTargetKind, KindCameras, RenderFrame, RenderGraph, RenderOutputDescriptor,
+    RenderOutputPreparers, RenderPipelineCallback, RenderPipelineOverrideError, ScreenCaptureRequests,
+    install_render_pipeline_host, render_pipeline_system,
+};
+use acacia_rendering_ffi::render_pipeline::{
+    acacia_render_pipeline_frame_execute_passes, acacia_render_pipeline_frame_render_camera,
+    acacia_render_pipeline_frame_render_cameras, enter_render_pipeline_frame,
 };
 use acacia_rendering_ffi::screen_capture::{
     acacia_screen_capture_get_data, acacia_screen_capture_poll, acacia_screen_capture_release,
@@ -173,5 +186,188 @@ fn image_texture_uploads_at_once_and_refuses_an_oversized_image() {
 
     if let Some(gpu) = world.remove_resource::<GpuDevice>() {
         gpu.poll_and_destroy().expect("texture GPU resources retire");
+    }
+}
+
+#[derive(Default)]
+struct RenderedCameras(Vec<Option<u32>>);
+
+impl Resource for RenderedCameras {}
+
+fn record_prepared_camera(world: &mut World) {
+    let entity = world
+        .get_resource::<CurrentRenderCamera>()
+        .and_then(|camera| camera.entity)
+        .map(Entity::index);
+    world.resource_mut::<RenderedCameras>().0.push(entity);
+}
+
+fn three_cameras(_: &World) -> Vec<(i32, RenderOutputDescriptor)> {
+    vec![
+        (
+            0,
+            RenderOutputDescriptor::new(Some(Entity::new(10, 1)), None).with_kind(Some(CameraSourceKind::Camera3D)),
+        ),
+        (
+            1,
+            RenderOutputDescriptor::new(Some(Entity::new(20, 1)), None).with_kind(Some(CameraSourceKind::Camera3D)),
+        ),
+        (
+            2,
+            RenderOutputDescriptor::new(Some(Entity::new(30, 1)), None)
+                .with_kind(Some(CameraSourceKind::Camera3D))
+                .with_is_main_camera(true),
+        ),
+    ]
+}
+
+fn render_camera_stub(world: &mut World, frame: &mut RenderFrame<'_>, output: RenderOutputDescriptor) {
+    frame.render_output(world, output);
+}
+
+fn pack_entity(entity: Entity) -> u64 {
+    u64::from(entity.index()) | (u64::from(entity.generation()) << 32)
+}
+
+fn setup_frame_world(gpu: GpuDevice, kind: FrameTargetKind) -> (World, acacia_render::FrameTarget) {
+    let mut textures = TextureStore::new();
+    let target = FrameTargetDescriptor::new(kind, "ffi_frame_test", 16, 16, TextureFormat::Rgba8UnormSrgb)
+        .create(&gpu, &mut textures);
+    let mut world = World::new();
+    world.insert_resource(gpu);
+    world.insert_resource(textures);
+    world.insert_resource(BufferStore::new());
+    world.insert_resource(BufferPool::new());
+    world.insert_resource(TexturePool::new());
+    world.insert_resource(PipelineCache::new());
+    world.insert_resource(BindGroupStore::new());
+    world.insert_resource(SamplerCache::new());
+    world.insert_resource(RenderGraph::new(16, 16));
+    world.insert_resource(AcaciaRenderer::new());
+    world.insert_resource(RenderedCameras::default());
+
+    let mut preparers = RenderOutputPreparers::default();
+    preparers.register(&[], record_prepared_camera);
+    world.insert_resource(preparers);
+
+    let mut renderers = CameraRenderers::default();
+    renderers.register_kind_cameras(
+        CameraSourceKind::Camera3D,
+        KindCameras::new(three_cameras, render_camera_stub),
+    );
+    world.insert_resource(renderers);
+    assemble_default_renderers(&mut world).expect("default renderers assemble");
+    world.insert_resource(target.clone());
+    (world, target)
+}
+
+#[test]
+fn frame_c_abi_drives_cameras_passes_and_unwind_recovery() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut world, target) = setup_frame_world(gpu, FrameTargetKind::EditorViewport);
+
+    struct RenderAllHost(Arc<Mutex<Option<StatusCode>>>);
+    impl RenderPipelineCallback for RenderAllHost {
+        fn render_frame(&self, frame: &mut AcaciaRenderPipelineFrame<'_>) -> Result<(), RenderPipelineOverrideError> {
+            let status = enter_render_pipeline_frame(frame, || acacia_render_pipeline_frame_render_cameras());
+            *self.0.lock().unwrap() = Some(status);
+            Ok(())
+        }
+    }
+
+    let status = Arc::new(Mutex::new(None));
+    install_render_pipeline_host(&mut world, Arc::new(RenderAllHost(Arc::clone(&status))));
+    render_pipeline_system(&mut world);
+    assert_eq!(target.render_failure(), None);
+    assert_eq!(*status.lock().unwrap(), Some(StatusCode::Ok));
+    assert_eq!(world.resource::<RenderedCameras>().0, [Some(10), Some(20), Some(30)]);
+
+    struct CustomOrderAndPassesHost(Arc<Mutex<Vec<StatusCode>>>);
+    impl RenderPipelineCallback for CustomOrderAndPassesHost {
+        fn render_frame(&self, frame: &mut AcaciaRenderPipelineFrame<'_>) -> Result<(), RenderPipelineOverrideError> {
+            let mut bad_version = Vec::new();
+            bad_version.extend_from_slice(&PASS_BUFFER_MAGIC);
+            bad_version.extend_from_slice(&99_u16.to_le_bytes());
+            bad_version.extend_from_slice(&0_u16.to_le_bytes());
+            bad_version.extend_from_slice(&0_u32.to_le_bytes());
+
+            let mut bad_command = Vec::new();
+            bad_command.extend_from_slice(&PASS_BUFFER_MAGIC);
+            bad_command.extend_from_slice(&PASS_BUFFER_VERSION.to_le_bytes());
+            bad_command.extend_from_slice(&0_u16.to_le_bytes());
+            bad_command.extend_from_slice(&1_u32.to_le_bytes());
+            bad_command.extend_from_slice(&777_u16.to_le_bytes());
+            bad_command.extend_from_slice(&0_u32.to_le_bytes());
+
+            let mut passes = AcaciaRenderPasses::new();
+            passes.clear_target(
+                ClearTargetPass::new(AcaciaRenderTarget::FRAME_OUTPUT)
+                    .with_name("ffi_frame_clear")
+                    .with_color(Color::RED),
+            );
+            let valid = encode_pass_buffer(&passes).unwrap();
+
+            let out = enter_render_pipeline_frame(frame, || {
+                // SAFETY: all buffers live on the stack for the duration of each call.
+                unsafe {
+                    vec![
+                        acacia_render_pipeline_frame_render_camera(99, 0, 0, 0),
+                        acacia_render_pipeline_frame_render_camera(2, 0, 0, 0),
+                        acacia_render_pipeline_frame_render_camera(-1, pack_entity(Entity::new(10, 1)), 1, 0),
+                        acacia_render_pipeline_frame_render_camera(-1, pack_entity(Entity::new(999, 1)), 1, 0),
+                        acacia_render_pipeline_frame_execute_passes(std::ptr::null(), 0),
+                        acacia_render_pipeline_frame_execute_passes(bad_version.as_ptr(), bad_version.len() as i32),
+                        acacia_render_pipeline_frame_execute_passes(bad_command.as_ptr(), bad_command.len() as i32),
+                        acacia_render_pipeline_frame_execute_passes(valid.as_ptr(), valid.len() as i32),
+                    ]
+                }
+            });
+            *self.0.lock().unwrap() = out;
+            Ok(())
+        }
+    }
+
+    world.resource_mut::<RenderedCameras>().0.clear();
+    let statuses = Arc::new(Mutex::new(Vec::new()));
+    install_render_pipeline_host(&mut world, Arc::new(CustomOrderAndPassesHost(Arc::clone(&statuses))));
+    render_pipeline_system(&mut world);
+    assert_eq!(target.render_failure(), None);
+    assert_eq!(
+        *statuses.lock().unwrap(),
+        vec![
+            StatusCode::ReferenceNotFound,
+            StatusCode::Ok,
+            StatusCode::Ok,
+            StatusCode::ReferenceNotFound,
+            StatusCode::Ok,
+            StatusCode::InvalidArgument,
+            StatusCode::InvalidArgument,
+            StatusCode::Ok,
+        ]
+    );
+    assert_eq!(world.resource::<RenderedCameras>().0, [Some(30), Some(10)]);
+    assert_eq!(acacia_render_pipeline_frame_render_cameras(), StatusCode::NotReady);
+
+    struct PanickingScopedHost;
+    impl RenderPipelineCallback for PanickingScopedHost {
+        fn render_frame(&self, frame: &mut AcaciaRenderPipelineFrame<'_>) -> Result<(), RenderPipelineOverrideError> {
+            enter_render_pipeline_frame(frame, || {
+                panic!("unwind inside active frame scope");
+            });
+            Ok(())
+        }
+    }
+
+    world.resource_mut::<RenderedCameras>().0.clear();
+    install_render_pipeline_host(&mut world, Arc::new(PanickingScopedHost));
+    render_pipeline_system(&mut world);
+    assert_eq!(target.render_failure(), None);
+    assert_eq!(acacia_render_pipeline_frame_render_cameras(), StatusCode::NotReady);
+    assert_eq!(world.resource::<RenderedCameras>().0, [Some(10), Some(20), Some(30)]);
+
+    if let Some(gpu) = world.remove_resource::<GpuDevice>() {
+        gpu.poll_and_destroy().expect("frame FFI GPU resources retire");
     }
 }

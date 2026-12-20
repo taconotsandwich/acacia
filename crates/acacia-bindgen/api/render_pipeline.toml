@@ -164,3 +164,29 @@ params = [
     { name = "passes_len", type = "i32" },
 ]
 doc = "Validate and submit a versioned per-camera declared pass buffer for a script render feature on the addressed renderer."
+
+[[functions]]
+name = "acacia_render_pipeline_frame_render_cameras"
+returns = "StatusCode"
+params = []
+doc = "Render every planned camera of the active AcaciaRenderPipelineFrame in default priority order."
+
+[[functions]]
+name = "acacia_render_pipeline_frame_render_camera"
+returns = "StatusCode"
+params = [
+    { name = "camera_index", type = "i32" },
+    { name = "camera_entity", type = "u64" },
+    { name = "has_kind", type = "u8" },
+    { name = "kind", type = "u32" },
+]
+doc = "Render one camera of the active AcaciaRenderPipelineFrame. Uses camera_index when non-negative, else matches by camera_entity and optional kind."
+
+[[functions]]
+name = "acacia_render_pipeline_frame_execute_passes"
+returns = "StatusCode"
+params = [
+    { name = "passes_ptr", type = "*const u8" },
+    { name = "passes_len", type = "i32" },
+]
+doc = "Validate and execute a versioned ARPB declared pass buffer natively on the active AcaciaRenderPipelineFrame."
