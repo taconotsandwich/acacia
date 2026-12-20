@@ -188,7 +188,7 @@ fn gameplay_pan_and_pinch_share_the_same_recognizer() {
     assert!(
         gf.pinches
             .iter()
-            .any(|p| p.phase == GesturePhase::Started && p.pointers == [1, 2])
+            .any(|p| p.phase == GesturePhase::Started && p.first_pointer == 1 && p.second_pointer == 2)
     );
 
     // The platform cancelling one contact cancels the pinch it was in, and
@@ -204,9 +204,103 @@ fn gameplay_pan_and_pinch_share_the_same_recognizer() {
     rec.recognize_gameplay(1, 1.0, &[touch(1, [10.0, 10.0], [10.0, 10.0], true, false), cancelled]);
     let gf = rec.gameplay_frame(1).unwrap();
     assert_eq!(
-        gf.pinches.iter().map(|p| (p.phase, p.pointers)).collect::<Vec<_>>(),
-        vec![(GesturePhase::Canceled, [1, 2])]
+        gf.pinches
+            .iter()
+            .map(|p| (p.phase, p.first_pointer, p.second_pointer))
+            .collect::<Vec<_>>(),
+        vec![(GesturePhase::Canceled, 1, 2)]
     );
+}
+
+#[test]
+fn input_resource_reads_pan_and_pinch_gestures_per_window() {
+    let input = crate::InputResource::new();
+    let sample = |pos: [f32; 2], mask: u8| FeedPointerSample {
+        position: pos,
+        buttons_mask: mask,
+        pressure: if mask != 0 { 1.0 } else { 0.0 },
+        outside: false,
+        ray: None,
+    };
+    let touch = |id: u64, start: [f32; 2], end: [f32; 2], pressed: bool, down: bool| FeedPointer {
+        id,
+        kind: FeedPointerKind::Touch,
+        frame_start: sample(start, if down { 0 } else { 1 }),
+        transitions: if down {
+            vec![FeedPointerTransition {
+                sequence: 0,
+                button: FeedPointerButton::Left,
+                pressed: true,
+                canceled: false,
+                sample: sample(end, 1),
+            }]
+        } else {
+            Vec::new()
+        },
+        sample: sample(end, if pressed { 1 } else { 0 }),
+        wheels: Vec::new(),
+    };
+
+    assert_eq!(input.read_pan_gestures(0, &mut []), 0);
+    assert_eq!(input.read_pinch_gestures(0, &mut []), 0);
+
+    {
+        let mut rec = input.gestures.lock().unwrap();
+        rec.recognize_gameplay(0, 1.0, &[touch(1, [10.0, 10.0], [10.0, 10.0], true, true)]);
+        rec.recognize_gameplay(0, 1.0, &[touch(1, [10.0, 10.0], [24.0, 10.0], true, false)]);
+    }
+
+    assert_eq!(input.read_pan_gestures(0, &mut []), 1);
+    assert_eq!(input.read_pan_gestures(99, &mut []), 0);
+    let mut pans = [PanGesture {
+        phase: GesturePhase::Canceled,
+        pointer: 0,
+        position: Vec2::ZERO,
+        delta: Vec2::ZERO,
+    }; 2];
+    let count = input.read_pan_gestures(0, &mut pans);
+    assert_eq!(count, 1);
+    assert_eq!(pans[0].phase, GesturePhase::Started);
+    assert_eq!(pans[0].pointer, 1);
+    assert_eq!(pans[0].position, Vec2::new(24.0, 10.0));
+
+    {
+        let mut rec = input.gestures.lock().unwrap();
+        rec.recognize_gameplay(
+            0,
+            1.0,
+            &[
+                touch(1, [24.0, 10.0], [24.0, 10.0], true, false),
+                touch(2, [54.0, 10.0], [54.0, 10.0], true, true),
+            ],
+        );
+        rec.recognize_gameplay(
+            0,
+            1.0,
+            &[
+                touch(1, [24.0, 10.0], [10.0, 10.0], true, false),
+                touch(2, [54.0, 10.0], [68.0, 10.0], true, false),
+            ],
+        );
+    }
+
+    assert_eq!(input.read_pinch_gestures(0, &mut []), 1);
+    let mut pinches = [PinchGesture {
+        phase: GesturePhase::Canceled,
+        first_pointer: 0,
+        second_pointer: 0,
+        center: Vec2::ZERO,
+        scale: 0.0,
+        rotation_radians: 0.0,
+    }; 1];
+    let count = input.read_pinch_gestures(0, &mut pinches);
+    assert_eq!(count, 1);
+    assert_eq!(pinches[0].phase, GesturePhase::Started);
+    assert_eq!(pinches[0].first_pointer, 1);
+    assert_eq!(pinches[0].second_pointer, 2);
+    assert_eq!(pinches[0].center, Vec2::new(39.0, 10.0));
+    assert_eq!(pinches[0].scale, 1.0);
+    assert_eq!(pinches[0].rotation_radians, 0.0);
 }
 
 /// The same contact, its press cancelled by the platform this step.

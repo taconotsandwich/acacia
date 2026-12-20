@@ -373,6 +373,38 @@ impl InputResource {
         self.layouts = self.layouts.with(files)?;
         Ok(())
     }
+
+    /// Copies the pan gestures recognized on `window_id` (`0` = primary window)
+    /// during the latest frame into `destination`, returning the total
+    /// available count. At most `destination.len()` entries are written.
+    pub fn read_pan_gestures(&self, window_id: u64, destination: &mut [crate::PanGesture]) -> usize {
+        let Ok(rec) = self.gestures.lock() else {
+            return 0;
+        };
+        let Some(frame) = rec.gameplay_frame(window_id) else {
+            return 0;
+        };
+        let count = frame.pans.len();
+        let copy_len = count.min(destination.len());
+        destination[..copy_len].copy_from_slice(&frame.pans[..copy_len]);
+        count
+    }
+
+    /// Copies the pinch gestures recognized on `window_id` (`0` = primary window)
+    /// during the latest frame into `destination`, returning the total
+    /// available count. At most `destination.len()` entries are written.
+    pub fn read_pinch_gestures(&self, window_id: u64, destination: &mut [crate::PinchGesture]) -> usize {
+        let Ok(rec) = self.gestures.lock() else {
+            return 0;
+        };
+        let Some(frame) = rec.gameplay_frame(window_id) else {
+            return 0;
+        };
+        let count = frame.pinches.len();
+        let copy_len = count.min(destination.len());
+        destination[..copy_len].copy_from_slice(&frame.pinches[..copy_len]);
+        count
+    }
 }
 
 impl Default for InputResource {

@@ -164,6 +164,8 @@ typedef struct acacia_ffi_http_server_status acacia_ffi_http_server_status;
 typedef struct acacia_ffi_http_request_probe acacia_ffi_http_request_probe;
 typedef struct acacia_ffi_http_request_aborted acacia_ffi_http_request_aborted;
 typedef struct acacia_ffi_http_stats acacia_ffi_http_stats;
+typedef struct acacia_pan_gesture acacia_pan_gesture;
+typedef struct acacia_pinch_gesture acacia_pinch_gesture;
 typedef struct acacia_action_event acacia_action_event;
 typedef struct acacia_intent_entry acacia_intent_entry;
 typedef struct acacia_control_value acacia_control_value;
@@ -356,6 +358,12 @@ typedef uint8_t acacia_input_blocking;
 typedef uint8_t acacia_gamepad_stick;
 #define ACACIA_GAMEPAD_STICK_LEFT 0
 #define ACACIA_GAMEPAD_STICK_RIGHT 1
+
+typedef uint8_t acacia_gesture_phase;
+#define ACACIA_GESTURE_PHASE_STARTED 0
+#define ACACIA_GESTURE_PHASE_UPDATED 1
+#define ACACIA_GESTURE_PHASE_ENDED 2
+#define ACACIA_GESTURE_PHASE_CANCELED 3
 
 typedef uint8_t acacia_joint_type3_d;
 #define ACACIA_JOINT_TYPE3_D_FIXED 0
@@ -1773,6 +1781,25 @@ struct acacia_ffi_http_stats {
     uint64_t queued_requests;
     uint64_t peak_pending_requests;
     uint64_t peak_pending_bytes;
+};
+
+struct acacia_pan_gesture {
+    uint64_t pointer;
+    float position_x;
+    float position_y;
+    float delta_x;
+    float delta_y;
+    acacia_gesture_phase phase;
+};
+
+struct acacia_pinch_gesture {
+    uint64_t first_pointer;
+    uint64_t second_pointer;
+    float center_x;
+    float center_y;
+    float scale;
+    float rotation_radians;
+    acacia_gesture_phase phase;
 };
 
 struct acacia_joint {
@@ -4063,6 +4090,8 @@ acacia_status_code acacia_input_mouse_delta(acacia_vec2* out);
 acacia_status_code acacia_input_mouse_scroll_delta(acacia_vec2* out);
 uint8_t acacia_input_mouse_locked(void);
 uint8_t acacia_input_mouse_visible(void);
+int32_t acacia_input_read_pan_gestures(uint64_t window_id, acacia_pan_gesture* out, int32_t capacity);
+int32_t acacia_input_read_pinch_gestures(uint64_t window_id, acacia_pinch_gesture* out, int32_t capacity);
 int32_t acacia_input_binding_count(int32_t user_index, uint64_t action_id, const uint8_t* scheme_ptr, int32_t scheme_len);
 acacia_status_code acacia_input_binding_resolve(int32_t user_index, uint64_t action_id, const uint8_t* scheme_ptr, int32_t scheme_len, uint32_t index, uint8_t part, acacia_input_binding_key* out_key);
 acacia_status_code acacia_input_binding_get_state(const acacia_input_binding_key* key, acacia_input_binding_state* out_state);

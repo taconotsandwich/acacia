@@ -1,6 +1,7 @@
 //! Script-facing API re-exports.
 
 pub use crate::ControlId;
+pub use crate::GesturePhase;
 #[cfg(feature = "action-maps")]
 pub use crate::InputAction;
 #[cfg(feature = "action-maps")]
@@ -25,6 +26,8 @@ pub use crate::InputResource;
 pub use crate::InputSettings;
 #[cfg(feature = "action-maps")]
 pub use crate::InputUnpairedDeviceUse;
+pub use crate::PanGesture;
+pub use crate::PinchGesture;
 #[cfg(feature = "action-maps")]
 pub use crate::mapping::ControlScheme;
 pub use acacia_input_core::Key;

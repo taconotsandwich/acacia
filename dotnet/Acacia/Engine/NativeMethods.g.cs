@@ -24655,6 +24655,50 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Copy pan gestures recognized on window_id (0 = primary window) this frame. Returns the available count, or -1 on invalid arguments.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_read_pan_gestures")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_input_read_pan_gestures_native(ulong window_id, IntPtr @out, int capacity);
+
+    internal static int acacia_input_read_pan_gestures(ulong window_id, IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_read_pan_gestures_native(window_id, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_read_pan_gestures_native(window_id, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_read_pan_gestures", __ffiStart);
+        }
+    }
+
+    /// <summary>Copy pinch gestures recognized on window_id (0 = primary window) this frame. Returns the available count, or -1 on invalid arguments.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_read_pinch_gestures")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_input_read_pinch_gestures_native(ulong window_id, IntPtr @out, int capacity);
+
+    internal static int acacia_input_read_pinch_gestures(ulong window_id, IntPtr @out, int capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_read_pinch_gestures_native(window_id, @out, capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_read_pinch_gestures_native(window_id, @out, capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_read_pinch_gestures", __ffiStart);
+        }
+    }
+
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_binding_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_input_binding_count_native(int user_index, ulong action_id, IntPtr scheme_ptr, int scheme_len);

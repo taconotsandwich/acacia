@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Numerics;
 
 namespace Acacia.Engine.Input;
 
@@ -61,6 +62,96 @@ public static partial class Input
     /// </summary>
     public static TextInputSession BeginTextInput(in TextInputOptions options) =>
         InputSession.Current.BeginText(options);
+
+    /// <summary>
+    /// Copies pan gestures recognized on <paramref name="windowId"/> (<c>0</c> = primary window)
+    /// during the latest frame into <paramref name="destination"/>, returning the total available count.
+    /// At most <c>destination.Length</c> entries are written.
+    /// </summary>
+    public static unsafe int ReadPanGestures(Span<PanGesture> destination, ulong windowId = 0)
+    {
+        if (destination.IsEmpty)
+        {
+            int available = NativeMethods.acacia_input_read_pan_gestures(windowId, IntPtr.Zero, 0);
+            if (available < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Input pan gesture count read failed"));
+            return available;
+        }
+
+        const int StackLimit = 32;
+        FfiPanGesture[]? rented = null;
+        Span<FfiPanGesture> raw =
+            destination.Length <= StackLimit
+                ? stackalloc FfiPanGesture[destination.Length]
+                : (rented = new FfiPanGesture[destination.Length]);
+        int count;
+        fixed (FfiPanGesture* ptr = raw)
+        {
+            count = NativeMethods.acacia_input_read_pan_gestures(windowId, (IntPtr)ptr, raw.Length);
+        }
+        if (count < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Input pan gesture read failed"));
+        int written = Math.Min(count, destination.Length);
+        for (int i = 0; i < written; i++)
+        {
+            ref readonly FfiPanGesture entry = ref raw[i];
+            InputGuards.RequireGesturePhase(entry.Phase, nameof(destination));
+            destination[i] = new PanGesture(
+                entry.Phase,
+                entry.Pointer,
+                new Vector2(entry.PositionX, entry.PositionY),
+                new Vector2(entry.DeltaX, entry.DeltaY)
+            );
+        }
+        _ = rented;
+        return count;
+    }
+
+    /// <summary>
+    /// Copies pinch gestures recognized on <paramref name="windowId"/> (<c>0</c> = primary window)
+    /// during the latest frame into <paramref name="destination"/>, returning the total available count.
+    /// At most <c>destination.Length</c> entries are written.
+    /// </summary>
+    public static unsafe int ReadPinchGestures(Span<PinchGesture> destination, ulong windowId = 0)
+    {
+        if (destination.IsEmpty)
+        {
+            int available = NativeMethods.acacia_input_read_pinch_gestures(windowId, IntPtr.Zero, 0);
+            if (available < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Input pinch gesture count read failed"));
+            return available;
+        }
+
+        const int StackLimit = 32;
+        FfiPinchGesture[]? rented = null;
+        Span<FfiPinchGesture> raw =
+            destination.Length <= StackLimit
+                ? stackalloc FfiPinchGesture[destination.Length]
+                : (rented = new FfiPinchGesture[destination.Length]);
+        int count;
+        fixed (FfiPinchGesture* ptr = raw)
+        {
+            count = NativeMethods.acacia_input_read_pinch_gestures(windowId, (IntPtr)ptr, raw.Length);
+        }
+        if (count < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Input pinch gesture read failed"));
+        int written = Math.Min(count, destination.Length);
+        for (int i = 0; i < written; i++)
+        {
+            ref readonly FfiPinchGesture entry = ref raw[i];
+            InputGuards.RequireGesturePhase(entry.Phase, nameof(destination));
+            destination[i] = new PinchGesture(
+                entry.Phase,
+                entry.FirstPointer,
+                entry.SecondPointer,
+                new Vector2(entry.CenterX, entry.CenterY),
+                entry.Scale,
+                entry.RotationRadians
+            );
+        }
+        _ = rented;
+        return count;
+    }
 
     internal static IReadOnlyList<InputControl> ReadDeviceControls(InputDevice device)
     {

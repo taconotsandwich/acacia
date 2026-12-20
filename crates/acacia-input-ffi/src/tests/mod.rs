@@ -210,4 +210,5 @@ mod providers;
 mod buffers;
 
 mod data_assets;
+mod gestures;
 mod schedule;

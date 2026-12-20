@@ -2116,6 +2116,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_read_history_with_payloads();
         #[cfg(feature = "acacia-input")]
+        fn acacia_input_read_pan_gestures();
+        #[cfg(feature = "acacia-input")]
+        fn acacia_input_read_pinch_gestures();
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_read_trace_with_payloads();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_rebind_cancel();
@@ -5977,6 +5981,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_read_history as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_read_history_with_payloads as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_read_pan_gestures as *const () as usize);
+    #[cfg(feature = "acacia-input")]
+    black_box(acacia_input_read_pinch_gestures as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_read_trace_with_payloads as *const () as usize);
     #[cfg(feature = "acacia-input")]

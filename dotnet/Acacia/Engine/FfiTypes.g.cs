@@ -1633,6 +1633,29 @@ internal struct FfiEngineEventBatchInfo
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiPanGesture
+{
+    public ulong Pointer;
+    public float PositionX;
+    public float PositionY;
+    public float DeltaX;
+    public float DeltaY;
+    public GesturePhase Phase;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiPinchGesture
+{
+    public ulong FirstPointer;
+    public ulong SecondPointer;
+    public float CenterX;
+    public float CenterY;
+    public float Scale;
+    public float RotationRadians;
+    public GesturePhase Phase;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct ActionEvent
 {
     public ulong ActionId;

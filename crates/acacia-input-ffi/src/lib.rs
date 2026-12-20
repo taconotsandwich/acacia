@@ -190,6 +190,9 @@ pub use test_haptics::acacia_input_test_world_haptics;
 mod touch;
 pub use touch::{acacia_input_get_touch, acacia_input_touch_count, acacia_input_touchscreen_available};
 
+mod gestures;
+pub use gestures::{acacia_input_read_pan_gestures, acacia_input_read_pinch_gestures};
+
 pub mod conversions;
 #[cfg(feature = "input-maps")]
 mod data_asset;
@@ -326,6 +329,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_input_touchscreen_available,
         acacia_input_touch_count,
         acacia_input_get_touch,
+        acacia_input_read_pan_gestures,
+        acacia_input_read_pinch_gestures,
         acacia_input_user_count,
         acacia_input_user_is_valid,
         acacia_input_user_indices,

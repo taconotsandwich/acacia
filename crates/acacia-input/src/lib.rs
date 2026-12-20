@@ -62,6 +62,7 @@ pub use control_path::{ActionId, ControlId, ControlPathInterner, InputDeviceId, 
 #[cfg(feature = "action-maps")]
 pub use controls::{InputAction, InputActionMap, InputActionValue, InputMapFrame};
 pub use cursor::{CursorMode, CursorState};
+pub use gesture::{GesturePhase, PanGesture, PinchGesture};
 #[cfg(feature = "action-maps")]
 pub use intent_log::{InputIntent, IntentLog};
 #[cfg(feature = "action-maps")]

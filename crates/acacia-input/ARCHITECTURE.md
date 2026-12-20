@@ -95,11 +95,11 @@ sends action, scheme, unpaired-use and rebind events.
 
 ## Dependencies
 
-- `acacia-input-core` for the shared vocabulary; `acacia-app`,
-  `acacia-ecs`, `acacia-events` for plugins, resources and engine
-  events; `acacia-ui-api` for `UIInputPort` and the input sets;
-  `acacia-binary` for settings values; `acacia-input-macros` and `toml`
-  under `action-maps`; `gilrs` under `gilrs`.
+- `acacia-input-core` for the shared vocabulary; `glam` for gesture
+  vectors; `acacia-app`, `acacia-ecs`, `acacia-events` for plugins,
+  resources and engine events; `acacia-ui-api` for `UIInputPort` and the
+  input sets; `acacia-binary` for settings values; `acacia-input-macros`
+  and `toml` under `action-maps`; `gilrs` under `gilrs`.
 - Must not depend on `acacia-window`, `acacia-ui`, `acacia-input-ffi` or
   `acacia-input-editor`, which depend on it.
 - Dependents: `acacia-runtime`, `acacia`, `acacia-window`
@@ -135,4 +135,4 @@ sends action, scheme, unpaired-use and rebind events.
 - `InputPlugin`, which `acacia-runtime` installs, and `input_poll`.
 - `sync_world_ui_input_port`, `sync_world_ui_context_and_cursor`.
 - `InputQueue::install` for injection; the `controls` attribute macro; `INPUT_ACTION_MAP_ASSET_TYPE`, the type name of an input map asset, which the catalog lists.
-- `script`: opt-in script surface re-exporting input action, map, context, rebind and settings types, `InputResource`, `ControlId` and `Key` (from `acacia-input-core`).
+- `script`: opt-in script surface re-exporting input action, map, context, rebind, gesture (`GesturePhase`, `PanGesture`, `PinchGesture`) and settings types, `InputResource`, `ControlId` and `Key` (from `acacia-input-core`).

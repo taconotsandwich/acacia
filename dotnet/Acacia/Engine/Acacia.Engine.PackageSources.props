@@ -1350,6 +1350,8 @@
     <Compile Include="Input/Mouse.cs" />
     <Compile Include="Input/MouseButton.cs" />
     <Compile Include="Input/MouseDevice.cs" />
+    <Compile Include="Input/PanGesture.cs" />
+    <Compile Include="Input/PinchGesture.cs" />
     <Compile Include="PlayModeRuntime.Input.cs" />
     <Compile Include="SchemeChangedDispatcher.cs" />
     <Compile Include="Input/TextInputOptions.cs" />

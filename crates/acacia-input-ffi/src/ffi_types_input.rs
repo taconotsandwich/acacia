@@ -31,6 +31,40 @@ impl FfiGamepadStick {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiGesturePhase(pub u8);
+
+impl FfiGesturePhase {
+    pub const STARTED: Self = Self(0);
+    pub const UPDATED: Self = Self(1);
+    pub const ENDED: Self = Self(2);
+    pub const CANCELED: Self = Self(3);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiPanGesture {
+    pub pointer: u64,
+    pub position_x: f32,
+    pub position_y: f32,
+    pub delta_x: f32,
+    pub delta_y: f32,
+    pub phase: FfiGesturePhase,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiPinchGesture {
+    pub first_pointer: u64,
+    pub second_pointer: u64,
+    pub center_x: f32,
+    pub center_y: f32,
+    pub scale: f32,
+    pub rotation_radians: f32,
+    pub phase: FfiGesturePhase,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiActionEvent {
     pub action_id: u64,

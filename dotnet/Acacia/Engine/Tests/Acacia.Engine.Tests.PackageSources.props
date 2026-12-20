@@ -513,6 +513,7 @@
     <Compile Include="InputDispatcherPlayExitTests.cs" />
     <Compile Include="InputFixedStepListenerScript.cs" />
     <Compile Include="InputFixedStepTests.cs" />
+    <Compile Include="InputGestureTests.cs" />
     <Compile Include="InputHandlerOwnershipTests.cs" />
     <Compile Include="InputOwnershipAwakeScript.cs" />
     <Compile Include="InputOwnershipEarlyScript.cs" />

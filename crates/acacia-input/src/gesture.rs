@@ -15,6 +15,7 @@ use acacia_ui_api::input::{UIPointerButton, UIPointerButtons, UIPointerFacts, UI
 use acacia_ui_api::input_port::{
     UIGestureContactInput, UIGestureEnv, UIGestureEvent, UIGestureOutput, UIGesturePort, UIInputPointerFrame, UIPanned,
 };
+use glam::Vec2;
 
 use crate::hash::HashMap;
 
@@ -27,13 +28,14 @@ pub const PINCH_SLOP: f32 = 8.0;
 /// Minimum pair rotation change (in radians, ~5 degrees) required to open a pinch.
 pub const PINCH_ROTATION_SLOP: f32 = 0.087;
 
-/// Phase of a gameplay gesture transition.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Phase of a direct-pointer gesture transition.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GesturePhase {
-    Started,
-    Updated,
-    Ended,
-    Canceled,
+    Started = 0,
+    Updated = 1,
+    Ended = 2,
+    Canceled = 3,
 }
 
 impl From<GesturePhase> for UIEventPhase {
@@ -162,21 +164,22 @@ impl PointerSample {
     }
 }
 
-/// Gameplay pan sample emitted when a touch contact pans across a window.
+/// Pan gesture sample emitted when a direct pointer pans across a window.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GameplayPan {
+pub struct PanGesture {
     pub phase: GesturePhase,
     pub pointer: u64,
-    pub position: [f32; 2],
-    pub delta: [f32; 2],
+    pub position: Vec2,
+    pub delta: Vec2,
 }
 
-/// Gameplay pinch sample emitted when two touch contacts pinch/rotate.
+/// Pinch gesture sample emitted when two direct pointers pinch or rotate.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GameplayPinch {
+pub struct PinchGesture {
     pub phase: GesturePhase,
-    pub pointers: [u64; 2],
-    pub center: [f32; 2],
+    pub first_pointer: u64,
+    pub second_pointer: u64,
+    pub center: Vec2,
     pub scale: f32,
     pub rotation_radians: f32,
 }
@@ -192,8 +195,8 @@ pub struct GameplayTap {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GameplayGestureFrame {
     pub taps: Vec<GameplayTap>,
-    pub pans: Vec<GameplayPan>,
-    pub pinches: Vec<GameplayPinch>,
+    pub pans: Vec<PanGesture>,
+    pub pinches: Vec<PinchGesture>,
 }
 
 trait SurfaceEnv {
@@ -667,20 +670,21 @@ impl GestureRecognizer {
                     });
                 }
                 UIGestureEvent::Pan { phase, facts, .. } => {
-                    frame.pans.push(GameplayPan {
+                    frame.pans.push(PanGesture {
                         phase: phase.into(),
                         pointer: facts.pointer.value(),
-                        position: [facts.window_x, facts.window_y],
-                        delta: [facts.delta_x, facts.delta_y],
+                        position: Vec2::new(facts.window_x, facts.window_y),
+                        delta: Vec2::new(facts.delta_x, facts.delta_y),
                     });
                 }
                 UIGestureEvent::Pinch {
                     phase, pointers, pinch, ..
                 } => {
-                    frame.pinches.push(GameplayPinch {
+                    frame.pinches.push(PinchGesture {
                         phase: phase.into(),
-                        pointers: pointers.map(UIPointerId::value),
-                        center: [pinch.center_x, pinch.center_y],
+                        first_pointer: pointers[0].value(),
+                        second_pointer: pointers[1].value(),
+                        center: Vec2::new(pinch.center_x, pinch.center_y),
                         scale: pinch.scale,
                         rotation_radians: pinch.rotation_radians,
                     });
