@@ -212,8 +212,7 @@ fn listen_for_clicks(world: &mut World, canvas: Entity, element: UIElementId, he
         .expect("the canvas is mounted")
         .add_event_listener(
             element,
-            UIEventId::Click,
-            UIEventPhase::End,
+            "click",
             UIListenerOptions {
                 capture: UIBool::new(false),
                 passive: UIBool::new(true),
