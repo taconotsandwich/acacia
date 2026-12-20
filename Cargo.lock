@@ -1252,6 +1252,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-behavior",
  "acacia-binary",
+ "acacia-core",
  "acacia-ecs",
  "acacia-editor-build",
  "acacia-editor-play",
@@ -1264,7 +1265,9 @@ dependencies = [
  "acacia-paths",
  "acacia-script-rs",
  "base64 0.23.1",
+ "linkme",
  "serde_json",
+ "uuid",
 ]
 
 [[package]]

@@ -13,8 +13,9 @@ Package: `acacia-behavior`. Zone: tooling.
   nothing to the `EditorRegistry`.
 - Links the behavior inspection provider into the editor, and with
   `runtime` links `acacia-editor-runtime`, the play backend that serves it.
-- Holds the `BehaviorGraph` schema provider and `BehaviorInspector` window
-  behind the `graph` feature, reusing `inspector_lines` from
+- Holds the `BehaviorGraph` schema provider, `BehaviorInspector` window and
+  `GraphLiveAdapter` registration in `GRAPH_LIVE_ADAPTERS` behind the
+  `graph` feature, reusing `inspector_lines` and `live` from
   `acacia-graph-editor`.
 
 ## Layout
@@ -24,6 +25,7 @@ Package: `acacia-behavior`. Zone: tooling.
 | `src/lib.rs` | `register`, empty, and `graph` re-exports |
 | `behavior` | `BehaviorGraph`: `graph_schema` provider for `acacia.behavior` |
 | `behavior_inspector` | `BehaviorInspector` window and `BehaviorInspection` model (document in `editor-assets/behavior-inspector.html`, compiled by `build.rs`) |
+| `graph_live` | `GraphLiveAdapter` registered in `GRAPH_LIVE_ADAPTERS` (`graph`), mapping `BehaviorRecord` captures onto Graph panel overlays |
 
 ## Key types
 
@@ -51,8 +53,9 @@ Package: `acacia-behavior`. Zone: tooling.
   features); `runtime` adds `acacia-editor-runtime`; `graph` adds
   `acacia-behavior/graph-authoring`, `acacia-binary`
   (`typed-payload-encoding`), `acacia-editor-rs` (`graph`), `acacia-graph`,
-  `acacia-graph-editor` (`inspector`), `acacia-paths`, `acacia-script-rs`,
-  `base64`, `serde_json`, and `acacia-editor-build` to build.
+  `acacia-graph-editor` (`inspector`), `acacia-inspection`, `acacia-paths`,
+  `acacia-script-rs`, `base64`, `linkme`, `serde_json`, `uuid`, and
+  `acacia-editor-build` to build.
 - Dependents: `acacia-editor-app` (`editor-package-acacia-behavior`, with
   `graph` enabled by `acacia-graph`).
 
@@ -64,8 +67,8 @@ Package: `acacia-behavior`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/behavior_inspector.rs` (needs `graph`): the Behavior Inspector
-  model and routes.
+- `src/tests/behavior_inspector.rs` and `src/graph_live.rs` (need `graph`):
+  the Behavior Inspector model, routes, and live-state adapter mapping.
 - `tests/integration/main.rs` (needs `runtime`): the image links the
   behavior inspection provider, and an editor play session captures a
   brain record and forces a condition through `InspectionTransport`.

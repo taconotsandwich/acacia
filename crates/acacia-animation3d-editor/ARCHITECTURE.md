@@ -32,7 +32,7 @@ Package: `acacia-animation3d`. Zone: tooling.
 | `presentation` | Panel text: clip preview rows, montage, motion database and retarget captions, skeleton structure, the sprite preview player, viewport markers |
 | `routes`, `host` | `AnimationRoute` (`ROUTES`) and its `PackageRouteHandler` for the `acacia-animation3d` package |
 | `shell` | The asset preview's skeleton panel and, with `animation2d`, the Animation panel |
-| `animation`, `animation_inspector` | `AnimationGraph` (`graph_schema` provider for `acacia.animation3d`); `AnimationInspector` window and `AnimationInspection` model (document in `editor-assets/animation-inspector.html`, compiled by `build.rs`) |
+| `animation`, `animation_inspector`, `graph_live` | `AnimationGraph` (`graph_schema` provider for `acacia.animation3d`); `AnimationInspector` window and `AnimationInspection` model (`editor-assets/animation-inspector.html`, compiled by `build.rs`); `GraphLiveAdapter` in `GRAPH_LIVE_ADAPTERS` (`graph`) |
 | `world_view`, `imported_assets` | The World View app stage and asset hydration; the imported-asset hydrator for worlds outside the World View |
 
 ## Key types
@@ -106,8 +106,9 @@ Package: `acacia-animation3d`. Zone: tooling.
 - `host`: the in-process editor (authoring, previews, project edits,
   session commands) and `routes`; turned on by `acacia-editor-app` and
   `acacia-editor-cli`.
-- `graph`: animator and pose previews, IK, pose masks and the route
-  handler, over `acacia-graph-editor` and `graph-authoring`.
+- `graph`: animator and pose previews, IK, pose masks, the route handler
+  and the `GraphLiveAdapter` registration in `GRAPH_LIVE_ADAPTERS`, over
+  `acacia-graph-editor` and `graph-authoring`.
 - `animation2d`: the sprite clip preview and the shell's Animation panel.
 - `shell`: the editor shell panels, and with `graph` the `AnimationGraph`
   schema and `AnimationInspector` window (reusing `inspector_lines` from

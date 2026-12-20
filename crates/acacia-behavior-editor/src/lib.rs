@@ -4,6 +4,8 @@
 mod behavior;
 #[cfg(feature = "graph")]
 mod behavior_inspector;
+#[cfg(feature = "graph")]
+mod graph_live;
 
 #[cfg(feature = "graph")]
 pub use behavior::BehaviorGraph;
