@@ -1,10 +1,10 @@
 use acacia_core::Rect;
 use acacia_text::{
     BreakPolicy, FontSystem, InlinePreparation, LineBreaks, LineOverflow, PreparedText, RichShapingOptions, RichSpan,
-    ShapedLine, ShapedText, ShapingSpan, TextShaper, fitted_size,
+    ShapedLine, ShapedText, ShapingSpan, TextShaper,
 };
 use acacia_text::{Direction, TextAlign};
-use acacia_ui_style::{PseudoElement, TextOverflow, VerticalAlign};
+use acacia_ui_style::{PseudoElement, VerticalAlign};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
@@ -148,22 +148,9 @@ pub(super) fn format_context(
     items: Vec<InlineItem>,
     font_system: &mut FontSystem,
 ) -> FormattedContext {
-    let root_style = state.style(root);
-    let font_size = root_style.font_size;
     let bidi = BidiText::resolve(state, root, &items);
     let bidi = bidi.as_ref();
-    let Some((min, max)) = root_style.text_fit.size_bounds(font_size, space.width) else {
-        return format_scaled(state, root, space, items, bidi, 1.0, true, font_system);
-    };
-    let fits = |formatted: &FormattedContext| formatted.intrinsic_size[0] <= space.width + space.slack;
-    let (size, whole) = fitted_size(min, max, fits, |size| {
-        let scale = size / font_size;
-        format_scaled(state, root, space, items.clone(), bidi, scale, false, font_system)
-    });
-    if fits(&whole) || root_style.text_overflow == TextOverflow::Clip {
-        return whole;
-    }
-    format_scaled(state, root, space, items, bidi, size / font_size, true, font_system)
+    format_scaled(state, root, space, items, bidi, 1.0, true, font_system)
 }
 
 fn compute_owner_spans(state: &MountedUIInstance, root: u32, items: &[InlineItem]) -> HashMap<BoxKey, (usize, usize)> {

@@ -69,8 +69,8 @@ Package: `acacia-ui`. Zone: runtime.
    is never read, and one that refuses to read leaves its longhand inherited
    or initial, with a `StyleDiagnostic` from `resolve_with_diagnostics`.
 5. A pseudo-element inherits only from its element and is reached only
-   by authored rules (`::-acacia-tooltip`, `::-acacia-picker` and
-   `::file-selector-button` over UA defaults); a slot no rule names has
+   by authored rules (`::file-selector-button` over UA defaults); a slot
+   no rule names has
    no style. User action pseudo-classes, and `:is()`, `:not()` and
    `:where()` of them, after any pseudo-element match the part's state. Every pseudo-class may
    follow `::picker(select)` and `::details-content`, but tree-structural
@@ -94,7 +94,7 @@ Package: `acacia-ui`. Zone: runtime.
 10. `appearance` is `none` initially, as on the web; the UA sheet sets
     `auto` on form controls and `acacia-split-view`. A winning `none`
     drops the replaceable UA control defaults. `base-select` keeps what
-    `auto` keeps plus `::checkmark`, a 24px `select` minimum; `base` renders parts.
+    `auto` keeps plus `::checkmark` and a 24px `select` minimum.
 11. `apply_changed` compares a row's field and writes it in place so
     unchanged or repeated declarations keep existing storage.
 12. Font-relative units follow CSS Values 4 § 6.1.1: font and line height

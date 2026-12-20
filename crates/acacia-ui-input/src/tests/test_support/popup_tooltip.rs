@@ -1,19 +1,4 @@
 use super::*;
-/// A caret drawn off a hint's top edge slides across that edge even when the
-/// hint opened to the side of its control.
-pub fn a_caret_slides_along_the_edge_it_hangs_off() {
-    let (mut world, canvas) = world();
-    rest(&mut world, [380.0, 70.0]);
-    let bubble = rect(&world, canvas, "#side-tip");
-    let caret = rect(&world, canvas, "#side-tip-caret");
-    assert_eq!(bubble[0] + bubble[2], WINDOW[0] as f32, "shifted left into view");
-    assert_eq!(caret[1] + caret[3], bubble[1], "still on the top edge: {caret:?}");
-    assert_eq!(
-        middle(caret),
-        380.0,
-        "aimed at the control along the authored edge: {caret:?}"
-    );
-}
 
 /// The window these tooltips open in.
 pub(crate) const WINDOW: [u32; 2] = [400, 160];
@@ -139,7 +124,7 @@ pub(crate) fn point(world: &mut World, position: [f32; 2], buttons: &[&str]) {
 /// A tooltip named `id` saying `words`, opening as `style` says.
 pub(crate) fn tip(id: &str, words: &str, style: &str) -> String {
     format!(
-        r#"<div id="{id}" class="tooltip" popover="hint" closedby="closerequest" style="{style}"><div class="tooltip-bubble"><label id="{id}-size" class="tooltip-size">{words}</label><label id="{id}-text" class="tooltip-text">{words}</label><div id="{id}-caret" class="tooltip-caret" acacia-popover-arrow></div></div></div>"#
+        r#"<div id="{id}" class="tooltip" popover="hint" closedby="closerequest" style="{style}"><div class="tooltip-bubble"><label id="{id}-size" class="tooltip-size">{words}</label><label id="{id}-text" class="tooltip-text">{words}</label><div id="{id}-caret" class="tooltip-caret"></div></div></div>"#
     )
 }
 

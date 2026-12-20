@@ -7,7 +7,7 @@ use acacia_ecs::Resource;
 use acacia_loader::Handle;
 use acacia_text::{BreakPolicy, Font};
 use acacia_text::{Direction, FontStyle, TextAlign, TextTransform, UnicodeBidi, WhiteSpace};
-use acacia_ui_style::{ComputedStyle, PseudoElement, TextFitMethod};
+use acacia_ui_style::{ComputedStyle, PseudoElement};
 
 use acacia_ui_core::CompiledUIDocument;
 
@@ -58,11 +58,6 @@ pub struct TextMeasureKey {
     /// Elision happens after the lines are broken and never changes what the
     /// text measures, so a measured shape and a cut one are two entries.
     pub elide_bucket: Option<u32>,
-    /// The `text-fit` method, consistency flag, and `f32::to_bits` of its
-    /// percentage limit, or `None` when the text shaped at its `font-size`. A
-    /// fitted size is picked against the box width, which `width_bucket` then
-    /// holds even for text that shapes unbounded.
-    pub text_fit: Option<(TextFitMethod, bool, Option<u32>)>,
     /// CSS `unicode-bidi` shaping override/isolate mode.
     pub unicode_bidi: UnicodeBidi,
     /// Resolved CSS `text-align` (`justify` affects inter-word glyph layout).

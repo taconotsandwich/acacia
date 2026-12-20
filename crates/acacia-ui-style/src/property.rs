@@ -42,8 +42,8 @@ pub use scroll::{
 pub use svg::{StrokeLinecap, StrokeLinejoin};
 pub use table::{BorderCollapse, CaptionSide, EmptyCells, TableLayout};
 pub use text::{
-    LineHeight, ListStylePosition, ListStyleType, TextAlignSpec, TextDecorationSkipInk, TextFit, TextFitMethod,
-    TextOverflow, TextRendering, TextShadow, TextSpacing, VerticalAlign,
+    LineHeight, ListStylePosition, ListStyleType, TextAlignSpec, TextDecorationSkipInk, TextOverflow, TextRendering,
+    TextShadow, TextSpacing, VerticalAlign,
 };
 pub use touch::{TouchAction, TouchActionPermissions};
 

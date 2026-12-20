@@ -28,8 +28,6 @@ const ALPHA_P3: ColorWellMode = ColorWellMode {
 
 const PAGE: &str = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
-#plain::color-swatch { border-radius: 3px; }
-#plain::-acacia-picker { color: #ff0000; padding: 4px; }
 div { height: 3px; }
 </style></head><body>
 <input type="color" id="plain" value="RED">
@@ -162,11 +160,6 @@ fn the_face_shows_the_colour_as_its_swatch() {
         swatch.style.background_color,
         acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)
     );
-    assert_eq!(
-        swatch.style.border_radius.top_left,
-        acacia_ui_style::LengthPercentage::Px(3.0),
-        "an authored ::color-swatch rule styles the swatch"
-    );
     let plain_swatch = color::swatch_box(state.view(), empty, &content, 1.0).unwrap();
     assert_eq!(
         plain_swatch.style.border_width.top,
@@ -206,8 +199,7 @@ fn the_picker_is_one_internal_popup_styled_as_its_inputs_picker_box() {
         "the popup is named while its input is"
     );
     let style = view.style(host);
-    assert!((style.color.r - 1.0).abs() < 1e-4, "the input's ::-acacia-picker rule");
-    assert_eq!(style.padding.top, acacia_ui_style::LengthPercentage::Px(4.0));
+    assert_eq!(style.padding.top, acacia_ui_style::LengthPercentage::Px(8.0));
     assert_eq!(style.position, acacia_ui_style::Position::Fixed);
 
     let body = view.parent(last).unwrap();
@@ -231,10 +223,6 @@ fn the_picker_is_one_internal_popup_styled_as_its_inputs_picker_box() {
         acacia_ui_style::LengthPercentageAuto::Px(150.0),
         "the user-agent sheet styles what the popup holds, and the author's `div` rule does not"
     );
-    assert!(
-        (view.style(area).color.r - 1.0).abs() < 1e-4,
-        "what the popup holds inherits from its box"
-    );
     assert!(!view.is_visible(section[5]), "no alpha strip without `alpha`");
     assert_eq!(view.text(section[7]), Some("#ff0000"));
 
@@ -252,32 +240,25 @@ fn the_picker_is_one_internal_popup_styled_as_its_inputs_picker_box() {
 
 const SHOWN_PAGE: &str = r##"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
-#shown::-acacia-picker { display: block; }
 </style></head><body>
 <input type="color" id="plain">
-<input type="color" id="shown">
 </body></html>"##;
 
 #[test]
-fn a_closed_picker_box_is_hidden_by_the_user_agent_sheet_and_an_author_rule_shows_it() {
+fn a_closed_picker_box_is_hidden_by_the_user_agent_sheet() {
     use acacia_ui_style::Display;
 
     let (mut world, canvas) = input_canvas(SHOWN_PAGE, 400, 400);
-    let [plain, shown] = ["#plain", "#shown"].map(|id| node_index(&world, canvas, id));
+    let plain = node_index(&world, canvas, "#plain");
     let modifiers = UIActionModifiers::default();
-    for (input, up, closed) in [
-        (plain, Display::Flex, Display::None),
-        (shown, Display::Block, Display::Block),
-    ] {
-        assert!(picker::open(state(&mut world, canvas), None, canvas, input, modifiers));
-        settle_documents(&mut world);
-        let mounted = state(&mut world, canvas);
-        let host = mounted.input_picker.as_ref().unwrap().host();
-        assert_eq!(mounted.view().style(host).display, up);
-        assert!(picker::close(mounted, None, canvas, UIPopupReason::Invoke, modifiers));
-        settle_documents(&mut world);
-        assert_eq!(state(&mut world, canvas).view().style(host).display, closed);
-    }
+    assert!(picker::open(state(&mut world, canvas), None, canvas, plain, modifiers));
+    settle_documents(&mut world);
+    let mounted = state(&mut world, canvas);
+    let host = mounted.input_picker.as_ref().unwrap().host();
+    assert_eq!(mounted.view().style(host).display, Display::Flex);
+    assert!(picker::close(mounted, None, canvas, UIPopupReason::Invoke, modifiers));
+    settle_documents(&mut world);
+    assert_eq!(state(&mut world, canvas).view().style(host).display, Display::None);
 }
 
 #[test]

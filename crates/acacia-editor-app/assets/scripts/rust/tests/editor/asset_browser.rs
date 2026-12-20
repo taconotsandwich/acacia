@@ -184,7 +184,8 @@ fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
         acacia_ui_mount::systems::controls::slider_thumb_rect(document, node).unwrap()
     };
     let knob = thumb(&app);
-    assert_eq!([knob.width, knob.height], [12.0, 12.0]);
+    let thumb_side = (slider.height.get() * 2.0).max(12.0);
+    assert_eq!([knob.width, knob.height], [thumb_side, thumb_side]);
     assert!((knob.x + knob.width - slider.x - slider.width.get()).abs() < 0.1);
     viewport::keys(&mut app, &[("Home", true), ("Home", false)]);
     run_until_idle(&mut app);

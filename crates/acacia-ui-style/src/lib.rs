@@ -73,9 +73,9 @@ pub use property::{
     PositionAnchor, PositionArea, PositionSide, PositionTryFallbacks, ScrollBehavior, ScrollSnapAlign,
     ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStop, ScrollSnapStrictness, ScrollSnapType, ScrollbarColors,
     ScrollbarGutter, ScrollbarWidth, ShapeRadius, Sides, StrokeLinecap, StrokeLinejoin, SvgPaint, TableLayout,
-    TextAlignSpec, TextDecorationSkipInk, TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow, TextSpacing,
-    TouchAction, TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect,
-    VerticalAlign, Visibility, ZIndex,
+    TextAlignSpec, TextDecorationSkipInk, TextOverflow, TextRendering, TextShadow, TextSpacing, TouchAction,
+    TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect, VerticalAlign,
+    Visibility, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use range_class::{RangeClassError, resolve_range_class};

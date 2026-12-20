@@ -428,15 +428,12 @@ fn resolve_dirty_styles(
                 .and_then(|picker| picker.styled_for())
                 .and_then(|owner| view.live_node(owner).map(|live| (owner, live.style())));
             let mut computed = if let Some((owner, owner_style)) = picker_owner {
-                // The popup an input picks in is that input's `::-acacia-picker`.
                 let containers = Containers::stored(view);
-                StyleResolver::resolve_owned_box(
+                StyleResolver::resolve_builtin_picker(
                     &view,
                     owner,
-                    PseudoElement::InputPicker,
                     state.popups.is_open(idx),
                     owner_style,
-                    &state.stylesheets,
                     StyleContext {
                         media,
                         containers: &containers,
@@ -459,13 +456,11 @@ fn resolve_dirty_styles(
                 )
             } else if let (Some(owner), Some(owner_style)) = (tooltip_owner, parent_style) {
                 let containers = Containers::stored(view);
-                StyleResolver::resolve_owned_box(
+                StyleResolver::resolve_builtin_tooltip(
                     &view,
                     owner,
-                    PseudoElement::Tooltip,
                     state.popups.is_open(idx),
                     owner_style,
-                    &state.stylesheets,
                     StyleContext {
                         media,
                         containers: &containers,

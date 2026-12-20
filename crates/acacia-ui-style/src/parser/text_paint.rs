@@ -9,7 +9,7 @@ use cssparser::Parser;
 use super::advanced::{parse_nonnegative_px_value, parse_px_value};
 use super::color::parse_color_or_current;
 use super::values::parse_length_percentage;
-use crate::property::{ColorOrCurrent, CssProperty, LengthPercentage, TextFit, TextFitMethod, TextShadow};
+use crate::property::{ColorOrCurrent, CssProperty, LengthPercentage, TextShadow};
 
 /// `-webkit-text-stroke-width`: `<length [0,inf]>` in pixels.
 ///
@@ -106,39 +106,4 @@ fn parse_text_shadow_lengths<'i>(input: &mut Parser<'i>) -> Result<(f32, f32, f3
         return Err(());
     }
     Ok((x, y, blur))
-}
-
-/// `text-fit: none | [grow | shrink] [consistent]? <percentage>?`.
-///
-/// `per-line` is rejected as a parse error.
-pub(crate) fn parse_text_fit<'i>(input: &mut Parser<'i>) -> Result<TextFit, ()> {
-    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
-        return Ok(TextFit::None);
-    }
-    let method = {
-        let ident = input.expect_ident().map_err(|_| ())?;
-        if ident.eq_ignore_ascii_case("grow") {
-            TextFitMethod::Grow
-        } else if ident.eq_ignore_ascii_case("shrink") {
-            TextFitMethod::Shrink
-        } else {
-            return Err(());
-        }
-    };
-    let consistent = input.try_parse(|i| i.expect_ident_matching("consistent")).is_ok();
-    let limit_percent = input
-        .try_parse(|i| {
-            let pct = i.expect_percentage().map_err(|_| ())?;
-            if pct.is_finite() && pct >= 0.0 {
-                Ok(pct * 100.0)
-            } else {
-                Err(())
-            }
-        })
-        .ok();
-    Ok(TextFit::Fit {
-        method,
-        consistent,
-        limit_percent,
-    })
 }

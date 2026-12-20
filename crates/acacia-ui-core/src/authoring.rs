@@ -56,7 +56,7 @@ const SLOT_SCENARIO: &str = "ui_slots";
 const COLLECTION_SCENARIO: &str = "ui_collections";
 
 /// Elements the compiler reads as document structure rather than mounting.
-const DOCUMENT_ELEMENTS: &[&str] = &["html", "head", "body", "style", "link"];
+const DOCUMENT_ELEMENTS: &[&str] = &["html", "head", "body", "style", "link", "meta", "title"];
 
 /// Elements that mount as boxes.
 const BOX_ELEMENTS: &[&str] = &[
@@ -86,13 +86,16 @@ const BOX_ELEMENTS: &[&str] = &[
     "legend",
     "figure",
     "figcaption",
+    "hgroup",
+    "search",
     "hr",
     "menu",
 ];
 
 /// Elements that mount as boxes and carry authored text.
 const TEXT_ELEMENTS: &[&str] = &[
-    "label", "p", "h1", "h2", "h3", "a", "b", "strong", "i", "em", "u", "s", "small", "code", "sub", "sup", "br", "wbr",
+    "label", "p", "h1", "h2", "h3", "a", "b", "strong", "i", "em", "u", "s", "small", "code", "sub", "sup", "br",
+    "wbr", "abbr", "bdi", "bdo", "cite", "data", "del", "dfn", "ins", "mark", "q", "samp", "time", "var",
 ];
 
 /// Elements the control surface owns: the ones the native input path drives,
@@ -104,6 +107,7 @@ const CONTROL_ELEMENTS: &[&str] = &[
     "textarea",
     "progress",
     "meter",
+    "output",
     "select",
     "optgroup",
     "option",
@@ -225,14 +229,7 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
 /// `open` is the popup's state rather than a request: the manager writes it
 /// when a gesture or a command opens or closes one, and an author or a script
 /// that writes it opens or closes the popup by saying so.
-const POPUP_ATTRIBUTES: &[&str] = &[
-    "popover",
-    "interestfor",
-    "closedby",
-    "acacia-contextmenu",
-    "acacia-popover-arrow",
-    "open",
-];
+const POPUP_ATTRIBUTES: &[&str] = &["popover", "interestfor", "closedby", "acacia-contextmenu", "open"];
 
 /// Attributes the semantic tree reads: what an element is called, what it is,
 /// what more there is to say about it, and what it holds. Each one names the

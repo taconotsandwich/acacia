@@ -273,8 +273,8 @@ fn a_running_task_fills_its_share_of_the_track() {
         let node = document.resolve(element).unwrap();
         let rect = document.layout_rect(node).unwrap();
         let parts = acacia_ui_mount::systems::controls::control_part_boxes(document.view(), node, &rect, &rect, 1.0);
-        assert_eq!(parts.len(), 2, "progress paints track and fill parts");
-        (parts[0].layout, parts[1].layout)
+        assert_eq!(parts.len(), 1, "progress paints fill part");
+        (rect, parts[0].layout)
     };
     assert_eq!(track.width, 60.0);
     assert_eq!(track.height, 4.0);

@@ -138,9 +138,7 @@ pub(super) fn placed_coordinates(
     // every pass that asks where a box is. Drawing, hit-testing and the rect a
     // caller reads back therefore agree by construction: none of them knows a
     // popup from any other box, and none can be told a different answer.
-    // A popup's arrow is projected along its edge to point at the anchor.
     let placed = view.popups.origin(idx);
-    let nudge = view.popups.nudge(idx).unwrap_or([0.0, 0.0]);
     let parent = if placed.is_some() || view.is_open_popup(idx) {
         ChildSpace::root()
     } else {
@@ -162,8 +160,8 @@ pub(super) fn placed_coordinates(
         (parent.origin, [0.0, 0.0])
     };
     let border_box = Rect {
-        x: placed.map_or(origin[0] + layout.x + nudge[0] + sticky[0], |origin| origin[0]),
-        y: placed.map_or(origin[1] + layout.y + nudge[1] + sticky[1], |origin| origin[1]),
+        x: placed.map_or(origin[0] + layout.x + sticky[0], |origin| origin[0]),
+        y: placed.map_or(origin[1] + layout.y + sticky[1], |origin| origin[1]),
         width: layout.width,
         height: layout.height,
     };

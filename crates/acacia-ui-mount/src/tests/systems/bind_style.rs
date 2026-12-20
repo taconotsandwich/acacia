@@ -374,58 +374,6 @@ fn style_attribute_selector_reach_restyles_ancestors_descendants_and_siblings() 
 }
 
 #[test]
-fn tooltip_reader_restyles_when_bound_custom_property_changes() {
-    let markup = concat!(
-        "<!DOCTYPE html><html><head><style>",
-        "div::-acacia-tooltip { padding-left: calc(10px + var(--depth, 0) * 12px); }",
-        "span::-acacia-tooltip { padding-left: calc(4px + var(--depth, 0) * 10px); }",
-        "</style></head><body>",
-        "<div id=\"row\" title=\"Row tip\" style=\"--depth: 0\" acacia-bind-style=\"--depth: depth\">",
-        "<span id=\"child\" title=\"Child tip\"></span>",
-        "</div></body></html>",
-    );
-    let depth = UIBindingId::from_name("depth");
-    let (mut world, entity) = input_canvas(markup, 400, 200);
-    settle(&mut world);
-
-    let row = node_index(&world, entity, "#row");
-    let child = node_index(&world, entity, "#child");
-    let row_tip = canvas(&world, entity)
-        .view()
-        .live_node(row)
-        .unwrap()
-        .state()
-        .tooltip_node
-        .unwrap();
-    let child_tip = canvas(&world, entity)
-        .view()
-        .live_node(child)
-        .unwrap()
-        .state()
-        .tooltip_node
-        .unwrap();
-    assert_eq!(
-        canvas(&world, entity).style(row_tip).padding.left,
-        LengthPercentage::Px(10.0)
-    );
-    assert_eq!(
-        canvas(&world, entity).style(child_tip).padding.left,
-        LengthPercentage::Px(4.0)
-    );
-
-    set_presentation_binding(state_mut(&mut world, entity), depth, UIBindingValue::number(3.0)).unwrap();
-    settle(&mut world);
-    assert_eq!(
-        canvas(&world, entity).style(row_tip).padding.left,
-        LengthPercentage::Px(46.0)
-    );
-    assert_eq!(
-        canvas(&world, entity).style(child_tip).padding.left,
-        LengthPercentage::Px(34.0)
-    );
-}
-
-#[test]
 fn virtual_row_uses_variable_measurement_when_row_size_reads_bound_property() {
     let markup = concat!(
         "<!DOCTYPE html><html><head><style>",

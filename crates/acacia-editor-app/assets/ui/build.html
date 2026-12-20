@@ -20,9 +20,9 @@
 .build-chip-copy { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .build-chip-copy span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 600; }
 .build-chip-copy .build-chip-detail { color: var(--text-2); font-size: 11px; font-weight: 400; }
-input[type="radio"].build-chip-radio { appearance: base; width: 14px; height: 14px; flex-shrink: 0; border-width: 1px; border-style: solid; border-color: var(--border-strong); border-radius: 50%; background-color: var(--bg-inset); cursor: pointer; }
+input[type="radio"].build-chip-radio { appearance: none; position: relative; width: 14px; height: 14px; flex-shrink: 0; border-width: 1px; border-style: solid; border-color: var(--border-strong); border-radius: 50%; background-color: var(--bg-inset); cursor: pointer; }
 input[type="radio"].build-chip-radio:checked { border-color: var(--accent); background-color: var(--accent); color: var(--text-on-accent); }
-input[type="radio"].build-chip-radio::checkmark { width: 6px; height: 6px; border-radius: 50%; background-color: var(--text-on-accent); }
+input[type="radio"].build-chip-radio:checked::after { content: ""; position: absolute; left: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background-color: var(--text-on-accent); }
 input[type="radio"].build-chip-radio:disabled { opacity: 0.45; cursor: default; }
 .build-chip:hover { background-color: var(--bg-hover); }
 .build-chip.active { background-color: rgba(110, 148, 204, 0.24); box-shadow: none; }

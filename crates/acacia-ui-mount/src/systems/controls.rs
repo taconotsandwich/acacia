@@ -58,7 +58,7 @@ use acacia_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
 use acacia_text::{TextFieldPolicy, TextFieldState, TextInputFilter, TextSelection};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UIRectInstance;
-use acacia_ui_style::{Appearance, ComputedStyle, PseudoElement};
+use acacia_ui_style::{Appearance, ComputedStyle};
 
 use crate::geometry_cache::NodeGeometry;
 use crate::mounted::{MountedDom, MountedUIInstance};
@@ -471,13 +471,9 @@ pub fn append_control_parts(
             ));
         }
     }
-    // Authored controls supply their own artwork, except when they explicitly
-    // style `::checkmark` on a checkbox, and text editing always paints the
-    // selection, composition and caret that make its input state visible.
-    if style.appearance == Appearance::None
-        && !matches!(kind, Some(ControlKind::TextInput | ControlKind::DateTime))
-        && !(kind == Some(ControlKind::Toggle) && view.parts.get(idx, PseudoElement::Checkmark).is_some())
-    {
+    // Authored controls supply their own artwork; text editing always paints
+    // the selection, composition and caret that make its input state visible.
+    if style.appearance == Appearance::None && !matches!(kind, Some(ControlKind::TextInput | ControlKind::DateTime)) {
         return;
     }
     if let Some(clear) = field_variant::search_clear_rect(view, idx, layout) {

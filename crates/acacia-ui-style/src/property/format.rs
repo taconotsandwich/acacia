@@ -20,8 +20,8 @@ use super::{
     JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode, NavTarget,
     OutlineStyle, Overflow, OverflowAnchor, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position,
     PositionAnchor, ScrollBehavior, ScrollbarColors, ScrollbarGutter, ScrollbarWidth, SvgPaint, TextAlignSpec,
-    TextDecorationSkipInk, TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow, TextSpacing, TouchAction,
-    UserSelect, Visibility, ZIndex,
+    TextDecorationSkipInk, TextOverflow, TextRendering, TextShadow, TextSpacing, TouchAction, UserSelect, Visibility,
+    ZIndex,
 };
 use crate::MaterialSource;
 
@@ -186,24 +186,6 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::FontStyle(FontStyle::Italic) => "italic".to_string(),
         CssProperty::FontStyle(FontStyle::Oblique) => "oblique".to_string(),
         CssProperty::TextShadow(shadow) => fmt_text_shadow(*shadow),
-        CssProperty::TextFit(TextFit::None) => "none".to_string(),
-        CssProperty::TextFit(TextFit::Fit {
-            method,
-            consistent,
-            limit_percent,
-        }) => {
-            let mut out = match method {
-                TextFitMethod::Grow => "grow".to_string(),
-                TextFitMethod::Shrink => "shrink".to_string(),
-            };
-            if *consistent {
-                out.push_str(" consistent");
-            }
-            if let Some(pct) = limit_percent {
-                out.push_str(&format!(" {}%", fmt_num(*pct)));
-            }
-            out
-        }
         CssProperty::TextRendering(value) => fmt_text_rendering(*value).to_string(),
         _ => return None,
     };
@@ -346,7 +328,6 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         CssProperty::Appearance(Appearance::Auto) => "auto".to_string(),
         CssProperty::Appearance(Appearance::None) => "none".to_string(),
         CssProperty::Appearance(Appearance::BaseSelect) => "base-select".to_string(),
-        CssProperty::Appearance(Appearance::Base) => "base".to_string(),
         CssProperty::UserSelect(value) => fmt_user_select(*value).to_string(),
         CssProperty::Cursor(value) => fmt_cursor(value),
         CssProperty::TouchAction(value) => fmt_touch_action(*value).to_string(),

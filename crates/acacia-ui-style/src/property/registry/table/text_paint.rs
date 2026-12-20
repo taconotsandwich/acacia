@@ -51,16 +51,6 @@ macro_rules! rows_text_paint {
             ),
             kinds [ShadowList], editor control::TEXT, damage PAINT;
 
-        // The size a text is shaped at decides how wide and tall it is, so a
-        // fit costs a layout, as `font-size` does. It inherits as `font-size`
-        // does, so it reaches the text nodes under the element it is written
-        // on. A fit policy has no typed form yet.
-        363, "text-fit", TextFit -> text_fit,
-            grammar grammar!(parse_text_fit => CssProperty::TextFit),
-            initial "none",
-            inherit yes,
-            kinds [], editor control::TEXT, damage LAYOUT | PAINT;
-
         364, "text-rendering", TextRendering -> text_rendering,
             grammar keywords!(CssProperty::TextRendering {
                 "auto" => TextRendering::Auto,

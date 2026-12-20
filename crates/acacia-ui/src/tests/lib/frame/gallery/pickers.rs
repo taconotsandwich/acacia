@@ -10,12 +10,7 @@ use std::path::PathBuf;
 pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         assert: a_color_input_shows_its_colour_as_a_swatch_and_picks_it_in_its_picker,
-        entries: &[
-            (Attribute, "alpha"),
-            (Attribute, "colorspace"),
-            (PseudoElement, "color-swatch"),
-            (PseudoElement, "-acacia-picker"),
-        ],
+        entries: &[(Attribute, "alpha"), (Attribute, "colorspace")],
     },
     Scenario {
         assert: a_bound_number_is_an_inputs_value_as_a_number,
@@ -61,8 +56,6 @@ fn a_color_input_shows_its_colour_as_a_swatch_and_picks_it_in_its_picker() {
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #wide { position: absolute; left: 20px; top: 20px; }
 #plain { position: absolute; left: 20px; top: 300px; }
-#wide::-acacia-picker { padding: 5px; color: #ff0000; }
-#wide::color-swatch { border-radius: 4px; }
 </style></head><body>
 <input type="color" id="wide" alpha colorspace="display-p3" value="rgb(255 0 0 / 0.25)">
 <input type="color" id="plain" value="#ff0000">
@@ -82,9 +75,6 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             assert_eq!(parts.len(), 1, "a color input's face is its swatch");
             parts[0].clone()
         };
-        let authored = swatch(wide);
-        assert_eq!(authored.style.border_radius.top_left, LengthPercentage::Px(4.0));
-        assert!(authored.geometry.rects.iter().any(|rect| rect.corner_radii == [4.0; 4]));
         let unstyled = swatch(plain);
         assert_eq!(unstyled.style.border_width.top, LengthPercentage::Px(1.0));
         assert!(
@@ -108,11 +98,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         while let Some(parent) = view.parent(host).filter(|&parent| view.is_picker_node(parent)) {
             host = parent;
         }
-        assert_eq!(view.style(host).padding.top, LengthPercentage::Px(5.0));
-        assert!(
-            (view.style(area).color.r - 1.0).abs() < 1e-4,
-            "what it holds inherits its box"
-        );
+        assert_eq!(view.style(host).padding.top, LengthPercentage::Px(8.0));
         let strip = state
             .dom()
             .query_selector(r#"[part="alpha"]"#)

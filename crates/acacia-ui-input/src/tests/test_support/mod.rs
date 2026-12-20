@@ -18,11 +18,13 @@ use acacia_ui_mount::mounted::UIDocumentStore;
 
 use acacia_ui_layout::DirtyFlags;
 
+#[cfg(test)]
 use {
     acacia_ui_paint::UIDrawList, acacia_ui_paint::UIOverlayDrawList, acacia_ui_paint::UIScreenCameraDrawList,
     acacia_ui_paint::UIWorldSpaceDrawList,
 };
 
+#[cfg(test)]
 use acacia_text::{FontSystem, GlyphAtlas};
 
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
@@ -32,6 +34,7 @@ pub mod key_claims;
 pub mod key_order;
 pub mod key_repeat;
 pub mod keyed;
+#[cfg(test)]
 pub mod popup_tooltip;
 pub mod table;
 pub mod tree;

@@ -199,12 +199,8 @@ impl NonTSPseudoClass for PseudoClass {
 /// `::marker` styles the disclosure marker the engine draws for a `summary`,
 /// and `::details-content` the body a `details` shows below its summary.
 /// `::picker(select)` styles a select's picker, `::picker-icon` the arrow its
-/// button draws, and `::checkmark` the mark a selected option shows.
-/// `::-acacia-picker` styles the popup a color or date-like input picks in,
-/// `::color-swatch` the colour a color input shows, and
+/// button draws, `::checkmark` the mark a selected option shows, and
 /// `::file-selector-button` the button a file input draws.
-/// `::slider-track`, `::slider-fill` and `::slider-thumb` style the pieces a
-/// range input draws, the first two also those of a `progress`.
 /// What they share is the only thing this type is for: each is addressed through
 /// its element and is never matched as the element itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -219,8 +215,6 @@ pub enum PseudoElement {
     Placeholder,
     /// The backdrop layer rendered behind a top-layer element.
     Backdrop,
-    /// The UA hint tooltip shown for an element's `title` attribute.
-    Tooltip,
     /// The disclosure marker drawn at the start of a `summary`.
     Marker,
     /// The body of a `details`: everything it shows below its summary.
@@ -234,18 +228,6 @@ pub enum PseudoElement {
     /// The mark an option of an `appearance: base-select` select shows while
     /// it is selected.
     Checkmark,
-    /// The whole groove of a range input or a `progress`.
-    SliderTrack,
-    /// The part of the track up to the value of a range input or a
-    /// `progress`.
-    SliderFill,
-    /// The handle a range input is dragged by.
-    SliderThumb,
-    /// The popup a color or date-like input picks its value in, written
-    /// `::-acacia-picker`. Like a select's picker it is a box of its own.
-    InputPicker,
-    /// The colour a color input shows (CSS Forms 1).
-    ColorSwatch,
     /// The button a file input draws before the files it holds (CSS
     /// Pseudo-Elements 4). The runtime lays it out as the input's box in
     /// the `::before` position, which an input has no other use for.
@@ -254,23 +236,17 @@ pub enum PseudoElement {
 
 impl PseudoElement {
     /// Every pseudo-element, in the order they are named above.
-    pub const ALL: [PseudoElement; 17] = [
+    pub const ALL: [PseudoElement; 11] = [
         PseudoElement::Before,
         PseudoElement::After,
         PseudoElement::Selection,
         PseudoElement::Placeholder,
         PseudoElement::Backdrop,
-        PseudoElement::Tooltip,
         PseudoElement::Marker,
         PseudoElement::DetailsContent,
         PseudoElement::Picker,
         PseudoElement::PickerIcon,
         PseudoElement::Checkmark,
-        PseudoElement::SliderTrack,
-        PseudoElement::SliderFill,
-        PseudoElement::SliderThumb,
-        PseudoElement::InputPicker,
-        PseudoElement::ColorSwatch,
         PseudoElement::FileSelectorButton,
     ];
 
@@ -285,10 +261,6 @@ impl PseudoElement {
         PseudoElement::DetailsContent,
         PseudoElement::PickerIcon,
         PseudoElement::Checkmark,
-        PseudoElement::SliderTrack,
-        PseudoElement::SliderFill,
-        PseudoElement::SliderThumb,
-        PseudoElement::ColorSwatch,
     ];
 
     /// Where this slot's box sits among its owner's children, or `None` when
@@ -301,17 +273,11 @@ impl PseudoElement {
             PseudoElement::Selection
             | PseudoElement::Placeholder
             | PseudoElement::Backdrop
-            | PseudoElement::Tooltip
             | PseudoElement::Marker
             | PseudoElement::DetailsContent
             | PseudoElement::Picker
             | PseudoElement::PickerIcon
             | PseudoElement::Checkmark
-            | PseudoElement::SliderTrack
-            | PseudoElement::SliderFill
-            | PseudoElement::SliderThumb
-            | PseudoElement::InputPicker
-            | PseudoElement::ColorSwatch
             | PseudoElement::FileSelectorButton => None,
         }
     }
@@ -324,17 +290,11 @@ impl PseudoElement {
             PseudoElement::Selection => "::selection",
             PseudoElement::Placeholder => "::placeholder",
             PseudoElement::Backdrop => "::backdrop",
-            PseudoElement::Tooltip => "::-acacia-tooltip",
             PseudoElement::Marker => "::marker",
             PseudoElement::DetailsContent => "::details-content",
             PseudoElement::Picker => "::picker(select)",
             PseudoElement::PickerIcon => "::picker-icon",
             PseudoElement::Checkmark => "::checkmark",
-            PseudoElement::SliderTrack => "::slider-track",
-            PseudoElement::SliderFill => "::slider-fill",
-            PseudoElement::SliderThumb => "::slider-thumb",
-            PseudoElement::InputPicker => "::-acacia-picker",
-            PseudoElement::ColorSwatch => "::color-swatch",
             PseudoElement::FileSelectorButton => "::file-selector-button",
         }
     }
@@ -451,16 +411,10 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "selection" => Ok(PseudoElement::Selection),
             "placeholder" => Ok(PseudoElement::Placeholder),
             "backdrop" => Ok(PseudoElement::Backdrop),
-            "-acacia-tooltip" => Ok(PseudoElement::Tooltip),
             "marker" => Ok(PseudoElement::Marker),
             "details-content" => Ok(PseudoElement::DetailsContent),
             "picker-icon" => Ok(PseudoElement::PickerIcon),
             "checkmark" => Ok(PseudoElement::Checkmark),
-            "slider-track" => Ok(PseudoElement::SliderTrack),
-            "slider-fill" => Ok(PseudoElement::SliderFill),
-            "slider-thumb" => Ok(PseudoElement::SliderThumb),
-            "-acacia-picker" => Ok(PseudoElement::InputPicker),
-            "color-swatch" => Ok(PseudoElement::ColorSwatch),
             "file-selector-button" => Ok(PseudoElement::FileSelectorButton),
             _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,

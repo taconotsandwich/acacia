@@ -22,7 +22,7 @@ use crate::property::{
     NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes, Overscroll, PlayState, PlaybackDirection,
     PointerEvents, Position, PositionAnchor, PositionArea, PositionTryFallbacks, ScrollBehavior, ScrollSnapAlign,
     ScrollSnapStop, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarWidth, Sides, StrokeLinecap,
-    StrokeLinejoin, SvgPaint, TableLayout, TextAlignSpec, TextDecorationSkipInk, TextFit, TextOverflow, TextRendering,
+    StrokeLinejoin, SvgPaint, TableLayout, TextAlignSpec, TextDecorationSkipInk, TextOverflow, TextRendering,
     TextShadow, TextSpacing, TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect, VerticalAlign,
     Visibility, ZIndex,
 };
@@ -207,9 +207,6 @@ pub struct ComputedStyle {
     pub text_fill_color: ColorOrCurrent,
     /// The hard shadow drawn behind the glyphs. Inherited, as `color` is.
     pub text_shadow: TextShadow,
-    /// How a text's font size adjusts to fit its box's width. Inherited, as
-    /// `font-size` is, so it reaches the text nodes under the element.
-    pub text_fit: TextFit,
     /// CSS `text-rendering`: whether glyphs favor pixel-grid bitmap rasterization
     /// or geometric precision (SDF). Inherited alongside font properties.
     pub text_rendering: TextRendering,
@@ -565,7 +562,6 @@ impl Default for ComputedStyle {
             text_stroke_color: ColorOrCurrent::CurrentColor,
             text_fill_color: ColorOrCurrent::CurrentColor,
             text_shadow: TextShadow::None,
-            text_fit: TextFit::None,
             text_rendering: TextRendering::Auto,
             overflow_x: Overflow::Visible,
             overflow_y: Overflow::Visible,

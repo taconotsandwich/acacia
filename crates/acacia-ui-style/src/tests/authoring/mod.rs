@@ -92,17 +92,11 @@ fn every_authorable_pseudo_element_is_one_a_selector_parses() {
             "selection",
             "placeholder",
             "backdrop",
-            "-acacia-tooltip",
             "marker",
             "details-content",
             "picker(select)",
             "picker-icon",
             "checkmark",
-            "slider-track",
-            "slider-fill",
-            "slider-thumb",
-            "-acacia-picker",
-            "color-swatch",
             "file-selector-button",
         ]
     );

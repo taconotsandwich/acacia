@@ -67,20 +67,27 @@ fn graph_sliders_keep_their_screen_metrics_at_any_zoom() {
         let node = document.resolve(slider).unwrap();
         acacia_ui_mount::systems::controls::control_part_boxes(document.view(), node, &groove, &groove, 1.0)
             .into_iter()
-            .find(|part| part.slot == acacia_ui_style::selector::PseudoElement::SliderFill)
+            .next()
             .unwrap()
             .layout
     };
+    let thumb_side = (host[3] * 2.0).max(12.0);
+    let thumb_travel = (host[2] - thumb_side).max(0.0);
     for (local, actual, expected) in [
         (
-            "::slider-thumb",
+            "slider thumb",
             slider_thumb(&app, entity, &key),
-            [host[0] + travel / 2.0, host[1] + 16.0, 12.0, 12.0],
+            [
+                host[0] + thumb_travel / 2.0,
+                host[1] + (host[3] - thumb_side) * 0.5,
+                thumb_side,
+                thumb_side,
+            ],
         ),
         (
-            "::slider-fill",
+            "slider fill",
             [fill.x, fill.y, fill.width, fill.height],
-            [host[0] + 6.0, host[1] + 20.0, travel / 2.0, 4.0],
+            [host[0] + 6.0, host[1], travel / 2.0, host[3]],
         ),
     ] {
         assert!(
