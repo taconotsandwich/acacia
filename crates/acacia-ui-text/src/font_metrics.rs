@@ -15,7 +15,7 @@ use acacia_ui_style::units::{FontMetrics, FontUnitMetrics};
 use cosmic_text::fontdb;
 use hashbrown::HashMap;
 
-use crate::font_system::{RegisteredFontFace, family_chain, font_style_attribute};
+use crate::font_system::{CustomFaceMap, family_chain, font_style_attribute};
 
 /// The fonts of a [`FontSystem`](crate::FontSystem) as they stood when
 /// [`FontSystem::metrics_source`](crate::FontSystem::metrics_source) was asked,
@@ -34,14 +34,16 @@ type Measured = HashMap<String, HashMap<(u16, FontStyle), FontUnitMetrics>>;
 #[derive(Default)]
 struct Fonts {
     db: fontdb::Database,
-    custom_faces: HashMap<String, Vec<RegisteredFontFace>>,
+    custom_db: fontdb::Database,
+    custom_faces: CustomFaceMap,
     measured: Mutex<Measured>,
 }
 
 impl FontMetricsSource {
-    pub(crate) fn new(db: fontdb::Database, custom_faces: HashMap<String, Vec<RegisteredFontFace>>) -> Self {
+    pub(crate) fn new(db: fontdb::Database, custom_db: fontdb::Database, custom_faces: CustomFaceMap) -> Self {
         Self(Arc::new(Fonts {
             db,
+            custom_db,
             custom_faces,
             measured: Mutex::new(HashMap::new()),
         }))
@@ -59,21 +61,27 @@ impl FontMetricsSource {
 
     fn measure(&self, family: &str, weight: u16, style: FontStyle) -> FontUnitMetrics {
         let fonts = &self.0;
-        let chain = family_chain(&fonts.db, &fonts.custom_faces, family, weight, style);
-        let first = match chain.first() {
-            Some(candidate) => fontdb::Family::Name(&candidate.family),
-            None => fontdb::Family::SansSerif,
+        let chain = family_chain(&fonts.db, &fonts.custom_db, &fonts.custom_faces, family, weight, style);
+        let id = if let Some(id) = chain
+            .first()
+            .and_then(|candidate| candidate.face_ids.as_deref())
+            .and_then(|ids| ids.first().copied())
+        {
+            Some(id)
+        } else {
+            let first = match chain.first() {
+                Some(candidate) => fontdb::Family::Name(&candidate.family),
+                None => fontdb::Family::SansSerif,
+            };
+            let query = fontdb::Query {
+                families: &[first],
+                weight: fontdb::Weight(weight),
+                stretch: fontdb::Stretch::Normal,
+                style: font_style_attribute(style),
+            };
+            fonts.db.query(&query)
         };
-        let query = fontdb::Query {
-            families: &[first],
-            weight: fontdb::Weight(weight),
-            stretch: fontdb::Stretch::Normal,
-            style: font_style_attribute(style),
-        };
-        fonts
-            .db
-            .query(&query)
-            .and_then(|id| fonts.db.with_face_data(id, face_unit_metrics))
+        id.and_then(|id| fonts.db.with_face_data(id, face_unit_metrics))
             .flatten()
             .unwrap_or_default()
     }

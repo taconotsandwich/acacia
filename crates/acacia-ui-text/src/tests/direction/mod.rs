@@ -116,6 +116,7 @@ fn the_first_strong_character_outside_isolates_gives_the_direction() {
         ("\u{2069}\u{2069}\u{2068}x\u{2069}\u{05d0}", Some(Direction::Rtl)),
         ("\u{2068}abc", None),
         ("\u{200f}abc", Some(Direction::Rtl)),
+        ("\n\u{05d0}", Some(Direction::Rtl)),
     ] {
         assert_eq!(first_strong_direction(text), direction, "{text:?}");
     }

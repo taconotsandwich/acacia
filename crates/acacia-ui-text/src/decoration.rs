@@ -11,7 +11,7 @@
 //! rule: which rules to draw, in what colour, and how thick is a paint decision
 //! that must never reshape the text.
 
-use cosmic_text::fontdb;
+use cosmic_text::{DecorationSpan, fontdb};
 
 use crate::font_system::FontSystem;
 use crate::shaped_text::ShapedGlyph;
@@ -48,7 +48,7 @@ pub struct DecorationRun {
 
 /// One face's decoration metrics, as fractions of the em.
 #[derive(Clone, Copy)]
-struct FaceMetrics {
+pub(crate) struct FaceMetrics {
     /// Offsets from the baseline to the top of each rule, positive upwards, as
     /// the font tables state them.
     underline_offset: f32,
@@ -56,6 +56,18 @@ struct FaceMetrics {
     ascent: f32,
     underline_thickness: f32,
     strikeout_thickness: f32,
+}
+
+impl FaceMetrics {
+    pub(crate) fn from_span(span: &DecorationSpan) -> Self {
+        Self {
+            underline_offset: span.data.underline_metrics.offset,
+            strikeout_offset: span.data.strikethrough_metrics.offset,
+            ascent: span.data.ascent,
+            underline_thickness: span.data.underline_metrics.thickness,
+            strikeout_thickness: span.data.strikethrough_metrics.thickness,
+        }
+    }
 }
 
 /// What a face that states no underline or strikeout of its own falls back to.
@@ -104,9 +116,53 @@ pub fn line_runs_with_offsets(
     font_system: &mut FontSystem,
     underline_offset: impl Fn(usize, &ShapedGlyph) -> Option<f32>,
 ) -> Vec<DecorationRun> {
+    let mut cached: Option<(RunKey, Option<FaceMetrics>)> = None;
+    line_runs_from_metrics(
+        glyphs,
+        baseline,
+        |_, key| match cached {
+            Some((cached_key, face)) if cached_key == key => face,
+            _ => {
+                let face = face_metrics(font_system, key);
+                cached = Some((key, face));
+                face
+            }
+        },
+        underline_offset,
+    )
+}
+
+/// Place decoration runs from per-glyph `cosmic-text` [`DecorationSpan`]
+/// metrics, indexed alongside `glyphs`.
+pub(crate) fn line_runs_from_span_metrics(
+    glyphs: &[ShapedGlyph],
+    span_metrics: &[Option<FaceMetrics>],
+    baseline: f32,
+    font_system: &mut FontSystem,
+    underline_offset: impl Fn(usize, &ShapedGlyph) -> Option<f32>,
+) -> Vec<DecorationRun> {
+    line_runs_from_metrics(
+        glyphs,
+        baseline,
+        |glyph_idx, key| {
+            span_metrics
+                .get(glyph_idx)
+                .copied()
+                .flatten()
+                .or_else(|| face_metrics(font_system, key))
+        },
+        underline_offset,
+    )
+}
+
+fn line_runs_from_metrics(
+    glyphs: &[ShapedGlyph],
+    baseline: f32,
+    mut resolve_metrics: impl FnMut(usize, RunKey) -> Option<FaceMetrics>,
+    underline_offset: impl Fn(usize, &ShapedGlyph) -> Option<f32>,
+) -> Vec<DecorationRun> {
     let mut runs: Vec<DecorationRun> = Vec::new();
     let mut open: Option<RunKey> = None;
-    let mut cached: Option<(RunKey, Option<FaceMetrics>)> = None;
 
     for (glyph_idx, glyph) in glyphs.iter().enumerate() {
         let custom_offset = underline_offset(glyph_idx, glyph);
@@ -120,15 +176,7 @@ pub fn line_runs_with_offsets(
             continue;
         }
 
-        let face = match cached {
-            Some((cached_key, face)) if cached_key == key => face,
-            _ => {
-                let face = face_metrics(font_system, key);
-                cached = Some((key, face));
-                face
-            }
-        };
-        let Some(face) = face else {
+        let Some(face) = resolve_metrics(glyph_idx, key) else {
             open = None;
             continue;
         };

@@ -44,7 +44,12 @@ fn apply_bold_strength(shape: &mut ShapeLine, fonts: &mut FontSystem) {
 
 /// Adjust the selected glyphs before line breaking, laying out line 0 at
 /// `width - text_indent` when `text_indent != 0.0` and `width` is bounded.
-pub(crate) fn layout_buffer(buffer: &mut Buffer, fonts: &mut FontSystem, text_indent: f32) -> Vec<ParagraphLayout> {
+pub(crate) fn layout_buffer(
+    buffer: &mut Buffer,
+    fonts: &mut FontSystem,
+    text_indent: f32,
+    ellipsize: Ellipsize,
+) -> Vec<ParagraphLayout> {
     let metrics = buffer.metrics();
     let width = buffer.size().0;
     let wrap = buffer.wrap();
@@ -69,7 +74,7 @@ pub(crate) fn layout_buffer(buffer: &mut Buffer, fonts: &mut FontSystem, text_in
                 metrics.font_size,
                 layout_width,
                 wrap,
-                Ellipsize::None,
+                ellipsize,
                 line.align(),
                 &mut lines,
                 None,

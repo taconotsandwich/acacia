@@ -27,57 +27,10 @@ pub(crate) fn font_style_of_face(style: cosmic_text::Style) -> FontStyle {
     }
 }
 
-/// The slants `style` is set in instead when no face is drawn in it.
-fn font_style_substitutes(style: FontStyle) -> [FontStyle; 2] {
-    match style {
-        FontStyle::Normal => [FontStyle::Oblique, FontStyle::Italic],
-        FontStyle::Italic => [FontStyle::Oblique, FontStyle::Normal],
-        FontStyle::Oblique => [FontStyle::Italic, FontStyle::Normal],
-    }
-}
-
 /// Whether `style` is a slant, which a shaper can synthesize from an upright
 /// face when no face is drawn in it.
 fn font_style_is_slanted(style: FontStyle) -> bool {
     matches!(style, FontStyle::Italic | FontStyle::Oblique)
-}
-
-/// The slants the faces registered under one family are drawn in.
-#[derive(Clone, Copy, Debug, Default)]
-struct FaceStyles {
-    normal: bool,
-    italic: bool,
-    oblique: bool,
-}
-
-impl FaceStyles {
-    fn insert(&mut self, style: FontStyle) {
-        match style {
-            FontStyle::Normal => self.normal = true,
-            FontStyle::Italic => self.italic = true,
-            FontStyle::Oblique => self.oblique = true,
-        }
-    }
-
-    fn has(self, style: FontStyle) -> bool {
-        match style {
-            FontStyle::Normal => self.normal,
-            FontStyle::Italic => self.italic,
-            FontStyle::Oblique => self.oblique,
-        }
-    }
-
-    fn is_empty(self) -> bool {
-        !(self.normal || self.italic || self.oblique)
-    }
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct RegisteredFontFace {
-    actual_family: String,
-    weight: u16,
-    style: FontStyle,
-    ids: Vec<cosmic_text::fontdb::ID>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,10 +39,15 @@ pub(crate) struct FamilyCandidate {
     pub(crate) face_ids: Option<Vec<cosmic_text::fontdb::ID>>,
 }
 
+pub(crate) type CustomFaceMap = HashMap<cosmic_text::fontdb::ID, (String, cosmic_text::fontdb::ID)>;
+
 pub struct FontSystem {
     inner: cosmic_text::FontSystem,
     pending_fonts: bool,
-    custom_faces: HashMap<String, Vec<RegisteredFontFace>>,
+    /// Secondary `fontdb::Database` indexing `@font-face` aliases with their
+    /// authored weight and style descriptors, sharing font bytes with `inner`.
+    custom_db: cosmic_text::fontdb::Database,
+    custom_faces: CustomFaceMap,
     reported_missing_glyphs: HashSet<(cosmic_text::fontdb::ID, String)>,
     reported_missing_styles: HashSet<(String, FontStyle)>,
     /// The last snapshot [`FontSystem::metrics_source`] took, handed out
@@ -119,6 +77,7 @@ impl FontSystem {
         Self {
             inner: cosmic_text::FontSystem::new_with_locale_and_db(locale, db),
             pending_fonts: false,
+            custom_db: cosmic_text::fontdb::Database::new(),
             custom_faces: HashMap::new(),
             reported_missing_glyphs: HashSet::new(),
             reported_missing_styles: HashSet::new(),
@@ -158,30 +117,31 @@ impl FontSystem {
         if alias.is_empty() || data.is_empty() {
             return false;
         }
-        let existing: HashSet<cosmic_text::fontdb::ID> = self.inner.db().faces().map(|face| face.id).collect();
-        self.inner.db_mut().load_font_data(data);
-        let mut new_ids = Vec::new();
-        let mut actual_family = None;
-        for face in self.inner.db().faces() {
-            if !existing.contains(&face.id) {
-                new_ids.push(face.id);
-                if actual_family.is_none() {
-                    actual_family = face.families.first().map(|(name, _)| name.clone());
-                }
-            }
-        }
-        let Some(actual_family) = actual_family.filter(|_| !new_ids.is_empty()) else {
+        let source = cosmic_text::fontdb::Source::Binary(std::sync::Arc::new(data));
+        let new_ids = self.inner.db_mut().load_font_source(source);
+        if new_ids.is_empty() {
             return false;
-        };
-        self.custom_faces
-            .entry(family_match_key(alias))
-            .or_default()
-            .push(RegisteredFontFace {
-                actual_family,
-                weight,
-                style,
-                ids: new_ids,
-            });
+        }
+        let mut added = false;
+        for id in new_ids {
+            let Some(face) = self.inner.db().face(id) else {
+                continue;
+            };
+            let Some(actual_family) = face.families.first().map(|(name, _)| name.clone()) else {
+                continue;
+            };
+            let mut alias_info = face.clone();
+            alias_info.id = cosmic_text::fontdb::ID::dummy();
+            alias_info.families = vec![(alias.to_owned(), cosmic_text::fontdb::Language::English_UnitedStates)];
+            alias_info.weight = cosmic_text::Weight(weight);
+            alias_info.style = font_style_attribute(style);
+            let alias_id = self.custom_db.push_face_info(alias_info);
+            self.custom_faces.insert(alias_id, (actual_family, id));
+            added = true;
+        }
+        if !added {
+            return false;
+        }
         self.reported_missing_glyphs.clear();
         self.reported_missing_styles.clear();
         true
@@ -195,7 +155,14 @@ impl FontSystem {
     }
 
     pub(crate) fn resolve_family_chain(&self, css_family: &str, weight: u16, style: FontStyle) -> Vec<FamilyCandidate> {
-        family_chain(self.inner.db(), &self.custom_faces, css_family, weight, style)
+        family_chain(
+            self.inner.db(),
+            &self.custom_db,
+            &self.custom_faces,
+            css_family,
+            weight,
+            style,
+        )
     }
 
     /// The fonts this system holds, measured for `ch` and `ex`.
@@ -213,7 +180,11 @@ impl FontSystem {
         if let Some(source) = cached.as_ref().filter(|source| source.face_count() == faces) {
             return source.clone();
         }
-        let source = FontMetricsSource::new(self.inner.db().clone(), self.custom_faces.clone());
+        let source = FontMetricsSource::new(
+            self.inner.db().clone(),
+            self.custom_db.clone(),
+            self.custom_faces.clone(),
+        );
         *cached = Some(source.clone());
         source
     }
@@ -263,43 +234,33 @@ impl FontSystem {
             }
         };
 
-        let offered = self.offered_styles(family);
-        if offered.has(requested) || offered.is_empty() {
+        let Some(id) = query_family_name(self.inner.db(), family, 400, requested) else {
+            return requested;
+        };
+        let matched = self
+            .inner
+            .db()
+            .face(id)
+            .map_or(requested, |face| font_style_of_face(face.style));
+        if matched == requested {
             return requested;
         }
 
-        let substitute = font_style_substitutes(requested)
-            .into_iter()
-            .find(|style| offered.has(*style))
-            .expect("a family with faces offers a slant other than the one it is missing");
-
-        if font_style_is_slanted(requested) && substitute == FontStyle::Normal {
+        if font_style_is_slanted(requested) && matched == FontStyle::Normal {
             // The family ships nothing but upright faces, and skewing one is
             // closer to the request than setting the text upright. Handing the
             // request through unchanged is what asks the shaper for that.
             self.report_missing_style(family, requested, requested, true);
             return requested;
         }
-        self.report_missing_style(family, requested, substitute, false);
-        substitute
+        self.report_missing_style(family, requested, matched, false);
+        matched
     }
 
     /// The family a text that names none of its own is set in, which is the
     /// database's own sans-serif.
     fn fallback_family_name(&self) -> String {
         self.inner.db().family_name(&cosmic_text::Family::SansSerif).to_owned()
-    }
-
-    /// The slants the faces registered under `family` are drawn in.
-    fn offered_styles(&self, family: &str) -> FaceStyles {
-        let key = family_match_key(family);
-        let mut styles = FaceStyles::default();
-        for face in self.inner.db().faces() {
-            if face.families.iter().any(|(name, _)| family_match_key(name) == key) {
-                styles.insert(font_style_of_face(face.style));
-            }
-        }
-        styles
     }
 
     fn report_missing_style(&mut self, family: &str, requested: FontStyle, used: FontStyle, synthesized: bool) {
@@ -379,7 +340,8 @@ impl FontSystem {
 /// name stands for. Names nothing answers are left out.
 pub(crate) fn family_chain(
     db: &cosmic_text::fontdb::Database,
-    custom_faces: &HashMap<String, Vec<RegisteredFontFace>>,
+    custom_db: &cosmic_text::fontdb::Database,
+    custom_faces: &CustomFaceMap,
     css_family: &str,
     weight: u16,
     style: FontStyle,
@@ -389,9 +351,13 @@ pub(crate) fn family_chain(
         if requested.is_empty() {
             continue;
         }
-        let candidate = match_custom_face(custom_faces, requested, weight, style)
-            .or_else(|| match_family_name(db, requested).map(|family| FamilyCandidate { family, face_ids: None }))
-            .or_else(|| resolve_generic_family(db, requested).map(|family| FamilyCandidate { family, face_ids: None }));
+        let candidate = query_family_name(custom_db, requested, weight, style)
+            .and_then(|alias_id| custom_faces.get(&alias_id))
+            .map(|(actual_family, inner_id)| FamilyCandidate {
+                family: actual_family.clone(),
+                face_ids: Some(vec![*inner_id]),
+            })
+            .or_else(|| resolve_database_family(db, requested, weight, style));
         if let Some(candidate) = candidate
             && !chain.contains(&candidate)
         {
@@ -401,50 +367,74 @@ pub(crate) fn family_chain(
     chain
 }
 
-fn match_custom_face(
-    custom_faces: &HashMap<String, Vec<RegisteredFontFace>>,
+fn resolve_database_family(
+    db: &cosmic_text::fontdb::Database,
     requested: &str,
     weight: u16,
     style: FontStyle,
 ) -> Option<FamilyCandidate> {
-    let entries = custom_faces.get(&family_match_key(requested))?;
-    let best = entries.iter().min_by_key(|entry| {
-        let style_penalty = if entry.style == style {
-            0u8
-        } else if font_style_is_slanted(style) && font_style_is_slanted(entry.style) {
-            1u8
-        } else {
-            2u8
-        };
-        (style_penalty, entry.weight.abs_diff(weight))
+    if let Some(id) = query_family_name(db, requested, weight, style) {
+        let family = matched_family_name(db.face(id)?, requested)?;
+        return Some(FamilyCandidate { family, face_ids: None });
+    }
+    let generic = generic_family(requested)?;
+    let id = db.query(&cosmic_text::fontdb::Query {
+        families: &[generic, cosmic_text::Family::SansSerif],
+        weight: cosmic_text::Weight(weight),
+        stretch: cosmic_text::Stretch::Normal,
+        style: font_style_attribute(style),
     })?;
-    Some(FamilyCandidate {
-        family: best.actual_family.clone(),
-        face_ids: Some(best.ids.clone()),
-    })
+    let face = db.face(id)?;
+    let family = matched_family_name(face, db.family_name(&generic))
+        .or_else(|| matched_family_name(face, db.family_name(&cosmic_text::Family::SansSerif)))?;
+    Some(FamilyCandidate { family, face_ids: None })
 }
 
-fn resolve_generic_family(db: &cosmic_text::fontdb::Database, requested: &str) -> Option<String> {
-    let generic = match family_match_key(requested).as_str() {
-        "serif" | "uiserif" => cosmic_text::Family::Serif,
-        "monospace" | "uimonospace" => cosmic_text::Family::Monospace,
-        "cursive" => cosmic_text::Family::Cursive,
-        "fantasy" => cosmic_text::Family::Fantasy,
-        "sansserif" | "systemui" | "applesystem" | "blinkmacsystemfont" | "uisansserif" => {
-            cosmic_text::Family::SansSerif
-        }
-        _ => return None,
+fn query_family_name(
+    db: &cosmic_text::fontdb::Database,
+    requested: &str,
+    weight: u16,
+    style: FontStyle,
+) -> Option<cosmic_text::fontdb::ID> {
+    let query = |name| {
+        db.query(&cosmic_text::fontdb::Query {
+            families: &[cosmic_text::Family::Name(name)],
+            weight: cosmic_text::Weight(weight),
+            stretch: cosmic_text::Stretch::Normal,
+            style: font_style_attribute(style),
+        })
     };
-    let name = db.family_name(&generic);
-    match_family_name(db, name).or_else(|| match_family_name(db, db.family_name(&cosmic_text::Family::SansSerif)))
+    if let Some(id) = query(requested) {
+        return Some(id);
+    }
+    let requested_key = family_match_key(requested);
+    let canonical = db
+        .faces()
+        .flat_map(|face| face.families.iter().map(|(name, _)| name.as_str()))
+        .find(|name| family_match_key(name) == requested_key)?;
+    query(canonical)
 }
 
-fn match_family_name(db: &cosmic_text::fontdb::Database, requested: &str) -> Option<String> {
-    let requested_key = family_match_key(requested);
-    db.faces()
-        .flat_map(|face| face.families.iter().map(|(name, _)| name))
-        .find(|name| family_match_key(name) == requested_key)
-        .cloned()
+fn generic_family(requested: &str) -> Option<cosmic_text::Family<'static>> {
+    match family_match_key(requested).as_str() {
+        "serif" | "uiserif" => Some(cosmic_text::Family::Serif),
+        "monospace" | "uimonospace" => Some(cosmic_text::Family::Monospace),
+        "cursive" => Some(cosmic_text::Family::Cursive),
+        "fantasy" => Some(cosmic_text::Family::Fantasy),
+        "sansserif" | "systemui" | "applesystem" | "blinkmacsystemfont" | "uisansserif" => {
+            Some(cosmic_text::Family::SansSerif)
+        }
+        _ => None,
+    }
+}
+
+fn matched_family_name(face: &cosmic_text::fontdb::FaceInfo, preferred: &str) -> Option<String> {
+    let key = family_match_key(preferred);
+    face.families
+        .iter()
+        .find(|(name, _)| name == preferred || family_match_key(name) == key)
+        .or_else(|| face.families.first())
+        .map(|(name, _)| name.clone())
 }
 
 impl Default for FontSystem {
