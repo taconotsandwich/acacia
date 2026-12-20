@@ -152,6 +152,7 @@ fn an_upright_request_takes_an_oblique_face_before_an_italic_one() {
         reported_missing_glyphs: HashSet::new(),
         reported_missing_styles: HashSet::new(),
         metrics_source: std::sync::Mutex::new(None),
+        revision: 0,
     };
     assert_eq!(
         fs.select_style(Some("JetBrains Mono"), FontStyle::Normal),

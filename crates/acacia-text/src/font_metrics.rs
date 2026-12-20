@@ -10,12 +10,79 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use acacia_ui_style::FontStyle;
-use acacia_ui_style::units::{FontMetrics, FontUnitMetrics};
+use crate::FontStyle;
 use cosmic_text::fontdb;
 use hashbrown::HashMap;
 
 use crate::font_system::{CustomFaceMap, family_chain, font_style_attribute};
+
+/// What `ch` and `ex` measure in one font, and the vertical metrics its
+/// inline boxes are laid out with, each as a fraction of its em.
+///
+/// A font that does not state one leaves it `None`: `ch` and `ex` are then
+/// the half em CSS Values 4 § 6.1.1 assumes when the font cannot say, and
+/// layout falls back for the others.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FontUnitMetrics {
+    /// The advance of the `0` (U+0030) glyph, which one `ch` is.
+    pub zero_advance: Option<f32>,
+    /// The x-height, which one `ex` is.
+    pub x_height: Option<f32>,
+    /// How far the font rises above the baseline: the top of an inline
+    /// box's content area (CSS 2.1 §10.6.1).
+    pub ascent: Option<f32>,
+    /// How far the font drops below the baseline, as a positive distance:
+    /// the bottom of an inline box's content area.
+    pub descent: Option<f32>,
+    /// The gap the font asks for between lines.
+    pub line_gap: Option<f32>,
+}
+
+/// The fraction of an em `ch` and `ex` stand for when the font gives none.
+const FONT_UNIT_FALLBACK: f32 = 0.5;
+
+/// The line height in ems `normal` stands for when the font states no
+/// vertical metrics.
+const NORMAL_LINE_HEIGHT_FALLBACK: f32 = 1.2;
+
+impl FontUnitMetrics {
+    /// One `ch`, in ems.
+    pub fn ch(self) -> f32 {
+        self.zero_advance.unwrap_or(FONT_UNIT_FALLBACK)
+    }
+
+    /// One `ex`, in ems.
+    pub fn ex(self) -> f32 {
+        self.x_height.unwrap_or(FONT_UNIT_FALLBACK)
+    }
+
+    /// What `line-height: normal` is worth, in ems: the font's ascent, descent
+    /// and line gap, or 1.2 when it states no ascent and descent.
+    pub fn normal_line_height(self) -> f32 {
+        match (self.ascent, self.descent) {
+            (Some(ascent), Some(descent)) => ascent + descent + self.line_gap.unwrap_or(0.0),
+            _ => NORMAL_LINE_HEIGHT_FALLBACK,
+        }
+    }
+}
+
+/// Where the cascade finds the `ch` and `ex` of an element's first available
+/// font.
+///
+/// The style engine knows an element's `font-family`, `font-weight` and
+/// `font-style` but holds no fonts; whoever does answers through this. `()`
+/// knows no font, so it answers every query with the fallback.
+pub trait FontMetrics {
+    /// The metrics of the first available font of `family` at `weight` and
+    /// `style`.
+    fn unit_metrics(&self, family: &str, weight: u16, style: FontStyle) -> FontUnitMetrics;
+}
+
+impl FontMetrics for () {
+    fn unit_metrics(&self, _family: &str, _weight: u16, _style: FontStyle) -> FontUnitMetrics {
+        FontUnitMetrics::default()
+    }
+}
 
 /// The fonts of a [`FontSystem`](crate::FontSystem) as they stood when
 /// [`FontSystem::metrics_source`](crate::FontSystem::metrics_source) was asked,

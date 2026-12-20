@@ -2,6 +2,7 @@ use super::*;
 use crate::custom::CustomProperties;
 use crate::property::{BorderImageSliceValue, BorderImageWidthValue, Sides};
 use crate::units;
+use acacia_text::{FontUnitMetrics, UnicodeBidi};
 use acacia_ui_api::UIBackgroundRepeatStyle;
 
 mod layers;
@@ -17,9 +18,7 @@ fn browserquest_layout_and_stacking_properties_reach_computed_style() {
     registry::apply(&mut style, &CssProperty::ZIndex(crate::ZIndex::Integer(20)));
 
     assert_eq!(
-        style
-            .line_height
-            .resolve(style.font_size, units::FontUnitMetrics::default()),
+        style.line_height.resolve(style.font_size, FontUnitMetrics::default()),
         24.0
     );
     assert_eq!(style.align_self, Some(crate::AlignItems::Center));

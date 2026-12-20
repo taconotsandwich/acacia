@@ -78,8 +78,8 @@ pub fn step_number(state: &mut MountedUIInstance, control: u32, up: bool) -> Opt
         let policy = super::text_field_policy(state, control);
         if let Some(mut live) = state.live_node_mut(control) {
             let field = live.text_field_mut();
-            field.apply(&text, policy, acacia_ui_text::TextFieldOp::SelectAll);
-            field.apply(&text, policy, acacia_ui_text::TextFieldOp::Commit(&formatted));
+            field.apply(&text, policy, acacia_text::TextFieldOp::SelectAll);
+            field.apply(&text, policy, acacia_text::TextFieldOp::Commit(&formatted));
         }
     }
     super::set_control_value(state, control, next)

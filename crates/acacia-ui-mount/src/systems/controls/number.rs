@@ -125,7 +125,7 @@ pub fn set_slider_value_from_pointer(state: &mut MountedUIInstance, idx: u32, po
     let track = super::parts::slider_track_rect(view, idx, &content);
     let knob = super::parts::slider_thumb_size(view, idx, &content).map_or(0.0, |(width, _)| width);
     let (start, length) = super::parts::slider_travel(view, idx, &track, knob);
-    let mapped_x = if view.style(idx).direction == acacia_ui_style::Direction::Rtl {
+    let mapped_x = if view.style(idx).direction == acacia_text::Direction::Rtl {
         2.0 * start + length - pointer_x
     } else {
         pointer_x

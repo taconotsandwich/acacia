@@ -6,10 +6,10 @@
 //! element's box, so replacing one costs a repaint and no relayout.
 
 use acacia_core::Color;
+use acacia_text::ShapedText;
 use acacia_ui_api::{UICommandError, UIDrawKind, UIElementId, UIFillRule};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::LineHeight;
-use acacia_ui_text::ShapedText;
 
 use crate::MountedUIInstance;
 

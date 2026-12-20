@@ -77,9 +77,9 @@ use {
     acacia_ui_paint::UIOverlayDrawList, acacia_ui_paint::UIScreenCameraDrawList, acacia_ui_paint::UIWorldSpaceDrawList,
 };
 
-use {acacia_ui_style::MediaEnvironment, acacia_ui_style::TextAlign};
+use {acacia_text::TextAlign, acacia_ui_style::MediaEnvironment};
 
-use acacia_ui_text::{FontSystem, GlyphAtlas};
+use acacia_text::{FontSystem, GlyphAtlas};
 
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 

@@ -3,13 +3,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use acacia_text::{FontMetrics, FontUnitMetrics};
+
 use super::MatchedDeclaration;
 use crate::computed::ComputedStyle;
 use crate::custom::{self, CustomProperties};
 use crate::property::{Display, Float, Position};
 use crate::selector::DomAccess;
 use crate::specified::{CssWideKeyword, Declaration, SpecifiedValue};
-use crate::units;
 
 pub(super) fn svg_presentation_declarations(dom: &dyn DomAccess, node_index: u32) -> Vec<Declaration> {
     if !matches!(dom.tag(node_index), "svg" | "path" | "circle" | "line" | "rect") {
@@ -34,7 +35,7 @@ pub(super) fn svg_presentation_declarations(dom: &dyn DomAccess, node_index: u32
 }
 
 /// The `ch` and `ex` of the first available font of the font `style` asks for.
-pub(super) fn font_unit_metrics(fonts: &dyn units::FontMetrics, style: &ComputedStyle) -> units::FontUnitMetrics {
+pub(super) fn font_unit_metrics(fonts: &dyn FontMetrics, style: &ComputedStyle) -> FontUnitMetrics {
     fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style)
 }
 

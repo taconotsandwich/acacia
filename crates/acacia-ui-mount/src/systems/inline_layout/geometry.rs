@@ -1,6 +1,6 @@
 use acacia_core::Rect;
+use acacia_text::{ShapedLine, ShapedText};
 use acacia_ui_style::{ComputedStyle, LengthPercentage, LengthPercentageAuto};
-use acacia_ui_text::{ShapedLine, ShapedText};
 use std::collections::HashMap;
 
 use crate::mounted::MountedUIInstance;

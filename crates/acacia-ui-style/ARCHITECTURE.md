@@ -32,7 +32,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/computed.rs` | `ComputedStyle` |
 | `src/style_rules.rs` | `StyleRules`: immutable rules, selector candidates, attribute reads and relational candidate index |
 | `src/media.rs`, `src/media/` | media and container conditions, `MediaEnvironment` |
-| `src/units.rs`, `src/calc.rs`, `src/dimension.rs`, `src/env.rs` | element-dependent lengths and the `FontMetrics` they measure fonts through, math functions, angles and times, safe area |
+| `src/units.rs`, `src/calc.rs`, `src/dimension.rs`, `src/env.rs` | element-dependent lengths (measuring fonts through `acacia_text::FontMetrics`), math functions, angles and times, safe area |
 | `src/custom.rs`, `src/custom_state.rs` | custom properties and `:state()` names |
 | `src/animation.rs`, `src/animation/`, `src/keyframes.rs`, `src/transition.rs` | interpolation, timelines, keyframes, transitions |
 | `src/transform.rs` | the canonical transform of a subtree and its origin |
@@ -48,7 +48,7 @@ Package: `acacia-ui`. Zone: runtime.
   control.
 - `CanonicalSelector`: a compiled selector wrapping `selectors::parser::Selector<AcaciaSelector>`, matched through `DomAccess`.
 - `StyleResolver` with `StyleContext`: the cascade into `ComputedStyle`,
-  with the media environment, query containers and `units::FontMetrics`
+  with the media environment, query containers and `acacia_text::FontMetrics`
   (`ch`, `ex`, and the ascent, descent and line gap line layout reads).
 - `Declaration`, `SpecifiedValue`, `SpecifiedOrigin`: a rule's or inline
   `style`'s value before the cascade (`set_custom_property_number`).
@@ -119,11 +119,11 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-ui-api` (property, state and authoring ids), `acacia-api-desc`,
-  `acacia-core`, `acacia-curve`, `acacia-value`.
+- `acacia-text` (text style enums, `FontMetrics`, `RangeClass`), `acacia-ui-api`
+  (property, state and authoring ids), `acacia-api-desc`, `acacia-core`, `acacia-curve`, `acacia-value`.
 - `cssparser`, `cssparser-color` and `selectors` (with `precomputed-hash`) for the CSS
   grammar; `glam`, `serde`, `thiserror`, `bitflags`.
-- Dependents: `acacia-ui` and its `core`, `compiler`, `layout`, `text`,
+- Dependents: `acacia-ui` and its `core`, `compiler`, `layout`,
   `mount`, `draw`, `input`, `script`, `ffi` and `editor` crates;
   `acacia-editor-host`, `acacia-editor-app`, `acacia-tween`,
   `acacia-video`, `acacia-bindgen`, `acacia-dev-docs` and several editor

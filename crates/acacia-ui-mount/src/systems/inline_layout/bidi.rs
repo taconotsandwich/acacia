@@ -13,9 +13,10 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use acacia_ui_style::{Direction, PseudoElement, UnicodeBidi};
-use acacia_ui_text::PreparedText;
-use acacia_ui_text::direction::bidi_controls;
+use acacia_text::PreparedText;
+use acacia_text::direction::bidi_controls;
+use acacia_text::{Direction, UnicodeBidi};
+use acacia_ui_style::PseudoElement;
 use unicode_bidi::{BidiClass, BidiInfo, Level, bidi_class};
 
 use crate::mounted::MountedUIInstance;

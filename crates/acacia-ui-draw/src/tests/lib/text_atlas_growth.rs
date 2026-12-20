@@ -1,7 +1,7 @@
 const ATLAS_GROWTH_GLYPHS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 fn assert_shape_uses_current_atlas(
-    shaped: &acacia_ui_text::ShapedText,
+    shaped: &acacia_text::ShapedText,
     atlas: &GlyphAtlas,
     scale: f32,
 ) {

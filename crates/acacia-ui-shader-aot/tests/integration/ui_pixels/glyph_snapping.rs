@@ -23,7 +23,7 @@ fn label(gpu: &acacia_gpu::GpuDevice, y: f32, scale: f64, mode: CanvasMode) -> V
         list.layers.close(layer, list.batches.len());
     }
     let entries = fixture.remove_resource::<UIOverlayDrawList>().unwrap();
-    let atlas = fixture.remove_resource::<acacia_ui_text::GlyphAtlas>().unwrap();
+    let atlas = fixture.remove_resource::<acacia_text::GlyphAtlas>().unwrap();
     render_configured(gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm, mode, |world| {
         match mode {
             CanvasMode::Overlay => world.insert_resource(entries),

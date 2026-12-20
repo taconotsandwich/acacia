@@ -2,13 +2,15 @@
 
 use super::*;
 use crate::parse_stylesheet;
+use acacia_core::Color;
+use acacia_text::{TextDecorationLine, TextDecorationStyle, TextDecorationThickness};
 
 const fn rgb(r: f32, g: f32, b: f32) -> Color {
     Color { r, g, b, a: 1.0 }
 }
 
 fn resolve(css: &str, class: &str) -> Result<RangeClass, RangeClassError> {
-    RangeClass::resolve(&[parse_stylesheet(css).expect("the sheet parses")], class)
+    resolve_range_class(&[parse_stylesheet(css).expect("the sheet parses")], class)
 }
 
 #[test]
@@ -28,10 +30,7 @@ fn a_class_takes_colour_weight_and_decoration_from_its_rule() {
             ..TextDecorationLine::NONE
         })
     );
-    assert_eq!(
-        class.text_decoration_color,
-        Some(ColorOrCurrent::Color(rgb(0.0, 1.0, 0.0)))
-    );
+    assert_eq!(class.text_decoration_color, Some(rgb(0.0, 1.0, 0.0)));
     assert_eq!(class.text_decoration_style, Some(TextDecorationStyle::Wavy));
     assert_eq!(class.text_decoration_thickness, Some(TextDecorationThickness::Px(2.0)));
 }

@@ -7,8 +7,8 @@
 //! model's one seat whoever asked. Publishing what happened stays with the
 //! caller, which knows what it was reacting to.
 
+use acacia_text::{TextAffinity, TextSelection};
 use acacia_ui_style::StateReach;
-use acacia_ui_text::{TextAffinity, TextSelection};
 
 use super::*;
 

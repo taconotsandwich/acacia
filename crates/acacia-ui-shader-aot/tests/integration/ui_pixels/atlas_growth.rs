@@ -3,9 +3,9 @@ use acacia_app::Plugin;
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::GpuDevice;
 use acacia_rhi::TextureFormat;
+use acacia_text::GlyphAtlas;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
 use acacia_ui_paint::UIDrawList;
-use acacia_ui_text::GlyphAtlas;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {
     acacia_ui::UIPlugin,

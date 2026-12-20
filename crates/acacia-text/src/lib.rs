@@ -9,7 +9,7 @@ pub mod ellipsis;
 pub mod error;
 pub mod fit;
 mod font_asset;
-mod font_metrics;
+pub mod font_metrics;
 pub mod font_system;
 pub mod line_break;
 pub mod preparation;
@@ -19,11 +19,12 @@ pub mod shaper;
 mod shaper_flow;
 pub mod shelf_packer;
 mod source_spans;
+pub mod style;
 mod synthesis;
 mod text_ranges;
 mod transform;
 
-pub use atlas::{AtlasRegion, GlyphAtlas, GlyphFallback, GlyphKey};
+pub use atlas::{AtlasRegion, GlyphAtlas, GlyphFallback, GlyphKey, populate_glyph_atlas, refresh_glyph_uvs};
 pub use decoration::DecorationRun;
 pub use edit::{CaretRect, TextAffinity, TextHit};
 pub use editing::{
@@ -36,7 +37,7 @@ pub use ellipsis::LineOverflow;
 pub use error::TextError;
 pub use fit::fitted_size;
 pub use font_asset::{Font, FontLoader};
-pub use font_metrics::FontMetricsSource;
+pub use font_metrics::{FontMetrics, FontMetricsSource, FontUnitMetrics};
 pub use font_system::FontSystem;
 pub use line_break::{BreakPolicy, LineBreaks};
 pub use preparation::{InlineFragment, InlinePreparation, prepare_inline_fragments};
@@ -44,4 +45,8 @@ pub use prepared_text::{PreparedRun, PreparedText};
 pub use shaped_text::{GlyphQuad, ShapedGlyph, ShapedLine, ShapedText};
 pub use shaper::{RichShapingOptions, RichSpan, ShapingSpan, TextAttributes, TextShaper};
 pub use shelf_packer::ShelfPacker;
+pub use style::{
+    Direction, FontStyle, OverflowWrap, RangeClass, TextAlign, TextDecorationLine, TextDecorationStyle,
+    TextDecorationThickness, TextTransform, UnicodeBidi, WhiteSpace, WordBreak,
+};
 pub use text_ranges::ClassedRange;

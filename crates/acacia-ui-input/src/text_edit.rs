@@ -1,4 +1,4 @@
-use acacia_ui_text::TextComposition;
+use acacia_text::TextComposition;
 use acacia_window::TextInputPurpose;
 
 use super::*;

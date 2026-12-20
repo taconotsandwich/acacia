@@ -1,4 +1,5 @@
 use acacia_core::Color;
+use acacia_text::{FontStyle, TextDecorationLine, TextDecorationStyle, TextDecorationThickness};
 use acacia_ui_api::{UIBackgroundRepeatStyle, UIFillRule, UIRadialGradientShape, UIStateId};
 use cssparser::{
     AtRuleParser, BasicParseErrorKind, CowRcStr, DeclarationParser, ParseError, ParseErrorKind, Parser,

@@ -9,11 +9,11 @@
 // the snapshot back.
 // -----------------------------------------------------------------------
 
+use acacia_text::{FontSystem, GlyphAtlas};
 use acacia_ui_api::{
     UIBindingId, UIBindingUpdate, UICollectionKey, UICommandError, UICommandId, UICommandResultValueData, UIElementId,
     UIFocusDirection, UILengthPercentage, UIPosition2, UIPropertyValue, UIPropertyValueData, UIValue, UIValueData,
 };
-use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use acacia_core::Entity;

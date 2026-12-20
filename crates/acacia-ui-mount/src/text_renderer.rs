@@ -3,7 +3,7 @@ use acacia_ecs::Component;
 use acacia_node::DescriptorField;
 use serde::{Deserialize, Serialize};
 
-/// Binds `TextRenderer.Font` to `FieldType::AssetRef` typed as `acacia.uitext.font`.
+/// Binds `TextRenderer.Font` to `FieldType::AssetRef` typed as `acacia.text.font`.
 struct FontAssetField;
 
 impl acacia_node::DescriptorFieldGroup for FontAssetField {
@@ -11,7 +11,7 @@ impl acacia_node::DescriptorFieldGroup for FontAssetField {
 
     fn group_fields(field: &str, _display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
         let font_type = acacia_api_desc::DescriptorRef::new(
-            acacia_api_desc::DescriptorKey::new(acacia_ui_text::Font::TYPE_NAME)
+            acacia_api_desc::DescriptorKey::new(acacia_text::Font::TYPE_NAME)
                 .expect("font asset type name is a valid descriptor key"),
         );
         vec![acacia_api_desc::field_descriptor!(

@@ -2,10 +2,10 @@
 
 use std::ops::Range;
 
+use acacia_text::ClassedRange;
 use acacia_ui_api::{UICommandError, UIElementId};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::RangeClass;
-use acacia_ui_text::ClassedRange;
+use acacia_ui_style::resolve_range_class;
 
 use super::element_of;
 use crate::MountedUIInstance;
@@ -41,7 +41,7 @@ pub fn set_presentation_text_ranges(
         {
             return Err(UICommandError::WrongValueKind);
         }
-        let class = RangeClass::resolve(&state.stylesheets, class).map_err(|error| {
+        let class = resolve_range_class(&state.stylesheets, class).map_err(|error| {
             tracing::warn!("text-ranges refused: {error}");
             UICommandError::WrongValueKind
         })?;

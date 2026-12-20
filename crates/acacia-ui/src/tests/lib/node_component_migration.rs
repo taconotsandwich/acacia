@@ -69,7 +69,7 @@ fn expected_ui_canvas_descriptor() -> ComponentDescriptor {
 
 fn expected_text_renderer_descriptor() -> ComponentDescriptor {
     let key = DescriptorKey::new("acacia.ui.TextRenderer").unwrap();
-    let font_key = DescriptorKey::new("acacia.uitext.font").unwrap();
+    let font_key = DescriptorKey::new("acacia.text.font").unwrap();
     let mut descriptor = ComponentDescriptor::new(key, "TextRenderer", ComponentDimension::Any)
         .with_authoring("World Text", ComponentCategory::UI, ComponentClassification::default())
         .with_icon(EditorIcons::DOCUMENT_TEXT);

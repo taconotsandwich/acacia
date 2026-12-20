@@ -107,7 +107,7 @@ pub struct MountedNode {
     /// bytes of the value they were put on, sorted and apart. An edit does not
     /// move them: the script that put them there puts them again, and until it
     /// does they are clamped to the value the field holds.
-    pub text_ranges: Vec<acacia_ui_text::ClassedRange>,
+    pub text_ranges: Vec<acacia_text::ClassedRange>,
     /// Internal `popover="hint"` node created for this element's `title` attribute.
     pub(crate) tooltip_node: Option<u32>,
     /// Owning element when this node is an internal `title` hint popover.

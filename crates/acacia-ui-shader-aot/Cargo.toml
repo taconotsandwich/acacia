@@ -43,7 +43,7 @@ acacia-ui-paint = { path = "../acacia-ui-paint", features = ["dimension-2d", "di
 acacia-ui-script = { path = "../acacia-ui-script" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-value = { path = "../acacia-value" }
-acacia-ui-text = { path = "../acacia-ui-text" }
+acacia-text = { path = "../acacia-text" }
 acacia-window = { path = "../acacia-window" }
 glam.workspace = true
 pollster.workspace = true

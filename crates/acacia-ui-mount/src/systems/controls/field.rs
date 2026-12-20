@@ -28,7 +28,7 @@ pub fn text_input_hit(state: &MountedUIInstance, control: u32, position: [f32; 2
     let origin_x = text_origin_x(&layout, state.style(control).text_align, shaped, position[1] - layout.y);
     let mut hit = shaped.hit_test(text, [position[0] - origin_x, position[1] - layout.y]);
     if field_variant::is_password(state.view(), control) {
-        hit.offset = acacia_ui_text::unmasked_offset(&field_variant::display_source(state, control), hit.offset);
+        hit.offset = acacia_text::unmasked_offset(&field_variant::display_source(state, control), hit.offset);
     }
     Some(hit)
 }
@@ -166,7 +166,7 @@ pub fn display_caret(state: &MountedUIInstance, control: u32) -> usize {
         |active| active.display_caret(selection.range().start),
     );
     if field_variant::is_password(state.view(), control) {
-        acacia_ui_text::masked_offset(&field_variant::display_source(state, control), caret)
+        acacia_text::masked_offset(&field_variant::display_source(state, control), caret)
     } else {
         caret
     }
@@ -205,7 +205,7 @@ pub fn placeholder_display_text<'a>(view: MountedDom<'a>, idx: u32) -> Option<&'
         return None;
     }
     let value = view.direct_text_content(idx).unwrap_or_default();
-    acacia_ui_text::placeholder_display(
+    acacia_text::placeholder_display(
         view.value(idx, "placeholder").unwrap_or_default(),
         &value,
         view.preedit(idx),
@@ -234,7 +234,7 @@ pub(crate) fn control_display_text(state: &MountedUIInstance, idx: u32) -> Optio
     let display = field_variant::display_source(state, idx);
     if !display.is_empty() {
         return Some(if field_variant::is_password(view, idx) {
-            acacia_ui_text::mask_text(&display)
+            acacia_text::mask_text(&display)
         } else {
             display
         });
@@ -247,7 +247,7 @@ pub(crate) fn control_display_text(state: &MountedUIInstance, idx: u32) -> Optio
 /// selection the composition opened on. A field that displays anything but
 /// its value -- a password's mask, or the placeholder of an empty field --
 /// draws none.
-pub(crate) fn control_display_ranges(state: &MountedUIInstance, idx: u32) -> Vec<acacia_ui_text::ClassedRange> {
+pub(crate) fn control_display_ranges(state: &MountedUIInstance, idx: u32) -> Vec<acacia_text::ClassedRange> {
     let view = state.view();
     let Some(live) = view.live_node(idx) else {
         return Vec::new();
@@ -268,8 +268,8 @@ pub(crate) fn control_display_ranges(state: &MountedUIInstance, idx: u32) -> Vec
     };
     let value = state.direct_text_content(idx).unwrap_or_default();
     let replaced = field.selection().range();
-    let start = acacia_ui_text::clamp_grapheme_boundary(&value, replaced.start);
-    let end = acacia_ui_text::clamp_grapheme_boundary(&value, replaced.end.max(start));
+    let start = acacia_text::clamp_grapheme_boundary(&value, replaced.start);
+    let end = acacia_text::clamp_grapheme_boundary(&value, replaced.end.max(start));
     let moved = |offset: usize| {
         if offset <= start {
             offset
@@ -279,7 +279,7 @@ pub(crate) fn control_display_ranges(state: &MountedUIInstance, idx: u32) -> Vec
     };
     ranges
         .iter()
-        .map(|range| acacia_ui_text::ClassedRange {
+        .map(|range| acacia_text::ClassedRange {
             source: moved(range.source.start)..moved(range.source.end),
             class: range.class,
         })

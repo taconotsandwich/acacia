@@ -410,7 +410,7 @@ fn discrete_longhands_compile_flip_at_fifty_percent_and_preserve_underlying_ends
     let base = ComputedStyle {
         display: crate::property::Display::Block,
         visibility: crate::property::Visibility::Visible,
-        text_align: crate::property::TextAlign::Left,
+        text_align: acacia_text::TextAlign::Left,
         ..ComputedStyle::default()
     };
     let timeline = compiled(
@@ -430,22 +430,22 @@ fn discrete_longhands_compile_flip_at_fifty_percent_and_preserve_underlying_ends
     let early = sample_at(0.24);
     assert_eq!(early.visibility, crate::property::Visibility::Visible);
     assert_eq!(early.display, crate::property::Display::Block);
-    assert_eq!(early.text_align, crate::property::TextAlign::Left);
+    assert_eq!(early.text_align, acacia_text::TextAlign::Left);
 
     let mid_before = sample_at(0.25);
     assert_eq!(mid_before.visibility, crate::property::Visibility::Hidden);
     assert_eq!(mid_before.display, crate::property::Display::Flex);
-    assert_eq!(mid_before.text_align, crate::property::TextAlign::Center);
+    assert_eq!(mid_before.text_align, acacia_text::TextAlign::Center);
 
     let mid_after = sample_at(0.74);
     assert_eq!(mid_after.visibility, crate::property::Visibility::Hidden);
     assert_eq!(mid_after.display, crate::property::Display::Flex);
-    assert_eq!(mid_after.text_align, crate::property::TextAlign::Center);
+    assert_eq!(mid_after.text_align, acacia_text::TextAlign::Center);
 
     let late = sample_at(0.75);
     assert_eq!(late.visibility, crate::property::Visibility::Visible);
     assert_eq!(late.display, crate::property::Display::Block);
-    assert_eq!(late.text_align, crate::property::TextAlign::Left);
+    assert_eq!(late.text_align, acacia_text::TextAlign::Left);
 
     let border_tl = compiled(
         "@keyframes bstyle { from { border-top-style: solid; } to { border-top-style: dashed; } }",

@@ -1,4 +1,4 @@
-use acacia_ui_style::{Direction, UnicodeBidi};
+use crate::{Direction, UnicodeBidi};
 use unicode_bidi::{Direction as BidiDirection, get_base_direction_full};
 
 use crate::prepared_text::{PreparedText, PreparedTextBuilder};

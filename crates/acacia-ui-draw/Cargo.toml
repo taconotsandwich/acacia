@@ -19,7 +19,7 @@ acacia-ui-layout = { path = "../acacia-ui-layout" }
 acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
 acacia-ui-style = { path = "../acacia-ui-style" }
-acacia-ui-text = { path = "../acacia-ui-text" }
+acacia-text = { path = "../acacia-text" }
 acacia-window = { path = "../acacia-window" }
 taffy.workspace = true
 tracing.workspace = true

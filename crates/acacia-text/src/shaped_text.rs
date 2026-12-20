@@ -1,4 +1,4 @@
-use acacia_ui_style::RangeClass;
+use crate::RangeClass;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::atlas::GlyphKey;

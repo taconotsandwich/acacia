@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
-use acacia_ui_text::GlyphAtlas;
+use acacia_text::GlyphAtlas;
 
 use crate::UIPixelGrid;
 use crate::batch::{BatchKind, UICanvasDrawEntry, UIDrawList};

@@ -50,6 +50,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-shader = { path = "../acacia-shader" }
+acacia-text = { path = "../acacia-text" }
 acacia-zone = { path = "../acacia-zone", default-features = false }
 glam.workspace = true
 bytemuck.workspace = true

@@ -1,4 +1,4 @@
-use acacia_ui_style::{OverflowWrap, WhiteSpace, WordBreak};
+use crate::{OverflowWrap, WhiteSpace, WordBreak};
 use unicode_linebreak::{BreakClass, BreakOpportunity, break_property, linebreaks};
 use unicode_segmentation::UnicodeSegmentation;
 

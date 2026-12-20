@@ -1,12 +1,12 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
+use acacia_text::{FontSystem, GlyphAtlas};
 use acacia_ui_paint::{
     UIDrawList, UIDynamicFramePumps, UIDynamicImageSources, UIGpuBuffers, UIImageResolvers, UIOverlayDrawList,
     UIScreenCameraDrawList, UIWorldSpaceDrawList, insert_ui_features, install_authored_feature_constructors,
     register_ui_image_loader, ui_gpu_upload_system,
 };
-use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::WindowAccessibility;
 
 use acacia_events::EngineEventQueue;
@@ -111,8 +111,12 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UIFontAssets::new());
     app.add_resource(UIDrawList::new());
     app.add_resource(UIOverlayDrawList::new());
-    app.add_resource(FontSystem::new());
-    app.add_resource(GlyphAtlas::new());
+    if app.world.get_resource::<FontSystem>().is_none() {
+        app.add_resource(FontSystem::new());
+    }
+    if app.world.get_resource::<GlyphAtlas>().is_none() {
+        app.add_resource(GlyphAtlas::new());
+    }
     app.add_resource(UIGpuBuffers::default());
     app.add_resource(acacia_ui_paint::UIMaterialGpuCache::default());
     app.add_resource(UIScreenCameraDrawList::new());
@@ -191,7 +195,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         server.register_loader(CompiledUIDocumentLoader);
         server.register_loader(CssLoader);
         server.register_loader(acacia_ui_core::UIVectorImageLoader);
-        server.register_loader(acacia_ui_text::FontLoader);
+        server.register_loader(acacia_text::FontLoader);
         server.register_loader(acacia_render::material::MaterialShaderLoader);
         server.register_loader(acacia_render::material::MaterialInstanceLoader);
     }

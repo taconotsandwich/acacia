@@ -25,7 +25,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-render = { path = "../acacia-render" }
 acacia-shader = { path = "../acacia-shader" }
 acacia-ui-api = { path = "../acacia-ui-api" }
-acacia-ui-text = { path = "../acacia-ui-text" }
+acacia-text = { path = "../acacia-text" }
 acacia-value = { path = "../acacia-value" }
 acacia-window = { path = "../acacia-window" }
 bytemuck = { workspace = true }

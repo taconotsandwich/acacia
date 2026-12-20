@@ -16,8 +16,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_text::TextAffinity;
 use acacia_ui_api::UIElementId;
-use acacia_ui_text::TextAffinity;
 use acacia_window::{
     WindowAccessibility, WindowAccessibilityActions, WindowAccessibilityNode, WindowAccessibilityNodeId,
     WindowAccessibilityRole, WindowAccessibilityTextPosition, WindowAccessibilityTree, WindowAccessibilityValue,

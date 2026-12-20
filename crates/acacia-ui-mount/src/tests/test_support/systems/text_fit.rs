@@ -2,7 +2,7 @@
 //! half-pixel steps, at which the text's line fits its box.
 
 use super::*;
-use acacia_ui_text::ShapedText;
+use acacia_text::ShapedText;
 
 /// Lay out one `width`-wide `div` reading `text` on one line under `css`, its
 /// line height 1.25 times whatever size it is shaped at.

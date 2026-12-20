@@ -117,6 +117,7 @@ fn test_atlas(width: u32, height: u32) -> GlyphAtlas {
         packer: ShelfPacker::new(width, height),
         scale_context: ScaleContext::new(),
         dirty: false,
+        data_revision: 0,
         placement_revision: 0,
     }
 }
@@ -654,7 +655,7 @@ fn noto_serif_with_ccw_a() -> Vec<u8> {
 #[test]
 fn bold_expands_counter_clockwise_outlines_too() {
     let mut font_system = FontSystem::new();
-    assert!(font_system.register_font_face("CcwA", 400, acacia_ui_style::FontStyle::Normal, noto_serif_with_ccw_a()));
+    assert!(font_system.register_font_face("CcwA", 400, crate::FontStyle::Normal, noto_serif_with_ccw_a()));
     let mut atlas = GlyphAtlas::new();
     let (regular_ink, regular_width, _) = measure_ink(&mut font_system, &mut atlas, "A", Some("CcwA"), 48.0, 400);
     let (bold_ink, bold_width, _) = measure_ink(&mut font_system, &mut atlas, "A", Some("CcwA"), 48.0, 700);

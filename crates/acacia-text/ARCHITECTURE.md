@@ -1,10 +1,11 @@
-# acacia-ui-text
+# acacia-text
 
-Text for the UI: the font database and the `Font` asset, the preparation
-and shaping of styled text into lines of glyphs, the glyph atlas they
-paint from, and the caret, selection and editing model of text fields.
+Text engine for rendering and UI: the font database and the `Font` asset,
+pure text style value types, text preparation and shaping into lines of
+glyphs, the glyph atlas they paint from, and the caret, selection and
+editing model of text fields.
 
-Package: `acacia-ui`. Zone: runtime.
+Package: `acacia-rendering`. Zone: runtime.
 
 ## Responsibilities
 
@@ -26,14 +27,15 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `font_system`, `font_asset` | `FontSystem`; `Font`, the `acacia.uitext.font` asset, and `FontLoader` |
-| `font_metrics` | `FontMetricsSource`, the `ch`, `ex`, ascent, descent and line gap of a `FontSystem` snapshot |
+| `style` | Text style enums (`TextAlign`, `UnicodeBidi`, `WhiteSpace`, `OverflowWrap`, `WordBreak`, `TextDecorationLine`, `TextDecorationThickness`, `TextDecorationStyle`, `Direction`, `TextTransform`, `FontStyle`) and `RangeClass` |
+| `font_system`, `font_asset` | `FontSystem` (with monotonic `revision`); `Font`, the `acacia.text.font` asset, and `FontLoader` |
+| `font_metrics` | `FontUnitMetrics`, `FontMetrics` trait, and `FontMetricsSource`, the `ch`, `ex`, ascent, descent and line gap of a `FontSystem` snapshot |
 | `preparation`, `prepared_text`, `transform` | `prepare_inline_fragments` over `InlineFragment`s; `PreparedText` and its `PreparedRun` source mapping; `text-transform` casing |
 | `shaper`, `shaper_flow`, `source_spans` | `TextShaper` (`shape`, `shape_rich`, `shape_rich_styled`), `TextAttributes`, `ShapingSpan`, `RichSpan` and the bidi level it resolved to over a paragraph wider than the text shaped (`bidi_level`): once any span of a call has one, every span is written at exactly its level, the base mark opening each paragraph and one override per level raised and one pop per level dropped only where the level changes, so spans at one level still shape as one run, their own `direction` and `unicode-bidi` unread and a level below the base's laid out at the base; family runs and indent; buffer offsets back to each prepared text |
 | `line_break`, `direction`, `ellipsis`, `fit` | `BreakPolicy` and `LineBreaks`; bidi wrapping and marks, `first_strong_direction` (`unicode-bidi`), the `unicode-bidi` controls (`bidi_controls`) and spans written at given levels; `LineOverflow` (uses `cosmic-text` `Ellipsize::End` for single-line single-span unemboldened text and `Elision` otherwise); `fitted_size` |
 | `decoration`, `text_ranges`, `synthesis` | `DecorationRun` placed from `cosmic-text` `DecorationSpan` metrics during shaping and font metrics for re-sliced lines; `ClassedRange`; synthetic bold strength |
 | `shaped_text` | `ShapedText`, `ShapedLine`, `ShapedGlyph`, `GlyphQuad`, and the raster keys a glyph paints under |
-| `atlas`, `shelf_packer` | `GlyphAtlas`, `GlyphKey`, `AtlasRegion`, `GlyphFallback`; SDF glyphs (`src/atlas/sdf.rs`) and outline emboldening (`src/atlas/embolden.rs`) |
+| `atlas`, `shelf_packer` | `GlyphAtlas` (with monotonic `data_revision`), `GlyphKey`, `AtlasRegion`, `GlyphFallback`, `populate_glyph_atlas`, `refresh_glyph_uvs`; SDF glyphs (`src/atlas/sdf.rs`) and outline emboldening (`src/atlas/embolden.rs`) |
 | `edit` | `TextHit`, `CaretRect`, `TextAffinity`; `hit_test`, `caret_rect`, `selection_rects` on `ShapedText` |
 | `editing` | `apply_text_edit`, `TextFieldState`, `TextEditHistory`, `TextSelection`, `TextComposition`, clipboard, input filters, masking and word steps |
 | `error` | `TextError` |
@@ -114,19 +116,21 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-ui-style` (font, white-space, break and direction values, `RangeClass`), `acacia-core`, `acacia-ecs`
-  (`Resource`), `acacia-loader` (`FontLoader`); external `cosmic-text`, `swash`, `unicode-bidi`,
-  `unicode-segmentation`, `unicode-linebreak`, `hashbrown`.
-- Dependents: `acacia-ui`, which adds `FontSystem` and `GlyphAtlas` as resources and registers `FontLoader`;
-  `acacia-ui-paint`, `acacia-ui-mount`, `acacia-ui-draw`, `acacia-ui-input` and `acacia-ui-import` (validates fonts
-  with `Font::from_bytes`); tests of `acacia-ui-shader-aot`.
+- `acacia-core`, `acacia-ecs` (`Resource`), `acacia-loader` (`FontLoader`); external
+  `cosmic-text`, `swash`, `unicode-bidi`, `unicode-segmentation`, `unicode-linebreak`,
+  `hashbrown`, `serde`.
+- Dependents: `acacia-render` (inserts `FontSystem` and `GlyphAtlas` as resources and registers `FontLoader`),
+  `acacia-rendering-import` (validates fonts with `Font::from_bytes`), `acacia-ui-style`, `acacia-ui-core`,
+  `acacia-ui-layout`, `acacia-ui`, `acacia-ui-paint`, `acacia-ui-mount`, `acacia-ui-draw`, `acacia-ui-input`,
+  `acacia-ui-editor`; tests of `acacia-ui-shader-aot`.
 
 ## Features
 
 - `embedded-font` (default): embeds `fonts/JetBrainsMono-Regular.ttf`
   and makes it every generic family. Without it `FontSystem::new` starts
   empty and nothing renders until a font is registered.
-  `acacia-ui-import` turns it off.
+  `acacia-rendering-import`, `acacia-ui-style`, `acacia-ui-core`, `acacia-ui-layout`
+  and `acacia-ui-editor` turn it off.
 
 ## Testing
 
@@ -138,9 +142,9 @@ Package: `acacia-ui`. Zone: runtime.
   a digest of every atlas mask to compare font crate versions. No step
   runs it; `crates/acacia-dev-catalog/src/step_catalog/deferred_targets.tsv`
   records why.
-- Step: `breadth.acacia-ui-text`. Text pixels are checked in
+- Step: `breadth.acacia-text`. Text pixels are checked in
   `acacia-ui-shader-aot` by `gpu.ui-pixels`.
 
 ## Entry points
 
-- `FontLoader`, registered with the asset server by `acacia-ui`.
+- `FontLoader`, registered with the asset server by `acacia-render`.

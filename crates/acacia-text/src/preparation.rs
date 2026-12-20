@@ -1,6 +1,6 @@
 use crate::prepared_text::{PreparedText, PreparedTextBuilder};
 use crate::transform::TextCase;
-use acacia_ui_style::{TextTransform, WhiteSpace};
+use crate::{TextTransform, WhiteSpace};
 
 /// One text fragment entering an inline formatting context, with the
 /// `white-space` mode, `text-transform` and content language computed for the

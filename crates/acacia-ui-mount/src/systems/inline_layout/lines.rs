@@ -1,6 +1,7 @@
 use acacia_core::Rect;
-use acacia_ui_style::{Display, PseudoElement, RangeClass, TextAlign, VerticalAlign};
-use acacia_ui_text::{FontSystem, ShapedGlyph, ShapedLine, ShapedText, decoration};
+use acacia_text::{FontSystem, ShapedGlyph, ShapedLine, ShapedText, decoration};
+use acacia_text::{RangeClass, TextAlign};
+use acacia_ui_style::{Display, PseudoElement, VerticalAlign};
 use std::collections::HashMap;
 
 use crate::mounted::MountedUIInstance;
@@ -383,8 +384,8 @@ impl LineResolver<'_> {
             rect.x += rel[0];
             rect.y += rel[1];
             let order = match style.direction {
-                acacia_ui_style::Direction::Ltr => part,
-                acacia_ui_style::Direction::Rtl => usize::MAX - part,
+                acacia_text::Direction::Ltr => part,
+                acacia_text::Direction::Rtl => usize::MAX - part,
             };
             match key {
                 BoxKey::Element(node) => fragments.entry(node).or_default().push(((line, order), rect)),

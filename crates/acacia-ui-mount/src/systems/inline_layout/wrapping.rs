@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use acacia_ui_text::{
+use acacia_text::{
     FontSystem, InlineFragment, InlinePreparation, PreparedText, ShapedLine, ShapedText, prepare_inline_fragments,
 };
 

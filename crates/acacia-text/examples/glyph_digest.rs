@@ -5,7 +5,7 @@
 //! origin, so two builds that print the same lines draw the same pixels. Run it
 //! before and after a font crate update to see whether the update moves any.
 
-use acacia_ui_text::{FontSystem, GlyphAtlas, GlyphKey};
+use acacia_text::{FontSystem, GlyphAtlas, GlyphKey};
 use cosmic_text::fontdb::{ID, Weight};
 use cosmic_text::{CacheKey, CacheKeyFlags};
 

@@ -1,6 +1,7 @@
 //! Animatable value encodings and scalar/vector CSS interpolation rules.
 
 use acacia_core::Color;
+use acacia_text::TextDecorationThickness;
 use acacia_value::{Length, LengthUnit, Value};
 use glam::{Vec2, Vec4};
 
@@ -8,7 +9,7 @@ use crate::dimension::Angle;
 use crate::property::registry::{self, UIInterpolation};
 use crate::property::{
     AutoColor, BackgroundPosition, BackgroundPositionAxis, ColorOrCurrent, LengthPercentage, LengthPercentageAuto,
-    LineHeight, SvgPaint, TextDecorationThickness, TextSpacing,
+    LineHeight, SvgPaint, TextSpacing,
 };
 use crate::transform::{Perspective, Scale, TransformOrigin, Translate};
 

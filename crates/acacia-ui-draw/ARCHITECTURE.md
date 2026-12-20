@@ -102,7 +102,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `acacia-ui-paint` (draw list records), `acacia-ui-mount` (document
   store, geometry cache, box and image geometry), `acacia-ui-layout`,
-  `acacia-ui-style`, `acacia-ui-text`, `acacia-ui-core`,
+  `acacia-ui-style`, `acacia-text`, `acacia-ui-core`,
   `acacia-ui-api`, `acacia-loader`, `acacia-window`, `acacia-ecs`,
   `acacia-core`, `taffy`, `svgtypes`, `lyon_tessellation`.
 - `acacia-events` in tests only, for the event queue a test publishes

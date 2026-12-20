@@ -23,7 +23,7 @@ use {
     acacia_ui_paint::UIWorldSpaceDrawList,
 };
 
-use acacia_ui_text::{FontSystem, GlyphAtlas};
+use acacia_text::{FontSystem, GlyphAtlas};
 
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 

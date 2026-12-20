@@ -1,6 +1,7 @@
 use super::*;
 use crate::custom::CustomProperties;
 use crate::units;
+use acacia_text::{Direction, TextTransform, WhiteSpace};
 use acacia_ui_api::{UIBackgroundRepeatStyle, UIFillRule, UIRadialGradientShape};
 
 /// Parse one `name: value` inline declaration list, returning `Err` if dropped.

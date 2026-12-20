@@ -11,6 +11,7 @@
 //! `CssProperty::id` match. Every group expands here, so the rows read the
 //! names this file imports and a group file imports nothing of its own.
 
+use acacia_text::{Direction, OverflowWrap, TextDecorationStyle, TextTransform, UnicodeBidi, WhiteSpace, WordBreak};
 use acacia_ui_api::{UIBlendMode, UIFillRule, UIImageSampler, UIObjectFit};
 
 use super::{UIGrammar, UIPropertyDescriptor, control};

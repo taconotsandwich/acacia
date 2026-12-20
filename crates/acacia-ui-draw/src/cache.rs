@@ -236,8 +236,8 @@ fn sliced_fragment_style(
         return None;
     }
     let (keeps_left, keeps_right) = match style.direction {
-        acacia_ui_style::Direction::Ltr => (first, last),
-        acacia_ui_style::Direction::Rtl => (last, first),
+        acacia_text::Direction::Ltr => (first, last),
+        acacia_text::Direction::Rtl => (last, first),
     };
     let zero = acacia_ui_style::LengthPercentage::Px(0.0);
     let mut sliced = style.clone();
@@ -488,7 +488,7 @@ pub(super) fn prepare_node_geometry(
                 || committed.clone(),
                 |active| active.display_text(&committed, selection.range()),
             );
-            let mapped = |offset| acacia_ui_text::masked_offset(&source, offset);
+            let mapped = |offset| acacia_text::masked_offset(&source, offset);
             control_caret = mapped(control_caret);
             control_selection = mapped(control_selection.start)..mapped(control_selection.end);
             composition_range = composition_range.map(|range| mapped(range.start)..mapped(range.end));

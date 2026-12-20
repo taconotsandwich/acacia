@@ -1,5 +1,5 @@
+use crate::FontStyle;
 use acacia_ecs::Resource;
-use acacia_ui_style::FontStyle;
 use hashbrown::{HashMap, HashSet};
 
 use crate::font_metrics::FontMetricsSource;
@@ -53,6 +53,7 @@ pub struct FontSystem {
     /// The last snapshot [`FontSystem::metrics_source`] took, handed out
     /// again until the faces change.
     metrics_source: std::sync::Mutex<Option<FontMetricsSource>>,
+    revision: u64,
 }
 
 impl Resource for FontSystem {}
@@ -82,7 +83,14 @@ impl FontSystem {
             reported_missing_glyphs: HashSet::new(),
             reported_missing_styles: HashSet::new(),
             metrics_source: std::sync::Mutex::new(None),
+            revision: 0,
         }
+    }
+
+    /// Monotonically incremented whenever fonts are registered or pending font
+    /// loads settle.
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     pub fn inner(&self) -> &cosmic_text::FontSystem {
@@ -97,6 +105,9 @@ impl FontSystem {
     pub fn set_pending_fonts(&mut self, pending: bool) -> bool {
         let settled = self.pending_fonts && !pending;
         self.pending_fonts = pending;
+        if settled {
+            self.revision = self.revision.wrapping_add(1);
+        }
         settled
     }
 
@@ -107,6 +118,7 @@ impl FontSystem {
         if added {
             self.reported_missing_glyphs.clear();
             self.reported_missing_styles.clear();
+            self.revision = self.revision.wrapping_add(1);
         }
         added
     }
@@ -144,6 +156,7 @@ impl FontSystem {
         }
         self.reported_missing_glyphs.clear();
         self.reported_missing_styles.clear();
+        self.revision = self.revision.wrapping_add(1);
         true
     }
 

@@ -8,7 +8,7 @@
 
 use std::ops::Range;
 
-use acacia_ui_style::RangeClass;
+use crate::RangeClass;
 use cosmic_text::{Attrs, AttrsList, Buffer, Weight};
 
 use crate::prepared_text::PreparedText;

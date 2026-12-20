@@ -5,11 +5,9 @@ use acacia_core::AssetId;
 use acacia_core::Rect;
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
-use acacia_ui_style::{
-    ComputedStyle, Direction, FontStyle, PseudoElement, TextAlign, TextFitMethod, TextTransform, UnicodeBidi,
-    WhiteSpace,
-};
-use acacia_ui_text::{BreakPolicy, Font};
+use acacia_text::{BreakPolicy, Font};
+use acacia_text::{Direction, FontStyle, TextAlign, TextTransform, UnicodeBidi, WhiteSpace};
+use acacia_ui_style::{ComputedStyle, PseudoElement, TextFitMethod};
 
 use acacia_ui_core::CompiledUIDocument;
 

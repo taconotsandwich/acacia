@@ -84,7 +84,7 @@ acacia-ui = [
     "dep:acacia-ui-core",
     "dep:acacia-ui-mount",
     "dep:acacia-ui-paint",
-    "dep:acacia-ui-text",
+    "dep:acacia-text",
     "dep:acacia-ui-shader-aot",
     "acacia-render2d?/ui-integration",
     "acacia-ui/authoring",
@@ -221,7 +221,7 @@ acacia-ui-core = { path = "../acacia-ui-core", default-features = false, feature
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-ui-shader-aot = { path = "../acacia-ui-shader-aot", optional = true }
-acacia-ui-text = { path = "../acacia-ui-text", optional = true }
+acacia-text = { path = "../acacia-text", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["shader-authoring"], optional = true }
 acacia-vfx-shader-aot = { path = "../acacia-vfx-shader-aot", optional = true }
 acacia-water-shader-aot = { path = "../acacia-water-shader-aot", optional = true }

@@ -1,4 +1,4 @@
-use acacia_ui_style::{Direction, OverflowWrap, TextAlign, UnicodeBidi, WhiteSpace, WordBreak};
+use crate::{Direction, OverflowWrap, TextAlign, UnicodeBidi, WhiteSpace, WordBreak};
 
 use super::*;
 use crate::preparation::{InlineFragment, InlinePreparation, prepare_inline_fragments};
@@ -112,7 +112,7 @@ fn rich_spans_honor_per_span_nowrap_break_all_and_bidi_isolate() {
             InlineFragment {
                 text: "keep together ",
                 white_space: WhiteSpace::Nowrap,
-                text_transform: acacia_ui_style::TextTransform::None,
+                text_transform: crate::TextTransform::None,
                 language: None,
             },
             InlineFragment::normal("abcdefghij"),

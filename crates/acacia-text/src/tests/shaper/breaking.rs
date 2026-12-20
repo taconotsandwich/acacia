@@ -2,7 +2,7 @@
 //! token, to a run written without spaces, and to text held together by a
 //! no-break space.
 
-use acacia_ui_style::{OverflowWrap, WhiteSpace, WordBreak};
+use crate::{OverflowWrap, WhiteSpace, WordBreak};
 
 use super::*;
 

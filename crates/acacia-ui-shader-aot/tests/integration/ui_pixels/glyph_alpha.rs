@@ -1,7 +1,7 @@
 use super::{CanvasMode, assert_pixel, pixel, render_configured};
 use acacia_rhi::TextureFormat;
+use acacia_text::{FontSystem, GlyphAtlas, PreparedText, TextAttributes, TextShaper};
 use acacia_ui_paint::{BatchKind, ClipId, UIBatch, UIDrawList, UIRectInstance, UITextInstance};
-use acacia_ui_text::{FontSystem, GlyphAtlas, PreparedText, TextAttributes, TextShaper};
 
 fn fractional_coverage_atlas() -> (GlyphAtlas, [f32; 2], f32) {
     let mut fonts = FontSystem::new();

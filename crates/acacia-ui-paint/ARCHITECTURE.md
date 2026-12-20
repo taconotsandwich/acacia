@@ -107,7 +107,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `acacia-render`, `acacia-gpu`, `acacia-rhi`, `acacia-shader`: render
   graph, device and shader library.
-- `acacia-ui-api` (style and element records), `acacia-ui-text` (glyph
+- `acacia-ui-api` (style and element records), `acacia-text` (glyph
   atlas), `acacia-image`, `acacia-loader`, `acacia-window`,
   `acacia-ecs`, `acacia-core`, `acacia-value`, `bytemuck`, `glam`.
 - `build.rs` mirrors the minified `shaders/` into `OUT_DIR`.

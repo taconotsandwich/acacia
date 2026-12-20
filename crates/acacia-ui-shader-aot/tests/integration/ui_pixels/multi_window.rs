@@ -92,7 +92,7 @@ fn multi_window_world(gpu: &acacia_gpu::GpuDevice, format: TextureFormat) -> Wor
         width: SIZE,
         height: SIZE,
     });
-    world.insert_resource(acacia_ui_text::GlyphAtlas::new());
+    world.insert_resource(acacia_text::GlyphAtlas::new());
     world.insert_resource(UIGpuBuffers::new());
     world
 }

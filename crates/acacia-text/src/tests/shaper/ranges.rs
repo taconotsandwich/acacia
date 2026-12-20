@@ -3,7 +3,7 @@
 //! else.
 
 use super::*;
-use acacia_ui_style::RangeClass;
+use crate::RangeClass;
 
 fn class(weight: Option<u16>) -> RangeClass {
     RangeClass {

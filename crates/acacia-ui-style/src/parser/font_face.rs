@@ -3,10 +3,11 @@ use cssparser::{
     RuleBodyParser,
 };
 
+use acacia_text::FontStyle;
+
 use super::values::{parse_font_style, parse_font_weight, parse_single_font_family};
 use super::{CssParseError, DropPayload};
 use crate::font_face::FontFaceRule;
-use crate::property::FontStyle;
 
 #[derive(Default)]
 struct FontFaceBuilder {

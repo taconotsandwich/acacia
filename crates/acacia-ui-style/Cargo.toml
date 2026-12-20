@@ -15,6 +15,7 @@ test-support = []
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-curve = { path = "../acacia-curve" }
+acacia-text = { path = "../acacia-text", default-features = false }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-value = { path = "../acacia-value" }
 glam = { workspace = true }

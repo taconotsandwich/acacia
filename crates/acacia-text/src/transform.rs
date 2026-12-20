@@ -1,4 +1,4 @@
-use acacia_ui_style::TextTransform;
+use crate::TextTransform;
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Greek capital sigma, whose lower case form depends on where in a word it

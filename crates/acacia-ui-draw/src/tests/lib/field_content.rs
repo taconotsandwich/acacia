@@ -47,7 +47,7 @@ fn field_content_transform_keeps_pointer_and_platform_caret_on_the_painted_text(
     assert_close(caret.y, 68.0, "transformed padded caret y");
     let shape = state.shaped_text.get(&input).unwrap();
     let next = shape
-        .caret_rect("abcdef", 1, acacia_ui_text::TextAffinity::Downstream)
+        .caret_rect("abcdef", 1, acacia_text::TextAffinity::Downstream)
         .unwrap();
     let hit = acacia_ui_mount::systems::controls::text_input_hit(&state, input, [52.0 + 2.0 * next.x, 69.0])
         .unwrap();
@@ -82,7 +82,7 @@ fn field_content_centres_single_line_text_in_the_content_box() {
     assert_close(caret.height, 24.0, "platform caret height");
     let shape = state.shaped_text.get(&input).unwrap();
     let third = shape
-        .caret_rect("abcdef", 3, acacia_ui_text::TextAffinity::Downstream)
+        .caret_rect("abcdef", 3, acacia_text::TextAffinity::Downstream)
         .unwrap();
     let hit =
         acacia_ui_mount::systems::controls::text_input_hit(&state, input, [16.0 + third.x + 1.0, 30.0])

@@ -492,8 +492,9 @@ html, body { margin: 0; }
 
 #[test]
 fn keyframe_lh_unit_snaps_normal_line_height_to_device_pixels() {
-    use acacia_ui_style::units::{FontMetrics, FontUnitMetrics};
-    use acacia_ui_style::{ComputedStyle, FontStyle, MediaEnvironment, parse_stylesheet};
+    use acacia_text::{FontMetrics, FontUnitMetrics};
+    use acacia_ui_style::{ComputedStyle, MediaEnvironment, parse_stylesheet};
+    use acacia_text::FontStyle;
 
     struct Spaced;
     impl FontMetrics for Spaced {

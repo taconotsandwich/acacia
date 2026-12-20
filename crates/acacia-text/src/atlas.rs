@@ -5,8 +5,10 @@ use swash::scale::{Render, ScaleContext, Source, StrikeWith};
 use swash::zeno::{Angle, Format, Mask, Origin, Stroke, Transform, Vector};
 
 mod embolden;
+mod placement;
 mod sdf;
 
+pub use placement::{populate_glyph_atlas, refresh_glyph_uvs};
 pub use sdf::{SDF_CANONICAL_RASTER_SIZE, SDF_PX_RANGE, SDF_SPREAD};
 
 use crate::error::TextError;
@@ -320,6 +322,7 @@ pub struct GlyphAtlas {
     packer: ShelfPacker,
     scale_context: ScaleContext,
     dirty: bool,
+    data_revision: u64,
     placement_revision: u64,
 }
 
@@ -338,6 +341,7 @@ impl GlyphAtlas {
             packer: ShelfPacker::new(width, height),
             scale_context: ScaleContext::new(),
             dirty: false,
+            data_revision: 0,
             placement_revision: 0,
         }
     }
@@ -424,6 +428,7 @@ impl GlyphAtlas {
         };
         self.cache.insert(key, region);
         self.dirty = true;
+        self.data_revision = self.data_revision.wrapping_add(1);
 
         Ok(region)
     }
@@ -557,6 +562,7 @@ impl GlyphAtlas {
         self.packer = new_packer;
         self.placement_revision = self.placement_revision.wrapping_add(1);
         self.dirty = true;
+        self.data_revision = self.data_revision.wrapping_add(1);
         Ok(())
     }
 
@@ -566,6 +572,11 @@ impl GlyphAtlas {
 
     pub fn height(&self) -> u32 {
         self.height
+    }
+
+    /// Changes whenever atlas pixel contents are written or resized.
+    pub fn data_revision(&self) -> u64 {
+        self.data_revision
     }
 
     /// Changes whenever growth repacks regions or changes normalized UVs.

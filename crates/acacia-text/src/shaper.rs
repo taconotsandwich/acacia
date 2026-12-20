@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use acacia_ui_style::{Direction, FontStyle, OverflowWrap, TextAlign, UnicodeBidi, WhiteSpace, WordBreak};
+use crate::{Direction, FontStyle, OverflowWrap, TextAlign, UnicodeBidi, WhiteSpace, WordBreak};
 use cosmic_text::{
     Attrs, Buffer, Ellipsize, EllipsizeHeightLimit, Family, Metrics, Shaping, TextDecoration, UnderlineStyle, Weight,
     Wrap,
@@ -158,7 +158,7 @@ fn warn_missing_faces_once() {
     if !WARNED_MISSING_FACES.swap(true, Ordering::Relaxed) {
         tracing::warn!(
             "text shaping requested but no font faces are registered; text will not \
-             render. Enable the `embedded-font` feature of acacia-ui-text or register a \
+             render. Enable the `embedded-font` feature of acacia-text or register a \
              font with FontSystem::register_font_data."
         );
     }

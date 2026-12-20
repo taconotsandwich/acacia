@@ -104,7 +104,7 @@ pub(crate) fn collect(
         // affect family selection, glyph fallback and the first layout.
         references.extend(
             server
-                .entry_ids_matching(|entry| entry.type_name == <acacia_ui_text::Font as acacia_core::Asset>::TYPE_NAME)
+                .entry_ids_matching(|entry| entry.type_name == <acacia_text::Font as acacia_core::Asset>::TYPE_NAME)
                 .into_iter()
                 .map(|id| id.to_string()),
         );

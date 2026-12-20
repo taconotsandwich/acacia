@@ -6,9 +6,9 @@ mod language;
 mod matching;
 mod state_name;
 
-use crate::property::Direction;
 use crate::pseudo::PseudoState;
 use crate::specified::Declaration;
+use acacia_text::Direction;
 use acacia_ui_api::UIStateId;
 pub use atoms::{AcaciaSelector, AtomIdent, AtomNs, AttrValue};
 pub use authored::{PseudoClass, PseudoElement, SelectorParser};

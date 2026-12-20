@@ -1,8 +1,8 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_text::FontSystem;
 use acacia_ui_api::{UIActionModifiers, UIActionPayloadData, UIEventId, UIEventPhase};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_text::FontSystem;
 
 use crate::action_events::UIActionSink;
 use crate::containers;

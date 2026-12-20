@@ -20,6 +20,7 @@ use user_agent::{
     UA_TOOLTIP_STYLESHEET, ua_stylesheets,
 };
 
+use acacia_text::{Direction, FontMetrics, FontUnitMetrics};
 use acacia_ui_api::UIPropertyId;
 
 use crate::computed::ComputedStyle;
@@ -99,7 +100,7 @@ pub struct StyleContext<'a> {
     /// styled.
     pub containers: &'a dyn QueryContainers,
     /// The fonts an element's first available font is found in.
-    pub fonts: &'a dyn units::FontMetrics,
+    pub fonts: &'a dyn FontMetrics,
 }
 
 impl StyleContext<'_> {
@@ -627,7 +628,7 @@ fn cascade_with_container(
         root_font_size: style.root_font_size,
         line_height: style.line_height.resolve(style.font_size, inherited_metrics),
         root_line_height: style.root_line_height,
-        font_metrics: units::FontUnitMetrics::default(),
+        font_metrics: FontUnitMetrics::default(),
         viewport: scope.media.viewport,
         container,
         safe_area: scope.media.safe_area,

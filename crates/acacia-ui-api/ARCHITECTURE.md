@@ -95,7 +95,7 @@ Package: none. Zone: runtime.
 - Its direct and transitive dependencies are limited to shared
   descriptor crates (`ui_api_depends_only_on_shared_descriptors` in
   `dependency_contract`).
-- Dependents: every UI crate but `acacia-ui-layout`, `acacia-ui-text`,
+- Dependents: every UI crate but `acacia-ui-layout`,
   `acacia-ui-controls` and `acacia-ui-import` (`acacia-ui-shader-aot`
   only in tests); also `acacia-runtime`, `acacia-tween`, `acacia-bindgen`,
   `acacia-editor-host`, `acacia-editor-app`, `acacia-editor-rs`,

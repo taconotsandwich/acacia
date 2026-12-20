@@ -137,11 +137,14 @@ fn build_and_per_target_dependencies_are_checked() {
         "runtime",
         ", importers = false",
         "",
-        &[("game", "[build-dependencies]\nacacia-ui-text = { path = \"x\" }\n")],
+        &[("game", "[build-dependencies]\nacacia-text = { path = \"x\" }\n")],
     );
     let (_, _, dependency, use_instead) = refusal(&build, &build_manifest);
-    assert_eq!(dependency, "acacia-ui-text");
-    assert_eq!(use_instead, "`acacia::ui` with feature `acacia-ui`");
+    assert_eq!(dependency, "acacia-text");
+    assert_eq!(
+        use_instead,
+        "`acacia::rendering` with feature `acacia-rendering` or `acacia::rendering3d` with feature `acacia-rendering3d`"
+    );
 
     let (target, target_manifest) = project(
         "runtime",

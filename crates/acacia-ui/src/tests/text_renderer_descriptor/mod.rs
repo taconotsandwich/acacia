@@ -88,10 +88,10 @@ fn assigned_font_is_registered_through_the_same_ui_font_store() {
     let mut app = App::new();
     crate::UIPlugin.build(&mut app);
     let font_id = AssetId::new();
-    let bytes = include_bytes!("../../../../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf");
+    let bytes = include_bytes!("../../../../acacia-text/fonts/JetBrainsMono-Regular.ttf");
     app.world
         .resource::<acacia_loader::AssetServer>()
-        .load_from_bytes::<acacia_ui_text::Font>(font_id, bytes);
+        .load_from_bytes::<acacia_text::Font>(font_id, bytes);
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
@@ -116,13 +116,13 @@ fn changing_typed_font_between_real_faces_changes_the_world_glyphs() {
     let mut app = App::new();
     crate::UIPlugin.build(&mut app);
     let server = app.world.resource::<acacia_loader::AssetServer>();
-    let regular = server.load_from_bytes::<acacia_ui_text::Font>(
+    let regular = server.load_from_bytes::<acacia_text::Font>(
         AssetId::new(),
-        include_bytes!("../../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-Regular.ttf"),
+        include_bytes!("../../../../acacia-text/src/tests/fixtures/font-face/NotoSerif-Regular.ttf"),
     );
-    let bold_italic = server.load_from_bytes::<acacia_ui_text::Font>(
+    let bold_italic = server.load_from_bytes::<acacia_text::Font>(
         AssetId::new(),
-        include_bytes!("../../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-BoldItalic.ttf"),
+        include_bytes!("../../../../acacia-text/src/tests/fixtures/font-face/NotoSerif-BoldItalic.ttf"),
     );
     drop(server);
     let entity = app.world.spawn();
@@ -181,7 +181,7 @@ fn authored_text_descriptor_hydrates_and_saves_a_typed_font_reference() {
         .find(|field| field.name == "Font")
         .unwrap();
     assert!(
-        matches!(&font_field.ty, acacia_api_desc::FieldType::AssetRef { asset_type: Some(reference) } if reference.key.as_str() == "acacia.uitext.font")
+        matches!(&font_field.ty, acacia_api_desc::FieldType::AssetRef { asset_type: Some(reference) } if reference.key.as_str() == "acacia.text.font")
     );
     let invalid = acacia_binary::to_value(TextRenderer {
         pixels_per_unit: 0.0,

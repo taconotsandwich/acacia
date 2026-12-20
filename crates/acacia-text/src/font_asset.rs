@@ -1,6 +1,6 @@
+use crate::FontStyle;
 use acacia_core::{Asset, Resource};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
-use acacia_ui_style::FontStyle;
 
 use crate::TextAttributes;
 use crate::font_system::font_style_of_face;
@@ -17,7 +17,7 @@ pub struct Font {
 
 impl Resource for Font {}
 impl Asset for Font {
-    const TYPE_NAME: &'static str = "acacia.uitext.font";
+    const TYPE_NAME: &'static str = "acacia.text.font";
 }
 
 impl Font {

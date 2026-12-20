@@ -60,11 +60,12 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Flow
 
-1. `RenderCorePlugin` registers the settings, resources and asset
-   loaders. `EarlyUpdate` assembles the renderers again at a quality level
-   set since the last frame and prepares the depth resolve, filter and
-   immediate GPU state once a device exists; `PreRender` begins the
-   frame target and prepares zones after `PropagateTransforms`.
+1. `RenderCorePlugin` registers the settings, resources (`FontSystem`,
+   `GlyphAtlas`) and asset loaders (`FontLoader` among them). `EarlyUpdate`
+   assembles the renderers again at a quality level set since the last frame
+   and prepares the depth resolve, filter and immediate GPU state once a
+   device exists; `PreRender` begins the frame target and prepares zones
+   after `PropagateTransforms`.
 2. `render_pipeline_system` calls `drive_render_pipeline` (skips without `FrameTarget`; records missing device, graph, renderer or unassembled `CameraRenderers`). Prepare plans zones, `CameraRenderers::register_kind_cameras` cameras and frame steps. `begin` runs frame passes; when `RenderPipelineHost` is installed its `AcaciaRenderPipeline::render` drives `AcaciaRenderPipelineFrame` (falling back to `render_cameras` with a `RenderPipelineDiagnostics` record under `FallbackToDefault`), else `render_cameras` plans outputs, runs before-camera steps and renders each camera through its kind.
 3. Per output, `render_output` validates the renderer against the target,
    sets extents, sample count and clears, begins the view history (with
@@ -111,7 +112,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `acacia-gpu` and `acacia-rhi` for devices and resources, `acacia-shader`, `acacia-ecs`,
   `acacia-app`, `acacia-core`, `acacia-loader`, `acacia-node`, `acacia-binary`, `acacia-value`,
-  `acacia-image`, `acacia-zone`, `acacia-api-desc`; optional `acacia-gizmos`,
+  `acacia-image`, `acacia-text`, `acacia-zone`, `acacia-api-desc`; optional `acacia-gizmos`,
   `acacia-asset`, `acacia-profiler`; `acacia-wgsl-minify` in `build.rs`.
 - Dependents: render and feature crates (`acacia-render2d`, `acacia-render3d`, `acacia-material`,
   `acacia-post`, `acacia-light2d`, `acacia-line`, `acacia-ui-paint`, ...), their `-ffi`, `-editor`

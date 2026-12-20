@@ -415,7 +415,7 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
     let undone = acacia_ui_mount::systems::controls::field_edit::edit(
         world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         field_node,
-        acacia_ui_text::TextFieldOp::History(acacia_ui_text::HistoryStep::Back),
+        acacia_text::TextFieldOp::History(acacia_text::HistoryStep::Back),
     );
     assert_eq!(undone.as_deref(), Some("hello world"));
 

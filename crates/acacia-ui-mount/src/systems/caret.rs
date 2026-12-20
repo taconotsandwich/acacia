@@ -57,13 +57,13 @@ pub fn step(state: &mut MountedUIInstance, window_focused: bool, now: f64) -> Op
         .filter(|&node| crate::systems::controls::is_text_input(state.view(), node))
         .map(|node| {
             let field = state.text_field(node);
-            let selection = field.map(acacia_ui_text::TextFieldState::selection);
+            let selection = field.map(acacia_text::TextFieldState::selection);
             Watched {
                 node,
                 window_focused,
                 anchor: selection.map_or(0, |selection| selection.anchor()),
                 caret: selection.map_or(0, |selection| selection.caret()),
-                composing: field.is_some_and(acacia_ui_text::TextFieldState::is_composing),
+                composing: field.is_some_and(acacia_text::TextFieldState::is_composing),
             }
         });
     let blink = &mut state.caret_blink;

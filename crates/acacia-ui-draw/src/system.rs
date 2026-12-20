@@ -32,8 +32,8 @@ pub fn ui_paint_system(world: &mut World) {
     let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
-    if let Some(mut atlas) = resources.borrow_mut::<acacia_ui_text::GlyphAtlas>() {
-        if let Some(mut fonts) = resources.borrow_mut::<acacia_ui_text::FontSystem>() {
+    if let Some(mut atlas) = resources.borrow_mut::<acacia_text::GlyphAtlas>() {
+        if let Some(mut fonts) = resources.borrow_mut::<acacia_text::FontSystem>() {
             super::draw::shape_draw_lists(&mut store, &mut fonts, &mut atlas);
         }
         acacia_ui_mount::systems::text::refresh_document_glyph_uvs(&mut store, &atlas);

@@ -153,7 +153,7 @@ fn a_path_belongs_to_the_innermost_member_folder_that_holds_it() {
         Some("acacia-ui-probe")
     );
     // Folders match by whole components, not by text.
-    assert_eq!(owner(&members, Path::new("crates/acacia-ui-text/src/lib.rs")), None);
+    assert_eq!(owner(&members, Path::new("crates/acacia-ui-core/src/lib.rs")), None);
     assert_eq!(owner(&members, Path::new("Cargo.toml")), None);
 }
 

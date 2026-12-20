@@ -2,6 +2,7 @@ use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
+use acacia_text::{FontLoader, FontSystem, GlyphAtlas};
 
 use crate::camera::CameraViewportProviders;
 use crate::depth_resolve::prepare_depth_resolve_gpu;
@@ -77,11 +78,18 @@ impl Plugin for RenderCorePlugin {
             app.add_resource(crate::ScriptFeaturePassBuffers::default());
         }
         install_screen_capture(&mut app.world);
+        if app.world.get_resource::<FontSystem>().is_none() {
+            app.add_resource(FontSystem::new());
+        }
+        if app.world.get_resource::<GlyphAtlas>().is_none() {
+            app.add_resource(GlyphAtlas::new());
+        }
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
         }
         {
             let server = app.world.resource_mut::<AssetServer>();
+            server.register_loader(FontLoader);
             server.register_loader(MaterialShaderLoader);
             server.register_loader(MaterialInstanceLoader);
         }

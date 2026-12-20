@@ -2,7 +2,7 @@
 
 The UI package's importers: `.html` documents compiled into
 `CompiledUIDocument`s, `.svg` drawings flattened into `UIVectorImage`s,
-and the copy-importer extensions for fonts and stylesheets.
+and the copy-importer extension for stylesheets.
 
 Package: `acacia-ui`. Zone: tooling.
 
@@ -11,14 +11,14 @@ Package: `acacia-ui`. Zone: tooling.
 - Turns authored UI sources into the bytes the runtime loads, so the
   runtime never parses HTML or SVG and a document that fails to compile
   never reaches a screen.
-- Owns no compiler, no CSS parser and no font code: it drives
-  `acacia-ui-compiler`, `acacia-ui-core` and `acacia-ui-text`.
+- Owns no compiler or CSS parser: it drives
+  `acacia-ui-compiler` and `acacia-ui-core`.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `register` (both importers) and `register_copy_importer_extensions` (`ttf`, `otf`, `css`; `svg` excluded from the copy importer) |
+| `src/lib.rs` | `register` (both importers) and `register_copy_importer_extensions` (`css`; `svg` excluded from the copy importer) |
 | `ui_document_importer` | `UIDocumentImporter` (`ui-document`, `html`): loads the composition, compiles it against `ui_authoring_manifest`, writes `acacia.uicore.compileduidocument` |
 | `vector_image_importer` | `VectorImageImporter` (`vector-image`, `svg`): `usvg` tree to solid-filled outlines |
 
@@ -45,16 +45,14 @@ Package: `acacia-ui`. Zone: tooling.
    resolved. Gradients, patterns, images, text, clip paths, masks and
    filters are left out and named in one warning; the import still
    succeeds.
-5. Fonts are validated with `Font::from_bytes` and stylesheets must be
-   UTF-8 before the copy importer stores them under their runtime type.
+5. Stylesheets must be UTF-8 before the copy importer stores them under their runtime type.
 
 ## Dependencies
 
 - `acacia-asset` and `acacia-import-core` (importer traits, typed
   payload writing, copy-importer extensions), `acacia-ui-compiler` and
   `acacia-ui-authoring` (compile and manifest), `acacia-ui-core`
-  (compiled document, vector image, stylesheet types), `acacia-ui-text`
-  (`Font`), `usvg`.
+  (compiled document, vector image, stylesheet types), `usvg`.
 - Dependent: `acacia-import`, through its `acacia-ui` feature.
 
 ## Testing

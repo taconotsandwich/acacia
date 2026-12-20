@@ -80,7 +80,7 @@ Package: `acacia-ui`. Zone: runtime.
 ## Dependencies
 
 - `acacia-ui-mount`, `acacia-ui-input`, `acacia-ui-script`,
-  `acacia-ui-draw`, `acacia-ui-paint`, `acacia-ui-text`,
+  `acacia-ui-draw`, `acacia-ui-paint`, `acacia-text`,
   `acacia-ui-style`, `acacia-ui-core`, `acacia-ui-api`,
   `acacia-input` (`default-features = false`), `acacia-input-core`;
   `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-node`,

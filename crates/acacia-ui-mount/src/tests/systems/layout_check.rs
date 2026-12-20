@@ -17,7 +17,7 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_ui_text::FontSystem;
+use acacia_text::FontSystem;
 
 use crate::systems::scroll::content_extent_for;
 use crate::test_support::systems::mount_document;
@@ -336,7 +336,7 @@ fn fonts() -> FontSystem {
     let mut fonts = FontSystem::new();
     let ahem = std::fs::read(check_root().join("wpt/fonts/Ahem.ttf")).expect("Ahem is kept with the pages");
     assert!(
-        fonts.register_font_face("Ahem", 400, acacia_ui_style::FontStyle::Normal, ahem),
+        fonts.register_font_face("Ahem", 400, acacia_text::FontStyle::Normal, ahem),
         "Ahem registers"
     );
     fonts

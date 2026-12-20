@@ -128,7 +128,7 @@ fn direction_and_language() {
     ));
     let style = |query: &str| state.style(state.dom().query_selector(query).unwrap());
     assert_eq!(style("#auto").opacity, 0.5);
-    assert_eq!(style("#auto").direction, acacia_ui_style::Direction::Rtl);
+    assert_eq!(style("#auto").direction, acacia_text::Direction::Rtl);
     assert_eq!(style("#latin").opacity, 1.0);
     assert_eq!(style("#french").opacity, 0.25);
     assert_eq!(style("#english").opacity, 1.0);

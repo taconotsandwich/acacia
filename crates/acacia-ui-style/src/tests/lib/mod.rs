@@ -1,3 +1,5 @@
+use acacia_text::{Direction, FontStyle, TextAlign, UnicodeBidi, WhiteSpace};
+
 include!("single_node.rs");
 include!("selector_cascade.rs");
 include!("shorthand_expansion.rs");

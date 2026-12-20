@@ -66,7 +66,7 @@ fn draw(gpu: &acacia_gpu::GpuDevice, mut fixture: World) -> Vec<u8> {
     let list = fixture.remove_resource::<UIDrawList>().unwrap();
     assert!(!list.text_instances.is_empty());
     let entries = fixture.remove_resource::<UIOverlayDrawList>().unwrap();
-    let atlas = fixture.remove_resource::<acacia_ui_text::GlyphAtlas>().unwrap();
+    let atlas = fixture.remove_resource::<acacia_text::GlyphAtlas>().unwrap();
     render_configured(
         gpu,
         list,

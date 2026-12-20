@@ -1,8 +1,8 @@
 //! What a context's lines hold: its text, and the boxes between it, not yet
 //! sized.
 
+use acacia_text::PreparedText;
 use acacia_ui_style::{Display, Position, PseudoElement};
-use acacia_ui_text::PreparedText;
 
 use crate::canvas_state::BlockChildSlot;
 use crate::mounted::MountedUIInstance;

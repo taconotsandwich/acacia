@@ -5,8 +5,8 @@
 //! derived shape dropped, the dirty flags earned. Focus moves need it as much
 //! as keys do, so it lives with the controls rather than with input.
 
+use acacia_text::{TextFieldChange, TextFieldOp, TextFieldState, TextSelection};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_text::{TextFieldChange, TextFieldOp, TextFieldState, TextSelection};
 
 use crate::action_events::UIActionSource;
 use crate::mounted::MountedUIInstance;

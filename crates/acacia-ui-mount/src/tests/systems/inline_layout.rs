@@ -124,13 +124,13 @@ fn a_font_the_database_gains_reshapes_every_kept_inline_context() {
     crate::test_support::take();
 
     let mut server = AssetServer::new();
-    server.register_loader(acacia_ui_text::FontLoader);
+    server.register_loader(acacia_text::FontLoader);
     let id = acacia_core::AssetId::new();
-    let handle = server.load_from_bytes::<acacia_ui_text::Font>(
+    let handle = server.load_from_bytes::<acacia_text::Font>(
         id,
         include_bytes!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf"
+            "/../acacia-text/fonts/JetBrainsMono-Regular.ttf"
         )),
     );
     let mut fonts = UIFontAssets::new();

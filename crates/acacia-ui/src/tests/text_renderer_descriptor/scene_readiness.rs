@@ -5,7 +5,7 @@ use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetLoaderPlugin, AssetServer, DevelopmentCatalog, MemoryProvider};
 use acacia_node::{NodeComponentRegistry, NodePlugin};
-use acacia_ui_text::Font;
+use acacia_text::Font;
 
 #[test]
 fn a_standalone_text_scene_settles_its_font_registry_before_activation() {
@@ -31,7 +31,7 @@ fn a_standalone_text_scene_settles_its_font_registry_before_activation() {
     let mut provider = MemoryProvider::new();
     provider.insert(
         font,
-        include_bytes!("../../../../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf").to_vec(),
+        include_bytes!("../../../../acacia-text/fonts/JetBrainsMono-Regular.ttf").to_vec(),
     );
     let server = app.world.resource_mut::<AssetServer>();
     server.add_catalog(catalog);

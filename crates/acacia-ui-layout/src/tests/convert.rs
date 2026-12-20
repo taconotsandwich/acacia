@@ -71,7 +71,7 @@ fn direction_rtl_maps_to_taffy_rtl_and_reverses_flex_row_order() {
     let mut tree: taffy::TaffyTree<()> = taffy::TaffyTree::new();
     let parent_style = ComputedStyle {
         display: acacia_ui_style::Display::Flex,
-        direction: acacia_ui_style::Direction::Rtl,
+        direction: acacia_text::Direction::Rtl,
         width: LengthPercentageAuto::Px(200.0),
         height: LengthPercentageAuto::Px(40.0),
         ..ComputedStyle::default()

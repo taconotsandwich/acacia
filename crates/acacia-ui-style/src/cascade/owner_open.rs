@@ -1,6 +1,7 @@
+use acacia_text::Direction;
 use acacia_ui_api::UIStateId;
 
-use crate::property::{Direction, Display};
+use crate::property::Display;
 use crate::pseudo::PseudoState;
 use crate::selector::DomAccess;
 use crate::specified::Declaration;

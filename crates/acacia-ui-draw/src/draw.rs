@@ -9,17 +9,20 @@
 use std::borrow::Cow;
 
 use acacia_core::Rect;
+use acacia_text::FontMetrics;
+use acacia_text::{
+    FontSystem, GlyphAtlas, PreparedText, ShapedText, TextAttributes, TextShaper, populate_glyph_atlas,
+    refresh_glyph_uvs,
+};
 use acacia_ui_api::UIDrawKind;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UITextInstance;
 use acacia_ui_style::ComputedStyle;
-use acacia_ui_style::units::FontMetrics;
-use acacia_ui_text::{FontSystem, GlyphAtlas, PreparedText, ShapedText, TextAttributes, TextShaper};
 
 use super::path::{fill_path, stroke_path};
 use super::{MountedDom, NodeGeometry, UIDocumentStore, srgb_rgba};
 use acacia_ui_mount::presentation::{DrawShapes, UIDrawItem};
-use acacia_ui_mount::systems::text::{populate_glyph_atlas, refresh_glyph_uvs, use_sdf_text};
+use acacia_ui_mount::systems::text::use_sdf_text;
 
 /// Set the text of every draw list that is not yet set for the scale, the faces
 /// and the font it will be drawn with, place its glyphs, and then point every list's

@@ -157,7 +157,7 @@ fn measure_cache_reuses_shape_for_same_width() {
             text_live.style(),
             state.view().line_height(text_live.style(), text_live.style().font_size),
             text_live.style().direction,
-            acacia_ui_text::LineOverflow::Clip,
+            acacia_text::LineOverflow::Clip,
         );
         assert!(
             state.measure_cache.contains_key(&key),
@@ -299,7 +299,7 @@ fn font_asset_sync_discovers_catalog_fonts_once() {
     let mut catalog = acacia_loader::DevelopmentCatalog::new();
     catalog.register(
         first_font,
-        "acacia.uitext.font",
+        "acacia.text.font",
         "caches/builds/font.bin",
         Some("assets/fonts/first.ttf"),
     );
@@ -339,7 +339,7 @@ fn font_asset_sync_discovers_catalog_fonts_once() {
         let mut later_catalog = acacia_loader::DevelopmentCatalog::new();
         later_catalog.register(
             second_font,
-            "acacia.uitext.font",
+            "acacia.text.font",
             "caches/builds/second-font.bin",
             Some("assets/fonts/second.otf"),
         );

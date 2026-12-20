@@ -11,8 +11,8 @@
 //! took its place.
 
 use acacia_core::Entity;
+use acacia_text::TextAffinity;
 use acacia_ui_api::{UIActionModifiers, UIElementId};
-use acacia_ui_text::TextAffinity;
 use acacia_window::{WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityRequest};
 
 use super::publish::{activate_without_pointer, clicks_when_activated, push_number_changed, push_number_input};
@@ -216,8 +216,8 @@ fn apply(
             };
             if controls::field_variant::is_password(state.view(), control) {
                 let raw = state.direct_text_content(control).unwrap_or_default();
-                anchor.0 = acacia_ui_text::unmasked_offset(&raw, anchor.0);
-                focus.0 = acacia_ui_text::unmasked_offset(&raw, focus.0);
+                anchor.0 = acacia_text::unmasked_offset(&raw, anchor.0);
+                focus.0 = acacia_text::unmasked_offset(&raw, focus.0);
             }
             reduce::set_text_selection(state, control, anchor, focus);
             acacia_ui_mount::systems::selection_actions::flush(state, stream, entity, modifiers);

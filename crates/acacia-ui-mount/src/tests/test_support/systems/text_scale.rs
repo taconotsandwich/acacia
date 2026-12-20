@@ -28,7 +28,7 @@ pub fn shaped_glyphs(
     world: &World,
     entity: acacia_core::Entity,
     node: u32,
-) -> Vec<acacia_ui_text::ShapedGlyph> {
+) -> Vec<acacia_text::ShapedGlyph> {
     canvas(world, entity)
         .shaped_text
         .get(&node)
@@ -52,9 +52,9 @@ pub fn shaped_line_heights(world: &World, entity: acacia_core::Entity, node: u32
 
 pub fn atlas_region(
     world: &World,
-    glyph: &acacia_ui_text::ShapedGlyph,
+    glyph: &acacia_text::ShapedGlyph,
     target_scale: f32,
-) -> Option<acacia_ui_text::AtlasRegion> {
+) -> Option<acacia_text::AtlasRegion> {
     let (key, _) = glyph.raster_keys(target_scale);
     world.resource::<GlyphAtlas>().lookup(&key).copied()
 }

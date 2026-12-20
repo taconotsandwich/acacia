@@ -286,7 +286,7 @@ pub fn ui_style_resolution_system(world: &mut World) {
         // `ch` and `ex` are measured in the fonts the text system holds, taken
         // once a frame so every style resolved before the next one agrees.
         let fonts = resources
-            .borrow::<acacia_ui_text::FontSystem>()
+            .borrow::<acacia_text::FontSystem>()
             .map(|fonts| fonts.metrics_source());
         let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
             return;

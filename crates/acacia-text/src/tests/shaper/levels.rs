@@ -3,7 +3,7 @@
 //! each shapes in its level's direction whatever its own text would resolve
 //! to, and spans at one level shape as one run.
 
-use acacia_ui_style::{Direction, FontStyle};
+use crate::{Direction, FontStyle};
 
 use super::*;
 use crate::{RichShapingOptions, RichSpan};

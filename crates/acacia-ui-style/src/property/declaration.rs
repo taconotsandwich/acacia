@@ -12,6 +12,10 @@
 
 use acacia_core::Color;
 use acacia_curve::Ease;
+use acacia_text::{
+    Direction, FontStyle, OverflowWrap, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
+    TextTransform, UnicodeBidi, WhiteSpace, WordBreak,
+};
 use acacia_ui_api::{UIBlendMode, UIFillRule, UIImageSampler, UIObjectFit};
 
 use super::*;

@@ -3,11 +3,11 @@
 use std::collections::HashMap;
 use std::marker::PhantomData;
 
+use acacia_text::{ShapedText, TextFieldState};
 use acacia_ui_api::{UIElementId, UIStateId};
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::UIDynamicSourceId;
 use acacia_ui_style::{ComputedStyle, PseudoElement, PseudoState};
-use acacia_ui_text::{ShapedText, TextFieldState};
 
 use super::collection::{PooledCopy, ProjectedItem};
 use super::compiled::UIItemTemplate;

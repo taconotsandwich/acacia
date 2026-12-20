@@ -77,7 +77,7 @@ use acacia_ui_paint::{UIDrawList, UIOverlayDrawList, UIScreenCameraDrawList, UIW
 
 use acacia_ui_style::{Display, MediaEnvironment, Viewport};
 
-use acacia_ui_text::{FontSystem, GlyphAtlas, ShapedText};
+use acacia_text::{FontSystem, GlyphAtlas, ShapedText};
 
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 

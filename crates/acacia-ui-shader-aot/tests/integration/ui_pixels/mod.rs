@@ -135,7 +135,7 @@ fn configured_world(
         width: SIZE,
         height: SIZE,
     });
-    world.insert_resource(acacia_ui_text::GlyphAtlas::new());
+    world.insert_resource(acacia_text::GlyphAtlas::new());
     world.insert_resource(UIGpuBuffers::new());
     let feature = modes::prepare(
         &mut world,

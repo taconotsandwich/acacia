@@ -42,7 +42,7 @@ public static partial class Assets
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
         RegisterCatalogType<UI.CascadingStyleSheetsAsset>("acacia.uicore.cascadingstylesheets");
         RegisterCatalogType<UI.CompiledUIDocumentAsset>("acacia.uicore.compileduidocument");
-        RegisterAssetServerAsset<UI.FontAsset>("acacia.uitext.font", static (id, handle) =>
+        RegisterAssetServerAsset<UI.FontAsset>("acacia.text.font", static (id, handle) =>
             new UI.FontAsset(id, handle)
         );
 #endif

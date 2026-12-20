@@ -189,7 +189,7 @@ fn styled_parts() -> (CompiledUIDocumentParts, CompiledStringId) {
         family: name,
         src: named[0],
         weight: 400,
-        style: acacia_ui_style::FontStyle::Normal,
+        style: acacia_text::FontStyle::Normal,
     });
     (parts, named[0])
 }

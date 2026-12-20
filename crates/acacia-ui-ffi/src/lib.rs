@@ -84,7 +84,7 @@ pub fn register() {
         }
     });
     acacia_scripting_core::requested_assets::register::<UICanvas>(&[
-        "acacia.uitext.font",
+        "acacia.text.font",
         "acacia.uicore.cascadingstylesheets",
         "acacia.uicore.compileduidocument",
     ]);

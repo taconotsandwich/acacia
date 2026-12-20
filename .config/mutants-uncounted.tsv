@@ -155,7 +155,7 @@ acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/frame.rs:148:16: delete !
 acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/path.rs:44:51: replace || with && in UIPathGpuBuffer::upload	gpu	needs a GPU device
 acacia-ui-paint	crates/acacia-ui-paint/src/material/gpu.rs:600:41: replace == with != in UIMaterialGpuState::resolve_textures	gpu	needs a GPU device
 acacia-ui-style	crates/acacia-ui-style/src/parser/color.rs:662:29: replace < with <= in hsl_to_rgb	equivalent	only h == 60 takes the other branch, where x equals c exactly, so both return (c, c, 0)
-acacia-ui-text	crates/acacia-ui-text/src/line_break.rs:124:19: replace > with >= in allow_cluster_breaks	equivalent	no output can differ
+acacia-text	crates/acacia-text/src/line_break.rs:124:19: replace > with >= in allow_cluster_breaks	equivalent	no output can differ
 acacia-vfx	crates/acacia-vfx/src/render/draw_ring.rs:54:9: replace DrawUniformRing::write -> Result<(), GpuError> with Ok(())	gpu	DrawUniformRing::new and write take &GpuDevice and &BindGroupLayout
 acacia-vfx	crates/acacia-vfx/src/render/feature.rs:251:5: replace prepare_vfx_output with ()	gpu	private fn registered only in RenderOutputPreparers; drive_render_pipeline returns early without a GpuDevice
 acacia-vfx	crates/acacia-vfx/src/render/gpu_draw.rs:334:5: replace draw_gpu_pool with ()	gpu	executes inside a render pass taking &mut RenderPass, VfxRenderResources, and GpuParticleState

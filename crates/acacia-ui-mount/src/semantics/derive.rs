@@ -422,7 +422,7 @@ fn value_of(instance: &MountedUIInstance, index: u32, role: UISemanticRole) -> U
         return number(view, index);
     }
     if crate::systems::controls::field_variant::is_password(view, index) {
-        return UISemanticValue::Text(acacia_ui_text::mask_text(
+        return UISemanticValue::Text(acacia_text::mask_text(
             &view.direct_text_content(index).unwrap_or_default(),
         ));
     }

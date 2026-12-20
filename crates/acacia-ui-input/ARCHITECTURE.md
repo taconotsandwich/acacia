@@ -106,7 +106,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-ui-mount` (mounted state, focus, scroll, hit test, `UITextEditQueue`), `acacia-ui-api`, `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`, `acacia-ui-text`, `acacia-ui-controls`, `acacia-ui-paint`, `acacia-input` (`default-features = false`), `acacia-input-core`, `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-window`, `acacia-image`, `acacia-loader`, `acacia-core`, `uuid`; `acacia-ui-compiler` at build time.
+- `acacia-ui-mount` (mounted state, focus, scroll, hit test, `UITextEditQueue`), `acacia-ui-api`, `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`, `acacia-text`, `acacia-ui-controls`, `acacia-ui-paint`, `acacia-input` (`default-features = false`), `acacia-input-core`, `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-window`, `acacia-image`, `acacia-loader`, `acacia-core`, `uuid`; `acacia-ui-compiler` at build time.
 - Must not depend on `acacia-editor`, `acacia-editor-host` or `acacia-editor-app` (`runtime_facing_crates_exclude_the_editor` in `dependency_contract`).
 - Dependents: `acacia-ui`; `acacia-tween` (`test-fixtures`) optionally; `acacia-input-editor` and `acacia-test-host` in tests.
 

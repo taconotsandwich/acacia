@@ -1,12 +1,12 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use acacia_text::FontMetrics;
 use acacia_ui_api::UIElementId;
 use acacia_ui_api::motion::{
     UIAnimTarget, UIFillMode, UIIterationCount, UIKeyframeTrackInput, UIPlayState, UIPlaybackDirection,
     UIPropertyTrackCurve, UITransitionCandidate,
 };
-use acacia_ui_style::units::FontMetrics;
 use acacia_ui_style::{
     ComputedStyle, FillMode, IterationCount, KeyframesRule, MediaEnvironment, PlayState, PlaybackDirection, Stylesheet,
 };
