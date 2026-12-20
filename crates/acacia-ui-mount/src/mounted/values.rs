@@ -364,7 +364,10 @@ impl MountedUIInstance {
             }
             _ => {}
         }
-        if matches!(name, "colspan" | "rowspan") && matches!(self.dom.nodes[idx as usize].tag.as_str(), "td" | "th") {
+        if (matches!(name, "colspan" | "rowspan") && matches!(self.dom.nodes[idx as usize].tag.as_str(), "td" | "th"))
+            || (matches!(name, "cols" | "rows") && self.dom.nodes[idx as usize].tag == "textarea")
+            || (name == "size" && self.dom.nodes[idx as usize].tag == "input")
+        {
             self.mark_dirty_slot(idx, DirtyFlags::LAYOUT_DIRTY);
         }
     }

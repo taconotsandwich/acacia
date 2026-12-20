@@ -30,7 +30,7 @@ html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
 fn authored_control_appearance_keeps_slider_drag_and_keys_inside_its_content_track() {
     let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
-#custom { appearance: none; box-sizing: border-box; width: 100px; height: 22px; padding: 0 6px; }
+#custom { appearance: none; box-sizing: border-box; width: 100px; height: 22px; margin: 0; padding: 0 6px; }
 </style></head><body><input id="custom" type="range" min="0" max="100"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let slider = node_index(&world, entity, "#custom");

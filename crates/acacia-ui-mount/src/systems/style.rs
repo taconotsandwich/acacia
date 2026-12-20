@@ -1,4 +1,4 @@
-mod motion;
+pub(crate) mod motion;
 mod relations;
 mod restyle;
 mod structure;

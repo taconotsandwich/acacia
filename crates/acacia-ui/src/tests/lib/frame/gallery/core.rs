@@ -405,6 +405,30 @@ pub(super) fn controls() {
     select_options::select_arrows_skip_disabled_options_and_open_navigation_cancels_without_committing();
     select_options::multiple_select_toggles_independent_keys_and_exposes_option_semantics();
     select_options::select_label_is_shaped_from_selection_and_trigger_toggles_its_existing_popup();
+    {
+        let (world, entity) = input_canvas(
+            concat!(
+                r#"<!DOCTYPE html><html><head><style>"#,
+                r#"html, body { margin: 0; }"#,
+                r#"input, textarea { font: 16px monospace; line-height: 20px; }"#,
+                r#"meter { font-size: 16px; }"#,
+                r#"</style></head><body>"#,
+                r#"<input id="sized" size="10">"#,
+                r#"<textarea id="ta" cols="12" rows="3"></textarea>"#,
+                r#"<meter id="m"></meter>"#,
+                r#"</body></html>"#,
+            ),
+            400,
+            200,
+        );
+        let state = canvas(&world, entity);
+        let sized = state.layout_rect(node_index(&world, entity, "#sized")).unwrap();
+        let ta = state.layout_rect(node_index(&world, entity, "#ta")).unwrap();
+        let meter = state.layout_rect(node_index(&world, entity, "#m")).unwrap();
+        assert!(sized.width > 0.0 && ta.width > sized.width);
+        assert_eq!(ta.height, 3.0 * 20.0 + 6.0);
+        assert_eq!([meter.width, meter.height], [80.0, 16.0]);
+    }
 }
 
 pub(super) fn actions() {

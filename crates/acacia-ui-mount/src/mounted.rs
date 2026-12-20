@@ -108,15 +108,9 @@ pub(crate) fn line_height_in(
     use acacia_ui_style::units::FontMetrics;
 
     let metrics = fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style);
-    match (style.line_height, metrics.ascent, metrics.descent) {
-        (acacia_ui_style::LineHeight::Normal, Some(ascent), Some(descent)) => {
-            [ascent, descent, metrics.line_gap.unwrap_or(0.0)]
-                .into_iter()
-                .map(|em| on_device_pixels(em * font_size, device_ratio))
-                .sum()
-        }
-        _ => style.line_height.resolve(font_size, metrics),
-    }
+    style
+        .line_height
+        .resolve_on_device_pixels(font_size, metrics, device_ratio)
 }
 
 /// The width in pixels of one `ch` of text `font_size` tall styled `style`: the
@@ -704,6 +698,11 @@ impl MountedUIInstance {
     /// The style resolved for one node.
     pub fn style(&self, idx: u32) -> &ComputedStyle {
         &self.nodes[idx as usize].computed_style
+    }
+
+    /// The device pixels per layout pixel of the window this canvas draws on.
+    pub fn device_ratio(&self) -> f32 {
+        self.device_ratio
     }
 
     /// Measured border-box size before transforms, without traversing ancestors.

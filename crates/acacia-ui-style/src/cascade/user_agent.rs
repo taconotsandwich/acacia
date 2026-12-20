@@ -34,7 +34,7 @@ dialog:modal {
 li { display: list-item; }
 details > summary:first-of-type { display: list-item; list-style: disclosure-closed inside; padding-left: 0.859375em; }
 details:open > summary:first-of-type { list-style-type: disclosure-open; }
-progress, button, input, select, textarea { display: inline-block; }
+progress, meter, button, input, select, textarea { display: inline-block; }
 input[type="hidden" i] { display: none; }
 head, style, script, link, meta, title, template { display: none; }
 [hidden]:not([hidden="false"]) { display: none; }
@@ -54,7 +54,7 @@ dd { margin-left: 40px; }
 fieldset {
     margin: 0 2px;
     padding: 0.35em 0.75em 0.625em;
-    border-width: 1px;
+    border-width: 2px;
     border-style: solid;
     border-color: #c0c0c0;
 }
@@ -96,8 +96,10 @@ input[type="checkbox" i], input[type="radio" i] {
     margin: 3px 3px 3px 4px;
 }
 input[type="radio" i] { margin: 3px 3px 0 5px; }
-input[type="range" i] { width: 129px; height: 16px; }
+input[type="range" i] { width: 129px; height: 16px; margin: 2px; }
+input[type="search" i] { box-sizing: border-box; }
 progress { box-sizing: border-box; width: 10em; height: 1em; vertical-align: -0.2em; }
+meter { box-sizing: border-box; width: 5em; height: 1em; vertical-align: -0.2em; }
 input, button, select, textarea, progress, meter { appearance: auto; }
 "#;
 
@@ -105,25 +107,25 @@ const UA_CONTROL_DEFAULTS_CSS: &str = r#"
 button, input[type="button" i], input[type="submit" i], input[type="reset" i] {
     box-sizing: border-box;
     background-color: #efefef;
-    border-width: 1px;
+    border-width: 2px;
     border-style: solid;
     border-color: #767676;
     border-radius: 2px;
-    padding: 2px 7px;
+    padding: 1px 6px;
     color: #000000;
     cursor: default;
 }
 input, textarea {
     background-color: #ffffff;
-    border-width: 1px;
+    border-width: 2px;
     border-style: solid;
     border-color: #767676;
     border-radius: 2px;
-    padding: 2px 3px;
+    padding: 1px 2px;
     color: #000000;
     cursor: text;
 }
-textarea { padding: 2px; }
+textarea { border-width: 1px; padding: 2px; }
 select {
     box-sizing: border-box;
     background-color: #efefef;
@@ -134,7 +136,7 @@ select {
     padding: 1px 4px;
     color: #000000;
 }
-input[type="checkbox"], input[type="radio"], input[type="range"] {
+input[type="checkbox" i], input[type="radio" i], input[type="range" i] {
     padding: 0;
     border-width: 0;
     background-color: transparent;

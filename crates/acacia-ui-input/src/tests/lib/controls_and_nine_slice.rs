@@ -7,7 +7,7 @@ pub(crate) fn native_slider_click_on_track_sets_value() {
 fn native_slider_secondary_buttons_do_not_change_the_value() {
     let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
-#s { width: 100px; height: 10px; }
+#s { width: 100px; height: 10px; margin: 0; }
 </style></head><body><input id="s" type="range" value="50"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let slider = node_index(&world, entity, "#s");
@@ -38,7 +38,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 fn native_slider_drag_clamps_to_range() {
     let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
-#s { width: 100px; height: 10px; }
+#s { width: 100px; height: 10px; margin: 0; }
 </style></head><body><input id="s" type="range" min="10" max="20"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let s = node_index(&world, entity, "#s");
@@ -76,7 +76,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 fn native_slider_held_still_keeps_a_value_written_meanwhile() {
     let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
-#s { width: 100px; height: 10px; }
+#s { width: 100px; height: 10px; margin: 0; }
 </style></head><body><input id="s" type="range"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let s = node_index(&world, entity, "#s");
@@ -106,7 +106,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 fn native_slider_pointer_write_stays_finite_for_extreme_f32_endpoints() {
     let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
-#s { width: 100px; height: 10px; }
+#s { width: 100px; height: 10px; margin: 0; }
 </style></head><body><input id="s" type="range" min="-3.4e38" max="3.4e38"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let slider = node_index(&world, entity, "#s");
@@ -137,7 +137,7 @@ pub(crate) fn native_slider_keys_step_the_value() {
 fn native_slider_click_focuses_and_non_focusable_click_blurs_it() {
     let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
-#s { width: 100px; height: 10px; }
+#s { width: 100px; height: 10px; margin: 0; }
 #other { width: 40px; height: 10px; }
 </style></head><body><input id="s" type="range"><div id="other"></div></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
@@ -163,7 +163,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 fn native_slider_focus_does_not_request_window_text_input() {
     let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
-#s { width: 100px; height: 10px; }
+#s { width: 100px; height: 10px; margin: 0; }
 </style></head><body><input id="s" type="range"></body></html>"#;
     let (mut world, _entity) = input_canvas(doc, 200, 200);
 
@@ -277,7 +277,7 @@ pub(crate) fn native_button_click_still_dispatches_click_event() {
 fn native_slider_honors_step_attribute_on_drag_and_keys() {
     let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
-#quantized, #continuous { width: 100px; height: 10px; }
+#quantized, #continuous { width: 100px; height: 10px; margin: 0; }
 </style></head><body>
 <input id="quantized" type="range" min="0" max="10" step="0.5" value="2">
 <input id="continuous" type="range" min="0" max="100" step="any" value="50">
@@ -315,12 +315,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 fn slider_thumb_part_tracks_hover_and_active_states_and_rtl_pointer_drag() {
     let doc = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; flex-direction: column; }
-#s { appearance: base; width: 100px; height: 22px; }
+#s { appearance: base; width: 100px; height: 22px; margin: 0; }
 #s::slider-track { height: 4px; background-color: #222222; }
 #s::slider-thumb { width: 12px; height: 12px; background-color: #cccccc; }
 #s::slider-thumb:hover { background-color: #ffffff; }
 #s::slider-thumb:active { background-color: #00ff00; }
-#rtl { appearance: base; direction: rtl; width: 100px; height: 22px; }
+#rtl { appearance: base; direction: rtl; width: 100px; height: 22px; margin: 0; }
 #rtl::slider-track { width: 80px; height: 4px; background-color: #222222; }
 </style></head><body>
 <input id="s" type="range" min="0" max="100" value="50">

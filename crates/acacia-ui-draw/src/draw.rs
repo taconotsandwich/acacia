@@ -32,6 +32,7 @@ pub(super) fn shape_draw_lists(store: &mut UIDocumentStore, fonts: &mut FontSyst
     let faces = fonts.face_count();
     for (_, state) in store.iter_mut() {
         let scale = state.atlas_scale;
+        let device_ratio = state.device_ratio();
         let render_mode = state.render_mode;
         state.for_each_live_node_mut(|mut live| {
             let next_shapes = {
@@ -43,6 +44,7 @@ pub(super) fn shape_draw_lists(store: &mut UIDocumentStore, fonts: &mut FontSyst
                 let font = (style.font_family.as_str(), style.font_weight, style.line_height);
                 if list.shapes.as_ref().is_some_and(|shapes| {
                     shapes.scale == scale
+                        && shapes.device_ratio == device_ratio
                         && shapes.faces == faces
                         && (shapes.font.0.as_str(), shapes.font.1, shapes.font.2) == font
                         && shapes.text.iter().flatten().all(|shaped| shaped.sdf == use_sdf)
@@ -54,7 +56,7 @@ pub(super) fn shape_draw_lists(store: &mut UIDocumentStore, fonts: &mut FontSyst
                     .iter()
                     .map(|item| {
                         (item.kind == UIDrawKind::Text).then(|| {
-                            let mut shaped = shape(fonts, style, item);
+                            let mut shaped = shape(fonts, style, item, device_ratio);
                             shaped.sdf = use_sdf;
                             shaped
                         })
@@ -66,6 +68,7 @@ pub(super) fn shape_draw_lists(store: &mut UIDocumentStore, fonts: &mut FontSyst
                 DrawShapes {
                     text,
                     scale,
+                    device_ratio,
                     faces,
                     font: (font.0.to_owned(), font.1, font.2),
                     revision: None,
@@ -106,12 +109,16 @@ pub(super) fn shape_draw_lists(store: &mut UIDocumentStore, fonts: &mut FontSyst
 
 /// One text item set in the element's font at the item's size, wrapping at the
 /// item's width when it has one.
-fn shape(fonts: &mut FontSystem, style: &ComputedStyle, item: &UIDrawItem) -> ShapedText {
+fn shape(fonts: &mut FontSystem, style: &ComputedStyle, item: &UIDrawItem, device_ratio: f32) -> ShapedText {
     let size = item.font_size;
     let metrics = fonts
         .metrics_source()
         .unit_metrics(&style.font_family, style.font_weight, style.font_style);
-    let mut shaper = TextShaper::new(fonts, size, style.line_height.resolve(size, metrics));
+    let mut shaper = TextShaper::new(
+        fonts,
+        size,
+        style.line_height.resolve_on_device_pixels(size, metrics, device_ratio),
+    );
     let attributes = TextAttributes {
         family: (style.font_family != "sans-serif").then_some(style.font_family.as_str()),
         weight: Some(style.font_weight),

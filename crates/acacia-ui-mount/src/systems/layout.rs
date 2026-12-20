@@ -219,10 +219,11 @@ fn publish_layout_end(state: &MountedUIInstance, mut stream: Option<&mut UIActio
 /// canvas, so the tree is taken out of `state` for the pass and put back.
 fn compute_canvas_layout(
     state: &mut MountedUIInstance,
-    font_system: Option<&mut FontSystem>,
+    mut font_system: Option<&mut FontSystem>,
     canvas_w: f32,
     canvas_h: f32,
 ) {
+    replaced::sync_control_intrinsic_sizes(state, font_system.as_deref_mut());
     super::scroll::invalidate_extents(state);
     let mut layout_tree = std::mem::take(&mut state.layout_tree);
     let mut delegate = super::inline_layout::CanvasInline {

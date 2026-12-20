@@ -135,7 +135,7 @@ fn convert_play_state(play_state: PlayState) -> UIPlayState {
     }
 }
 
-pub(super) fn compile_animation_inputs(
+pub(crate) fn compile_animation_inputs(
     stylesheets: &[Stylesheet],
     style: &ComputedStyle,
     media: MediaEnvironment,
@@ -144,15 +144,15 @@ pub(super) fn compile_animation_inputs(
     if style.animation_name.is_empty() {
         return Vec::new();
     }
+    let font_metrics = fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style);
     let context = acacia_ui_style::units::Context {
         font_size: style.font_size,
         root_font_size: style.root_font_size,
-        line_height: style.line_height.resolve(
-            style.font_size,
-            fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style),
-        ),
+        line_height: style
+            .line_height
+            .resolve_on_device_pixels(style.font_size, font_metrics, media.resolution),
         root_line_height: style.root_line_height,
-        font_metrics: fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style),
+        font_metrics,
         viewport: media.viewport,
         container: None,
         safe_area: media.safe_area,

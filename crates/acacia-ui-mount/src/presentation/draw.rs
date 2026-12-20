@@ -81,6 +81,8 @@ pub struct DrawShapes {
     pub text: Vec<Option<ShapedText>>,
     /// The display scale the glyphs were placed at.
     pub scale: f32,
+    /// The window device pixel ratio used to snap `line-height: normal`.
+    pub device_ratio: f32,
     /// How many faces the font system held when the text was set.
     pub faces: usize,
     /// The element's font family, weight and line height the text was set in.

@@ -543,7 +543,7 @@ fn is_replaced_or_control(view: MountedDom<'_>, idx: u32) -> bool {
     let tag = view.node(idx).tag.as_str();
     matches!(
         tag,
-        "img" | "video" | "svg" | "canvas" | "button" | "input" | "select" | "textarea" | "progress"
+        "img" | "video" | "svg" | "canvas" | "button" | "input" | "select" | "textarea" | "progress" | "meter"
     )
 }
 
@@ -713,12 +713,12 @@ fn partition_block_container(view: MountedDom<'_>, node: u32, discovery: &Discov
 }
 
 fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Discovery) -> bool {
+    if crate::systems::controls::is_text_input(view, node) {
+        return false;
+    }
     // A run held on an initially empty element uses the same anonymous
     // formatting context as authored text children, without adding DOM nodes.
-    if view.text(node).is_some()
-        && !crate::systems::controls::is_text_input(view, node)
-        && !crate::systems::controls::select::is_select(view, node)
-    {
+    if view.text(node).is_some() && !crate::systems::controls::select::is_select(view, node) {
         return true;
     }
     if matches!(
