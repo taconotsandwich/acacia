@@ -93,6 +93,9 @@ pub extern "C" fn acacia_test_world_assemble_renderers(quality_levels: u32) -> a
             ..acacia_loader::RendererManifest::default()
         };
         let assembled = acacia_scripting_core::ffi::access::write_world(|world| {
+            if world.get_resource::<acacia_render::AcaciaRenderer>().is_none() {
+                world.insert_resource(acacia_render::AcaciaRenderer::new());
+            }
             acacia_render::config::assemble_renderers(world, &manifest)
         });
         match assembled {

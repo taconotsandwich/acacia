@@ -12,8 +12,18 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
     [Group("Feature")]
     [InspectorName("Enabled")]
     [InspectorOrder(0)]
-    [EndGroup]
     private bool _enabled = true;
+
+    [SerializeField]
+    [InspectorName("Event")]
+    [InspectorOrder(1)]
+    private RenderPassEvent? _event;
+
+    [SerializeField]
+    [InspectorName("Order")]
+    [InspectorOrder(2)]
+    [EndGroup]
+    private int? _order;
 
     public bool Enabled
     {
@@ -21,11 +31,36 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
         set => _enabled = value;
     }
 
-    internal abstract AcaciaRenderFeatureId FeatureId { get; }
+    public RenderPassEvent? Event
+    {
+        get => _event;
+        set
+        {
+            if (value is { } renderPassEvent)
+                EnumGuards.ThrowIfUndefined(renderPassEvent, nameof(value));
+            _event = value;
+        }
+    }
+
+    public int? Order
+    {
+        get => _order;
+        set => _order = value;
+    }
+
+    internal virtual AcaciaRenderFeatureId FeatureId => new(GetType().FullName ?? GetType().Name);
     public virtual string DisplayName => FeatureId.ToString();
 
     /// <summary>True when this feature can be serialized into the native render pipeline today.</summary>
     internal bool IsNativeBacked => AcaciaRendererAsset.IsNativeBackedFeatureId(FeatureId);
+
+    /// <summary>True when this feature is a user-defined script feature rather than a built-in feature.</summary>
+    internal bool IsScriptFeature => !IsNativeBacked && !AcaciaRendererAsset.IsKnownFeatureId(FeatureId);
+
+    /// <summary>Declare per-camera passes for a script render feature.</summary>
+    protected virtual void AddPasses(AcaciaRenderPasses passes, AcaciaRenderCamera camera) { }
+
+    internal void RecordPasses(AcaciaRenderPasses passes, AcaciaRenderCamera camera) => AddPasses(passes, camera);
 
     internal virtual IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         Array.Empty<AcaciaRenderFeatureSetting>();
