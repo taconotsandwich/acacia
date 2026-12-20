@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::str::FromStr;
 
-use acacia_editor_rs::ui::{UIDocumentInstanceId, UIEventId, UIEventPhase};
+use acacia_editor_rs::ui::UIDocumentInstanceId;
 use acacia_editor_rs::{EditorGui, EditorGuiError, UIPresentationError};
 
 use acacia_audio_session_editor::document::action_text;
@@ -48,7 +48,7 @@ pub(super) fn on_click<W: 'static>(
     run: impl Fn(&mut W) + 'static,
 ) -> Result<(), EditorGuiError> {
     gui.on_action(id, move |window, _, action| {
-        if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
+        if action.event_type() == "click" {
             run(window);
         }
         Ok(())
@@ -62,7 +62,7 @@ pub(super) fn on_field<W: 'static>(
     field: fn(&mut W) -> &mut String,
 ) -> Result<(), EditorGuiError> {
     gui.on_action(id, move |window, _, action| {
-        if let Some(text) = action_text(&action)? {
+        if let Some(text) = action_text(action)? {
             *field(window) = text;
         }
         Ok(())

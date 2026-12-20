@@ -386,7 +386,7 @@ fn collect_element(
     let interactive = style.pointer_events != PointerEvents::None
         && (control_kind(view, idx).is_some()
             || is_focusable(view, idx)
-            || !node.on_events.is_empty()
+            || instance.code_listeners.has_any_on(elem_id)
             || node.attribute("command").is_some());
     let focused = mounted_node.pseudo_state.contains(PseudoState::FOCUS) || instance.focused_node == Some(idx);
     let hovered = mounted_node.pseudo_state.contains(PseudoState::HOVER) || instance.hovered_node == Some(idx);

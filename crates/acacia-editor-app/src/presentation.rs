@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_editor_host::{
-    presentation::{PresentationEndpoint, PresentationPayload, PresentationProvider},
+    presentation::{PresentationEndpoint, PresentationPayload, PresentationProvider, PresentationUIEvent},
     session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle},
 };
 use acacia_ui_script::{UIPresentationForward, UIPresentationForwarder, UIPresentationProxy};
@@ -44,14 +44,16 @@ impl PresentationEndpoint for EditorPresentation {
             .map_err(acacia_editor_host::presentation::PresentationError::endpoint)
     }
 
-    fn read_actions(
-        &self,
-        cursor: u64,
-        canvas: Entity,
-    ) -> Result<Vec<u8>, acacia_editor_host::presentation::PresentationError> {
+    fn take_events(&self, canvas: Entity) -> Vec<PresentationUIEvent> {
         self.0
-            .read_actions(acacia_ui_api::UIActionCursor::new(cursor), Some(canvas))
-            .map_err(acacia_editor_host::presentation::PresentationError::endpoint)
+            .take_event_wire(canvas)
+            .into_iter()
+            .map(|event| PresentationUIEvent {
+                frame: event.frame,
+                sequence: event.sequence,
+                wire: event.wire,
+            })
+            .collect()
     }
 }
 
@@ -89,7 +91,7 @@ pub fn forward_presentation(world: &mut acacia_ecs::World) {
     let raises_nothing = canvases.is_empty()
         && overlays.is_empty()
         && settings_page.is_none()
-        && forward.as_ref().is_none_or(|forward| forward.actions().is_empty());
+        && forward.as_ref().is_none_or(|forward| forward.events().is_empty());
     match forward {
         Some(forward) if raises_nothing => session.pass_on_presentation(Box::new(forward)),
         forward => {

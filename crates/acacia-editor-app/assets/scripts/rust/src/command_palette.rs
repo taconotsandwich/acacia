@@ -1,13 +1,13 @@
 use std::collections::BTreeSet;
 
 use acacia_editor::state::EditorPanelSnapshot;
-use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIPropertyId};
-use acacia_ui_script::{
-    UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot,
-};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIPropertyId};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowMenu, WindowMenuEntry};
 
-use crate::{authoring::EditorAuthoring, dock::DockFrame, elements::Elements, follow_up::FollowUp, presentation};
+use crate::{
+    authoring::EditorAuthoring, dock::DockFrame, elements::Elements, follow_up::FollowUp, presentation, ui_event,
+};
 
 const MAX_DEFAULT_PER_DYNAMIC_KIND: usize = 32;
 const MAX_RESULTS: usize = 80;
@@ -113,7 +113,7 @@ impl CommandPalette {
 
     pub fn handle_event(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         elements: &Elements,
         mut commands: Option<&mut UIPresentationCommands>,
     ) -> Option<PaletteEvent> {
@@ -121,16 +121,16 @@ impl CommandPalette {
             return None;
         }
         let id = event.authored_id();
-        if id == "command-palette-dialog" && event.what() == (UIEventId::Popup, UIEventPhase::End) {
+        if id == "command-palette-dialog" && ui_event::is_popup_close(event) {
             self.dialog = None;
             self.close(commands.as_deref_mut());
             return Some(PaletteEvent::Consumed);
         }
         if id == "command-palette-input"
-            && event.what() == (UIEventId::Input, UIEventPhase::End)
+            && event.event_type() == "input"
             && event.subject() == UIPropertyId::TEXT.value()
         {
-            if let Some(text) = event.text() {
+            if let Some(text) = ui_event::text(event) {
                 self.query = text.to_owned();
                 self.selected = 0;
                 self.reset_scroll = true;
@@ -138,33 +138,31 @@ impl CommandPalette {
             }
             return Some(PaletteEvent::Consumed);
         }
-        if id == "command-palette-input" && event.what() == (UIEventId::Submit, UIEventPhase::End) {
+        if id == "command-palette-input" && event.event_type() == "submit" {
             if let Some(target) = self.take_selected(commands.as_deref_mut()) {
                 return Some(PaletteEvent::Activate(target));
             }
             return Some(PaletteEvent::Consumed);
         }
-        if let Some(UIActionPayloadData::Command(cmd)) = event.payload()
-            && event.what() == (UIEventId::Command, UIEventPhase::End)
+        if let Some(cmd) = event.as_command()
+            && event.event_type() == "command"
         {
-            if cmd.action == acacia_ui_api::UIActionId::from_name("--command-palette-cancel") {
+            if cmd.command == acacia_ui_api::UIActionId::from_name("--command-palette-cancel") {
                 self.close(commands.as_deref_mut());
                 return Some(PaletteEvent::Consumed);
             }
-            if cmd.action == acacia_ui_api::UIActionId::from_name("--command-palette-select")
-                && let Some(key) = event.item_text_key()
+            if cmd.command == acacia_ui_api::UIActionId::from_name("--command-palette-select")
+                && let Some(key) = ui_event::item_text_key(event)
                 && let Some(target) = self.take_by_key(key, commands.as_deref_mut())
             {
                 return Some(PaletteEvent::Activate(target));
             }
         }
-        if event.what() == (UIEventId::Click, UIEventPhase::End)
+        if event.event_type() == "click"
             && event
-                .action
-                .collection_view
-                .get()
+                .collection_view()
                 .is_some_and(|view| Some(view) == elements.get("command-palette-results"))
-            && let Some(key) = event.item_text_key()
+            && let Some(key) = ui_event::item_text_key(event)
             && let Some(target) = self.take_by_key(key, commands)
         {
             return Some(PaletteEvent::Activate(target));

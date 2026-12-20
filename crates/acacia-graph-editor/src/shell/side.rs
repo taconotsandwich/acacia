@@ -13,8 +13,8 @@ use crate::{
 };
 use acacia_editor::{presentation::inspector::asset_reference_label, state::AssetEntry};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton};
-use acacia_ui_script::{UIActionEvent, UICollectionRow, UIPresentationSnapshot};
+use acacia_ui_api::{UIElementId, UIPointerButton};
+use acacia_ui_script::{UICollectionRow, UIEvent, UIPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use super::{
@@ -23,7 +23,7 @@ use super::{
     rows::property_item,
     sliders::Sliders,
 };
-use acacia_editor_ui::elements::Elements;
+use acacia_editor_ui::{elements::Elements, ui_event};
 
 const POINT_RADIUS: f32 = 6.0;
 
@@ -221,21 +221,19 @@ fn position_text(plane: &GraphPointPlane, [x, y]: [f32; 2]) -> String {
 impl Graph {
     pub(super) fn handle_plane(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();
         if id != "graph-point-plane" && id != "graph-plane-point" {
             return None;
         }
-        let UIActionPayloadData::Pointer(pointer) = event.payload()? else {
-            return None;
-        };
-        let at = [pointer.window_x, pointer.window_y];
+        let pointer = event.as_pointer()?;
+        let at = [pointer.client_x, pointer.client_y];
         let panel = self.panel.as_ref()?;
         let plane = panel.point_plane.as_ref()?;
-        match event.what() {
-            (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary => {
+        match event.event_type() {
+            "pointerdown" if pointer.button == UIPointerButton::Primary => {
                 let target = Target {
                     asset: panel.asset,
                     revision: panel.revision,
@@ -244,15 +242,15 @@ impl Graph {
                     component: -1,
                 };
                 if id == "graph-plane-point" {
-                    let index = event.item_text_key()?.parse().ok()?;
+                    let index = ui_event::item_text_key(event)?.parse().ok()?;
                     self.plane.cancel(&mut self.input.access);
                     self.plane.drag = Some(Drag {
-                        source: event.source(),
+                        source: event.target(),
                         window: event.window(),
                         index,
                         target,
                     });
-                    self.input.access.push((event.source(), true));
+                    self.input.access.push((event.target(), true));
                     return Some(Ok(()));
                 }
                 let field = plane.position.clone();
@@ -264,13 +262,13 @@ impl Graph {
                         .0
                 }))
             }
-            (UIEventId::Hover, UIEventPhase::Update) => {
-                self.plane.drag.as_ref().filter(|drag| drag.source == event.source())?;
+            "pointermove" => {
+                self.plane.drag.as_ref().filter(|drag| drag.source == event.target())?;
                 self.plane.preview = Some(self.plane.place(at, plane.two_axes));
                 Some(Ok(()))
             }
-            (UIEventId::Press, UIEventPhase::End) => {
-                let drag = self.plane.drag.as_ref().filter(|drag| drag.source == event.source())?;
+            "pointerup" => {
+                let drag = self.plane.drag.as_ref().filter(|drag| drag.source == event.target())?;
                 let (index, target) = (drag.index, drag.target.clone());
                 let moved = self.plane.preview.take();
                 self.plane.cancel(&mut self.input.access);
@@ -299,10 +297,10 @@ impl Graph {
 
     pub(super) fn handle_variable(
         &self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
-        if event.what() != (UIEventId::Command, UIEventPhase::End) {
+        if event.event_type() != "command" {
             return None;
         }
         match event.authored_id() {
@@ -312,7 +310,7 @@ impl Graph {
                     asset: panel.asset,
                     revision: panel.revision,
                     owner: String::new(),
-                    property: event.item_text_key()?.to_owned(),
+                    property: ui_event::item_text_key(event)?.to_owned(),
                     component: -1,
                 };
                 Some(commit_edit(target, session, |session, target| {

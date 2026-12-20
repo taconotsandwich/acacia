@@ -145,35 +145,42 @@ impl UIPropertyBackend for MountUIPropertyBackend {
         if events.is_empty() {
             return;
         }
-        let resources = world.resources();
-        let Some(store) = resources.borrow::<UIDocumentStore>() else {
-            return;
-        };
-        let Some(state) = store.get(canvas) else {
-            return;
-        };
-        let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-        let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
-        let window = state.target_window;
-        for &(element, key) in events {
-            let Ok(node_idx) = state.resolve(element) else {
-                continue;
+        let mut queued = false;
+        {
+            let resources = world.resources();
+            let Some(store) = resources.borrow::<UIDocumentStore>() else {
+                return;
             };
-            if state.view().live_node(node_idx).is_none() {
-                continue;
+            let Some(state) = store.get(canvas) else {
+                return;
             };
-            if crate::systems::motion_events::heard(state.dom(), node_idx, key.id, key.phase) {
-                crate::systems::push_ui_event(
-                    state,
-                    stream.as_mut(),
-                    canvas,
-                    UIActionSource::new(state, node_idx),
-                    window,
-                    key,
-                    UIActionModifiers::EMPTY,
-                    UIActionPayloadData::None,
-                );
+            let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+            let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
+            let window = state.target_window;
+            for &(element, key) in events {
+                let Ok(node_idx) = state.resolve(element) else {
+                    continue;
+                };
+                if state.view().live_node(node_idx).is_none() {
+                    continue;
+                };
+                if crate::systems::motion_events::heard(state, node_idx, key.id, key.phase) {
+                    crate::systems::push_ui_event(
+                        state,
+                        stream.as_mut(),
+                        canvas,
+                        UIActionSource::new(state, node_idx),
+                        window,
+                        key,
+                        UIActionModifiers::EMPTY,
+                        UIActionPayloadData::None,
+                    );
+                    queued = true;
+                }
             }
+        }
+        if queued {
+            while crate::action_events::dispatch::dispatch_next(world).is_some() {}
         }
     }
 }

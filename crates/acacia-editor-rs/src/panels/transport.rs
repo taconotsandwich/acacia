@@ -115,22 +115,20 @@ impl Panels {
                 .push("The editor panel canvas is not mounted".into());
             return;
         }
-        if panel.gui.canvas.replace(canvas) != canvas {
-            panel.gui.cursor.set(None);
-        }
-        let failures = crate::gui::read_actions(
-            &panel.gui,
-            |cursor| {
+        panel.gui.canvas.set(canvas);
+        let failures = crate::gui::take_events(
+            canvas,
+            || {
                 let value = self.context.transport(HostRequest::Presentation {
                     owner: panel.surface.target.clone(),
                     instance: panel.surface.instance,
                     canvas,
-                    operation: PresentationOperation::ReadActions { cursor },
+                    operation: PresentationOperation::TakeEvents,
                 })?;
                 Ok(serde_json::from_value(value)?)
             },
             || panel.surface.active.get() && panel.gui.canvas.get() == canvas,
-            |action| panel.invoke(|code| code.action(action)),
+            |event| panel.invoke(|code| code.action(event)),
         );
         self.failures.borrow_mut().extend(failures);
     }

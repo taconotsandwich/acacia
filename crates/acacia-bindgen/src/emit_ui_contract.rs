@@ -62,12 +62,17 @@ pub fn emit() -> String {
     emit_event_table(&mut text);
     text.push_str("}\n");
     for (visibility, name, summary) in [
-        ("public", "UIEventId", "What a semantic UI action is about."),
-        ("public", "UIEventPhase", "Which stage of an event an action reports."),
+        ("internal", "UIEventId", "Internal wire identifier for a UI event."),
+        ("internal", "UIEventPhase", "Internal wire stage for a UI event."),
         (
             "internal",
+            "UIActionPayloadKind",
+            "Internal wire payload kind for a UI event record.",
+        ),
+        (
+            "public",
             "UIDispatchPhase",
-            "Which part of DOM dispatch delivered an action.",
+            "Which part of DOM dispatch delivered an event.",
         ),
         (
             "public",
@@ -137,7 +142,36 @@ fn emit_event_propagation(text: &mut String) {
     emit_event_flag(text, "Composed", "is composed", |row| row.composed);
     text.push('\n');
     emit_event_flag(text, "Cancelable", "is cancelable", |row| row.cancelable);
+    text.push('\n');
+    emit_event_names(text);
     text.push_str("}\n");
+}
+
+fn emit_event_names(text: &mut String) {
+    let name = |variants: &[AbiVariantDesc], value: u32| {
+        variants
+            .iter()
+            .find(|variant| variant.discriminant == value)
+            .map(|variant| variant.name)
+            .unwrap_or_else(|| panic!("the manifest names value {value}"))
+    };
+    let (ids, phases) = (enum_variants("UIEventId"), enum_variants("UIEventPhase"));
+    text.push_str(concat!(
+        "    /// <summary>Canonical lowercase DOM event name for the wire event and phase.</summary>\n",
+        "    internal static string EventName(this UIEventId id, UIEventPhase phase) => (id, phase) switch\n",
+        "    {\n",
+    ));
+    for row in acacia_ui_api::UI_EVENT_NAMES {
+        writeln!(
+            text,
+            "        (UIEventId.{}, UIEventPhase.{}) => \"{}\",",
+            name(ids, row.id.to_u32()),
+            name(phases, row.phase.to_u32()),
+            row.name
+        )
+        .unwrap();
+    }
+    text.push_str("        _ => string.Empty,\n    };\n");
 }
 
 /// One `UIEventId` extension method, `method`, saying whether the published
@@ -158,7 +192,7 @@ fn emit_event_flag(text: &mut String, method: &str, does: &str, answers: fn(&UIE
     .unwrap();
     writeln!(
         text,
-        "    public static bool {method}(this UIEventId id, UIEventPhase phase) => (id, phase) switch\n    {{"
+        "    internal static bool {method}(this UIEventId id, UIEventPhase phase) => (id, phase) switch\n    {{"
     )
     .unwrap();
     for row in acacia_ui_api::UI_EVENT_TABLE.iter().filter(|row| answers(row)) {

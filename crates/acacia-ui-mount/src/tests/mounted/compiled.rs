@@ -1,9 +1,7 @@
 use acacia_binary::typed_payload;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui_api::{
-    UIAuthoringDigest, UIBindingId, UIEventId, UIEventPhase, UIEventSet, UIPropertyId, merge_authoring_fragments,
-};
+use acacia_ui_api::{UIAuthoringDigest, UIBindingId, UIPropertyId, merge_authoring_fragments};
 use acacia_ui_style::{
     CssProperty, Declaration, MediaEnvironment, Viewport, parse_container_condition, parse_inline_style,
     parse_media_condition, parse_stylesheet,
@@ -100,10 +98,6 @@ fn fixture() -> Fixture {
                     local_id: None,
                     attributes: Vec::new(),
                     inline_style: Vec::new(),
-                    on_events: UIEventSet::EMPTY,
-                    stop_events: UIEventSet::EMPTY,
-                    capture_events: UIEventSet::EMPTY,
-                    capture_stop_events: UIEventSet::EMPTY,
                     is_select_picker: false,
                     children: vec![PANEL],
                 }),
@@ -121,10 +115,6 @@ fn fixture() -> Fixture {
                         value: play,
                     }],
                     inline_style: declarations("color: red"),
-                    on_events: UIEventSet::of(UIEventId::Click, UIEventPhase::End),
-                    stop_events: UIEventSet::of(UIEventId::Scroll, UIEventPhase::End),
-                    capture_events: UIEventSet::of(UIEventId::Focus, UIEventPhase::Start),
-                    capture_stop_events: UIEventSet::of(UIEventId::Hover, UIEventPhase::End),
                     is_select_picker: false,
                     children: vec![TEXT],
                 }),
@@ -263,20 +253,6 @@ fn the_projected_dom_carries_the_identity_the_compiler_resolved() {
     assert_eq!(panel.attribute("class"), None);
     assert_eq!(panel.attribute("style"), None);
     assert_eq!(panel.attributes.len(), 1);
-    assert_eq!(panel.on_events, UIEventSet::of(UIEventId::Click, UIEventPhase::End));
-    assert_eq!(panel.stop_events, UIEventSet::of(UIEventId::Scroll, UIEventPhase::End));
-    assert_eq!(
-        panel.capture_events,
-        UIEventSet::of(UIEventId::Focus, UIEventPhase::Start)
-    );
-    assert_eq!(
-        panel.capture_stop_events,
-        UIEventSet::of(UIEventId::Hover, UIEventPhase::End)
-    );
-    assert_eq!(projected.dom.any_on_events, panel.on_events);
-    assert_eq!(projected.dom.any_stop_events, panel.stop_events);
-    assert_eq!(projected.dom.any_capture_events, panel.capture_events);
-    assert_eq!(projected.dom.any_capture_stop_events, panel.capture_stop_events);
     assert_eq!(projected.dom.node(2).text(), Some("hi"));
     assert_eq!(projected.dom.nodes[1].children, vec![2]);
     assert_eq!(projected.dom.nodes[2].parent, Some(1));

@@ -15,25 +15,32 @@ extern crate alloc;
 extern crate std;
 
 pub mod ids;
+pub mod propagation;
 pub mod queue;
 pub mod table;
 pub mod wire;
 
 pub use acacia_value::ValueShape;
 pub use ids::{EventBlock, EventId, EventPhase};
+pub use propagation::{
+    DispatchPhase, ListenerId, ListenerOptions, ListenerSlot, ListenerSlots, PropagationOutcome, propagate,
+};
+#[cfg(feature = "ecs")]
+pub use propagation::{
+    EntityEventCallback, EntityEventContext, EventListeners, ancestor_chain, dispatch_on_parent_chain,
+    install_entity_listener_cleanup,
+};
 #[cfg(feature = "ecs")]
 pub use queue::{EngineEvent, EngineEventIter};
 pub use queue::{
     EngineEventEntry, EngineEventQueue, EventDraft, EventDrainQuery, MAX_FRAME_ARENA_BYTES, RETAINED_EVENT_FRAMES,
     entity_to_u64, u64_to_entity,
 };
-#[cfg(feature = "std")]
-pub use queue::{ThreadEventProxyReader, read_thread_event_proxy, set_thread_event_proxy};
 pub use table::{ENGINE_EVENT_TABLE, EventPayloadKind, EventTableRow, domain_block_name, lookup_event_row};
 pub use wire::{
     ArenaReader, ArenaWriter, BATCH_STATUS_CURSOR_OVERRUN, BATCH_STATUS_INSUFFICIENT_BUFFER,
-    BATCH_STATUS_INVALID_CURSOR, DRAIN_FLAG_ADVANCE_CURSOR, DRAIN_FLAG_ALLOW_UI_PROXY, FfiEngineEvent,
-    FfiEngineEventBatchInfo, decode_value, encode_value,
+    BATCH_STATUS_INVALID_CURSOR, DRAIN_FLAG_ADVANCE_CURSOR, FfiEngineEvent, FfiEngineEventBatchInfo, decode_value,
+    encode_value,
 };
 
 #[cfg(test)]

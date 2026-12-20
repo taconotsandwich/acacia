@@ -2,15 +2,12 @@ use acacia_app::App;
 use acacia_ecs::{Entity, Phase};
 use acacia_script_fields::PendingScriptFields;
 use acacia_ui_script::{
-    UIPresentationCommands, UIPresentationSnapshot, UIScriptActionCursor, UIScriptCommandResults,
-    ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
+    UIPresentationCommands, UIPresentationSnapshot, UIScriptCommandResults, ui_script_command_system,
+    ui_script_snapshot_system,
 };
 use {
     acacia_events::EngineEventQueue,
-    acacia_ui_api::{
-        UIActionModifiers, UIActionPayload, UIActionPayloadData, UICommandError, UIElementId, UIEventId, UIEventPhase,
-        UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
-    },
+    acacia_ui_api::UICommandError,
     acacia_ui_mount::{UIActionQueueExt, UIDocumentStore},
 };
 
@@ -27,10 +24,6 @@ mod mounted;
 #[path = "ui_plugin/quit.rs"]
 mod quit;
 
-/// A window number no default path produces, so reading it back proves the
-/// action crossed intact rather than arriving zeroed.
-const WINDOW: u64 = 27;
-
 /// Author `script` on a fresh entity, exactly as a node loader stages one,
 /// and return the entity.
 fn author_on_new(app: &mut App, script: &str) -> Entity {
@@ -45,52 +38,16 @@ fn author_on_new(app: &mut App, script: &str) -> Entity {
     entity
 }
 
-/// Install the resources and the three passes `UIPlugin` installs for the
+/// Install the resources and the two passes `UIPlugin` installs for the
 /// script surface, at the phases it installs them at.
 fn install_presentation_surface(app: &mut App) {
     app.add_resource(UIDocumentStore::new());
     app.add_resource(EngineEventQueue::new());
     app.add_resource(UIPresentationCommands::new());
     app.add_resource(UIPresentationSnapshot::new());
-    app.add_resource(UIScriptActionCursor::new());
     app.add_resource(UIScriptCommandResults::default());
-    app.world.register_event::<acacia_ui_script::UIActionEvent>();
-    app.add_exclusive_system(Phase::EarlyUpdate, ui_script_action_publish_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_script_command_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_script_snapshot_system);
-}
-
-/// Report one click on the stream the way the input pass reports one.
-fn push_click(app: &mut App) {
-    let stream = app
-        .world
-        .get_resource_mut::<EngineEventQueue>()
-        .expect("the stream was installed above");
-    stream.begin_frame();
-    let pushed = stream.push_ui_action(
-        Entity::new(1, 1),
-        acacia_ui_mount::UIActionSource {
-            node: 0,
-            element: UIElementId::new(4, 1),
-            ..Default::default()
-        },
-        WINDOW,
-        UIEventId::Click.at(UIEventPhase::End),
-        UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Pointer(UIPointerFacts {
-            pointer: UIPointerId::new(1),
-            pointer_type: UIPointerType::Mouse,
-            button: UIPointerButton::Primary,
-            buttons: UIPointerButtons::EMPTY,
-            window_x: 1.0,
-            window_y: 2.0,
-            delta_x: 0.0,
-            delta_y: 0.0,
-            pressure: UIUnitScalar::ZERO,
-            click_count: 1,
-        })),
-    );
-    assert!(pushed, "the stream accepts a well-formed action");
 }
 
 #[test]
@@ -107,7 +64,10 @@ fn a_linked_script_drives_the_presentation_surface() {
     author_on_new(&mut app, DRIVER);
     run_native_boot_attach(&mut app).expect("boot attach should succeed");
 
-    push_click(&mut app);
+    app.world
+        .get_resource_mut::<EngineEventQueue>()
+        .expect("the stream was installed above")
+        .begin_frame();
     app.run_once();
 
     // Both scripts ticked, or every assertion below is vacuous.
@@ -120,24 +80,6 @@ fn a_linked_script_drives_the_presentation_surface() {
         script_fixture::script_ui_plugin_driver_updates(),
         1,
         "the command-writing script must have ticked"
-    );
-
-    // The action the host pushed reached the script in the frame that produced
-    // it, payload intact.
-    assert_eq!(
-        script_fixture::script_ui_plugin_action_count(),
-        1,
-        "the linked script must read the action published by the host"
-    );
-    assert_eq!(
-        script_fixture::script_ui_plugin_action_event(),
-        UIEventId::Click.to_u32(),
-        "the script read an action, but not the one the host pushed"
-    );
-    assert_eq!(
-        script_fixture::script_ui_plugin_action_window(),
-        WINDOW,
-        "the action's payload must survive the crossing intact"
     );
 
     // The write half: the queue the host owns holds what the plugin put there.
@@ -195,13 +137,6 @@ fn a_linked_script_drives_the_presentation_surface() {
         "the snapshot the script read must be stamped with the frame that published it"
     );
 
-    // The action was published once. A second frame republishes nothing, and the
-    // driver's guard leaves the queue alone, so neither half replays.
-    assert_eq!(
-        script_fixture::script_ui_plugin_action_count(),
-        0,
-        "an action is published to a cursor once, not on every frame after it"
-    );
     assert_eq!(script_fixture::script_ui_plugin_reader_updates(), 2);
     assert_eq!(script_fixture::script_ui_plugin_driver_updates(), 2);
 }

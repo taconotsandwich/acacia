@@ -4,8 +4,7 @@
 use acacia_audio::{AudioEvent, EventLayer, Instrument};
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
-use acacia_editor_rs::ui::presentation::UIActionEvent;
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
+use acacia_editor_rs::ui::UIEvent;
 use acacia_editor_rs::{CurveEdit, CurvePoint};
 
 use crate::curve::{CurveOutcome, parameter_axis};
@@ -253,17 +252,17 @@ impl AudioPanel for BlendPanel {
         self.show(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id()?;
-        if let Some(text) = action_text(&action)? {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: &UIEvent) -> Result<(), PanelError> {
+        let id = action.authored_id();
+        if let Some(text) = action_text(action)? {
             return self.type_parameter(host, &text);
         }
-        match self.curve.action(id, &action)? {
+        match self.curve.action(id, action)? {
             CurveOutcome::Redraw => return Ok(self.curve.present(host.presentation)?),
             CurveOutcome::Edit(edit) => return self.commit(host, edit),
             CurveOutcome::Unrelated => {}
         }
-        if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
+        if action.event_type() != "click" {
             return Ok(());
         }
         let known =

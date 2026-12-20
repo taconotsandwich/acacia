@@ -28,7 +28,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `LauncherShell`, the `#[script]` that reads `UIActionEvent`, `UIPresentationSnapshot`, the window and its `TextInputClaims`, and writes `UIPresentationCommands`, `UITextEditQueue`, `WindowCommands` and `WindowMenus` |
+| crate root (`src/lib.rs`) | `LauncherShell`, the `#[script]` that binds DOM capture listeners on `document.root` for `UIEvent` delivery, reads `UIPresentationSnapshot`, the window and its `TextInputClaims`, and writes `UIPresentationCommands`, `UITextEditQueue`, `WindowCommands` and `WindowMenus` |
 | `app_menu` | Builds the native application, Edit, and Window menus, Edit enabled while the UI claims the window's text input, and maps Edit commands to `UITextEditQueue` text edits |
 | `state` | `LauncherState`, `Tab`, `FolderTarget`, `DeleteRequest`, and the state changes the commands make |
 | `commands` | `COMMANDS` and `dispatch`: each authored action and field edit applied to the state |
@@ -54,11 +54,12 @@ Package: none. Zone: tooling.
 
 ## Flow
 
-The UI raises a `UIActionEvent`. `LauncherShell` first calls
+The UI dispatches `UIEvent`s to `LauncherShell`'s root capture listeners,
+which queue them for the frame's `Update`. `LauncherShell` first calls
 `LauncherState::poll`, which turns the controller's `EditorNews` into
 status text and project notices, and bumps the revision when a start
 moves on, ends or exits, and each second of one under way. A window that
-regains focus rescans the projects. The shell then hands each unseen
+regains focus rescans the projects. The shell then hands each queued
 event to `keys`, `menu` and `commands::dispatch`, applies the key
 presses, opens a native context menu when one is asked for, and hands
 copied text to the window clipboard. `open-editor` calls
@@ -68,7 +69,8 @@ input.
 
 ## Invariants and decisions
 
-1. Events are applied once: the script tracks the last action sequence.
+1. Root capture listeners are rebound whenever the mounted document instance or
+   generation changes, and queued events are drained once per `Update`.
 2. A reloaded document gets a full publish; the collection rows are
    cleared when the document instance or generation changes.
 3. Only one folder and one delete dialog are requested at a time

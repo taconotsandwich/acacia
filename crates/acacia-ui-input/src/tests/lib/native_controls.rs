@@ -26,7 +26,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [20.0, 12.0], &[]);
     assert_eq!(canvas(&world, entity).focused_node, Some(input));
     // The stream never drains; read forward from here instead.
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
 
     pointer_frame(&mut world, [100.0, 12.0], &["LeftButton"]);
     pointer_frame(&mut world, [100.0, 12.0], &[]);
@@ -77,7 +77,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         .layout_rect(input)
         .expect("the field is laid out");
     let on_clear = [field.x + field.width - 4.0, field.y + field.height * 0.5];
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     pointer_frame(&mut world, on_clear, &["LeftButton"]);
     assert_eq!(field_text(&world, entity, input), "");
     let changes = world

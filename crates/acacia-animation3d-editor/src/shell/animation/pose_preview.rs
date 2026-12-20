@@ -5,8 +5,8 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_graph_editor::session::GraphEditing;
 #[cfg(feature = "graph")]
 use acacia_graph_editor::snapshot::GraphSnapshot;
-use acacia_ui_api::{UIDocumentInstanceId, UIEventId, UIEventPhase};
-use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
 
 use super::pose_layers::{Drafts, PoseLayers};
 use acacia_editor_ui::presentation::{flag, text};
@@ -91,7 +91,7 @@ impl PosePreview {
 
     pub(super) fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if let Some(result) = self.layers.handle(event, session) {
@@ -99,7 +99,7 @@ impl PosePreview {
         }
         let id = event.authored_id().to_string();
         if id == "pose-preview-parameter" {
-            let name = event.item_text_key()?.to_string();
+            let name = acacia_editor_ui::ui_event::item_text_key(event)?.to_string();
             let row = name.clone();
             return self.parameters.follow(
                 event,
@@ -112,10 +112,10 @@ impl PosePreview {
                 move |session, value| session.set_pose_parameter(&name, &value),
             );
         }
-        if !id.starts_with("pose-preview-") || event.what() != (UIEventId::Command, UIEventPhase::End) {
+        if !id.starts_with("pose-preview-") || event.event_type() != "command" {
             return None;
         }
-        let row = event.item_text_key().and_then(state_of_row);
+        let row = acacia_editor_ui::ui_event::item_text_key(event).and_then(state_of_row);
         let result = session.command(move |session| match (id.as_str(), row) {
             ("pose-preview-open", _) => {
                 let Some(graph) = session.graphs().graph_snapshot() else {

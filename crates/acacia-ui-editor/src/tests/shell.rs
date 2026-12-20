@@ -10,8 +10,7 @@ use acacia_ui_mount::{
     systems::{layout::ui_layout_system, style::ui_style_resolution_system},
 };
 use acacia_ui_script::{
-    UIActionEvent, UIPresentationCommands, UIPresentationSnapshot, UIScriptActionCursor, UIScriptCommandResults,
-    ui_script_action_publish_system, ui_script_command_system,
+    UIPresentationCommands, UIPresentationSnapshot, UIScriptCommandResults, ui_script_command_system,
 };
 use acacia_ui_style::LengthPercentageAuto;
 
@@ -25,12 +24,10 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
     app.world.insert_resource(UIDocumentStore::new());
     app.world.insert_resource(UIPresentationCommands::new());
     app.world.insert_resource(UIPresentationSnapshot::new());
-    app.world.insert_resource(UIScriptActionCursor::new());
     app.world.insert_resource(UIScriptCommandResults::default());
-    app.world.register_event::<UIActionEvent>();
 
     let doc = acacia_editor_test_support::ui_documents::document(
-        r#"<!DOCTYPE html><html><body><div id="box" acacia-on="layout"></div></body></html>"#,
+        r#"<!DOCTYPE html><html><body><div id="box"></div></body></html>"#,
     );
     let canvas = app.world.spawn();
     app.world
@@ -38,15 +35,24 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
         .insert(canvas, MountedUIInstance::new(Arc::new(doc), None));
     ui_style_resolution_system(&mut app.world);
     ui_layout_system(&mut app.world);
-    ui_script_action_publish_system(&mut app.world);
-
-    let event = app
-        .world
-        .read_events::<UIActionEvent>()
-        .expect("layout action published")
-        .first()
-        .expect("layout action event present")
-        .clone();
+    let event = {
+        let store = app.world.resource::<UIDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        let node = state.find_authored_node("box").unwrap();
+        let source = acacia_ui_mount::UIActionSource::new(state, node);
+        let mut record = acacia_ui_api::UIEventRecord::new(
+            0,
+            0,
+            0,
+            source.element,
+            acacia_ui_api::UIEventId::Reset.at(acacia_ui_api::UIEventPhase::End),
+            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::None),
+        )
+        .expect("reset record");
+        record.authored_id = acacia_ui_api::UIStringRef { offset: 0, byte_len: 3 };
+        acacia_ui_api::UIEvent::from_wire(canvas, &record, b"box").expect("reset event")
+    };
     let thread = SessionThread::spawn(EditorSession::default).unwrap();
     let session = thread.handle();
     let mut panel = GameUI {
@@ -67,7 +73,6 @@ fn publish_stage_geometry_places_frame_with_one_pixel_border() {
     app.world.insert_resource(UIDocumentStore::new());
     app.world.insert_resource(UIPresentationCommands::new());
     app.world.insert_resource(UIPresentationSnapshot::new());
-    app.world.insert_resource(UIScriptActionCursor::new());
     app.world.insert_resource(UIScriptCommandResults::default());
 
     let doc = acacia_editor_test_support::ui_documents::document(concat!(

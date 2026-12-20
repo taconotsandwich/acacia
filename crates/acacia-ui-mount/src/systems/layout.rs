@@ -1,10 +1,7 @@
-use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_text::FontSystem;
-use acacia_ui_api::{UIActionModifiers, UIActionPayloadData, UIEventId, UIEventPhase};
 use acacia_ui_layout::DirtyFlags;
 
-use crate::action_events::UIActionSink;
 use crate::containers;
 use crate::mounted::{MountedUIInstance, UIDocumentStore};
 
@@ -179,37 +176,9 @@ pub fn ui_layout_system(world: &mut World) {
                     live.clear_dirty(DirtyFlags::LAYOUT_DIRTY);
                 }
             }
-            publish_layout_end(state, stream.as_mut(), entity);
         }
     }
     super::style::flush_motion_batches(world, host, &motion_batches);
-}
-
-/// Tell every element that listens for layout that its canvas has been laid
-/// out again.
-///
-/// The record is addressed to the listener alone: it reports that the
-/// listener's own layout was resolved, so it neither bubbles nor reaches an
-/// element that did not ask. A canvas no element listens on publishes nothing.
-fn publish_layout_end(state: &MountedUIInstance, mut stream: Option<&mut UIActionSink<'_>>, canvas: Entity) {
-    if stream.is_none() {
-        return;
-    }
-    for live in state.live_nodes() {
-        if !live.node().on_events.contains(UIEventId::Layout, UIEventPhase::End) {
-            continue;
-        }
-        super::push_node_event(
-            stream.as_deref_mut(),
-            state,
-            canvas,
-            live.index(),
-            state.target_window,
-            UIEventId::Layout.at(UIEventPhase::End),
-            UIActionModifiers::EMPTY,
-            UIActionPayloadData::None,
-        );
-    }
 }
 
 /// Lay the canvas's boxes out in one pass, its text and the lines of its

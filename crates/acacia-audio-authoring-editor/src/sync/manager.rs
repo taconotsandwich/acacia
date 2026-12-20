@@ -6,7 +6,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use acacia_audio::{AudioEvent, AudioStateGroup};
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, WindowHandle, editor_window};
 
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
@@ -239,7 +238,7 @@ impl EditorWindow for GameSyncWindow {
         ];
         for (id, field) in fields {
             gui.on_action(id, move |window, gui, action| {
-                if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+                if let Some(text) = action_text(action).map_err(|error| error.to_string())? {
                     *field(&mut window.form) = text;
                     window.stale = true;
                     window.show(gui)?;
@@ -297,7 +296,7 @@ fn button(
     run: fn(&mut GameSyncWindow, &EditorGui<GameSyncWindow>) -> Result<String, String>,
 ) -> Result<(), acacia_editor_rs::EditorGuiError> {
     gui.on_action(id, move |window, gui, action| {
-        if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
+        if action.event_type() != "click" {
             return Ok(());
         }
         window.status = run(window, gui).unwrap_or_else(|message| message);

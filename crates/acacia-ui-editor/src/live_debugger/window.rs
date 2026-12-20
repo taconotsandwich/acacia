@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use acacia_editor_rs::{
     EditorContext, EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window,
     ui::{
-        UIActionPayloadData, UICollectionKeyKind, UIEventId, UIEventPhase, UIPropertyId, UIValueData,
-        presentation::{UIActionEvent, UIBindingWrite, UICollectionField, UICollectionKey, UICollectionRecord},
+        UIEvent, UIPropertyId,
+        presentation::{UIBindingWrite, UICollectionField, UICollectionKey, UICollectionRecord, UIValue},
     },
 };
 
@@ -46,14 +46,14 @@ impl EditorWindow for UILiveDebuggerWindow {
         gui.load(DOCUMENT)?;
 
         gui.on_action("ui-debug-refresh", |window, _, action| {
-            if is_click(&action) {
+            if is_click(action) {
                 window.force_refresh = true;
                 window.refresh_and_paint()?;
             }
             Ok(())
         })?;
         gui.on_action("ui-debug-canvas", |window, _, action| {
-            if is_click(&action) {
+            if is_click(action) {
                 window.model.cycle_canvas();
                 window.force_refresh = true;
                 window.paint()?;
@@ -61,7 +61,7 @@ impl EditorWindow for UILiveDebuggerWindow {
             Ok(())
         })?;
         gui.on_action("ui-debug-hidden", |window, _, action| {
-            if is_click(&action) {
+            if is_click(action) {
                 window.model.toggle_include_hidden();
                 window.force_refresh = true;
                 window.refresh_and_paint()?;
@@ -69,7 +69,7 @@ impl EditorWindow for UILiveDebuggerWindow {
             Ok(())
         })?;
         gui.on_action("ui-debug-initial", |window, _, action| {
-            if is_click(&action) {
+            if is_click(action) {
                 window.model.toggle_show_initial_styles();
                 window.force_refresh = true;
                 window.refresh_and_paint()?;
@@ -77,7 +77,7 @@ impl EditorWindow for UILiveDebuggerWindow {
             Ok(())
         })?;
         gui.on_action("ui-debug-filter", |window, _, action| {
-            if let Some(text) = read_action_text(&action)? {
+            if let Some(text) = read_action_text(action) {
                 window.model.set_style_filter(&text);
                 window.force_refresh = true;
                 window.refresh_and_paint()?;
@@ -85,10 +85,9 @@ impl EditorWindow for UILiveDebuggerWindow {
             Ok(())
         })?;
         gui.on_action("ui-debug-element-row", |window, _, action| {
-            if is_click(&action)
-                && let Some(key) = action.event.collection_key.get()
-                && key.kind == UICollectionKeyKind::Integer
-                && let Ok(node) = u32::try_from(key.integer)
+            if is_click(action)
+                && let Some(UICollectionKey::Integer(value)) = action.collection_key()
+                && let Ok(node) = u32::try_from(*value)
             {
                 window.model.select_node(Some(node));
                 window.force_refresh = true;
@@ -204,23 +203,18 @@ impl UILiveDebuggerWindow {
     }
 }
 
-fn is_click(action: &UIActionEvent<'_>) -> bool {
-    action.event.what() == (UIEventId::Click, UIEventPhase::End)
+fn is_click(action: &UIEvent) -> bool {
+    action.event_type() == "click"
 }
 
-fn read_action_text(action: &UIActionEvent<'_>) -> Result<Option<String>, Box<dyn std::error::Error + Send + Sync>> {
-    if action.event.what() != (UIEventId::Input, UIEventPhase::End)
-        || action.event.subject != UIPropertyId::TEXT.value()
-    {
-        return Ok(None);
+fn read_action_text(action: &UIEvent) -> Option<String> {
+    if action.event_type() != "input" || action.subject() != UIPropertyId::TEXT.value() {
+        return None;
     }
-    let Ok(UIActionPayloadData::Value(value)) = action.event.payload.data() else {
-        return Ok(None);
-    };
-    let Ok(UIValueData::Text(text)) = value.data() else {
-        return Ok(None);
-    };
-    Ok(Some(action.message.string(text)?.to_string()))
+    match &action.as_input()?.value {
+        UIValue::Text(text) => Some(text.clone()),
+        _ => None,
+    }
 }
 
 #[acacia_script_rs::script::editor::menu_item("Window/UI Live Debugger")]

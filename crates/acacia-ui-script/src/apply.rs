@@ -184,7 +184,7 @@ fn apply_one(
         Command::ApplyCollectionDiff(args) => {
             apply_collection_diff(store, args.document_instance, args.collection, args.changes, arena)
         }
-        Command::AddEventListener(args) => add_event_listener(store, args, callbacks),
+        Command::AddEventListener(args) => add_event_listener(store, arena, args, callbacks),
         Command::RemoveEventListener(args) => boolean_value(store.remove_event_listener(args)),
         Command::TryScrollIntoView(args) => {
             let canvas = owner(store, args.element)?;
@@ -222,17 +222,19 @@ fn read<T>(
 /// then on the slot owns the callable, so the add cannot fail after it.
 fn add_event_listener(
     store: &mut UIDocumentStore,
+    arena: &[u8],
     args: UICommandListener,
     callbacks: &mut dyn FnMut(u64) -> Option<Arc<dyn UIListenerCallback>>,
 ) -> Result<UICommandResultValue, UICommandError> {
+    let event_type = arena_text(arena, args.event_type)?;
+    if !acacia_ui_api::is_dom_event_name(event_type) {
+        return Err(UICommandError::TransactionRejected);
+    }
     write(store, args.element, |state| {
         state.resolve(args.element)?;
-        if args.event.payload_kind(args.phase).is_none() {
-            return Err(UICommandError::TransactionRejected);
-        }
         let callback = callbacks(args.callback).ok_or(UICommandError::TransactionRejected)?;
         state
-            .add_event_listener(args.element, args.event, args.phase, args.options, callback)
+            .add_event_listener(args.element, event_type, args.options, callback)
             .map(|listener| UICommandResultValue::new(UICommandResultValueData::Listener(listener)))
     })
 }

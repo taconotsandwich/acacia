@@ -3,7 +3,7 @@ use crate::{
     gui::{GuiOwner, GuiState, Surface},
 };
 use acacia_core::Aabb3D;
-use acacia_ui_api::presentation::UIActionEvent;
+use acacia_ui_api::UIEvent;
 use serde_json::{Value, json};
 use std::{cell::Cell, fmt, rc::Rc};
 
@@ -189,7 +189,7 @@ impl FieldHandle {
 #[doc(hidden)]
 pub trait InspectorGuiInstance {
     fn create(&mut self) -> Result<(), crate::EditorSessionError>;
-    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), crate::EditorSessionError>;
+    fn action(&mut self, event: &UIEvent) -> Result<(), crate::EditorSessionError>;
 }
 
 #[doc(hidden)]
@@ -284,8 +284,8 @@ impl<T: FieldDrawer> InspectorGuiInstance for Drawer<T> {
             .create_field_gui(&self.gui, &self.field)
             .map_err(crate::EditorSessionError::Callback)
     }
-    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), crate::EditorSessionError> {
-        self.gui.dispatch(&mut self.value, action)
+    fn action(&mut self, event: &UIEvent) -> Result<(), crate::EditorSessionError> {
+        self.gui.dispatch(&mut self.value, event)
     }
 }
 

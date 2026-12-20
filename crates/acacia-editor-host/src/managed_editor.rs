@@ -200,20 +200,58 @@ pub(crate) fn focus_window(previous: Option<&str>, current: Option<&str>) -> Res
     )
 }
 
+fn wire_events_json(canvas: acacia_core::Entity) -> Vec<serde_json::Value> {
+    use base64::Engine as _;
+    let Some(proxy) = crate::presentation::bound() else {
+        return Vec::new();
+    };
+    proxy
+        .take_events(canvas)
+        .into_iter()
+        .map(|event| {
+            serde_json::json!({
+                "frame": event.frame,
+                "sequence": event.sequence,
+                "wire": base64::engine::general_purpose::STANDARD.encode(&event.wire),
+            })
+        })
+        .collect()
+}
+
 pub(crate) fn present_windows(
     canvases: &std::collections::BTreeMap<String, acacia_core::Entity>,
 ) -> Result<(), ManagedEditorInvokeError> {
-    let json = serde_json::to_string(canvases).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let mut events = serde_json::Map::new();
+    for canvas in canvases.values() {
+        let key = entity_to_u64(*canvas).to_string();
+        if !events.contains_key(&key) {
+            events.insert(key, serde_json::Value::Array(wire_events_json(*canvas)));
+        }
+    }
+    let json = serde_json::json!({ "canvases": canvases, "events": events }).to_string();
     invoke_startup_string("PresentStartupWindows", &json)
 }
 
 /// Bind each overlay's panel content to the canvas the shell mounted for it,
-/// by viewport and overlay id, and run its handlers for that canvas's actions.
+/// by viewport and overlay id, and run its handlers for that canvas's events.
 pub(crate) fn present_overlays(
     canvases: &std::collections::BTreeMap<String, std::collections::BTreeMap<String, acacia_core::Entity>>,
 ) -> Result<(), ManagedEditorInvokeError> {
-    let json = serde_json::to_string(canvases).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let mut events = serde_json::Map::new();
+    for viewport in canvases.values() {
+        for canvas in viewport.values() {
+            let key = entity_to_u64(*canvas).to_string();
+            if !events.contains_key(&key) {
+                events.insert(key, serde_json::Value::Array(wire_events_json(*canvas)));
+            }
+        }
+    }
+    let json = serde_json::json!({ "canvases": canvases, "events": events }).to_string();
     invoke_startup_string("PresentStartupOverlays", &json)
+}
+
+fn entity_to_u64(entity: acacia_core::Entity) -> u64 {
+    (u64::from(entity.generation()) << 32) | u64::from(entity.index())
 }
 
 /// Create the declared overlays of viewport `viewport_id` in the managed session.
@@ -233,12 +271,13 @@ pub fn show_settings_page(path: Option<&str>) -> Result<(), ManagedEditorInvokeE
 }
 
 /// Bind the shown settings page's GUI to the canvas the shell mounted for
-/// showing `instance`, and run its handlers for that canvas's actions.
+/// showing `instance`, and run its handlers for that canvas's events.
 pub(crate) fn present_settings_page(
     instance: u64,
     canvas: acacia_core::Entity,
 ) -> Result<(), ManagedEditorInvokeError> {
-    let json = serde_json::json!({ "instance": instance, "canvas": canvas }).to_string();
+    let events = wire_events_json(canvas);
+    let json = serde_json::json!({ "instance": instance, "canvas": canvas, "events": events }).to_string();
     invoke_startup_string("PresentStartupSettingsPage", &json)
 }
 

@@ -1,8 +1,9 @@
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::script::ScriptCtx;
-use acacia_ui_api::{UIEventId, UIEventPhase};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowContextMenuId, WindowId, WindowInputFrames, WindowMenus, Windows};
+
+use crate::ui_event;
 
 #[derive(Clone)]
 pub(super) struct NativeContext {
@@ -12,19 +13,19 @@ pub(super) struct NativeContext {
 }
 
 impl crate::EditorShell {
-    pub(super) fn native_context_event(&mut self, event: &UIActionEvent, cx: &mut ScriptCtx) -> bool {
+    pub(super) fn native_context_event(&mut self, event: &UIEvent, cx: &mut ScriptCtx) -> bool {
         let native_menus = cx.resource::<WindowMenus>().is_some_and(|menus| menus.native());
-        if event.what() == (UIEventId::Press, UIEventPhase::Start) {
+        if event.event_type() == "pointerdown" {
             self.switcher_pressed = false;
         }
         if native_menus && event.authored_id() == "project-switcher" {
-            match event.what() {
-                (UIEventId::Press, UIEventPhase::Start) => {
+            match event.event_type() {
+                "pointerdown" => {
                     self.switcher_pressed = true;
                     self.pending_native_context = Some(event.clone());
                     return true;
                 }
-                (UIEventId::Command, UIEventPhase::End) => {
+                "command" => {
                     let show = !std::mem::take(&mut self.switcher_pressed);
                     if show {
                         self.pending_native_context = Some(event.clone());
@@ -34,15 +35,15 @@ impl crate::EditorShell {
                 _ => {}
             }
         }
-        if event.what() == (UIEventId::Popup, UIEventPhase::End)
+        if ui_event::is_popup_close(event)
             && self
                 .pending_native_context
                 .as_ref()
-                .is_some_and(|pending| pending.source() == event.source())
+                .is_some_and(|pending| pending.target() == event.target())
         {
             self.pending_native_context = None;
         }
-        if event.what() == (UIEventId::Popup, UIEventPhase::End)
+        if ui_event::is_popup_close(event)
             && self
                 .native_context
                 .as_ref()
@@ -52,7 +53,7 @@ impl crate::EditorShell {
             // preserve the captured command target until its result arrives.
             return true;
         }
-        if event.what() != (UIEventId::Popup, UIEventPhase::Start) || !native_menus {
+        if !ui_event::is_popup_open(event) || !native_menus {
             return false;
         }
         let known_popup = matches!(
@@ -154,8 +155,8 @@ impl crate::EditorShell {
         if popup != "project-switcher-menu"
             && let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>()
         {
-            commands.declare_access(event.source());
-            commands.close_popup(event.source());
+            commands.declare_access(event.target());
+            commands.close_popup(event.target());
         }
         true
     }

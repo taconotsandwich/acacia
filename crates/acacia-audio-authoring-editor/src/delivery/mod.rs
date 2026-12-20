@@ -134,12 +134,7 @@ fn create_button(
     template: fn(&AudioDeliveryWindow) -> Result<String, String>,
 ) -> Result<(), acacia_editor_rs::EditorGuiError> {
     gui.on_action(id, move |window, gui, action| {
-        if action.event.what()
-            != (
-                acacia_editor_rs::ui::UIEventId::Click,
-                acacia_editor_rs::ui::UIEventPhase::End,
-            )
-        {
+        if action.event_type() != "click" {
             return Ok(());
         }
         let name = window.new_name.trim().to_owned();

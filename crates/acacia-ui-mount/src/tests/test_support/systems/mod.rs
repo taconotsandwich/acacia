@@ -16,8 +16,6 @@ include!("interaction_policy.rs");
 include!("window_partition.rs");
 include!("window_views.rs");
 include!("window_routing.rs");
-#[cfg(test)]
-pub(crate) mod layout_events;
 pub mod motion_events;
 pub mod scroll_rest;
 include!("focus_scopes.rs");

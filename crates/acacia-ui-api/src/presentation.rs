@@ -1,12 +1,12 @@
-//! High-level owned UI presentation records and semantic action wrapper
-//! shared across Rust UI producers and editor plugins.
+//! High-level owned UI presentation records shared across Rust UI producers
+//! and editor plugins.
 
+use crate::abi::AbiType;
 use crate::{
-    AbiDecodeError, UIActionEvent as WireActionEvent, UIBindingId, UIBindingUpdate,
-    UICollectionChange as WireCollectionChange, UICollectionChangeData, UICollectionFieldId, UICollectionFieldValue,
-    UICollectionInsert, UICollectionKey as WireCollectionKey, UICollectionMove,
-    UICollectionRecord as WireCollectionRecord, UICollectionUpdate, UIMessage, UIMessageWriter, UIOptionCollectionKey,
-    UISliceRef, UIStringRef, UIValue as WireValue, UIValueData,
+    AbiDecodeError, UIBindingId, UIBindingUpdate, UICollectionChange as WireCollectionChange, UICollectionChangeData,
+    UICollectionFieldId, UICollectionFieldValue, UICollectionInsert, UICollectionKey as WireCollectionKey,
+    UICollectionKeyKind, UICollectionMove, UICollectionRecord as WireCollectionRecord, UICollectionUpdate,
+    UIMessageWriter, UIOptionCollectionKey, UISliceRef, UIStringRef, UIValue as WireValue, UIValueData,
 };
 
 /// Error returned when encoding a high-level UI presentation value into a [`UIMessageWriter`].
@@ -16,20 +16,6 @@ pub enum UIPresentationEncodeError {
     NonFiniteNumber,
     #[error(transparent)]
     Abi(#[from] AbiDecodeError),
-}
-
-/// A semantic UI action and its validated wire arena, borrowed for a callback.
-#[derive(Clone, Copy)]
-pub struct UIActionEvent<'a> {
-    pub event: WireActionEvent,
-    pub message: UIMessage<'a>,
-}
-
-impl UIActionEvent<'_> {
-    /// Authored element id that emitted the action, decoded from its arena.
-    pub fn authored_id(&self) -> Result<&str, AbiDecodeError> {
-        self.message.string(self.event.authored_id)
-    }
 }
 
 /// Stable identity of one record of a collection.
@@ -58,6 +44,14 @@ impl From<String> for UICollectionKey {
 }
 
 impl UICollectionKey {
+    /// Decodes a wire collection key against its trailing local arena.
+    pub(crate) fn from_wire(key: WireCollectionKey, arena: &[u8]) -> Result<Self, AbiDecodeError> {
+        Ok(match key.kind {
+            UICollectionKeyKind::Integer => Self::Integer(key.integer),
+            UICollectionKeyKind::Text => Self::Text(crate::web_event::read_arena_str(arena, key.text)?.to_owned()),
+        })
+    }
+
     /// Encodes this key into `writer`.
     pub(crate) fn write(&self, writer: &mut UIMessageWriter) -> Result<WireCollectionKey, AbiDecodeError> {
         Ok(match self {
@@ -90,6 +84,9 @@ pub enum UIValue {
     AssetId([u8; 16]),
     CollectionKey(UICollectionKey),
     CollectionKeys(Vec<UICollectionKey>),
+    Vec2([f32; 2]),
+    Vec3([f32; 3]),
+    Vec4([f32; 4]),
 }
 
 impl From<bool> for UIValue {
@@ -123,6 +120,61 @@ impl From<String> for UIValue {
 }
 
 impl UIValue {
+    /// Decodes a wire value against its trailing local arena.
+    pub(crate) fn from_wire(value: WireValue, arena: &[u8]) -> Result<Self, AbiDecodeError> {
+        Ok(match value.data()? {
+            UIValueData::None => Self::None,
+            UIValueData::Boolean(v) => Self::Boolean(v.get()),
+            UIValueData::Integer(v) => Self::Integer(v),
+            UIValueData::Number(v) => Self::Number(v),
+            UIValueData::Text(text) => Self::Text(crate::web_event::read_arena_str(arena, text)?.to_owned()),
+            UIValueData::Color(c) => Self::Color(c),
+            UIValueData::AssetId(id) => Self::AssetId(id),
+            UIValueData::CollectionKey(key) => Self::CollectionKey(UICollectionKey::from_wire(key, arena)?),
+            UIValueData::CollectionKeys(keys) => {
+                if keys.is_empty() {
+                    Self::CollectionKeys(Vec::new())
+                } else {
+                    let size = <WireCollectionKey as AbiType>::ABI_SIZE;
+                    let mut out = Vec::with_capacity(keys.count() as usize);
+                    for index in 0..keys.count() {
+                        let offset = keys
+                            .offset()
+                            .checked_add(index.checked_mul(size).ok_or(AbiDecodeError::ArenaOutOfBounds {
+                                what: "collection keys",
+                                offset: keys.offset(),
+                                len: size,
+                            })?)
+                            .ok_or(AbiDecodeError::ArenaOutOfBounds {
+                                what: "collection keys",
+                                offset: keys.offset(),
+                                len: size,
+                            })?;
+                        let start = offset as usize;
+                        let end = start
+                            .checked_add(size as usize)
+                            .ok_or(AbiDecodeError::ArenaOutOfBounds {
+                                what: "collection keys",
+                                offset,
+                                len: size,
+                            })?;
+                        let bytes = arena.get(start..end).ok_or(AbiDecodeError::ArenaOutOfBounds {
+                            what: "collection keys",
+                            offset,
+                            len: size,
+                        })?;
+                        let wire_key = WireCollectionKey::abi_read(bytes)?;
+                        out.push(UICollectionKey::from_wire(wire_key, arena)?);
+                    }
+                    Self::CollectionKeys(out)
+                }
+            }
+            UIValueData::Vec2(v) => Self::Vec2(v),
+            UIValueData::Vec3(v) => Self::Vec3(v),
+            UIValueData::Vec4(v) => Self::Vec4(v),
+        })
+    }
+
     /// Encodes this value into `writer`.
     #[doc(hidden)]
     pub fn write(&self, writer: &mut UIMessageWriter) -> Result<WireValue, UIPresentationEncodeError> {
@@ -143,6 +195,9 @@ impl UIValue {
                 let keys = writer.push_list(&keys)?;
                 WireValue::new(UIValueData::CollectionKeys(keys))
             }
+            Self::Vec2(v) => WireValue::new(UIValueData::Vec2(*v)),
+            Self::Vec3(v) => WireValue::new(UIValueData::Vec3(*v)),
+            Self::Vec4(v) => WireValue::new(UIValueData::Vec4(*v)),
         })
     }
 }

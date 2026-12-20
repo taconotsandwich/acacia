@@ -89,8 +89,8 @@ impl UIListenerCallback for Recorder {
 }
 
 const PATH: &str = concat!(
-    r#"<!DOCTYPE html><html><body><div id="outer" acacia-on="click" acacia-on-capture="click">"#,
-    r#"<div id="middle" acacia-on="click"><div id="inner"></div></div></div></body></html>"#,
+    r#"<!DOCTYPE html><html><body><div id="outer">"#,
+    r#"<div id="middle"><div id="inner"></div></div></div></body></html>"#,
 );
 
 const OUTER: usize = 0;
@@ -176,8 +176,7 @@ fn listen_on(
         .unwrap()
         .add_event_listener(
             element,
-            UIEventId::Click,
-            UIEventPhase::End,
+            "click",
             UIListenerOptions {
                 capture: UIBool::new(capture),
                 passive: UIBool::new(passive),
@@ -280,7 +279,7 @@ fn code_and_record_listeners_share_the_path_and_once_is_consumed() {
         .iter()
         .map(|record| record.event.dispatch_phase)
         .collect();
-    assert_eq!(records, [Capture, Target, Bubble, Bubble]);
+    assert_eq!(records, [Target]);
     assert_eq!(fixture.released(), 1, "the once listener is released after its call");
 
     fixture.calls.lock().unwrap().clear();

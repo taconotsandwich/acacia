@@ -8,9 +8,10 @@ use acacia_editor_ui::{
     actions::ShellActionError,
     elements::Elements,
     presentation::{flag, text},
+    ui_event,
 };
-use acacia_ui_api::{UIDocumentInstanceId, UIEventId, UIEventPhase};
-use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
 
 use crate::live::{GraphLiveState, STALE_GRAPH_MESSAGE, has_live_adapter};
 use crate::session::GraphEditing;
@@ -111,12 +112,12 @@ impl Live {
         std::mem::take(&mut self.picker_open)
     }
 
-    pub fn handle(&mut self, event: &UIActionEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
-        if event.authored_id() == POPUP_ID && event.what() == (UIEventId::Popup, UIEventPhase::End) {
+    pub fn handle(&mut self, event: &UIEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
+        if event.authored_id() == POPUP_ID && ui_event::is_popup_close(event) {
             self.picker_open = false;
             return Some(Ok(()));
         }
-        if event.what() != (UIEventId::Command, UIEventPhase::End) {
+        if event.event_type() != "command" {
             return None;
         }
         match event.authored_id() {
@@ -129,7 +130,7 @@ impl Live {
                 Some(Ok(()))
             }
             OPTION_ID => {
-                let key = event.item_text_key()?.to_owned();
+                let key = ui_event::item_text_key(event)?.to_owned();
                 self.picker_open = false;
                 let result = session.command(move |session| {
                     let target = (key != AUTO_KEY).then_some(key.as_str());

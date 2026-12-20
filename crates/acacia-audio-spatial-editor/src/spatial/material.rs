@@ -1,8 +1,7 @@
 //! The surface material document's panel: its values, the node that takes it,
 //! and the materials the open world names that no asset answers.
 
-use acacia_editor_rs::ui::presentation::UIActionEvent;
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
+use acacia_editor_rs::ui::UIEvent;
 use serde::{Deserialize, Serialize};
 
 use acacia_audio_session_editor::audio_panel;
@@ -110,12 +109,12 @@ impl AudioPanel for MaterialPanel {
         show_missing(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id()?.to_string();
-        if let Some(text) = action_text(&action)? {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: &UIEvent) -> Result<(), PanelError> {
+        let id = action.authored_id().to_string();
+        if let Some(text) = action_text(action)? {
             return edit(host, &id, text);
         }
-        if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
+        if action.event_type() != "click" {
             return Ok(());
         }
         match id.as_str() {

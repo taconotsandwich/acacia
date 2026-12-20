@@ -246,14 +246,14 @@ public class UICanonicalMessageTests
         UIMessageBuilder.U64(args, UIAbi.UICommandListener.command, 1);
         UIMessageBuilder.Element(args, UIAbi.UICommandListener.element, new UIElementId(12, 3));
         UIMessageBuilder.U64(args, UIAbi.UICommandListener.callback, 17);
-        UIMessageBuilder.U32(args, UIAbi.UICommandListener.@event, (uint)UIEventId.Key);
-        UIMessageBuilder.U32(args, UIAbi.UICommandListener.phase, (uint)UIEventPhase.Start);
+        builder.Text(args, UIAbi.UICommandListener.event_type, "keydown");
         UIMessageBuilder.U32(args, UIAbi.UICommandListener.options + UIAbi.UIListenerOptions.once, 1);
         ReadOnlySpan<byte> message = builder.Finish(UIAbi.UIPresentationCommand.AddEventListener, args);
         int command = (int)U32(message, 32 + UIAbi.UIPresentationCommands.commands);
         Assert.Equal(UIAbi.UIPresentationCommand.AddEventListener, U32(message, command));
         var encoded = Arguments(message);
         Assert.Equal(17UL, BinaryPrimitives.ReadUInt64LittleEndian(encoded[UIAbi.UICommandListener.callback..]));
+        Assert.Equal("keydown", ReadString(encoded, UIAbi.UICommandListener.event_type, message));
         Assert.Equal(1U, U32(encoded, UIAbi.UICommandListener.options + UIAbi.UIListenerOptions.once));
     }
 

@@ -15,8 +15,7 @@ use acacia_audio::{AudioEvent, Instrument, ParameterKind};
 use acacia_audio_event_model::{
     Timeline, child_options::ChildOptions, music_switch::MusicSwitchContainer, stinger::StingerTable,
 };
-use acacia_editor_rs::ui::presentation::UIActionEvent;
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
+use acacia_editor_rs::ui::UIEvent;
 
 use crate::event::{
     cases_text, inherits_text, instrument_kind, labels_of, overrides_text, parse_cases, parse_overrides, rename_label,
@@ -291,10 +290,10 @@ impl AudioPanel for MatrixPanel {
         self.show(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id()?;
-        let text = action_text(&action)?;
-        let clicked = action.event.what() == (UIEventId::Click, UIEventPhase::End);
+    fn action(&mut self, host: &mut PanelHost<'_>, action: &UIEvent) -> Result<(), PanelError> {
+        let id = action.authored_id();
+        let text = action_text(action)?;
+        let clicked = action.event_type() == "click";
         match (id, text) {
             (RENAME_FROM, Some(text)) => self.rename_from = text,
             (RENAME_TO, Some(text)) => self.rename_to = text,

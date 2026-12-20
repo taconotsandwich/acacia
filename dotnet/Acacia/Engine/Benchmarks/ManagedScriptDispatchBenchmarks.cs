@@ -119,7 +119,7 @@ public class ManagedScriptDispatchBenchmarks
         internal static DispatchFixture CreateUI(ulong listener)
         {
             const int entries = ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchControlSize;
-            const int length = 24 + UIAbi.UIActionEvent.Size;
+            const int length = 24 + UIAbi.UIEventRecord.Size;
             int used = entries + 8 + ScriptPacketWire.Align8(length);
             var request = new byte[used];
             ScriptPacketWire.WriteHeader(
@@ -148,14 +148,14 @@ public class ManagedScriptDispatchBenchmarks
             BinaryPrimitives.WriteUInt32LittleEndian(body[12..], 1);
             BinaryPrimitives.WriteUInt64LittleEndian(body[16..], listener);
             var action = body[32..];
-            BinaryPrimitives.WriteUInt32LittleEndian(action[UIAbi.UIActionEvent.@event..], (uint)UIEventId.Click);
-            BinaryPrimitives.WriteUInt32LittleEndian(action[UIAbi.UIActionEvent.phase..], (uint)UIEventPhase.End);
+            BinaryPrimitives.WriteUInt32LittleEndian(action[UIAbi.UIEventRecord.@event..], (uint)UIEventId.Click);
+            BinaryPrimitives.WriteUInt32LittleEndian(action[UIAbi.UIEventRecord.phase..], (uint)UIEventPhase.End);
             BinaryPrimitives.WriteUInt32LittleEndian(
-                action[UIAbi.UIActionEvent.dispatch_phase..],
+                action[UIAbi.UIEventRecord.dispatch_phase..],
                 (uint)UIDispatchPhase.Target
             );
             BinaryPrimitives.WriteUInt32LittleEndian(
-                action[UIAbi.UIActionEvent.payload..],
+                action[UIAbi.UIEventRecord.payload..],
                 (uint)UIActionPayloadKind.Pointer
             );
             return new DispatchFixture(request, new byte[used], []);

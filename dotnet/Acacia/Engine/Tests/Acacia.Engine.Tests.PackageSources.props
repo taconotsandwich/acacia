@@ -851,7 +851,7 @@
     <Compile Include="AssetCatalogTypeIdentityTests.cs" />
     <Compile Include="TypeHierarchyTestBehaviour.cs" />
     <Compile Include="TypeHierarchyTests.cs" />
-    <Compile Include="UIActionBatchDecoderTests.cs" />
+    <Compile Include="UIEventWireDecoderTests.cs" />
     <Compile Include="UICanvasImageTests.cs" />
     <Compile Include="UICanvasMountTests.cs" />
     <Compile Include="UIPresentationApiValidationTests.cs" />

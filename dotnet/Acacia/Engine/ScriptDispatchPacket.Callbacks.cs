@@ -250,9 +250,9 @@ internal static partial class ScriptDispatchPacket
         if ((outcome & ~7U) != 0 || count == 0 || actionOffset > payload.Length)
             throw new InvalidDataException("Invalid UI dispatch batch.");
         ReadOnlySpan<byte> actionBytes = payload[actionOffset..];
-        if (actionBytes.Length < UI.UIAbi.UIActionEvent.Size)
+        if (actionBytes.Length < UI.UIAbi.UIEventRecord.Size)
             throw new InvalidDataException("Truncated UI dispatch action.");
-        var action = UI.UIWire.ReadEngineUIEvent(actionBytes, ReadUInt64LittleEndian(actionBytes), 0);
+        UI.UIEvent evt = UI.UIWire.ReadEngineUIEvent(actionBytes, ReadUInt64LittleEndian(actionBytes), 0);
         for (int i = 0; i < count; i++)
         {
             var call = payload[(8 + 16 * i)..];
@@ -268,7 +268,7 @@ internal static partial class ScriptDispatchPacket
                 || MarshalHelper.GetTarget<UI.UIListener>(handle) is not { } listener
             )
                 continue;
-            var evt = new UI.UIEvent(action, passive != 0, outcome);
+            evt.BeginDispatch(passive != 0, outcome);
             Exception? fatal = InvokeManagedEntry("UI event listener", 0, () => listener(evt));
             outcome = evt.Outcome;
             if (fatal is not null)

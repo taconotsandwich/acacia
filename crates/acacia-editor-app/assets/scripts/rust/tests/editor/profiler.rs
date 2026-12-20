@@ -452,10 +452,17 @@ fn toolbar_controls_switch_target_gpu_detail_and_publish_metrics() {
 
     let gpu_toggle = source(&app, canvas, "profiler-gpu-toggle");
     {
-        use acacia_ui_mount::UIActionQueueExt;
-        let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
-        stream.begin_frame();
-        assert!(stream.push_ui_action(
+        let store = app.world.resources().borrow::<UIDocumentStore>().unwrap();
+        let document = store.get(canvas).unwrap();
+        let mut queue = app
+            .world
+            .resources()
+            .borrow_mut::<acacia_events::EngineEventQueue>()
+            .unwrap();
+        queue.begin_frame();
+        let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
+        assert!(stream.push_mounted(
+            document,
             canvas,
             gpu_toggle,
             0,
@@ -466,6 +473,7 @@ fn toolbar_controls_switch_target_gpu_detail_and_publish_metrics() {
             )),
         ));
     }
+    while acacia_ui_mount::action_events::dispatch::dispatch_next(&mut app.world).is_some() {}
     run_until_idle(&mut app);
     assert!(thread.handle().read().snapshot.presentation.profiler.gpu_profiling);
 

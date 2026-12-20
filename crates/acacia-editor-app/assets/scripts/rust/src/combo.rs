@@ -1,5 +1,5 @@
 use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 /// A combo field's option list, which opens under the field as Slint's
 /// combo list does.
@@ -13,9 +13,9 @@ pub struct ComboList {
 
 impl ComboList {
     /// Ask the list open under the field `event` pressed.
-    pub fn ask(&mut self, event: &UIActionEvent, snapshot: Option<&UIPresentationSnapshot>) {
+    pub fn ask(&mut self, event: &UIEvent, snapshot: Option<&UIPresentationSnapshot>) {
         let width = snapshot
-            .and_then(|snapshot| snapshot.element(event.source()))
+            .and_then(|snapshot| snapshot.element(event.target()))
             .and_then(|record| record.rect.get())
             .map_or(0.0, |rect| rect.width.get());
         self.open = Some(width);

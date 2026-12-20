@@ -10,9 +10,8 @@
 
 use super::{AbiTypeDesc, enumeration, identifier, mask, primitive, record, reference, union_of};
 use crate::{
-    UIAbiMessageHeader, UIActionBatch, UIActionCommand, UIActionCursor, UIActionCursorOverrun, UIActionDrag,
-    UIActionEvent, UIActionId, UIActionModifiers, UIActionMount, UIActionPayload, UIActionPayloadKind, UIActionPopup,
-    UIActionReadError, UIActionReadErrorKind, UIActionScroll, UIActionWheel, UIAngle, UIBindingId, UIBindingReadback,
+    UIAbiMessageHeader, UIActionCommand, UIActionDrag, UIActionId, UIActionModifiers, UIActionPayload,
+    UIActionPayloadKind, UIActionPopup, UIActionScroll, UIActionWheel, UIAngle, UIBindingId, UIBindingReadback,
     UIBindingUpdate, UIClipCircle, UIClipEllipse, UIClipInset, UIClipPath, UIClipPathKind, UIClipPolygon,
     UICollectionChange, UICollectionChangeKind, UICollectionFieldId, UICollectionFieldValue, UICollectionId,
     UICollectionInsert, UICollectionKey, UICollectionKeyKind, UICollectionMove, UICollectionRecord, UICollectionUpdate,
@@ -23,10 +22,10 @@ use crate::{
     UICommandTargetState, UICommandTargetStateFlag, UICommandTargetText, UICommandTargetValue, UICommandTreeKey,
     UICommandTreeKeyFlag, UICommandWindow, UICommandWindowDirection, UICornerRadii, UICursorIcon, UICustomStateEntry,
     UIDirectResult, UIDispatchPhase, UIDocumentInstanceId, UIDrawKind, UIDrawRecord, UIDropShadow, UIDuration, UIEase,
-    UIEdgeSizes, UIElementId, UIElementRect, UIElementSnapshot, UIEventId, UIEventPhase, UIFillRule, UIFilterItem,
-    UIFilterItemKind, UIFilterList, UIFocusDirection, UIGradient, UIGradientConic, UIGradientGeometry, UIGradientKind,
-    UIGradientRadial, UIGradientStop, UIKeywordId, UILengthPercentage, UILengthPercentageUnit, UIListenerHostKind,
-    UIListenerId, UIListenerOptions, UIMessageRootKind, UIOptionActionReadError, UIOptionCollectionKey,
+    UIEdgeSizes, UIElementId, UIElementRect, UIElementSnapshot, UIEventId, UIEventPhase, UIEventRecord, UIFillRule,
+    UIFilterItem, UIFilterItemKind, UIFilterList, UIFocusDirection, UIGradient, UIGradientConic, UIGradientGeometry,
+    UIGradientKind, UIGradientRadial, UIGradientStop, UIKeywordId, UILengthPercentage, UILengthPercentageUnit,
+    UIListenerHostKind, UIListenerId, UIListenerOptions, UIMessageRootKind, UIOptionCollectionKey,
     UIOptionCommandError, UIOptionElementId, UIOptionElementRect, UIOptionI64, UIOptionLengthPercentage, UIOptionValue,
     UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPopupAlignment, UIPopupPlacement,
     UIPopupReason, UIPopupSide, UIPosition2, UIPresentationCommand, UIPresentationCommandKind, UIPresentationCommands,
@@ -73,7 +72,6 @@ pub fn types() -> Vec<AbiTypeDesc> {
         identifier::<UIDocumentInstanceId>(),
         identifier::<UIPointerId>(),
         identifier::<UICommandId>(),
-        identifier::<UIActionCursor>(),
         record::<UIElementId>(),
         // src/geometry.rs
         record::<UIElementRect>(),
@@ -153,7 +151,6 @@ pub fn types() -> Vec<AbiTypeDesc> {
         record::<UIOptionLengthPercentage>(),
         record::<UIOptionValue>(),
         record::<UIOptionCommandError>(),
-        record::<UIOptionActionReadError>(),
         // src/binding.rs
         record::<UIBindingUpdate>(),
         record::<UIBindingReadback>(),
@@ -166,7 +163,6 @@ pub fn types() -> Vec<AbiTypeDesc> {
         enumeration::<UICollectionChangeKind>(),
         union_of::<UICollectionChange>(),
         // src/action/payload.rs
-        record::<UIActionMount>(),
         record::<UIActionScroll>(),
         record::<UIActionCommand>(),
         record::<UIActionDrag>(),
@@ -178,11 +174,7 @@ pub fn types() -> Vec<AbiTypeDesc> {
         enumeration::<UIEventId>(),
         enumeration::<UIEventPhase>(),
         enumeration::<UIDispatchPhase>(),
-        record::<UIActionEvent>(),
-        record::<UIActionCursorOverrun>(),
-        enumeration::<UIActionReadErrorKind>(),
-        union_of::<UIActionReadError>(),
-        record::<UIActionBatch>(),
+        record::<UIEventRecord>(),
         // src/command/manifest.rs
         record::<UICommandCanvas>(),
         record::<UICommandFindElement>(),

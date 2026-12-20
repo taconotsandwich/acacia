@@ -21,9 +21,7 @@ fn world(html: &str) -> (World, Entity) {
     world.insert_resource(EngineEventQueue::new());
     world.insert_resource(UIPresentationCommands::new());
     world.insert_resource(UIPresentationSnapshot::new());
-    world.insert_resource(UIScriptActionCursor::new());
     world.insert_resource(UIScriptCommandResults::default());
-    world.register_event::<UIActionEvent>();
     let canvas = add_canvas(&mut world, html, PRIMARY_WINDOW_ID, 0);
     frame(&mut world);
     (world, canvas)
@@ -67,7 +65,6 @@ fn frame(world: &mut World) {
     world.resource_mut::<EngineEventQueue>().begin_frame();
     acacia_ui_mount::systems::ui_selection_actions_flush_system(world);
     acacia_ui_mount::systems::ui_frame_context_system(world);
-    ui_script_action_publish_system(world);
     ui_script_command_system(world);
     acacia_ui_mount::systems::popup::ui_popup_state_system(world);
     acacia_ui_mount::systems::style::ui_style_resolution_system(world);

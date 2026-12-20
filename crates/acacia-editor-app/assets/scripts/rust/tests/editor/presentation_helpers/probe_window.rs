@@ -1,8 +1,7 @@
 use acacia_editor_rs::{
     EditorGui, EditorWindow, UIPresentation, editor_window,
-    ui::{
-        UIEventId, UIEventPhase,
-        presentation::{UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionRecord},
+    ui::presentation::{
+        UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionRecord,
     },
 };
 
@@ -37,7 +36,7 @@ impl EditorWindow for PresentationProbe {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.load("assets/editor/Probe.html")?;
         gui.on_action("probe-apply", |_, gui, action| {
-            if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
+            if action.event_type() != "click" {
                 return Ok(());
             }
             let ui = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
@@ -85,7 +84,7 @@ impl EditorWindow for PresentationProbe {
             Ok(())
         })?;
         gui.on_action("probe-restore", |_, gui, action| {
-            if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
+            if action.event_type() != "click" {
                 return Ok(());
             }
             let ui = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
@@ -99,7 +98,7 @@ impl EditorWindow for PresentationProbe {
             Ok(())
         })?;
         gui.on_action("probe-refused", |_, gui, action| {
-            if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
+            if action.event_type() != "click" {
                 return Ok(());
             }
             let ui = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;

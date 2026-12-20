@@ -10,10 +10,8 @@ use acacia_editor_ui::{
     surfaces::EditorSurfaces,
     ui_designer::{UIDesignerBridge, UIDesignerElementBox},
 };
-use acacia_ui_api::{
-    UIActionModifiers, UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPointerButton,
-};
-use acacia_ui_script::{UIActionEvent, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::{UIActionModifiers, UIDocumentInstanceId, UIPointerButton};
+use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, Windows};
 
 use crate::authoring_source::{is_ui_document_asset, ui_document_source_path};
@@ -113,13 +111,11 @@ impl ShellPanel for GameUI {
 
     fn handle_preview(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         _: [f32; 4],
         session: &SessionHandle,
     ) -> Option<Result<(), ShellActionError>> {
-        if event.what() != (UIEventId::Change, UIEventPhase::End)
-            || event.changed() != Some(acacia_ui_api::UIPropertyId::VALUE)
-        {
+        if event.event_type() != "change" || event.changed() != Some(acacia_ui_api::UIPropertyId::VALUE) {
             return None;
         }
         let mode = match event.authored_id() {
@@ -136,7 +132,7 @@ impl ShellPanel for GameUI {
 
     fn handle_preview_with_surfaces(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         bounds: [f32; 4],
         surfaces: &mut EditorSurfaces,
         session: &SessionHandle,
@@ -150,11 +146,8 @@ impl ShellPanel for GameUI {
         let stage = self.stage?;
 
         // Always let `AssetPreview` observe hover enter/exit so wheel zoom works.
-        if matches!(
-            event.what(),
-            (UIEventId::Hover, UIEventPhase::Start | UIEventPhase::End)
-        ) {
-            if event.what() == (UIEventId::Hover, UIEventPhase::End) && !self.controller.is_dragging() {
+        if matches!(event.event_type(), "pointerenter" | "pointerleave") {
+            if event.event_type() == "pointerleave" && !self.controller.is_dragging() {
                 self.overlay.hover_id = None;
                 self.overlay.cursor = "default";
                 sync_overlay_to_request(surfaces, &self.overlay);
@@ -162,12 +155,7 @@ impl ShellPanel for GameUI {
             return None;
         }
 
-        if matches!(
-            event.what(),
-            (UIEventId::Press, UIEventPhase::Cancel)
-                | (UIEventId::Focus, UIEventPhase::End)
-                | (UIEventId::Mount, UIEventPhase::End)
-        ) {
+        if matches!(event.event_type(), "pointercancel" | "blur") {
             if self.controller.cancel() {
                 self.overlay = DesignerOverlay::default();
                 sync_overlay_to_request(surfaces, &self.overlay);
@@ -176,18 +164,16 @@ impl ShellPanel for GameUI {
             return None;
         }
 
-        let Some(UIActionPayloadData::Pointer(pointer)) = event.payload() else {
-            return None;
-        };
-        let window_point = [pointer.window_x, pointer.window_y];
+        let pointer = event.as_pointer()?;
+        let window_point = [pointer.client_x, pointer.client_y];
         let modifiers = DesignerModifiers {
             shift: event.modifiers().contains(UIActionModifiers::SHIFT),
             alt: event.modifiers().contains(UIActionModifiers::ALT),
         };
         let elements = designer::elements_from_bridge(&surfaces.ui_designer.snapshot.elements);
 
-        match event.what() {
-            (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary => {
+        match event.event_type() {
+            "pointerdown" if pointer.button == UIPointerButton::Primary => {
                 match self
                     .controller
                     .press_primary(&elements, &self.selected_id, stage, window_point)
@@ -215,7 +201,7 @@ impl ShellPanel for GameUI {
                     DesignerPressAction::PassThrough => None,
                 }
             }
-            (UIEventId::Hover, UIEventPhase::Update) => {
+            "pointermove" => {
                 let was_dragging = self.controller.is_dragging();
                 let next_overlay =
                     self.controller
@@ -225,7 +211,7 @@ impl ShellPanel for GameUI {
                 sync_overlay_to_request(surfaces, &self.overlay);
                 (was_dragging || self.controller.is_dragging() || overlay_changed).then_some(Ok(()))
             }
-            (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary => {
+            "pointerup" if pointer.button == UIPointerButton::Primary => {
                 let committed_rect = self.overlay.live_selection_rect;
                 let commit = self.controller.release_primary(stage, window_point, modifiers);
                 self.overlay.live_selection_rect = None;

@@ -126,7 +126,7 @@ fn copying_hands_the_selection_to_the_window_and_leaves_the_field_alone() {
 #[test]
 fn cutting_hands_the_selection_over_and_takes_it_out_of_the_field() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     select_all(&mut world);
     tap_keys(&mut world, &[EDIT_ACCELERATOR], &["KeyX"]);
 
@@ -147,7 +147,7 @@ fn cutting_hands_the_selection_over_and_takes_it_out_of_the_field() {
 #[test]
 fn pasting_asks_the_window_and_applies_the_answer_when_it_arrives() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "ab");
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     tap_keys(&mut world, &[EDIT_ACCELERATOR], &["KeyV"]);
     let request = only_read(&world);
     assert_eq!(

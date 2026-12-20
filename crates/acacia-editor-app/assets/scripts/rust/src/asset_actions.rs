@@ -1,10 +1,9 @@
 use acacia_editor::{presentation::assets::selected_asset, state::EditorPanelSnapshot};
 use acacia_editor_host::{file_selection::FileSelection, session_thread::SessionHandle};
-use acacia_ui_api::{UIEventId, UIEventPhase};
-use acacia_ui_script::UIActionEvent;
+use acacia_ui_script::UIEvent;
 use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem};
 
-use crate::{actions, authoring, elements::Elements, menus, platform::PlatformRequest};
+use crate::{actions, authoring, elements::Elements, menus, platform::PlatformRequest, ui_event};
 
 #[derive(Clone)]
 struct Target {
@@ -37,21 +36,18 @@ impl AssetActions {
     /// itself runs as the editor's menus do.
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
         elements: &Elements,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let in_browser = event.authored_id() == "asset-scroll"
             || event.authored_id() == "assets"
             || event
-                .action
-                .collection_view
-                .get()
+                .collection_view()
                 .is_some_and(|view| Some(view) == elements.get("assets"));
-        if in_browser && event.what() == (UIEventId::ContextMenu, UIEventPhase::End) {
+        if in_browser && event.event_type() == "contextmenu" {
             self.target = None;
-            let asset = event
-                .item_text_key()
+            let asset = ui_event::item_text_key(event)
                 .and_then(|key| key.strip_prefix("asset:"))
                 .map(str::to_owned);
             if let Some(asset) = &asset {

@@ -3,13 +3,11 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::{game_view_metrics::ViewportSurfaceMetrics, session_thread::SessionHandle};
-use acacia_ui_api::{
-    UIActionPayloadData, UIBindingId, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPointerButton, UIPropertyId,
-    UIValue, UIValueData,
-};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
+use acacia_ui_api::{UIBindingId, UIDocumentInstanceId, UIPointerButton, UIPropertyId, UIValue};
+use acacia_ui_script::{UIEvent, UIPresentationCommands};
 
 use crate::presentation::text;
+use crate::ui_event;
 
 #[derive(Clone, Default)]
 pub(super) struct ScaleControl {
@@ -42,13 +40,13 @@ fn fit(snapshot: &EditorPanelSnapshot, stage: [f32; 3]) -> f32 {
 impl ScaleControl {
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         stage: Option<[f32; 3]>,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         use crate::actions::ShellActionError;
-        match (event.authored_id(), event.what(), event.payload()) {
-            ("game-scale-fit", (UIEventId::Command, UIEventPhase::End), _) => {
+        match (event.authored_id(), event.event_type()) {
+            ("game-scale-fit", "command") => {
                 return Some(
                     session
                         .with_session(|session| {
@@ -59,13 +57,8 @@ impl ScaleControl {
                         .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped"))),
                 );
             }
-            ("game-scale", (UIEventId::Input, UIEventPhase::End), Some(UIActionPayloadData::Value(value)))
-                if event.subject() == UIPropertyId::VALUE.value() =>
-            {
-                let Ok(UIValueData::Number(value)) = value.data() else {
-                    return None;
-                };
-                let fraction = value as f32;
+            ("game-scale", "input") if event.subject() == UIPropertyId::VALUE.value() => {
+                let fraction = ui_event::number(event)? as f32;
                 let minimum = fit(&session.read().snapshot, stage?).min(5.0);
                 let scale = if fraction <= 0.0 {
                     GameViewScale::Fit
@@ -80,32 +73,24 @@ impl ScaleControl {
                         .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped"))),
                 );
             }
-            (
-                "game-input",
-                (UIEventId::Press, UIEventPhase::Cancel)
-                | (UIEventId::Focus, UIEventPhase::End)
-                | (UIEventId::Mount, UIEventPhase::End),
-                _,
-            ) => {
+            ("game-input", "pointercancel" | "blur") => {
                 self.drag = None;
                 return None;
             }
-            ("game-input", kind, Some(UIActionPayloadData::Pointer(pointer))) => {
+            ("game-input", kind) => {
+                let pointer = event.as_pointer()?;
                 let stage = stage?;
-                let point = [pointer.window_x, pointer.window_y];
-                if kind == (UIEventId::Press, UIEventPhase::Start) && pointer.button == UIPointerButton::Auxiliary {
+                let point = [pointer.client_x, pointer.client_y];
+                if kind == "pointerdown" && pointer.button == UIPointerButton::Auxiliary {
                     let snapshot = session.read().snapshot;
                     let frame = geometry(&snapshot.presentation.game_view, snapshot.player_window_size, stage);
                     if frame.size[0] <= stage[0] * stage[2] && frame.size[1] <= stage[1] * stage[2] {
                         return None;
                     }
                     self.drag = Some(point);
-                } else if kind == (UIEventId::Press, UIEventPhase::End)
-                    && self.drag.is_some()
-                    && pointer.button == UIPointerButton::Auxiliary
-                {
+                } else if kind == "pointerup" && self.drag.is_some() && pointer.button == UIPointerButton::Auxiliary {
                     self.drag = None;
-                } else if kind == (UIEventId::Hover, UIEventPhase::Update) {
+                } else if kind == "pointermove" {
                     let previous = self.drag?;
                     self.drag = Some(point);
                     return Some(pan(

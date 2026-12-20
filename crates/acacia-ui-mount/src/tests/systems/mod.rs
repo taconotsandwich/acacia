@@ -30,7 +30,6 @@ include!("interaction_policy.rs");
 include!("window_partition.rs");
 include!("window_views.rs");
 include!("window_routing.rs");
-mod layout_events;
 mod motion_events;
 pub(super) mod scroll_rest;
 mod scrollbars;

@@ -2,17 +2,27 @@ use super::*;
 
 fn set_level(app: &mut App, canvas: acacia_core::Entity, id: &str, shown: bool) {
     let toggle = source(app, canvas, id);
-    use acacia_ui_mount::UIActionQueueExt;
-    let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
-    stream.begin_frame();
-    assert!(stream.push_ui_action(
-        canvas,
-        toggle,
-        0,
-        UIEventKey::change(UIPropertyId::VALUE),
-        acacia_ui_api::UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Value(UIValue::boolean(shown)))
-    ));
+    {
+        let store = app.world.resources().borrow::<UIDocumentStore>().unwrap();
+        let document = store.get(canvas).unwrap();
+        let mut queue = app
+            .world
+            .resources()
+            .borrow_mut::<acacia_events::EngineEventQueue>()
+            .unwrap();
+        queue.begin_frame();
+        let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
+        assert!(stream.push_mounted(
+            document,
+            canvas,
+            toggle,
+            0,
+            UIEventKey::change(UIPropertyId::VALUE),
+            acacia_ui_api::UIActionModifiers::EMPTY,
+            UIActionPayload::new(UIActionPayloadData::Value(UIValue::boolean(shown)))
+        ));
+    }
+    while acacia_ui_mount::action_events::dispatch::dispatch_next(&mut app.world).is_some() {}
     run_until_idle(app);
     run_until_idle(app);
 }

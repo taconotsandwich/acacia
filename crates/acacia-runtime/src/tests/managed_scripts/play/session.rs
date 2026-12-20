@@ -299,10 +299,7 @@ mod ui_listeners {
 
     use acacia_ecs::World;
     use acacia_loader::loader::{AssetLoader, LoadContext};
-    use acacia_ui_api::{
-        UIDispatchOutcome, UIEventId, UIEventPhase, UIListenerCall, UIListenerCallback, UIListenerHostKind,
-        UIListenerOptions,
-    };
+    use acacia_ui_api::{UIDispatchOutcome, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerOptions};
     use acacia_ui_mount::UIDocumentStore;
     use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
 
@@ -377,9 +374,7 @@ mod ui_listeners {
                 owner,
                 released: Arc::clone(released),
             });
-            state
-                .add_event_listener(element, UIEventId::Click, UIEventPhase::End, options, listener)
-                .unwrap();
+            state.add_event_listener(element, "click", options, listener).unwrap();
         }
         let mut world = World::new();
         let mut store = UIDocumentStore::new();

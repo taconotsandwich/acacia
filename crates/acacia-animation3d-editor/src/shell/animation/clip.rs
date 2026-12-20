@@ -8,8 +8,8 @@ use crate::{
 use acacia_core::Asset;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase};
-use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
 
 use acacia_editor_ui::{
     presentation::{flag, text},
@@ -59,10 +59,10 @@ impl ClipPlayback {
     }
 
     pub(super) fn handle(
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
-        if event.what() != (UIEventId::Command, UIEventPhase::End) {
+        if event.event_type() != "command" {
             return None;
         }
         match event.authored_id() {
@@ -118,8 +118,8 @@ impl ReferenceTarget for SelectedClip {
 }
 
 /// The clip picker a press on the panel's clip button asks to open.
-pub(super) fn reference_field(event: &UIActionEvent, session: &SessionHandle) -> Option<(ReferenceField, UIElementId)> {
-    if event.authored_id() != "animation-clip-choice" || event.what() != (UIEventId::Command, UIEventPhase::End) {
+pub(super) fn reference_field(event: &UIEvent, session: &SessionHandle) -> Option<(ReferenceField, UIElementId)> {
+    if event.authored_id() != "animation-clip-choice" || event.event_type() != "command" {
         return None;
     }
     let field = ReferenceField {
@@ -128,7 +128,7 @@ pub(super) fn reference_field(event: &UIActionEvent, session: &SessionHandle) ->
         value: session.read().snapshot.selected_asset_id.clone(),
         target: Arc::new(SelectedClip),
     };
-    Some((field, event.source()))
+    Some((field, event.target()))
 }
 
 /// The selected clip's name, for the button that changes it.

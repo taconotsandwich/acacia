@@ -1,14 +1,11 @@
 //! Envelope validation and bounds-checked arena resolution.
 
 use crate::abi::{AbiDecodeError, AbiType, UI_ABI_SCHEMA_VERSION};
-use crate::action::UIActionBatch;
 use crate::arena::{UISliceRef, UIStringRef};
-use crate::command::UIDirectResult;
-use crate::ids::UIActionCursor;
+use crate::command::{UIDirectResult, UIPresentationCommands};
 use crate::message::{
     UI_ABI_MAX_MESSAGE_BYTES, UI_ABI_MESSAGE_ALIGN, UIAbiMessageHeader, UIMessage, UIMessageRootKind, UIMessageWriter,
 };
-use crate::option::UIOptionActionReadError;
 use crate::value::{UICollectionKey, UICollectionKeyKind};
 
 /// Build a `DirectResult` message whose arena holds `arena`.
@@ -38,7 +35,7 @@ fn a_header_describes_a_back_to_back_root_and_arena() {
 
 #[test]
 fn an_empty_arena_is_canonically_zero() {
-    let header = UIAbiMessageHeader::new(UIMessageRootKind::ActionBatch, 0);
+    let header = UIAbiMessageHeader::new(UIMessageRootKind::DirectResult, 0);
     assert_eq!(header.arena_range(), (0, 0));
     assert!(header.validate(header.total_byte_len as usize).is_ok());
 }
@@ -216,7 +213,7 @@ fn reading_past_a_list_is_rejected() {
 
 #[test]
 fn a_written_message_reads_back_the_text_and_lists_it_was_given() {
-    let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
+    let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
     // An odd byte length, so the list that follows has to be realigned.
     let text = writer.push_str("héllo").expect("the arena has room");
     let keys = writer
@@ -234,18 +231,15 @@ fn a_written_message_reads_back_the_text_and_lists_it_was_given() {
         ])
         .expect("the arena has room");
     let bytes = writer
-        .finish(&UIActionBatch {
-            first_cursor: UIActionCursor::new(4),
-            next_cursor: UIActionCursor::new(6),
-            error: UIOptionActionReadError::none(),
-            events: UISliceRef::EMPTY,
+        .finish(&UIPresentationCommands {
+            producing_frame: 4,
+            commands: UISliceRef::EMPTY,
         })
         .expect("a matching root writes");
 
     let message = UIMessage::parse(&bytes).expect("the writer emits a valid envelope");
-    let batch = message.root::<UIActionBatch>().expect("the root decodes");
-    assert_eq!(batch.first_cursor.value(), 4);
-    assert_eq!(batch.next_cursor.value(), 6);
+    let root = message.root::<UIPresentationCommands>().expect("the root decodes");
+    assert_eq!(root.producing_frame, 4);
     assert_eq!(message.string(text).expect("the text resolves"), "héllo");
     assert_eq!(
         keys.offset() % <UICollectionKey as AbiType>::ABI_ALIGN,
@@ -258,18 +252,15 @@ fn a_written_message_reads_back_the_text_and_lists_it_was_given() {
 
 #[test]
 fn an_empty_push_is_the_canonical_empty_reference_and_leaves_no_arena() {
-    let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
+    let mut writer = UIMessageWriter::new(UIMessageRootKind::DirectResult);
     assert_eq!(writer.push_str("").expect("empty text"), UIStringRef::EMPTY);
     assert_eq!(
         writer.push_list::<UICollectionKey>(&[]).expect("empty list").offset(),
         0
     );
     let bytes = writer
-        .finish(&UIActionBatch {
-            first_cursor: UIActionCursor::NONE,
-            next_cursor: UIActionCursor::NONE,
-            error: UIOptionActionReadError::none(),
-            events: UISliceRef::EMPTY,
+        .finish(&UIDirectResult {
+            results: UISliceRef::EMPTY,
         })
         .expect("writes");
     let message = UIMessage::parse(&bytes).expect("parses");
@@ -282,11 +273,11 @@ fn an_empty_push_is_the_canonical_empty_reference_and_leaves_no_arena() {
 
 #[test]
 fn a_root_of_the_wrong_type_is_refused_rather_than_written() {
-    let error = UIMessageWriter::new(UIMessageRootKind::ActionBatch)
+    let error = UIMessageWriter::new(UIMessageRootKind::PresentationCommands)
         .finish(&UIDirectResult {
             results: UISliceRef::EMPTY,
         })
-        .expect_err("a direct result is not an action batch");
+        .expect_err("a direct result is not a command batch");
     assert!(matches!(error, AbiDecodeError::MalformedHeader { .. }));
 }
 

@@ -37,14 +37,14 @@ impl EditorWindow for AudioVoiceGraphWindow {
         self.live = Some(LiveLink::shared()?);
         gui.load(DOCUMENT)?;
         gui.on_action("voice-graph-voice", |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(action)? {
                 window.view.voice_field = text;
                 window.refresh.hurry();
             }
             Ok(())
         })?;
         gui.on_action("voice-graph-listener", |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(action)? {
                 window.view.listener_field = text;
                 window.refresh.hurry();
             }

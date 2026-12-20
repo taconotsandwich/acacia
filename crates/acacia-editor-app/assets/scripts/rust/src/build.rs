@@ -4,15 +4,14 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionId, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId};
-use acacia_ui_script::{
-    UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot,
-};
+use acacia_ui_api::{UIActionId, UIDocumentInstanceId, UIPropertyId};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::{
     combo::ComboList,
     elements::Elements,
     presentation::{flag, text},
+    ui_event,
     workflow::EditorWorkflow,
 };
 
@@ -26,29 +25,23 @@ pub struct Build {
 impl Build {
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
         workflow: &EditorWorkflow,
         snapshot: Option<&UIPresentationSnapshot>,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
-        let release = match (event.authored_id(), event.what()) {
-            ("build-dev", (UIEventId::Change, UIEventPhase::End)) if event.changed() == Some(UIPropertyId::VALUE) => {
-                Some(false)
-            }
-            ("build-release", (UIEventId::Change, UIEventPhase::End))
-                if event.changed() == Some(UIPropertyId::VALUE) =>
-            {
-                Some(true)
-            }
-            ("build-target", (UIEventId::Command, UIEventPhase::End)) => {
+        let release = match (event.authored_id(), event.event_type()) {
+            ("build-dev", "change") if event.changed() == Some(UIPropertyId::VALUE) => Some(false),
+            ("build-release", "change") if event.changed() == Some(UIPropertyId::VALUE) => Some(true),
+            ("build-target", "command") => {
                 self.list.ask(event, snapshot);
                 return Some(Ok(()));
             }
-            ("build-target-popup", (UIEventId::Popup, UIEventPhase::End)) => {
+            ("build-target-popup", "toggle") if ui_event::is_popup_close(event) => {
                 self.list.close();
                 return Some(Ok(()));
             }
-            ("build-target-option", (UIEventId::Command, UIEventPhase::End)) => {
+            ("build-target-option", "command") => {
                 self.list.close();
                 None
             }
@@ -60,7 +53,7 @@ impl Build {
         let result = if let Some(release) = release {
             session.command(move |session| session.set_build_release(release))?
         } else {
-            let Some(token) = event.item_text_key().map(str::to_owned) else {
+            let Some(token) = ui_event::item_text_key(event).map(str::to_owned) else {
                 return Some(Ok(()));
             };
             session.command(move |session| session.set_build_target(&token))?

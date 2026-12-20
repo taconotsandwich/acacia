@@ -7,9 +7,9 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPointerButton};
+use acacia_ui_api::{UIDocumentInstanceId, UIPointerButton};
 use acacia_ui_controls::preview::{Context, Event, Preview};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::{elements::Elements, presentation};
 
@@ -81,17 +81,17 @@ impl AssetPreview {
 
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if event.authored_id() == "asset-preview-input" {
-            if event.what() == (UIEventId::Hover, UIEventPhase::Start) {
+            if event.event_type() == "pointerenter" {
                 self.hovered = Some(event.window());
-            } else if event.what() == (UIEventId::Hover, UIEventPhase::End) {
+            } else if event.event_type() == "pointerleave" {
                 self.hovered = None;
             }
         }
-        let transition = if event.what() == (UIEventId::Command, UIEventPhase::End) {
+        let transition = if event.event_type() == "command" {
             match event.authored_id() {
                 "preview-zoom-in" => Event::Zoom(1.12),
                 "preview-zoom-out" => Event::Zoom(1.0 / 1.12),
@@ -99,27 +99,18 @@ impl AssetPreview {
                 _ => return None,
             }
         } else if event.authored_id() == "asset-preview-input" {
-            match (event.what(), event.payload()) {
-                (
-                    (UIEventId::Press, UIEventPhase::Cancel)
-                    | (UIEventId::Focus, UIEventPhase::End)
-                    | (UIEventId::Mount, UIEventPhase::End),
-                    _,
-                ) => Event::Cancel,
-                (kind, Some(UIActionPayloadData::Pointer(pointer))) => {
-                    let point = [pointer.window_x - self.bounds[0], pointer.window_y - self.bounds[1]];
+            match event.event_type() {
+                "pointercancel" | "blur" => Event::Cancel,
+                kind => {
+                    let pointer = event.as_pointer()?;
+                    let point = [pointer.client_x - self.bounds[0], pointer.client_y - self.bounds[1]];
                     match kind {
-                        (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary => {
-                            Event::Press(point)
-                        }
-                        (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary => {
-                            Event::Release(point)
-                        }
-                        (UIEventId::Hover, UIEventPhase::Update) => Event::Move(point),
+                        "pointerdown" if pointer.button == UIPointerButton::Primary => Event::Press(point),
+                        "pointerup" if pointer.button == UIPointerButton::Primary => Event::Release(point),
+                        "pointermove" => Event::Move(point),
                         _ => return None,
                     }
                 }
-                _ => return None,
             }
         } else {
             return None;

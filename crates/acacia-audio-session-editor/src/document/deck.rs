@@ -5,8 +5,8 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use acacia_editor_rs::ui::presentation::{UIActionEvent, UICollectionField, UICollectionRecord};
-use acacia_editor_rs::ui::{UIActionPayloadData, UIEventId, UIEventPhase, UIPropertyId, UIValueData};
+use acacia_editor_rs::ui::presentation::{UICollectionField, UICollectionRecord, UIValue};
+use acacia_editor_rs::ui::{UIEvent, UIPropertyId};
 
 use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, EditorWindows};
 use acacia_editor_rs::{UIPresentation, WindowHandle};
@@ -74,8 +74,8 @@ impl DocumentDeck {
         id: &str,
         write: fn(&mut T, String),
     ) -> Result<(), DocumentError> {
-        gui.on_action(id, move |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+        gui.on_action(id, move |window, _, event| {
+            if let Some(text) = action_text(event)? {
                 write(window, text);
             }
             Ok(())
@@ -90,8 +90,8 @@ impl DocumentDeck {
         status_id: &'static str,
         run: HubButtonAction<T>,
     ) -> Result<(), DocumentError> {
-        gui.on_action(id, move |window, gui, action| {
-            if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
+        gui.on_action(id, move |window, gui, event| {
+            if event.event_type() != "click" {
                 return Ok(());
             }
             let message = run(window, gui)
@@ -162,18 +162,18 @@ impl DocumentDeck {
     ) -> Result<(), DocumentError> {
         self.home = home;
         for id in [SAVE, RELOAD, UNDO, REDO, CLOSE] {
-            gui.on_action(id, move |window, gui, action| {
-                if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
+            gui.on_action(id, move |window, gui, event| {
+                if event.event_type() == "click" {
                     deck(window).chrome(gui, id)?;
                 }
                 Ok(())
             })?;
         }
-        gui.on_action(PANELS, move |window, gui, action| {
+        gui.on_action(PANELS, move |window, gui, event| {
             // A selection reports its position as one change and its keys as another.
-            if action.event.changed() == Some(UIPropertyId::SELECTED_INDEX)
-                && let Ok(UIActionPayloadData::Value(value)) = action.event.payload.data()
-                && let Ok(UIValueData::Integer(index)) = value.data()
+            if event.changed() == Some(UIPropertyId::SELECTED_INDEX)
+                && let Some(input) = event.as_input()
+                && let UIValue::Integer(index) = input.value
             {
                 deck(window).choose_panel(gui, index)?;
             }
@@ -488,11 +488,7 @@ impl DocumentDeck {
         Ok(())
     }
 
-    fn panel_action<T: EditorWindow>(
-        &mut self,
-        gui: &EditorGui<T>,
-        action: UIActionEvent<'_>,
-    ) -> Result<(), DocumentError> {
+    fn panel_action<T: EditorWindow>(&mut self, gui: &EditorGui<T>, event: &UIEvent) -> Result<(), DocumentError> {
         // A document mounts between callbacks, and its controls can answer before
         // the next update: presenting after an action would take back what it set.
         if self.pending {
@@ -504,17 +500,14 @@ impl DocumentDeck {
         let (Some(session), Some(mounted)) = (&mut self.session, &mut self.mounted) else {
             return Ok(());
         };
-        let handled = action
-            .authored_id()
-            .is_ok_and(|id| mounted.registration.actions.contains(&id));
-        if !handled {
+        if !mounted.registration.actions.contains(&event.authored_id()) {
             return Ok(());
         }
         let mut host = PanelHost {
             document: session,
             presentation: &presentation,
         };
-        if let Err(error) = mounted.panel.action(&mut host, action) {
+        if let Err(error) = mounted.panel.action(&mut host, event) {
             session.report(Diagnostic::error(None, error.to_string()));
         }
         self.show_chrome(&presentation);

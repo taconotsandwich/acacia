@@ -245,7 +245,7 @@ impl ShellPanel for Graph {
         (observed || live_changed).then_some(Ok(()))
     }
 
-    fn observe_event(&mut self, event: &acacia_ui_script::UIActionEvent) -> bool {
+    fn observe_event(&mut self, event: &acacia_ui_script::UIEvent) -> bool {
         Graph::observe_event(self, event)
     }
 
@@ -256,7 +256,7 @@ impl ShellPanel for Graph {
 
     fn reference_field(
         &self,
-        event: &acacia_ui_script::UIActionEvent,
+        event: &acacia_ui_script::UIEvent,
         _session: &SessionHandle,
     ) -> Option<(ReferenceField, UIElementId)> {
         Graph::reference_field(self, event)
@@ -264,7 +264,7 @@ impl ShellPanel for Graph {
 
     fn handle_early(
         &mut self,
-        event: &acacia_ui_script::UIActionEvent,
+        event: &acacia_ui_script::UIEvent,
         owner: Option<&acacia_editor::dock::controller::DockWindow>,
         snapshot: &UIPresentationSnapshot,
         elements: &Elements,

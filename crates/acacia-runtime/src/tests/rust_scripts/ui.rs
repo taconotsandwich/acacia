@@ -55,29 +55,11 @@ fn the_presentation_resources_resolve_to_the_hosts_own_types_and_layouts() {
     assert_eq!(snapshot.align(), align_of::<UIPresentationSnapshot>());
 }
 
-/// The action event resolves to the script-facing wrapper rather than to the
-/// canonical wire record that shares its name.
-///
-/// The two are one fact in two shapes, and only one of them is an ECS event.
-/// A declaration naming `UIActionEvent` means the one a script can actually
-/// read.
 #[cfg(feature = "acacia-ui")]
 #[test]
-fn the_action_event_resolves_to_the_event_a_script_can_read() {
+fn ui_action_event_is_not_exposed_as_an_ecs_event() {
     let events = wiring::build_event_access_registry();
-
-    let action = events
-        .resolve("UIActionEvent")
-        .expect("a player with the UI package exposes the action stream");
-    assert_eq!(action.type_id(), TypeId::of::<acacia_ui_script::UIActionEvent>());
-    assert_ne!(
-        action.type_id(),
-        TypeId::of::<acacia_ui_api::UIActionEvent>(),
-        "the canonical wire record is not an event and is not what a \
-         declaration reaches"
-    );
-    assert_eq!(action.size(), size_of::<acacia_ui_script::UIActionEvent>());
-    assert_eq!(action.align(), align_of::<acacia_ui_script::UIActionEvent>());
+    assert!(events.resolve("UIActionEvent").is_none());
 }
 
 /// Without the UI package there is nothing to name.

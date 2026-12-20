@@ -10,69 +10,17 @@
 //! the box this frame lays out even on the frame a document mounts.
 
 use acacia_ecs::World;
-use acacia_ui_api::{UIActionCursor, UIActionCursorOverrun, UICommandResult, UIPresentationCommand};
+use acacia_ui_api::{UICommandResult, UIPresentationCommand};
 
-use super::action::{UIActionEvent, UIScriptActionCursor};
 use super::apply::{apply_commands, reads_layout};
 use super::arena::UIMessageArena;
 use super::commands::UIPresentationCommands;
 use super::project::{mount_marks, project};
 use super::snapshot::{UIPresentationSnapshot, UIScriptCommandResults};
 use acacia_events::EngineEventQueue;
-use acacia_ui_mount::action_events::{UIActionQueueExt, UIActionSink};
+use acacia_ui_mount::action_events::UIActionSink;
 use acacia_ui_mount::mounted::UIDocumentStore;
 use acacia_ui_mount::systems::mount::routing_order;
-
-/// Publish the actions the stream has produced since this consumer last read
-/// it, as ECS events a script reads in the same frame.
-///
-/// The queue is swapped here rather than at the frame boundary, because a
-/// consumer that only ever saw the previous frame's actions could not answer a
-/// click before the frame that follows it. Swapping once, after this frame's
-/// input has published, puts exactly this frame's actions in front of every
-/// reader that runs after it.
-pub fn ui_script_action_publish_system(world: &mut World) {
-    acacia_ui_mount::systems::selection_actions::flush_world(world);
-    if world.events().read_queue::<UIActionEvent>().is_none() {
-        return;
-    }
-    let published = collect_actions(world);
-    let mut queue = world.events().send_queue::<UIActionEvent>();
-    for action in published {
-        queue.send(action);
-    }
-    queue.swap();
-}
-
-/// Everything the stream holds from this consumer's cursor onwards, copied out
-/// of the frames that produced it.
-fn collect_actions(world: &World) -> Vec<UIActionEvent> {
-    let resources = world.resources();
-    let Some(queue) = resources.borrow::<EngineEventQueue>() else {
-        return Vec::new();
-    };
-    let Some(mut cursor) = resources.borrow_mut::<UIScriptActionCursor>() else {
-        return Vec::new();
-    };
-    let window = queue.ui_action_window();
-    let mut from = cursor.cursor().value();
-    let mut overrun = None;
-    if from < window.oldest {
-        overrun = Some(UIActionCursorOverrun {
-            oldest_available: UIActionCursor::new(window.oldest),
-            oldest_frame: window.oldest_frame,
-        });
-        from = window.oldest;
-    }
-    let published = queue
-        .ui_actions_with_arena()
-        .into_iter()
-        .filter(|(record, _)| record.event.sequence >= from)
-        .map(|(record, arena)| UIActionEvent::copied(&record, arena))
-        .collect();
-    cursor.read(window.next, overrun);
-    published
-}
 
 /// Apply the commands the frame's scripts queued, and hold their results for
 /// the snapshot this frame publishes.
@@ -261,28 +209,7 @@ pub fn ui_script_snapshot_system(world: &mut World) {
                 snapshot.publish(frame, documents, results, arena, declared, marks)
             })
     };
-    // A script reads this snapshot, and the actions raised since this frame's
-    // publication, on the next frame. When either holds news, that frame is
-    // asked for rather than waiting for input that may never come.
-    if (news || has_unread_actions(world))
-        && let Some(demand) = world.get_resource::<acacia_app::FrameDemand>()
-    {
+    if news && let Some(demand) = world.get_resource::<acacia_app::FrameDemand>() {
         demand.request_frame();
     }
-}
-
-/// Whether the stream holds actions the script consumer has not been handed,
-/// which are the ones raised after this frame's actions were published.
-fn has_unread_actions(world: &World) -> bool {
-    if world.events().read_queue::<UIActionEvent>().is_none() {
-        return false;
-    }
-    let resources = world.resources();
-    let (Some(queue), Some(cursor)) = (
-        resources.borrow::<EngineEventQueue>(),
-        resources.borrow::<UIScriptActionCursor>(),
-    ) else {
-        return false;
-    };
-    queue.ui_next_cursor() > cursor.cursor().value()
 }

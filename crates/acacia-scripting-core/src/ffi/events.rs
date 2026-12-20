@@ -1,10 +1,6 @@
 //! Unified FFI drain for [`EngineEventQueue`] across all domain blocks (`0x0000..=0x09FF`).
 
-use acacia_events::{
-    DRAIN_FLAG_ALLOW_UI_PROXY, EngineEventQueue, EventDrainQuery, FfiEngineEvent, FfiEngineEventBatchInfo,
-    read_thread_event_proxy,
-};
-pub use acacia_events::{ThreadEventProxyReader, set_thread_event_proxy};
+use acacia_events::{EngineEventQueue, EventDrainQuery, FfiEngineEvent, FfiEngineEventBatchInfo};
 
 use crate::error_buffer::set_last_error;
 use crate::ffi::access::write_world;
@@ -57,12 +53,7 @@ pub unsafe extern "C" fn acacia_events_drain(
         };
 
         let info =
-            write_world(|world| EngineEventQueue::ensure_mut(world).read_batch_uninit(query, event_slots, arena_slots))
-                .or_else(|| {
-                    ((flags & DRAIN_FLAG_ALLOW_UI_PROXY) != 0)
-                        .then(|| read_thread_event_proxy(query, event_slots, arena_slots))
-                        .flatten()
-                });
+            write_world(|world| EngineEventQueue::ensure_mut(world).read_batch_uninit(query, event_slots, arena_slots));
 
         let Some(info) = info else {
             set_last_error("no world pointer set");

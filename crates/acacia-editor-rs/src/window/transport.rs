@@ -146,26 +146,24 @@ impl Windows {
             let Some(entry) = self.get(&id) else {
                 continue;
             };
-            if entry.gui.canvas.replace(canvas) != canvas {
-                entry.gui.cursor.set(None);
-            }
+            entry.gui.canvas.set(canvas);
             if canvas == 0 {
                 self.record(&entry, Err("The editor UI canvas is not mounted"));
                 continue;
             }
-            let failures = crate::gui::read_actions(
-                &entry.gui,
-                |cursor| {
+            let failures = crate::gui::take_events(
+                canvas,
+                || {
                     let value = self.context.transport(crate::native::HostRequest::Presentation {
                         owner: crate::native::GuiTarget::Window { id: id.clone() },
                         instance: entry.handle.instance(),
                         canvas,
-                        operation: crate::native::PresentationOperation::ReadActions { cursor },
+                        operation: crate::native::PresentationOperation::TakeEvents,
                     })?;
                     Ok(serde_json::from_value(value)?)
                 },
                 || self.current(&entry) && entry.gui.canvas.get() == canvas,
-                |action| self.with_code(&entry, |code| code.action(action)),
+                |event| self.with_code(&entry, |code| code.action(event)),
             );
             for failure in failures {
                 self.record(&entry, Err(failure));

@@ -87,7 +87,7 @@ fn a_frame_that_settled_the_same_way_states_nothing_new() {
 fn what_the_platform_asks_is_what_an_ordinary_interaction_does() {
     let (mut world, entity) = accessible_canvas(PLATFORM_DOC, 300, 200, 1.0);
     publish(&mut world).expect("the first frame states everything");
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
 
     let name = platform_id(&world, entity, "name");
     let go = platform_id(&world, entity, "go");
@@ -159,7 +159,7 @@ fn a_value_the_platform_sets_reaches_a_number_field_and_no_control_without_one()
         1.0,
     );
     publish(&mut world).expect("the first frame states everything");
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     let count = node_index(&world, entity, "#count");
 
     let mute = platform_id(&world, entity, "mute");
@@ -193,7 +193,7 @@ fn a_value_the_platform_sets_reaches_a_number_field_and_no_control_without_one()
 fn a_client_may_only_act_on_what_it_was_told() {
     let (mut world, entity) = accessible_canvas(PLATFORM_DOC, 300, 200, 1.0);
     publish(&mut world).expect("the first frame states everything");
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
 
     // A node no canvas on this window ever published: a request naming it is
     // dropped rather than landing on whatever now sits at that slot.
@@ -306,7 +306,7 @@ fn action_on_recycled_collection_row_reaches_it_and_stale_id_is_refused() {
     assert_ne!(recycled_platform, old_second_platform);
 
     // An id for the released row must not reach the newer row occupying its slot.
-    let stale_cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let stale_cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     ask(&mut world, old_second_platform, WindowAccessibilityRequest::Invoke);
     assert!(
         world
@@ -318,7 +318,7 @@ fn action_on_recycled_collection_row_reaches_it_and_stale_id_is_refused() {
     );
 
     // An action request on the recycled row reaches that row.
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     ask(&mut world, recycled_platform, WindowAccessibilityRequest::Invoke);
     let fired: Vec<_> = world
         .resource::<acacia_events::EngineEventQueue>()
@@ -354,7 +354,7 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
     let area_runs = stated(&update, area_id).children.clone();
 
     // Select "world" (chars 6..11) via SetTextSelection, then replace it.
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     ask(
         &mut world,
         field_id,
@@ -388,7 +388,7 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
 
     // Replace "world" with "rust" (also verifying single-line strips newlines
     // and maxlength clamps).
-    let edit_cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let edit_cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     ask(
         &mut world,
         field_id,
@@ -532,7 +532,7 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
         "12",
         "numeric filter rejects non-numeric text"
     );
-    let num_cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let num_cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     ask(
         &mut world,
         num_id,

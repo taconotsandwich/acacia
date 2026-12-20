@@ -4,7 +4,6 @@
 //! one of these records. An absent option carries a zero `present` flag and
 //! zeroed value bytes, and decoding rejects anything else.
 
-use crate::action::UIActionReadError;
 use crate::command::UICommandError;
 use crate::geometry::UIElementRect;
 use crate::ids::UIElementId;
@@ -44,9 +43,4 @@ crate::abi_option! {
 crate::abi_option! {
     /// An optional command failure.
     pub struct UIOptionCommandError(UICommandError);
-}
-
-crate::abi_option! {
-    /// An optional action-stream read failure.
-    pub struct UIOptionActionReadError(UIActionReadError);
 }

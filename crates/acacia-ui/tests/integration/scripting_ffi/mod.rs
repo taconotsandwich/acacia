@@ -5,8 +5,7 @@ use acacia_app::FrameExecution;
 use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_events::{
-    BATCH_STATUS_INSUFFICIENT_BUFFER, DRAIN_FLAG_ALLOW_UI_PROXY, EngineEventQueue, EventBlock, FfiEngineEvent,
-    FfiEngineEventBatchInfo,
+    BATCH_STATUS_INSUFFICIENT_BUFFER, EngineEventQueue, EventBlock, FfiEngineEvent, FfiEngineEventBatchInfo,
 };
 use acacia_ffi_abi::Out;
 use acacia_loader::loader::{AssetLoader, LoadContext};
@@ -142,7 +141,7 @@ fn canvas_add_loads_document_through_asset_server() {
 }
 
 /// Read one canvas's batch through the unified FFI drain and decode its UI action events.
-fn read_decoded_actions(canvas: FfiEntity, mut cursor: u64) -> (Vec<acacia_ui_api::UIActionEvent>, u64) {
+fn read_decoded_actions(canvas: FfiEntity, mut cursor: u64) -> (Vec<acacia_ui_api::UIEventRecord>, u64) {
     let mut out = Vec::new();
     let mut events = vec![FfiEngineEvent::default(); 64];
     let mut arena = vec![0u8; 16 * 1024];
@@ -154,7 +153,7 @@ fn read_decoded_actions(canvas: FfiEntity, mut cursor: u64) -> (Vec<acacia_ui_ap
                 EventBlock::UI_MASK,
                 canvas.0,
                 cursor,
-                DRAIN_FLAG_ALLOW_UI_PROXY,
+                0,
                 events.as_mut_ptr(),
                 events.len() as i32,
                 arena.as_mut_ptr(),
@@ -270,7 +269,7 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
                 EventBlock::UI_MASK,
                 FfiEntity::from(canvas).0,
                 0,
-                DRAIN_FLAG_ALLOW_UI_PROXY,
+                0,
                 slot.as_mut_ptr(),
                 1,
                 small.as_mut_ptr(),
@@ -389,7 +388,6 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     assert_eq!(
         kinds(&reads[1]),
         vec![
-            (UIEventId::Mount, UIEventPhase::Start),
             // `pointerenter` on html, body and the action element.
             (UIEventId::Hover, UIEventPhase::Start),
             (UIEventId::Hover, UIEventPhase::Start),
@@ -397,8 +395,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
             (UIEventId::Hover, UIEventPhase::Update),
             (UIEventId::Press, UIEventPhase::Start),
         ],
-        "the press must reach a managed Update in its own frame, behind the \
-         mount the previous frame published after Update"
+        "the press must reach a managed Update in its own frame"
     );
     assert_eq!(
         kinds(&reads[2]),

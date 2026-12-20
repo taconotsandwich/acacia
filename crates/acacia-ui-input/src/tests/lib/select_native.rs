@@ -226,7 +226,7 @@ fn a_native_picker_choice_dispatches_to_listeners_in_the_receiving_pass() {
     let select = node_index(&world, entity, "#pick");
     let seen = Arc::new(Mutex::new(Vec::new()));
     let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-    for event in [UIEventId::Input, UIEventId::Change] {
+    for event_type in ["input", "change"] {
         let options = UIListenerOptions {
             capture: false.into(),
             passive: true.into(),
@@ -234,7 +234,7 @@ fn a_native_picker_choice_dispatches_to_listeners_in_the_receiving_pass() {
         };
         let observe = Arc::new(Observe(seen.clone()));
         state
-            .add_event_listener(state.identify(select), event, UIEventPhase::End, options, observe)
+            .add_event_listener(state.identify(select), event_type, options, observe)
             .unwrap();
     }
 

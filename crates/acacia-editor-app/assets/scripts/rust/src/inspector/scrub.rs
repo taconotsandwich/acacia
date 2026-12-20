@@ -10,12 +10,11 @@ use acacia_editor::{
     state::FieldRange,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{
-    UIActionModifiers, UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton, UIPointerButtons,
-};
-use acacia_ui_script::UIActionEvent;
+use acacia_ui_api::{UIActionModifiers, UIElementId, UIPointerButton, UIPointerButtons};
+use acacia_ui_script::UIEvent;
 
 use super::draft::{Draft, Edit, commit};
+use crate::ui_event;
 
 const DEADZONE_PX: f32 = 2.0;
 
@@ -91,24 +90,20 @@ impl Scrub {
 
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let id = event.authored_id();
         if let Some(active) = &self.active
-            && active.source == event.source()
-            && matches!(
-                event.what(),
-                (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
-            )
+            && active.source == event.target()
+            && event.event_type() == "pointercancel"
         {
             self.active = None;
             return Some(Ok(()));
         }
-        match (event.what(), event.payload()) {
-            ((UIEventId::Press, UIEventPhase::Start), Some(UIActionPayloadData::Pointer(pointer)))
-                if pointer.button == UIPointerButton::Primary =>
-            {
+        let pointer = event.as_pointer()?;
+        match event.event_type() {
+            "pointerdown" if pointer.button == UIPointerButton::Primary => {
                 let channel = match id {
                     "field-name" => None,
                     "field-axis-0" => Some(0),
@@ -117,7 +112,7 @@ impl Scrub {
                     "field-axis-3" => Some(3),
                     _ => return None,
                 };
-                let key = event.item_text_key()?;
+                let key = ui_event::item_text_key(event)?;
                 let snapshot = session.read().snapshot;
                 let structure = AssetStructurePanel::from_snapshot(&snapshot);
                 let panel = InspectorPanel::from_snapshot(&snapshot, &structure);
@@ -141,15 +136,15 @@ impl Scrub {
                         && !row.value.contains('.')
                         && row.raw_value.trim().parse::<i64>().is_ok());
                 self.active = Some(ActiveScrub {
-                    source: event.source(),
+                    source: event.target(),
                     key: row.key.clone(),
                     stamp: row.stamp.clone(),
                     channel,
                     initial_text,
                     current_value: start_value,
                     preview: None,
-                    origin_x: pointer.window_x,
-                    last_x: pointer.window_x,
+                    origin_x: pointer.client_x,
+                    last_x: pointer.client_x,
                     started: false,
                     whole,
                     unsigned,
@@ -158,27 +153,25 @@ impl Scrub {
                 });
                 Some(Ok(()))
             }
-            ((UIEventId::Hover, UIEventPhase::Update), Some(UIActionPayloadData::Pointer(pointer))) => {
-                let active = self.active.as_mut().filter(|active| active.source == event.source())?;
+            "pointermove" => {
+                let active = self.active.as_mut().filter(|active| active.source == event.target())?;
                 if !pointer.buttons.contains(UIPointerButtons::PRIMARY) {
                     return Some(Ok(()));
                 }
-                advance_scrub(active, pointer.window_x, event.modifiers());
+                advance_scrub(active, pointer.client_x, event.modifiers());
                 Some(Ok(()))
             }
-            ((UIEventId::Press, UIEventPhase::End), Some(UIActionPayloadData::Pointer(pointer)))
-                if pointer.button == UIPointerButton::Primary =>
-            {
+            "pointerup" if pointer.button == UIPointerButton::Primary => {
                 if !self
                     .active
                     .as_ref()
-                    .is_some_and(|active| active.source == event.source())
+                    .is_some_and(|active| active.source == event.target())
                 {
                     return None;
                 }
                 let mut active = self.active.take().unwrap();
-                if active.started && pointer.window_x != active.last_x {
-                    advance_scrub(&mut active, pointer.window_x, event.modifiers());
+                if active.started && pointer.client_x != active.last_x {
+                    advance_scrub(&mut active, pointer.client_x, event.modifiers());
                 }
                 let Some((_, value)) = active.preview else {
                     return Some(Ok(()));

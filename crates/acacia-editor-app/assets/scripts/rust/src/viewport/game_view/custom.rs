@@ -1,11 +1,12 @@
 use acacia_editor::presentation::{GameViewSettings, GameViewSize};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId, UIValueData};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
+use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
+use acacia_ui_script::{UIEvent, UIPresentationCommands};
 
 use crate::{
     elements::Elements,
     presentation::{flag, text},
+    ui_event,
 };
 
 #[derive(Clone, Default)]
@@ -71,21 +72,20 @@ impl CustomEditor {
 
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
-        if event.authored_id() == "game-custom-popup" && event.what() == (UIEventId::Popup, UIEventPhase::End) {
+        if event.authored_id() == "game-custom-popup" && ui_event::is_popup_close(event) {
             self.draft = None;
             self.shown = false;
             return Some(Ok(()));
         }
         let draft = self.draft.as_mut()?;
-        match (event.authored_id(), event.what()) {
-            (
-                "game-custom-label" | "game-custom-width" | "game-custom-height",
-                (UIEventId::Input, UIEventPhase::End),
-            ) if event.subject() == UIPropertyId::TEXT.value() => {
-                let value = event.text()?.to_owned();
+        match (event.authored_id(), event.event_type()) {
+            ("game-custom-label" | "game-custom-width" | "game-custom-height", "input")
+                if event.subject() == UIPropertyId::TEXT.value() =>
+            {
+                let value = ui_event::text(event)?.to_owned();
                 match event.authored_id() {
                     "game-custom-label" => draft.label = value,
                     "game-custom-width" => draft.width = value,
@@ -93,22 +93,12 @@ impl CustomEditor {
                 }
                 draft.error.clear();
             }
-            ("game-custom-aspect", (UIEventId::Change, UIEventPhase::End))
-                if event.changed() == Some(UIPropertyId::VALUE) =>
-            {
-                let Some(UIActionPayloadData::Value(value)) = event.payload() else {
-                    return None;
-                };
-                let Ok(UIValueData::Boolean(value)) = value.data() else {
-                    return None;
-                };
-                draft.aspect = value.get();
+            ("game-custom-aspect", "change") if event.changed() == Some(UIPropertyId::VALUE) => {
+                draft.aspect = ui_event::boolean(event)?;
                 draft.error.clear();
             }
-            ("game-custom-cancel", (UIEventId::Command, UIEventPhase::End))
-            | (_, (UIEventId::Submit, UIEventPhase::Cancel)) => self.draft = None,
-            ("game-custom-save", (UIEventId::Command, UIEventPhase::End))
-            | ("game-custom-height", (UIEventId::Submit, UIEventPhase::End)) => {
+            ("game-custom-cancel", "command") | (_, "cancel") => self.draft = None,
+            ("game-custom-save", "command") | ("game-custom-height", "submit") => {
                 let draft = draft.clone();
                 let result = (|| {
                     let width = draft

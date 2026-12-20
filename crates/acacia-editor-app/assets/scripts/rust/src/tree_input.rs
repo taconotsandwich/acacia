@@ -3,17 +3,16 @@
 //! structure row takes no keys and no Edit command.
 
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionId, UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton};
-use acacia_ui_script::UIActionEvent;
+use acacia_ui_api::{UIActionId, UIPointerButton};
+use acacia_ui_script::UIEvent;
 
 /// A click below the hierarchy rows clears the world selection.
-pub fn blank_click(
-    event: &UIActionEvent,
-    session: &SessionHandle,
-) -> Option<Result<(), crate::actions::ShellActionError>> {
-    if event.what() != (UIEventId::Click, UIEventPhase::End)
+pub fn blank_click(event: &UIEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
+    if event.event_type() != "click"
         || event.authored_id() != "hierarchy-blank"
-        || !matches!(event.payload(), Some(UIActionPayloadData::Pointer(pointer)) if pointer.button == UIPointerButton::Primary)
+        || !event
+            .as_pointer()
+            .is_some_and(|pointer| pointer.button == UIPointerButton::Primary)
     {
         return None;
     }

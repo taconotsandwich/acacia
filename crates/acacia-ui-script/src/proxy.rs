@@ -4,8 +4,8 @@
 //! Code on another thread -- an editor window's managed code on the editor
 //! session thread, presenting into the shell's world on the main thread --
 //! still speaks the one presentation surface every caller speaks: the same
-//! command batches, the same handles, the same action reads. What it reaches
-//! instead of the world is a [`UIPresentationProxy`] bound to its thread.
+//! command batches and handles. What it reaches instead of the world is a
+//! [`UIPresentationProxy`] bound to its thread.
 //!
 //! The proxy answers only what it can answer without the world, and is
 //! explicit about the rest:
@@ -23,10 +23,10 @@
 //!   reads one is refused whole with [`UIProxyError::NeedsWorld`], so nothing
 //!   in it is recorded and the caller is never answered with a guess.
 //!
-//! Actions travel the other way. The owning thread forwards every action its
-//! presented canvases raised, and the proxy retains them under the owner's own
-//! sequence numbers, so a cursor means the same action on both threads and a
-//! read here answers the bytes a read there would.
+//! UI events travel the other way. The owning thread forwards every UI event
+//! its presented canvases raised, and the proxy buffers them per canvas until
+//! taken with [`UIPresentationProxy::take_events`] or
+//! [`UIPresentationProxy::take_event_wire`].
 
 #[path = "proxy/forward.rs"]
 mod forward;
@@ -34,28 +34,22 @@ mod forward;
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::fmt;
-use std::mem::MaybeUninit;
 use std::rc::Rc;
-
-use acacia_events::{
-    BATCH_STATUS_CURSOR_OVERRUN, BATCH_STATUS_INSUFFICIENT_BUFFER, BATCH_STATUS_INVALID_CURSOR, EventBlock,
-    EventDrainQuery, FfiEngineEvent, FfiEngineEventBatchInfo, entity_to_u64,
-};
-use acacia_events::{ThreadEventProxyReader, set_thread_event_proxy};
 
 use acacia_core::Entity;
 use acacia_ui_api::{
-    AbiDecodeError, UIActionCursor, UICommandError, UICommandFindElement, UICommandResult, UICommandResultValue,
-    UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIMessage, UIPresentationCommandData,
+    AbiDecodeError, UICommandError, UICommandFindElement, UICommandResult, UICommandResultValue,
+    UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIEvent, UIMessage, UIPresentationCommandData,
     UIPresentationCommandKind,
 };
 
-pub use forward::{UIPresentationForward, UIPresentationForwarder};
+pub use forward::{ForwardedUIEvent, UIPresentationForward, UIPresentationForwarder};
 
-use super::action::UIActionEvent;
 use super::arena::UIMessageArena;
 use super::value::arena_text;
-use acacia_ui_mount::action_events::{UIActionWindow, action_batch, encode_ui_event_for_engine_arena};
+
+/// Maximum buffered forwarded UI events before dropping oldest entries.
+const MAX_FORWARDED_EVENTS: usize = 4096;
 
 /// The presentation surface of canvases whose world runs on another thread.
 ///
@@ -68,7 +62,7 @@ pub struct UIPresentationProxy(Rc<RefCell<Proxy>>);
 struct Proxy {
     canvases: Vec<PresentedCanvas>,
     recorded: Vec<Vec<u8>>,
-    actions: ForwardedActions,
+    events: VecDeque<ForwardedUIEvent>,
 }
 
 /// One canvas the owning thread presents, and the document mounted on it.
@@ -133,29 +127,13 @@ thread_local! {
 /// was bound before.
 pub struct UIPresentationProxyBinding {
     previous_proxy: Option<UIPresentationProxy>,
-    previous_event_reader: Option<ThreadEventProxyReader>,
 }
 
 impl Drop for UIPresentationProxyBinding {
     fn drop(&mut self) {
         let previous = self.previous_proxy.take();
         BOUND.with(|bound| *bound.borrow_mut() = previous);
-        set_thread_event_proxy(self.previous_event_reader.take());
     }
-}
-
-fn read_bound_proxy_events(
-    query: EventDrainQuery,
-    out_events: &mut [MaybeUninit<FfiEngineEvent>],
-    out_arena: &mut [MaybeUninit<u8>],
-) -> Option<FfiEngineEventBatchInfo> {
-    UIPresentationProxy::bound().map(|proxy| {
-        proxy
-            .0
-            .borrow()
-            .actions
-            .read_engine_events(query, out_events, out_arena)
-    })
 }
 
 impl UIPresentationProxy {
@@ -163,11 +141,7 @@ impl UIPresentationProxy {
     /// for as long as the binding lives, wherever no world is entered.
     pub fn bind(&self) -> UIPresentationProxyBinding {
         let previous_proxy = BOUND.with(|bound| bound.replace(Some(self.clone())));
-        let previous_event_reader = set_thread_event_proxy(Some(read_bound_proxy_events));
-        UIPresentationProxyBinding {
-            previous_proxy,
-            previous_event_reader,
-        }
+        UIPresentationProxyBinding { previous_proxy }
     }
 
     /// The proxy bound to the current thread, if any.
@@ -193,8 +167,6 @@ impl UIPresentationProxy {
         let mut results = Vec::with_capacity(commands.len());
         let mut writes = false;
         for command in &commands {
-            // As on the owning thread: a command whose identity cannot be
-            // read has no result to name it.
             let Ok(id) = command.command() else {
                 continue;
             };
@@ -220,10 +192,28 @@ impl UIPresentationProxy {
         Ok(super::direct::direct_result(results, &UIMessageArena::new())?)
     }
 
-    /// Read the forwarded actions of `canvas` from `cursor` as one
-    /// `ActionBatch` message, as the owning world's stream would answer it.
-    pub fn read_actions(&self, cursor: UIActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError> {
-        self.0.borrow().actions.read(cursor, canvas)
+    /// Drain forwarded wire events for `canvas` in arrival order.
+    pub fn take_event_wire(&self, canvas: Entity) -> Vec<ForwardedUIEvent> {
+        let mut proxy = self.0.borrow_mut();
+        let mut matched = Vec::new();
+        let mut remaining = VecDeque::with_capacity(proxy.events.len());
+        while let Some(event) = proxy.events.pop_front() {
+            if event.canvas == canvas {
+                matched.push(event);
+            } else {
+                remaining.push_back(event);
+            }
+        }
+        proxy.events = remaining;
+        matched
+    }
+
+    /// Drain and decode forwarded UI events for `canvas` in arrival order.
+    pub fn take_events(&self, canvas: Entity) -> Vec<UIEvent> {
+        self.take_event_wire(canvas)
+            .into_iter()
+            .filter_map(|event| event.decode().ok())
+            .collect()
     }
 
     /// The batches recorded since this was last called, oldest first, for the
@@ -235,11 +225,14 @@ impl UIPresentationProxy {
     /// Take in what the owning thread forwarded.
     pub fn receive(&self, forward: UIPresentationForward) {
         let mut proxy = self.0.borrow_mut();
-        let (canvases, window, actions) = forward.into_parts();
+        let (canvases, events) = forward.into_parts();
         if let Some(canvases) = canvases {
             proxy.canvases = canvases;
         }
-        proxy.actions.receive(window, actions);
+        proxy.events.extend(events);
+        while proxy.events.len() > MAX_FORWARDED_EVENTS {
+            proxy.events.pop_front();
+        }
     }
 }
 
@@ -320,181 +313,4 @@ enum Reach {
     Recorded,
     /// A read of the live presentation, which only the owning world holds.
     Live,
-}
-
-/// The owning world's actions on the presented canvases, retained the way its
-/// stream retains them.
-#[derive(Default)]
-struct ForwardedActions {
-    window: UIActionWindow,
-    events: VecDeque<UIActionEvent>,
-}
-
-impl ForwardedActions {
-    /// Take in one forward: its actions, and the window the owning stream
-    /// held when it was made. Whatever that stream no longer serves, this does
-    /// not serve either.
-    fn receive(&mut self, window: UIActionWindow, actions: Vec<UIActionEvent>) {
-        self.events.extend(actions);
-        self.window.next = self.window.next.max(window.next);
-        if window.oldest > self.window.oldest {
-            self.window.oldest = window.oldest;
-            self.window.oldest_frame = window.oldest_frame;
-        }
-        while self
-            .events
-            .front()
-            .is_some_and(|event| event.sequence() < self.window.oldest)
-        {
-            self.events.pop_front();
-        }
-    }
-
-    fn read(&self, cursor: UIActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError> {
-        action_batch(
-            self.window,
-            cursor,
-            canvas,
-            self.events
-                .iter()
-                .map(|event| (event.canvas, &event.action, event.arena())),
-        )
-    }
-
-    fn read_engine_events(
-        &self,
-        query: EventDrainQuery,
-        out_events: &mut [MaybeUninit<FfiEngineEvent>],
-        out_arena: &mut [MaybeUninit<u8>],
-    ) -> FfiEngineEventBatchInfo {
-        if query.cursor > self.window.next {
-            return FfiEngineEventBatchInfo {
-                first_cursor: self.window.next,
-                next_cursor: self.window.next,
-                oldest_available: self.window.oldest,
-                oldest_frame: self.window.oldest_frame,
-                read_count: 0,
-                total_available: 0,
-                arena_written: 0,
-                status_flags: BATCH_STATUS_INVALID_CURSOR,
-            };
-        }
-        if query.cursor < self.window.oldest {
-            return FfiEngineEventBatchInfo {
-                first_cursor: self.window.oldest,
-                next_cursor: self.window.next,
-                oldest_available: self.window.oldest,
-                oldest_frame: self.window.oldest_frame,
-                read_count: 0,
-                total_available: 0,
-                arena_written: 0,
-                status_flags: BATCH_STATUS_CURSOR_OVERRUN,
-            };
-        }
-
-        let mut total_available = 0u32;
-        let mut total_arena_needed = 0u32;
-        let mut read_count = 0usize;
-        let mut arena_written = 0usize;
-        let mut first_cursor = query.cursor;
-        let mut last_seq = None;
-        let mut blocked = false;
-
-        if (query.domain_mask & EventBlock::UI_MASK) != 0 {
-            for event in &self.events {
-                if event.sequence() < query.cursor {
-                    continue;
-                }
-                let entity_bits = entity_to_u64(event.canvas);
-                if query.entity_filter != 0 && entity_bits != query.entity_filter {
-                    continue;
-                }
-                let Some((draft, payload)) =
-                    encode_ui_event_for_engine_arena(event.canvas, 0, &event.action, event.arena())
-                else {
-                    continue;
-                };
-                total_available = total_available.saturating_add(1);
-                total_arena_needed = total_arena_needed.saturating_add(payload.len() as u32);
-                if blocked {
-                    continue;
-                }
-                let can_fit_event = read_count < out_events.len();
-                let can_fit_arena = arena_written
-                    .checked_add(payload.len())
-                    .is_some_and(|end| end <= out_arena.len());
-                if !can_fit_event || !can_fit_arena {
-                    blocked = true;
-                    continue;
-                }
-                for (dst, &byte) in out_arena[arena_written..arena_written + payload.len()]
-                    .iter_mut()
-                    .zip(&payload)
-                {
-                    dst.write(byte);
-                }
-                let shape = acacia_events::lookup_event_row(draft.id, draft.phase)
-                    .map_or(acacia_events::ValueShape::List as u8, |row| row.shape as u8);
-                let out_record = FfiEngineEvent {
-                    source_entity: entity_bits,
-                    target_entity: 0,
-                    sequence: event.sequence(),
-                    frame: event.frame(),
-                    source_id: draft.source_id,
-                    target_id: draft.target_id,
-                    subject_u64: draft.subject_u64,
-                    u64_aux: draft.u64_aux,
-                    f64_0: draft.f64_0,
-                    flags: draft.flags,
-                    u32_0: draft.u32_0,
-                    u32_1: draft.u32_1,
-                    u32_2: draft.u32_2,
-                    u32_3: draft.u32_3,
-                    f32_0: draft.f32_0,
-                    f32_1: draft.f32_1,
-                    f32_2: draft.f32_2,
-                    f32_3: draft.f32_3,
-                    f32_4: draft.f32_4,
-                    f32_5: draft.f32_5,
-                    f32_6: draft.f32_6,
-                    f32_7: draft.f32_7,
-                    payload_offset: arena_written as u32,
-                    payload_len: payload.len() as u32,
-                    event_id: draft.id.0,
-                    phase: draft.phase as u8,
-                    value_shape: shape,
-                };
-                if read_count == 0 {
-                    first_cursor = event.sequence();
-                }
-                out_events[read_count].write(out_record);
-                read_count += 1;
-                arena_written += payload.len();
-                last_seq = Some(event.sequence());
-            }
-        }
-
-        let next_cursor = match (blocked, last_seq) {
-            (false, _) => self.window.next,
-            (true, Some(seq)) => seq.saturating_add(1),
-            (true, None) => first_cursor,
-        };
-        let status_flags = if blocked { BATCH_STATUS_INSUFFICIENT_BUFFER } else { 0 };
-        let reported_arena = if blocked && read_count == 0 {
-            total_arena_needed
-        } else {
-            arena_written as u32
-        };
-
-        FfiEngineEventBatchInfo {
-            first_cursor,
-            next_cursor,
-            oldest_available: self.window.oldest,
-            oldest_frame: self.window.oldest_frame,
-            read_count: read_count as u32,
-            total_available,
-            arena_written: reported_arena,
-            status_flags,
-        }
-    }
 }

@@ -2,9 +2,9 @@ use crate::session::{AnimationEditing, AnimationKeys, SpriteFrames, SpritePrevie
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::shell_field::{ShellFieldDraft, ShellFieldOutcome, ShellFieldSession};
-use acacia_ui_api::{UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId};
+use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
 use acacia_ui_controls::field::FieldEvent;
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
+use acacia_ui_script::{UIEvent, UIPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -138,13 +138,13 @@ impl Editing {
 
     pub(super) fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let kind = Kind::from_id(event.authored_id())?;
         let field = kind.field(&session.read().snapshot);
-        if event.what() == (UIEventId::Focus, UIEventPhase::Start)
-            || (event.what() == (UIEventId::Input, UIEventPhase::End) && event.subject() == UIPropertyId::TEXT.value())
+        if event.event_type() == "focus"
+            || (event.event_type() == "input" && event.subject() == UIPropertyId::TEXT.value())
         {
             if !field.editable {
                 return Some(Ok(()));
@@ -156,14 +156,14 @@ impl Editing {
             let draft = self
                 .fields
                 .draft
-                .get_or_insert_with(|| ShellFieldDraft::new(event.source(), target, field.value.clone(), field.value));
-            if draft.source != event.source() {
+                .get_or_insert_with(|| ShellFieldDraft::new(event.target(), target, field.value.clone(), field.value));
+            if draft.source != event.target() {
                 return Some(Ok(()));
             }
-            let next = if event.what() == (UIEventId::Focus, UIEventPhase::Start) {
+            let next = if event.event_type() == "focus" {
                 FieldEvent::Focus
             } else {
-                draft.value = event.text()?.to_owned();
+                draft.value = acacia_editor_ui::ui_event::text(event)?.to_owned();
                 FieldEvent::Edit
             };
             let stamp = draft.target.stamp.clone();
@@ -188,7 +188,7 @@ impl Editing {
         if result.is_err() {
             self.fields
                 .replacements
-                .push((event.source(), kind.field(&session.read().snapshot).value));
+                .push((event.target(), kind.field(&session.read().snapshot).value));
         }
         Some(result)
     }

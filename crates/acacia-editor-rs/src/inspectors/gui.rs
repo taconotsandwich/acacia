@@ -94,11 +94,11 @@ impl<T: ComponentEditor> InspectorGui<T> {
     }
     pub fn on_action<F>(&self, element: &str, handler: F) -> Result<(), EditorGuiError>
     where
-        F: Fn(&T, &Self, UIActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static,
+        F: Fn(&T, &Self, &UIEvent) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static,
     {
         let gui = self.clone();
         self.gui
-            .on_action(element, move |value, _, action| handler(value.as_ref(), &gui, action))
+            .on_action(element, move |value, _, event| handler(value.as_ref(), &gui, event))
     }
 }
 
@@ -112,7 +112,7 @@ impl<T: ComponentEditor> InspectorGuiInstance for ComponentGui<T> {
             .create_inspector_gui(&self.gui)
             .map_err(crate::EditorSessionError::Callback)
     }
-    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), crate::EditorSessionError> {
-        self.gui.gui.dispatch(&mut self.value.clone(), action)
+    fn action(&mut self, event: &UIEvent) -> Result<(), crate::EditorSessionError> {
+        self.gui.gui.dispatch(&mut self.value.clone(), event)
     }
 }

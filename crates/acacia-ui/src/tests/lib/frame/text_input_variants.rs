@@ -61,7 +61,7 @@ fn password_concealment_keeps_source_caret_and_semantic_value_separate() {
 fn textarea_enter_edits_and_control_enter_submits_the_multiline_value() {
     let doc = variant_document(r#"<textarea id="f" command="--save"></textarea>"#);
     let (mut world, entity, input) = field_holding(&doc, "first");
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     tap_keys(&mut world, &[], &["Enter"]);
     type_key(&mut world, "second");
     assert_eq!(field_text(&world, entity, input), "first\nsecond");
@@ -102,7 +102,7 @@ fn numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface()
     tap_keys(&mut world, &[], &["End"]);
     type_key(&mut world, "junk");
     assert_eq!(field_text(&world, entity, input), "2");
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     tap_keys(&mut world, &[], &["ArrowUp"]);
     assert_eq!(field_text(&world, entity, input), "2.5");
     assert_eq!(change_count(&world, cursor, UIPropertyId::VALUE), 1);
@@ -133,7 +133,7 @@ fn numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface()
 fn search_clears_by_escape_or_its_derived_button_and_undo_restores_text() {
     let doc = variant_document(r#"<input id="f" type="search" command="--search">"#);
     let (mut world, entity, input) = field_holding(&doc, "needle");
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     tap_keys(&mut world, &[], &["Enter"]);
     assert_eq!(action_count(&world, cursor, (UIEventId::Submit, UIEventPhase::End)), 1);
     tap_keys(&mut world, &[], &["Escape"]);
@@ -151,7 +151,7 @@ fn search_clears_by_escape_or_its_derived_button_and_undo_restores_text() {
 fn escape_cancels_an_authored_field_without_submitting_or_clearing_its_draft() {
     let doc = variant_document(r#"<input id="f" command="--edit">"#);
     let (mut world, entity, input) = field_holding(&doc, "draft");
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     tap_keys(&mut world, &[], &["Escape"]);
     assert_eq!(field_text(&world, entity, input), "draft");
     assert_eq!(action_count(&world, cursor, (UIEventId::Submit, UIEventPhase::Cancel)), 1);

@@ -1,11 +1,9 @@
 #![forbid(unsafe_code)]
 
-use acacia_script_rs::script::{ScriptCtx, Update, script};
-use acacia_ui_api::{
-    UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase,
-};
+use acacia_script_rs::script::{ScriptCtx, UIListener, Update, script};
+use acacia_ui_api::{UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIListenerOptions};
 use acacia_ui_mount::UITextEditQueue;
-use acacia_ui_script::{UIActionEvent, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{
     PRIMARY_WINDOW_ID, TextInputClaims, TextInputOwner, WindowCommands, WindowInputFrames, WindowMenus, Windows,
 };
@@ -43,8 +41,11 @@ impl CreateDialog {
         }
     }
 
-    fn follow(&mut self, event: &UIActionEvent) {
-        if event.authored_id() == "new-project-sheet" && event.what() == (UIEventId::Popup, UIEventPhase::End) {
+    fn follow(&mut self, event: &UIEvent) {
+        if event.authored_id() == "new-project-sheet"
+            && event.event_type() == "toggle"
+            && event.as_toggle().is_some_and(|toggle| !toggle.is_open)
+        {
             self.open = false;
         }
     }
@@ -69,6 +70,17 @@ impl CreateDialog {
     }
 }
 
+const LAUNCHER_EVENTS: &[&str] = &[
+    "click",
+    "command",
+    "contextmenu",
+    "input",
+    "change",
+    "focus",
+    "blur",
+    "toggle",
+];
+
 #[script(access(
     resource_read(UIPresentationSnapshot, Windows, TextInputClaims),
     resource_write(
@@ -78,14 +90,13 @@ impl CreateDialog {
         WindowInputFrames,
         WindowCommands,
         WindowMenus
-    ),
-    event_read(UIActionEvent)
+    )
 ))]
 #[derive(Clone, Default)]
 pub struct LauncherShell {
     document: Option<(UIDocumentInstanceId, u32)>,
     revision: u64,
-    last_action: u64,
+    pending_events: Vec<UIEvent>,
     collections: UICollectionRows,
     keys: keys::Keys,
     menu: menu::Menu,
@@ -94,6 +105,25 @@ pub struct LauncherShell {
     window_focused: Option<bool>,
     /// Whether a text field had focus when the native menu was last set.
     menu_text_focused: Option<bool>,
+}
+
+impl LauncherShell {
+    fn on_ui_event(&mut self, event: &mut UIEvent, _cx: &mut ScriptCtx) {
+        self.pending_events.push(event.clone());
+    }
+
+    fn bind_listeners(&self, cx: &mut ScriptCtx, canvas: acacia_core::Entity, root: UIElementId) {
+        let options = UIListenerOptions {
+            capture: true.into(),
+            passive: true.into(),
+            once: false.into(),
+        };
+        for &event_type in LAUNCHER_EVENTS {
+            let listener = UIListener::method(cx, Self::on_ui_event);
+            cx.ui_presentation(canvas)
+                .add_event_listener(root, event_type, options, listener);
+        }
+    }
 }
 
 impl Update for LauncherShell {
@@ -144,7 +174,7 @@ impl Update for LauncherShell {
         }
 
         let canvas = cx.entity();
-        let Some((document, focused)) = cx.resource::<UIPresentationSnapshot>().and_then(|snapshot| {
+        let Some((document, root, focused)) = cx.resource::<UIPresentationSnapshot>().and_then(|snapshot| {
             self.keys.poll(&snapshot);
             self.menu.poll(&snapshot);
             self.create_dialog.poll(&snapshot);
@@ -155,6 +185,7 @@ impl Update for LauncherShell {
                 .map(|document| {
                     (
                         (document.document_instance, document.generation),
+                        document.root,
                         document.focused.get(),
                     )
                 })
@@ -164,6 +195,9 @@ impl Update for LauncherShell {
             }
             return;
         };
+        if self.document != Some(document) {
+            self.bind_listeners(cx, canvas, root);
+        }
         let scale = cx
             .resource::<Windows>()
             .and_then(|windows| windows.get(PRIMARY_WINDOW_ID).map(|window| window.scale_factor))
@@ -179,12 +213,7 @@ impl Update for LauncherShell {
                 Some((frame.key_presses().to_vec(), Some(frame.focused()), pointer))
             })
             .unwrap_or_else(|| (Vec::new(), None, [0.0, 0.0]));
-        let events: Vec<_> = cx
-            .events::<UIActionEvent>()
-            .iter()
-            .filter(|event| event.canvas == canvas && event.sequence() > self.last_action)
-            .cloned()
-            .collect();
+        let events = std::mem::take(&mut self.pending_events);
         let Some(mut state) = cx.resource_mut::<LauncherState>() else {
             return;
         };
@@ -197,7 +226,6 @@ impl Update for LauncherShell {
         self.window_focused = window_focused;
         let wizard_was_open = state.controller.wizard().open;
         for event in events {
-            self.last_action = event.sequence();
             self.keys.follow(&mut state, &event);
             self.menu.follow(&event, &mut state);
             self.create_dialog.follow(&event);

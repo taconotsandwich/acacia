@@ -5,8 +5,7 @@
 use std::collections::BTreeMap;
 
 use acacia_audio::{AudioEvent, AudioMixerSettings, Instrument, StealingMode};
-use acacia_editor_rs::ui::presentation::UIActionEvent;
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
+use acacia_editor_rs::ui::UIEvent;
 
 use acacia_audio_mixer_editor::mixer::event_group_problems;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
@@ -230,9 +229,9 @@ impl AudioPanel for ConcurrencyPanel {
         self.show(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id()?;
-        if let Some(text) = action_text(&action)? {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: &UIEvent) -> Result<(), PanelError> {
+        let id = action.authored_id();
+        if let Some(text) = action_text(action)? {
             match id {
                 GROUPS => self.form.groups = text,
                 MAX_INSTANCES => self.form.max_instances = text,
@@ -242,7 +241,7 @@ impl AudioPanel for ConcurrencyPanel {
             }
             return Ok(());
         }
-        if action.event.what() != (UIEventId::Click, UIEventPhase::End) || id != SET {
+        if action.event_type() != "click" || id != SET {
             return Ok(());
         }
         host.document.clear_diagnostics();

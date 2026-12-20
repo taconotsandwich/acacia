@@ -9,7 +9,6 @@ namespace Acacia.Engine;
 internal static class EngineEventDispatcher
 {
     internal const uint DrainFlagAdvanceCursor = 1u << 0;
-    internal const uint DrainFlagAllowUIProxy = 1u << 1;
 
     internal const uint BatchStatusInvalidCursor = 1u << 0;
     internal const uint BatchStatusCursorOverrun = 1u << 1;
@@ -526,119 +525,11 @@ internal static class EngineEventDispatcher
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     private static void DispatchUI(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
     {
-        UI.UIActionEvent action = UI.UIWire.ReadEngineUIEvent(payload, evt.Frame, evt.Sequence);
-        Events.Send(action);
+        UI.UIEvent uiEvent = UI.UIWire.ReadEngineUIEvent(payload, evt.Frame, evt.Sequence);
+        Events.Send(uiEvent);
         if (TryLiveNode(evt.SourceEntity) is { } node)
         {
-            Events.SendTo(node, action);
-        }
-    }
-
-    internal static unsafe UI.UIActionBatch ReadUIActions(ulong canvasEntityBits, UI.UIActionCursor cursor)
-    {
-        FfiEngineEvent[] events = ArrayPool<FfiEngineEvent>.Shared.Rent(DefaultEventCapacity);
-        byte[] arena = ArrayPool<byte>.Shared.Rent(DefaultArenaCapacity);
-        try
-        {
-            ulong queryCursor = cursor.Value;
-            ulong firstCursor = cursor.Value;
-            ulong lastNextCursor = cursor.Value;
-            bool haveFirst = false;
-            var list = System.Collections.Immutable.ImmutableArray.CreateBuilder<UI.UIActionEvent>();
-
-            while (true)
-            {
-                FfiEngineEventBatchInfo info = default;
-                fixed (FfiEngineEvent* eventPtr = events)
-                fixed (byte* arenaPtr = arena)
-                {
-                    StatusCode status = NativeMethods.acacia_events_drain(
-                        EngineEventBlock.UIMask,
-                        canvasEntityBits,
-                        queryCursor,
-                        DrainFlagAllowUIProxy,
-                        (IntPtr)eventPtr,
-                        events.Length,
-                        (IntPtr)arenaPtr,
-                        arena.Length,
-                        (IntPtr)(&info)
-                    );
-                    if (status != StatusCode.Ok)
-                    {
-                        throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI actions", status));
-                    }
-                }
-
-                if ((info.StatusFlags & BatchStatusInvalidCursor) != 0)
-                {
-                    return new UI.UIActionBatch(
-                        cursor,
-                        cursor,
-                        UI.UIActionReadError.InvalidCursor.Instance,
-                        System.Collections.Immutable.ImmutableArray<UI.UIActionEvent>.Empty
-                    );
-                }
-
-                if ((info.StatusFlags & BatchStatusCursorOverrun) != 0)
-                {
-                    return new UI.UIActionBatch(
-                        new UI.UIActionCursor(info.FirstCursor),
-                        new UI.UIActionCursor(info.NextCursor),
-                        new UI.UIActionReadError.CursorOverrun(
-                            new UI.UIActionCursor(info.OldestAvailable),
-                            info.OldestFrame
-                        ),
-                        System.Collections.Immutable.ImmutableArray<UI.UIActionEvent>.Empty
-                    );
-                }
-
-                if ((info.StatusFlags & BatchStatusInsufficientBuffer) != 0 && info.ReadCount == 0)
-                {
-                    int neededEvents = Math.Max(events.Length * 2, (int)Math.Min(info.TotalAvailable, int.MaxValue));
-                    int neededArena = Math.Max(arena.Length * 2, (int)Math.Min(info.ArenaWritten, int.MaxValue));
-                    ArrayPool<FfiEngineEvent>.Shared.Return(events);
-                    ArrayPool<byte>.Shared.Return(arena);
-                    events = ArrayPool<FfiEngineEvent>.Shared.Rent(neededEvents);
-                    arena = ArrayPool<byte>.Shared.Rent(neededArena);
-                    continue;
-                }
-
-                if (!haveFirst)
-                {
-                    firstCursor = info.FirstCursor;
-                    haveFirst = true;
-                }
-                lastNextCursor = info.NextCursor;
-
-                int count = checked((int)info.ReadCount);
-                for (int i = 0; i < count; i++)
-                {
-                    ref readonly FfiEngineEvent evt = ref events[i];
-                    if (evt.EventId < EngineEventBlock.UI || evt.EventId >= EngineEventBlock.UI + 0x0100)
-                        continue;
-                    int offset = checked((int)evt.PayloadOffset);
-                    int length = checked((int)evt.PayloadLen);
-                    ReadOnlySpan<byte> payload = length == 0 ? ReadOnlySpan<byte>.Empty : arena.AsSpan(offset, length);
-                    list.Add(UI.UIWire.ReadEngineUIEvent(payload, evt.Frame, evt.Sequence));
-                }
-
-                if (info.ReadCount >= info.TotalAvailable)
-                    break;
-
-                queryCursor = info.NextCursor;
-            }
-
-            return new UI.UIActionBatch(
-                new UI.UIActionCursor(firstCursor),
-                new UI.UIActionCursor(lastNextCursor),
-                null,
-                list.ToImmutable()
-            );
-        }
-        finally
-        {
-            ArrayPool<FfiEngineEvent>.Shared.Return(events);
-            ArrayPool<byte>.Shared.Return(arena);
+            Events.SendTo(node, uiEvent);
         }
     }
 #endif

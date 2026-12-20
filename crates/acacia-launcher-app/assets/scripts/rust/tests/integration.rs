@@ -361,20 +361,31 @@ impl Fixture {
             acacia_ui_mount::set_presentation_text(document, element, value).unwrap();
             acacia_ui_mount::UIActionSource::new(document, document.resolve(element).unwrap())
         };
-        let queue = self.app.world.resource_mut::<acacia_events::EngineEventQueue>();
-        queue.begin_frame();
-        let mut stream = acacia_ui_mount::UIActionSink::new(queue);
-        let value = stream.push_text(value).unwrap();
-        assert!(stream.push(
-            self.canvas,
-            source,
-            0,
-            acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
-            acacia_ui_api::UIActionModifiers::EMPTY,
-            acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
-                acacia_ui_api::UIValue::text(value)
-            ))
-        ));
+        {
+            let store = self.app.world.resource::<UIDocumentStore>();
+            let document = store.get(self.canvas).unwrap();
+            let mut queue = self
+                .app
+                .world
+                .resources()
+                .borrow_mut::<acacia_events::EngineEventQueue>()
+                .unwrap();
+            queue.begin_frame();
+            let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
+            let value = stream.push_text(value).unwrap();
+            assert!(stream.push_mounted(
+                document,
+                self.canvas,
+                source,
+                0,
+                acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
+                acacia_ui_api::UIActionModifiers::EMPTY,
+                acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
+                    acacia_ui_api::UIValue::text(value)
+                ))
+            ));
+        }
+        while acacia_ui_mount::action_events::dispatch::dispatch_next(&mut self.app.world).is_some() {}
         self.settle();
     }
 

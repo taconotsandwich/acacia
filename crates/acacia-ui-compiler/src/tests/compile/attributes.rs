@@ -1,7 +1,5 @@
-//! Which attributes an element may carry, and the event sets `acacia-on` and
-//! `acacia-on-stop` compile to.
+//! Which attributes an element may carry.
 
-use acacia_ui_api::{UIEventId, UIEventPhase, UIEventSet};
 use acacia_ui_core::compiled::{CompiledElement, CompiledUIDocument};
 
 use super::{body_children, compile, document, kinds};
@@ -79,8 +77,6 @@ fn author_data_is_kept_for_the_stylesheet() {
         ] // legacy-rejected-in-test
     );
     assert!(compiled.local_ids().is_empty());
-    assert_eq!(first(&compiled).on_events, UIEventSet::EMPTY);
-    assert_eq!(first(&compiled).stop_events, UIEventSet::EMPTY);
 }
 
 #[test]
@@ -105,180 +101,21 @@ fn a_misspelled_engine_attribute_is_refused() {
 }
 
 #[test]
-fn acacia_on_compiles_to_the_set_of_events_an_element_hears() {
-    let compiled = compile(&document(
-        "",
-        r#"<div acacia-on="click  drop
-              transitionstart"></div>"#,
-    ))
-    .expect("every name is an event");
-
-    let element = first(&compiled);
-    assert_eq!(
-        element.on_events,
-        UIEventSet::of(UIEventId::Click, UIEventPhase::End)
-            | UIEventSet::of(UIEventId::DragOver, UIEventPhase::End)
-            | UIEventSet::of(UIEventId::Transition, UIEventPhase::Start)
-    );
-    assert_eq!(element.stop_events, UIEventSet::EMPTY);
-    assert!(
-        attribute_names(&compiled).is_empty(),
-        "the set is the attribute; nothing reparses it at runtime"
-    );
-}
-
-#[test]
-fn acacia_on_stop_compiles_to_the_set_of_events_that_end_here() {
-    let compiled = compile(&document(
-        "",
-        r#"<div acacia-on="change" acacia-on-stop="scroll click"></div>"#,
-    ))
-    .expect("every name is an event");
-
-    let element = first(&compiled);
-    assert_eq!(element.on_events, UIEventSet::of(UIEventId::Change, UIEventPhase::End));
-    assert_eq!(
-        element.stop_events,
-        UIEventSet::of(UIEventId::Scroll, UIEventPhase::Update) | UIEventSet::of(UIEventId::Click, UIEventPhase::End)
-    );
-}
-
-#[test]
-fn capture_attributes_compile_listener_and_stop_masks() {
-    let compiled = compile(&document(
-        "",
-        r#"<div acacia-on-capture="focusin focusout pointercancel input dblclick contextmenu wheel dragover"
-                acacia-on-stop-capture="blur"></div>"#,
-    ))
-    .expect("capture attributes compile the published web event names");
-    let element = first(&compiled);
-    let mut captured = UIEventSet::of(UIEventId::Press, UIEventPhase::Cancel)
-        | UIEventSet::of(UIEventId::DragOver, UIEventPhase::Update);
-    for event in [
-        UIEventId::FocusIn,
-        UIEventId::FocusOut,
-        UIEventId::Input,
-        UIEventId::DoubleClick,
-        UIEventId::ContextMenu,
-        UIEventId::Wheel,
+fn removed_event_attributes_are_refused() {
+    for name in [
+        "acacia-on",
+        "acacia-on-stop",
+        "acacia-on-capture",
+        "acacia-on-stop-capture",
     ] {
-        captured |= UIEventSet::of(event, UIEventPhase::End);
+        let errors = compile(&document("", &format!(r#"<div {name}="click"></div>"#)))
+            .expect_err("event listeners are registered in code, not authored as attributes");
+        assert_eq!(
+            kinds(&errors),
+            [UICompileErrorKind::UnknownAttribute { name: name.into() }],
+            "{name}"
+        );
     }
-    assert_eq!(element.capture_events, captured);
-    assert_eq!(
-        element.capture_stop_events,
-        UIEventSet::of(UIEventId::Focus, UIEventPhase::End)
-    );
-}
-
-#[test]
-fn capture_attributes_reject_unknown_and_empty_event_lists() {
-    let errors = compile(&document(
-        "",
-        r#"<div acacia-on-capture="no-event" acacia-on-stop-capture=" "></div>"#,
-    ))
-    .expect_err("capture event lists must be nonempty and name published events");
-    assert_eq!(
-        kinds(&errors),
-        [
-            UICompileErrorKind::UnknownEvent {
-                attribute: "acacia-on-capture".into(),
-                value: "no-event".into(),
-            },
-            UICompileErrorKind::EmptyEventList {
-                attribute: "acacia-on-stop-capture".into(),
-            },
-        ]
-    );
-}
-
-#[test]
-fn an_element_that_names_no_event_carries_empty_sets() {
-    let compiled = compile(&document("", "<div></div>")).expect("a plain element compiles");
-
-    let element = first(&compiled);
-    assert_eq!(
-        (element.on_events, element.stop_events),
-        (UIEventSet::EMPTY, UIEventSet::EMPTY)
-    );
-}
-
-#[test]
-fn a_name_no_published_event_spells_is_refused() {
-    let errors = compile(&document(
-        "",
-        r#"<div acacia-on="click drag-over load" acacia-on-stop="Click"></div>"#,
-    ))
-    .expect_err("drag-over, load and Click are no published web event's name");
-
-    assert_eq!(
-        kinds(&errors),
-        [
-            UICompileErrorKind::UnknownEvent {
-                attribute: "acacia-on".into(),
-                value: "drag-over".into()
-            },
-            UICompileErrorKind::UnknownEvent {
-                attribute: "acacia-on".into(),
-                value: "load".into()
-            },
-            UICompileErrorKind::UnknownEvent {
-                attribute: "acacia-on-stop".into(),
-                value: "Click".into()
-            },
-        ]
-    );
-}
-
-#[test]
-fn event_lists_split_on_ascii_whitespace_only() {
-    let compiled =
-        compile(&document("", r#"<div acacia-on="change&#12;scroll"></div>"#)).expect("both names are events");
-    assert_eq!(
-        first(&compiled).on_events,
-        UIEventSet::of(UIEventId::Change, UIEventPhase::End) | UIEventSet::of(UIEventId::Scroll, UIEventPhase::Update)
-    );
-
-    let errors = compile(&document("", r#"<div acacia-on="change&nbsp;scroll"></div>"#))
-        .expect_err("U+00A0 belongs to the name, as in any set of space-separated tokens");
-    assert_eq!(
-        kinds(&errors),
-        [UICompileErrorKind::UnknownEvent {
-            attribute: "acacia-on".into(),
-            value: "change\u{a0}scroll".into()
-        }]
-    );
-}
-
-#[test]
-fn an_empty_event_list_is_refused() {
-    let errors = compile(&document("", r#"<div acacia-on-stop=" "></div>"#)).expect_err("an empty list says nothing");
-
-    assert_eq!(
-        kinds(&errors),
-        [UICompileErrorKind::EmptyEventList {
-            attribute: "acacia-on-stop".into()
-        }]
-    );
-    assert_eq!(errors.errors()[0].kind.attribute(), Some("acacia-on-stop"));
-}
-
-#[test]
-fn a_component_body_compiles_its_event_sets_at_every_use() {
-    let compiled = compile(&document(
-        concat!(
-            r#"<acacia-component name="x-row">"#,
-            r#"<acacia-param name="events"></acacia-param>"#,
-            r#"<div acacia-on="$events"></div></acacia-component>"#,
-        ),
-        r#"<x-row events="click"></x-row>"#,
-    ))
-    .expect("the argument names an event");
-
-    assert_eq!(
-        first(&compiled).on_events,
-        UIEventSet::of(UIEventId::Click, UIEventPhase::End)
-    );
 }
 
 #[test]

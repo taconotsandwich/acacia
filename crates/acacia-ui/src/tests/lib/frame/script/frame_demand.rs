@@ -66,26 +66,6 @@ fn a_binding_write_asks_for_the_frame_its_result_is_read_on() {
 }
 
 #[test]
-fn an_action_raised_after_publication_asks_for_the_frame_that_publishes_it() {
-    let (mut world, canvas) = world(CONTROLS);
-    let go = element(&world, canvas, "go");
-    let demand = on_demand(&mut world);
-
-    // A pass later in the frame than publication -- a popup closing, say --
-    // raises an action the script has not been handed yet.
-    early(&mut world);
-    push_click(&mut world, canvas, go);
-    ui_script_snapshot_system(&mut world);
-    assert_eq!(demand.take_work(), ONE_FRAME);
-
-    frame(&mut world);
-    let events = published(&world);
-    assert_eq!(events.len(), 1, "the next frame hands the action over");
-    assert_eq!(events[0].what(), (UIEventId::Click, UIEventPhase::End));
-    assert_eq!(demand.take_work(), NO_FRAME);
-}
-
-#[test]
 fn a_frame_a_script_asks_for_ahead_reaches_the_host_once() {
     let (mut world, _canvas) = world(BOUND);
     let demand = on_demand(&mut world);

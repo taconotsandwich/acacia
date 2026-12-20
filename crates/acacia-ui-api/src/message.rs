@@ -13,7 +13,6 @@ pub use view::UIMessage;
 pub use writer::UIMessageWriter;
 
 use crate::abi::{AbiDecodeError, AbiType, UI_ABI_SCHEMA_VERSION, UIReserved32};
-use crate::action::UIActionBatch;
 use crate::command::{UIDirectResult, UIPresentationCommands};
 use crate::snapshot::UIPresentationSnapshot;
 
@@ -42,8 +41,6 @@ crate::abi_enum! {
         PresentationCommands = 0,
         /// One frame's published presentation state.
         PresentationSnapshot = 1,
-        /// One contiguous read of the retained action stream.
-        ActionBatch = 2,
         /// The results of one direct call.
         DirectResult = 3,
     }
@@ -55,7 +52,6 @@ impl UIMessageRootKind {
         match self {
             Self::PresentationCommands => <UIPresentationCommands as AbiType>::ABI_SIZE,
             Self::PresentationSnapshot => <UIPresentationSnapshot as AbiType>::ABI_SIZE,
-            Self::ActionBatch => <UIActionBatch as AbiType>::ABI_SIZE,
             Self::DirectResult => <UIDirectResult as AbiType>::ABI_SIZE,
         }
     }

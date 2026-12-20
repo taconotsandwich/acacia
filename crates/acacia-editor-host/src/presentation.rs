@@ -16,6 +16,14 @@ impl PresentationError {
     }
 }
 
+/// One wire-encoded UI event drained from the frontend presentation endpoint.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PresentationUIEvent {
+    pub frame: u64,
+    pub sequence: u64,
+    pub wire: Vec<u8>,
+}
+
 /// The frontend's thread-confined endpoint. The host orders deliveries and
 /// batches without interpreting their contents.
 pub trait PresentationEndpoint {
@@ -24,7 +32,7 @@ pub trait PresentationEndpoint {
     fn take(&self) -> Vec<Vec<u8>>;
     fn presents(&self, canvas: Entity) -> bool;
     fn execute(&self, message: &[u8]) -> Result<Vec<u8>, PresentationError>;
-    fn read_actions(&self, cursor: u64, canvas: Entity) -> Result<Vec<u8>, PresentationError>;
+    fn take_events(&self, canvas: Entity) -> Vec<PresentationUIEvent>;
 }
 
 pub struct PresentationProvider {

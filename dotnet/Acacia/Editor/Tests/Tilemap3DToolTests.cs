@@ -78,18 +78,25 @@ public sealed class Tilemap3DToolTests
         overlay.BuildPanelContent(gui);
         Assert.Equal("package://acacia-tilemap3d/Palette.html", gui.DocumentPath);
         gui.Dispatch(
-            new UIActionEvent(
-                1,
-                1,
-                0,
-                default,
-                UIEventId.Click,
-                UIEventPhase.End,
-                UIActionModifiers.None,
-                new UIActionPayload.Mount(1),
-                "tile",
-                null,
-                new(UICollectionKeyKind.Integer, 8, string.Empty)
+            new UIEvent(
+                new UIEventInit(
+                    EventType: "click",
+                    Target: default,
+                    CurrentTarget: default,
+                    DispatchPhase: UIDispatchPhase.Target,
+                    Bubbles: true,
+                    Cancelable: true,
+                    Composed: true,
+                    IsTrusted: true,
+                    Frame: 1,
+                    Sequence: 1,
+                    Window: 0,
+                    Modifiers: UIActionModifiers.None,
+                    AuthoredId: "tile",
+                    CollectionView: null,
+                    CollectionKey: new(UICollectionKeyKind.Integer, 8, string.Empty),
+                    Subject: 0
+                )
             )
         );
         Assert.Equal(8, Tilemap3DBrush.Current.TileId);
@@ -98,40 +105,16 @@ public sealed class Tilemap3DToolTests
     }
 
     [Fact]
-    public void PaletteOverlayKeepsMountedStateOnMountStartAndClearsOnMountEnd()
+    public void PaletteOverlayKeepsMountedStateOnPresentAndClearsOnDestroy()
     {
         var overlay = new Tilemap3DPaletteOverlay();
+        var gui = new EditorGui(() => { });
+        overlay.Create(new Viewport(new("world")));
+        overlay.BuildPanelContent(gui);
         Assert.False(overlay.IsMounted);
-        var start = new UIActionEvent(
-            1,
-            1,
-            0,
-            default,
-            UIEventId.Mount,
-            UIEventPhase.Start,
-            UIActionModifiers.None,
-            new UIActionPayload.Mount(1),
-            "tilemap-palette",
-            null,
-            null
-        );
-        Assert.True(overlay.ApplyMountAction(start));
+        overlay.OnPresented();
         Assert.True(overlay.IsMounted);
-
-        var end = new UIActionEvent(
-            1,
-            1,
-            0,
-            default,
-            UIEventId.Mount,
-            UIEventPhase.End,
-            UIActionModifiers.None,
-            new UIActionPayload.Mount(1),
-            "tilemap-palette",
-            null,
-            null
-        );
-        Assert.False(overlay.ApplyMountAction(end));
+        overlay.Destroy();
         Assert.False(overlay.IsMounted);
     }
 

@@ -1,15 +1,12 @@
-use acacia_ui_api::{
-    UIActionPayloadData, UIBindingId, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIPointerButton,
-    UIPropertyId, UIValue, UIValueData,
-};
+use acacia_ui_api::{UIBindingId, UIDocumentInstanceId, UIElementId, UIPointerButton, UIPropertyId, UIValue};
 use acacia_ui_controls::{
     pointer::{Effect, Event, PointerGesture, Policy},
     value_edit::{ValueContext, ValueEdit, ValueEffect, ValueEvent},
 };
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{PointerButton, WindowId, WindowInputFrames};
 
-use crate::{elements::Elements, presentation};
+use crate::{elements::Elements, presentation, ui_event};
 
 #[derive(Clone)]
 pub struct Slider {
@@ -103,23 +100,23 @@ impl Slider {
         None
     }
 
-    pub fn handle(&mut self, event: &UIActionEvent, context: &ValueContext<'_>) -> Option<ValueEffect> {
+    pub fn handle(&mut self, event: &UIEvent, context: &ValueContext<'_>) -> Option<ValueEffect> {
         if event.authored_id() == format!("{}-input", self.id) {
             if !self.edit.editing || self.edit.target != context.target {
                 return None;
             }
-            return Some(match event.what() {
-                (UIEventId::Input, UIEventPhase::End) if event.subject() == UIPropertyId::TEXT.value() => {
-                    self.draft = event.text()?.into();
+            return Some(match event.event_type() {
+                "input" if event.subject() == UIPropertyId::TEXT.value() => {
+                    self.draft = ui_event::text(event)?.into();
                     ValueEffect::default()
                 }
-                (UIEventId::Submit, UIEventPhase::End) | (UIEventId::Focus, UIEventPhase::End) => {
-                    if event.what() == (UIEventId::Submit, UIEventPhase::End) {
+                "submit" | "blur" => {
+                    if event.event_type() == "submit" {
                         self.focus = Some(self.id.into());
                     }
                     self.edit.transition(ValueEvent::Submit(&self.draft), context)
                 }
-                (UIEventId::Submit, UIEventPhase::Cancel) => {
+                "cancel" => {
                     self.focus = Some(self.id.into());
                     self.edit.transition(ValueEvent::CloseInput, context)
                 }
@@ -129,25 +126,16 @@ impl Slider {
         if event.authored_id() != self.id {
             return None;
         }
-        if matches!(
-            event.what(),
-            (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
-        ) {
+        if event.event_type() == "pointercancel" {
             return self.cancel(context);
         }
-        if event.what() == (UIEventId::Input, UIEventPhase::End) && event.subject() == UIPropertyId::VALUE.value() {
+        if event.event_type() == "input" && event.subject() == UIPropertyId::VALUE.value() {
             if self.cancelled || self.edit.editing {
                 return Some(ValueEffect::default());
             }
-            let UIActionPayloadData::Value(value) = event.payload()? else {
-                return None;
-            };
-            let UIValueData::Number(value) = value.data().ok()? else {
-                return None;
-            };
-            let value = value as f32;
+            let value = ui_event::number(event)? as f32;
             if self.edit.dragging && self.hold_value {
-                self.restore = Some((event.source(), context.value));
+                self.restore = Some((event.target(), context.value));
                 return Some(ValueEffect::default());
             }
             return Some(if self.edit.dragging {
@@ -159,15 +147,13 @@ impl Slider {
                 }
             });
         }
-        let UIActionPayloadData::Pointer(pointer) = event.payload()? else {
-            return None;
-        };
-        let point = [pointer.window_x, pointer.window_y];
-        match event.what() {
-            (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary => {
+        let pointer = event.as_pointer()?;
+        let point = [pointer.client_x, pointer.client_y];
+        match event.event_type() {
+            "pointerdown" if pointer.button == UIPointerButton::Primary => {
                 self.cancelled = false;
                 self.clicked = false;
-                self.capture = Some((event.source(), event.window()));
+                self.capture = Some((event.target(), event.window()));
                 self.press_point = point;
                 let fraction = acacia_ui_controls::fraction_of_value(context.minimum, context.maximum, context.value);
                 self.hold_value = self.slider_rect.is_some_and(|[sx, sy, sw, sh]| {
@@ -181,7 +167,7 @@ impl Slider {
                     .transition(Event::Press, context.target, point, true, Policy::DOCK);
                 Some(self.edit.transition(ValueEvent::Begin(context.value), context))
             }
-            (UIEventId::Hover, UIEventPhase::Update) if self.edit.dragging => {
+            "pointermove" if self.edit.dragging => {
                 if point != self.press_point {
                     self.hold_value = false;
                 }
@@ -189,7 +175,7 @@ impl Slider {
                     .transition(Event::Move, context.target, point, true, Policy::DOCK);
                 Some(ValueEffect::default())
             }
-            (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary => {
+            "pointerup" if pointer.button == UIPointerButton::Primary => {
                 self.clicked = self
                     .gesture
                     .transition(Event::Release, context.target, point, true, Policy::DOCK)
@@ -197,7 +183,7 @@ impl Slider {
                 self.cancelled = false;
                 Some(self.edit.transition(ValueEvent::Release, context))
             }
-            (UIEventId::Click, UIEventPhase::End) if self.clicked => {
+            "click" if self.clicked => {
                 self.clicked = false;
                 if pointer.click_count >= 2 && pointer.click_count.is_multiple_of(2) {
                     self.draft = acacia_ui_controls::format_display(context.value, 3);

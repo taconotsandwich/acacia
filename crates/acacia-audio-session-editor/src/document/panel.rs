@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use acacia_editor_rs::ui::presentation::UIActionEvent;
-use acacia_editor_rs::ui::{AbiDecodeError, UIActionPayloadData, UIEventId, UIEventPhase, UIPropertyId, UIValueData};
+use acacia_editor_rs::ui::presentation::UIValue;
+use acacia_editor_rs::ui::{AbiDecodeError, UIEvent, UIPropertyId};
 use acacia_editor_rs::{CurveEditorError, CurvePresentError, EditorContextError, UIPresentation, UIPresentationError};
 
 use super::DocumentError;
@@ -148,9 +148,9 @@ pub trait AudioPanel {
     /// anywhere but this panel's own actions.
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError>;
 
-    /// Handle an action of an element the registration lists. The deck shows
+    /// Handle a UI event of an element the registration lists. The deck shows
     /// an error returned here as a diagnostic, and the window stays usable.
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError>;
+    fn action(&mut self, host: &mut PanelHost<'_>, event: &UIEvent) -> Result<(), PanelError>;
 
     /// What work of the panel's that runs apart from the window has to say:
     /// the element to show it on, and the text. The deck asks on every update
@@ -218,24 +218,18 @@ pub fn panels_for(data_type: &str) -> Vec<&'static PanelRegistration> {
     panels
 }
 
-/// The text an action carries, when it is a field's live text edit.
-pub fn action_text(action: &UIActionEvent<'_>) -> Result<Option<String>, PanelError> {
-    if action.event.what() != (UIEventId::Input, UIEventPhase::End)
-        || action.event.subject != UIPropertyId::TEXT.value()
-    {
+/// The text an event carries, when it is a field's live text edit.
+pub fn action_text(event: &UIEvent) -> Result<Option<String>, PanelError> {
+    if event.event_type() != "input" {
         return Ok(None);
     }
-    let Ok(UIActionPayloadData::Value(value)) = action.event.payload.data() else {
+    let Some(input) = event.as_input().filter(|input| input.property == UIPropertyId::TEXT) else {
         return Ok(None);
     };
-    let Ok(UIValueData::Text(text)) = value.data() else {
-        return Ok(None);
-    };
-    action
-        .message
-        .string(text)
-        .map(|text| Some(text.to_string()))
-        .map_err(PanelError::ActionDecode)
+    match &input.value {
+        UIValue::Text(text) => Ok(Some(text.clone())),
+        _ => Ok(None),
+    }
 }
 
 #[cfg(test)]
@@ -352,17 +346,17 @@ pub trait FormAudioPanel: AudioPanel {
 pub fn form_action<P: FormAudioPanel>(
     panel: &mut P,
     host: &mut PanelHost<'_>,
-    action: UIActionEvent<'_>,
+    event: &UIEvent,
 ) -> Result<(), PanelError> {
-    let id = action.authored_id()?.to_string();
-    if let Some(value) = action_text(&action)? {
+    let id = event.authored_id().to_owned();
+    if let Some(value) = action_text(event)? {
         return if panel.form_input(host, &id, value)? {
             panel.present(host)
         } else {
             Ok(())
         };
     }
-    if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
+    if event.event_type() != "click" {
         return Ok(());
     }
     host.document.clear_diagnostics();

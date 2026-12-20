@@ -229,33 +229,36 @@ fn authored_editor_mounts_and_tracks_the_session() {
         );
         assert!(document.element_handle("hierarchy").is_some());
     }
-    let undo = app
-        .world
-        .resource::<UIDocumentStore>()
-        .get(entity)
-        .unwrap()
-        .element_handle("menu-edit-open")
-        .unwrap();
-    use acacia_ui_mount::UIActionQueueExt;
-    let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
-    stream.begin_frame();
-    assert!(stream.push_ui_action(
-        entity,
-        acacia_ui_mount::UIActionSource {
-            node: 0,
-            element: undo,
-            ..Default::default()
-        },
-        0,
-        acacia_ui_api::UIEventId::Command.at(acacia_ui_api::UIEventPhase::End),
-        acacia_ui_api::UIActionModifiers::EMPTY,
-        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
-            acacia_ui_api::UIActionCommand {
-                action: acacia_ui_api::UIActionId::from_name("--undo"),
-                argument: acacia_ui_api::UIOptionValue::none(),
-            }
-        )),
-    ));
+    {
+        let store = app.world.resources().borrow::<UIDocumentStore>().unwrap();
+        let document = store.get(entity).unwrap();
+        let undo = document.element_handle("menu-edit-open").unwrap();
+        let node = document.resolve(undo).unwrap();
+        let mut source = acacia_ui_mount::UIActionSource::new(document, node);
+        source.authored_id.clear();
+        let mut queue = app
+            .world
+            .resources()
+            .borrow_mut::<acacia_events::EngineEventQueue>()
+            .unwrap();
+        queue.begin_frame();
+        let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
+        assert!(stream.push_mounted(
+            document,
+            entity,
+            source,
+            0,
+            acacia_ui_api::UIEventId::Command.at(acacia_ui_api::UIEventPhase::End),
+            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
+                acacia_ui_api::UIActionCommand {
+                    action: acacia_ui_api::UIActionId::from_name("--undo"),
+                    argument: acacia_ui_api::UIOptionValue::none(),
+                }
+            )),
+        ));
+    }
+    while acacia_ui_mount::action_events::dispatch::dispatch_next(&mut app.world).is_some() {}
     app.update();
     app.update();
     assert_eq!(thread.handle().read().snapshot.active_tool.as_str(), "select");

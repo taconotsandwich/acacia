@@ -22,7 +22,7 @@ public sealed class AcmePage : SettingsPage
         gui.Load("assets/editor/Acme.html");
         gui.OnAction("acme-apply", action =>
         {
-            if (!action.Is(UIEventId.Click))
+            if (action.EventType != "click")
                 return;
             SetValue("grid/size", "32");
             if (gui.Presentation.TryFindElement("acme-size", out var size))

@@ -125,7 +125,6 @@ pub(super) fn copy_payload(payload: UIActionPayload, source: &[u8], out: &mut Lo
             ..drag
         }),
         UIActionPayloadData::None
-        | UIActionPayloadData::Mount(_)
         | UIActionPayloadData::Pointer(_)
         | UIActionPayloadData::Scroll(_)
         | UIActionPayloadData::Focus(_)

@@ -9,8 +9,8 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 #[cfg(feature = "graph")]
 use acacia_graph_editor::snapshot::GraphSnapshot;
-use acacia_ui_api::{UIDocumentInstanceId, UIEventId, UIEventPhase};
-use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
 use acacia_window::WindowInputFrames;
 
 use acacia_editor_ui::presentation::{flag, text};
@@ -138,14 +138,14 @@ impl IKPanel {
 
     pub(super) fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();
         if !id.starts_with("ik-") {
             return None;
         }
-        let command = event.what() == (UIEventId::Command, UIEventPhase::End);
+        let command = event.event_type() == "command";
         match id {
             "ik-edit" if command => return run(session, |session| Ok(session.open_ik_editor())),
             "ik-close" if command => {
@@ -160,7 +160,8 @@ impl IKPanel {
         let snapshot = session.read().snapshot;
         let view = snapshot.extensions.get::<IKPanelView>();
         let node = view.and_then(|view| view.node);
-        let (Some(view), Some(node), Some(path)) = (view, node, event.item_text_key()) else {
+        let (Some(view), Some(node), Some(path)) = (view, node, acacia_editor_ui::ui_event::item_text_key(event))
+        else {
             return Some(Ok(()));
         };
         let path = path.to_owned();
@@ -190,23 +191,23 @@ impl IKPanel {
     /// under it, or it is what the row already holds.
     fn text_field(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
         view: &IKPanelView,
         path: String,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let current = stamp(view);
-        match event.what() {
-            (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Input, UIEventPhase::End) => {
-                let typed = event.text().unwrap_or_default().to_owned();
+        match event.event_type() {
+            "focus" | "input" => {
+                let typed = acacia_editor_ui::ui_event::text(event).unwrap_or_default().to_owned();
                 self.drafts.insert(path, (current, typed));
                 Some(Ok(()))
             }
-            (UIEventId::Submit, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End) => {
+            "cancel" => {
                 self.drafts.remove(&path);
                 Some(Ok(()))
             }
-            (UIEventId::Submit, UIEventPhase::End) | (UIEventId::Focus, UIEventPhase::End) => {
+            "submit" | "blur" => {
                 let Some((typed_against, value)) = self.drafts.remove(&path) else {
                     return Some(Ok(()));
                 };

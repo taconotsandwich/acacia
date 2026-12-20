@@ -5,63 +5,87 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// <see cref="UIEventIdExtensions"/> answers from the engine's event table,
-/// as <c>UIEventId::bubbles</c>, <c>UIEventId::composed</c> and
-/// <c>UIEventId::cancelable</c> do in Rust.
+/// as <c>UIEventId::bubbles</c>, <c>UIEventId::composed</c>,
+/// <c>UIEventId::cancelable</c>, and <c>dom_event_name</c> do in Rust.
 /// </summary>
 public class UIEventIdTests
 {
-    [Theory]
-    [InlineData(UIEventId.Click, UIEventPhase.End, true, true)]
-    [InlineData(UIEventId.Hover, UIEventPhase.Start, false, false)]
-    [InlineData(UIEventId.Hover, UIEventPhase.Update, true, true)]
-    [InlineData(UIEventId.Focus, UIEventPhase.Start, false, true)]
-    [InlineData(UIEventId.FocusIn, UIEventPhase.End, true, true)]
-    [InlineData(UIEventId.Change, UIEventPhase.End, true, false)]
-    [InlineData(UIEventId.Submit, UIEventPhase.End, true, false)]
-    [InlineData(UIEventId.Submit, UIEventPhase.Cancel, false, false)]
-    [InlineData(UIEventId.Input, UIEventPhase.Cancel, true, false)]
-    [InlineData(UIEventId.Reset, UIEventPhase.End, true, false)]
-    [InlineData(UIEventId.Scroll, UIEventPhase.Update, false, false)]
-    [InlineData(UIEventId.Mount, UIEventPhase.Start, false, false)]
-    public void APublishedEventBubblesAndComposesAsItsDomEventDoes(
-        UIEventId id,
-        UIEventPhase phase,
-        bool bubbles,
-        bool composed
-    )
+    [Fact]
+    public void APublishedEventBubblesAndComposesAsItsDomEventDoes()
     {
-        Assert.Equal(bubbles, id.Bubbles(phase));
-        Assert.Equal(composed, id.Composed(phase));
+        (UIEventId Id, UIEventPhase Phase, bool Bubbles, bool Composed)[] cases =
+        [
+            (UIEventId.Click, UIEventPhase.End, true, true),
+            (UIEventId.Hover, UIEventPhase.Start, false, false),
+            (UIEventId.Hover, UIEventPhase.Update, true, true),
+            (UIEventId.Focus, UIEventPhase.Start, false, true),
+            (UIEventId.FocusIn, UIEventPhase.End, true, true),
+            (UIEventId.Change, UIEventPhase.End, true, false),
+            (UIEventId.Submit, UIEventPhase.End, true, false),
+            (UIEventId.Submit, UIEventPhase.Cancel, false, false),
+            (UIEventId.Input, UIEventPhase.Cancel, true, false),
+            (UIEventId.Reset, UIEventPhase.End, true, false),
+            (UIEventId.Scroll, UIEventPhase.Update, false, false),
+        ];
+
+        foreach (var (id, phase, bubbles, composed) in cases)
+        {
+            Assert.Equal(bubbles, id.Bubbles(phase));
+            Assert.Equal(composed, id.Composed(phase));
+        }
     }
 
-    [Theory]
-    [InlineData(UIEventId.Click, UIEventPhase.End, true)]
-    [InlineData(UIEventId.Submit, UIEventPhase.End, true)]
-    [InlineData(UIEventId.Submit, UIEventPhase.Cancel, false)]
-    [InlineData(UIEventId.Reset, UIEventPhase.End, true)]
-    [InlineData(UIEventId.Command, UIEventPhase.End, true)]
-    [InlineData(UIEventId.Key, UIEventPhase.Start, true)]
-    [InlineData(UIEventId.Key, UIEventPhase.End, true)]
-    [InlineData(UIEventId.Key, UIEventPhase.Cancel, false)]
-    [InlineData(UIEventId.Change, UIEventPhase.End, false)]
-    [InlineData(UIEventId.ContextMenu, UIEventPhase.End, false)]
-    public void AListenerCancelsOnlyWhatTheEngineHoldsForIt(UIEventId id, UIEventPhase phase, bool cancelable)
+    [Fact]
+    public void APublishedEventMapsToItsCanonicalDomEventName()
     {
-        Assert.Equal(cancelable, id.Cancelable(phase));
-        var action = new UIActionEvent(
-            1,
-            2,
-            0,
-            default,
-            id,
-            phase,
-            UIActionModifiers.None,
-            new UIActionPayload.None(),
-            "",
-            null,
-            null
-        );
-        Assert.Equal(cancelable, action.Cancelable);
+        (UIEventId Id, UIEventPhase Phase, string Expected)[] cases =
+        [
+            (UIEventId.Click, UIEventPhase.End, "click"),
+            (UIEventId.Hover, UIEventPhase.Start, "pointerenter"),
+            (UIEventId.Hover, UIEventPhase.Update, "pointermove"),
+            (UIEventId.Hover, UIEventPhase.End, "pointerleave"),
+            (UIEventId.Press, UIEventPhase.Start, "pointerdown"),
+            (UIEventId.Press, UIEventPhase.End, "pointerup"),
+            (UIEventId.Press, UIEventPhase.Cancel, "pointercancel"),
+            (UIEventId.Key, UIEventPhase.Start, "keydown"),
+            (UIEventId.Key, UIEventPhase.End, "keyup"),
+            (UIEventId.Input, UIEventPhase.End, "input"),
+            (UIEventId.Change, UIEventPhase.End, "change"),
+            (UIEventId.Focus, UIEventPhase.Start, "focus"),
+            (UIEventId.Focus, UIEventPhase.End, "blur"),
+            (UIEventId.Wheel, UIEventPhase.End, "wheel"),
+            (UIEventId.Popup, UIEventPhase.Start, "toggle"),
+            (UIEventId.Popup, UIEventPhase.End, "toggle"),
+            (UIEventId.Command, UIEventPhase.End, "command"),
+        ];
+
+        foreach (var (id, phase, expected) in cases)
+        {
+            Assert.Equal(expected, id.EventName(phase));
+        }
+    }
+
+    [Fact]
+    public void AListenerCancelsOnlyWhatTheEngineHoldsForIt()
+    {
+        (UIEventId Id, UIEventPhase Phase, bool Cancelable)[] cases =
+        [
+            (UIEventId.Click, UIEventPhase.End, true),
+            (UIEventId.Submit, UIEventPhase.End, true),
+            (UIEventId.Submit, UIEventPhase.Cancel, false),
+            (UIEventId.Reset, UIEventPhase.End, true),
+            (UIEventId.Command, UIEventPhase.End, true),
+            (UIEventId.Key, UIEventPhase.Start, true),
+            (UIEventId.Key, UIEventPhase.End, true),
+            (UIEventId.Key, UIEventPhase.Cancel, false),
+            (UIEventId.Change, UIEventPhase.End, false),
+            (UIEventId.ContextMenu, UIEventPhase.End, false),
+        ];
+
+        foreach (var (id, phase, cancelable) in cases)
+        {
+            Assert.Equal(cancelable, id.Cancelable(phase));
+        }
     }
 
     [Fact]
@@ -80,6 +104,7 @@ public class UIEventIdTests
                 Assert.False(id.Bubbles(phase), $"{id} {phase}");
                 Assert.False(id.Composed(phase), $"{id} {phase}");
                 Assert.False(id.Cancelable(phase), $"{id} {phase}");
+                Assert.Equal(string.Empty, id.EventName(phase));
             }
         }
         Assert.True(unpublished > 0);

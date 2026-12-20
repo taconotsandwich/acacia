@@ -14,15 +14,15 @@ html, body { margin: 0; width: 300px; height: 400px; }
 input, button { display: block; width: 60px; height: 20px; }
 [popover] { width: 100px; height: 60px; }
 </style></head><body>
-<input id="box" type="checkbox" acacia-on="click">
-<input id="first" type="radio" name="pick" checked><input id="second" type="radio" name="pick" acacia-on="click">
-<input id="keyed" type="checkbox" acacia-on="keydown">
-<form id="settings" acacia-on="reset"><input id="kept" type="checkbox" checked>
+<input id="box" type="checkbox">
+<input id="first" type="radio" name="pick" checked><input id="second" type="radio" name="pick">
+<input id="keyed" type="checkbox">
+<form id="settings"><input id="kept" type="checkbox" checked>
 <button id="clear" type="reset">Clear</button></form>
-<form id="signin"><input id="name" acacia-on="keydown"><button id="go">Go</button></form>
+<form id="signin"><input id="name"><button id="go">Go</button></form>
 <button id="show" command="show-popover" commandfor="pop">Show</button>
-<div id="pop" popover="manual" acacia-on="command"></div>
-<div id="dialog" popover="manual" acacia-on="submit"><button id="done" type="submit">Done</button></div>
+<div id="pop" popover="manual"></div>
+<div id="dialog" popover="manual"><button id="done" type="submit">Done</button></div>
 </body></html>"#;
 
 /// The middle of `#box`, the first box on the page.
@@ -30,7 +30,7 @@ const ON_BOX: [f32; 2] = [10.0, 10.0];
 
 /// The sequence the next action published takes.
 fn cursor(world: &World) -> u64 {
-    world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor()
+    world.resource::<acacia_events::EngineEventQueue>().next_cursor()
 }
 
 /// Where each record of `what` published since `from` was delivered, and
@@ -99,14 +99,9 @@ fn listen_once(
         passive: false.into(),
         once: true.into(),
     };
+    let event_type = acacia_ui_api::dom_event_name(what.0, what.1).expect("known DOM event");
     state
-        .add_event_listener(
-            state.identify(node),
-            what.0,
-            what.1,
-            options,
-            std::sync::Arc::new(listener),
-        )
+        .add_event_listener(state.identify(node), event_type, options, std::sync::Arc::new(listener))
         .unwrap();
 }
 

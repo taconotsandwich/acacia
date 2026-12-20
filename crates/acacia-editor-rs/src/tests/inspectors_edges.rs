@@ -1,7 +1,4 @@
 use crate::native::{HostRequest, PresentationOperation};
-use crate::ui::{
-    UIActionBatch, UIActionCursor, UIMessageRootKind, UIMessageWriter, UIOptionActionReadError, UISliceRef,
-};
 use crate::{ComponentEditor, EditorPluginSession, InspectorGui, UIPresentation, Value, component_editor, json};
 use std::cell::{Cell, RefCell};
 
@@ -65,19 +62,9 @@ fn retiring_an_inspector_drops_actions_after_disable_failure_and_rejects_old_can
     let session = EditorPluginSession::with_transport(|request| match request {
         HostRequest::ClaimToken => Ok(json!(10)),
         HostRequest::Presentation {
-            operation: PresentationOperation::ReadActions { .. },
+            operation: PresentationOperation::TakeEvents,
             ..
-        } => {
-            let bytes = UIMessageWriter::new(UIMessageRootKind::ActionBatch)
-                .finish(&UIActionBatch {
-                    first_cursor: UIActionCursor::new(0),
-                    next_cursor: UIActionCursor::new(0),
-                    error: UIOptionActionReadError::none(),
-                    events: UISliceRef::EMPTY,
-                })
-                .unwrap();
-            Ok(json!(bytes))
-        }
+        } => Ok(json!([])),
         _ => panic!("a stale inspector presentation reached the host"),
     });
     let section = json!({"id":"section", "node":"node", "nodes":["node"], "componentType":"tests.retiring"});

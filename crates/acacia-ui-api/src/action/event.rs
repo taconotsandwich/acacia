@@ -13,8 +13,6 @@ crate::abi_enum! {
     ///
     /// An identifier is permanent: it is never renumbered and never reused.
     pub enum UIEventId {
-        /// The element entered or left the mounted tree.
-        Mount = 0,
         /// A pointer is over the element.
         Hover = 1,
         /// A pointer button is held on the element.
@@ -44,8 +42,6 @@ crate::abi_enum! {
         Transition = 15,
         /// A keyframe animation ran; the subject names the keyframes.
         Animation = 16,
-        /// The element's layout was resolved.
-        Layout = 17,
         /// A resource the element shows finished loading. Reserved: no row
         /// publishes it yet.
         Load = 18,
@@ -121,16 +117,12 @@ const fn row(id: UIEventId, phase: UIEventPhase, payload: UIActionPayloadKind) -
 
     let bubbles = !matches!(
         (id, phase),
-        (Id::Mount | Id::Scroll | Id::Focus | Id::Popup | Id::Layout, _)
-            | (Id::Hover, Phase::Start | Phase::End)
-            | (Id::Submit, Phase::Cancel)
+        (Id::Scroll | Id::Focus | Id::Popup, _) | (Id::Hover, Phase::Start | Phase::End) | (Id::Submit, Phase::Cancel)
     );
     let composed = !matches!(
         (id, phase),
-        (
-            Id::Mount | Id::Scroll | Id::Change | Id::Submit | Id::Reset | Id::Popup | Id::Layout,
-            _
-        ) | (Id::Hover, Phase::Start | Phase::End)
+        (Id::Scroll | Id::Change | Id::Submit | Id::Reset | Id::Popup, _)
+            | (Id::Hover, Phase::Start | Phase::End)
             | (Id::Input, Phase::Cancel)
     );
     let cancelable = matches!(
@@ -149,7 +141,6 @@ const fn row(id: UIEventId, phase: UIEventPhase, payload: UIActionPayloadKind) -
 
 const fn ui_event_id_from_offset(offset: u8) -> Option<UIEventId> {
     match offset {
-        0 => Some(UIEventId::Mount),
         1 => Some(UIEventId::Hover),
         2 => Some(UIEventId::Press),
         3 => Some(UIEventId::Click),
@@ -164,7 +155,6 @@ const fn ui_event_id_from_offset(offset: u8) -> Option<UIEventId> {
         14 => Some(UIEventId::Key),
         15 => Some(UIEventId::Transition),
         16 => Some(UIEventId::Animation),
-        17 => Some(UIEventId::Layout),
         18 => Some(UIEventId::Load),
         19 => Some(UIEventId::Input),
         20 => Some(UIEventId::DoubleClick),
@@ -189,7 +179,6 @@ const fn ui_phase_from_engine(phase: acacia_events::EventPhase) -> UIEventPhase 
 const fn ui_payload_from_engine(kind: acacia_events::EventPayloadKind) -> Option<UIActionPayloadKind> {
     match kind {
         acacia_events::EventPayloadKind::None => Some(UIActionPayloadKind::None),
-        acacia_events::EventPayloadKind::UIMount => Some(UIActionPayloadKind::Mount),
         acacia_events::EventPayloadKind::UIPointer => Some(UIActionPayloadKind::Pointer),
         acacia_events::EventPayloadKind::UIScroll => Some(UIActionPayloadKind::Scroll),
         acacia_events::EventPayloadKind::UIFocus => Some(UIActionPayloadKind::Focus),
@@ -217,7 +206,7 @@ const fn count_ui_rows() -> usize {
 
 const UI_ROW_COUNT: usize = count_ui_rows();
 const UI_EVENT_ROWS: [UIEventRow; UI_ROW_COUNT] = {
-    let placeholder = row(UIEventId::Mount, UIEventPhase::Start, UIActionPayloadKind::None);
+    let placeholder = row(UIEventId::Click, UIEventPhase::End, UIActionPayloadKind::None);
     let mut rows = [placeholder; UI_ROW_COUNT];
     let mut out = 0;
     let mut i = 0;
@@ -245,11 +234,10 @@ const UI_EVENT_ROWS: [UIEventRow; UI_ROW_COUNT] = {
 /// [`acacia_events::ENGINE_EVENT_TABLE`]'s UI (`0x0500`) domain block.
 pub const UI_EVENT_TABLE: &[UIEventRow] = &UI_EVENT_ROWS;
 
-/// One web event name and the `(event, phase)` pair it matches in `acacia-on`
-/// and `acacia-on-stop`.
+/// One DOM event name and the `(event, phase)` pair it corresponds to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UIEventNameRow {
-    /// Authored web event name.
+    /// Lowercase DOM event name (for example `"click"`, `"keydown"`).
     pub name: &'static str,
     /// Event identifier the name matches.
     pub id: UIEventId,
@@ -261,11 +249,9 @@ const fn name_row(name: &'static str, id: UIEventId, phase: UIEventPhase) -> UIE
     UIEventNameRow { name, id, phase }
 }
 
-/// Explicit mapping from authored web event names to published `(event, phase)`
-/// pairs, covering every row of [`UI_EVENT_TABLE`].
+/// Explicit mapping from DOM event names to published `(event, phase)` pairs,
+/// covering every row of [`UI_EVENT_TABLE`].
 pub const UI_EVENT_NAMES: &[UIEventNameRow] = &[
-    name_row("mount", UIEventId::Mount, UIEventPhase::Start),
-    name_row("mount", UIEventId::Mount, UIEventPhase::End),
     name_row("pointerenter", UIEventId::Hover, UIEventPhase::Start),
     name_row("pointermove", UIEventId::Hover, UIEventPhase::Update),
     name_row("pointerleave", UIEventId::Hover, UIEventPhase::End),
@@ -302,7 +288,6 @@ pub const UI_EVENT_NAMES: &[UIEventNameRow] = &[
     name_row("animationiteration", UIEventId::Animation, UIEventPhase::Update),
     name_row("animationend", UIEventId::Animation, UIEventPhase::End),
     name_row("animationcancel", UIEventId::Animation, UIEventPhase::Cancel),
-    name_row("layout", UIEventId::Layout, UIEventPhase::End),
     name_row("input", UIEventId::Input, UIEventPhase::End),
     name_row("dblclick", UIEventId::DoubleClick, UIEventPhase::End),
     name_row("contextmenu", UIEventId::ContextMenu, UIEventPhase::End),
@@ -311,6 +296,30 @@ pub const UI_EVENT_NAMES: &[UIEventNameRow] = &[
     name_row("focusout", UIEventId::FocusOut, UIEventPhase::End),
     name_row("reset", UIEventId::Reset, UIEventPhase::End),
 ];
+
+/// Return the canonical DOM event name for `(id, phase)`, if published.
+pub fn dom_event_name(id: UIEventId, phase: UIEventPhase) -> Option<&'static str> {
+    UI_EVENT_NAMES
+        .iter()
+        .find(|row| row.id == id && row.phase == phase)
+        .map(|row| row.name)
+}
+
+/// Return all `(id, phase)` pairs that dispatch under DOM event `name`.
+pub fn dom_event_pairs(name: &str) -> UIEventSet {
+    let mut set = UIEventSet::EMPTY;
+    for row in UI_EVENT_NAMES {
+        if row.name == name {
+            set |= UIEventSet::of(row.id, row.phase);
+        }
+    }
+    set
+}
+
+/// Whether `name` is a recognized DOM event name published by the UI.
+pub fn is_dom_event_name(name: &str) -> bool {
+    !dom_event_pairs(name).is_empty()
+}
 
 /// A set of `(UIEventId, UIEventPhase)` pairs, with bit `id * 4 + phase`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]

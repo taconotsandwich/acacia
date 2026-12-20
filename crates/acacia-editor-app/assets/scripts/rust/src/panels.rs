@@ -7,7 +7,7 @@
 use acacia_editor::{dock::controller::DockWindow, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UIActionId, UIDocumentInstanceId, UIElementId};
-use acacia_ui_script::{UIActionEvent, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowInputFrames, WindowMenu, Windows};
 
 use crate::{
@@ -43,7 +43,7 @@ pub trait ShellPanel: Send + Sync {
     }
 
     /// Sees each action before a modal takes it; true when that changed it.
-    fn observe_event(&mut self, _event: &UIActionEvent) -> bool {
+    fn observe_event(&mut self, _event: &UIEvent) -> bool {
         false
     }
 
@@ -54,18 +54,14 @@ pub trait ShellPanel: Send + Sync {
     }
 
     /// The reference field `event` opens, and the element its popup anchors to.
-    fn reference_field(
-        &self,
-        _event: &UIActionEvent,
-        _session: &SessionHandle,
-    ) -> Option<(ReferenceField, UIElementId)> {
+    fn reference_field(&self, _event: &UIEvent, _session: &SessionHandle) -> Option<(ReferenceField, UIElementId)> {
         None
     }
 
     /// Takes `event` ahead of the shell's asset, menu and command handling.
     fn handle_early(
         &mut self,
-        _event: &UIActionEvent,
+        _event: &UIEvent,
         _owner: Option<&DockWindow>,
         _snapshot: &UIPresentationSnapshot,
         _elements: &Elements,
@@ -78,7 +74,7 @@ pub trait ShellPanel: Send + Sync {
     /// Takes `event` ahead of the asset preview, whose surface is `bounds`.
     fn handle_preview(
         &mut self,
-        _event: &UIActionEvent,
+        _event: &UIEvent,
         _bounds: [f32; 4],
         _session: &SessionHandle,
     ) -> Option<Result<(), ShellActionError>> {
@@ -89,7 +85,7 @@ pub trait ShellPanel: Send + Sync {
     /// surfaces (such as the embedded visual UI designer bridge).
     fn handle_preview_with_surfaces(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         bounds: [f32; 4],
         _surfaces: &mut crate::surfaces::EditorSurfaces,
         session: &SessionHandle,
@@ -129,7 +125,7 @@ pub trait ShellPanel: Send + Sync {
     }
 
     /// Takes `event` once the shell's own panels have passed on it.
-    fn handle(&mut self, _event: &UIActionEvent, _session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
+    fn handle(&mut self, _event: &UIEvent, _session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
         None
     }
 

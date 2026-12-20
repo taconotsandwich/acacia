@@ -6,8 +6,8 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use acacia_editor_rs::ui::presentation::UIActionEvent;
-use acacia_editor_rs::ui::{UIActionPayloadData, UIEventId, UIEventPhase, UIPropertyId, UIValueData};
+use acacia_editor_rs::ui::presentation::UIValue;
+use acacia_editor_rs::ui::{UIEvent, UIPropertyId};
 use acacia_editor_rs::{EditorGui, EditorWindow};
 
 use acacia_audio_session_editor::audio_panel;
@@ -170,12 +170,9 @@ pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), Box<dyn 
 }
 
 /// The number a slider's action carries.
-fn action_number(action: &UIActionEvent<'_>) -> Option<f64> {
-    let Ok(UIActionPayloadData::Value(value)) = action.event.payload.data() else {
-        return None;
-    };
-    match value.data() {
-        Ok(UIValueData::Number(number)) => Some(number),
+fn action_number(event: &UIEvent) -> Option<f64> {
+    match &event.as_input()?.value {
+        UIValue::Number(number) => Some(*number),
         _ => None,
     }
 }
@@ -282,12 +279,12 @@ impl AudioPanel for ConsolePanel {
         host.set_text(STATUS, &status)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id()?.to_string();
-        let subject = action.event.subject;
-        match action.event.what() {
-            (UIEventId::Input, UIEventPhase::End) if subject == UIPropertyId::TEXT.value() => {
-                let text = action_text(&action)?.unwrap_or_default();
+    fn action(&mut self, host: &mut PanelHost<'_>, event: &UIEvent) -> Result<(), PanelError> {
+        let id = event.authored_id().to_string();
+        let subject = event.subject();
+        match event.event_type() {
+            "input" if subject == UIPropertyId::TEXT.value() => {
+                let text = action_text(event)?.unwrap_or_default();
                 match id.as_str() {
                     BUS => self.bus = text,
                     VCA => self.vca = text,
@@ -295,13 +292,13 @@ impl AudioPanel for ConsolePanel {
                 }
                 self.present(host)
             }
-            (UIEventId::Input, UIEventPhase::End) if subject == UIPropertyId::VALUE.value() => {
+            "input" if subject == UIPropertyId::VALUE.value() => {
                 let strip = match id.as_str() {
                     BUS_FADER => self.bus_strip(),
                     VCA_FADER => self.vca_strip(),
                     _ => return Ok(()),
                 };
-                let Some(volume_db) = action_number(&action) else {
+                let Some(volume_db) = action_number(event) else {
                     return Ok(());
                 };
                 strip
@@ -318,7 +315,7 @@ impl AudioPanel for ConsolePanel {
                     .map_err(PanelError::InvalidInput)?;
                 host.set_text(STATUS, &status)
             }
-            (UIEventId::Click, UIEventPhase::End) => self.click(host, &id),
+            "click" => self.click(host, &id),
             _ => Ok(()),
         }
     }

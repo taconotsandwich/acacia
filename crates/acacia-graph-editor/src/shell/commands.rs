@@ -2,20 +2,19 @@ use crate::graph_surface::GraphSurfaceState;
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionId, UIEventId, UIEventPhase};
-use acacia_ui_script::UIActionEvent;
+use acacia_ui_api::UIActionId;
+use acacia_ui_script::UIEvent;
 
 use super::Graph;
 
 impl Graph {
-    pub fn observe_event(&mut self, event: &UIActionEvent) -> bool {
-        if matches!(
-            event.what(),
-            (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Press, UIEventPhase::Start)
-        ) && !matches!(
-            event.authored_id(),
-            "graph-canvas" | "graph-node" | "graph-port" | "graph-minimap"
-        ) && !event.authored_id().starts_with("menu-")
+    pub fn observe_event(&mut self, event: &UIEvent) -> bool {
+        if matches!(event.event_type(), "focus" | "pointerdown")
+            && !matches!(
+                event.authored_id(),
+                "graph-canvas" | "graph-node" | "graph-port" | "graph-minimap"
+            )
+            && !event.authored_id().starts_with("menu-")
         {
             return self.edit_target.take().is_some();
         }

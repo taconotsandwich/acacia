@@ -7,10 +7,11 @@ use acacia_editor_ui::{
     actions::ShellActionError,
     elements::Elements,
     panels::{SHELL_PANELS, ShellPanel, ShellPanelProvider},
+    ui_event,
 };
-use acacia_ui_api::{UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton};
+use acacia_ui_api::{UIElementId, UIPointerButton};
 use acacia_ui_controls::TimeSpanDrag;
-use acacia_ui_script::{UIActionEvent, UIPresentationSnapshot};
+use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
 use acacia_window::WindowInputFrames;
 
 use crate::session::{TimelineGestures, TimelineKeys, TimelineScrub};
@@ -151,21 +152,18 @@ impl Timeline {
         Ok(())
     }
 
-    pub fn handle(&mut self, event: &UIActionEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
+    pub fn handle(&mut self, event: &UIEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
         let id = event.authored_id();
         if !id.starts_with("timeline-") {
             return None;
         }
-        if matches!(
-            event.what(),
-            (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
-        ) {
+        if event.event_type() == "pointercancel" {
             // Rows come and go with the selection. Only losing what holds the
             // pointer ends a gesture.
             let held = self
                 .capture
                 .as_ref()
-                .is_some_and(|capture| capture.source == event.source());
+                .is_some_and(|capture| capture.source == event.target());
             if held {
                 return Some(self.cancel(session));
             }
@@ -182,7 +180,7 @@ impl Timeline {
         if let Some(result) = self.tween.handle(event, session) {
             return Some(result);
         }
-        if event.what() == (UIEventId::Command, UIEventPhase::End) {
+        if event.event_type() == "command" {
             let result = match id {
                 "timeline-add-track" => {
                     let type_name = self.details.track_type().to_owned();
@@ -199,7 +197,7 @@ impl Timeline {
                     return Some(Ok(()));
                 }
                 "timeline-track-select" => {
-                    let track = event.item_text_key()?.to_owned();
+                    let track = ui_event::item_text_key(event)?.to_owned();
                     // A tween's track is a composition parent: choosing it always
                     // clears the clip, so the next clip goes inside that parent.
                     let tween = snapshot.timeline_panel.as_ref().is_some_and(|view| view.is_tween);
@@ -216,14 +214,12 @@ impl Timeline {
             }?;
             return Some(acacia_editor_ui::actions::result(result));
         }
-        let UIActionPayloadData::Pointer(pointer) = event.payload()? else {
-            return None;
-        };
-        if event.what() == (UIEventId::Press, UIEventPhase::Start) && pointer.button == UIPointerButton::Primary {
+        let pointer = event.as_pointer()?;
+        if event.event_type() == "pointerdown" && pointer.button == UIPointerButton::Primary {
             let Some(view) = snapshot.timeline_panel.as_ref() else {
                 return Some(Ok(()));
             };
-            let anchor = pointer.window_x;
+            let anchor = pointer.client_x;
             let scale = self.scale(&snapshot);
             let kind = match id {
                 "timeline-scrub" => {
@@ -237,14 +233,14 @@ impl Timeline {
                     let point = TimelinePoint::Key {
                         track: selection.track.clone(),
                         clip: selection.clip.clone(),
-                        index: event.item_text_key()?.parse().ok()?,
+                        index: ui_event::item_text_key(event)?.parse().ok()?,
                     };
                     session.with_session(move |session| session.begin_timeline_point_drag(point, anchor, scale))?;
                     CaptureKind::Point
                 }
                 "timeline-marker-mark" => {
                     let point = TimelinePoint::Marker {
-                        id: event.item_text_key()?.to_owned(),
+                        id: ui_event::item_text_key(event)?.to_owned(),
                     };
                     session.with_session(move |session| session.begin_timeline_point_drag(point, anchor, scale))?;
                     CaptureKind::Point
@@ -256,7 +252,7 @@ impl Timeline {
                         "timeline-clip-end" if !view.is_tween => TimeSpanDrag::TrimEnd,
                         _ => return None,
                     };
-                    let key = event.item_text_key()?;
+                    let key = ui_event::item_text_key(event)?;
                     let clip = view
                         .clips
                         .iter()
@@ -271,14 +267,14 @@ impl Timeline {
                 }
             };
             self.capture = Some(Capture {
-                source: event.source(),
+                source: event.target(),
                 window: event.window(),
                 context: snapshot.timeline_selection.context.clone(),
                 kind,
             });
-            self.access.push((event.source(), true));
+            self.access.push((event.target(), true));
             if kind == CaptureKind::Scrub
-                && let Err(error) = self.scrub(session, &snapshot, pointer.window_x)
+                && let Err(error) = self.scrub(session, &snapshot, pointer.client_x)
             {
                 let _ = self.cancel(session);
                 return Some(Err(error));
@@ -286,12 +282,12 @@ impl Timeline {
             return Some(Ok(()));
         }
         let capture = self.capture.as_ref()?;
-        if capture.source != event.source() || capture.window != event.window() {
+        if capture.source != event.target() || capture.window != event.window() {
             return None;
         }
-        match event.what() {
-            (UIEventId::Hover, UIEventPhase::Update) => {
-                let x = pointer.window_x;
+        match event.event_type() {
+            "pointermove" => {
+                let x = pointer.client_x;
                 match capture.kind {
                     CaptureKind::Scrub => {
                         if let Err(error) = self.scrub(session, &snapshot, x) {
@@ -308,7 +304,7 @@ impl Timeline {
                 }
                 Some(Ok(()))
             }
-            (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary => {
+            "pointerup" if pointer.button == UIPointerButton::Primary => {
                 let capture = self.capture.take().unwrap();
                 self.access.push((capture.source, false));
                 let result = match capture.kind {
@@ -394,7 +390,7 @@ impl ShellPanel for Timeline {
         Timeline::cancel(self, session).map(|()| false)
     }
 
-    fn handle(&mut self, event: &UIActionEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
+    fn handle(&mut self, event: &UIEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
         Timeline::handle(self, event, session)
     }
 

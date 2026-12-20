@@ -71,7 +71,7 @@ fn action_stream_begin_frame_scopes_the_frame_and_bounds_retention() {
         "the window fills and then retires its oldest frame"
     );
     assert!(
-        stream.ui_oldest_cursor() > 0,
+        stream.oldest_cursor() > 0,
         "retiring a frame moves the oldest cursor the stream can still serve"
     );
 }

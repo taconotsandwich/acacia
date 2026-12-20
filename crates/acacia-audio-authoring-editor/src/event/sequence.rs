@@ -3,8 +3,7 @@
 
 use acacia_audio::{AudioEvent, Instrument, SelectionMode};
 use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings};
-use acacia_editor_rs::ui::presentation::UIActionEvent;
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
+use acacia_editor_rs::ui::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelError, PanelHost, action_text};
@@ -98,11 +97,10 @@ impl AudioPanel for SequencePanel {
         show(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id()?;
-        let text = action_text(&action)?;
-        let clicked = matches!(id, MODE_OFF | MODE_STEP | MODE_CONTINUOUS)
-            && action.event.what() == (UIEventId::Click, UIEventPhase::End);
+    fn action(&mut self, host: &mut PanelHost<'_>, action: &UIEvent) -> Result<(), PanelError> {
+        let id = action.authored_id();
+        let text = action_text(action)?;
+        let clicked = matches!(id, MODE_OFF | MODE_STEP | MODE_CONTINUOUS) && action.event_type() == "click";
         if text.is_none() && !clicked {
             return Ok(());
         }

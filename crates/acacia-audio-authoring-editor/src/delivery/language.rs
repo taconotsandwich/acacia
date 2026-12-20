@@ -4,8 +4,7 @@
 use std::collections::BTreeSet;
 
 use acacia_audio::{AudioLanguageVariant, AudioLanguageVariants};
-use acacia_editor_rs::ui::presentation::UIActionEvent;
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
+use acacia_editor_rs::ui::UIEvent;
 use serde::Deserialize;
 
 use super::DeliveryTemplateError;
@@ -206,16 +205,16 @@ impl AudioPanel for LanguagePanel {
         host.set_text(REPORT, &report)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: &UIEvent) -> Result<(), PanelError> {
+        let id = action.authored_id();
         if id == REFRESH {
-            if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
+            if action.event_type() == "click" {
                 self.project = None;
                 self.present(host)?;
             }
             return Ok(());
         }
-        let Some(text) = action_text(&action)? else {
+        let Some(text) = action_text(action)? else {
             return Ok(());
         };
         let document: AudioLanguageVariants = host.document.read()?;

@@ -2,8 +2,8 @@ use acacia_core::Entity;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
 use acacia_script_rs::{script::ScriptCtx, script::UIListener};
-use acacia_ui_api::{UIElementId, UIEventId, UIEventPhase, UIListenerOptions};
-use acacia_ui_script::{UIActionEvent, UIEvent, UIPresentationSnapshot};
+use acacia_ui_api::{UIElementId, UIListenerOptions};
+use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
 
 use crate::{EditorShell, elements::Elements};
 
@@ -20,8 +20,7 @@ pub(crate) fn listen_for_game_keys(ctx: &mut ScriptCtx<'_>, canvas: Entity, elem
     let listener = UIListener::method(ctx, prevent_game_key_default);
     let _ = ctx.ui_presentation(canvas).add_event_listener(
         element,
-        UIEventId::Key,
-        UIEventPhase::Start,
+        "keydown",
         UIListenerOptions {
             capture: false.into(),
             passive: false.into(),
@@ -31,7 +30,7 @@ pub(crate) fn listen_for_game_keys(ctx: &mut ScriptCtx<'_>, canvas: Entity, elem
     );
 }
 
-fn prevent_game_key_default(_: &mut EditorShell, event: &mut UIEvent<'_>, ctx: &mut ScriptCtx<'_>) {
+fn prevent_game_key_default(_: &mut EditorShell, event: &mut UIEvent, ctx: &mut ScriptCtx<'_>) {
     // Keep editor navigation from taking focus before the Game View routes
     // the physical key to the game.
     if ctx
@@ -95,8 +94,8 @@ impl Viewport {
         self.hovered = None;
     }
 
-    fn focus(&mut self, view: View, event: &UIActionEvent, owner: DockWindow, session: &SessionHandle) {
-        if self.focus.as_ref().is_some_and(|focus| focus.element == event.source()) {
+    fn focus(&mut self, view: View, event: &UIEvent, owner: DockWindow, session: &SessionHandle) {
+        if self.focus.as_ref().is_some_and(|focus| focus.element == event.target()) {
             return;
         }
         self.release(session);
@@ -113,7 +112,7 @@ impl Viewport {
         if let Some(claim) = claim {
             self.focus = Some(Focus {
                 view,
-                element: event.source(),
+                element: event.target(),
                 window: event.window(),
                 owner,
                 claim,
@@ -123,7 +122,7 @@ impl Viewport {
 
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         owner: Option<&DockWindow>,
         snapshot: &UIPresentationSnapshot,
         elements: &Elements,
@@ -133,17 +132,11 @@ impl Viewport {
         // Only another element taking focus ends the claim: a press on
         // something that takes no focus, such as the tool pill or a
         // hierarchy row, leaves the World View its keys, as in Slint.
-        if matches!(event.what(), (UIEventId::Focus, UIEventPhase::Start))
-            && self.focus.as_ref().is_some_and(|focus| focus.element != event.source())
-        {
+        if event.event_type() == "focus" && self.focus.as_ref().is_some_and(|focus| focus.element != event.target()) {
             self.release(session);
         }
-        if matches!(
-            event.what(),
-            (UIEventId::Focus, UIEventPhase::End)
-                | (UIEventId::Mount, UIEventPhase::End)
-                | (UIEventId::Press, UIEventPhase::Cancel)
-        ) && self.focus.as_ref().is_some_and(|focus| focus.element == event.source())
+        if matches!(event.event_type(), "blur" | "pointercancel")
+            && self.focus.as_ref().is_some_and(|focus| focus.element == event.target())
         {
             self.release(session);
             return Some(Ok(()));
@@ -152,19 +145,19 @@ impl Viewport {
             return Some(result);
         }
         let view = view?;
-        if Some(event.source()) != elements.get(view.input()) {
+        if Some(event.target()) != elements.get(view.input()) {
             return Some(Ok(()));
         }
-        match event.what() {
-            (UIEventId::Hover, UIEventPhase::Start) => self.hovered = Some((view, event.window(), event.source())),
-            (UIEventId::Hover, UIEventPhase::End) => {
-                if self.hovered.is_some_and(|(_, _, source)| source == event.source()) {
+        match event.event_type() {
+            "pointerenter" => self.hovered = Some((view, event.window(), event.target())),
+            "pointerleave" => {
+                if self.hovered.is_some_and(|(_, _, source)| source == event.target()) {
                     self.hovered = None;
                 }
             }
-            (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Press, UIEventPhase::Start) => {
+            "focus" | "pointerdown" => {
                 self.focus(view, event, owner?.clone(), session);
-                self.hovered = Some((view, event.window(), event.source()));
+                self.hovered = Some((view, event.window(), event.target()));
             }
             _ => {}
         }

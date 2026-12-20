@@ -1,13 +1,13 @@
 use crate::{
     EditorContext, EditorContextError, EditorGuiError, EditorSessionError, EditorWindow, WindowHandle,
-    native::{HostRequest, PresentationOperation},
+    native::{HostRequest, PresentationOperation, PresentationUIEvent},
 };
+use acacia_core::Entity;
 use acacia_ui_api::{
-    AbiDecodeError, UIActionBatch, UIActionCursor, UIActionReadErrorData, UICommandCanvas, UICommandError,
-    UICommandFindElement, UICommandId, UICommandResultValueData, UICommandTargetValue, UIDirectResult, UIElementId,
-    UIMessage, UIMessageRootKind, UIMessageWriter, UIPresentationCommand, UIPresentationCommandData, UIPropertyId,
-    UIPropertyValue, UIPropertyValueData,
-    presentation::{UIActionEvent, UIPresentationEncodeError},
+    AbiDecodeError, UICommandCanvas, UICommandError, UICommandFindElement, UICommandId, UICommandResultValueData,
+    UICommandTargetValue, UIDirectResult, UIElementId, UIEvent, UIMessage, UIMessageRootKind, UIMessageWriter,
+    UIPresentationCommand, UIPresentationCommandData, UIPropertyId, UIPropertyValue, UIPropertyValueData,
+    presentation::UIPresentationEncodeError,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -21,50 +21,47 @@ pub(crate) use owner::GuiOwner;
 #[doc(hidden)]
 pub use owner::Surface;
 
-/// Why reading a GUI action batch from the host failed.
+/// Why reading GUI UI events from the host failed.
 #[derive(Debug)]
-pub(crate) enum ActionReadError {
+pub(crate) enum EventReadError {
     EditorContext(EditorContextError),
     DecodeResponse(serde_json::Error),
     AbiDecode(AbiDecodeError),
-    ExpectedActionBatch,
 }
 
-impl fmt::Display for ActionReadError {
+impl fmt::Display for EventReadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EditorContext(error) => fmt::Display::fmt(error, f),
             Self::DecodeResponse(error) => fmt::Display::fmt(error, f),
             Self::AbiDecode(error) => fmt::Display::fmt(error, f),
-            Self::ExpectedActionBatch => f.write_str("Expected an action batch"),
         }
     }
 }
 
-impl std::error::Error for ActionReadError {
+impl std::error::Error for EventReadError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::EditorContext(error) => Some(error),
             Self::DecodeResponse(error) => Some(error),
             Self::AbiDecode(error) => Some(error),
-            Self::ExpectedActionBatch => None,
         }
     }
 }
 
-impl From<EditorContextError> for ActionReadError {
+impl From<EditorContextError> for EventReadError {
     fn from(error: EditorContextError) -> Self {
         Self::EditorContext(error)
     }
 }
 
-impl From<serde_json::Error> for ActionReadError {
+impl From<serde_json::Error> for EventReadError {
     fn from(error: serde_json::Error) -> Self {
         Self::DecodeResponse(error)
     }
 }
 
-impl From<AbiDecodeError> for ActionReadError {
+impl From<AbiDecodeError> for EventReadError {
     fn from(error: AbiDecodeError) -> Self {
         Self::AbiDecode(error)
     }
@@ -159,8 +156,6 @@ type ClearActions = Rc<dyn Fn() -> Vec<String>>;
 pub struct GuiState {
     pub(crate) document: RefCell<Option<String>>,
     pub(crate) canvas: Cell<u64>,
-    /// Where this reader is in its canvas's action stream, once it has read.
-    pub(crate) cursor: Cell<Option<u64>>,
     clear: RefCell<Option<ClearActions>>,
 }
 impl GuiState {
@@ -172,7 +167,7 @@ impl GuiState {
 }
 
 type ActionHandler<T> =
-    Rc<dyn Fn(&mut T, &EditorGui<T>, UIActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>>;
+    Rc<dyn Fn(&mut T, &EditorGui<T>, &UIEvent) -> Result<(), Box<dyn std::error::Error + Send + Sync>>>;
 type Handlers<T> = Rc<RefCell<Vec<(String, ActionHandler<T>)>>>;
 
 pub struct EditorGui<T: 'static> {
@@ -244,8 +239,7 @@ impl<T: 'static> EditorGui<T> {
     }
     pub fn on_action<F>(&self, element: &str, handler: F) -> Result<(), EditorGuiError>
     where
-        F: Fn(&mut T, &EditorGui<T>, UIActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
-            + 'static,
+        F: Fn(&mut T, &EditorGui<T>, &UIEvent) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static,
     {
         self.owner.check()?;
         if element.trim().is_empty() {
@@ -257,9 +251,9 @@ impl<T: 'static> EditorGui<T> {
     pub fn request_repaint(&self) -> Result<(), EditorGuiError> {
         self.owner.repaint()
     }
-    pub(crate) fn dispatch(&self, window: &mut T, action: UIActionEvent<'_>) -> Result<(), EditorSessionError> {
+    pub(crate) fn dispatch(&self, window: &mut T, event: &UIEvent) -> Result<(), EditorSessionError> {
         self.owner.check()?;
-        let id = action.authored_id()?;
+        let id = event.authored_id();
         let handlers: Vec<_> = self
             .handlers
             .borrow()
@@ -270,7 +264,7 @@ impl<T: 'static> EditorGui<T> {
         for handler in handlers {
             self.owner.check()?;
             let result = crate::session::catch_panic(
-                || handler(window, self, action).map_err(EditorSessionError::Callback),
+                || handler(window, self, event).map_err(EditorSessionError::Callback),
                 EditorSessionError::CallbackPanicked,
             );
             let dropped = crate::session::catch_callback(|| drop(handler)).map_err(EditorSessionError::from);
@@ -322,10 +316,6 @@ impl UIPresentation {
             message: message.to_vec(),
         })?)
         .map_err(UIPresentationError::DecodeResponse)
-    }
-    pub fn read_actions(&self, cursor: UIActionCursor) -> Result<Vec<u8>, UIPresentationError> {
-        serde_json::from_value(self.reach(PresentationOperation::ReadActions { cursor: cursor.value() })?)
-            .map_err(UIPresentationError::DecodeResponse)
     }
     fn command(
         &self,
@@ -397,26 +387,27 @@ impl UIPresentation {
     }
 }
 
-/// Hand a reader the actions it has not had yet, in order, for as long as
+/// Drain and deliver pending UI events for `canvas` in order for as long as
 /// `live` holds. Answers what went wrong, for the reader's owner to report.
-pub(crate) fn read_actions(
-    state: &GuiState,
-    read: impl Fn(u64) -> Result<Vec<u8>, ActionReadError>,
+pub(crate) fn take_events(
+    canvas: u64,
+    take: impl Fn() -> Result<Vec<PresentationUIEvent>, EventReadError>,
     live: impl Fn() -> bool,
-    mut deliver: impl FnMut(UIActionEvent<'_>) -> Result<(), EditorSessionError>,
+    mut deliver: impl FnMut(&UIEvent) -> Result<(), EditorSessionError>,
 ) -> Vec<String> {
     let mut failures = Vec::new();
-    let reading: Result<(), ActionReadError> = (|| {
-        let bytes = unread_actions(state, &read, &mut failures)?;
-        let (cursor, events) = actions(&bytes)?;
-        // The cursor is already past the whole batch, so an action skipped
-        // here is never read again: a failed handler answers for itself only.
-        state.cursor.set(Some(cursor));
-        for action in events {
+    let entity = Entity::new(canvas as u32, (canvas >> 32) as u32);
+    let reading: Result<(), EventReadError> = (|| {
+        let items = take()?;
+        let mut decoded = Vec::with_capacity(items.len());
+        for item in items {
+            decoded.push(UIEvent::from_wire_bytes(entity, &item.wire, item.frame, item.sequence)?);
+        }
+        for event in &decoded {
             if !live() {
                 break;
             }
-            if let Err(error) = deliver(action) {
+            if let Err(error) = deliver(event) {
                 failures.push(error.to_string());
             }
         }
@@ -426,57 +417,6 @@ pub(crate) fn read_actions(
         failures.push(error.to_string());
     }
     failures
-}
-
-/// The read a reader acts on. One the stream outran is told what it lost and
-/// resumes at the oldest action still held. One that has not read yet lost
-/// nothing: what the stream retired was never its own, so it joins at the end.
-fn unread_actions(
-    state: &GuiState,
-    read: &impl Fn(u64) -> Result<Vec<u8>, ActionReadError>,
-    failures: &mut Vec<String>,
-) -> Result<Vec<u8>, ActionReadError> {
-    let position = state.cursor.get();
-    let bytes = read(position.unwrap_or(0))?;
-    let (_, batch) = action_batch(&bytes)?;
-    let Some(error) = batch.error.get() else {
-        return Ok(bytes);
-    };
-    match error.data()? {
-        UIActionReadErrorData::InvalidCursor => failures.push(format!(
-            "The action stream never issued cursor {}",
-            position.unwrap_or(0)
-        )),
-        UIActionReadErrorData::CursorOverrun(overrun) => {
-            if let Some(position) = position {
-                let oldest = overrun.oldest_available.value();
-                failures.push(format!(
-                    "The action stream retired actions {position} to {oldest} before they were read"
-                ));
-                return read(oldest);
-            }
-        }
-    }
-    Ok(bytes)
-}
-
-fn action_batch(bytes: &[u8]) -> Result<(UIMessage<'_>, UIActionBatch), ActionReadError> {
-    let message = UIMessage::parse(bytes)?;
-    if message.header().root_kind != UIMessageRootKind::ActionBatch {
-        return Err(ActionReadError::ExpectedActionBatch);
-    }
-    let batch = message.root::<UIActionBatch>()?;
-    Ok((message, batch))
-}
-
-fn actions(bytes: &[u8]) -> Result<(u64, Vec<UIActionEvent<'_>>), ActionReadError> {
-    let (message, batch) = action_batch(bytes)?;
-    let events = message
-        .list(batch.events)?
-        .into_iter()
-        .map(|event| UIActionEvent { event, message })
-        .collect();
-    Ok((batch.next_cursor.value(), events))
 }
 
 /// A project-relative path: '/'-separated, with no empty, `.` or `..`

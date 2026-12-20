@@ -11,8 +11,8 @@ use crate::{
 };
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionPayloadData, UIElementId, UIEventId, UIEventPhase};
-use acacia_ui_script::UIActionEvent;
+use acacia_ui_api::UIElementId;
+use acacia_ui_script::UIEvent;
 
 use super::{
     Graph,
@@ -22,6 +22,7 @@ use acacia_editor_ui::{
     actions::ShellActionError,
     list_field,
     reference_field::{ReferenceField, ReferenceTarget},
+    ui_event,
 };
 
 struct PropertyReference(Target);
@@ -41,8 +42,10 @@ impl ReferenceTarget for PropertyReference {
 }
 
 impl Graph {
-    pub(super) fn shown_property(&self, event: &UIActionEvent) -> Option<(&GraphPropertyProjection, Target)> {
-        let (owner, property) = event.item_text_key()?.strip_prefix("property:")?.split_once(':')?;
+    pub(super) fn shown_property(&self, event: &UIEvent) -> Option<(&GraphPropertyProjection, Target)> {
+        let (owner, property) = ui_event::item_text_key(event)?
+            .strip_prefix("property:")?
+            .split_once(':')?;
         let panel = self.panel.as_ref()?;
         let row = panel
             .projection
@@ -60,10 +63,8 @@ impl Graph {
     }
 
     /// The reference field a press on an asset row asks to open, and its anchor.
-    pub(crate) fn reference_field(&self, event: &UIActionEvent) -> Option<(ReferenceField, UIElementId)> {
-        if event.authored_id() != "graph-property-asset"
-            || !matches!(event.payload(), Some(UIActionPayloadData::Command(_)))
-        {
+    pub(crate) fn reference_field(&self, event: &UIEvent) -> Option<(ReferenceField, UIElementId)> {
+        if event.authored_id() != "graph-property-asset" || event.as_command().is_none() {
             return None;
         }
         let (row, target) = self.shown_property(event)?;
@@ -73,18 +74,12 @@ impl Graph {
             value: row.value.clone(),
             target: Arc::new(PropertyReference(target)),
         };
-        Some((field, event.source()))
+        Some((field, event.target()))
     }
 
-    pub(super) fn handle_list(
-        &self,
-        event: &UIActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), ShellActionError>> {
+    pub(super) fn handle_list(&self, event: &UIEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
         let button = event.authored_id().strip_prefix("graph-list-")?;
-        if !matches!(event.payload(), Some(UIActionPayloadData::Command(_))) {
-            return None;
-        }
+        event.as_command()?;
         let (row, mut target) = self.shown_property(event)?;
         let operation = list_field::operation(button, row.list_index)?;
         if let Some((list, _, _)) = list_element(&target.property) {
@@ -96,12 +91,8 @@ impl Graph {
     }
 
     /// A press on an asset row's open button: the asset it references, shown in Assets.
-    pub(super) fn handle_open(
-        &self,
-        event: &UIActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), ShellActionError>> {
-        if event.authored_id() != "graph-property-open" || event.what() != (UIEventId::Command, UIEventPhase::End) {
+    pub(super) fn handle_open(&self, event: &UIEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
+        if event.authored_id() != "graph-property-open" || event.event_type() != "command" {
             return None;
         }
         let asset = self.shown_property(event)?.0.value.clone();

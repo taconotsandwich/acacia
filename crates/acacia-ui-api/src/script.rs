@@ -1,10 +1,14 @@
 //! Script-facing API re-exports.
 
-pub use crate::UIActionEvent;
+pub use crate::CommandEvent;
+pub use crate::DragEvent;
+pub use crate::FocusEvent;
+pub use crate::InputEvent;
+pub use crate::KeyboardEvent;
+pub use crate::PointerEvent;
+pub use crate::ToggleEvent;
 pub use crate::UIActionId;
 pub use crate::UIActionModifiers;
-pub use crate::UIActionPayload;
-pub use crate::UIActionPayloadKind;
 pub use crate::UIBindingId;
 pub use crate::UICollectionChange;
 pub use crate::UICollectionFieldId;
@@ -12,11 +16,11 @@ pub use crate::UICollectionId;
 pub use crate::UICollectionKey;
 pub use crate::UICollectionRecord;
 pub use crate::UICommandError;
+pub use crate::UIDispatchPhase;
 pub use crate::UIDocumentInstanceId;
 pub use crate::UIElementId;
 pub use crate::UIElementRect;
-pub use crate::UIEventId;
-pub use crate::UIEventPhase;
+pub use crate::UIEvent;
 pub use crate::UIFillRule;
 pub use crate::UIFocusDirection;
 pub use crate::UILengthPercentage;
@@ -35,5 +39,6 @@ pub use crate::UIStateId;
 pub use crate::UIValue;
 pub use crate::UIValueKind;
 pub use crate::UIWheelDeltaMode;
+pub use crate::WheelEvent;
 pub use crate::presentation::UIBindingWrite;
 pub use crate::presentation::UICollectionField;

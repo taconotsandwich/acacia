@@ -43,9 +43,8 @@ Package: `acacia-ui`. Zone: runtime.
 ## Flow
 
 1. `EarlyUpdate`: window input feed, then `ui_input_system` and
-   `ui_accessibility_action_system`, then the script action publish,
-   so actions reach every reader before `Update`. Each input step drains
-   its listeners and pending defaults before routing the next step.
+   `ui_accessibility_action_system`. Each input step drains its synchronous
+   DOM listeners and pending defaults before routing the next step.
 2. `LateUpdate`, before style: mount, extensions, script commands,
    popup state, synchronous listener dispatch and CSS loads. Tweens
    advance between this set and style.
@@ -61,9 +60,8 @@ Package: `acacia-ui`. Zone: runtime.
 1. Building `UIPlugin` twice installs nothing twice: a second build
    finds `UIFrameContext` and returns. `UIPluginWithOverlayTarget` is
    an explicit re-target and always builds.
-2. The presentation commands, snapshot and action cursor exist whether
-   or not a script host is assembled, so a direct Rust caller and a
-   script reach one surface.
+2. The presentation commands and snapshot exist whether or not a script host is
+   assembled, so a direct Rust caller and a script reach one surface.
 3. The plugin installs `UITextEditQueue` and runs every UI input, prompt
    and cursor system whether or not `InputPlugin` is present, so a headless
    or render-only world runs every UI system.
@@ -113,8 +111,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Testing
 
-- The authoring gallery mounts capture and capture-stop attributes and
-  checks that their event masks reach the document.
+- The authoring gallery tests mounted interactive controls and code listeners.
 - `src/tests/plugin/`: commands, render-only worlds.
 - `src/tests/node_descriptors.rs`: the `UICanvas` codec and canvas field checks.
 - `src/tests/scene_assets.rs`: the asset keys a document's attributes

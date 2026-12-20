@@ -1,3 +1,4 @@
+using System.Globalization;
 using Acacia.Editor.Viewports;
 
 namespace Acacia.Editor;
@@ -167,7 +168,10 @@ internal sealed class ManagedEditorOverlayHost
     /// for it, by viewport and overlay id, and run its handlers for the
     /// actions that canvas raised since the last call.
     /// </summary>
-    internal void Present(IReadOnlyDictionary<string, Dictionary<string, ulong>> canvases)
+    internal void Present(
+        IReadOnlyDictionary<string, Dictionary<string, ulong>> canvases,
+        IReadOnlyDictionary<string, WireUIEvent[]>? events = null
+    )
     {
         foreach (var (viewport, overlays) in canvases)
         {
@@ -176,9 +180,11 @@ internal sealed class ManagedEditorOverlayHost
                 var entry = Find(viewport, id);
                 if (entry is null)
                     continue;
+                WireUIEvent[]? canvasEvents = null;
+                events?.TryGetValue(canvas.ToString(CultureInfo.InvariantCulture), out canvasEvents);
                 entry.Session.PresentAndDispatch(
                     canvas,
-                    $"Acacia editor overlay '{id}' in viewport '{viewport}'",
+                    canvasEvents,
                     $"Acacia editor overlay '{id}' presentation failed in viewport '{viewport}'",
                     () => ReferenceEquals(Find(viewport, id), entry)
                 );

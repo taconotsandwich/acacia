@@ -7,9 +7,10 @@ use acacia_launcher::presentation::notices::{Notice, NoticeAction};
 use acacia_launcher::presentation::{ProjectOpen, movable_to_trash, removable_from_list};
 use acacia_launcher::project::{ProjectInfo, reveal_project};
 use acacia_ui_api::{
-    UIActionId, UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton, UIPropertyId, UIValueData,
+    UIActionId, UIPointerButton, UIPropertyId,
+    presentation::{UICollectionKey, UIValue},
 };
-use acacia_ui_script::{UIActionEvent, arena_str};
+use acacia_ui_script::UIEvent;
 
 use crate::state::{DeleteRequest, FolderTarget, LauncherState, Tab};
 use crate::view::notices;
@@ -42,25 +43,31 @@ const COMMANDS: &[&str] = &[
     "dismiss-notice",
 ];
 
-/// Apply one UI action, a command or an edited field, to `state`.
-pub(crate) fn dispatch(state: &mut LauncherState, event: &UIActionEvent) {
+fn item_text_key(event: &UIEvent) -> Option<&str> {
+    match event.collection_key() {
+        Some(UICollectionKey::Text(key)) => Some(key.as_str()),
+        _ => None,
+    }
+}
+
+/// Apply one UI event, a command or an edited field, to `state`.
+pub(crate) fn dispatch(state: &mut LauncherState, event: &UIEvent) {
     if event.authored_id() == "new-project-sheet"
-        && event.what() == (UIEventId::Popup, UIEventPhase::End)
+        && event.event_type() == "toggle"
+        && event.as_toggle().is_some_and(|toggle| !toggle.is_open)
         && state.controller.wizard().open
     {
         run(state, "cancel-create", None);
         return;
     }
     if event.authored_id() != "section-header"
-        && event.what() == (UIEventId::Click, UIEventPhase::End)
-        && matches!(
-            event.payload(),
-            Some(UIActionPayloadData::Pointer(pointer))
-                if pointer.button == UIPointerButton::Primary
-                    && pointer.click_count >= 2
-                    && pointer.click_count.is_multiple_of(2)
-        )
-        && let Some(key) = event.item_text_key().filter(|key| !key.starts_with("header:"))
+        && event.event_type() == "click"
+        && event.as_pointer().is_some_and(|pointer| {
+            pointer.button == UIPointerButton::Primary
+                && pointer.click_count >= 2
+                && pointer.click_count.is_multiple_of(2)
+        })
+        && let Some(key) = item_text_key(event).filter(|key| !key.starts_with("header:"))
     {
         state.select(key);
         if state
@@ -72,64 +79,62 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UIActionEvent) {
         }
         return;
     }
-    match event.payload() {
-        Some(UIActionPayloadData::Command(command)) => {
-            if let Some(name) = COMMANDS
-                .iter()
-                .find(|name| command.action == UIActionId::from_name(&format!("--{name}")))
-            {
-                if *name == "project-select" {
-                    if let Some(key) = event.item_text_key() {
-                        state.select(key);
-                    }
-                } else {
-                    run(state, name, event.item_text_key());
-                }
-            }
-        }
-        Some(UIActionPayloadData::Value(_))
-            if event.what() == (UIEventId::Input, UIEventPhase::End)
-                && event.subject() == UIPropertyId::TEXT.value() =>
+    if let Some(command) = event.as_command() {
+        if let Some(name) = COMMANDS
+            .iter()
+            .find(|name| command.command == UIActionId::from_name(&format!("--{name}")))
         {
-            if let Some(text) = event.text() {
-                match event.authored_id() {
-                    "project-name" => {
-                        state.project_name = text.into();
-                        state.create_error.clear();
-                    }
-                    "root-input" | "create-root-input" => state.project_root_input = text.into(),
-                    "package-filter" => state.controller.filter_packages(text),
-                    "project-filter" => state.filter_projects(text),
-                    _ => return,
+            if *name == "project-select" {
+                if let Some(key) = item_text_key(event) {
+                    state.select(key);
                 }
-                state.revision += 1;
+            } else {
+                run(state, name, item_text_key(event));
             }
         }
-        Some(UIActionPayloadData::Value(value)) if event.changed() == Some(UIPropertyId::VALUE) => {
-            if let (Ok(UIValueData::Boolean(checked)), "create-git") = (value.data(), event.authored_id()) {
-                state.controller.set_git_init(checked.get());
-                state.revision += 1;
-            } else if event.authored_id() == "template-radio" {
-                run(state, "template", event.item_text_key());
+        return;
+    }
+    let Some(input) = event.as_input() else {
+        return;
+    };
+    if event.event_type() == "input" && input.property == UIPropertyId::TEXT {
+        if let UIValue::Text(text) = &input.value {
+            match event.authored_id() {
+                "project-name" => {
+                    state.project_name = text.clone();
+                    state.create_error.clear();
+                }
+                "root-input" | "create-root-input" => state.project_root_input = text.clone(),
+                "package-filter" => state.controller.filter_packages(text),
+                "project-filter" => state.filter_projects(text),
+                _ => return,
             }
+            state.revision += 1;
         }
-        Some(UIActionPayloadData::Value(_))
-            if matches!(
-                event.changed(),
-                Some(UIPropertyId::SELECTED_INDEX | UIPropertyId::SELECTED_KEYS)
-            ) =>
-        {
-            let key = event
-                .keys()
-                .and_then(|keys| keys.into_iter().next())
-                .and_then(|key| arena_str(event.arena(), key.text));
-            match (event.authored_id(), key) {
-                ("graphics-backend", Some(key)) => state.choose_graphics_backend(key),
-                ("project-sort", Some(key)) => state.choose_sort(key),
-                _ => {}
-            }
+    } else if event.changed() == Some(UIPropertyId::VALUE) {
+        if let (UIValue::Boolean(checked), "create-git") = (&input.value, event.authored_id()) {
+            state.controller.set_git_init(*checked);
+            state.revision += 1;
+        } else if event.authored_id() == "template-radio" {
+            run(state, "template", item_text_key(event));
         }
-        _ => {}
+    } else if matches!(
+        event.changed(),
+        Some(UIPropertyId::SELECTED_INDEX | UIPropertyId::SELECTED_KEYS)
+    ) {
+        let key = match &input.value {
+            UIValue::CollectionKeys(keys) => keys.iter().find_map(|key| match key {
+                UICollectionKey::Text(text) => Some(text.as_str()),
+                UICollectionKey::Integer(_) => None,
+            }),
+            UIValue::CollectionKey(UICollectionKey::Text(text)) => Some(text.as_str()),
+            _ => None,
+        };
+        match (event.authored_id(), key) {
+            ("graphics-backend", Some(key)) => state.choose_graphics_backend(key),
+            ("project-sort", Some(key)) => state.choose_sort(key),
+            _ => {}
+        }
     }
 }
 

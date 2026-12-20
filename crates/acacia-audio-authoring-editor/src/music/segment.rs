@@ -4,8 +4,7 @@
 
 use acacia_audio::{AudioEvent, Quantization};
 use acacia_audio_event_model::{Timeline, tempo::SegmentCues, tempo::TimelineTempo};
-use acacia_editor_rs::ui::presentation::UIActionEvent;
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
+use acacia_editor_rs::ui::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
@@ -208,16 +207,16 @@ impl AudioPanel for SegmentPanel {
         show_readouts(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id()?;
-        if let Some(text) = action_text(&action)? {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: &UIEvent) -> Result<(), PanelError> {
+        let id = action.authored_id();
+        if let Some(text) = action_text(action)? {
             return match edit_event(host, |event| apply_text(event, id, &text))? {
                 // A field keeps what is being typed into it.
                 Some(event) => show_readouts(host, &event),
                 None => Ok(()),
             };
         }
-        if action.event.what() == (UIEventId::Click, UIEventPhase::End) && matches!(id, GRID_ON | GRID_OFF) {
+        if action.event_type() == "click" && matches!(id, GRID_ON | GRID_OFF) {
             host.document.clear_diagnostics();
             if edit_event(host, |event| apply_click(event, id))?.is_some() {
                 return self.present(host);

@@ -190,7 +190,7 @@ fn collection_removal_and_replacement_selection_publish_only_the_committed_selec
         commands.set_selected_key(list, Some(UICollectionKey::integer(1)));
     });
     frame(&mut world);
-    let start = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let start = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     let (remove, select) = queue(&mut world, |commands| {
         let remove = commands.apply_collection_diff(
             instance,

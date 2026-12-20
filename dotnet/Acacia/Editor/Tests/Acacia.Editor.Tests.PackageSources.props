@@ -42,8 +42,6 @@
     <Compile Include="AgenticToolTests.cs" />
     <Compile Include="DiagnosticEventSubscriber.cs" />
     <Compile Include="DiagnosticEventTests.cs" />
-    <Compile Include="EditorActionReadCallersTests.cs" />
-    <Compile Include="EditorActionReadsTests.cs" />
     <Compile Include="EditorApiSurfaceTests.Declarations.cs" />
     <Compile Include="DeclaredAssetPostprocessorZFirst.cs" />
     <Compile Include="DeclaredAssetPostprocessorALast.cs" />

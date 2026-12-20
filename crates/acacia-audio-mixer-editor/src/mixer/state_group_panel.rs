@@ -2,7 +2,7 @@
 //! fades between them.
 
 use acacia_audio::AudioStateGroup;
-use acacia_editor_rs::ui::presentation::UIActionEvent;
+use acacia_editor_rs::ui::UIEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::SNAPSHOT_DATA_TYPE;
@@ -148,7 +148,7 @@ impl AudioPanel for StateGroupPanel {
         }
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: &UIEvent) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }

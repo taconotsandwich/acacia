@@ -35,7 +35,7 @@ impl EditorWindow for AudioProfilerWindow {
         self.live = Some(LiveLink::shared()?);
         gui.load(DOCUMENT)?;
         gui.on_action("profiler-follow", |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(action)? {
                 window.view.follow(&text);
                 window.refresh.hurry();
             }

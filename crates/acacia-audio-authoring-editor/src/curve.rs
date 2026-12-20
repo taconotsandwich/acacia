@@ -4,10 +4,9 @@
 
 use acacia_audio::{AudioEvent, BuiltinParameter, ParameterKind};
 use acacia_audio_effects::CurveShape;
-use acacia_editor_rs::ui::presentation::UIActionEvent;
 use acacia_editor_rs::ui::{
-    UIActionPayloadData, UICommandId, UICommandTarget, UIEventId, UIEventPhase, UIMessageRootKind, UIMessageWriter,
-    UIPointerButton, UIPresentationCommand, UIPresentationCommandData, UIPresentationCommands, UIValueData,
+    UICommandId, UICommandTarget, UIEvent, UIMessageRootKind, UIMessageWriter, UIPointerButton, UIPresentationCommand,
+    UIPresentationCommandData, UIPresentationCommands,
 };
 use acacia_editor_rs::{
     CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurveEditorError, CurvePoint, CurvePresentError, CurveSurface,
@@ -182,25 +181,25 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
     }
 
     /// Answer the action of the element `id`, as the window-bound control would.
-    pub(crate) fn action(&mut self, id: &str, action: &UIActionEvent<'_>) -> Result<CurveOutcome, CurveEditorError> {
+    pub(crate) fn action(&mut self, id: &str, event: &UIEvent) -> Result<CurveOutcome, CurveEditorError> {
         let (Some(part), Some(editor)) = (
             id.strip_prefix(D::ID).and_then(|id| id.strip_prefix('-')),
             self.editor.as_mut(),
         ) else {
             return Ok(CurveOutcome::Unrelated);
         };
-        let what = action.event.what();
+        let kind = event.event_type();
         let outcome = match part {
-            "cancel" if what == (UIEventId::Command, UIEventPhase::End) && editor.cancel() => CurveOutcome::Redraw,
-            "delete" if what == (UIEventId::Command, UIEventPhase::End) => editor
+            "cancel" if kind == "command" && editor.cancel() => CurveOutcome::Redraw,
+            "delete" if kind == "command" => editor
                 .delete_selected()
                 .map_or(CurveOutcome::Unrelated, CurveOutcome::Edit),
-            "zoom-in" | "zoom-out" if what == (UIEventId::Click, UIEventPhase::End) => {
+            "zoom-in" | "zoom-out" if kind == "click" => {
                 editor.zoom(if part == "zoom-in" { ZOOM_STEP } else { 1.0 / ZOOM_STEP })?;
                 CurveOutcome::Redraw
             }
             "surface" => {
-                if let Some(key) = key_down(action) {
+                if let Some(key) = key_down(event) {
                     match key {
                         "Escape" if editor.cancel() => CurveOutcome::Redraw,
                         "Delete" => editor
@@ -209,15 +208,15 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
                         _ => CurveOutcome::Unrelated,
                     }
                 } else {
-                    pan(editor, &mut self.panning, action)
+                    pan(editor, &mut self.panning, event)
                 }
             }
             _ => {
-                let started = what == (UIEventId::Press, UIEventPhase::Start);
+                let started = kind == "pointerdown";
                 let out = if let Some(index) = pooled(part, "point-") {
-                    gesture(editor, action, |editor, at| editor.press_point(index, at))
+                    gesture(editor, event, |editor, at| editor.press_point(index, at))
                 } else if let Some(index) = pooled(part, "insert-") {
-                    gesture(editor, action, |editor, at| editor.press_insert(index, at))
+                    gesture(editor, event, |editor, at| editor.press_insert(index, at))
                 } else {
                     CurveOutcome::Unrelated
                 };
@@ -235,45 +234,34 @@ fn pooled(part: &str, pool: &str) -> Option<usize> {
     part.strip_prefix(pool)?.parse().ok()
 }
 
-fn key_down<'a>(action: &'a UIActionEvent<'a>) -> Option<&'a str> {
-    if action.event.what() != (UIEventId::Key, UIEventPhase::Start) {
+fn key_down(event: &UIEvent) -> Option<&str> {
+    if event.event_type() != "keydown" {
         return None;
     }
-    let Ok(UIActionPayloadData::Value(value)) = action.event.payload.data() else {
-        return None;
-    };
-    let Ok(UIValueData::Text(text)) = value.data() else {
-        return None;
-    };
-    action.message.string(text).ok()
+    event.as_keyboard().map(|keyboard| keyboard.key.as_str())
 }
 
 fn gesture<D: PanelCurveDomain>(
     editor: &mut CurveEditor<D>,
-    action: &UIActionEvent<'_>,
+    event: &UIEvent,
     press: impl FnOnce(&mut CurveEditor<D>, [f32; 2]) -> bool,
 ) -> CurveOutcome {
-    let what = action.event.what();
-    if matches!(
-        what,
-        (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
-    ) {
+    let kind = event.event_type();
+    if kind == "pointercancel" {
         return if editor.cancel() {
             CurveOutcome::Redraw
         } else {
             CurveOutcome::Unrelated
         };
     }
-    let Ok(UIActionPayloadData::Pointer(pointer)) = action.event.payload.data() else {
+    let Some(pointer) = event.as_pointer() else {
         return CurveOutcome::Unrelated;
     };
-    let at = [pointer.window_x, pointer.window_y];
-    match what {
-        (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary && press(editor, at) => {
-            CurveOutcome::Redraw
-        }
-        (UIEventId::Hover, UIEventPhase::Update) if editor.is_dragging() && editor.drag_to(at) => CurveOutcome::Redraw,
-        (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary && editor.is_dragging() => {
+    let at = [pointer.client_x, pointer.client_y];
+    match kind {
+        "pointerdown" if pointer.button == UIPointerButton::Primary && press(editor, at) => CurveOutcome::Redraw,
+        "pointermove" if editor.is_dragging() && editor.drag_to(at) => CurveOutcome::Redraw,
+        "pointerup" if pointer.button == UIPointerButton::Primary && editor.is_dragging() => {
             editor.drag_to(at);
             editor.release().map_or(CurveOutcome::Redraw, CurveOutcome::Edit)
         }
@@ -282,19 +270,15 @@ fn gesture<D: PanelCurveDomain>(
 }
 
 /// Follow a press on the surface itself: its travel slides the view.
-fn pan<D: PanelCurveDomain>(
-    editor: &mut CurveEditor<D>,
-    panning: &mut bool,
-    action: &UIActionEvent<'_>,
-) -> CurveOutcome {
-    match action.event.what() {
-        (UIEventId::Press, UIEventPhase::Start) => *panning = true,
-        (UIEventId::Press, UIEventPhase::End | UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End) => {
+fn pan<D: PanelCurveDomain>(editor: &mut CurveEditor<D>, panning: &mut bool, event: &UIEvent) -> CurveOutcome {
+    match event.event_type() {
+        "pointerdown" => *panning = true,
+        "pointerup" | "pointercancel" => {
             *panning = false;
         }
-        (UIEventId::Hover, UIEventPhase::Update) if *panning => {
-            if let Ok(UIActionPayloadData::Pointer(pointer)) = action.event.payload.data() {
-                editor.pan([pointer.delta_x, pointer.delta_y]);
+        "pointermove" if *panning => {
+            if let Some(pointer) = event.as_pointer() {
+                editor.pan([pointer.movement_x, pointer.movement_y]);
                 return CurveOutcome::Redraw;
             }
         }

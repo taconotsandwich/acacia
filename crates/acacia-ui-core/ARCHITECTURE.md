@@ -44,9 +44,8 @@ Package: `acacia-ui`. Zone: runtime.
 - `CompiledUIDocument`: a document whose every index resolves.
 - `CompiledUIDocumentParts`: the wire tables, and the only way to build
   a document.
-- `DomTree` / `DomNode`: the authored tree with parsed inline style,
-  local ids and capture and bubble listener and stop masks.
-  `DomTree` summarizes those masks across its nodes for routing.
+- `DomTree` / `DomNode`: the authored tree with parsed inline style and
+  local ids.
 - `CascadingStyleSheets`: a parsed linked stylesheet.
 - `UIVectorImage`: an SVG drawing as closed outlines, each with one
   colour and one fill rule.

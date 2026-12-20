@@ -4,8 +4,8 @@
 use crate::graph_surface::GraphPanel;
 use crate::session::GraphEditing;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIActionPayloadData;
-use acacia_ui_script::{UIActionEvent, UICollectionRow};
+use acacia_editor_ui::ui_event;
+use acacia_ui_script::{UICollectionRow, UIEvent};
 
 use super::Graph;
 
@@ -32,15 +32,13 @@ pub(super) fn crumbs(panel: &GraphPanel) -> Vec<UICollectionRow> {
 impl Graph {
     pub(super) fn handle_region(
         &self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
-        if !matches!(event.payload(), Some(UIActionPayloadData::Command(_))) {
-            return None;
-        }
+        event.as_command()?;
         let result = match event.authored_id() {
             "graph-crumb" => {
-                let depth = event.item_text_key()?.parse().ok()?;
+                let depth = ui_event::item_text_key(event)?.parse().ok()?;
                 session.command(move |session| session.graphs_mut().navigate_graph_region(depth))?
             }
             "graph-region-up" => session.command(|session| session.graphs_mut().leave_graph_region())?,

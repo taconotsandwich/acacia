@@ -829,36 +829,3 @@ impl EngineEventQueue {
         queue.swap();
     }
 }
-
-/// Thread-local fallback reader invoked when no ECS world pointer is active and
-/// `DRAIN_FLAG_ALLOW_UI_PROXY` is set (used by off-thread editor UI proxies).
-#[cfg(feature = "std")]
-pub type ThreadEventProxyReader = fn(
-    EventDrainQuery,
-    &mut [core::mem::MaybeUninit<FfiEngineEvent>],
-    &mut [core::mem::MaybeUninit<u8>],
-) -> Option<FfiEngineEventBatchInfo>;
-
-#[cfg(feature = "std")]
-std::thread_local! {
-    static THREAD_EVENT_PROXY: core::cell::Cell<Option<ThreadEventProxyReader>> =
-        const { core::cell::Cell::new(None) };
-}
-
-/// Installs (or clears when `None`) the current thread's fallback event reader.
-#[cfg(feature = "std")]
-pub fn set_thread_event_proxy(reader: Option<ThreadEventProxyReader>) -> Option<ThreadEventProxyReader> {
-    THREAD_EVENT_PROXY.with(|slot| slot.replace(reader))
-}
-
-/// Invokes the current thread's fallback event reader if installed.
-#[cfg(feature = "std")]
-pub fn read_thread_event_proxy(
-    query: EventDrainQuery,
-    out_events: &mut [core::mem::MaybeUninit<FfiEngineEvent>],
-    out_arena: &mut [core::mem::MaybeUninit<u8>],
-) -> Option<FfiEngineEventBatchInfo> {
-    THREAD_EVENT_PROXY
-        .with(|slot| slot.get())
-        .and_then(|reader| reader(query, out_events, out_arena))
-}

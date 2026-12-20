@@ -2072,19 +2072,21 @@
     <Compile Include="Tweening/TweenTargets.Camera.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
-    <Compile Include="UI/UIActionBatch.cs" />
+    <Compile Include="UI/CommandEvent.cs" />
+    <Compile Include="UI/DragEvent.cs" />
+    <Compile Include="UI/FocusEvent.cs" />
+    <Compile Include="UI/InputEvent.cs" />
+    <Compile Include="UI/KeyboardEvent.cs" />
+    <Compile Include="UI/PointerEvent.cs" />
+    <Compile Include="UI/ToggleEvent.cs" />
     <Compile Include="UI/UIWire.cs" />
-    <Compile Include="UI/UIActionCursor.cs" />
-    <Compile Include="UI/UIActionEvent.cs" />
     <Compile Include="UI/UIActionModifiers.cs" />
-    <Compile Include="UI/UIActionPayload.cs" />
-    <Compile Include="UI/UIActionPayloadKind.cs" />
-    <Compile Include="UI/UIActionReadError.cs" />
-    <Compile Include="UI/UIActionReadErrorKind.cs" />
     <Compile Include="UI/UICollectionKey.cs" />
     <Compile Include="UI/UICollectionKeyKind.cs" />
     <Compile Include="UI/UIElementId.cs" />
     <Compile Include="UI/UIEvent.cs" />
+    <Compile Include="UI/UIEventInit.cs" />
+    <Compile Include="UI/WheelEvent.cs" />
     <Compile Include="UI/UIListener.cs" />
     <Compile Include="UI/UIListenerId.cs" />
     <Compile Include="UI/UIListenerOptions.cs" />

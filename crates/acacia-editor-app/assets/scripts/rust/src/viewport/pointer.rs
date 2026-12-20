@@ -4,27 +4,20 @@ use acacia_editor_host::{
     viewport_input::{WorldPointer, WorldPointerPhase},
 };
 use acacia_editor_protocol::viewport::ToolModifiers;
-use acacia_ui_api::{UIActionModifiers, UIActionPayloadData, UIPointerButton};
+use acacia_ui_api::{UIActionModifiers, UIPointerButton};
 
 pub(super) fn handle(
     view: View,
-    event: &UIActionEvent,
+    event: &UIEvent,
     snapshot: &UIPresentationSnapshot,
     session: &SessionHandle,
 ) -> Option<Result<(), crate::actions::ShellActionError>> {
-    if !matches!(
-        event.what(),
-        (UIEventId::Press, UIEventPhase::Start)
-            | (UIEventId::Hover, UIEventPhase::Update)
-            | (UIEventId::Press, UIEventPhase::End)
-    ) {
+    if !matches!(event.event_type(), "pointerdown" | "pointermove" | "pointerup") {
         return None;
     }
-    let Some(UIActionPayloadData::Pointer(pointer)) = event.payload() else {
-        return None;
-    };
-    let rect = snapshot.element(event.source())?.rect.get()?;
-    let kind = event.what();
+    let pointer = event.as_pointer()?;
+    let rect = snapshot.element(event.target())?.rect.get()?;
+    let kind = event.event_type().to_owned();
     let modifiers = event.modifiers();
     let button = match pointer.button {
         UIPointerButton::Primary => "left",
@@ -34,7 +27,7 @@ pub(super) fn handle(
         UIPointerButton::Forward => "forward",
         UIPointerButton::None => "",
     };
-    let position = [pointer.window_x - rect.x, pointer.window_y - rect.y];
+    let position = [pointer.client_x - rect.x, pointer.client_y - rect.y];
     Some(
         session
             .with_services(move |services| {
@@ -53,9 +46,9 @@ pub(super) fn handle(
                     position[1],
                 );
                 if view == View::Game {
-                    let edge = match kind {
-                        (UIEventId::Press, UIEventPhase::Start) => Some((button, "down")),
-                        (UIEventId::Press, UIEventPhase::End) => Some((button, "up")),
+                    let edge = match kind.as_str() {
+                        "pointerdown" => Some((button, "down")),
+                        "pointerup" => Some((button, "up")),
                         _ => None,
                     };
                     services.viewport_input().borrow_mut().forward_game_pointer(
@@ -68,9 +61,9 @@ pub(super) fn handle(
                 // An active declared tool sees the event first and may call
                 // back into the session, so nothing here holds it borrowed.
                 let result = services.world_pointer(WorldPointer {
-                    phase: match kind {
-                        (UIEventId::Press, UIEventPhase::Start) => WorldPointerPhase::Down,
-                        (UIEventId::Press, UIEventPhase::End) => WorldPointerPhase::Up,
+                    phase: match kind.as_str() {
+                        "pointerdown" => WorldPointerPhase::Down,
+                        "pointerup" => WorldPointerPhase::Up,
                         _ => WorldPointerPhase::Move,
                     },
                     button,

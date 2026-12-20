@@ -11,17 +11,16 @@ pub const PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; }
 #box, #spin { width: 10px; height: 10px; }
 </style></head><body>
-<div id="outer" {outer}>
-  <div id="box" {inner}></div>
-  <div id="spin" {inner}></div>
+<div id="outer">
+  <div id="box"></div>
+  <div id="spin"></div>
 </div>
 </body></html>"#;
 
 pub type Heard = (u32, UIEventId, UIEventPhase, u32);
 
-pub fn moving(outer: &str, inner: &str) -> (World, Entity, [u32; 3]) {
-    let html = PAGE.replace("{outer}", outer).replace("{inner}", inner);
-    let (mut world, entity) = input_canvas(&html, 200, 200);
+pub fn moving(_outer: &str, _inner: &str) -> (World, Entity, [u32; 3]) {
+    let (mut world, entity) = input_canvas(PAGE, 200, 200);
     crate::motion::ensure_property_port(&mut world);
     world.insert_resource(acacia_app::Time::new());
     let nodes = ["#outer", "#box", "#spin"].map(|id| node_index(&world, entity, id));
@@ -67,8 +66,53 @@ pub fn publish_motion(world: &mut World, entity: Entity, node: u32, key: UIEvent
 }
 
 pub fn listener_delivery_and_suppression() {
+    use std::sync::{Arc, Mutex};
+
+    struct MotionRecorder {
+        received: Arc<Mutex<Vec<u32>>>,
+        node: u32,
+        stop: bool,
+    }
+
+    impl acacia_ui_api::UIListenerCallback for MotionRecorder {
+        fn call(
+            &self,
+            _world: &mut World,
+            _call: acacia_ui_api::UIListenerCall<'_>,
+            outcome: &mut acacia_ui_api::UIDispatchOutcome,
+        ) {
+            self.received.lock().unwrap().push(self.node);
+            if self.stop {
+                outcome.propagation_stopped = true;
+            }
+        }
+        fn owner(&self) -> acacia_ui_api::UIListenerHostKind {
+            acacia_ui_api::UIListenerHostKind::Engine
+        }
+    }
+
     let opacity_id = acacia_ui_style::longhand_id("opacity").expect("a canonical longhand");
-    let (mut world, entity, [_, boxed, spin]) = moving("", r#"acacia-on="transitionstart""#);
+    let (mut world, entity, [_, boxed, spin]) = moving("", "");
+    let received: Arc<Mutex<Vec<u32>>> = Arc::default();
+    for node in [boxed, spin] {
+        let el = state(&mut world, entity).identify(node);
+        state(&mut world, entity)
+            .add_event_listener(
+                el,
+                "transitionstart",
+                acacia_ui_api::UIListenerOptions {
+                    capture: false.into(),
+                    passive: false.into(),
+                    once: false.into(),
+                },
+                Arc::new(MotionRecorder {
+                    received: Arc::clone(&received),
+                    node,
+                    stop: false,
+                }),
+            )
+            .unwrap();
+    }
     assert_eq!(
         publish_motion(
             &mut world,
@@ -78,6 +122,7 @@ pub fn listener_delivery_and_suppression() {
         ),
         [(boxed, UIEventId::Transition, UIEventPhase::Start, opacity())]
     );
+    assert_eq!(*received.lock().unwrap(), [boxed]);
     assert_eq!(
         publish_motion(
             &mut world,
@@ -100,8 +145,42 @@ pub fn listener_delivery_and_suppression() {
     );
 
     // Stop propagation blocks ancestor listeners for the stopped phase only.
-    let (mut world, entity, [outer, boxed, _]) =
-        moving(r#"acacia-on="animationstart""#, r#"acacia-on-stop="animationstart""#);
+    let (mut world, entity, [outer, boxed, _]) = moving("", "");
+    let received: Arc<Mutex<Vec<u32>>> = Arc::default();
+    let outer_el = state(&mut world, entity).identify(outer);
+    let box_el = state(&mut world, entity).identify(boxed);
+    state(&mut world, entity)
+        .add_event_listener(
+            outer_el,
+            "animationstart",
+            acacia_ui_api::UIListenerOptions {
+                capture: false.into(),
+                passive: false.into(),
+                once: false.into(),
+            },
+            Arc::new(MotionRecorder {
+                received: Arc::clone(&received),
+                node: outer,
+                stop: false,
+            }),
+        )
+        .unwrap();
+    state(&mut world, entity)
+        .add_event_listener(
+            box_el,
+            "animationstart",
+            acacia_ui_api::UIListenerOptions {
+                capture: false.into(),
+                passive: false.into(),
+                once: false.into(),
+            },
+            Arc::new(MotionRecorder {
+                received: Arc::clone(&received),
+                node: boxed,
+                stop: true,
+            }),
+        )
+        .unwrap();
     assert_eq!(
         publish_motion(
             &mut world,
@@ -109,8 +188,10 @@ pub fn listener_delivery_and_suppression() {
             boxed,
             UIEventKey::animation("fade", UIEventPhase::Start)
         ),
-        []
+        [(boxed, UIEventId::Animation, UIEventPhase::Start, fade())]
     );
+    assert_eq!(*received.lock().unwrap(), [boxed]);
+    received.lock().unwrap().clear();
     assert_eq!(
         publish_motion(
             &mut world,
@@ -120,6 +201,7 @@ pub fn listener_delivery_and_suppression() {
         ),
         [(outer, UIEventId::Animation, UIEventPhase::Start, fade())]
     );
+    assert_eq!(*received.lock().unwrap(), [outer]);
 }
 
 pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {

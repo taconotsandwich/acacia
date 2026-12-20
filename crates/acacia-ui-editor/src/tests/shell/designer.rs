@@ -7,12 +7,11 @@ use acacia_editor::state::EditorState;
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_editor_ui::surfaces::EditorSurfaces;
 use acacia_loader::Handle;
+use acacia_ui_api::UIDocumentInstanceId;
 use acacia_ui_mount::systems::ui_canvas_sync_system;
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, MountedUIInstance, RenderMode, UICanvas, UICanvasMount, UIDocumentStore,
-    UIEventId, UIEventPhase,
 };
-use acacia_ui_script::{UIActionEvent, UIScriptActionCursor, ui_script_action_publish_system};
 use acacia_ui_style::Stylesheet;
 
 use super::{UIDesignerMount, sync_designer_canvas};
@@ -146,8 +145,6 @@ fn preview() -> (tempfile::TempDir, SessionThread, App) {
     app.world
         .insert_resource(FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand));
     app.world.insert_resource(UIDocumentStore::new());
-    app.world.insert_resource(UIScriptActionCursor::new());
-    app.world.register_event::<UIActionEvent>();
     app.world.insert_resource(thread.handle());
     app.world.insert_resource(UIDesignerMount::default());
     let host = app.world.spawn();
@@ -164,31 +161,24 @@ fn preview() -> (tempfile::TempDir, SessionThread, App) {
     (project, thread, app)
 }
 
-/// Run one frame of the designer and the canvas sync, and return the mount
-/// actions the editor reads for the preview canvas, in order.
-fn frame(app: &mut App) -> Vec<UIEventPhase> {
+/// Run one frame of the designer and the canvas sync, returning the preview
+/// canvas's mounted document instance id when mounted.
+fn frame(app: &mut App) -> Option<UIDocumentInstanceId> {
     sync_designer_canvas(&mut app.world);
     ui_canvas_sync_system(&mut app.world);
-    ui_script_action_publish_system(&mut app.world);
-    let canvas = app.world.resource::<UIDesignerMount>().canvas;
+    let canvas = app.world.resource::<UIDesignerMount>().canvas?;
     app.world
-        .read_events::<UIActionEvent>()
-        .map(|events| {
-            events
-                .iter()
-                .filter(|event| Some(event.canvas) == canvas && event.what().0 == UIEventId::Mount)
-                .map(|event| event.what().1)
-                .collect()
-        })
-        .unwrap_or_default()
+        .resource::<UIDocumentStore>()
+        .get(canvas)
+        .map(MountedUIInstance::document_instance)
 }
 
 /// The preview canvas, once the shell has mounted, the first document has
 /// mounted on it and its stylesheet has been given to it.
 fn previewing_first(app: &mut App) -> Entity {
-    assert_eq!(frame(app), [], "the shell mounts");
-    assert_eq!(frame(app), [UIEventPhase::Start], "the preview mounts");
-    assert_eq!(frame(app), [], "the preview's stylesheet is given to it");
+    assert_eq!(frame(app), None, "the shell mounts");
+    let first = frame(app).expect("the preview mounts");
+    assert_eq!(frame(app), Some(first), "the preview's stylesheet is given to it");
     let canvas = app.world.resource::<UIDesignerMount>().canvas.unwrap();
     assert_eq!(linked_sheets(app, canvas), [parsed(FIRST_CSS)]);
     canvas
@@ -211,9 +201,9 @@ fn parsed(css: &str) -> Stylesheet {
 }
 
 /// Previewing another document keeps the canvas and leaves the switch to the
-/// canvas sync: the editor reads the old document's mount end and the new
-/// one's start, the canvas holds nothing of the old document, and the new
-/// one's stylesheet goes to the instance that mounts it.
+/// canvas sync: the canvas mounts a new document instance, holds nothing of
+/// the old document, and the new one's stylesheet goes to the instance that
+/// mounts it.
 #[test]
 fn previewing_another_document_unmounts_the_old_one_and_mounts_the_new_one() {
     let (_project, thread, mut app) = preview();
@@ -230,11 +220,8 @@ fn previewing_another_document_unmounts_the_old_one_and_mounts_the_new_one() {
         .ui_designer
         .request
         .document_path = "ui/second.html".into();
-    assert_eq!(
-        frame(&mut app),
-        [UIEventPhase::End, UIEventPhase::Start],
-        "the old document unmounts before the new one mounts"
-    );
+    let second = frame(&mut app).expect("the new document mounts");
+    assert_ne!(second, first, "the old document unmounts before the new one mounts");
     assert_eq!(app.world.resource::<UIDesignerMount>().canvas, Some(canvas));
     {
         let store = app.world.resource::<UIDocumentStore>();
@@ -243,14 +230,14 @@ fn previewing_another_document_unmounts_the_old_one_and_mounts_the_new_one() {
         assert_eq!(state.element_handle("first-marker"), None);
         assert!(state.element_handle("second-marker").is_some());
     }
-    assert_eq!(frame(&mut app), []);
+    assert_eq!(frame(&mut app), Some(second));
     assert_eq!(linked_sheets(&app, canvas), [parsed(SECOND_CSS)]);
     thread.stop().unwrap();
 }
 
 /// A new revision of the previewed document replaces it in place, as a hot
-/// reload does: the same instance shows the revision, with no mount end or
-/// start, and its stylesheet is given to it again.
+/// reload does: the same instance shows the revision and its stylesheet is
+/// given to it again.
 #[test]
 fn a_new_revision_of_the_previewed_document_replaces_it_in_place() {
     let (project, thread, mut app) = preview();
@@ -263,7 +250,7 @@ fn a_new_revision_of_the_previewed_document_replaces_it_in_place() {
         .document_instance();
 
     std::fs::write(project.path().join("ui/first.html"), FIRST_PAGE_REVISED).unwrap();
-    assert_eq!(frame(&mut app), [], "a revision does not remount");
+    assert_eq!(frame(&mut app), Some(first), "a revision does not remount");
     {
         let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();

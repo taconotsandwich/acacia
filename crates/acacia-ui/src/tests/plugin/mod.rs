@@ -4,10 +4,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_input::InputPlugin;
 use acacia_loader::Handle;
-use acacia_ui_api::{
-    UIActionBatch, UIActionCommand, UIActionCursor, UIActionId, UIActionPayloadData, UIEventId, UIEventPhase,
-    UIMessage, UIOptionValue,
-};
+use acacia_ui_api::{UIActionCommand, UIActionId, UIActionPayloadData, UIEventId, UIEventPhase, UIOptionValue};
 use acacia_ui_mount::UIActionQueueExt;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
@@ -266,53 +263,51 @@ fn a_frame_leaves_every_canvas_semantics_current() {
     );
 }
 
-/// A mount published in one frame's `LateUpdate` is still readable from the
-/// next frame's `Update` through a cursor. The stream never drains, so
-/// opening a new frame does not hide what a consumer has not read yet.
+/// An event published in one frame's `LateUpdate` is still readable from the
+/// next frame's `Update` through a cursor.
 #[test]
-fn mount_published_after_update_is_readable_from_the_next_frame() {
+fn event_published_after_update_is_readable_from_the_next_frame() {
     let (mut app, canvas) = action_probe_app();
     app.run_frame(FrameExecution::UpdateOnly);
 
-    let cursor = app.world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
-    let mount_frame = app.world.resource::<acacia_events::EngineEventQueue>().frame();
-    let mounted = app
-        .world
-        .resource::<acacia_events::EngineEventQueue>()
-        .ui_actions()
-        .iter()
-        .filter(|record| record.event.what() == (UIEventId::Mount, UIEventPhase::Start))
-        .count();
-    assert_eq!(mounted, 1, "the canvas mounts once");
+    {
+        let store = app.world.resource::<UIDocumentStore>();
+        let state = store.get(canvas).expect("canvas mounted");
+        let root = state.root();
+        let source = acacia_ui_mount::UIActionSource::new(state, root);
+        let mut queue = app
+            .world
+            .resources()
+            .borrow_mut::<acacia_events::EngineEventQueue>()
+            .unwrap();
+        let mut sink = acacia_ui_mount::UIActionSink::new(&mut queue);
+        assert!(sink.push(
+            canvas,
+            source,
+            0,
+            UIEventId::Reset.at(UIEventPhase::End),
+            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::None),
+        ));
+    }
+    let cursor = app.world.resource::<acacia_events::EngineEventQueue>().next_cursor();
+    let event_frame = app.world.resource::<acacia_events::EngineEventQueue>().frame();
 
-    // The probe read `Update` of the mounting frame and saw nothing; the mount
-    // lands after it.
     assert!(app.world.resource::<UpdateActionProbe>().frames[0].is_empty());
 
     app.run_frame(FrameExecution::UpdateOnly);
     let stream = app.world.resource::<acacia_events::EngineEventQueue>();
     assert!(
-        stream.ui_frame() > mount_frame,
+        stream.ui_frame() > event_frame,
         "a new frame is open by the second Update"
     );
-    let bytes = stream
-        .read_ui_actions(UIActionCursor::new(0), Some(canvas))
-        .expect("a cursor inside the retained window reads");
-    let message = UIMessage::parse(&bytes).expect("the batch is a well-formed message");
-    let batch = message.root::<UIActionBatch>().expect("the root is an action batch");
-    assert!(!batch.error.is_present(), "an in-window read reports no error");
-    let events = message.list(batch.events).expect("the batch names its events");
+    let (next_cursor, events) = stream.ui_events_since(0, Some(canvas));
     assert!(
-        events
-            .iter()
-            .any(|event| event.what() == (UIEventId::Mount, UIEventPhase::Start)),
-        "the previous frame's mount must still be readable, got {:?}",
-        events.iter().map(|event| event.what()).collect::<Vec<_>>()
+        events.iter().any(|event| event.event_type() == "reset"),
+        "the previous frame's event must still be readable, got {:?}",
+        events.iter().map(|event| event.event_type()).collect::<Vec<_>>()
     );
-    assert!(
-        cursor <= batch.next_cursor.value(),
-        "the batch advances the cursor past the mount"
-    );
+    assert!(cursor <= next_cursor, "reading advances the cursor past the event");
 }
 
 #[test]

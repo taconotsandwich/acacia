@@ -8,16 +8,14 @@ use crate::{
 use acacia_core::Rect;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
-use acacia_ui_api::{
-    UIActionModifiers, UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton, UIPropertyId,
-};
-use acacia_ui_script::{UIActionEvent, UIPresentationSnapshot};
+use acacia_ui_api::{UIActionModifiers, UIElementId, UIPointerButton, UIPropertyId};
+use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use super::Graph;
 
 mod keyboard;
-use acacia_editor_ui::elements::Elements;
+use acacia_editor_ui::{elements::Elements, ui_event};
 
 #[derive(Clone)]
 struct Focus {
@@ -167,7 +165,7 @@ impl Graph {
 
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         owner: Option<&DockWindow>,
         snapshot: &UIPresentationSnapshot,
         elements: &Elements,
@@ -183,10 +181,7 @@ impl Graph {
             .handle(event, session, snapshot, &self.items)
             .or_else(|| self.editing.handle(event, session))
         {
-            if matches!(
-                event.what(),
-                (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Press, UIEventPhase::Start)
-            ) {
+            if matches!(event.event_type(), "focus" | "pointerdown") {
                 self.input.release_focus(session);
             }
             return Some(result);
@@ -203,41 +198,32 @@ impl Graph {
             return Some(result);
         }
         let canvas_control = matches!(id, "graph-canvas" | "graph-node" | "graph-port" | "graph-minimap");
-        if event.what() == (UIEventId::Hover, UIEventPhase::Start) && canvas_control {
-            self.input.hovered = Some((event.window(), event.source()));
+        if event.event_type() == "pointerenter" && canvas_control {
+            self.input.hovered = Some((event.window(), event.target()));
             self.input.hovered_port = (id == "graph-port")
-                .then(|| event.item_text_key()?.strip_prefix("port:").map(str::to_owned))
+                .then(|| ui_event::item_text_key(event)?.strip_prefix("port:").map(str::to_owned))
                 .flatten();
         }
-        if event.what() == (UIEventId::Hover, UIEventPhase::End)
-            && self.input.hovered == Some((event.window(), event.source()))
-        {
+        if event.event_type() == "pointerleave" && self.input.hovered == Some((event.window(), event.target())) {
             self.input.hovered = None;
             self.input.hovered_port = None;
         }
-        if matches!(
-            event.what(),
-            (UIEventId::Press, UIEventPhase::Start) | (UIEventId::Focus, UIEventPhase::Start)
-        ) && !canvas_control
-        {
+        if matches!(event.event_type(), "pointerdown" | "focus") && !canvas_control {
             self.input.release_focus(session);
         }
         if !id.starts_with("graph-") {
             return None;
         }
-        if event.what() == (UIEventId::Focus, UIEventPhase::End)
+        if event.event_type() == "blur"
             && self
                 .input
                 .focus
                 .as_ref()
-                .is_some_and(|focus| focus.element == event.source())
+                .is_some_and(|focus| focus.element == event.target())
         {
             self.input.release_focus(session);
         }
-        if matches!(
-            event.what(),
-            (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
-        ) {
+        if event.event_type() == "pointercancel" {
             return Some({
                 self.cancel(session);
                 Ok(())
@@ -259,31 +245,24 @@ impl Graph {
         if self.bounds[2] <= 0.0 || self.bounds[3] <= 0.0 {
             return None;
         }
-        if event.what() == (UIEventId::Focus, UIEventPhase::Start) && id == "graph-canvas" {
+        if event.event_type() == "focus" && id == "graph-canvas" {
             self.edit_target = Some(panel.asset);
             self.input
-                .claim_focus(event.source(), event.window(), owner?.clone(), session)?;
+                .claim_focus(event.target(), event.window(), owner?.clone(), session)?;
             return Some(Ok(()));
         }
-        if event.what() == (UIEventId::Command, UIEventPhase::End) || event.changed() == Some(UIPropertyId::VALUE) {
+        if event.event_type() == "command" || event.changed() == Some(UIPropertyId::VALUE) {
             return self.toolbar(event, session);
         }
-        let UIActionPayloadData::Pointer(pointer) = event.payload()? else {
-            return None;
-        };
-        let point = [pointer.window_x - self.bounds[0], pointer.window_y - self.bounds[1]];
+        let pointer = event.as_pointer()?;
+        let point = [pointer.client_x - self.bounds[0], pointer.client_y - self.bounds[1]];
         if canvas_control {
             self.input.cursor = point;
         }
-        if canvas_control
-            && matches!(
-                event.what(),
-                (UIEventId::Hover, UIEventPhase::Start) | (UIEventId::Hover, UIEventPhase::End)
-            )
-        {
+        if canvas_control && matches!(event.event_type(), "pointerenter" | "pointerleave") {
             return Some(Ok(()));
         }
-        if event.what() == (UIEventId::Click, UIEventPhase::End)
+        if event.event_type() == "click"
             && id == "graph-canvas"
             && pointer.button == UIPointerButton::Primary
             && std::mem::take(&mut self.input.canvas_click)
@@ -300,7 +279,7 @@ impl Graph {
             }
             return Some(Ok(()));
         }
-        if event.what() == (UIEventId::Press, UIEventPhase::Start) && canvas_control {
+        if event.event_type() == "pointerdown" && canvas_control {
             self.edit_target = Some(panel.asset);
             if id == "graph-minimap" && pointer.button != UIPointerButton::Primary {
                 return None;
@@ -335,7 +314,7 @@ impl Graph {
                 UIPointerButton::Primary if minimap.is_some() => GraphPress::Center {
                     viewport: [self.bounds[2], self.bounds[3]],
                 },
-                UIPointerButton::Primary => match event.item_text_key() {
+                UIPointerButton::Primary => match ui_event::item_text_key(event) {
                     // An edge's card wears the node's button and presses as the
                     // canvas does, which finds the edge under it.
                     Some(key) if id == "graph-node" => key
@@ -346,7 +325,7 @@ impl Graph {
                 },
                 _ => return None,
             };
-            let point = minimap.map_or(point, |map| map_point(map, [pointer.window_x, pointer.window_y]));
+            let point = minimap.map_or(point, |map| map_point(map, [pointer.client_x, pointer.client_y]));
             let additive = event.modifiers().contains(UIActionModifiers::SHIFT)
                 || event.modifiers().contains(UIActionModifiers::CONTROL);
             let mut gesture = std::mem::take(&mut self.input.gesture);
@@ -367,9 +346,9 @@ impl Graph {
             })?;
             self.input.gesture = gesture;
             self.input.preview = preview;
-            let owns_access = event.source() != canvas && Some(event.source()) != elements.get("graph-minimap");
+            let owns_access = event.target() != canvas && Some(event.target()) != elements.get("graph-minimap");
             self.input.capture = Some(Capture {
-                source: event.source(),
+                source: event.target(),
                 window: event.window(),
                 button: pointer.button,
                 context: context?,
@@ -377,19 +356,19 @@ impl Graph {
                 owns_access,
             });
             if owns_access {
-                self.input.access.push((event.source(), true));
+                self.input.access.push((event.target(), true));
             }
             return Some(Ok(()));
         }
         let capture = self.input.capture.as_ref()?;
-        if capture.source != event.source() || capture.window != event.window() {
+        if capture.source != event.target() || capture.window != event.window() {
             return None;
         }
         let point = capture
             .minimap
-            .map_or(point, |map| map_point(map, [pointer.window_x, pointer.window_y]));
+            .map_or(point, |map| map_point(map, [pointer.client_x, pointer.client_y]));
         let mut gesture = std::mem::take(&mut self.input.gesture);
-        if event.what() == (UIEventId::Hover, UIEventPhase::Update) {
+        if event.event_type() == "pointermove" {
             let (gesture, preview) = session.with_services(move |services| {
                 let preview = gesture.update(&services.domain::<GraphSurfaceState>(), point);
                 (gesture, preview)
@@ -397,7 +376,7 @@ impl Graph {
             self.input.gesture = gesture;
             self.input.preview = preview;
             Some(Ok(()))
-        } else if event.what() == (UIEventId::Press, UIEventPhase::End) && pointer.button == capture.button {
+        } else if event.event_type() == "pointerup" && pointer.button == capture.button {
             let end = session.with_services(move |services| {
                 let mut session = services.session().borrow_mut();
                 let end = gesture.finish(&mut session, &services.domain::<GraphSurfaceState>(), point, false);
@@ -425,11 +404,11 @@ impl Graph {
 
     fn toolbar(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();
-        if event.what() == (UIEventId::Command, UIEventPhase::End) {
+        if event.event_type() == "command" {
             let step = match id {
                 "graph-zoom-in" => 1.2,
                 "graph-zoom-out" => 1.0 / 1.2,
@@ -438,13 +417,7 @@ impl Graph {
             };
             return Some(self.zoom(session, step, [self.bounds[2] / 2.0, self.bounds[3] / 2.0]));
         }
-        let UIActionPayloadData::Value(value) = event.payload()? else {
-            return None;
-        };
-        let acacia_ui_api::UIValueData::Boolean(checked) = value.data().ok()? else {
-            return None;
-        };
-        let checked = checked.get();
+        let checked = ui_event::boolean(event)?;
         match id {
             "graph-snap" => {
                 session

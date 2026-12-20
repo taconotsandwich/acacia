@@ -3,13 +3,13 @@ use std::ops::Deref;
 
 use acacia_ecs::{Borrow, Resource, World};
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIEventId, UIEventKey, UIEventPhase,
-    UIPropertyId, UIValue,
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIElementId, UIEventId, UIEventKey,
+    UIEventPhase, UIPropertyId, UIValue,
 };
 use acacia_ui_paint::UIScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
 
-use crate::action_events::{UIActionListener, UIActionSink, UIActionSource};
+use crate::action_events::{UIActionSink, UIActionSource};
 use crate::mounted::{MountedDom, MountedUIInstance};
 
 pub mod accessibility;
@@ -436,39 +436,28 @@ pub fn action_modifiers(facts: acacia_window::WindowKeyModifiers) -> UIActionMod
 }
 
 impl UIActionSource {
-    /// The source `node` of `instance` is, and the ancestors that hear its
-    /// events or end their way up.
+    /// The target `node` of `instance` and its ancestor path from direct parent
+    /// to root (excluding synthesized `<select>` picker nodes).
     pub fn new(instance: &crate::mounted::MountedUIInstance, node: u32) -> Self {
-        Self::path(instance, node, false)
+        let mut source = Self::addressed(instance, node);
+        source.ancestors = Self::ancestors_of(instance, node);
+        source
     }
 
-    pub(crate) fn path(instance: &MountedUIInstance, node: u32, include_all: bool) -> Self {
+    pub(crate) fn ancestors_of(instance: &MountedUIInstance, node: u32) -> Vec<UIElementId> {
         let view = instance.view();
-        let mut source = Self::addressed(instance, node);
+        let mut ancestors = Vec::new();
         let mut ancestor = view.live_node(node).and_then(|live| live.parent());
         while let Some(index) = ancestor {
             let Some(live) = view.live_node(index) else {
                 break;
             };
-            let authored = live.node();
-            if !authored.is_select_picker
-                && (include_all
-                    || !authored.on_events.is_empty()
-                    || !authored.stop_events.is_empty()
-                    || !authored.capture_events.is_empty()
-                    || !authored.capture_stop_events.is_empty()
-                    || !instance.code_listeners.on(instance.identify(index)).is_empty())
-            {
-                source.listeners.push(UIActionListener {
-                    hears: authored.on_events,
-                    hears_capture: authored.capture_events,
-                    capture_stop: authored.capture_stop_events,
-                    source: Self::addressed(instance, index),
-                });
+            if !live.node().is_select_picker {
+                ancestors.push(instance.identify(index));
             }
             ancestor = live.parent();
         }
-        source
+        ancestors
     }
 
     /// `node` of `instance` as the element a record is addressed to.
@@ -493,8 +482,7 @@ impl UIActionSource {
                 .cloned()
                 .unwrap_or_default(),
             collection,
-            stop: authored.stop_events,
-            listeners: Vec::new(),
+            ancestors: Vec::new(),
         }
     }
 }

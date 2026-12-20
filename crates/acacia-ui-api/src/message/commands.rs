@@ -94,6 +94,9 @@ impl UIMessage<'_> {
             C::FindAll(a) => {
                 self.string(a.selector)?;
             }
+            C::AddEventListener(a) => {
+                self.string(a.event_type)?;
+            }
             _ => {}
         }
         Ok(())

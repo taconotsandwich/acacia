@@ -5,7 +5,7 @@ use acacia_ui_api::{
 const CHECKBOX: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; }
 #box { display: block; width: 40px; height: 20px; }
-</style></head><body><input id="box" type="checkbox" acacia-on="click"></body></html>"#;
+</style></head><body><input id="box" type="checkbox"></body></html>"#;
 
 /// Hold the primary button down on `#box`, or let it go, for the next frame
 /// to route.
@@ -27,8 +27,7 @@ fn box_checked(world: &World, canvas: Entity) -> bool {
 fn listen_once(
     world: &mut World,
     element: UIElementId,
-    event: UIEventId,
-    phase: UIEventPhase,
+    event_type: &str,
     listener: std::sync::Arc<dyn UIListenerCallback>,
 ) {
     let store = world.resource_mut::<UIDocumentStore>();
@@ -37,7 +36,7 @@ fn listen_once(
     store
         .get_mut(canvas)
         .expect("the canvas is mounted")
-        .add_event_listener(element, event, phase, options, listener)
+        .add_event_listener(element, event_type, options, listener)
         .expect("the element hears the event");
 }
 
@@ -48,7 +47,7 @@ struct CheckboxListener {
 
 impl UIListenerCallback for CheckboxListener {
     fn call(&self, world: &mut World, call: UIListenerCall<'_>, outcome: &mut UIDispatchOutcome) {
-        let mut event = acacia_ui_script::UIEvent::new(world, call, outcome).unwrap();
+        let mut event = acacia_ui_api::UIEvent::from_listener_call(&call, outcome).unwrap();
         assert!(event.cancelable());
         assert_eq!(event.target(), event.current_target());
         assert!(box_checked(world, self.canvas), "the checkbox is preactivated during dispatch");
@@ -56,6 +55,7 @@ impl UIListenerCallback for CheckboxListener {
             event.prevent_default();
         }
         assert_eq!(event.default_prevented(), self.cancel);
+        event.write_dispatch_outcome(outcome);
     }
 
     fn owner(&self) -> UIListenerHostKind {
@@ -69,7 +69,7 @@ fn a_listener_can_roll_back_checkbox_activation_in_the_release_frame() {
     let element = world.resource::<UIDocumentStore>().get(canvas).unwrap().element_handle("box").unwrap();
     for cancel in [true, false] {
         let listener = std::sync::Arc::new(CheckboxListener { canvas, cancel });
-        listen_once(&mut world, element, UIEventId::Click, UIEventPhase::End, listener);
+        listen_once(&mut world, element, "click", listener);
         pointer_on_box(&mut world, true);
         frame(&mut world);
         pointer_on_box(&mut world, false);
@@ -126,11 +126,8 @@ fn listener_mutations_are_visible_before_queued_focus_dispatch() {
     };
     let seen = Arc::new(Mutex::new(Vec::new()));
     let react = Arc::new(React { input, modal, seen: seen.clone() });
-    for (element, event, phase) in [
-        (button, UIEventId::Click, UIEventPhase::End),
-        (input, UIEventId::Focus, UIEventPhase::Start),
-    ] {
-        listen_once(&mut world, element, event, phase, react.clone());
+    for (element, event_type) in [(button, "click"), (input, "focus")] {
+        listen_once(&mut world, element, event_type, react.clone());
     }
     pointer_on_box(&mut world, true);
     frame(&mut world);
@@ -152,17 +149,17 @@ fn a_listener_can_despawn_the_canvas_before_a_click_default() {
     }
 
     let html = CHECKBOX.replace(
-        r#"<input id="box" type="checkbox" acacia-on="click">"#,
+        r#"<input id="box" type="checkbox">"#,
         r#"<form><button id="box" type="submit">Go</button></form>"#,
     );
     let (mut world, canvas) = world(&html);
     let button = world.resource::<UIDocumentStore>().get(canvas).unwrap().element_handle("box").unwrap();
     let despawn = std::sync::Arc::new(Despawn(canvas));
-    listen_once(&mut world, button, UIEventId::Click, UIEventPhase::End, despawn);
+    listen_once(&mut world, button, "click", despawn);
     pointer_on_box(&mut world, true);
     frame(&mut world);
     pointer_on_box(&mut world, false);
     frame(&mut world);
     assert!(!world.is_alive(canvas));
-    assert!(!published(&world).iter().any(|action| action.what().0 == UIEventId::Submit));
+    assert!(!published(&world).iter().any(|event| event.event_type() == "submit"));
 }

@@ -99,8 +99,8 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relat
 #back { position: absolute; left: 10px; top: 10px; width: 80px; height: 40px; z-index: 1; }
 #front { position: absolute; left: 10px; top: 10px; width: 80px; height: 40px; z-index: 5; }
 </style></head><body>
-<button id="back" acacia-on="click">Back</button>
-<button id="front" acacia-on="click">Front</button>
+<button id="back">Back</button>
+<button id="front">Front</button>
 </body></html>"#;
     let (mut world, entity) = input_canvas(markup, 200, 200);
     let back = node_index(&world, entity, "#back");

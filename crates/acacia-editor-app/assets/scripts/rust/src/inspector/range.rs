@@ -7,13 +7,12 @@ use std::collections::BTreeMap;
 
 use acacia_editor::presentation::inspector::InspectorRow;
 use acacia_editor::state::FieldRange;
-use acacia_ui_api::{
-    UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton, UIPropertyId, UIValueData,
-};
+use acacia_ui_api::{UIElementId, UIPointerButton, UIPropertyId};
 use acacia_ui_controls::value_edit::{ValueContext, ValueEdit, ValueEvent};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::collection_elements::CollectionElements;
+use crate::ui_event;
 
 /// The slider's id in the row template.
 pub const ID: &str = "field-range";
@@ -104,7 +103,7 @@ impl Ranges {
     /// when the event ends a change. A drag previews without committing.
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         row: Option<&InspectorRow>,
         commands: &mut UIPresentationCommands,
     ) -> Option<String> {
@@ -117,21 +116,17 @@ impl Ranges {
         };
         let context = context(row);
         let drag = self.drag.as_mut().filter(|drag| drag.key == row.key);
-        let fraction = match (event.what(), event.payload(), drag) {
-            ((UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End), _, _) => {
+        let fraction = match (event.event_type(), drag) {
+            ("pointercancel", _) => {
                 self.drag = None;
                 None
             }
-            ((UIEventId::Input, UIEventPhase::End), Some(UIActionPayloadData::Value(value)), drag)
-                if event.subject() == UIPropertyId::VALUE.value() =>
-            {
-                let Ok(UIValueData::Number(value)) = value.data() else {
-                    return None;
-                };
+            ("input", drag) if event.subject() == UIPropertyId::VALUE.value() => {
+                let value = ui_event::number(event)?;
                 match drag {
                     // The slider moved itself under a held press; it goes back.
                     Some(drag) if drag.hold.is_some() => {
-                        commands.set_number(event.source(), context.value.into());
+                        commands.set_number(event.target(), context.value.into());
                         None
                     }
                     Some(drag) => {
@@ -142,10 +137,12 @@ impl Ranges {
                     None => Some(value as f32).filter(|value| *value != context.value),
                 }
             }
-            ((UIEventId::Press, UIEventPhase::Start), Some(UIActionPayloadData::Pointer(pointer)), _)
-                if pointer.button == UIPointerButton::Primary =>
-            {
-                let point = [pointer.window_x, pointer.window_y];
+            ("pointerdown", _) => {
+                let pointer = event.as_pointer()?;
+                if pointer.button != UIPointerButton::Primary {
+                    return None;
+                }
+                let point = [pointer.client_x, pointer.client_y];
                 let on_knob = self.sliders.get(&row.key).is_some_and(|[sx, sy, sw, sh]| {
                     let track_x = sx + 6.0;
                     let track_w = (sw - 12.0).max(0.0);
@@ -162,15 +159,18 @@ impl Ranges {
                 });
                 None
             }
-            ((UIEventId::Hover, UIEventPhase::Update), Some(UIActionPayloadData::Pointer(pointer)), Some(drag)) => {
-                if drag.hold != Some([pointer.window_x, pointer.window_y]) {
+            ("pointermove", Some(drag)) => {
+                let pointer = event.as_pointer()?;
+                if drag.hold != Some([pointer.client_x, pointer.client_y]) {
                     drag.hold = None;
                 }
                 None
             }
-            ((UIEventId::Press, UIEventPhase::End), Some(UIActionPayloadData::Pointer(pointer)), Some(_))
-                if pointer.button == UIPointerButton::Primary =>
-            {
+            ("pointerup", Some(_)) => {
+                let pointer = event.as_pointer()?;
+                if pointer.button != UIPointerButton::Primary {
+                    return None;
+                }
                 let mut drag = self.drag.take()?;
                 drag.edit.transition(ValueEvent::Release, &context).commit
             }

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Acacia.Editor.Windows;
 
 namespace Acacia.Editor;
@@ -31,14 +32,33 @@ internal static partial class EditorPluginBootstrap
             );
         });
 
+    private sealed record PresentWindowsRequest(
+        [property: JsonPropertyName("canvases")] Dictionary<string, ulong> Canvases,
+        [property: JsonPropertyName("events")] Dictionary<string, WireUIEvent[]>? Events
+    );
+
+    private sealed record PresentOverlaysRequest(
+        [property: JsonPropertyName("canvases")] Dictionary<string, Dictionary<string, ulong>> Canvases,
+        [property: JsonPropertyName("events")] Dictionary<string, WireUIEvent[]>? Events
+    );
+
+    private sealed record PresentSettingsPageRequest(
+        [property: JsonPropertyName("instance")] ulong Instance,
+        [property: JsonPropertyName("canvas")] ulong Canvas,
+        [property: JsonPropertyName("events")] WireUIEvent[]? Events
+    );
+
     [UnmanagedCallersOnly(EntryPoint = nameof(PresentStartupWindows))]
     public static unsafe int PresentStartupWindows(byte* jsonPtr, int jsonLen) =>
         InvokeStartupString(jsonPtr, jsonLen, json =>
+        {
+            var request = JsonSerializer.Deserialize<PresentWindowsRequest>(json, JsonOptions)
+                ?? throw new ArgumentException("Window presentation payload must be an object.");
             _startupSession!.Present(
-                JsonSerializer.Deserialize<Dictionary<string, ulong>>(json, JsonOptions)
-                    ?? throw new ArgumentException("Window canvases must be an object.")
-            )
-        );
+                request.Canvases ?? throw new ArgumentException("Window canvases must be an object."),
+                request.Events
+            );
+        });
 
     [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupViewport))]
     public static unsafe int OpenStartupViewport(byte* viewportIdPtr, int viewportIdLen) =>
@@ -55,11 +75,14 @@ internal static partial class EditorPluginBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(PresentStartupOverlays))]
     public static unsafe int PresentStartupOverlays(byte* jsonPtr, int jsonLen) =>
         InvokeStartupString(jsonPtr, jsonLen, json =>
+        {
+            var request = JsonSerializer.Deserialize<PresentOverlaysRequest>(json, JsonOptions)
+                ?? throw new ArgumentException("Overlay presentation payload must be an object.");
             _startupSession!.Overlays.Present(
-                JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, ulong>>>(json, JsonOptions)
-                    ?? throw new ArgumentException("Overlay canvases must be an object.")
-            )
-        );
+                request.Canvases ?? throw new ArgumentException("Overlay canvases must be an object."),
+                request.Events
+            );
+        });
 
     /// <summary>Show the settings page declared under the path, or none for an empty path.</summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(ShowStartupSettingsPage))]
@@ -69,16 +92,14 @@ internal static partial class EditorPluginBootstrap
         );
 
     /// <summary>
-    /// Present the shown settings page on <c>{instance, canvas}</c>, the canvas mounted for that showing.
+    /// Present the shown settings page on <c>{instance, canvas, events}</c>, the canvas mounted for that showing.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(PresentStartupSettingsPage))]
     public static unsafe int PresentStartupSettingsPage(byte* jsonPtr, int jsonLen) =>
         InvokeStartupString(jsonPtr, jsonLen, json =>
         {
-            using var request = JsonDocument.Parse(json);
-            _startupSession!.SettingsPages.Present(
-                request.RootElement.GetProperty("instance").GetUInt64(),
-                request.RootElement.GetProperty("canvas").GetUInt64()
-            );
+            var request = JsonSerializer.Deserialize<PresentSettingsPageRequest>(json, JsonOptions)
+                ?? throw new ArgumentException("Settings page presentation payload must be an object.");
+            _startupSession!.SettingsPages.Present(request.Instance, request.Canvas, request.Events);
         });
 }

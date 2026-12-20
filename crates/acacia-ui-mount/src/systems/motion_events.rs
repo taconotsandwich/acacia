@@ -1,58 +1,18 @@
-//! Transition and animation events: who hears them before they reach the action stream.
+//! Transition and animation events: who hears them before they reach dispatch.
 //!
-//! A movement is reported only from an element something listens to: the element
-//! itself or an ancestor that asked for the event below any element that stops
-//! propagation up.
-//! `UIPropertyBackend::publish_motion_events` filters tracks' edge events through
-//! [`heard`] so unlistening documents publish nothing.
+//! A movement is reported only from an element something listens to: a code
+//! listener registered on the element itself, a capturing ancestor, or a
+//! bubbling ancestor when the event bubbles.
+//! `UIPropertyBackend::publish_motion_events` filters tracks' edge events
+//! through [`heard`] so unlistening documents publish nothing.
 
 use acacia_ui_api::{UIEventId, UIEventPhase};
 
-use crate::dom::DomTree;
+use crate::MountedUIInstance;
 
-/// Whether anything hears `(event_id, phase)` from `node`: a capturing ancestor
-/// above any ancestor that stops capture, the node itself, or a bubbling
-/// ancestor when the event bubbles and nothing between them stops propagation.
-pub fn heard(dom: &DomTree, node: u32, event_id: UIEventId, phase: UIEventPhase) -> bool {
-    if dom.any_capture_events.contains(event_id, phase) || dom.any_capture_stop_events.contains(event_id, phase) {
-        let mut ancestors = Vec::new();
-        let mut parent = dom.nodes[node as usize].parent;
-        while let Some(index) = parent {
-            let authored = &dom.nodes[index as usize];
-            if !authored.is_select_picker {
-                ancestors.push(index);
-            }
-            parent = authored.parent;
-        }
-        for &index in ancestors.iter().rev() {
-            let authored = &dom.nodes[index as usize];
-            if authored.capture_events.contains(event_id, phase) {
-                return true;
-            }
-            if authored.capture_stop_events.contains(event_id, phase) {
-                return false;
-            }
-        }
-    }
-    let target = &dom.nodes[node as usize];
-    if target.on_events.contains(event_id, phase) {
-        return true;
-    }
-    if target.stop_events.contains(event_id, phase) || !event_id.bubbles(phase) {
-        return false;
-    }
-    let mut at = target.parent;
-    while let Some(index) = at {
-        let authored = &dom.nodes[index as usize];
-        if !authored.is_select_picker {
-            if authored.on_events.contains(event_id, phase) {
-                return true;
-            }
-            if authored.stop_events.contains(event_id, phase) {
-                return false;
-            }
-        }
-        at = authored.parent;
-    }
-    false
+/// Whether any code listener hears `(event_id, phase)` from `node`: a
+/// capturing ancestor, the node itself, or a bubbling ancestor when the event
+/// bubbles.
+pub fn heard(instance: &MountedUIInstance, node: u32, event_id: UIEventId, phase: UIEventPhase) -> bool {
+    instance.has_code_listener_on_node(node, event_id.at(phase), false)
 }

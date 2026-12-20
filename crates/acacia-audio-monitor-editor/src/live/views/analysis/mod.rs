@@ -8,7 +8,6 @@ mod show;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window};
 
 use crate::live::views::{Refresh, Shown};
@@ -40,7 +39,7 @@ impl AudioAnalysisWindow {
         field: fn(&mut AnalysisView) -> &mut String,
     ) -> Result<(), acacia_editor_rs::EditorGuiError> {
         gui.on_action(id, move |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(action)? {
                 *field(&mut window.view) = text;
             }
             Ok(())
@@ -53,7 +52,7 @@ impl AudioAnalysisWindow {
         act: fn(&mut Self) -> Result<(), String>,
     ) -> Result<(), acacia_editor_rs::EditorGuiError> {
         gui.on_action(id, move |window, _, action| {
-            if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
+            if action.event_type() == "click" {
                 act(window)?;
                 window.refresh.hurry();
             }

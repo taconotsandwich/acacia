@@ -22,10 +22,9 @@ pub use text_edit_queue::{UITextEditCommand, UITextEditQueue};
 
 pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
 pub use acacia_ui_api::{
-    AbiType, UIActionBatch, UIActionCommand, UIActionCursor, UIActionCursorOverrun, UIActionEvent, UIActionId,
-    UIActionModifiers, UIActionMount, UIActionPayload, UIActionPayloadData, UIActionReadError, UIActionReadErrorData,
-    UIActionScroll, UIBindingId, UICollectionFieldId, UICollectionId, UICommandError, UIDrawKind, UIElementId,
-    UIElementRect, UIEventId, UIEventKey, UIEventPhase, UIFillRule, UIFocusDirection, UIMessage, UIOptionElementId,
+    AbiType, UIActionCommand, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll,
+    UIBindingId, UICollectionFieldId, UICollectionId, UICommandError, UIDrawKind, UIElementId, UIElementRect,
+    UIEventId, UIEventKey, UIEventPhase, UIEventRecord, UIFillRule, UIFocusDirection, UIMessage, UIOptionElementId,
     UIOptionValue, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPresentationHit,
     UIPropertyId, UIPropertyValue, UIPropertyValueData, UIPropertyValueKind, UIScrollAlignment, UISelectionMode,
     UIStateId, UIUnitScalar, UIValue, UIValueData,
@@ -40,7 +39,7 @@ pub use acacia_ui_style::{
 };
 pub use action_events::{
     UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES, UIActionQueueExt, UIActionRecord, UIActionSink,
-    UIActionSource, UIActionWindow,
+    UIActionSource,
 };
 pub use canvas::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UICanvasMountRefusal,

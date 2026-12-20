@@ -358,7 +358,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 #left { position: absolute; left: 0; top: 0; width: 50px; height: 40px; }
 #right { position: absolute; left: 60px; top: 0; width: 50px; height: 40px; }
 </style></head><body>
-  <div id="card" acacia-on="click"><span id="left"></span><span id="right"></span></div>
+  <div id="card"><span id="left"></span><span id="right"></span></div>
 </body></html>"#;
     let (mut world, entity) = input_canvas(sibling_doc, 200, 100);
     let card = node_index(&world, entity, "#card");

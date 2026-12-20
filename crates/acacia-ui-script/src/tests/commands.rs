@@ -472,13 +472,13 @@ fn add_listener(
     Result<acacia_ui_api::UIListenerId, UICommandError>,
     Option<std::sync::Arc<std::sync::atomic::AtomicUsize>>,
 ) {
-    let add = batch(|_| {
+    let add = batch(|writer| {
+        let event_type = writer.push_str("click").unwrap();
         vec![UIPresentationCommandData::AddEventListener(acacia_ui_api::UICommandListener {
             command: UICommandId::new(1),
             element,
             callback,
-            event: UIEventId::Click,
-            phase: UIEventPhase::End,
+            event_type,
             options: acacia_ui_api::UIListenerOptions {
                 capture: false.into(),
                 passive: false.into(),
@@ -565,13 +565,13 @@ fn the_resolver_is_asked_only_for_a_listener_the_batch_installs() {
     assert_eq!(outcome, Err(UICommandError::UnknownElement));
     assert!(made.is_none());
 
-    let refusing = batch(|_| {
+    let refusing = batch(|writer| {
+        let event_type = writer.push_str("click").unwrap();
         vec![UIPresentationCommandData::AddEventListener(acacia_ui_api::UICommandListener {
             command: UICommandId::new(1),
             element: go,
             callback: 7,
-            event: UIEventId::Click,
-            phase: UIEventPhase::End,
+            event_type,
             options: acacia_ui_api::UIListenerOptions {
                 capture: false.into(),
                 passive: false.into(),

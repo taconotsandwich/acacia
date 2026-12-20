@@ -1,13 +1,13 @@
 use crate::graph_projection::GraphPropertyProjection;
 use crate::snapshot::GraphSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIElementId, UIEventId, UIEventPhase};
+use acacia_ui_api::UIElementId;
 use acacia_ui_controls::value_edit::ValueContext;
-use acacia_ui_script::{UIActionEvent, UICollectionRow, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_script::{UICollectionRow, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::WindowInputFrames;
 
 use super::editing::{Target, commit_value};
-use acacia_editor_ui::{collection_elements::CollectionElements, slider::Slider};
+use acacia_editor_ui::{collection_elements::CollectionElements, slider::Slider, ui_event};
 
 pub(super) const ID: &str = "graph-property-slider";
 pub(super) const ELEMENTS: [&str; 3] = [ID, "graph-property-slider-host", "graph-property-slider-input"];
@@ -100,7 +100,7 @@ impl Sliders {
 
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
         snapshot: &UIPresentationSnapshot,
         items: &CollectionElements,
@@ -108,7 +108,7 @@ impl Sliders {
         if !matches!(event.authored_id(), ID | "graph-property-slider-input") {
             return None;
         }
-        let key = event.item_text_key()?;
+        let key = ui_event::item_text_key(event)?;
         let state = session.read();
         let graph = state.snapshot.graph_panel().graph_editor.as_ref()?;
         let matches = self
@@ -116,11 +116,7 @@ impl Sliders {
             .as_ref()
             .is_some_and(|active| active.key == key && active.target.current(graph));
         if !matches {
-            if !matches!(
-                event.what(),
-                (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Press, UIEventPhase::Start)
-            ) || event.authored_id() != ID
-            {
+            if !matches!(event.event_type(), "focus" | "pointerdown") || event.authored_id() != ID {
                 return Some(Ok(()));
             }
             let (owner, property) = key.strip_prefix("property:")?.split_once(':')?;

@@ -1,12 +1,11 @@
 use super::*;
-use acacia_ui_api::{UIEventId, UIEventPhase};
 
 impl EditorShell {
     /// Queued actions can predate the modal's first rendered frame. Gate them
     /// before any panel handler, including actions from another editor window.
     pub(super) fn modal_event(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         cx: &mut ScriptCtx,
         session: &SessionHandle,
         metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
@@ -17,13 +16,11 @@ impl EditorShell {
             }
             if platform.new_project.open {
                 self.projects.handle(event, &mut platform);
-                let action = match (event.what(), event.payload()) {
-                    ((UIEventId::Command, UIEventPhase::End), Some(UIActionPayloadData::Command(command))) => {
-                        Some(command.action)
-                    }
+                let action = match event.event_type() {
+                    "command" => event.as_command().map(|command| command.command),
                     // Slint's name field creates on Enter (`new_project_dialog.slint`
                     // 70-73).
-                    ((UIEventId::Submit, UIEventPhase::End), _) if event.authored_id() == "new-project-name" => {
+                    "submit" if event.authored_id() == "new-project-name" => {
                         Some(acacia_ui_api::UIActionId::from_name("--new-project-confirm"))
                     }
                     _ => None,

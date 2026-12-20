@@ -3,10 +3,11 @@
 
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
+use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
+use acacia_ui_script::{UIEvent, UIPresentationCommands};
 
 use crate::presentation::{flag, text};
+use crate::ui_event;
 
 const SEARCH: &str = "settings-search";
 
@@ -24,19 +25,19 @@ pub(super) fn publish(
 /// The search filters as it is typed; Escape empties it and leaves it, as
 /// the asset search does.
 pub(super) fn handle(
-    event: &UIActionEvent,
+    event: &UIEvent,
     session: &SessionHandle,
     clear_focus: &mut Option<u64>,
 ) -> Option<Result<(), crate::actions::ShellActionError>> {
     if event.authored_id() != SEARCH {
         return None;
     }
-    match event.what() {
-        (UIEventId::Input, UIEventPhase::End) if event.subject() == UIPropertyId::TEXT.value() => {
-            let text = event.text()?.to_owned();
+    match event.event_type() {
+        "input" if event.subject() == UIPropertyId::TEXT.value() => {
+            let text = ui_event::text(event)?.to_owned();
             session.with_session(move |session| session.presentation_mut().inspector.settings_search = text)?;
         }
-        (UIEventId::Submit, UIEventPhase::Cancel) => {
+        "cancel" => {
             session.with_session(|session| session.presentation_mut().inspector.settings_search.clear())?;
             *clear_focus = Some(event.window());
         }

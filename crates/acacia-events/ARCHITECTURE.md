@@ -20,7 +20,9 @@ Package: `acacia-core`. Zone: runtime.
   the drain flags and status bits, and the arena codecs (`ArenaWriter`,
   `ArenaReader`, `encode_value`, `decode_value`).
 - With `ecs`: the queue is an ECS resource and projects its records into
-  `Events<EngineEvent>` for Rust scripts.
+  `Events<EngineEvent>` for Rust scripts; `EventListeners` stores
+  entity-keyed listener slots with despawn cleanup and dispatches along
+  `Parent` chains via `propagate`.
 - Holds no domain logic: domains build `EventDraft`s, and the queue never
   interprets payloads. The `extern "C"` drain lives in
   `acacia-scripting-core`.
@@ -31,7 +33,8 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `ids` | `EventId` and its named ids, `EventPhase`, `EventBlock` bases and masks |
 | `table` | `ENGINE_EVENT_TABLE`, `EventTableRow`, `EventPayloadKind`, `lookup_event_row`, `domain_block_name` |
-| `queue` | `EngineEventQueue`, `EventDraft`, `EventDrainQuery`, `EngineEventEntry`; the ECS bridge and `EngineEvent`; the thread event proxy |
+| `propagation` | `DispatchPhase`, `PropagationOutcome`, `ListenerOptions`, `ListenerId`, `ListenerSlot`, `ListenerSlots`, `propagate`; under `ecs`: `ancestor_chain`, `EventListeners`, `EntityEventContext`, `EntityEventCallback`, `install_entity_listener_cleanup`, `dispatch_on_parent_chain` |
+| `queue` | `EngineEventQueue`, `EventDraft`, `EventDrainQuery`, `EngineEventEntry`; the ECS bridge and `EngineEvent` |
 | `wire` | `FfiEngineEvent`, `FfiEngineEventBatchInfo`, `DRAIN_FLAG_*` and `BATCH_STATUS_*`, the arena writer and reader |
 
 ## Key types
@@ -86,9 +89,10 @@ Package: `acacia-core`. Zone: runtime.
    managed twins in `dotnet/Acacia/Engine/FfiTypes.g.cs` are generated
    from `crates/acacia-bindgen/api/events.toml`, so a field changes in
    both places.
-6. The thread event proxy (`set_thread_event_proxy`) is a thread-local
-   reader that a drain uses, with `DRAIN_FLAG_ALLOW_UI_PROXY`, when no
-   world is active on the thread, as off-thread editor UI does.
+6. `propagate` walks capture (outermost ancestor to parent), target
+   (capture then bubble) and bubble (parent to outermost ancestor) for any
+   caller; `install_entity_listener_cleanup` registers a despawn observer
+   so despawning an entity drops its `EventListeners` slots.
 
 ## Dependencies
 
@@ -104,11 +108,13 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Features
 
-- `std` (default): `std` in the dependencies and the thread event proxy.
-- `ecs`: `acacia-ecs`, the `Resource` impl, `EngineEvent`,
-  `sync_ecs_events` and the `push_world` helpers. `acacia-app`,
-  `acacia-runtime`, `acacia-scripting-core` and the domain crates turn it
-  on; `acacia-ui-api` does not.
+- `std` (default): `std` in the dependencies.
+- `ecs`: `acacia-ecs`, the `Resource` impls, `EngineEvent`,
+  `sync_ecs_events`, `push_world` helpers, `Parent`-chain ancestor
+  collection, `EventListeners`, despawn cleanup and
+  `dispatch_on_parent_chain`. `acacia-app`, `acacia-runtime`,
+  `acacia-scripting-core` and the domain crates turn it on;
+  `acacia-ui-api` does not.
 
 ## Testing
 
@@ -116,11 +122,13 @@ Package: `acacia-core`. Zone: runtime.
   coalescing and discrete order, domain-filtered drains, cursor overrun,
   buffer truncation, the value codec, and all ten blocks through one
   queue.
-- `src/tests/ids.rs`: an id's block and offset. `src/tests/queue.rs`: the
-  frame counter, payload offsets in a drained batch, an update after its
-  key was drained, retained and unread counts, `map_open_domain` and the
-  thread event proxy. `src/tests/wire.rs`: the drain flag and status bit
-  values the managed `EngineEventDispatcher` shares.
+- `src/tests/ids.rs`: an id's block and offset. `src/tests/propagation.rs`:
+  DOM capture/target/bubble propagation, stop/immediate-stop, cancelable
+  and passive flags, listener slots, `Parent`-chain dispatch and despawn
+  cleanup. `src/tests/queue.rs`: the frame counter, payload offsets in a
+  drained batch, an update after its key was drained, retained and unread
+  counts and `map_open_domain`. `src/tests/wire.rs`: the drain flag and
+  status bit values the managed `EngineEventDispatcher` shares.
 - `breadth.acacia-events`.
 
 ## Entry points

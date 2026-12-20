@@ -4,14 +4,13 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{
-    UIActionPayloadData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIPropertyId, UIValueData,
-};
-use acacia_ui_script::{UIActionEvent, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIPropertyId};
+use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::{
     actions,
     presentation::{flag, text},
+    ui_event,
 };
 use acacia_ui_controls::field::FieldEvent;
 use draft::{Draft, Edit, commit};
@@ -58,9 +57,9 @@ impl Inspector {
         self.reset_picker = true;
     }
 
-    pub fn take_picker_build(&mut self, event: &UIActionEvent, session: &SessionHandle) -> bool {
+    pub fn take_picker_build(&mut self, event: &UIEvent, session: &SessionHandle) -> bool {
         if event.authored_id() == "component-build"
-            && event.what() == (UIEventId::Command, UIEventPhase::End)
+            && event.event_type() == "command"
             && self
                 .picker
                 .as_ref()
@@ -86,18 +85,18 @@ impl Inspector {
     }
 
     /// The row an event from inside the field list came from.
-    fn row(&self, event: &UIActionEvent) -> Option<&acacia_editor::presentation::inspector::InspectorRow> {
-        let key = event.item_text_key()?;
+    fn row(&self, event: &UIEvent) -> Option<&acacia_editor::presentation::inspector::InspectorRow> {
+        let key = ui_event::item_text_key(event)?;
         self.panel.as_ref()?.rows.iter().find(|row| row.key == key)
     }
 
     /// Asks the platform to open the page a section header's help button
     /// names, as Unity's book icon opens a component's reference.
-    pub fn open_help(&self, event: &UIActionEvent, platform: &mut crate::platform::EditorPlatform) -> bool {
+    pub fn open_help(&self, event: &UIEvent, platform: &mut crate::platform::EditorPlatform) -> bool {
         let Some(row) = self
             .row(event)
             .filter(|row| event.authored_id() == "field-help" && !row.help_url.is_empty())
-            .filter(|_| matches!(event.payload(), Some(UIActionPayloadData::Command(_))))
+            .filter(|_| event.as_command().is_some())
         else {
             return false;
         };
@@ -348,7 +347,7 @@ impl Inspector {
 
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         session: &SessionHandle,
         elements: &crate::elements::Elements,
         commands: &mut UIPresentationCommands,
@@ -388,10 +387,7 @@ impl Inspector {
         let id = event.authored_id();
         let text_field =
             matches!(id, "inspector-name" | "inspector-labels" | "field-value") || id.starts_with("field-channel-");
-        if event.what() == (UIEventId::Input, UIEventPhase::End)
-            && event.subject() == UIPropertyId::TEXT.value()
-            && text_field
-        {
+        if event.event_type() == "input" && event.subject() == UIPropertyId::TEXT.value() && text_field {
             let edit = if id == "inspector-name" {
                 Edit::Name(self.panel.as_ref()?.target.stamp.clone())
             } else if id == "inspector-labels" {
@@ -416,16 +412,17 @@ impl Inspector {
                     }
                 }
             };
-            self.draft = Some((event.source(), Draft::new(edit, event.text()?.to_owned(), bound)));
+            self.draft = Some((
+                event.target(),
+                Draft::new(edit, ui_event::text(event)?.to_owned(), bound),
+            ));
             return Some(Ok(()));
         }
-        if matches!(
-            event.what(),
-            (UIEventId::Focus, UIEventPhase::End) | (UIEventId::Submit, UIEventPhase::End)
-        ) && self.draft.as_ref().is_some_and(|(source, _)| *source == event.source())
+        if matches!(event.event_type(), "blur" | "submit")
+            && self.draft.as_ref().is_some_and(|(source, _)| *source == event.target())
         {
             return self.finish(
-                if event.what() == (UIEventId::Submit, UIEventPhase::End) {
+                if event.event_type() == "submit" {
                     FieldEvent::Accept
                 } else {
                     FieldEvent::Blur
@@ -435,8 +432,8 @@ impl Inspector {
         }
         // Escape restores an edited value and always leaves the field, as
         // Slint's FlatField cancels and then clears its focus.
-        if event.what() == (UIEventId::Submit, UIEventPhase::Cancel) && text_field {
-            if let Some((source, mut draft)) = self.draft.take_if(|(source, _)| *source == event.source())
+        if event.event_type() == "cancel" && text_field {
+            if let Some((source, mut draft)) = self.draft.take_if(|(source, _)| *source == event.target())
                 && let Some(value) = draft.transition(FieldEvent::Cancel).replacement
             {
                 self.replacements.push((source, value));
@@ -444,11 +441,7 @@ impl Inspector {
             self.clear_focus = Some(event.window());
             return Some(Ok(()));
         }
-        if let Some(UIActionPayloadData::Value(value)) = event.payload() {
-            let Ok(UIValueData::Boolean(value)) = value.data() else {
-                return None;
-            };
-            let value = value.get();
+        if let Some(value) = ui_event::boolean(event) {
             let result = match id {
                 "field-section-enabled" => {
                     let row = self
@@ -485,13 +478,11 @@ impl Inspector {
             };
             return Some(actions::result(result));
         }
-        let Some(UIActionPayloadData::Command(_)) = event.payload() else {
-            return None;
-        };
+        event.as_command()?;
         if id == "inspector-add" {
             self.open_components();
             if let Some(picker) = &mut self.picker {
-                picker.anchor = Some(event.source());
+                picker.anchor = Some(event.target());
             }
             return Some(Ok(()));
         }
@@ -504,7 +495,7 @@ impl Inspector {
                 self.picker = Some(picker::Picker::field(
                     row,
                     self.panel.as_ref()?.target.stamp.clone(),
-                    event.source(),
+                    event.target(),
                 ));
                 self.reset_picker = true;
                 Some(Ok(()))

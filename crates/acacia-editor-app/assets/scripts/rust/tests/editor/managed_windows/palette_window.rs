@@ -1,7 +1,4 @@
-use acacia_editor_rs::{
-    EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window,
-    ui::{UIEventId, UIEventPhase},
-};
+use acacia_editor_rs::{EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
 
 #[derive(Default)]
 struct Palette {
@@ -36,7 +33,7 @@ impl EditorWindow for Palette {
         self.gui = Some(gui.clone());
         gui.load("assets/editor/Palette.html")?;
         gui.on_action("palette-apply", |window, gui, action| {
-            if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
+            if action.event_type() == "click" {
                 window.applied += 1;
                 let presentation = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
                 let status = presentation
@@ -52,7 +49,7 @@ impl EditorWindow for Palette {
             Ok(())
         })?;
         gui.on_action("palette-new", |_, _, action| {
-            if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
+            if action.event_type() == "click" {
                 EditorWindows::open_new::<Palette>()?;
             }
             Ok(())

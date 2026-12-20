@@ -104,9 +104,7 @@ fn bare_world(html: &str, sort_order: i16) -> (World, Entity) {
     world.insert_resource(GlyphAtlas::new());
     world.insert_resource(UIPresentationCommands::new());
     world.insert_resource(UIPresentationSnapshot::new());
-    world.insert_resource(UIScriptActionCursor::new());
     world.insert_resource(UIScriptCommandResults::default());
-    world.register_event::<UIActionEvent>();
 
     let entity = world.spawn();
     world.resource_mut::<UIDocumentStore>().insert(entity, state);
@@ -161,9 +159,7 @@ fn frame_with(world: &mut World, script: impl FnOnce(&mut World)) {
     ui_selection_actions_flush_system(world);
     ui_frame_context_system(world);
     step_ui_input(world);
-    ui_script_action_publish_system(world);
-    // A script's `Update` runs here: it reads the actions just published and
-    // writes into the queue the next pass takes.
+    // A script's `Update` runs here: it writes into the command queue.
     script(world);
     ui_script_command_system(world);
     ui_event_dispatch_system(world);

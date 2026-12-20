@@ -1,10 +1,7 @@
 //! Compiling authored elements: identity, attributes, slots, and bindings.
 
-use acacia_ui_api::{UIAuthoringEntry, UIAuthoringEntryKind, UIAuthoringObligation, UIEventSet};
-use acacia_ui_core::authoring::{
-    BIND_STYLE_ATTRIBUTE, EVENT_CAPTURE_ATTRIBUTE, EVENT_CAPTURE_STOP_ATTRIBUTE, EVENT_LISTEN_ATTRIBUTE,
-    EVENT_STOP_ATTRIBUTE, authored_event, is_author_data_attribute,
-};
+use acacia_ui_api::{UIAuthoringEntry, UIAuthoringEntryKind, UIAuthoringObligation};
+use acacia_ui_core::authoring::{BIND_STYLE_ATTRIBUTE, is_author_data_attribute};
 
 #[path = "select.rs"]
 mod select;
@@ -125,10 +122,6 @@ impl DocumentBuilder<'_> {
                     local_id: None,
                     attributes: Vec::new(),
                     inline_style: Vec::new(),
-                    on_events: UIEventSet::EMPTY,
-                    stop_events: UIEventSet::EMPTY,
-                    capture_events: UIEventSet::EMPTY,
-                    capture_stop_events: UIEventSet::EMPTY,
                     is_select_picker: false,
                     children: Vec::new(),
                 }),
@@ -153,10 +146,6 @@ impl DocumentBuilder<'_> {
             node.local_id = compiled.local_id;
             node.attributes = compiled.attributes;
             node.inline_style = compiled.inline_style;
-            node.on_events = compiled.on_events;
-            node.stop_events = compiled.stop_events;
-            node.capture_events = compiled.capture_events;
-            node.capture_stop_events = compiled.capture_stop_events;
             node.children = children;
         }
         if let Some(text) = slot {
@@ -239,10 +228,6 @@ impl DocumentBuilder<'_> {
                         self.error(range, UICompileErrorKind::ItemKeyOutsideTemplate);
                     }
                 }
-                EVENT_LISTEN_ATTRIBUTE => compiled.on_events = self.compile_events(name, value, range),
-                EVENT_STOP_ATTRIBUTE => compiled.stop_events = self.compile_events(name, value, range),
-                EVENT_CAPTURE_ATTRIBUTE => compiled.capture_events = self.compile_events(name, value, range),
-                EVENT_CAPTURE_STOP_ATTRIBUTE => compiled.capture_stop_events = self.compile_events(name, value, range),
                 BIND_STYLE_ATTRIBUTE => {}
                 _ if bound_property(name).is_some() => {}
                 _ if self.manifest.entry(UIAuthoringEntryKind::Attribute, name).is_none()
@@ -258,37 +243,6 @@ impl DocumentBuilder<'_> {
             }
         }
         compiled
-    }
-
-    /// The set of `(event, phase)` pairs `value` names on `attribute`.
-    ///
-    /// The value is a space-separated list of web event names. A name no
-    /// published event spells is refused rather than dropped, because an
-    /// ancestor that asked for it would wait for a record that never comes; so
-    /// is an empty list, which says nothing.
-    fn compile_events(&mut self, attribute: &str, value: &str, range: UISourceRange) -> UIEventSet {
-        let mut events = UIEventSet::EMPTY;
-        for name in value.split_ascii_whitespace() {
-            match authored_event(name) {
-                Some(set) => events |= set,
-                None => self.error(
-                    range,
-                    UICompileErrorKind::UnknownEvent {
-                        attribute: attribute.to_owned(),
-                        value: name.to_owned(),
-                    },
-                ),
-            }
-        }
-        if value.trim_ascii().is_empty() {
-            self.error(
-                range,
-                UICompileErrorKind::EmptyEventList {
-                    attribute: attribute.to_owned(),
-                },
-            );
-        }
-        events
     }
 
     /// Check and record one authored `acacia-id`.
@@ -378,10 +332,6 @@ struct CompiledAttributes {
     local_id: Option<CompiledStringId>,
     attributes: Vec<CompiledAttribute>,
     inline_style: Vec<acacia_ui_style::Declaration>,
-    on_events: UIEventSet,
-    stop_events: UIEventSet,
-    capture_events: UIEventSet,
-    capture_stop_events: UIEventSet,
 }
 
 /// The writable text slot `children` form, or `None` when replacing the

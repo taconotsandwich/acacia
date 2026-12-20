@@ -11,14 +11,13 @@ use std::path::Path;
 use std::rc::Rc;
 
 use acacia_audio_session_editor::document::{AudioPanel, DocumentSession, PanelHost, panels_for};
-use acacia_editor_rs::native::{HostRequest, PresentationOperation};
-use acacia_editor_rs::ui::presentation;
+use acacia_editor_rs::native::{HostRequest, PresentationOperation, PresentationUIEvent};
 use acacia_editor_rs::ui::{
-    UIActionBatch, UIActionCursor, UIActionEvent, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBindingId,
-    UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult, UIDocumentInstanceId, UIElementId,
-    UIEventId, UIEventKey, UIEventPhase, UIMessage, UIMessageRootKind, UIMessageWriter, UIOptionActionReadError,
-    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPresentationCommandData,
-    UIPropertyId, UIPropertyValueData, UIUnitScalar, UIValue, UIValueData,
+    AbiType, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBindingId, UICommandResult,
+    UICommandResultValue, UICommandResultValueData, UIDirectResult, UIDocumentInstanceId, UIElementId, UIEvent,
+    UIEventId, UIEventKey, UIEventPhase, UIEventRecord, UIMessage, UIMessageRootKind, UIMessageWriter, UIPointerButton,
+    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPresentationCommandData, UIPropertyId,
+    UIPropertyValueData, UIStringRef, UIUnitScalar, UIValue, UIValueData,
 };
 use acacia_editor_rs::{EditorGui, EditorWindow, LinkedEditorSession, LinkedEditors, Value, editor_window, json};
 use acacia_script_rs::script::editor::menu_item;
@@ -179,9 +178,12 @@ impl Editor {
             }
             HostRequest::ClaimToken => Ok(json!(tokens.replace(tokens.get() + 1))),
             HostRequest::Presentation {
-                operation: PresentationOperation::ReadActions { cursor },
+                operation: PresentationOperation::TakeEvents,
                 ..
-            } => Ok(json!(read_actions(&played.borrow(), cursor))),
+            } => {
+                let drained = std::mem::take(&mut *played.borrow_mut());
+                Ok(json!(drain_events(&drained)))
+            }
             HostRequest::Presentation {
                 operation: PresentationOperation::Execute { message },
                 ..
@@ -389,81 +391,40 @@ pub(crate) fn act_on(
     })
 }
 
-/// An action message: what an element did, and what it reports.
-pub(crate) struct Action(Vec<u8>);
+/// An owned UI event for audio panel tests.
+pub(crate) struct Action(UIEvent);
 
 impl Action {
     /// The text of the element `id` changed to `text`.
     pub(crate) fn typed(id: &str, text: &str) -> Self {
-        let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
-        let text = writer.push_str(text).unwrap();
-        let payload = UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text)));
-        let event = action_event(&mut writer, 0, UIEventKey::input(UIPropertyId::TEXT), id, payload);
-        Self::of(writer, event)
+        let item = text_wire(0, id, text);
+        Self(item.decode(1).unwrap())
     }
 
     /// The element `id` was clicked.
     pub(crate) fn clicked(id: &str) -> Self {
-        let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
-        let event = pointer(&mut writer, 0, UIEventId::Click.at(UIEventPhase::End), id);
-        Self::of(writer, event)
+        let item = pointer_wire(0, UIEventId::Click.at(UIEventPhase::End), id);
+        Self(item.decode(1).unwrap())
     }
 
-    fn of(mut writer: UIMessageWriter, event: UIActionEvent) -> Self {
-        let events = writer.push_list(&[event]).unwrap();
-        let bytes = writer
-            .finish(&UIActionBatch {
-                first_cursor: UIActionCursor::new(0),
-                next_cursor: UIActionCursor::new(1),
-                error: UIOptionActionReadError::none(),
-                events,
-            })
-            .unwrap();
-        Self(bytes)
-    }
-
-    /// The action as a panel receives it.
-    pub(crate) fn event(&self) -> presentation::UIActionEvent<'_> {
-        let message = UIMessage::parse(&self.0).unwrap();
-        let batch = message.root::<UIActionBatch>().unwrap();
-        let event = message.list(batch.events).unwrap().remove(0);
-        presentation::UIActionEvent { event, message }
+    /// The event as a panel receives it.
+    pub(crate) fn event(&self) -> &UIEvent {
+        &self.0
     }
 }
 
-/// The actions from `cursor` on, as the editor's action stream answers a read.
-fn read_actions(actions: &[QueuedAction], cursor: u64) -> Vec<u8> {
-    let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
-    let events: Vec<_> = (cursor..)
-        .zip(actions.iter().skip(usize::try_from(cursor).unwrap()))
+fn drain_events(actions: &[QueuedAction]) -> Vec<PresentationUIEvent> {
+    actions
+        .iter()
+        .enumerate()
         .map(|(sequence, entry)| match entry {
-            QueuedAction::Pointer(event, id) => pointer(&mut writer, sequence, *event, id),
-            QueuedAction::Text(id, text) => {
-                let text = writer.push_str(text).unwrap();
-                let payload = UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text)));
-                action_event(
-                    &mut writer,
-                    sequence,
-                    UIEventKey::input(UIPropertyId::TEXT),
-                    id,
-                    payload,
-                )
-            }
+            QueuedAction::Pointer(event, id) => pointer_wire(sequence as u64, *event, id),
+            QueuedAction::Text(id, text) => text_wire(sequence as u64, id, text),
         })
-        .collect();
-    let events = writer.push_list(&events).unwrap();
-    writer
-        .finish(&UIActionBatch {
-            first_cursor: UIActionCursor::new(cursor),
-            next_cursor: UIActionCursor::new(actions.len() as u64),
-            error: UIOptionActionReadError::none(),
-            events,
-        })
-        .unwrap()
+        .collect()
 }
 
-/// A primary mouse button's `event` on the element `id`.
-fn pointer(writer: &mut UIMessageWriter, sequence: u64, event: UIEventKey, id: &str) -> UIActionEvent {
+fn pointer_wire(sequence: u64, event: UIEventKey, id: &str) -> PresentationUIEvent {
     let facts = UIPointerFacts {
         pointer: UIPointerId::new(1),
         pointer_type: UIPointerType::Mouse,
@@ -476,29 +437,61 @@ fn pointer(writer: &mut UIMessageWriter, sequence: u64, event: UIEventKey, id: &
         pressure: UIUnitScalar::ONE,
         click_count: 1,
     };
-    let payload = UIActionPayload::new(UIActionPayloadData::Pointer(facts));
-    action_event(writer, sequence, event, id, payload)
-}
-
-fn action_event(
-    writer: &mut UIMessageWriter,
-    sequence: u64,
-    event: UIEventKey,
-    id: &str,
-    payload: UIActionPayload,
-) -> UIActionEvent {
-    let mut action = UIActionEvent::new(
+    let mut record = UIEventRecord::new(
         1,
         sequence,
         1,
         UIElementId::new(1, 1),
         event,
         UIActionModifiers::EMPTY,
-        payload,
+        UIActionPayload::new(UIActionPayloadData::Pointer(facts)),
     )
     .unwrap();
-    action.authored_id = writer.push_str(id).unwrap();
-    action
+    record.authored_id = UIStringRef {
+        offset: 0,
+        byte_len: id.len() as u32,
+    };
+    let mut wire = vec![0u8; <UIEventRecord as AbiType>::ABI_SIZE as usize];
+    record.abi_write(&mut wire);
+    wire.extend_from_slice(id.as_bytes());
+    PresentationUIEvent {
+        frame: 1,
+        sequence,
+        wire,
+    }
+}
+
+fn text_wire(sequence: u64, id: &str, text: &str) -> PresentationUIEvent {
+    let mut arena = Vec::new();
+    let id_ref = UIStringRef {
+        offset: 0,
+        byte_len: id.len() as u32,
+    };
+    arena.extend_from_slice(id.as_bytes());
+    let text_ref = UIStringRef {
+        offset: arena.len() as u32,
+        byte_len: text.len() as u32,
+    };
+    arena.extend_from_slice(text.as_bytes());
+    let mut record = UIEventRecord::new(
+        1,
+        sequence,
+        1,
+        UIElementId::new(1, 1),
+        UIEventKey::input(UIPropertyId::TEXT),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text_ref))),
+    )
+    .unwrap();
+    record.authored_id = id_ref;
+    let mut wire = vec![0u8; <UIEventRecord as AbiType>::ABI_SIZE as usize];
+    record.abi_write(&mut wire);
+    wire.extend_from_slice(&arena);
+    PresentationUIEvent {
+        frame: 1,
+        sequence,
+        wire,
+    }
 }
 
 /// An asset as the host's asset routes serve it.

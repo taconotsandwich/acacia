@@ -112,7 +112,7 @@ fn a_reset_button_reports_reset_at_its_form_and_puts_it_back_as_written() {
     tap_key(&mut world, &[], "Space");
     assert!(!self::canvas(&world, canvas).is_checked(on));
     let clear = focus(&mut world, canvas, "#clear");
-    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     tap_key(&mut world, &[], "Space");
     assert!(self::canvas(&world, canvas).is_checked(on));
     let settings = node_index(&world, canvas, "#settings");

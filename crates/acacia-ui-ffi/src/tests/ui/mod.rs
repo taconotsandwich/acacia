@@ -319,7 +319,7 @@ fn unified_events_drain_names_a_bad_output_buffer() {
                 acacia_events::EventBlock::UI_MASK,
                 0,
                 0,
-                acacia_events::DRAIN_FLAG_ALLOW_UI_PROXY,
+                0,
                 core::ptr::null_mut(),
                 capacity,
                 core::ptr::null_mut(),

@@ -3,8 +3,10 @@ use acacia_editor::{
     state::{BuiltinTool, EditorPanelSnapshot},
 };
 use acacia_editor_host::{editor_services::EditorServices, session_thread::SessionHandle};
-use acacia_ui_api::{UIActionId, UIActionPayloadData, UIDocumentInstanceId};
-use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
+use acacia_ui_api::{UIActionId, UIDocumentInstanceId};
+use acacia_ui_script::{UIEvent, UIPresentationCommands};
+
+use crate::ui_event;
 
 const VIEWS: [&str; 2] = ["3d", "2d"];
 
@@ -19,12 +21,10 @@ pub(super) fn tool(services: &EditorServices, id: &str) -> Result<(), crate::act
 
 /// Run a World View tool pill button. The pill shows the view the host
 /// reports, so a view it refuses leaves the pill as it was.
-pub fn handle(event: &UIActionEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
+pub fn handle(event: &UIEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
     use crate::actions::ShellActionError;
-    let Some(UIActionPayloadData::Command(command)) = event.payload() else {
-        return None;
-    };
-    let action = command.action;
+    let command = event.as_command()?;
+    let action = command.command;
     if action == UIActionId::from_name("--frame-selected") {
         return crate::authoring::execute("frame-selected", session);
     }
@@ -35,7 +35,7 @@ pub fn handle(event: &UIActionEvent, session: &SessionHandle) -> Option<Result<(
             .map(|index| index as i32)
     };
     let picked = if event.authored_id() == "declared-tool" {
-        event.item_text_key().map(str::to_owned)
+        ui_event::item_text_key(event).map(str::to_owned)
     } else {
         BuiltinTool::ALL
             .into_iter()

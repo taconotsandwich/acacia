@@ -1,14 +1,13 @@
 use acacia_editor::{play::PlayCursor, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIValueData};
-use acacia_ui_script::{
-    UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot,
-};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::{
     combo::ComboList,
     elements::Elements,
     presentation::{flag, rect, text},
+    ui_event,
 };
 
 mod custom;
@@ -36,7 +35,7 @@ pub(crate) struct GameView {
 impl GameView {
     pub fn handle(
         &mut self,
-        event: &UIActionEvent,
+        event: &UIEvent,
         snapshot: &UIPresentationSnapshot,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
@@ -46,15 +45,15 @@ impl GameView {
         if let Some(result) = self.custom.handle(event, session) {
             return Some(result);
         }
-        match (event.authored_id(), event.what(), event.payload()) {
-            ("game-profile", (UIEventId::Command, UIEventPhase::End), _) => self.list.ask(event, Some(snapshot)),
-            ("game-profile-popup", (UIEventId::Popup, UIEventPhase::End), _) => self.list.close(),
-            ("game-profile-option", (UIEventId::Command, UIEventPhase::End), _) => {
+        match (event.authored_id(), event.event_type()) {
+            ("game-profile", "command") => self.list.ask(event, Some(snapshot)),
+            ("game-profile-popup", "toggle") if ui_event::is_popup_close(event) => self.list.close(),
+            ("game-profile-option", "command") => {
                 self.list.close();
-                if let Some(result) = event.item_text_key().and_then(|key| self.custom.menu(key, session)) {
+                if let Some(result) = ui_event::item_text_key(event).and_then(|key| self.custom.menu(key, session)) {
                     return Some(result);
                 }
-                let index = event.item_text_key().and_then(|key| key.parse::<i32>().ok());
+                let index = ui_event::item_text_key(event).and_then(|key| key.parse::<i32>().ok());
                 let Some(index) = index else {
                     return Some(Ok(()));
                 };
@@ -73,11 +72,8 @@ impl GameView {
                         .unwrap_or(Err(crate::actions::ShellActionError::ViewportServicesUnavailable)),
                 );
             }
-            ("game-stats", _, Some(UIActionPayloadData::Value(value))) => {
-                let UIValueData::Boolean(value) = value.data().ok()? else {
-                    return None;
-                };
-                self.stats = value.get();
+            ("game-stats", _) => {
+                self.stats = ui_event::boolean(event)?;
             }
             _ => return None,
         }
