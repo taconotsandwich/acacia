@@ -10,6 +10,7 @@ use acacia_loader::RendererManifest;
 
 use crate::camera_source::CameraSourceKind;
 use crate::config::{AcaciaRendererConfig, RenderConfigError};
+use crate::culling::{CullingParams, CullingResults, KindCuller, culling_results_from_visible};
 use crate::driver::KindCameras;
 use crate::feature::{
     AcaciaRenderFeature, AcaciaRenderFeatureInfo, NativeRenderFeature, PipelineSlot, RenderPassEvent, RenderingPath,
@@ -605,6 +606,7 @@ pub struct CameraRenderers {
     settings: HashMap<CameraSourceKind, Vec<KindRendererSettings>>,
     defaults: HashMap<CameraSourceKind, AssetId>,
     cameras: HashMap<CameraSourceKind, KindCameras>,
+    cullers: HashMap<CameraSourceKind, KindCuller>,
     baseline: Option<AssemblyBaseline>,
     live_kind: Option<CameraSourceKind>,
     overrides: Vec<RendererOverrideEntry>,
@@ -955,6 +957,37 @@ impl CameraRenderers {
         let mut kinds: Vec<_> = self.cameras.iter().collect();
         kinds.sort_unstable_by_key(|(kind, _)| **kind);
         kinds.into_iter().map(|(_, cameras)| *cameras).collect()
+    }
+
+    /// Register the scene visibility culler for `kind`, replacing any prior
+    /// registration for that kind.
+    pub fn register_kind_culler(&mut self, kind: CameraSourceKind, culler: KindCuller) {
+        self.cullers.insert(kind, culler);
+    }
+
+    /// Collect the registered cullers selected by `kind` (either one specific
+    /// kind or all registered kinds in deterministic kind order).
+    pub(crate) fn cullers_for(&self, kind: Option<CameraSourceKind>) -> Vec<KindCuller> {
+        match kind {
+            Some(kind) => self.cullers.get(&kind).copied().into_iter().collect(),
+            None => {
+                let mut kinds: Vec<_> = self.cullers.iter().collect();
+                kinds.sort_unstable_by_key(|(kind, _)| **kind);
+                kinds.into_iter().map(|(_, culler)| *culler).collect()
+            }
+        }
+    }
+
+    /// Run registered kind cullers against `world` using `params`.
+    pub fn cull(&self, world: &World, params: &CullingParams) -> CullingResults {
+        if !params.view_matrix().is_finite() || !params.projection_matrix().is_finite() {
+            return culling_results_from_visible(Vec::new(), params);
+        }
+        let mut visible = Vec::new();
+        for culler in self.cullers_for(params.kind()) {
+            visible.extend(culler(world, params));
+        }
+        culling_results_from_visible(visible, params)
     }
 
     /// Every baked renderer by renderer id, then every kind's.

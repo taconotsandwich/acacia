@@ -143,6 +143,7 @@ fn every_renderer_skips_a_custom_tag_and_the_build_reports_it_undrawn() {
                     rendering_path: None,
                     settings: acacia_binary::Table::new(),
                     features: Vec::new(),
+                    drawn_pass_tags: Vec::new(),
                 }
                 .to_binary()
                 .unwrap(),
@@ -221,6 +222,109 @@ fn only_the_defaults_of_drawn_camera_kinds_skip_a_custom_tag() {
                 tag: outline.clone(),
             },
             MaterialPassTagDiagnostic::Undrawn { tag: outline },
+        ]
+    );
+}
+
+#[test]
+fn baked_renderer_drawn_pass_tags_satisfy_custom_tags_and_clear_undrawn() {
+    let baked = acacia_core::AssetId::new();
+    let outline = MaterialPassTag::new("outline");
+    let cel = MaterialPassTag::new("cel_rim");
+    let renderers = acacia_loader::RendererManifest {
+        renderers: vec![acacia_loader::BakedRenderer {
+            id: baked,
+            pipeline: crate::AcaciaRendererConfig {
+                asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                rendering_path: None,
+                settings: acacia_binary::Table::new(),
+                features: Vec::new(),
+                drawn_pass_tags: vec![outline.clone()],
+            }
+            .to_binary()
+            .unwrap(),
+        }],
+        defaults: vec![baked],
+        quality_levels: Vec::new(),
+    };
+    let features = describing(&[crate::CameraSourceKind::Camera3D]);
+
+    let diagnostics = material_pass_tag_diagnostics(&renderers, &features, [&outline, &cel]);
+    assert_eq!(
+        diagnostics,
+        [
+            MaterialPassTagDiagnostic::Skipped {
+                renderer: baked,
+                tag: cel.clone(),
+            },
+            MaterialPassTagDiagnostic::Undrawn { tag: cel },
+        ]
+    );
+}
+
+#[test]
+fn feature_descriptor_and_registry_drawn_pass_tags_suppress_diagnostics() {
+    let baked = acacia_core::AssetId::new();
+    let outline = MaterialPassTag::new("outline");
+    let highlight = MaterialPassTag::new("highlight");
+    let renderers = acacia_loader::RendererManifest {
+        renderers: vec![acacia_loader::BakedRenderer {
+            id: baked,
+            pipeline: crate::AcaciaRendererConfig {
+                asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                rendering_path: None,
+                settings: acacia_binary::Table::new(),
+                features: vec![
+                    crate::config::AcaciaRenderFeatureConfig {
+                        id: "game::outline".to_string(),
+                        enabled: true,
+                        settings: acacia_binary::Table::new(),
+                        event: None,
+                        order: None,
+                    },
+                    crate::config::AcaciaRenderFeatureConfig {
+                        id: "game::highlight".to_string(),
+                        enabled: false,
+                        settings: acacia_binary::Table::new(),
+                        event: None,
+                        order: None,
+                    },
+                ],
+                drawn_pass_tags: Vec::new(),
+            }
+            .to_binary()
+            .unwrap(),
+        }],
+        defaults: vec![baked],
+        quality_levels: Vec::new(),
+    };
+
+    let mut features = describing(BOTH);
+    features.register(
+        crate::config::RenderFeatureDescriptor::new("game::outline", "OutlineFeatureAsset")
+            .with_drawn_pass_tags([outline.clone()]),
+        |_| Err("diagnostic test constructs nothing".into()),
+    );
+    features.register(
+        crate::config::RenderFeatureDescriptor::new("game::highlight", "HighlightFeatureAsset")
+            .with_drawn_pass_tags([highlight.clone()]),
+        |_| Err("diagnostic test constructs nothing".into()),
+    );
+    features.register_drawn_pass_tags(crate::CameraSourceKind::Camera2D, [outline.clone()]);
+
+    let diagnostics = material_pass_tag_diagnostics(&renderers, &features, [&outline, &highlight]);
+    assert_eq!(
+        diagnostics,
+        [
+            MaterialPassTagDiagnostic::Skipped {
+                renderer: baked,
+                tag: highlight.clone(),
+            },
+            MaterialPassTagDiagnostic::SkippedByDefault {
+                camera: crate::CameraSourceKind::Camera2D,
+                tag: highlight.clone(),
+            },
+            MaterialPassTagDiagnostic::Undrawn { tag: highlight },
         ]
     );
 }

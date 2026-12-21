@@ -24,8 +24,14 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     [Group("Features")]
     [InspectorName("Feature Assets")]
     [InspectorOrder(20)]
-    [EndGroup]
     private string[] _featureAssets = Array.Empty<string>();
+
+    /// <summary>Custom <see cref="MaterialPassTag"/> names this renderer draws in addition to built-in tags.</summary>
+    [SerializeField]
+    [InspectorName("Drawn Pass Tags")]
+    [InspectorOrder(25)]
+    [EndGroup]
+    private string[] _drawnPassTags = Array.Empty<string>();
 
     protected abstract string RendererAssetTypeName { get; }
     internal abstract IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds { get; }
@@ -56,6 +62,39 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
 
     public void ClearFeatureAssets() => _featureAssets = Array.Empty<string>();
 
+    /// <summary>Custom material pass tags this renderer declares it draws.</summary>
+    public IReadOnlyList<MaterialPassTag> DrawnPassTags
+    {
+        get
+        {
+            var raw = _drawnPassTags ?? Array.Empty<string>();
+            var result = new List<MaterialPassTag>(raw.Length);
+            foreach (var tag in raw)
+            {
+                if (!string.IsNullOrWhiteSpace(tag))
+                    result.Add(new MaterialPassTag(tag));
+            }
+            return result;
+        }
+    }
+
+    public void SetDrawnPassTags(params MaterialPassTag[] tags)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+        var unique = new List<string>(tags.Length);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var tag in tags)
+        {
+            if (string.IsNullOrWhiteSpace(tag.Name))
+                throw new ArgumentException("MaterialPassTag name must not be empty or whitespace.", nameof(tags));
+            if (seen.Add(tag.Name))
+                unique.Add(tag.Name);
+        }
+        _drawnPassTags = unique.ToArray();
+    }
+
+    public void ClearDrawnPassTags() => _drawnPassTags = Array.Empty<string>();
+
     internal IReadOnlyList<AcaciaRenderFeatureDescriptor> GetFeatureDescriptors() => LoadFeatureAssetDescriptors();
 
     internal IReadOnlyList<AcaciaRenderPipelineDiagnostic> Validate()
@@ -63,6 +102,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
         var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
         var loadedFeatures = LoadFeatureAssetsForValidation(diagnostics);
         ValidateRendererSettings(diagnostics);
+        ValidateDrawnPassTags(diagnostics);
         ValidateFeatureSettings(loadedFeatures, diagnostics);
         ValidateFeatureIds(loadedFeatures, diagnostics);
         ValidateFeatureDomain(loadedFeatures, diagnostics);
@@ -93,10 +133,29 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
         var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
         var loadedFeatures = LoadFeatureAssetsForValidation(diagnostics);
         ValidateRendererSettings(diagnostics);
+        ValidateDrawnPassTags(diagnostics);
         ValidateFeatureSettings(loadedFeatures, diagnostics);
         ValidateFeatureIds(loadedFeatures, diagnostics);
         ValidateFeatureDomain(loadedFeatures, diagnostics);
         return diagnostics;
+    }
+
+    private void ValidateDrawnPassTags(List<AcaciaRenderPipelineDiagnostic> diagnostics)
+    {
+        var tags = _drawnPassTags ?? Array.Empty<string>();
+        for (int i = 0; i < tags.Length; i++)
+        {
+            if (string.IsNullOrWhiteSpace(tags[i]))
+            {
+                diagnostics.Add(
+                    new AcaciaRenderPipelineDiagnostic(
+                        AcaciaRenderPipelineDiagnosticSeverity.Error,
+                        "ACRP115",
+                        $"Renderer drawn_pass_tags[{i}] is empty."
+                    )
+                );
+            }
+        }
     }
 
     private IReadOnlyList<AcaciaRenderFeatureDescriptor> LoadFeatureAssetDescriptors()
@@ -919,6 +978,11 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
             features.Add(entry);
         }
         config["features"] = features;
+        var drawnPassTags = new List<object>();
+        foreach (var tag in DrawnPassTags)
+            drawnPassTags.Add(tag.Name);
+        if (drawnPassTags.Count > 0)
+            config["drawn_pass_tags"] = drawnPassTags;
         return BinaryValueWriter.EncodeTable(config);
     }
 

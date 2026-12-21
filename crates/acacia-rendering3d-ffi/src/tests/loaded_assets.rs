@@ -9,7 +9,7 @@ fn make_loaded_text_handle(text: &str) -> u64 {
     acacia_loader::engine::handle_set_loading(&handle);
     assert!(acacia_loader::engine::handle_set_loaded(
         &handle,
-        acacia_loader::Text { text: text.to_owned() }
+        acacia_loader::Text::new(text)
     ));
     acacia_scripting_core::assets::alloc_asset_handle(acacia_loader::handle::UntypedHandle::from_typed(&handle))
 }
@@ -35,13 +35,12 @@ fn diffusion_profile_values_copy_every_field_in_order() {
     acacia_loader::engine::handle_set_loading(&typed);
     assert!(acacia_loader::engine::handle_set_loaded(
         &typed,
-        DiffusionProfile {
-            scatter_color: Vec3::new(1.0, 0.4, 0.25),
-            scatter_distance: 0.004,
-            transmission_tint: Vec3::new(0.9, 0.3, 0.2),
-            ior: 1.33,
-            thickness_range: Vec2::new(0.001, 0.01),
-        }
+        DiffusionProfile::default()
+            .with_scatter_color(Vec3::new(1.0, 0.4, 0.25))
+            .with_scatter_distance(0.004)
+            .with_transmission_tint(Vec3::new(0.9, 0.3, 0.2))
+            .with_ior(1.33)
+            .with_thickness_range(Vec2::new(0.001, 0.01))
     ));
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&typed));
 

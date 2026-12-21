@@ -318,6 +318,18 @@ pub trait NativeRenderFeature: AcaciaRenderFeature {
     fn apply_settings(&mut self, _settings: &SettingBlock) -> Result<(), FeatureSettingError> {
         Ok(())
     }
+
+    /// Whether this feature evaluates per-camera disable overrides inside its
+    /// own pass setup so spatial zones can still re-enable it (`Zone > Camera`).
+    fn handles_camera_override_disable(&self) -> bool {
+        false
+    }
+
+    /// Whether this feature reads per-camera setting overrides dynamically at
+    /// render time without reconstructing the feature instance.
+    fn handles_camera_override_settings(&self) -> bool {
+        false
+    }
 }
 
 pub(crate) struct ScriptFeatureAdapter<F>(pub(crate) F);

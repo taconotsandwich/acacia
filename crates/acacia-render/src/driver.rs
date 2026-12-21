@@ -185,6 +185,7 @@ impl<'a> RenderFrame<'a> {
     ) -> Self {
         world.remove_resource::<crate::CurrentRenderZones>();
         world.remove_resource::<CurrentRenderCameraOutput>();
+        world.remove_resource::<crate::camera_overrides::CurrentCameraRenderOverrides>();
         run_frame_passes(world, frame_target, target_settings);
         Self {
             graph,
@@ -374,6 +375,18 @@ impl RenderFrame<'_> {
         }
 
         warmup::install_output_context(world, &output);
+        let pipeline = resolve_output_pipeline(world, output.renderer, output.kind);
+        let has_overrides = world
+            .get_resource::<crate::camera_overrides::CurrentCameraRenderOverrides>()
+            .is_some_and(|current| !current.0.is_empty());
+        if has_overrides && let Err(errors) = pipeline.validate_for_output(self.frame_target.output_resource()) {
+            for error in &errors {
+                tracing::error!("render pipeline validation failed with camera overrides: {error}");
+            }
+            self.frame_target
+                .record_render_failure(Box::new(RenderDriverError::PipelineValidation(errors)));
+            return false;
+        }
 
         self.graph.clear();
         let viewport = crate::engine::viewport_pixel_rect(output.viewport, output_width.max(1), output_height.max(1));
@@ -412,8 +425,7 @@ impl RenderFrame<'_> {
         };
         let (_, _, render_width, render_height) = self.graph.viewport_rect();
         // A capture is a still no later frame resolves, so it never jitters.
-        let jitters = !output.capture
-            && with_output_pipeline(world, output.renderer, output.kind, |pipeline| pipeline.jitters(world));
+        let jitters = !output.capture && pipeline.jitters(world);
         world.resource_mut::<CurrentRenderCameraOutput>().jitters = jitters;
         begin_view_history(
             world,
@@ -429,29 +441,22 @@ impl RenderFrame<'_> {
 
         crate::zones::set_output_zones(world, output.zone_query.clone(), output.zone_anchor);
         // Whether a feature samples motion can depend on the output's zones.
-        let motion_vectors = !output.capture
-            && with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
-                pipeline.reads_motion(world)
-            });
+        let motion_vectors = !output.capture && pipeline.reads_motion(world);
         world.resource_mut::<CurrentRenderCameraOutput>().motion_vectors = motion_vectors;
 
-        let preparers: Vec<PrepareRenderOutput> =
-            with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
-                world
-                    .get_resource::<RenderOutputPreparers>()
-                    .map(|preparers| {
-                        preparers
-                            .preparers
-                            .iter()
-                            .filter(|entry| {
-                                entry.features.is_empty()
-                                    || entry.features.iter().any(|id| pipeline.draws_feature(id, world))
-                            })
-                            .map(|entry| entry.prepare)
-                            .collect()
+        let preparers: Vec<PrepareRenderOutput> = world
+            .get_resource::<RenderOutputPreparers>()
+            .map(|preparers| {
+                preparers
+                    .preparers
+                    .iter()
+                    .filter(|entry| {
+                        entry.features.is_empty() || entry.features.iter().any(|id| pipeline.draws_feature(id, world))
                     })
-                    .unwrap_or_default()
-            });
+                    .map(|entry| entry.prepare)
+                    .collect()
+            })
+            .unwrap_or_default();
         for prepare in preparers {
             prepare(world);
         }
@@ -469,10 +474,16 @@ impl RenderFrame<'_> {
             .with_is_capture(output.capture)
             .with_clear_mode(output.clear_mode)
             .with_renderer(output.renderer);
-        world.insert_resource(crate::script_feature::CurrentScriptRenderCamera(script_camera));
+        world.insert_resource(crate::script_feature::CurrentScriptRenderCamera(script_camera.clone()));
+        crate::pipeline_events::emit_render_pipeline_event(
+            world,
+            &crate::pipeline_events::RenderPipelineEvent::camera_event(
+                crate::pipeline_events::RenderPipelineEventKind::BeginCameraRendering,
+                script_camera.clone(),
+            ),
+        );
         let graph = &mut *self.graph;
         let world_ref: &World = world;
-        let pipeline = with_output_pipeline(world_ref, output.renderer, output.kind, Clone::clone);
         let mut warm_plans = Vec::new();
         pipeline.build_output_graph_observed(
             graph,
@@ -521,6 +532,13 @@ impl RenderFrame<'_> {
             kept
         };
         keep_view_history(world, view, kept, output.capture);
+        crate::pipeline_events::emit_render_pipeline_event(
+            world,
+            &crate::pipeline_events::RenderPipelineEvent::camera_event(
+                crate::pipeline_events::RenderPipelineEventKind::EndCameraRendering,
+                script_camera,
+            ),
+        );
         self.last_output_succeeded = succeeded;
         succeeded
     }
@@ -556,6 +574,97 @@ fn with_output_pipeline<R>(
         Some(pipeline) => f(pipeline),
         None => f(&world.resource::<AcaciaRenderer>()),
     }
+}
+
+/// Resolve the effective [`AcaciaRenderer`] for an output after layering
+/// [`crate::CameraRenderOverrides`] above the camera's assigned renderer.
+pub(super) fn resolve_output_pipeline(
+    world: &mut World,
+    renderer: Option<AssetId>,
+    kind: Option<CameraSourceKind>,
+) -> AcaciaRenderer {
+    let mut pipeline = with_output_pipeline(world, renderer, kind, Clone::clone);
+    let overrides = world
+        .get_resource::<crate::camera_overrides::CurrentCameraRenderOverrides>()
+        .map(|current| current.0.clone())
+        .unwrap_or_default();
+    if overrides.is_empty() {
+        return pipeline;
+    }
+    for (feature_id, &enabled) in &overrides.feature_enabled {
+        let Some(entry) = pipeline.entry(feature_id) else {
+            continue;
+        };
+        if enabled {
+            pipeline.set_feature_enabled(feature_id, true);
+        } else if !entry.feature.handles_camera_override_disable() {
+            pipeline.set_feature_enabled(feature_id, false);
+        }
+    }
+    let camera_kind = kind.unwrap_or(CameraSourceKind::Camera3D);
+    for (feature_id, settings_map) in &overrides.feature_settings {
+        let Some(existing) = pipeline.entry(feature_id).cloned() else {
+            continue;
+        };
+        if existing.feature.handles_camera_override_settings() {
+            continue;
+        }
+        let mut merged = existing.settings.clone();
+        let mut valid = true;
+        for (key, value) in settings_map {
+            match crate::camera_overrides::setting_value_to_binary_value(value) {
+                Ok(encoded) => {
+                    merged.insert(key.clone(), encoded);
+                }
+                Err(error) => {
+                    tracing::warn!("camera override setting {feature_id}.{key} skipped: {error}");
+                    valid = false;
+                    break;
+                }
+            }
+        }
+        if !valid {
+            continue;
+        }
+        let Ok(encoded_key) = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(merged.clone())) else {
+            continue;
+        };
+        let cached = world
+            .get_resource::<crate::camera_overrides::CameraOverrideFeatureCache>()
+            .and_then(|cache| cache.get(feature_id, camera_kind, &encoded_key));
+        let feature = if let Some(feature) = cached {
+            feature
+        } else {
+            let constructed = world
+                .get_resource::<crate::config::RenderFeatureConstructorRegistry>()
+                .and_then(|registry| match registry.construct(feature_id, &merged, camera_kind) {
+                    Ok(feature) => Some(Arc::from(feature)),
+                    Err(error) => {
+                        tracing::warn!("camera override setting for {feature_id} failed: {error}");
+                        None
+                    }
+                });
+            let Some(feature) = constructed else {
+                continue;
+            };
+            if world
+                .get_resource::<crate::camera_overrides::CameraOverrideFeatureCache>()
+                .is_none()
+            {
+                world.insert_resource(crate::camera_overrides::CameraOverrideFeatureCache::default());
+            }
+            world
+                .resource_mut::<crate::camera_overrides::CameraOverrideFeatureCache>()
+                .insert(feature_id.clone(), camera_kind, encoded_key, Arc::clone(&feature));
+            feature
+        };
+        let mut replacement = crate::pipeline::FeatureEntry::from_arc(feature, existing.enabled());
+        replacement.event = existing.event;
+        replacement.order = existing.order;
+        replacement.settings = merged;
+        pipeline.replace_entry(replacement);
+    }
+    pipeline
 }
 
 fn output_target_settings(settings: &RenderTargetSettings, capture: bool) -> RenderTargetSettings {
@@ -673,7 +782,19 @@ fn render_admitted_frame_owned<P>(
     let mut graph = world.remove_resource::<RhiRenderGraph>().unwrap();
     {
         let frame = RenderFrame::begin(world, &mut graph, frame_target, target_settings);
+        crate::pipeline_events::emit_render_pipeline_event(
+            world,
+            &crate::pipeline_events::RenderPipelineEvent::frame(
+                crate::pipeline_events::RenderPipelineEventKind::BeginFrameRendering,
+            ),
+        );
         render(world, frame, plan);
+        crate::pipeline_events::emit_render_pipeline_event(
+            world,
+            &crate::pipeline_events::RenderPipelineEvent::frame(
+                crate::pipeline_events::RenderPipelineEventKind::EndFrameRendering,
+            ),
+        );
     }
     world.insert_resource(graph);
     // After every output, so a capture copies the frame as finally composed.
@@ -747,6 +868,11 @@ fn resolve_output_target(
     world.insert_resource(textures);
     world.insert_resource(render_textures);
     target.map(|target| (target.color_texture, target.width, target.height))
+}
+
+#[cfg(test)]
+pub(crate) fn install_output_context_for_test(world: &mut World, output: &RenderOutputDescriptor) {
+    warmup::install_output_context(world, output);
 }
 
 #[cfg(test)]

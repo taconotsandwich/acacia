@@ -123,7 +123,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         | "PrismaticJoint2D"
         | "DistanceJoint"
         | "SpringJoint2D" => Some("acacia-physics2d"),
-        "TextRenderer" => Some("acacia-rendering"),
+        "TextRenderer" | "CameraRenderOverrides" => Some("acacia-rendering"),
         "UICanvas" => Some("acacia-ui"),
         "NavMeshAgent3D" | "NavMeshSurface3D" | "NavMeshObstacle3D" => Some("acacia-navigation3d"),
         "NavMeshAgent2D" | "NavMeshSurface2D" | "NavMeshObstacle2D" => Some("acacia-navigation2d"),

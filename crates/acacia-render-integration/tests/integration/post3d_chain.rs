@@ -156,6 +156,7 @@ fn authored_3d_ui_chain() -> AcaciaRendererConfig {
             order: None,
         })
         .collect(),
+        drawn_pass_tags: Vec::new(),
     }
 }
 

@@ -8,6 +8,7 @@ fn authored_2d_runtime_config() -> RuntimeConfig {
         rendering_path: None,
         settings: acacia_binary::Table::from([("isometric_angle".to_owned(), acacia_binary::Value::Float(30.0))]),
         features: Vec::new(),
+        drawn_pass_tags: Vec::new(),
     };
     let id = acacia_core::AssetId::from_stable_name("runtime-2d-renderer");
     RuntimeConfig {

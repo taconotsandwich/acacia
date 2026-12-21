@@ -1,10 +1,8 @@
-use acacia_core::AssetState;
-use acacia_core::Entity;
-use acacia_ecs::Active;
-use acacia_ecs::RenderLayers;
-use acacia_ecs::WorldTransform3D;
+use acacia_core::{AssetState, Entity, Frustum};
 use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_ecs::{Active, RenderLayers, World, WorldTransform3D};
 use acacia_loader::AssetServer;
+use acacia_render::CullingParams;
 
 use crate::camera_selection3d::{ExclusiveCamera3D, select_main_camera_3d};
 use crate::camera3d::Camera3D;
@@ -128,6 +126,52 @@ pub fn frustum_cull_system(
             visibility.set(entity.index(), true);
         }
     }
+}
+
+/// Perform 3D frustum and render-layer visibility culling against `world` for
+/// script [`CullingParams`].
+pub fn cull_3d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
+    let culling_mask = params.culling_mask();
+    if culling_mask == 0 || !params.view_matrix().is_finite() || !params.projection_matrix().is_finite() {
+        return Vec::new();
+    }
+    let frustum = Frustum::from_view_proj(params.projection_matrix() * params.view_matrix());
+    let mut visible = Vec::new();
+
+    world.query_each::<(
+        Entity,
+        &WorldTransform3D,
+        &MeshFilter,
+        Option<&RenderLayers>,
+        Option<&crate::SkinnedMeshRenderer>,
+    ), Active, ()>(|(entity, transform, mesh_filter, layers, skinned)| {
+        let entity_layers = layers.copied().unwrap_or_default();
+        if !entity_layers.intersects(culling_mask) {
+            return;
+        }
+        let Some(mesh) = mesh_filter.mesh.get() else {
+            return;
+        };
+        let (center, radius) = render_bounding_sphere(&mesh.bounds(), transform, skinned);
+        if frustum.contains_sphere(center, radius) {
+            visible.push(entity);
+        }
+    });
+
+    world.query_each::<(Entity, &WorldTransform3D, &BillboardRenderer, Option<&RenderLayers>), Active, ()>(
+        |(entity, transform, billboard, layers)| {
+            let entity_layers = layers.copied().unwrap_or_default();
+            if !entity_layers.intersects(culling_mask) {
+                return;
+            }
+            let radius = billboard_bounding_radius(billboard.size, transform.scale());
+            if frustum.contains_sphere(transform.position(), radius) {
+                visible.push(entity);
+            }
+        },
+    );
+
+    visible
 }
 
 #[cfg(test)]

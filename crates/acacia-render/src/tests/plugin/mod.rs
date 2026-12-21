@@ -65,6 +65,7 @@ fn the_render_core_switches_the_quality_level_at_the_start_of_the_next_frame() {
         rendering_path: None,
         settings: acacia_binary::Table::new(),
         features: Vec::new(),
+        drawn_pass_tags: Vec::new(),
     };
     let manifest = acacia_loader::RendererManifest {
         renderers: vec![acacia_loader::BakedRenderer {

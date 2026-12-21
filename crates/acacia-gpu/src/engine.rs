@@ -15,6 +15,7 @@ pub struct RenderTextureState {
     pub sample_count: u32,
     pub color_texture: Option<GpuTextureId>,
     pub(crate) depth_texture: Option<GpuTextureId>,
+    pub(crate) gpu_backing: Option<(crate::device::GpuDevice, crate::api::Texture)>,
 }
 
 impl RenderTextureState {

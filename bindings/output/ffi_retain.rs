@@ -1583,6 +1583,26 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_camera3d_set_culling_mask();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_camera3d_world_to_screen();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_add();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_clear_all();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_clear_feature_enabled();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_clear_feature_setting();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_get_feature_enabled();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_get_feature_setting();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_is_empty();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_remove();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_set_feature_enabled();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_set_feature_setting();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_capsule_collider2d_get();
         #[cfg(feature = "acacia-physics2d")]
@@ -2933,6 +2953,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_readback_release();
         #[cfg(feature = "acacia-compute")]
         fn acacia_readback_request_buffer();
+        #[cfg(feature = "acacia-compute")]
+        fn acacia_readback_request_texture();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_reflection_probe_data_values();
         #[cfg(feature = "acacia-rendering3d")]
@@ -2978,9 +3000,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_render_pipeline_apply_config();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_render_pipeline_event_get_camera();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_render_pipeline_events_set_callback();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_render_pipeline_frame_abort_graph();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_render_pipeline_frame_begin_graph();
+        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+        fn acacia_render_pipeline_frame_cull();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_render_pipeline_frame_execute_graph();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
@@ -5717,6 +5745,26 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_camera3d_set_culling_mask as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_camera3d_world_to_screen as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_add as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_clear_all as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_clear_feature_enabled as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_clear_feature_setting as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_get_feature_enabled as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_get_feature_setting as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_is_empty as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_remove as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_set_feature_enabled as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_set_feature_setting as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_capsule_collider2d_get as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
@@ -7067,6 +7115,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_readback_release as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_readback_request_buffer as *const () as usize);
+    #[cfg(feature = "acacia-compute")]
+    black_box(acacia_readback_request_texture as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_reflection_probe_data_values as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
@@ -7112,9 +7162,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_render_pipeline_apply_config as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_render_pipeline_event_get_camera as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_render_pipeline_events_set_callback as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_render_pipeline_frame_abort_graph as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_render_pipeline_frame_begin_graph as *const () as usize);
+    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
+    black_box(acacia_render_pipeline_frame_cull as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_render_pipeline_frame_execute_graph as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]

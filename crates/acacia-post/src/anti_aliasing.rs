@@ -4,7 +4,8 @@
 //! canonical `ldr` slot and produces `anti_aliased_ldr` for downstream
 //! compositing.
 
-use acacia_core::{SettingBlock, SettingSchema};
+use acacia_core::{SettingBlock, SettingSchema, SettingValue};
+use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupLayout, RenderPipeline, ShaderModuleDescriptor};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, api::ShaderArtifactPackage};
 use acacia_render::RenderPassEvent;
@@ -81,6 +82,36 @@ impl AcaciaAntiAliasingFeature {
     pub fn config(&self) -> AntiAliasingConfig {
         self.config
     }
+
+    pub(crate) fn view_config(&self, world: &World) -> AntiAliasingConfig {
+        let mut base = self.config;
+        if let Some(overrides) = acacia_render::engine::current_camera_render_overrides(world) {
+            if let Some(SettingValue::Enum(mode)) = overrides.feature_setting(self.id(), "mode") {
+                base.mode = if *mode == 0 {
+                    AntiAliasingMode::None
+                } else {
+                    AntiAliasingMode::Fxaa
+                };
+            }
+            if let Some(SettingValue::U32(quality)) = overrides.feature_setting(self.id(), "quality") {
+                base.quality = *quality;
+            }
+            if let Some(SettingValue::F32(sharpness)) = overrides.feature_setting(self.id(), "sharpness")
+                && sharpness.is_finite()
+                && *sharpness >= 0.0
+            {
+                base.sharpness = *sharpness;
+            }
+            if let Some(enabled) = overrides.feature_enabled(self.id()) {
+                base.mode = if enabled {
+                    AntiAliasingMode::Fxaa
+                } else {
+                    AntiAliasingMode::None
+                };
+            }
+        }
+        base
+    }
 }
 
 impl Default for AcaciaAntiAliasingFeature {
@@ -116,7 +147,8 @@ impl AcaciaRenderFeature for AcaciaAntiAliasingFeature {
 
     fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
         let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
-            if !self.is_active() {
+            let config = self.view_config(world);
+            if config.mode == AntiAliasingMode::None {
                 return;
             }
 
@@ -125,7 +157,7 @@ impl AcaciaRenderFeature for AcaciaAntiAliasingFeature {
                 .map(|settings| *settings)
                 .unwrap_or_default()
                 .ldr_format;
-            let settings = AntiAliasingSettings::from_config(self.config);
+            let settings = AntiAliasingSettings::from_config(config);
             let shader_package = crate::shader_package::fixed(world, "anti_aliasing");
             let params_stream = self.params.clone();
 
@@ -229,6 +261,10 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaAntiAliasingFeature {
             sharpness: setting_f32(settings, "sharpness")?,
         };
         Ok(())
+    }
+
+    fn handles_camera_override_settings(&self) -> bool {
+        true
     }
 }
 

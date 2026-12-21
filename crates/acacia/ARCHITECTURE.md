@@ -48,9 +48,9 @@ Package: none. Zone: runtime.
   `tilemap2d` and `tilemap3d`, `terrain2d` and `terrain3d` are the per-dimension submodules of the `acacia-tilemap`
   and `acacia-terrain` script modules, each on with its own package.
 - Modules listing items by name per C# namespace: `animation` (`acacia-core`'s `Playback*`; either animation package),
-  `compute` (`ComputeBufferType`), `physics` (`BodyType`, `CombineMode`, `PhysicsEventPhase`, `CollisionFilter`,
+  `compute` (`ComputeBufferType`, `AsyncGpuReadback`, `GpuReadbackRequest`), `physics` (`BodyType`, `CombineMode`, `PhysicsEventPhase`, `CollisionFilter`,
   `CollisionSettings`; either physics package), `post` (its 3D overrides with `acacia-rendering3d`), `rendering`
-  (camera, sort, texture, `Font`, `TextRenderer`, `ColorSpace`, `RenderLayerSettings`, `TextureWrapMode`, `RenderPassEvent`, `MaterialPassTag`,
+  (camera, `CameraRenderOverrides`, `CullingParams`, `CullingResults`, `RenderPipelineEvents`/`RenderPipelineEvent`/`RenderPipelineEventKind`, sort, texture, `Font`, `TextRenderer`, `ColorSpace`, `RenderLayerSettings`, `TextureWrapMode`, `RenderPassEvent`, `MaterialPassTag`,
   `AcaciaRenderPipeline`, `AcaciaRenderPipelineFrame`, script feature passes), `rendering3d` (`acacia-render3d`, `acacia-material`, `acacia-mesh`, `acacia-line`, the 3D
   settings of `acacia-render` and `acacia-post`, `FilterMode`, `SkinInfluence`), `persistence` (`acacia-storage`, save
   types, `Options`, `OptionsType`, `SaveSystem` with `script`) and `window` (`acacia-window`, `WindowMode`,

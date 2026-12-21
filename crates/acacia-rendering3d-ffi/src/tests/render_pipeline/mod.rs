@@ -1,10 +1,9 @@
 use acacia_ecs::World;
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, RenderPassEvent, engine::RhiRenderGraph};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderer, RenderPassEvent};
 use acacia_rendering_ffi::render_pipeline::{
-    acacia_render_pipeline_apply_config, acacia_render_pipeline_get_feature_count,
-    acacia_render_pipeline_get_feature_enabled, acacia_render_pipeline_get_feature_id,
-    acacia_render_pipeline_get_feature_name, acacia_render_pipeline_set_feature_enabled,
+    acacia_render_pipeline_apply_config, acacia_renderer_get_feature_count, acacia_renderer_get_feature_enabled,
+    acacia_renderer_get_feature_id, acacia_renderer_get_feature_name, acacia_renderer_set_feature_enabled,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -99,10 +98,20 @@ fn setup_populated() -> World {
     world
 }
 
+fn feature_count() -> i32 {
+    // SAFETY: null renderer id addresses the default 3D renderer.
+    unsafe { acacia_renderer_get_feature_count(0, std::ptr::null()) }
+}
+
+fn feature_enabled(index: i32) -> u8 {
+    // SAFETY: null renderer id addresses the default 3D renderer.
+    unsafe { acacia_renderer_get_feature_enabled(0, std::ptr::null(), index) }
+}
+
 fn feature_id(index: i32) -> String {
     let mut buf = [0u8; 128];
-    // SAFETY: `buf` is `buf.len()` writable bytes.
-    let len = unsafe { acacia_render_pipeline_get_feature_id(index, buf.as_mut_ptr(), buf.len() as i32) };
+    // SAFETY: null renderer id addresses the default 3D renderer; `buf` is `buf.len()` writable bytes.
+    let len = unsafe { acacia_renderer_get_feature_id(0, std::ptr::null(), index, buf.as_mut_ptr(), buf.len() as i32) };
     assert!(len > 0);
     std::str::from_utf8(&buf[..len as usize]).unwrap().to_string()
 }

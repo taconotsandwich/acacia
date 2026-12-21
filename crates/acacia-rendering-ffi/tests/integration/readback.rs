@@ -13,17 +13,18 @@ use acacia_gpu::{
 use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat};
 use acacia_render::config::assemble_default_renderers;
 use acacia_render::{
-    AcaciaRenderPipelineFrame, AcaciaRenderer, CameraRenderers, CameraSourceKind, CurrentRenderCamera,
+    AcaciaRenderPipelineFrame, AcaciaRenderer, CameraRenderers, CameraSourceKind, CullingParams, CurrentRenderCamera,
     FrameTargetDescriptor, FrameTargetKind, KindCameras, RenderFrame, RenderOutputDescriptor, RenderOutputPreparers,
-    RenderPipelineCallback, RenderPipelineOverrideError, ScreenCaptureRequests, engine::RhiRenderGraph,
-    install_render_pipeline_host, render_pipeline_system,
+    RenderPipelineCallback, RenderPipelineEventKind, RenderPipelineOverrideError, ScreenCaptureRequests,
+    engine::RhiRenderGraph, install_render_pipeline_host, render_pipeline_system,
 };
 use acacia_rendering_ffi::render_pipeline::{
     acacia_raster_pass_begin, acacia_raster_pass_clear, acacia_raster_pass_end, acacia_raster_pass_write_color,
-    acacia_render_graph_frame_output, acacia_render_pipeline_frame_abort_graph,
-    acacia_render_pipeline_frame_begin_graph, acacia_render_pipeline_frame_execute_graph,
-    acacia_render_pipeline_frame_render_camera, acacia_render_pipeline_frame_render_cameras,
-    enter_render_pipeline_frame,
+    acacia_render_graph_frame_output, acacia_render_pipeline_event_get_camera,
+    acacia_render_pipeline_events_set_callback, acacia_render_pipeline_frame_abort_graph,
+    acacia_render_pipeline_frame_begin_graph, acacia_render_pipeline_frame_cull,
+    acacia_render_pipeline_frame_execute_graph, acacia_render_pipeline_frame_render_camera,
+    acacia_render_pipeline_frame_render_cameras, enter_render_pipeline_frame,
 };
 use acacia_rendering_ffi::screen_capture::{
     acacia_screen_capture_get_data, acacia_screen_capture_poll, acacia_screen_capture_release,
@@ -365,6 +366,149 @@ fn frame_c_abi_drives_cameras_passes_and_unwind_recovery() {
     assert_eq!(target.render_failure(), None);
     assert_eq!(*graph_status.lock().unwrap(), Some(StatusCode::Ok));
     acacia_render_pipeline_frame_abort_graph();
+
+    if let Some(gpu) = world.remove_resource::<GpuDevice>() {
+        gpu.poll_and_destroy().expect("frame FFI GPU resources retire");
+    }
+}
+
+#[test]
+fn frame_cull_and_pipeline_events_c_abi_round_trip() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut world, target) = setup_frame_world(gpu, FrameTargetKind::Test);
+
+    fn mock_culler(_: &World, params: &CullingParams) -> Vec<Entity> {
+        if params.culling_mask() & 0b01 != 0 {
+            vec![Entity::new(501, 2), Entity::new(502, 1)]
+        } else {
+            Vec::new()
+        }
+    }
+    world
+        .resource_mut::<CameraRenderers>()
+        .register_kind_culler(CameraSourceKind::Camera3D, mock_culler);
+
+    static RECORDED_EVENTS: Mutex<Vec<(u8, u8, Option<u32>)>> = Mutex::new(Vec::new());
+    unsafe extern "C" fn record_event(kind: u8, has_camera: u8) {
+        let cam_entity = if has_camera != 0 {
+            let mut entity = 0_u64;
+            let mut cam_kind = 0_i32;
+            let mut w = 0_u32;
+            let mut h = 0_u32;
+            let mut mask = 0_u32;
+            let mut clear = 0_u8;
+            let mut flags = 0_u8;
+            let mut vp = [0.0_f32; 4];
+            let mut renderer = [0_u8; 16];
+            // SAFETY: all local buffers are valid writable storage.
+            let status = unsafe {
+                acacia_render_pipeline_event_get_camera(
+                    Out::from(&mut entity),
+                    Out::from(&mut cam_kind),
+                    Out::from(&mut w),
+                    Out::from(&mut h),
+                    Out::from(&mut mask),
+                    Out::from(&mut clear),
+                    Out::from(&mut flags),
+                    vp.as_mut_ptr(),
+                    renderer.as_mut_ptr(),
+                )
+            };
+            assert_eq!(status, StatusCode::Ok);
+            Some(entity as u32)
+        } else {
+            None
+        };
+        RECORDED_EVENTS.lock().unwrap().push((kind, has_camera, cam_entity));
+    }
+
+    struct CullHost(Arc<Mutex<Vec<u64>>>);
+    impl RenderPipelineCallback for CullHost {
+        fn render_frame(&self, frame: &mut AcaciaRenderPipelineFrame<'_>) -> Result<(), RenderPipelineOverrideError> {
+            enter_render_pipeline_frame(frame, || {
+                let id = glam::Mat4::IDENTITY.to_cols_array();
+                let mut count = 0_i32;
+                let mut first_buf = [0_u64; 1];
+                // SAFETY: `id` has 16 floats and `first_buf` has 1 writable u64.
+                let st1 = unsafe {
+                    acacia_render_pipeline_frame_cull(
+                        id.as_ptr(),
+                        id.as_ptr(),
+                        0b01,
+                        1,
+                        0,
+                        0,
+                        first_buf.as_mut_ptr(),
+                        1,
+                        Out::from(&mut count),
+                    )
+                };
+                assert_eq!(st1, StatusCode::Ok);
+                assert_eq!(count, 2);
+
+                let mut full_buf = vec![0_u64; count as usize];
+                let mut count2 = 0_i32;
+                // SAFETY: `id` has 16 floats and `full_buf` has `count` writable u64s.
+                let st2 = unsafe {
+                    acacia_render_pipeline_frame_cull(
+                        id.as_ptr(),
+                        id.as_ptr(),
+                        0b01,
+                        1,
+                        0,
+                        0,
+                        full_buf.as_mut_ptr(),
+                        count,
+                        Out::from(&mut count2),
+                    )
+                };
+                assert_eq!(st2, StatusCode::Ok);
+                assert_eq!(count2, 2);
+                *self.0.lock().unwrap() = full_buf;
+                assert_eq!(acacia_render_pipeline_frame_render_cameras(), StatusCode::Ok);
+            });
+            Ok(())
+        }
+    }
+
+    let culled = Arc::new(Mutex::new(Vec::new()));
+    install_render_pipeline_host(&mut world, Arc::new(CullHost(Arc::clone(&culled))));
+    RECORDED_EVENTS.lock().unwrap().clear();
+
+    {
+        let _lock = WORLD_PTR_LOCK.lock().unwrap();
+        enter_world(&mut world, |scope| {
+            // SAFETY: `record_event` is a valid non-unwinding `extern "C"` fn pointer.
+            let set_status = unsafe { acacia_render_pipeline_events_set_callback(Some(record_event)) };
+            assert_eq!(set_status, StatusCode::Ok);
+            scope.with_mut(render_pipeline_system);
+            // SAFETY: null clears the callback.
+            let clear_status = unsafe { acacia_render_pipeline_events_set_callback(None) };
+            assert_eq!(clear_status, StatusCode::Ok);
+        })
+        .expect("no world is bound");
+    }
+
+    assert_eq!(target.render_failure(), None);
+    assert_eq!(
+        *culled.lock().unwrap(),
+        vec![pack_entity(Entity::new(501, 2)), pack_entity(Entity::new(502, 1)),]
+    );
+    assert_eq!(
+        *RECORDED_EVENTS.lock().unwrap(),
+        vec![
+            (RenderPipelineEventKind::BeginFrameRendering as u8, 0, None),
+            (RenderPipelineEventKind::BeginCameraRendering as u8, 1, Some(10)),
+            (RenderPipelineEventKind::EndCameraRendering as u8, 1, Some(10)),
+            (RenderPipelineEventKind::BeginCameraRendering as u8, 1, Some(20)),
+            (RenderPipelineEventKind::EndCameraRendering as u8, 1, Some(20)),
+            (RenderPipelineEventKind::BeginCameraRendering as u8, 1, Some(30)),
+            (RenderPipelineEventKind::EndCameraRendering as u8, 1, Some(30)),
+            (RenderPipelineEventKind::EndFrameRendering as u8, 0, None),
+        ]
+    );
 
     if let Some(gpu) = world.remove_resource::<GpuDevice>() {
         gpu.poll_and_destroy().expect("frame FFI GPU resources retire");

@@ -48,6 +48,7 @@ fn authored_2d_post_chain() -> AcaciaRendererConfig {
             order: None,
         })
         .collect(),
+        drawn_pass_tags: Vec::new(),
     }
 }
 

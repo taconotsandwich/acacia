@@ -19,19 +19,23 @@ Package: `acacia-rendering`. Zone: runtime.
   by `(kind, renderer)`, `acacia_renderer_get_setting_info` (native
   `SettingSchema`), `acacia_render_pipeline_apply_config` (routed through
   `assemble_renderers`), `acacia_render_feature_register` (host-driven
-  script render feature registration), active-frame pipeline control
-  (`acacia_render_pipeline_frame_render_cameras`, `_render_camera`,
-  `_begin_graph`, `_execute_graph`, `_abort_graph` over
-  `enter_render_pipeline_frame`), scoped render graph and pass builders
-  (`acacia_render_graph_*`, `acacia_render_graph_context_*`,
-  `acacia_raster_pass_*`, `acacia_compute_pass_*` over `enter_render_graph`),
-  and the quality level (`acacia_render_pipeline_get_quality_level`,
-  `_set_quality_level`, with -1 for automatic selection).
+  script render feature registration), active-frame pipeline control and
+  culling (`acacia_render_pipeline_frame_render_cameras`, `_render_camera`,
+  `_begin_graph`, `_execute_graph`, `_abort_graph`, `_cull` over
+  `enter_render_pipeline_frame`), pipeline lifecycle event callbacks
+  (`acacia_render_pipeline_events_set_callback`, `_event_get_camera`),
+  scoped render graph and pass builders (`acacia_render_graph_*`,
+  `acacia_render_graph_context_*`, `acacia_raster_pass_*`,
+  `acacia_compute_pass_*` over `enter_render_graph`), and the quality level
+  (`acacia_render_pipeline_get_quality_level`, `_set_quality_level`, with
+  -1 for automatic selection).
 - Exports `acacia_render_zones_get` for the output being drawn, and
   `acacia_graphics_snapshot`, the active backend and adapter as JSON.
 - Exports `acacia_text_renderer_*` (`FfiTextRenderer`, deferred overlay
-  writes, component probe 65) over `acacia-render`'s `TextRenderer`, and
-  registers `"acacia.text.font"` as a requested asset.
+  writes, component probe 65) over `acacia-render`'s `TextRenderer`,
+  `acacia_camera_render_overrides_*` (deferred overlay writes, component
+  probe 86) over `CameraRenderOverrides`, and registers `"acacia.text.font"`
+  as a requested asset.
 - Answers loaded-asset queries for `Texture` handles.
 - Shares code with sibling `-ffi` crates: `RemovedGpuResources` and the
   generic particle system exports the 2D and 3D particle `-ffi` crates
@@ -43,9 +47,10 @@ Package: `acacia-rendering`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | The `domain_ffi_exports!` table; `register` |
 | `texture` | RuntimeTexture lifecycle, pixels, properties, image upload; render textures; blit |
+| `camera_overrides` | `acacia_camera_render_overrides_*` component exports with deferred script overlay |
 | `text_renderer` | `FfiTextRenderer` and `acacia_text_renderer_*` component exports with deferred script overlay |
 | `screen_capture`, `render_zones`, `graphics` | Captures, zone query handles, adapter snapshot |
-| `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, quality level (`quality.rs`), active-frame scope and C ABI (`frame.rs`), scoped `RenderGraph` / `RasterPassBuilder` / `ComputePassBuilder` / feature registration (`render_graph.rs`) |
+| `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, quality level (`quality.rs`), active-frame scope, culling and C ABI (`frame.rs`), lifecycle event callbacks (`events.rs`), scoped `RenderGraph` / `RasterPassBuilder` / `ComputePassBuilder` / feature registration (`render_graph.rs`) |
 | `gpu_resources` | `GpuResourcesMask` and `RemovedGpuResources` |
 | `particle_system`, `particle_system_testkit` | Shared particle exports; their shared test suite |
 | `registration`, `loaded_asset` | `register` and the `Texture` loaded-asset query |

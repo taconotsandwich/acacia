@@ -52,6 +52,7 @@ fn a_2d_renderer_applies_the_isometric_angle_it_sets_and_only_a_valid_one() {
         rendering_path: None,
         settings,
         features: Vec::new(),
+        drawn_pass_tags: Vec::new(),
     };
     let angle = |degrees: f64| Table::from([("isometric_angle".to_owned(), Value::Float(degrees))]);
     let mut world = World::new();

@@ -37,7 +37,7 @@ pub(crate) enum RasterOp {
         sigma: f32,
     },
     DrawRendererList {
-        desc: RendererListDesc,
+        desc: Box<RendererListDesc>,
     },
     DrawMesh {
         desc: DrawMeshDesc,
@@ -283,7 +283,7 @@ impl<'g> RasterPassBuilder<'g> {
                 name: "projection_matrix".to_owned(),
             });
         }
-        self.ops.push(RasterOp::DrawRendererList { desc });
+        self.ops.push(RasterOp::DrawRendererList { desc: Box::new(desc) });
         Ok(())
     }
 

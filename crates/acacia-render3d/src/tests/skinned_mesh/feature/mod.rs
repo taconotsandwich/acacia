@@ -1,4 +1,6 @@
 use super::*;
+use acacia_ecs::World;
+use acacia_render::engine::{NativeRenderFeature, RhiRenderGraph};
 
 #[test]
 fn feature_metadata_is_stable() {

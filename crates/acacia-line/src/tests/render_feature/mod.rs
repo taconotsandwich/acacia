@@ -1,3 +1,4 @@
+use acacia_render::engine::{NativeRenderFeature, RhiRenderGraph};
 use acacia_render::feature::AcaciaRenderFeature;
 
 use super::*;

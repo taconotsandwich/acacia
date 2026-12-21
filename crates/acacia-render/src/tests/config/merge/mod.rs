@@ -149,6 +149,7 @@ fn config(asset_type: &str, features: Vec<(&str, bool, Table)>) -> AcaciaRendere
                 order: None,
             })
             .collect(),
+        drawn_pass_tags: Vec::new(),
     }
 }
 

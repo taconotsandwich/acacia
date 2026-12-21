@@ -6,6 +6,11 @@ pub fn register() {
             acacia_render::TextRenderer,
             crate::text_renderer::text_renderer_exists(world, entity),
         ),
+        86 => acacia_scripting_ffi::component_exists!(
+            86,
+            acacia_render::CameraRenderOverrides,
+            crate::camera_overrides::camera_render_overrides_exists(world, entity),
+        ),
         _ => None,
     });
     acacia_scripting_core::requested_assets::register::<Package>(&[

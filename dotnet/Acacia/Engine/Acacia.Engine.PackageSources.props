@@ -1678,6 +1678,8 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
     <Compile Include="Rendering/FontAsset.cs" />
+    <Compile Include="Rendering/CameraRenderOverrides.cs" />
+    <Compile Include="Enablement/CameraRenderOverrides.g.cs" />
     <Compile Include="Rendering/TextRenderer.cs" />
     <Compile Include="Enablement/TextRenderer.g.cs" />
     <Compile Include="Gizmos/GizmoAsset2D.cs" />
@@ -1774,6 +1776,8 @@
     <Compile Include="Rendering/ClearDesc.cs" />
     <Compile Include="Rendering/ComputeDispatchDesc.cs" />
     <Compile Include="Rendering/ComputePassBuilder.cs" />
+    <Compile Include="Rendering/CullingParams.cs" />
+    <Compile Include="Rendering/CullingResults.cs" />
     <Compile Include="Rendering/DrawMeshDesc.cs" />
     <Compile Include="Rendering/GraphBufferDesc.cs" />
     <Compile Include="Rendering/GraphBufferUsage.cs" />
@@ -1788,6 +1792,9 @@
     <Compile Include="Rendering/RenderGraphError.cs" />
     <Compile Include="Rendering/RenderGraphException.cs" />
     <Compile Include="Rendering/RenderPassEvent.cs" />
+    <Compile Include="Rendering/RenderPipelineEvent.cs" />
+    <Compile Include="Rendering/RenderPipelineEventKind.cs" />
+    <Compile Include="Rendering/RenderPipelineEvents.cs" />
     <Compile Include="Rendering/RenderSortCriteria.cs" />
     <Compile Include="Rendering/RenderStateBlock.cs" />
     <Compile Include="Rendering/RenderTextureHandle.cs" />
@@ -1813,7 +1820,6 @@
     <Compile Include="Rendering3D/Camera3D.Exposure.cs" />
     <Compile Include="Rendering3D/ExposureSettings.cs" />
     <Compile Include="Rendering3D/Camera3D.Rendering.cs" />
-    <Compile Include="Rendering3D/CameraEffects.cs" />
     <Compile Include="Rendering3D/CameraLens.cs" />
     <Compile Include="Rendering3D/EnvironmentEffects.cs" />
     <Compile Include="Enablement/Camera3D.g.cs" />

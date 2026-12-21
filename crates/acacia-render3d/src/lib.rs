@@ -7,7 +7,6 @@
 mod zone_overrides;
 
 pub mod camera3d;
-pub mod camera_effects;
 pub mod camera_lens;
 pub mod camera_selection3d;
 pub mod camera_serde;
@@ -37,7 +36,6 @@ pub mod static_instances;
 pub mod systems;
 pub mod visibility;
 
-pub use camera_effects::{CameraEffects, CameraEffectsError};
 pub use camera_lens::CameraLens;
 pub use camera_selection3d::{
     CaptureCamera3D, ExclusiveCamera3D, active_camera_frustum, main_camera_3d, render_camera_3d,

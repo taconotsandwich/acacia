@@ -68,12 +68,12 @@ fn release_ready_baseline(session: &mut EditorSession, deadline: Instant) -> u64
     }
 }
 
-fn edit_camera(session: &mut EditorSession, field: &str, value: &str) {
+fn edit_camera_component(session: &mut EditorSession, component: &str, field: &str, value: &str) {
     let response = acacia_editor::host::EditorHost::new().dispatch(
         session,
         EditorHostRequest::new("Acacia.Editor.World.WorldInspector.SetComponentField")
             .with_argument("node", fixture::CAMERA.into())
-            .with_argument("component", "Camera3D".into())
+            .with_argument("component", component.into())
             .with_argument("field", field.into())
             .with_argument("value", value.into()),
     );
@@ -161,19 +161,19 @@ fn game_view_depth_of_field_matches_the_player_and_live_camera_controls() {
     for storage in [FrameStorage::Gpu, FrameStorage::Memory] {
         parity.play_in_editor_through(storage, |session, render, shown| {
             assert_same_frame("defocused Game View", &shown, &parity.rendered);
-            edit_camera(session, "EffectsDepthOfField", "false");
+            edit_camera_component(session, "CameraRenderOverrides", "FeatureEnabled[0].Enabled", "false");
             assert_same_frame(
                 "disabled depth of field",
                 &settle_child(session, render, &shown, "disabled_dof"),
                 &sharp,
             );
-            edit_camera(session, "EffectsDepthOfField", "true");
+            edit_camera_component(session, "CameraRenderOverrides", "FeatureEnabled[0].Enabled", "true");
             assert_same_frame(
                 "re-enabled depth of field",
                 &settle_child(session, render, &sharp, "re_enabled_dof"),
                 &parity.rendered,
             );
-            edit_camera(session, "LensFocusDistance", "2.0");
+            edit_camera_component(session, "Camera3D", "LensFocusDistance", "2.0");
             assert_same_frame(
                 "focused Game View",
                 &settle_child(session, render, &parity.rendered, "focused_dof"),

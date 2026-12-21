@@ -2,7 +2,7 @@
 
 mod gpu;
 
-use acacia_core::{SettingBlock, SettingSchema};
+use acacia_core::{SettingBlock, SettingSchema, SettingValue};
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{f32_field, setting_f32, setting_u32, u32_field};
 use std::sync::Arc;
@@ -17,7 +17,7 @@ use acacia_render::reactive::REACTIVE;
 use acacia_render::{
     AcaciaRenderFeature, CurrentViewHistory, RenderTargetSettings, ResourceSizing, engine::RhiRenderGraph,
 };
-use acacia_render3d::{Camera3D, CameraEffects};
+use acacia_render3d::Camera3D;
 use acacia_rhi::TextureFormat;
 use glam::Vec2;
 
@@ -124,7 +124,7 @@ pub(crate) fn current_params(
 ) -> Option<MotionBlurParamsGpu> {
     let camera = world.get_resource::<CurrentRenderCamera>()?.entity?;
     let camera = world.get_component::<Camera3D>(camera)?;
-    let config = config_in_view(world, &camera, config)?;
+    let config = config_in_view(world, config)?;
     let history = world.get_resource::<CurrentViewHistory>()?;
     let view = world.get_resource::<CurrentRenderView>()?;
     let convergence = history.state().get_or_default::<acacia_render::RenderConvergence>();
@@ -158,15 +158,36 @@ pub(crate) fn current_params(
     })
 }
 
-fn config_in_view(world: &World, camera: &Camera3D, config: MotionBlurConfig) -> Option<MotionBlurConfig> {
+fn config_in_view(world: &World, config: MotionBlurConfig) -> Option<MotionBlurConfig> {
     if !crate::camera_effect_availability::available_in_view(world) {
         return None;
     }
-    crate::zone::in_view(
-        world,
-        crate::MotionBlurOverride::from_base(camera.effects().contains(CameraEffects::MOTION_BLUR), config),
-    )
-    .applied_to(config)
+    let overrides = acacia_render::engine::current_camera_render_overrides(world);
+    let camera_enabled = overrides
+        .as_ref()
+        .and_then(|o| o.feature_enabled("acacia::motion_blur"))
+        .unwrap_or(false);
+    let mut base = config;
+    if let Some(overrides) = overrides.as_ref() {
+        if let Some(SettingValue::F32(amount)) = overrides.feature_setting("acacia::motion_blur", "amount")
+            && amount.is_finite()
+            && (0.0..=1.0).contains(amount)
+        {
+            base.amount = *amount;
+        }
+        if let Some(SettingValue::F32(radius)) = overrides.feature_setting("acacia::motion_blur", "max_blur_radius")
+            && radius.is_finite()
+            && (0.0..=0.1).contains(radius)
+        {
+            base.max_blur_radius = *radius;
+        }
+        if let Some(SettingValue::U32(samples)) = overrides.feature_setting("acacia::motion_blur", "sample_count")
+            && (4..=64).contains(samples)
+        {
+            base.sample_count = *samples;
+        }
+    }
+    crate::zone::in_view(world, crate::MotionBlurOverride::from_base(camera_enabled, base)).applied_to(base)
 }
 
 fn hdr_format(world: &World) -> TextureFormat {
@@ -246,10 +267,10 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaMotionBlurFeature {
         else {
             return Ok(());
         };
-        let Some(camera) = world.get_component::<Camera3D>(camera) else {
+        let Some(_camera) = world.get_component::<Camera3D>(camera) else {
             return Ok(());
         };
-        if config_in_view(world, &camera, self.config).is_none() {
+        if config_in_view(world, self.config).is_none() {
             return Ok(());
         }
         let Some(gpu) = world.get_resource::<GpuDevice>() else {
@@ -288,6 +309,14 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaMotionBlurFeature {
             sample_count: setting_u32(settings, "sample_count")?,
         };
         Ok(())
+    }
+
+    fn handles_camera_override_disable(&self) -> bool {
+        true
+    }
+
+    fn handles_camera_override_settings(&self) -> bool {
+        true
     }
 }
 

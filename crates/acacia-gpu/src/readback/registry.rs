@@ -3,7 +3,7 @@ use std::sync::mpsc::{self, TryRecvError};
 
 use acacia_ecs::Resource;
 
-use super::{BYTES_PER_PIXEL, TextureCopy};
+use super::TextureCopy;
 use crate::api::{Buffer, Texture};
 use crate::device::GpuDevice;
 use crate::slot_map::SlotMap;
@@ -28,7 +28,8 @@ impl ReadbackStatus {
     }
 }
 
-pub struct GpuReadbackRequest {
+/// Registry-owned backing record for an asynchronous GPU readback slot.
+pub struct ReadbackEntry {
     pub status: ReadbackStatus,
     pub data: Option<Vec<u8>>,
     image_size: Option<(u32, u32)>,
@@ -39,10 +40,10 @@ struct PendingGpuReadback {
     receiver: Mutex<mpsc::Receiver<Result<Vec<u8>, String>>>,
 }
 
-pub type ReadbackHandle = Handle<GpuReadbackRequest>;
+pub type ReadbackHandle = Handle<ReadbackEntry>;
 
 pub struct ReadbackRegistry {
-    requests: SlotMap<GpuReadbackRequest>,
+    requests: SlotMap<ReadbackEntry>,
 }
 
 impl Resource for ReadbackRegistry {}
@@ -55,7 +56,7 @@ impl ReadbackRegistry {
     }
 
     pub fn request_buffer(&mut self, buffer_data: &[u8]) -> ReadbackHandle {
-        self.requests.insert(GpuReadbackRequest {
+        self.requests.insert(ReadbackEntry {
             status: ReadbackStatus::Done,
             data: Some(buffer_data.to_vec()),
             image_size: None,
@@ -66,18 +67,43 @@ impl ReadbackRegistry {
     pub fn request_gpu_buffer(&mut self, gpu: &GpuDevice, source: &Buffer, size: u64) -> ReadbackHandle {
         let gpu = gpu.clone();
         let source = source.clone();
-        let mut request = GpuReadbackRequest::pending();
+        let mut request = ReadbackEntry::pending();
         request.wait_on_worker(move || {
             pollster::block_on(gpu.read_buffer(&source, 0..size, None)).map_err(|error| error.to_string())
         });
         self.requests.insert(request)
     }
 
+    /// Submit a GPU-to-CPU copy of `width` x `height` pixels at `bytes_per_pixel`
+    /// bytes per pixel from the first mip of `texture` (which must have `COPY_SRC`
+    /// usage and `sample_count == 1`).
+    ///
+    /// The copy command is encoded and submitted before returning; mapping and
+    /// unpadding into tightly packed top-to-bottom rows run on a worker thread.
+    pub fn request_gpu_texture(
+        &mut self,
+        gpu: &GpuDevice,
+        texture: &Texture,
+        (width, height): (u32, u32),
+        bytes_per_pixel: u32,
+        swap_red_blue: bool,
+    ) -> ReadbackHandle {
+        let entry = match TextureCopy::submit_with_bpp(gpu, texture, width, height, bytes_per_pixel) {
+            Ok(copy) => ReadbackEntry::from_texture_copy(gpu, copy, swap_red_blue),
+            Err(_) => {
+                let mut failed = ReadbackEntry::pending();
+                failed.status = ReadbackStatus::Error;
+                failed
+            }
+        };
+        self.requests.insert(entry)
+    }
+
     /// A request that stays pending, with nothing to read, until a texture is
     /// attached with [`Self::attach_texture`] or it is failed with
     /// [`Self::fail`].
     pub fn request_pending(&mut self) -> ReadbackHandle {
-        self.requests.insert(GpuReadbackRequest::pending())
+        self.requests.insert(ReadbackEntry::pending())
     }
 
     /// Fulfil the pending request `handle` with `width` x `height` pixels
@@ -112,15 +138,7 @@ impl ReadbackRegistry {
                 return true;
             }
         };
-        request.image_size = Some((copy.width(), copy.height()));
-        let gpu = gpu.clone();
-        request.wait_on_worker(move || {
-            let row_bytes = (copy.width() * BYTES_PER_PIXEL) as usize;
-            let mut rows = vec![0; row_bytes * copy.height() as usize];
-            pollster::block_on(copy.read_into(&gpu, &mut rows, row_bytes, bgra))
-                .map(|()| rows)
-                .map_err(|error| error.to_string())
-        });
+        request.attach_copy_worker(gpu, copy, bgra);
         true
     }
 
@@ -172,14 +190,37 @@ impl ReadbackRegistry {
     }
 }
 
-impl GpuReadbackRequest {
-    fn pending() -> Self {
+impl ReadbackEntry {
+    pub(crate) fn pending() -> Self {
         Self {
             status: ReadbackStatus::Pending,
             data: None,
             image_size: None,
             pending: None,
         }
+    }
+
+    pub(crate) fn from_texture_copy(gpu: &GpuDevice, copy: TextureCopy, swap_red_blue: bool) -> Self {
+        let mut entry = Self::pending();
+        entry.attach_copy_worker(gpu, copy, swap_red_blue);
+        entry
+    }
+
+    fn attach_copy_worker(&mut self, gpu: &GpuDevice, copy: TextureCopy, swap_red_blue: bool) {
+        self.image_size = Some((copy.width(), copy.height()));
+        let gpu = gpu.clone();
+        self.wait_on_worker(move || {
+            let row_bytes = (copy.width() as usize)
+                .checked_mul(copy.bytes_per_pixel() as usize)
+                .ok_or_else(|| "readback row byte count overflowed".to_owned())?;
+            let total_bytes = row_bytes
+                .checked_mul(copy.height() as usize)
+                .ok_or_else(|| "readback byte count overflowed".to_owned())?;
+            let mut rows = vec![0; total_bytes];
+            pollster::block_on(copy.read_into(&gpu, &mut rows, row_bytes, swap_red_blue))
+                .map(|()| rows)
+                .map_err(|error| error.to_string())
+        });
     }
 
     /// Run `read` on a worker thread, which the request polls for its data.
@@ -203,12 +244,16 @@ impl GpuReadbackRequest {
     }
 }
 
-fn poll_pending_request(request: &mut GpuReadbackRequest) {
+pub(crate) fn poll_pending_request(request: &mut ReadbackEntry) {
     let result = {
         let Some(pending) = request.pending.as_ref() else {
             return;
         };
-        pending.receiver.lock().unwrap().try_recv()
+        pending
+            .receiver
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .try_recv()
     };
     match result {
         Ok(Ok(data)) => {

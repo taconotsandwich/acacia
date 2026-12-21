@@ -31,6 +31,12 @@ pub(super) fn install_output_context(world: &mut World, output: &RenderOutputDes
         motion_vectors: false,
         jitters: false,
     });
+    let camera_overrides = output
+        .camera_entity
+        .and_then(|entity| world.query_one::<&crate::CameraRenderOverrides, acacia_ecs::Active, ()>(entity))
+        .map(|overrides| overrides.get().clone())
+        .unwrap_or_default();
+    world.insert_resource(crate::camera_overrides::CurrentCameraRenderOverrides(camera_overrides));
 }
 
 fn restore<T: acacia_ecs::Resource>(world: &mut World, previous: Option<T>) {
@@ -47,6 +53,7 @@ pub fn warm_output_pipeline(
     let camera = world.remove_resource::<CurrentRenderCamera>();
     let view = world.remove_resource::<CurrentRenderView>();
     let current_output = world.remove_resource::<CurrentRenderCameraOutput>();
+    let camera_overrides = world.remove_resource::<crate::camera_overrides::CurrentCameraRenderOverrides>();
     let zones = world.remove_resource::<crate::CurrentRenderZones>();
     let history = world.remove_resource::<crate::CurrentViewHistory>();
     let multiview = world.remove_resource::<crate::MultiviewSupport>();
@@ -57,7 +64,7 @@ pub fn warm_output_pipeline(
     world.insert_resource(crate::MultiviewSupport(view_count));
     install_output_context(world, output);
     crate::zones::set_output_zones(world, output.zone_query.clone(), output.zone_anchor);
-    let pipeline = with_output_pipeline(world, output.renderer, output.kind, Clone::clone);
+    let pipeline = resolve_output_pipeline(world, output.renderer, output.kind);
     let reads_motion = pipeline.reads_motion(world);
     let jitters = pipeline.jitters(world);
     {
@@ -69,6 +76,7 @@ pub fn warm_output_pipeline(
     restore(world, camera);
     restore(world, view);
     restore(world, current_output);
+    restore(world, camera_overrides);
     restore(world, zones);
     restore(world, history);
     restore(world, multiview);

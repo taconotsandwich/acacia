@@ -3,6 +3,7 @@
 pub mod allocator;
 pub mod builder;
 pub mod camera;
+pub mod camera_overrides;
 mod camera_rect;
 pub mod camera_source;
 pub mod capabilities;
@@ -10,6 +11,7 @@ pub mod compile;
 pub mod config;
 pub mod context;
 pub mod convergence;
+pub mod culling;
 pub mod debug;
 pub mod depth_resolve;
 pub mod driver;
@@ -33,6 +35,7 @@ pub mod motion;
 pub mod pass;
 mod persistent_buffer;
 pub mod pipeline;
+pub mod pipeline_events;
 pub use persistent_buffer::PersistentBuffer;
 pub mod plugin;
 pub mod reactive;
@@ -60,6 +63,7 @@ pub use camera::{
     CurrentRenderCamera, CurrentRenderView, RenderViewSpace, collect_camera_target_textures, collect_camera_viewports,
     is_camera_target,
 };
+pub use camera_overrides::{CameraRenderOverrides, register_camera_render_overrides_descriptor};
 pub use camera_rect::camera_pass_rect;
 pub use camera_source::CameraSourceKind;
 pub use capabilities::MultiviewSupport;
@@ -72,6 +76,7 @@ pub use config::{
 };
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use convergence::{RenderConvergence, camera_is_converged};
+pub use culling::{CullingParams, CullingResults, KindCuller};
 pub use depth_resolve::{DepthResolveGpu, prepare_depth_resolve_gpu};
 pub use driver::{
     AcaciaRenderPipeline, AcaciaRenderPipelineFrame, KindCameras, PrepareRenderFrame, PrepareRenderOutput,
@@ -110,6 +115,10 @@ pub use immediate::{
 pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 pub use pipeline::{
     AcaciaRenderer, CameraRenderers, CurrentPipelineWarmTarget, PipelineWarmPass, unit_quad_vertex_buffer_layout,
+};
+pub use pipeline_events::{
+    RenderPipelineEvent, RenderPipelineEventCallback, RenderPipelineEventKind, RenderPipelineEvents,
+    clear_render_pipeline_event_host, install_render_pipeline_event_host,
 };
 pub use plugin::RenderCorePlugin;
 pub use render_graph::{

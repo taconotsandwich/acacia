@@ -13,6 +13,7 @@ pub(super) fn is_default_opaque_list(desc: &RendererListDesc) -> bool {
     *desc.pass_tag() == MaterialPassTag::OPAQUE
         && desc.sort_criteria() == RenderSortCriteria::CommonOpaque
         && desc.culling_mask().is_none()
+        && desc.culling_results().is_none()
         && desc.override_material().is_none()
         && desc.override_state().is_none()
         && desc.view_matrix().is_none()
@@ -165,6 +166,22 @@ pub(super) fn matches_culling_mask(table: Option<&InstanceTable>, slot: u32, cul
     (table.record(slot).layer_mask & mask) != 0
 }
 
+pub(super) fn matches_culling_filter(
+    table: Option<&InstanceTable>,
+    slot: u32,
+    entity_index: u32,
+    culling_mask: Option<u32>,
+    culling_results: Option<&CullingResults>,
+) -> bool {
+    if let Some(results) = culling_results
+        && !acacia_render::engine::culling_results_contains_index(results, entity_index)
+    {
+        return false;
+    }
+    let effective_mask = culling_mask.or_else(|| culling_results.map(CullingResults::culling_mask));
+    matches_culling_mask(table, slot, effective_mask)
+}
+
 pub(super) fn sort_indices(
     indices: &mut [usize],
     criteria: RenderSortCriteria,
@@ -243,11 +260,12 @@ pub(super) fn collect_override_candidates(
     pass_tag: &MaterialPassTag,
     table: Option<&InstanceTable>,
     culling_mask: Option<u32>,
+    culling_results: Option<&CullingResults>,
     out: &mut Vec<GeometryCandidate>,
 ) {
     let push_builtin = |list: &[DrawCommand], out: &mut Vec<GeometryCandidate>| {
         for cmd in list {
-            if matches_culling_mask(table, cmd.slot, culling_mask) {
+            if matches_culling_filter(table, cmd.slot, cmd.entity_index, culling_mask, culling_results) {
                 out.push(GeometryCandidate {
                     vertex_buffer: cmd.vertex_buffer(),
                     index_buffer: cmd.gpu_mesh.index_buffer,
@@ -265,7 +283,7 @@ pub(super) fn collect_override_candidates(
                 if filter_tag.is_some_and(|tag| cmd.tag != *tag) {
                     continue;
                 }
-                if matches_culling_mask(table, cmd.slot, culling_mask) {
+                if matches_culling_filter(table, cmd.slot, cmd.entity_index, culling_mask, culling_results) {
                     out.push(GeometryCandidate {
                         vertex_buffer: cmd.vertex_buffer(),
                         index_buffer: cmd.gpu_mesh.index_buffer,

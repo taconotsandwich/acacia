@@ -1,3 +1,4 @@
+pub mod camera_overrides;
 pub mod gpu_resources;
 pub mod graphics;
 mod loaded_asset;
@@ -11,6 +12,13 @@ pub mod screen_capture;
 pub mod text_renderer;
 pub mod texture;
 
+use camera_overrides::{
+    acacia_camera_render_overrides_add, acacia_camera_render_overrides_clear_all,
+    acacia_camera_render_overrides_clear_feature_enabled, acacia_camera_render_overrides_clear_feature_setting,
+    acacia_camera_render_overrides_get_feature_enabled, acacia_camera_render_overrides_get_feature_setting,
+    acacia_camera_render_overrides_is_empty, acacia_camera_render_overrides_remove,
+    acacia_camera_render_overrides_set_feature_enabled, acacia_camera_render_overrides_set_feature_setting,
+};
 use graphics::acacia_graphics_snapshot;
 pub use registration::register;
 use render_pipeline::{
@@ -32,13 +40,15 @@ use render_pipeline::{
     acacia_render_graph_frame_output, acacia_render_graph_import_buffer, acacia_render_graph_import_texture,
     acacia_render_graph_keep_history, acacia_render_graph_last_error_code, acacia_render_graph_publish_scene_color,
     acacia_render_graph_read_history, acacia_render_graph_texture, acacia_render_pipeline_apply_config,
+    acacia_render_pipeline_event_get_camera, acacia_render_pipeline_events_set_callback,
     acacia_render_pipeline_frame_abort_graph, acacia_render_pipeline_frame_begin_graph,
-    acacia_render_pipeline_frame_execute_graph, acacia_render_pipeline_frame_render_camera,
-    acacia_render_pipeline_frame_render_cameras, acacia_render_pipeline_get_quality_level,
-    acacia_render_pipeline_set_quality_level, acacia_renderer_get_feature_count, acacia_renderer_get_feature_enabled,
-    acacia_renderer_get_feature_id, acacia_renderer_get_feature_name, acacia_renderer_get_setting_info,
-    acacia_renderer_insert_feature, acacia_renderer_move_feature, acacia_renderer_remove_feature,
-    acacia_renderer_set_feature_enabled, acacia_renderer_set_feature_setting,
+    acacia_render_pipeline_frame_cull, acacia_render_pipeline_frame_execute_graph,
+    acacia_render_pipeline_frame_render_camera, acacia_render_pipeline_frame_render_cameras,
+    acacia_render_pipeline_get_quality_level, acacia_render_pipeline_set_quality_level,
+    acacia_renderer_get_feature_count, acacia_renderer_get_feature_enabled, acacia_renderer_get_feature_id,
+    acacia_renderer_get_feature_name, acacia_renderer_get_setting_info, acacia_renderer_insert_feature,
+    acacia_renderer_move_feature, acacia_renderer_remove_feature, acacia_renderer_set_feature_enabled,
+    acacia_renderer_set_feature_setting,
 };
 use render_zones::acacia_render_zones_get;
 use screen_capture::{
@@ -103,6 +113,9 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_render_pipeline_frame_begin_graph,
         acacia_render_pipeline_frame_execute_graph,
         acacia_render_pipeline_frame_abort_graph,
+        acacia_render_pipeline_frame_cull,
+        acacia_render_pipeline_events_set_callback,
+        acacia_render_pipeline_event_get_camera,
         acacia_render_graph_last_error_code,
         acacia_render_graph_camera_color,
         acacia_render_graph_camera_depth,
@@ -156,6 +169,16 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_compute_pass_allow_pass_culling,
         acacia_compute_pass_dispatch,
         acacia_render_zones_get,
+        acacia_camera_render_overrides_add,
+        acacia_camera_render_overrides_remove,
+        acacia_camera_render_overrides_is_empty,
+        acacia_camera_render_overrides_get_feature_enabled,
+        acacia_camera_render_overrides_set_feature_enabled,
+        acacia_camera_render_overrides_clear_feature_enabled,
+        acacia_camera_render_overrides_get_feature_setting,
+        acacia_camera_render_overrides_set_feature_setting,
+        acacia_camera_render_overrides_clear_feature_setting,
+        acacia_camera_render_overrides_clear_all,
         acacia_text_renderer_add,
         acacia_text_renderer_get,
         acacia_text_renderer_remove,

@@ -1,7 +1,8 @@
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice, slice};
 use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
-use acacia_gpu::readback::{GpuReadbackRequest, ReadbackRegistry};
+use acacia_gpu::readback::{ReadbackEntry, ReadbackRegistry};
+use acacia_gpu::render_texture::{RenderTexture, RenderTextureRegistry};
 use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_rhi::Handle;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -309,6 +310,101 @@ pub extern "C" fn acacia_readback_request_buffer(buffer_handle: u64, out_handle:
     })
 }
 
+/// Request an async GPU-to-CPU readback from a [`RenderTexture`].
+///
+/// Writes the readback handle to `out_handle` and the tightly packed byte
+/// length (`width * height * bytes_per_pixel`) to `out_byte_length`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_readback_request_texture(
+    render_texture_handle: u64,
+    out_handle: Out<'_, u64>,
+    out_byte_length: Out<'_, i32>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out_handle.is_null() {
+            return report("out_handle", ArgError::Null { len: None });
+        }
+        if out_byte_length.is_null() {
+            return report("out_byte_length", ArgError::Null { len: None });
+        }
+
+        match with_world_mut(|world| {
+            let rt_h: Handle<RenderTexture> = Handle::from_bits(render_texture_handle).unwrap_or(Handle::PLACEHOLDER);
+            let (bpp, byte_length) = {
+                let Some(rt_reg) = world.get_resource::<RenderTextureRegistry>() else {
+                    set_last_error("GPU texture readback requires RenderTextureRegistry resource");
+                    return StatusCode::InternalError;
+                };
+                let Some(rt) = rt_reg.get(rt_h) else {
+                    set_last_error("invalid RenderTexture handle");
+                    return StatusCode::InvalidArgument;
+                };
+                if rt.width == 0 || rt.height == 0 {
+                    set_last_error("cannot read back a zero-sized RenderTexture");
+                    return StatusCode::InvalidArgument;
+                }
+                if acacia_gpu::engine::RenderTextureState::of(rt).sample_count != 1 {
+                    set_last_error("cannot read back a multisampled RenderTexture");
+                    return StatusCode::InvalidArgument;
+                }
+                if !rt.format.supports_render_texture() {
+                    set_last_error("unsupported RenderTexture format for GPU readback");
+                    return StatusCode::InvalidArgument;
+                }
+                let bpp = rt.format.bytes_per_pixel();
+                let Some(byte_length) = (rt.width as usize)
+                    .checked_mul(rt.height as usize)
+                    .and_then(|pixels| pixels.checked_mul(bpp))
+                    .and_then(|total| i32::try_from(total).ok())
+                else {
+                    set_last_error("RenderTexture readback byte length exceeds i32::MAX");
+                    return StatusCode::InvalidArgument;
+                };
+                (bpp, byte_length)
+            };
+
+            let mut gpu_resources =
+                RemovedGpuResources::take(world, GpuResourcesMask::new().with_gpu(true).with_textures(true));
+            let world = &mut *gpu_resources.world;
+            let (Some(gpu), Some(texture_store)) = (gpu_resources.gpu.as_ref(), gpu_resources.textures.as_mut()) else {
+                set_last_error("GPU texture readback requires GpuDevice and TextureStore resources");
+                return StatusCode::InternalError;
+            };
+            let Some(target) =
+                world
+                    .resource_mut::<RenderTextureRegistry>()
+                    .ensure_gpu_target(rt_h, gpu, texture_store)
+            else {
+                set_last_error("failed to ensure RenderTexture GPU target");
+                return StatusCode::InternalError;
+            };
+            let source = match texture_store.texture(target.color_texture) {
+                Ok(source) => source,
+                Err(err) => {
+                    set_last_error(&format!("invalid GPU texture handle: {err}"));
+                    return StatusCode::InternalError;
+                }
+            };
+            let Some(readback_reg) = world.get_resource_mut::<ReadbackRegistry>() else {
+                set_last_error("GPU texture readback requires ReadbackRegistry resource");
+                return StatusCode::InternalError;
+            };
+            let handle =
+                readback_reg.request_gpu_texture(gpu, source, (target.width, target.height), bpp as u32, false);
+            out_handle.write(handle.value());
+            out_byte_length.write(byte_length);
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        }
+    })
+}
+
 /// Poll the status of a readback request.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -322,7 +418,7 @@ pub extern "C" fn acacia_readback_poll(handle: u64, out_status: Out<'_, u8>) -> 
             let gpu_resources = take_compute_buffer_gpu_resources(world, true);
             let world = &mut *gpu_resources.world;
             let reg = world.resource_mut::<ReadbackRegistry>();
-            let h: Handle<GpuReadbackRequest> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let h: Handle<ReadbackEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             match reg.poll(h, gpu_resources.gpu.as_ref()) {
                 Some(status) => {
                     out_status.write(status as u8);
@@ -361,7 +457,7 @@ pub unsafe extern "C" fn acacia_readback_get_data(handle: u64, out_ptr: *mut u8,
 
         match with_world(|world| {
             let reg = world.resource::<ReadbackRegistry>();
-            let h: Handle<GpuReadbackRequest> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let h: Handle<ReadbackEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             match reg.get_data(h) {
                 Some(data) => {
                     let _ = copy_truncating(out, data);
@@ -389,7 +485,7 @@ pub extern "C" fn acacia_readback_release(handle: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| {
             let reg = world.resource_mut::<ReadbackRegistry>();
-            let h: Handle<GpuReadbackRequest> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let h: Handle<ReadbackEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
             if reg.release(h) {
                 StatusCode::Ok
             } else {

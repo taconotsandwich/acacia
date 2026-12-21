@@ -77,11 +77,17 @@ impl Plugin for RenderCorePlugin {
         if app.world.get_resource::<crate::RegisteredScriptFeatures>().is_none() {
             app.add_resource(crate::RegisteredScriptFeatures::default());
         }
+        if app.world.get_resource::<crate::RenderPipelineEvents>().is_none() {
+            app.add_resource(crate::RenderPipelineEvents::default());
+        }
         install_screen_capture(&mut app.world);
         app.world
             .register_component::<crate::world_text::TextRenderer>("TextRenderer");
+        app.world
+            .register_component::<crate::camera_overrides::CameraRenderOverrides>("CameraRenderOverrides");
         if let Some(registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
             crate::world_text::register_text_renderer_descriptor(registry);
+            crate::camera_overrides::register_camera_render_overrides_descriptor(registry);
         }
         acacia_node::plugin::SceneAssetReferences::register(
             &mut app.world,

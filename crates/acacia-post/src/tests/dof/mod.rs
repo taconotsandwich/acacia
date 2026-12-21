@@ -1,21 +1,18 @@
 use super::*;
 use acacia_ecs::Entity;
 use acacia_gpu::GpuTextureId;
-use acacia_render::CameraSourceKind;
 use acacia_render::debug::{compiled_pass_names, pass_names};
+use acacia_render::{CameraRenderOverrides, CameraSourceKind};
 use acacia_render3d::ProjectionType;
 
-/// A 50 mm lens on the default 24 mm sensor at f/2, focused at 5 m, that
-/// draws depth of field.
+/// A 50 mm lens on the default 24 mm sensor at f/2, focused at 5 m.
 fn fifty_millimetre_camera() -> Camera3D {
     let lens = acacia_render3d::CameraLens {
         aperture: 2.0,
         focus_distance: 5.0,
         ..acacia_render3d::CameraLens::default()
     };
-    let mut camera = Camera3D::default()
-        .with_effects(CameraEffects::DEPTH_OF_FIELD)
-        .with_lens(lens);
+    let mut camera = Camera3D::default().with_lens(lens);
     camera.set_focal_length(50.0);
     camera
 }
@@ -31,12 +28,19 @@ fn near(actual: f32, expected: f32) -> bool {
 }
 
 #[test]
-fn a_camera_draws_no_depth_of_field_unless_its_effects_name_it() {
-    let mut camera = fifty_millimetre_camera();
-    assert!(lens_params(&camera, 0.015).is_some());
-    camera.set_effects(CameraEffects::NONE);
-    assert_eq!(lens_params(&camera, 0.015), None);
-    assert_eq!(lens_params(&Camera3D::default(), 0.015), None);
+fn a_camera_draws_no_depth_of_field_unless_camera_render_overrides_enable_it() {
+    let mut world = World::new();
+    let entity = render_camera(&mut world, fifty_millimetre_camera(), false);
+    assert_eq!(current_lens_params(&world, 0.015), None);
+    let mut overrides = CameraRenderOverrides::default();
+    overrides.set_feature_enabled("acacia::depth_of_field", true);
+    world.add_component(entity, overrides);
+    assert!(current_lens_params(&world, 0.015).is_some());
+    world
+        .get_component_mut::<CameraRenderOverrides>(entity)
+        .unwrap()
+        .clear_feature_enabled("acacia::depth_of_field");
+    assert_eq!(current_lens_params(&world, 0.015), None);
 }
 
 #[test]
@@ -137,10 +141,16 @@ fn a_lens_of_fewer_than_three_blades_blurs_round() {
     assert_eq!(lens_params(&camera, 0.015).unwrap().blade_count, 3);
 }
 
-fn render_camera(world: &mut World, camera: Camera3D) -> Entity {
+fn render_camera(world: &mut World, camera: Camera3D, dof_enabled: bool) -> Entity {
     world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<CameraRenderOverrides>("CameraRenderOverrides");
     let entity = world.spawn();
     world.add_component(entity, camera);
+    if dof_enabled {
+        let mut overrides = CameraRenderOverrides::default();
+        overrides.set_feature_enabled("acacia::depth_of_field", true);
+        world.add_component(entity, overrides);
+    }
     world.insert_resource(CurrentRenderCamera {
         entity: Some(entity),
         is_main: true,
@@ -175,9 +185,9 @@ fn draws_depth_of_field(world: &World, depth: bool) -> bool {
 fn only_the_views_of_cameras_with_the_effect_blur() {
     let mut world = World::new();
     assert!(!draws_depth_of_field(&world, true));
-    render_camera(&mut world, Camera3D::default());
+    render_camera(&mut world, Camera3D::default(), false);
     assert!(!draws_depth_of_field(&world, true));
-    render_camera(&mut world, fifty_millimetre_camera());
+    render_camera(&mut world, fifty_millimetre_camera(), true);
     assert!(draws_depth_of_field(&world, true));
     // A view with no depth to focus by is left sharp.
     assert!(!draws_depth_of_field(&world, false));
@@ -186,7 +196,7 @@ fn only_the_views_of_cameras_with_the_effect_blur() {
 #[test]
 fn the_blur_lands_in_the_scene_colour_before_tone_mapping() {
     let mut world = World::new();
-    render_camera(&mut world, fifty_millimetre_camera());
+    render_camera(&mut world, fifty_millimetre_camera(), true);
     let mut graph = scene_graph(true);
     acacia_render::engine::run_feature_passes(&AcaciaDepthOfFieldFeature::new(), &mut graph, &world);
     assert_eq!(graph.scene_color(), "hdr");

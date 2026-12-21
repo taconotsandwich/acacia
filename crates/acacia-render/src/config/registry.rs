@@ -17,6 +17,7 @@ use acacia_binary::Table;
 use acacia_core::SettingSchema;
 use acacia_ecs::{Resource, World};
 
+use crate::material::MaterialPassTag;
 use crate::pipeline::log_registered_after_assembly;
 use crate::{AcaciaRenderer, CameraSourceKind, NativeRenderFeature};
 
@@ -48,6 +49,7 @@ struct RegisteredFeature {
 pub struct RenderFeatureConstructorRegistry {
     features: HashMap<&'static str, RegisteredFeature>,
     renderer_settings: HashMap<CameraSourceKind, Arc<SettingSchema>>,
+    drawn_pass_tags: HashMap<CameraSourceKind, Vec<MaterialPassTag>>,
     assembled: bool,
 }
 
@@ -125,6 +127,50 @@ impl RenderFeatureConstructorRegistry {
     /// cameras describes them, so a composition draws the kinds described.
     pub fn register_renderer_settings(&mut self, kind: CameraSourceKind, schema: SettingSchema) {
         self.renderer_settings.insert(kind, Arc::new(schema));
+    }
+
+    /// Declare custom [`MaterialPassTag`]s drawn by the plugin-assembled
+    /// default renderer of `kind` cameras.
+    pub fn register_drawn_pass_tags(
+        &mut self,
+        kind: CameraSourceKind,
+        tags: impl IntoIterator<Item = MaterialPassTag>,
+    ) {
+        let entry = self.drawn_pass_tags.entry(kind).or_default();
+        for tag in tags {
+            if !entry.contains(&tag) {
+                entry.push(tag);
+            }
+        }
+    }
+
+    /// Custom [`MaterialPassTag`]s registered directly for the default
+    /// renderer of `kind` cameras.
+    #[must_use]
+    pub fn drawn_pass_tags(&self, kind: CameraSourceKind) -> &[MaterialPassTag] {
+        self.drawn_pass_tags.get(&kind).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    /// Whether the plugin-assembled default renderer of `kind` draws `tag`,
+    /// either as a built-in tag or through
+    /// [`register_drawn_pass_tags`](Self::register_drawn_pass_tags).
+    #[must_use]
+    pub fn kind_draws_pass_tag(&self, kind: CameraSourceKind, tag: &MaterialPassTag) -> bool {
+        tag.is_built_in() || self.drawn_pass_tags(kind).contains(tag)
+    }
+
+    /// Whether the baked renderer `config` draws `tag`, either as a built-in
+    /// tag, through its declared `drawn_pass_tags`, or through any of its
+    /// enabled features whose descriptor declares `tag`.
+    #[must_use]
+    pub fn config_draws_pass_tag(&self, config: &AcaciaRendererConfig, tag: &MaterialPassTag) -> bool {
+        if tag.is_built_in() || config.drawn_pass_tags.contains(tag) {
+            return true;
+        }
+        config.features.iter().filter(|feature| feature.enabled).any(|feature| {
+            self.descriptor(&feature.id)
+                .is_some_and(|descriptor| descriptor.drawn_pass_tags().contains(tag))
+        })
     }
 
     /// Record that the renderers were assembled from this registry.

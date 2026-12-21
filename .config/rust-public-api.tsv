@@ -4219,9 +4219,16 @@ acacia-gpu	Acacia.Engine	field	RuntimeTexture	format		script
 acacia-gpu	Acacia.Engine	field	RuntimeTexture	height		script
 acacia-gpu	Acacia.Engine	field	RuntimeTexture	width		script
 acacia-gpu	Acacia.Engine	field	RuntimeTexture	wrap_mode		script
+acacia-gpu	Acacia.Engine	method	AsyncGpuReadback	request_texture	assoc|fallible	script
+acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	done	self	script
+acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	get_data	self|fallible	script
+acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	has_error	self	script
+acacia-gpu	Acacia.Engine	method	GpuReadbackRequest	release	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	bytes_per_pixel	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	supports_render_texture	self	script
 acacia-gpu	Acacia.Engine	method	TextureFormat	supports_runtime_texture	self	script
+acacia-gpu	Acacia.Engine	struct	AsyncGpuReadback			script
+acacia-gpu	Acacia.Engine	struct	GpuReadbackRequest			script
 acacia-gpu	Acacia.Engine	struct	RenderTexture			script
 acacia-gpu	Acacia.Engine	struct	RuntimeTexture			script
 acacia-gpu	Acacia.Engine	variant	ComputeBufferType	Default	unit	script
@@ -6721,6 +6728,7 @@ acacia-render	Acacia.Engine	enum	CameraSourceKind			script
 acacia-render	Acacia.Engine	enum	ExposureMode			script
 acacia-render	Acacia.Engine	enum	PrimitiveTopology			script
 acacia-render	Acacia.Engine	enum	RenderPassEvent			script
+acacia-render	Acacia.Engine	enum	RenderPipelineEventKind			script
 acacia-render	Acacia.Engine	enum	RenderSortCriteria			script
 acacia-render	Acacia.Engine	enum	RenderingPath			script
 acacia-render	Acacia.Engine	field	CameraViewport	height		script
@@ -6767,6 +6775,7 @@ acacia-render	Acacia.Engine	method	AcaciaRenderFeature	reads_motion	trait	script
 acacia-render	Acacia.Engine	method	AcaciaRenderFeature	rendering_paths	trait	script
 acacia-render	Acacia.Engine	method	AcaciaRenderPipeline	render	trait	script
 acacia-render	Acacia.Engine	method	AcaciaRenderPipelineFrame	cameras	self	script
+acacia-render	Acacia.Engine	method	AcaciaRenderPipelineFrame	cull	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderPipelineFrame	execute_graph	self|fallible	script
 acacia-render	Acacia.Engine	method	AcaciaRenderPipelineFrame	render_camera	self	script
 acacia-render	Acacia.Engine	method	AcaciaRenderPipelineFrame	render_cameras	self	script
@@ -6784,6 +6793,14 @@ acacia-render	Acacia.Engine	method	BlurDesc	new	assoc	script
 acacia-render	Acacia.Engine	method	BlurDesc	sigma	self	script
 acacia-render	Acacia.Engine	method	BlurDesc	source	self	script
 acacia-render	Acacia.Engine	method	BlurDesc	with_sigma	self	script
+acacia-render	Acacia.Engine	method	CameraRenderOverrides	clear_all	self	script
+acacia-render	Acacia.Engine	method	CameraRenderOverrides	clear_feature_enabled	self	script
+acacia-render	Acacia.Engine	method	CameraRenderOverrides	clear_feature_setting	self	script
+acacia-render	Acacia.Engine	method	CameraRenderOverrides	feature_enabled	self|fallible	script
+acacia-render	Acacia.Engine	method	CameraRenderOverrides	feature_setting	self|fallible	script
+acacia-render	Acacia.Engine	method	CameraRenderOverrides	is_empty	self	script
+acacia-render	Acacia.Engine	method	CameraRenderOverrides	set_feature_enabled	self	script
+acacia-render	Acacia.Engine	method	CameraRenderOverrides	set_feature_setting	self	script
 acacia-render	Acacia.Engine	method	CameraViewport	sanitized	self	script
 acacia-render	Acacia.Engine	method	ClearDesc	color	self|fallible	script
 acacia-render	Acacia.Engine	method	ClearDesc	depth	self|fallible	script
@@ -6810,6 +6827,21 @@ acacia-render	Acacia.Engine	method	ComputePassBuilder	set_global_vector	self|fal
 acacia-render	Acacia.Engine	method	ComputePassBuilder	set_keyword	self|fallible	script
 acacia-render	Acacia.Engine	method	ComputePassBuilder	write_buffer	self|fallible	script
 acacia-render	Acacia.Engine	method	ComputePassBuilder	write_texture	self|fallible	script
+acacia-render	Acacia.Engine	method	CullingParams	camera_entity	self|fallible	script
+acacia-render	Acacia.Engine	method	CullingParams	culling_mask	self	script
+acacia-render	Acacia.Engine	method	CullingParams	kind	self|fallible	script
+acacia-render	Acacia.Engine	method	CullingParams	new	assoc	script
+acacia-render	Acacia.Engine	method	CullingParams	projection_matrix	self	script
+acacia-render	Acacia.Engine	method	CullingParams	view_matrix	self	script
+acacia-render	Acacia.Engine	method	CullingParams	with_camera_entity	self	script
+acacia-render	Acacia.Engine	method	CullingParams	with_culling_mask	self	script
+acacia-render	Acacia.Engine	method	CullingParams	with_kind	self	script
+acacia-render	Acacia.Engine	method	CullingResults	culling_mask	self	script
+acacia-render	Acacia.Engine	method	CullingResults	is_visible	self	script
+acacia-render	Acacia.Engine	method	CullingResults	projection_matrix	self	script
+acacia-render	Acacia.Engine	method	CullingResults	view_matrix	self	script
+acacia-render	Acacia.Engine	method	CullingResults	visible_count	self	script
+acacia-render	Acacia.Engine	method	CullingResults	visible_entities	self	script
 acacia-render	Acacia.Engine	method	DrawMeshDesc	instance_count	self	script
 acacia-render	Acacia.Engine	method	DrawMeshDesc	material	self	script
 acacia-render	Acacia.Engine	method	DrawMeshDesc	mesh	self	script
@@ -6897,6 +6929,10 @@ acacia-render	Acacia.Engine	method	RenderGraphContext	sample_count	self	script
 acacia-render	Acacia.Engine	method	RenderGraphContext	view_projection	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderPassEvent	from_name	assoc|fallible	script
 acacia-render	Acacia.Engine	method	RenderPassEvent	name	self	script
+acacia-render	Acacia.Engine	method	RenderPipelineEvent	camera	self|fallible	script
+acacia-render	Acacia.Engine	method	RenderPipelineEvent	kind	self	script
+acacia-render	Acacia.Engine	method	RenderPipelineEvents	subscribe	self	script
+acacia-render	Acacia.Engine	method	RenderPipelineEvents	unsubscribe	self	script
 acacia-render	Acacia.Engine	method	RenderStateBlock	color_write	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderStateBlock	depth_bias	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderStateBlock	depth_bias_slope_scale	self|fallible	script
@@ -6914,6 +6950,7 @@ acacia-render	Acacia.Engine	method	RenderStateBlock	with_double_sided	self	scrip
 acacia-render	Acacia.Engine	method	RenderStateBlock	with_stencil_reference	self	script
 acacia-render	Acacia.Engine	method	RenderTextureHandle	is_valid	self	script
 acacia-render	Acacia.Engine	method	RendererListDesc	culling_mask	self|fallible	script
+acacia-render	Acacia.Engine	method	RendererListDesc	culling_results	self|fallible	script
 acacia-render	Acacia.Engine	method	RendererListDesc	new	assoc	script
 acacia-render	Acacia.Engine	method	RendererListDesc	override_material	self|fallible	script
 acacia-render	Acacia.Engine	method	RendererListDesc	override_material_pass_index	self	script
@@ -6923,6 +6960,7 @@ acacia-render	Acacia.Engine	method	RendererListDesc	projection_matrix	self|falli
 acacia-render	Acacia.Engine	method	RendererListDesc	sort_criteria	self	script
 acacia-render	Acacia.Engine	method	RendererListDesc	view_matrix	self|fallible	script
 acacia-render	Acacia.Engine	method	RendererListDesc	with_culling_mask	self	script
+acacia-render	Acacia.Engine	method	RendererListDesc	with_culling_results	self	script
 acacia-render	Acacia.Engine	method	RendererListDesc	with_override_material	self	script
 acacia-render	Acacia.Engine	method	RendererListDesc	with_override_material_pass_index	self	script
 acacia-render	Acacia.Engine	method	RendererListDesc	with_override_state	self	script
@@ -6974,10 +7012,13 @@ acacia-render	Acacia.Engine	struct	AcaciaRenderCamera			script
 acacia-render	Acacia.Engine	struct	AcaciaRenderPipelineFrame			script
 acacia-render	Acacia.Engine	struct	BlitDesc			script
 acacia-render	Acacia.Engine	struct	BlurDesc			script
+acacia-render	Acacia.Engine	struct	CameraRenderOverrides			script
 acacia-render	Acacia.Engine	struct	CameraViewport		pub_fields=x,y,width,height	script
 acacia-render	Acacia.Engine	struct	ClearDesc			script
 acacia-render	Acacia.Engine	struct	ComputeDispatchDesc			script
 acacia-render	Acacia.Engine	struct	ComputePassBuilder			script
+acacia-render	Acacia.Engine	struct	CullingParams			script
+acacia-render	Acacia.Engine	struct	CullingResults			script
 acacia-render	Acacia.Engine	struct	DrawMeshDesc			script
 acacia-render	Acacia.Engine	struct	EnvironmentEffects			script
 acacia-render	Acacia.Engine	struct	GraphBufferDesc			script
@@ -6988,6 +7029,8 @@ acacia-render	Acacia.Engine	struct	RasterPassBuilder			script
 acacia-render	Acacia.Engine	struct	RenderBufferHandle			script
 acacia-render	Acacia.Engine	struct	RenderGraph			script
 acacia-render	Acacia.Engine	struct	RenderGraphContext			script
+acacia-render	Acacia.Engine	struct	RenderPipelineEvent			script
+acacia-render	Acacia.Engine	struct	RenderPipelineEvents			script
 acacia-render	Acacia.Engine	struct	RenderStateBlock			script
 acacia-render	Acacia.Engine	struct	RenderTextureHandle			script
 acacia-render	Acacia.Engine	struct	RendererListDesc			script
@@ -7065,6 +7108,10 @@ acacia-render	Acacia.Engine	variant	RenderPassEvent	Shadows	unit	script
 acacia-render	Acacia.Engine	variant	RenderPassEvent	Skybox	unit	script
 acacia-render	Acacia.Engine	variant	RenderPassEvent	Transparents	unit	script
 acacia-render	Acacia.Engine	variant	RenderPassEvent	UI	unit	script
+acacia-render	Acacia.Engine	variant	RenderPipelineEventKind	BeginCameraRendering	unit	script
+acacia-render	Acacia.Engine	variant	RenderPipelineEventKind	BeginFrameRendering	unit	script
+acacia-render	Acacia.Engine	variant	RenderPipelineEventKind	EndCameraRendering	unit	script
+acacia-render	Acacia.Engine	variant	RenderPipelineEventKind	EndFrameRendering	unit	script
 acacia-render	Acacia.Engine	variant	RenderSortCriteria	BackToFront	unit	script
 acacia-render	Acacia.Engine	variant	RenderSortCriteria	CommonOpaque	unit	script
 acacia-render	Acacia.Engine	variant	RenderSortCriteria	CommonTransparent	unit	script
@@ -7181,17 +7228,12 @@ acacia-render2d	Acacia.Engine	struct	SpriteRenderer			script
 acacia-render2d	Acacia.Engine	struct	TextureAtlas			script
 acacia-render2d	Acacia.Engine	variant	PivotMode	Asset	unit	script
 acacia-render2d	Acacia.Engine	variant	PivotMode	Override	data	script
-acacia-render3d	Acacia.Engine	const	CameraEffects	ALL		script
-acacia-render3d	Acacia.Engine	const	CameraEffects	DEPTH_OF_FIELD		script
-acacia-render3d	Acacia.Engine	const	CameraEffects	MOTION_BLUR		script
-acacia-render3d	Acacia.Engine	const	CameraEffects	NONE		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	ALBEDO		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	ALL		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	NONE		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	NORMAL		script
 acacia-render3d	Acacia.Engine	const	DecalChannels	ROUGHNESS		script
 acacia-render3d	Acacia.Engine	const	ExposureMetering	ALL		script
-acacia-render3d	Acacia.Engine	data_enum	CameraEffectsError			script
 acacia-render3d	Acacia.Engine	data_enum	ProjectionType			script
 acacia-render3d	Acacia.Engine	enum	CloudQuality			script
 acacia-render3d	Acacia.Engine	enum	ExposureMetering			script
@@ -7231,7 +7273,6 @@ acacia-render3d	Acacia.Engine	method	BillboardRenderer	with_sort_order	self	scri
 acacia-render3d	Acacia.Engine	method	Camera3D	clear_color	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	clear_mode	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	culling_mask	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	effects	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	environment_effects	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	exposure	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	exposure_settings	self	script
@@ -7248,7 +7289,6 @@ acacia-render3d	Acacia.Engine	method	Camera3D	render_type	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_clear_color	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_clear_mode	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_culling_mask	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	set_effects	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_environment_effects	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_exposure	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_focal_length	self	script
@@ -7269,7 +7309,6 @@ acacia-render3d	Acacia.Engine	method	Camera3D	viewport	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_clear_color	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_clear_mode	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_culling_mask	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	with_effects	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_environment_effects	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_exposure	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_iso	self	script
@@ -7284,10 +7323,6 @@ acacia-render3d	Acacia.Engine	method	Camera3D	with_zone_anchor	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_zone_layers	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	zone_anchor	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	zone_layers	self	script
-acacia-render3d	Acacia.Engine	method	CameraEffects	bits	self	script
-acacia-render3d	Acacia.Engine	method	CameraEffects	contains	self	script
-acacia-render3d	Acacia.Engine	method	CameraEffects	from_bits	assoc|fallible	script
-acacia-render3d	Acacia.Engine	method	CameraEffects	set	self	script
 acacia-render3d	Acacia.Engine	method	CameraLens	focal_length_for_fov	self	script
 acacia-render3d	Acacia.Engine	method	CameraLens	fov_for_focal_length	self	script
 acacia-render3d	Acacia.Engine	method	Decal	channels	self	script
@@ -7349,7 +7384,6 @@ acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	set_skinning	self	scrip
 acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	skin_matrices	self	script
 acacia-render3d	Acacia.Engine	struct	BillboardRenderer			script
 acacia-render3d	Acacia.Engine	struct	Camera3D			script
-acacia-render3d	Acacia.Engine	struct	CameraEffects			script
 acacia-render3d	Acacia.Engine	struct	CameraLens		pub_fields=sensor_height,aperture,focus_distance,blade_count,blade_rotation	script
 acacia-render3d	Acacia.Engine	struct	Decal			script
 acacia-render3d	Acacia.Engine	struct	DecalChannels			script
@@ -7359,7 +7393,6 @@ acacia-render3d	Acacia.Engine	struct	MaterialId			script
 acacia-render3d	Acacia.Engine	struct	MeshFilter			script
 acacia-render3d	Acacia.Engine	struct	MeshRenderer			script
 acacia-render3d	Acacia.Engine	struct	SkinnedMeshRenderer			script
-acacia-render3d	Acacia.Engine	variant	CameraEffectsError	UnknownBits	data	script
 acacia-render3d	Acacia.Engine	variant	CloudQuality	High	unit	script
 acacia-render3d	Acacia.Engine	variant	CloudQuality	Low	unit	script
 acacia-render3d	Acacia.Engine	variant	CloudQuality	Medium	unit	script

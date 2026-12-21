@@ -23,7 +23,7 @@ settings = { contrast = 1.2 }
         let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 3);
+        assert_eq!(feature_count(), 3);
         assert_eq!(feature_id(0), "acacia::shadow");
         assert_eq!(feature_id(1), "acacia::opaque");
         assert_eq!(feature_id(2), "acacia::tonemap");
@@ -48,7 +48,7 @@ settings = { cascade_count = 9 }
         let status = apply_config(config);
 
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
+        assert_eq!(feature_count(), 2);
         assert_eq!(feature_id(0), "acacia::opaque");
 
     })
@@ -71,7 +71,7 @@ settings = { radius = "wide" }
         let status = apply_config(config);
 
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
+        assert_eq!(feature_count(), 2);
         assert_eq!(feature_id(0), "acacia::opaque");
 
     })
@@ -93,7 +93,7 @@ enabled = true
         let status = apply_config(config);
 
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
+        assert_eq!(feature_count(), 2);
         assert_eq!(feature_id(0), "acacia::opaque");
 
     })
@@ -143,10 +143,10 @@ enabled = true
             );
             let status = apply_config(config.as_bytes());
             assert_eq!(status, StatusCode::Ok, "{id}, enabled={enabled}");
-            assert_eq!(acacia_render_pipeline_get_feature_count(), 4);
+            assert_eq!(feature_count(), 4);
             assert_eq!(feature_id(2), id);
             assert_eq!(
-                acacia_render_pipeline_get_feature_enabled(2),
+                feature_enabled(2),
                 u8::from(enabled)
             );
         })
@@ -156,9 +156,15 @@ enabled = true
 
 #[test]
 fn apply_config_invalid_feature_dependencies_return_invalid_argument_without_replacing_pipeline() {
-    let mut world = setup_populated();
+    let mut world = World::new();
+    let mut pipeline = AcaciaRenderer::new();
+    pipeline.add_feature(Box::new(TestFeature {
+        id: "acacia::sky",
+        display_name: "Sky",
+    }));
+    world.insert_resource(pipeline);
+    world.insert_resource(populated_registry());
     enter_world(&mut world, |_| {
-
         let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
@@ -169,9 +175,8 @@ enabled = true
         let status = apply_config(config);
 
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
-        assert_eq!(feature_id(0), "acacia::opaque");
-
+        assert_eq!(feature_count(), 1);
+        assert_eq!(feature_id(0), "acacia::sky");
     })
     .expect("no world is bound");
 }
@@ -213,7 +218,7 @@ enabled = true
         let status = apply_config(config);
 
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
+        assert_eq!(feature_count(), 2);
 
     })
     .expect("no world is bound");
@@ -265,7 +270,7 @@ id = "acacia::tonemap"
                 apply_config(source.as_bytes()),
                 StatusCode::InvalidArgument
             );
-            assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
+            assert_eq!(feature_count(), 2);
             assert_eq!(feature_id(0), "acacia::opaque");
             scope.with_mut(|world| assert_eq!(world.resource::<AuthoredSkyCubemap>().0, Some(sky)));
         })

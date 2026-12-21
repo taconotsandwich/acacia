@@ -382,3 +382,95 @@ fn diagnostics_store_is_bounded() {
     assert!(diagnostics.entries()[0].to_string().contains("err-36"));
     assert!(diagnostics.entries()[63].to_string().contains("err-99"));
 }
+
+#[test]
+fn render_pipeline_system_emits_frame_and_camera_lifecycle_events_in_order() {
+    use crate::{RenderPipelineEventKind, RenderPipelineEvents};
+
+    let (mut world, target) = assembled_mock_world(FrameTargetKind::Test);
+    let events = RenderPipelineEvents::default();
+    let log = Arc::new(Mutex::new(Vec::<(RenderPipelineEventKind, Option<u32>)>::new()));
+
+    for kind in [
+        RenderPipelineEventKind::BeginFrameRendering,
+        RenderPipelineEventKind::EndFrameRendering,
+        RenderPipelineEventKind::BeginCameraRendering,
+        RenderPipelineEventKind::EndCameraRendering,
+    ] {
+        let log_clone = Arc::clone(&log);
+        let _ = events.subscribe(kind, move |event| {
+            log_clone
+                .lock()
+                .unwrap()
+                .push((event.kind(), event.camera().and_then(|c| c.entity()).map(Entity::index)));
+        });
+    }
+    world.insert_resource(events);
+
+    render_pipeline_system(&mut world);
+
+    assert_eq!(target.render_failure(), None);
+    assert_eq!(
+        *log.lock().unwrap(),
+        vec![
+            (RenderPipelineEventKind::BeginFrameRendering, None),
+            (RenderPipelineEventKind::BeginCameraRendering, Some(10)),
+            (RenderPipelineEventKind::EndCameraRendering, Some(10)),
+            (RenderPipelineEventKind::BeginCameraRendering, Some(20)),
+            (RenderPipelineEventKind::EndCameraRendering, Some(20)),
+            (RenderPipelineEventKind::BeginCameraRendering, Some(30)),
+            (RenderPipelineEventKind::EndCameraRendering, Some(30)),
+            (RenderPipelineEventKind::EndFrameRendering, None),
+        ]
+    );
+}
+
+#[test]
+fn custom_pipeline_culls_world_through_frame() {
+    use crate::CullingParams;
+    use glam::Mat4;
+
+    fn mock_culler(_: &World, params: &CullingParams) -> Vec<Entity> {
+        let mut out = Vec::new();
+        if params.culling_mask() & 0b01 != 0 {
+            out.push(Entity::new(101, 1));
+        }
+        if params.culling_mask() & 0b10 != 0 {
+            out.push(Entity::new(202, 1));
+        }
+        out
+    }
+
+    struct CullingPipeline {
+        observed: Arc<Mutex<Vec<Entity>>>,
+    }
+
+    impl AcaciaRenderPipeline for CullingPipeline {
+        fn render(&mut self, frame: &mut AcaciaRenderPipelineFrame<'_>) {
+            let results = frame.cull(
+                CullingParams::new(Mat4::IDENTITY, Mat4::IDENTITY)
+                    .with_culling_mask(0b01)
+                    .with_kind(CameraSourceKind::Camera3D),
+            );
+            *self.observed.lock().unwrap() = results.visible_entities().to_vec();
+            frame.render_cameras();
+        }
+    }
+
+    let (mut world, target) = assembled_mock_world(FrameTargetKind::Test);
+    world
+        .resource_mut::<CameraRenderers>()
+        .register_kind_culler(CameraSourceKind::Camera3D, mock_culler);
+    let observed = Arc::new(Mutex::new(Vec::new()));
+    install_render_pipeline(
+        &mut world,
+        CullingPipeline {
+            observed: Arc::clone(&observed),
+        },
+    );
+
+    render_pipeline_system(&mut world);
+
+    assert_eq!(target.render_failure(), None);
+    assert_eq!(*observed.lock().unwrap(), vec![Entity::new(101, 1)]);
+}

@@ -356,3 +356,86 @@ fn cull_falls_back_to_overlay_camera_when_no_base_camera_exists() {
         "retained-default overlay-only worlds must keep CPU frustum culling"
     );
 }
+
+#[test]
+fn script_cull_3d_entities_filters_by_frustum_layers_and_activity() {
+    use crate::components::{BillboardRenderer, MeshFilter};
+    use acacia_render::{CameraRenderers, CameraSourceKind, CullingParams};
+
+    let mut app = acacia_app::App::new();
+    app.add_plugin(crate::RenderPlugin3D);
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
+    app.world.register_component::<RenderLayers>("RenderLayers");
+
+    let camera = make_camera();
+    let cam_tx = WorldTransform3D::identity();
+    let view = camera.view_matrix(&cam_tx);
+    let proj = camera.projection_matrix();
+
+    let visible_mesh = app.world.spawn();
+    app.world.add_component(
+        visible_mesh,
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), Quat::IDENTITY, Vec3::ONE),
+    );
+    app.world.add_component(
+        visible_mesh,
+        MeshFilter {
+            mesh: make_unit_mesh_handle(),
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(visible_mesh, RenderLayers(0b0001));
+
+    let behind_mesh = app.world.spawn();
+    app.world.add_component(
+        behind_mesh,
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, -50.0), Quat::IDENTITY, Vec3::ONE),
+    );
+    app.world.add_component(
+        behind_mesh,
+        MeshFilter {
+            mesh: make_unit_mesh_handle(),
+            lod_meshes: Vec::new(),
+        },
+    );
+
+    let masked_billboard = app.world.spawn();
+    app.world.add_component(
+        masked_billboard,
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), Quat::IDENTITY, Vec3::ONE),
+    );
+    app.world.add_component(masked_billboard, BillboardRenderer::default());
+    app.world.add_component(masked_billboard, RenderLayers(0b0010));
+
+    let inactive_mesh = app.world.spawn();
+    app.world.add_component(
+        inactive_mesh,
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), Quat::IDENTITY, Vec3::ONE),
+    );
+    app.world.add_component(
+        inactive_mesh,
+        MeshFilter {
+            mesh: make_unit_mesh_handle(),
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.set_active(inactive_mesh, false);
+
+    let all_results = app.world.resource::<CameraRenderers>().cull(
+        &app.world,
+        &CullingParams::new(view, proj).with_kind(CameraSourceKind::Camera3D),
+    );
+    assert!(all_results.is_visible(visible_mesh));
+    assert!(all_results.is_visible(masked_billboard));
+    assert!(!all_results.is_visible(behind_mesh));
+    assert!(!all_results.is_visible(inactive_mesh));
+
+    let layer0_only = app.world.resource::<CameraRenderers>().cull(
+        &app.world,
+        &CullingParams::new(view, proj)
+            .with_kind(CameraSourceKind::Camera3D)
+            .with_culling_mask(0b0001),
+    );
+    assert!(layer0_only.is_visible(visible_mesh));
+    assert!(!layer0_only.is_visible(masked_billboard));
+}

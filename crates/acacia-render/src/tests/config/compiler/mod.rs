@@ -554,6 +554,7 @@ fn an_unknown_rendering_path_value_is_a_typed_error() {
         rendering_path: Some(3),
         settings: Table::new(),
         features: Vec::new(),
+        drawn_pass_tags: Vec::new(),
     };
     assert!(matches!(
         authored_rendering_path(&config),
@@ -654,4 +655,42 @@ fn a_renderer_without_its_kinds_settings_schema_takes_no_renderer_settings() {
     )
     .unwrap();
     assert!(config.settings.is_empty());
+}
+
+#[test]
+fn compiles_and_deduplicates_drawn_pass_tags_for_both_dimensions() {
+    for asset_type in ["AcaciaRenderer2DAsset", "AcaciaRenderer3DAsset"] {
+        let renderer = table(&format!(
+            "type = \"{asset_type}\"\ndrawn_pass_tags = [\"outline\", \"  cel  \", \"outline\"]\n"
+        ));
+        let config = compile_authored_renderer(&renderer, &registry(), |_| unreachable!()).unwrap();
+        assert_eq!(
+            config.drawn_pass_tags,
+            vec![
+                crate::material::MaterialPassTag::new("outline"),
+                crate::material::MaterialPassTag::new("cel"),
+            ]
+        );
+    }
+}
+
+#[test]
+fn rejects_invalid_drawn_pass_tags_fields_and_values() {
+    let not_array = table("type = \"AcaciaRenderer3DAsset\"\ndrawn_pass_tags = \"outline\"\n");
+    assert!(matches!(
+        compile_authored_renderer(&not_array, &registry(), |_| unreachable!()).unwrap_err(),
+        RenderConfigError::InvalidDrawnPassTagsField
+    ));
+
+    let non_string = table("type = \"AcaciaRenderer3DAsset\"\ndrawn_pass_tags = [123]\n");
+    assert!(matches!(
+        compile_authored_renderer(&non_string, &registry(), |_| unreachable!()).unwrap_err(),
+        RenderConfigError::InvalidDrawnPassTag { index: 0 }
+    ));
+
+    let blank = table("type = \"AcaciaRenderer3DAsset\"\ndrawn_pass_tags = [\"outline\", \"  \"]\n");
+    assert!(matches!(
+        compile_authored_renderer(&blank, &registry(), |_| unreachable!()).unwrap_err(),
+        RenderConfigError::EmptyDrawnPassTag { index: 1 }
+    ));
 }

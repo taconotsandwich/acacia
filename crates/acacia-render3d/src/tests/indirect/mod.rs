@@ -1,4 +1,5 @@
 use super::*;
+use acacia_render::engine::NativeRenderFeature;
 
 #[test]
 fn draw_indexed_indirect_args_size() {

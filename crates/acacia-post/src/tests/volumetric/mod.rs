@@ -1,6 +1,7 @@
 use acacia_gpu::GpuTextureId;
 use acacia_render::AcaciaRenderer;
 use acacia_render::debug::{compiled_pass_names, pass_names};
+use acacia_render::engine::{NativeRenderFeature, RhiRenderGraph};
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPaths};
 use acacia_rhi::{BufferUsages, TextureFormat};
 use encase::ShaderSize;

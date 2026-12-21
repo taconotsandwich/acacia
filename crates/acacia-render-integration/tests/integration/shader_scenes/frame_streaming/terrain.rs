@@ -38,6 +38,7 @@ fn still_frame_writes(gpu: &GpuDevice, extra: Extra, local_shadow: bool) -> Vec<
             rendering_path: Some(0),
             settings: Default::default(),
             features: Vec::new(),
+            drawn_pass_tags: Vec::new(),
         };
         acacia_render::config::apply_authored_pipeline(&mut app.world, &config).unwrap();
         let light = app.world.spawn();

@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_render::{AcaciaRenderFeature, AcaciaRenderer};
+use acacia_render::AcaciaRenderer;
 
 pub struct EditorViewportPipeline<'a> {
     pipeline: &'a mut AcaciaRenderer,

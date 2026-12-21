@@ -4,8 +4,8 @@ using Acacia.Engine.Rendering;
 namespace Acacia.Engine.Rendering3D;
 
 /// <summary>
-/// Blurs what lies off the plane a camera's lens focuses on, for the cameras whose
-/// <see cref="Cameras3D.Camera3D.Effects"/> name <see cref="Cameras3D.CameraEffects.DepthOfField"/>.
+/// Blurs what lies off the plane a camera's lens focuses on, for cameras enabling
+/// <c>acacia::depth_of_field</c> via <see cref="CameraRenderOverrides"/> or an active zone override.
 /// </summary>
 public sealed class AcaciaDepthOfFieldFeatureAsset : AcaciaRenderFeature3DAsset
 {

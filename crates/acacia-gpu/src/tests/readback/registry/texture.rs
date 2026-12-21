@@ -115,3 +115,111 @@ fn a_texture_attaches_only_to_a_pending_request() {
     assert_eq!(registry.image_size(done), None);
     assert_eq!(registry.status(failed), Some(ReadbackStatus::Error));
 }
+
+#[test]
+fn request_gpu_texture_reads_rgba8_and_rgba16f_textures() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let mut registry = ReadbackRegistry::new();
+
+    let rgba8_pixels = pixels();
+    let rgba8_tex = texture_with(&gpu, TextureFormat::Rgba8UnormSrgb, &rgba8_pixels);
+    let h8 = registry.request_gpu_texture(&gpu, &rgba8_tex, (WIDTH, HEIGHT), 4, false);
+    assert_eq!(poll_until_finished(&mut registry, &gpu, h8), ReadbackStatus::Done);
+    assert_eq!(registry.get_data(h8), Some(rgba8_pixels.as_slice()));
+
+    let size = Extent3d {
+        width: WIDTH,
+        height: HEIGHT,
+        depth_or_array_layers: 1,
+    };
+    let rgba16f_pixels: Vec<u8> = (0..WIDTH * HEIGHT * 8).map(|i| (i as u8).wrapping_mul(11)).collect();
+    let rgba16f_tex = gpu
+        .create_texture(
+            &TextureDescriptor::new(
+                size,
+                TextureDimension::D2,
+                TextureFormat::Rgba16Float,
+                TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
+            )
+            .with_label("readback rgba16f source"),
+        )
+        .unwrap();
+    gpu.write_texture(
+        TexelCopyTextureInfo {
+            texture: &rgba16f_tex,
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        &rgba16f_pixels,
+        BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(WIDTH * 8),
+            rows_per_image: Some(HEIGHT),
+        },
+        size,
+    )
+    .unwrap();
+    let h16 = registry.request_gpu_texture(&gpu, &rgba16f_tex, (WIDTH, HEIGHT), 8, false);
+    assert_eq!(poll_until_finished(&mut registry, &gpu, h16), ReadbackStatus::Done);
+    assert_eq!(registry.get_data(h16), Some(rgba16f_pixels.as_slice()));
+}
+
+#[test]
+fn async_gpu_readback_request_texture_reads_render_texture_and_rejects_unbacked() {
+    use crate::readback::AsyncGpuReadback;
+    use crate::render_texture::RenderTextureRegistry;
+    use crate::texture_format::TextureFormat as GpuTexFormat;
+    use crate::texture_store::TextureStore;
+
+    let mut rt_registry = RenderTextureRegistry::new();
+    let unbacked_handle = rt_registry.create(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb).unwrap();
+    assert!(
+        AsyncGpuReadback::request_texture(rt_registry.get(unbacked_handle).unwrap()).is_none(),
+        "render texture without GPU backing cannot submit readback"
+    );
+
+    let Some(gpu) = try_init_gpu() else { return };
+    let mut textures = TextureStore::new();
+    let handle = rt_registry
+        .create_with_gpu(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb, &gpu, &mut textures)
+        .unwrap();
+    let rt = rt_registry.get(handle).unwrap();
+    let color_id = crate::engine::RenderTextureState::of(rt).color_texture.unwrap();
+    let color_tex = textures.texture(color_id).unwrap();
+    let expected = pixels();
+    gpu.write_texture(
+        TexelCopyTextureInfo {
+            texture: color_tex,
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        &expected,
+        BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(WIDTH * 4),
+            rows_per_image: Some(HEIGHT),
+        },
+        Extent3d {
+            width: WIDTH,
+            height: HEIGHT,
+            depth_or_array_layers: 1,
+        },
+    )
+    .unwrap();
+
+    let mut request = AsyncGpuReadback::request_texture(rt).expect("GPU-backed render texture starts readback");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !request.done() && !request.has_error() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert!(request.done());
+    assert!(!request.has_error());
+    assert_eq!(request.get_data().as_deref(), Some(expected.as_slice()));
+
+    request.release();
+    assert!(!request.done());
+    assert!(!request.has_error());
+    assert_eq!(request.get_data(), None);
+}

@@ -270,6 +270,7 @@ fn author(app: &mut App, path: i64, feature: &str) {
             event: None,
             order: None,
         }],
+        drawn_pass_tags: Vec::new(),
     };
     apply_authored_pipeline(&mut app.world, &config).expect("the authored renderer applies");
 }

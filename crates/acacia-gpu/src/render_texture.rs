@@ -57,6 +57,7 @@ impl RenderTextureRegistry {
                 sample_count: 1,
                 color_texture: None,
                 depth_texture: None,
+                gpu_backing: None,
             },
         };
         Some(self.targets.insert(rt))
@@ -146,6 +147,11 @@ impl RenderTextureRegistry {
                 color_texture
             }
         };
+        if rt.state.gpu_backing.is_none()
+            && let Ok(texture) = textures.texture(color_texture)
+        {
+            rt.state.gpu_backing = Some((gpu.clone(), texture.clone()));
+        }
 
         Some(RenderTextureTarget {
             color_texture,

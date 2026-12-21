@@ -1,8 +1,9 @@
 use super::*;
-use acacia_ecs::{Entity, WorldTransform3D};
+use acacia_ecs::Entity;
 use acacia_editor::viewport::ViewportSurfaceKind;
 
-use acacia_render3d::{Camera3D, CameraEffects, CameraLens};
+use acacia_render::CameraRenderOverrides;
+use acacia_render3d::{Camera3D, CameraLens};
 use glam::{Quat, Vec3};
 
 pub fn renderer() -> Option<ViewportRenderer> {
@@ -10,6 +11,10 @@ pub fn renderer() -> Option<ViewportRenderer> {
 }
 
 pub fn game_camera(renderer: &mut ViewportRenderer, focus: f32) -> Entity {
+    renderer
+        .app
+        .world
+        .register_component::<CameraRenderOverrides>("CameraRenderOverrides");
     let camera = renderer.app.world.spawn();
     renderer.app.world.add_component(
         camera,
@@ -21,10 +26,13 @@ pub fn game_camera(renderer: &mut ViewportRenderer, focus: f32) -> Entity {
                 blade_count: 7,
                 blade_rotation: 13.0,
             })
-            .with_effects(CameraEffects::ALL)
             .with_shutter_time(0.01)
             .with_iso(400.0),
     );
+    let mut overrides = CameraRenderOverrides::default();
+    overrides.set_feature_enabled("acacia::depth_of_field", true);
+    overrides.set_feature_enabled("acacia::motion_blur", true);
+    renderer.app.world.add_component(camera, overrides);
     renderer.app.world.add_component(
         camera,
         acacia_ecs::engine::world_transform_3d(Vec3::new(20.0, 5.0, 1.0), Quat::IDENTITY, Vec3::ONE),

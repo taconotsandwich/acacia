@@ -531,3 +531,9 @@ id = 85
 name = "AudioPortal"
 enableable = true
 csharp_type = "global::Acacia.Engine.Audio.AudioPortal"
+
+[[managed_components]]
+id = 86
+name = "CameraRenderOverrides"
+enableable = true
+csharp_type = "global::Acacia.Engine.Rendering.CameraRenderOverrides"

@@ -94,6 +94,7 @@ fn renderer_bytes(kind: CameraSourceKind, features: Vec<AcaciaRenderFeatureConfi
         rendering_path: None,
         settings: Table::new(),
         features,
+        drawn_pass_tags: Vec::new(),
     }
     .to_binary()
     .unwrap()

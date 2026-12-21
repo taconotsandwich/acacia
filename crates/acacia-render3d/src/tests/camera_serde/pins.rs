@@ -54,49 +54,45 @@ field 21 ExposureDarkToLightSpeed
   id f5377d88-c527-50bd-8d03-d33073bd5099
 field 22 ExposureLightToDarkSpeed
   id 3ba9d58f-7e47-5b89-87db-d70735c1eebd
-field 23 EffectsDepthOfField
-  id a402d2eb-e379-55d5-9ee8-2723f873b88b
-field 24 EffectsMotionBlur
-  id 2591ed19-6efa-57ac-99e7-f2a1e953b787
-field 25 Priority
+field 23 Priority
   id ca3c32ec-5814-5632-b517-1d8316052893
-field 26 ClearMode
+field 24 ClearMode
   id 694a1169-a890-55e7-8f7b-667a78216b1a
-field 27 RenderType
+field 25 RenderType
   id e550819a-c6c8-5245-98ec-c702f5f1c60c
-field 28 ClearColorR
+field 26 ClearColorR
   id a53aa5dd-eb94-590c-8ed2-22da80909d0e
-field 29 ClearColorG
+field 27 ClearColorG
   id 4c6325a1-ff48-5f9d-a60f-7e9924d36cb5
-field 30 ClearColorB
+field 28 ClearColorB
   id 0d7b7a29-05e8-5052-9f20-e0eeb6e03f89
-field 31 ClearColorA
+field 29 ClearColorA
   id 8040d2c5-ee7d-50ec-94a9-4c9149685e53
-field 32 ViewportX
+field 30 ViewportX
   id 202c78c3-fdfa-5afa-8f04-9ce527616f77
-field 33 ViewportY
+field 31 ViewportY
   id 5ce1e91e-4e5e-567c-8b68-f4f9b4820663
-field 34 ViewportWidth
+field 32 ViewportWidth
   id 5e43cc99-d033-5225-bd67-2bf703e9bdf6
-field 35 ViewportHeight
+field 33 ViewportHeight
   id 017bdd01-87c5-5942-aa7f-ff9c1e2ee70c
-field 36 CullingMask
+field 34 CullingMask
   id 8bd19d4b-e437-58a2-bb04-64fc0cebe8d4
-field 37 ZoneLayers
+field 35 ZoneLayers
   id 5fd08d78-1056-5fa8-bfb6-3198b89401ec
-field 38 TargetTexture
+field 36 TargetTexture
   id 8986dae4-f53b-51e9-8267-7a99050fe510
-field 39 Renderer
+field 37 Renderer
   id 501419fa-5037-5a7e-8e7f-dfb428340f24
-field 40 EnvironmentEffectsSky
+field 38 EnvironmentEffectsSky
   id af5d4c80-55e6-50e2-9b7d-3ac90834e92f
-field 41 EnvironmentEffectsFog
+field 39 EnvironmentEffectsFog
   id a006a891-faf5-5a06-8451-4a68b23f08d9
-field 42 EnvironmentEffectsClouds
+field 40 EnvironmentEffectsClouds
   id f5230dff-c69c-5553-a296-9a913cedfb3e
-field 43 EnvironmentEffectsWater
+field 41 EnvironmentEffectsWater
   id 7ad2f557-fe41-5180-9f82-60618f449ad6
-field 44 ZoneAnchor
+field 42 ZoneAnchor
   id 20bef22c-1f86-5c74-ac23-cff15af18c64
 ";
 
@@ -112,8 +108,6 @@ table
   ClearColorR = float 0.0
   ClearMode = string \"Sky\"
   CullingMask = int 4294967295
-  EffectsDepthOfField = bool false
-  EffectsMotionBlur = bool false
   EnvironmentEffectsClouds = bool true
   EnvironmentEffectsFog = bool true
   EnvironmentEffectsSky = bool true

@@ -1,15 +1,15 @@
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Color, MaterialPipelineKind};
+use acacia_core::{AssetId, Color, Entity, MaterialPipelineKind};
 use acacia_ecs::World;
 use acacia_gpu::{GpuBindGroupId, GpuBufferId};
 use acacia_mesh::MeshVertexAttributes;
 use acacia_render::engine::{
-    PassGlobals, RenderGraphMaterialExecutor, RhiRenderGraph, render_graph_context_for_output, unwrap_rhi_graph,
-    wrap_rhi_graph,
+    PassGlobals, RenderGraphMaterialExecutor, RhiRenderGraph, culling_results_from_visible,
+    render_graph_context_for_output, unwrap_rhi_graph, wrap_rhi_graph,
 };
 use acacia_render::material::{MaterialPassTag, MaterialProperty, MaterialPropertyKind};
-use acacia_render::{AcaciaRenderFeature, RenderSortCriteria, RenderStateBlock, RendererListDesc};
+use acacia_render::{AcaciaRenderFeature, CullingParams, RenderSortCriteria, RenderStateBlock, RendererListDesc};
 use acacia_render3d::{GpuMesh, InstanceTable, MaterialId};
 use acacia_value::Value;
 use glam::{Mat4, Vec3, Vec4};
@@ -99,6 +99,10 @@ fn default_opaque_predicate_distinguishes_fast_and_custom_renderer_lists() {
     ));
     assert!(!is_default_opaque_list(
         &RendererListDesc::new(MaterialPassTag::OPAQUE).with_view_matrix(Mat4::IDENTITY)
+    ));
+    let empty_results = culling_results_from_visible(Vec::new(), &CullingParams::new(Mat4::IDENTITY, Mat4::IDENTITY));
+    assert!(!is_default_opaque_list(
+        &RendererListDesc::new(MaterialPassTag::OPAQUE).with_culling_results(empty_results)
     ));
 }
 
@@ -205,12 +209,64 @@ fn custom_pass_tag_draws_route_to_authored_custom_and_respect_culling_and_sortin
 
     assert_eq!(lists.authored_custom.len(), 1);
     let mut custom_out: Vec<GeometryCandidate> = Vec::new();
-    collect_override_candidates(&lists, &outline, Some(&table), Some(0b01), &mut custom_out);
+    collect_override_candidates(&lists, &outline, Some(&table), Some(0b01), None, &mut custom_out);
     assert_eq!(custom_out.len(), 1);
 
     let mut filtered_out: Vec<GeometryCandidate> = Vec::new();
-    collect_override_candidates(&lists, &outline, Some(&table), Some(0b10), &mut filtered_out);
+    collect_override_candidates(&lists, &outline, Some(&table), Some(0b10), None, &mut filtered_out);
     assert!(filtered_out.is_empty());
+
+    let only_entity_1 = culling_results_from_visible(
+        vec![Entity::new(1, 1)],
+        &CullingParams::new(Mat4::IDENTITY, Mat4::IDENTITY).with_culling_mask(0b01),
+    );
+    let only_entity_2 = culling_results_from_visible(
+        vec![Entity::new(2, 1)],
+        &CullingParams::new(Mat4::IDENTITY, Mat4::IDENTITY).with_culling_mask(0b11),
+    );
+    let mut culled_in: Vec<GeometryCandidate> = Vec::new();
+    collect_override_candidates(
+        &lists,
+        &outline,
+        Some(&table),
+        None,
+        Some(&only_entity_1),
+        &mut culled_in,
+    );
+    assert_eq!(culled_in.len(), 1);
+
+    let mut culled_out: Vec<GeometryCandidate> = Vec::new();
+    collect_override_candidates(
+        &lists,
+        &outline,
+        Some(&table),
+        None,
+        Some(&only_entity_2),
+        &mut culled_out,
+    );
+    assert!(culled_out.is_empty());
+
+    let mut opaque_culled_in: Vec<GeometryCandidate> = Vec::new();
+    collect_override_candidates(
+        &lists,
+        &MaterialPassTag::OPAQUE,
+        Some(&table),
+        None,
+        Some(&only_entity_2),
+        &mut opaque_culled_in,
+    );
+    assert_eq!(opaque_culled_in.len(), 1);
+
+    let mut opaque_culled_out: Vec<GeometryCandidate> = Vec::new();
+    collect_override_candidates(
+        &lists,
+        &MaterialPassTag::OPAQUE,
+        Some(&table),
+        None,
+        Some(&only_entity_1),
+        &mut opaque_culled_out,
+    );
+    assert!(opaque_culled_out.is_empty());
 
     let mut sorted = vec![
         GeometryCandidate {

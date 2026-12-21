@@ -109,11 +109,14 @@ where
         });
     }
 
+    let drawn_pass_tags = drawn_pass_tags(renderer)?;
+
     let config = AcaciaRendererConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path,
         settings,
         features: compiled,
+        drawn_pass_tags,
     };
     validate_renderer_asset_type(&config)?;
     Ok(config)
@@ -129,7 +132,7 @@ fn renderer_settings(
     registry: &RenderFeatureConstructorRegistry,
     context: CameraSourceKind,
 ) -> Result<Table, RenderConfigError> {
-    const SHARED: &[&str] = &["type", "feature_assets"];
+    const SHARED: &[&str] = &["type", "feature_assets", "drawn_pass_tags"];
     const RENDERER_3D_ONLY: &[&str] = &["rendering_path"];
 
     let schema = registry.renderer_settings(context);
@@ -212,6 +215,28 @@ fn feature_order(feature: &Table) -> Result<Option<i32>, RenderConfigError> {
         .and_then(|order| i32::try_from(order).ok())
         .map(Some)
         .ok_or(RenderConfigError::ExpectedIntegerField { key: "order" })
+}
+
+fn drawn_pass_tags(renderer: &Table) -> Result<Vec<crate::material::MaterialPassTag>, RenderConfigError> {
+    let Some(value) = renderer.get("drawn_pass_tags") else {
+        return Ok(Vec::new());
+    };
+    let Value::Array(values) = value else {
+        return Err(RenderConfigError::InvalidDrawnPassTagsField);
+    };
+    let mut tags = Vec::with_capacity(values.len());
+    for (index, value) in values.iter().enumerate() {
+        let name = value.as_str().ok_or(RenderConfigError::InvalidDrawnPassTag { index })?;
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err(RenderConfigError::EmptyDrawnPassTag { index });
+        }
+        let tag = crate::material::MaterialPassTag::new(trimmed.to_owned());
+        if !tags.contains(&tag) {
+            tags.push(tag);
+        }
+    }
+    Ok(tags)
 }
 
 fn feature_references(renderer: &Table) -> Result<Vec<&str>, RenderConfigError> {

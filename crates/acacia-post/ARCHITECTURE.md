@@ -76,10 +76,10 @@ Package: `acacia-post`. Zone: runtime.
    reads histograms one to three frames old at frame end, and
    `adapt_camera_exposure` adapts each Automatic camera to its newest
    view measurement; the tone map applies no exposure of its own.
-7. A zone blends its overrides into the settings of the view being built
-   and can tune or switch off an effect, but never add one the camera's
-   renderer leaves out. `enabled` flips at a blend factor of 0.5, and
-   costs such as bloom iterations stay the renderer's.
+7. Effective per-view post settings layer with precedence `renderer < CameraRenderOverrides < Zone`.
+   A zone blends its overrides into the camera-layered settings of the view being built;
+   `enabled` flips at a blend factor of 0.5, and a zone alone cannot add a shared effect
+   that neither the renderer nor `CameraRenderOverrides` enables.
    Each evaluation binds the override type at the registry's current
    epoch, so a registration another package commits later never leaves
    the zones unresolved.
@@ -94,7 +94,7 @@ Package: `acacia-post`. Zone: runtime.
   `acacia-rhi`, `acacia-shader`, `acacia-zone`, `acacia-ecs`,
   `acacia-core`, `acacia-binary`, `acacia-derive`; `glam`, `encase`,
   `tracing`; `acacia-wgsl-minify` to build. With `post3d`:
-  `acacia-render3d` (`Camera3D`, camera effects, exposure settings) and
+  `acacia-render3d` (`Camera3D`, exposure settings) and
   `acacia-light3d` (shadow uniforms, the prefiltered environment).
 - `dependency_contract` keeps it out of `acacia-zone` and
   `acacia-zone-editor`.

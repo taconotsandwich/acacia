@@ -8,6 +8,7 @@ use acacia_node::NodeComponentRegistry;
 use acacia_render::camera::CameraViewportProviders;
 use acacia_render::frame_target::FrameTarget;
 use acacia_render::plugin::RenderCorePlugin;
+use acacia_render::{CameraRenderers, CameraSourceKind};
 use std::collections::HashSet;
 
 use crate::camera_serde::register_camera_descriptor;
@@ -26,7 +27,7 @@ use crate::node_descriptors::{
 };
 use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer};
 use crate::static_instances::{StaticInstanceBatches, upload_static_instance_batches_system};
-use crate::systems::{frustum_cull_system, sync_referenced_mesh_assets};
+use crate::systems::{cull_3d_entities, frustum_cull_system, sync_referenced_mesh_assets};
 use crate::visibility::VisibilityBitset3D;
 
 struct MeshGpuEvictionTick {
@@ -161,6 +162,13 @@ fn install_render3d_domain(app: &mut App) {
     let viewport_providers = app.world.resource_mut::<CameraViewportProviders>();
     viewport_providers.register_viewport_provider(camera_3d_viewports_into);
     viewport_providers.register_target_validator(is_camera_3d_target);
+
+    if app.world.get_resource::<CameraRenderers>().is_none() {
+        app.add_resource(CameraRenderers::default());
+    }
+    app.world
+        .resource_mut::<CameraRenderers>()
+        .register_kind_culler(CameraSourceKind::Camera3D, cull_3d_entities);
 
     if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
         register_camera_descriptor(registry);

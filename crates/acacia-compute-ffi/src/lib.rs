@@ -8,6 +8,7 @@ pub use buffers::{
     acacia_compute_buffer_create, acacia_compute_buffer_destroy, acacia_compute_buffer_get_count,
     acacia_compute_buffer_get_data, acacia_compute_buffer_get_stride, acacia_compute_buffer_set_data,
     acacia_readback_get_data, acacia_readback_poll, acacia_readback_release, acacia_readback_request_buffer,
+    acacia_readback_request_texture,
 };
 pub use parameters::{
     acacia_compute_shader_set_buffer, acacia_compute_shader_set_float, acacia_compute_shader_set_int,
@@ -37,6 +38,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_readback_poll,
         acacia_readback_release,
         acacia_readback_request_buffer,
+        acacia_readback_request_texture,
         acacia_compute_shader_set_buffer,
         acacia_compute_shader_set_float,
         acacia_compute_shader_set_int,

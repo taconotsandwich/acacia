@@ -23,6 +23,7 @@ fn pipeline_config_roundtrip() {
                 order: None,
             },
         ],
+        drawn_pass_tags: Vec::new(),
     };
     let toml_str = config.to_toml().unwrap();
     let parsed = AcaciaRendererConfig::from_toml(&toml_str).unwrap();
@@ -46,6 +47,7 @@ fn pipeline_config_binary_roundtrip() {
             event: None,
             order: None,
         }],
+        drawn_pass_tags: Vec::new(),
     };
     let bytes = config.to_binary().unwrap();
     let parsed = AcaciaRendererConfig::from_binary(&bytes).unwrap();
