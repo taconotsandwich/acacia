@@ -56,3 +56,10 @@ pub(super) const INSTANTIATE_GUIDANCE: &str = "`instantiate` reserves a fresh en
     `on_disable` / `on_destroy`, or any `on_application_*` callback, all of which \
     run exclusively even for a declared script), or make this script exclusive by \
     removing its `#[script(access(..))]`.";
+
+/// Guidance appended to the `ui_document` structural violation.
+#[cfg(feature = "ui")]
+pub(super) const UI_DOCUMENT_GUIDANCE: &str = "`ui_document` reads mounted UI element \
+    components and may reserve entities for newly created DOM nodes, so it requires \
+    world-exclusive script access. Remove `#[script(access(..))]` from this script \
+    or call `ui_document` from an exclusive lifecycle callback.";

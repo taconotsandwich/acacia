@@ -4,17 +4,18 @@ pub mod inspection;
 mod node_descriptors;
 pub mod plugin;
 mod scene_assets;
+pub mod script;
 pub use node_descriptors::register_ui_canvas_descriptor;
 
 pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
 pub use acacia_ui_api::{
-    AbiType, CommandEvent, DragEvent, FocusEvent, InputEvent, KeyboardEvent, PointerEvent, ToggleEvent,
+    AbiType, CommandEvent, DomRect, DragEvent, FocusEvent, InputEvent, KeyboardEvent, PointerEvent, ToggleEvent,
     UIActionCommand, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIBindingId,
     UICollectionFieldId, UICollectionId, UICommandError, UIDispatchPhase, UIDrawKind, UIElementRect, UIEvent,
-    UIEventId, UIEventKey, UIEventPhase, UIEventRecord, UIFillRule, UIFocusDirection, UIMessage, UIOptionValue,
-    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPresentationHit, UIPropertyId,
-    UIPropertyValue, UIPropertyValueData, UIPropertyValueKind, UIScrollAlignment, UISelectionMode, UIStateId,
-    UIUnitScalar, UIValue, UIValueData, WheelEvent,
+    UIEventId, UIEventKey, UIEventPhase, UIEventRecord, UIFillRule, UIFocusDirection, UIListener, UIMessage,
+    UIOptionValue, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPresentationHit,
+    UIPropertyId, UIPropertyValue, UIPropertyValueData, UIPropertyValueKind, UIScrollAlignment, UISelectionMode,
+    UIStateId, UIUnitScalar, UIValue, UIValueData, WheelEvent,
 };
 pub use acacia_ui_core::{
     CascadingStyleSheets, CssLoader, DomNode, DomNodeKind, DomTree, PseudoState, UIBindingKind, UINodeDocument,
@@ -31,6 +32,9 @@ pub use acacia_ui_mount::canvas::{
 pub use acacia_ui_mount::canvas_state::{UIDebugHighlight, UIDocumentAssets};
 pub use acacia_ui_mount::components::{
     UIComputedStyle, UIControlState, UIElement, UIHandleRefusal, UILayoutState, UIPartStyles, UIText, UITextState,
+};
+pub use acacia_ui_mount::dom::{
+    CssStyleDeclaration, Document, DomTokenList, Element, UICollectionRow, UICollectionRows,
 };
 pub use acacia_ui_mount::ecs_dom::{UITreeView, UIWorldViews};
 pub use acacia_ui_mount::element_image::{

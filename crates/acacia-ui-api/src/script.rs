@@ -1,6 +1,7 @@
 //! Script-facing API re-exports.
 
 pub use crate::CommandEvent;
+pub use crate::DomRect;
 pub use crate::DragEvent;
 pub use crate::FocusEvent;
 pub use crate::InputEvent;
@@ -24,6 +25,8 @@ pub use crate::UIFillRule;
 pub use crate::UIFocusDirection;
 pub use crate::UILengthPercentage;
 pub use crate::UILengthPercentageUnit;
+#[cfg(feature = "ecs")]
+pub use crate::UIListener;
 pub use crate::UIListenerId;
 pub use crate::UIListenerOptions;
 pub use crate::UIPointerButton;

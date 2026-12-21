@@ -67,6 +67,7 @@ fn sink_seam() -> CommandSeam {
         set_parent: |child, parent| record(Recorded::SetParent(child, parent)),
         set_active: |entity, active| record(Recorded::SetActive(entity, active)),
         clone_recursive_into: |source, root| record(Recorded::CloneRecursiveInto(source, root)),
+        push_world_command: |_, _| {},
     }
 }
 
@@ -83,6 +84,7 @@ fn other_sink_seam() -> CommandSeam {
         set_parent: |child, parent| record_other(Recorded::SetParent(child, parent)),
         set_active: |entity, active| record_other(Recorded::SetActive(entity, active)),
         clone_recursive_into: |source, root| record_other(Recorded::CloneRecursiveInto(source, root)),
+        push_world_command: |_, _| {},
     }
 }
 

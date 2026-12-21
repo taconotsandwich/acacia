@@ -28,6 +28,7 @@ pub mod arena;
 pub mod authoring;
 pub mod binding;
 pub mod command;
+pub mod engine;
 pub mod geometry;
 pub mod ids;
 pub mod input;
@@ -74,7 +75,7 @@ pub use command::{
     UICommandTreeKey, UICommandTreeKeyFlag, UICommandWindow, UICommandWindowDirection, UIDirectResult, UIDrawKind,
     UIDrawRecord, UIPresentationCommand, UIPresentationCommandData, UIPresentationCommandKind, UIPresentationCommands,
 };
-pub use geometry::{UIElementRect, UIPresentationHit};
+pub use geometry::{DomRect, UIElementRect, UIPresentationHit};
 pub use ids::{
     UIActionId, UIBindingId, UICollectionFieldId, UICollectionId, UICommandId, UIDocumentInstanceId, UIKeywordId,
     UIListenerId, UIPointerId, UIPropertyId, UIStateId,
@@ -83,7 +84,7 @@ pub use input::{
     UIActionModifiers, UICursorIcon, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType, UIWheelDeltaMode,
 };
 #[cfg(feature = "ecs")]
-pub use listener::{UIDispatchOutcome, UIListenerCall, UIListenerCallback};
+pub use listener::{UIDispatchOutcome, UIListener, UIListenerCall, UIListenerCallback};
 pub use listener::{UIListenerHostKind, UIListenerOptions};
 pub use message::{
     UI_ABI_MAX_ACTION_COUNT, UI_ABI_MAX_ARENA_BYTES, UI_ABI_MAX_COMMAND_COUNT, UI_ABI_MAX_LIST_COUNT,

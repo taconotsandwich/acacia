@@ -3,6 +3,41 @@
 
 use crate::abi::UIExtent;
 
+/// A DOM element's bounding rectangle in logical window coordinates.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct DomRect {
+    /// Left edge.
+    pub x: f32,
+    /// Top edge.
+    pub y: f32,
+    /// Width; never negative.
+    pub width: f32,
+    /// Height; never negative.
+    pub height: f32,
+}
+
+impl DomRect {
+    /// Top edge (`y`).
+    pub const fn top(&self) -> f32 {
+        self.y
+    }
+
+    /// Right edge (`x + width`).
+    pub const fn right(&self) -> f32 {
+        self.x + self.width
+    }
+
+    /// Bottom edge (`y + height`).
+    pub const fn bottom(&self) -> f32 {
+        self.y + self.height
+    }
+
+    /// Left edge (`x`).
+    pub const fn left(&self) -> f32 {
+        self.x
+    }
+}
+
 crate::abi_record! {
     /// An element's box in logical window coordinates.
     pub struct UIElementRect {

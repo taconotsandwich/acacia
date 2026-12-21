@@ -137,6 +137,56 @@ pub struct UIEvent {
 }
 
 impl UIEvent {
+    /// Construct a synthetic (untrusted) DOM event for `Element::dispatch_event`.
+    pub fn new(event_type: impl Into<String>, bubbles: bool, cancelable: bool) -> Self {
+        Self {
+            canvas: Entity::PLACEHOLDER,
+            event_type: event_type.into(),
+            target: Entity::PLACEHOLDER,
+            current_target: Entity::PLACEHOLDER,
+            dispatch_phase: UIDispatchPhase::Target,
+            bubbles,
+            cancelable,
+            composed: false,
+            is_trusted: false,
+            frame: 0,
+            sequence: 0,
+            window: 0,
+            modifiers: UIActionModifiers::EMPTY,
+            authored_id: String::new(),
+            collection_view: None,
+            collection_key: None,
+            subject: 0,
+            passive: false,
+            outcome: PropagationOutcome::default(),
+            detail: UIEventDetail::None,
+        }
+    }
+
+    /// Prepare a synthetic event for delivery on `canvas` / `target` during
+    /// `dispatch_event`.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn prepare_synthetic(
+        &mut self,
+        canvas: Entity,
+        target: Entity,
+        current_target: Entity,
+        window: u64,
+        authored_id: String,
+        dispatch_phase: UIDispatchPhase,
+        passive: bool,
+        outcome: PropagationOutcome,
+    ) {
+        self.canvas = canvas;
+        self.target = target;
+        self.current_target = current_target;
+        self.window = window;
+        self.authored_id = authored_id;
+        self.dispatch_phase = dispatch_phase;
+        self.passive = passive;
+        self.outcome = outcome;
+    }
+
     /// Lowercase DOM event name (for example `"click"`, `"keydown"`, `"input"`).
     pub fn event_type(&self) -> &str {
         &self.event_type
@@ -354,7 +404,10 @@ impl UIEvent {
     #[cfg(feature = "ecs")]
     #[doc(hidden)]
     pub fn from_listener_call(call: &UIListenerCall<'_>, outcome: &UIDispatchOutcome) -> Result<Self, AbiDecodeError> {
-        let event = Self::from_wire(call.canvas, &call.action, call.arena)?;
+        let event = match call.synthetic {
+            Some(synthetic) => synthetic.clone(),
+            None => Self::from_wire(call.canvas, &call.action, call.arena)?,
+        };
         Ok(event.with_dispatch_state(
             call.options.passive.get(),
             PropagationOutcome {

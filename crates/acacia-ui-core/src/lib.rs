@@ -9,7 +9,7 @@ pub mod vector;
 pub use acacia_ui_style::PseudoState;
 pub use authoring::{
     BIND_STYLE_ATTRIBUTE, CORE_AUTHORING_OWNER, CORE_AUTHORING_SCHEMA_VERSION, UIAuthoredElementRole,
-    authored_element_is_void, authored_element_role, core_authoring_fragment,
+    authored_element_is_void, authored_element_role, core_authoring_fragment, is_known_core_element,
 };
 pub use css_loader::{CascadingStyleSheets, CssLoader};
 pub use dom::{DomNode, DomNodeKind, DomTree};

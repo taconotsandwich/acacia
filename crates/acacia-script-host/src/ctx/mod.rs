@@ -236,6 +236,33 @@ impl<'w> ScriptCtx<'w> {
         self.world_ref()
     }
 
+    /// Access the UI DOM document for `canvas`.
+    ///
+    /// Reads execute immediately against the mounted UI entities; mutations
+    /// enqueue onto the script command queue and flush at the callback boundary
+    /// before UI layout and paint.
+    #[cfg(feature = "ui")]
+    pub fn ui_document(&self, canvas: Entity) -> acacia_ui_mount::dom::Document<'w> {
+        if let Some(view) = self.declared_view() {
+            view.structural_violation("ui_document", violation::UI_DOCUMENT_GUIDANCE);
+        }
+        acacia_ui_mount::engine::document_deferred(
+            self.world_access(),
+            canvas,
+            self.seams().commands().push_world_command_fn(),
+        )
+    }
+
+    /// Bind a method on the currently running script instance as a DOM
+    /// [`acacia_ui_api::UIListener`].
+    #[cfg(feature = "ui")]
+    pub fn ui_listener<S: 'static>(
+        &self,
+        method: fn(&mut S, &mut acacia_ui_api::UIEvent, &mut ScriptCtx<'_>),
+    ) -> acacia_ui_api::UIListener {
+        crate::ui::bind_dom_listener(self, method)
+    }
+
     /// Access the UI presentation surface scoped to `canvas`.
     #[cfg(feature = "ui")]
     pub fn ui_presentation(&mut self, canvas: Entity) -> crate::ui::UIPresentation<'_, 'w> {

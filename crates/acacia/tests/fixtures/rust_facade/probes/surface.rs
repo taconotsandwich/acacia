@@ -41,7 +41,7 @@ use acacia::{
     tilemap2d::Tilemap2D,
     tilemap3d::Tilemap3D,
     tweening::Tween,
-    ui::UIPlugin,
+    ui::UICanvas,
     video::VideoClip,
     water::Water,
     window::WindowId,
@@ -95,7 +95,7 @@ fn main() {
     existing_public_symbol::<Tilemap2D>();
     existing_public_symbol::<Tilemap3D>();
     existing_public_symbol::<Tween>();
-    existing_public_symbol::<UIPlugin>();
+    existing_public_symbol::<UICanvas>();
     existing_public_symbol::<VideoClip>();
     existing_public_symbol::<Water>();
     existing_public_symbol::<WindowId>();

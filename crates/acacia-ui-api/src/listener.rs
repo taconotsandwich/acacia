@@ -23,10 +23,26 @@ crate::abi_record! {
 
 #[cfg(feature = "ecs")]
 mod callback {
+    use std::sync::Arc;
+
     use acacia_core::Entity;
     use acacia_ecs::World;
 
     use crate::{UIEventRecord, UIListenerHostKind, UIListenerOptions};
+
+    /// An opaque UI event listener registered on a DOM element.
+    #[derive(Clone)]
+    pub struct UIListener {
+        pub(crate) inner: Arc<dyn UIListenerCallback>,
+    }
+
+    impl core::fmt::Debug for UIListener {
+        fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+            f.debug_struct("UIListener")
+                .field("owner", &self.inner.owner())
+                .finish()
+        }
+    }
 
     /// The canvas, options and wire event record for one delivery on a frozen event path.
     #[derive(Clone, Copy)]
@@ -35,6 +51,7 @@ mod callback {
         pub options: UIListenerOptions,
         pub action: UIEventRecord,
         pub arena: &'a [u8],
+        pub synthetic: Option<&'a crate::UIEvent>,
     }
 
     /// Effects of the listeners already called for the event.
@@ -67,4 +84,4 @@ mod callback {
 }
 
 #[cfg(feature = "ecs")]
-pub use callback::{UIDispatchOutcome, UIListenerCall, UIListenerCallback};
+pub use callback::{UIDispatchOutcome, UIListener, UIListenerCall, UIListenerCallback};

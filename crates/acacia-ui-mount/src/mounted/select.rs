@@ -74,4 +74,37 @@ impl MountedUIInstance {
                 .collect(),
         )
     }
+
+    /// First live element matching `source` within `scope` (excluding `scope`
+    /// itself when `scope != self.root`, matching DOM `Element.querySelector`),
+    /// or `None` when `source` is invalid or matches nothing.
+    pub fn query_selector_in(&self, world: &World, scope: Entity, source: &str) -> Option<Entity> {
+        let selectors = self.selectors.parse(source)?;
+        let views = UIWorldViews::new(world);
+        let tree = views.tree(self);
+        let skip_scope = scope != self.root;
+        tree.subtree_pre_order(scope).into_iter().find(|&node| {
+            (!skip_scope || node != scope)
+                && tree.is_element(node)
+                && selectors.iter().any(|selector| selector.matches_in(&tree, node, scope))
+        })
+    }
+
+    /// Every live element matching `source` within `scope` in document order,
+    /// or `None` when `source` is not a valid selector list.
+    pub fn query_selector_all_in(&self, world: &World, scope: Entity, source: &str) -> Option<Vec<Entity>> {
+        let selectors = self.selectors.parse(source)?;
+        let views = UIWorldViews::new(world);
+        let tree = views.tree(self);
+        let skip_scope = scope != self.root;
+        Some(
+            tree.subtree_pre_order(scope)
+                .filter(|&node| {
+                    (!skip_scope || node != scope)
+                        && tree.is_element(node)
+                        && selectors.iter().any(|selector| selector.matches_in(&tree, node, scope))
+                })
+                .collect(),
+        )
+    }
 }

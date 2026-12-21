@@ -5,8 +5,10 @@ pub mod canvas;
 pub mod canvas_state;
 pub mod components;
 pub mod containers;
+pub mod dom;
 pub mod ecs_dom;
 pub mod element_image;
+pub mod engine;
 pub mod extension;
 pub mod geometry_cache;
 pub mod inspection;
@@ -53,6 +55,7 @@ pub use components::{
     UIGeneratedChild, UIHandleRefusal, UILayoutState, UIPartStyles, UIText, UITextState, VectorImageSource,
     register_ui_element_components,
 };
+pub use dom::{CssStyleDeclaration, Document, DomTokenList, Element, UICollectionRow, UICollectionRows};
 pub use ecs_dom::{UITreeView, UIWorldViews};
 pub use element_image::{
     UIElementImage, UIElementImageRefusal, UIElementImages, set_element_image, ui_element_image_pump,

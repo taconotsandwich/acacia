@@ -9,7 +9,7 @@
 //! not have is refused whole, never mounted with elements nothing implements.
 
 use acacia_core::Resource;
-use acacia_ui_api::UIAuthoringFragment;
+use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment};
 use acacia_ui_core::node_document::{UINodeDocument, UIPackageRequirement};
 
 /// One engine package a runtime has registered.
@@ -21,15 +21,24 @@ pub struct UIPackageDescriptor {
     pub schema_version: u32,
     /// The mounted extension this package provides, when it has one.
     pub runtime_extension: Option<String>,
+    /// Lowercase element tag names this package provides.
+    pub elements: Vec<String>,
 }
 
 impl UIPackageDescriptor {
     /// The descriptor a package's authoring fragment describes.
     pub fn from_fragment(fragment: &UIAuthoringFragment) -> Self {
+        let elements = fragment
+            .entries()
+            .iter()
+            .filter(|entry| entry.kind() == UIAuthoringEntryKind::Element)
+            .map(|entry| entry.name().to_ascii_lowercase())
+            .collect();
         Self {
             owner: fragment.owner().as_str().to_owned(),
             schema_version: fragment.schema_version(),
             runtime_extension: fragment.runtime_extension().map(|key| key.as_str().to_owned()),
+            elements,
         }
     }
 }
@@ -101,6 +110,14 @@ impl UIPackageRegistry {
     /// Every registered package.
     pub fn packages(&self) -> &[UIPackageDescriptor] {
         &self.packages
+    }
+
+    /// Whether any registered package declares an element named `tag`.
+    pub fn has_element(&self, tag: &str) -> bool {
+        let lowered = tag.to_ascii_lowercase();
+        self.packages
+            .iter()
+            .any(|pkg| pkg.elements.iter().any(|name| name == &lowered))
     }
 
     /// Why this runtime cannot mount a document that needs `required`, or

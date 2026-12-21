@@ -5238,6 +5238,7 @@ dependencies = [
  "acacia-scripting-ffi",
  "acacia-tree",
  "acacia-ui-api",
+ "acacia-ui-mount",
  "acacia-ui-script",
  "glam 0.34.2",
  "linkme",

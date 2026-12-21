@@ -31,6 +31,9 @@
 //! the write until the component borrow ends or the node flushes. See
 //! its docs for the per-arm timing.
 
+use alloc::boxed::Box;
+use alloc::vec::Vec;
+
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::script_commands::{self, CoreCommand};
@@ -40,6 +43,12 @@ use super::{INSTANTIATE_GUIDANCE, ScriptCtx};
 #[cfg(test)]
 #[path = "../tests/ctx/commands/mod.rs"]
 mod tests;
+
+/// One deferred world mutation pushed through [`CommandSeam`].
+pub(crate) type WorldCommandOp = Box<dyn FnOnce(&mut World) + Send + Sync>;
+
+/// Seam function pointer enqueueing a world mutation with reserved entities.
+pub(crate) type PushWorldCommandFn = fn(Vec<Entity>, WorldCommandOp);
 
 /// The structural operations a [`ScriptCtx`] issues, as pointers into the image
 /// that owns the world and deferred-command queue.
@@ -74,6 +83,8 @@ pub struct CommandSeam {
     set_active: fn(Entity, bool),
     /// Enqueue a deep clone of `source`'s subtree onto the reserved `root`.
     clone_recursive_into: fn(Entity, Entity),
+    /// Enqueue a world mutation owning any pre-reserved entities.
+    push_world_command: PushWorldCommandFn,
 }
 
 impl CommandSeam {
@@ -96,12 +107,26 @@ impl CommandSeam {
             clone_recursive_into: |source, root| {
                 script_commands::push_command(CoreCommand::CloneRecursiveInto { source, root })
             },
+            push_world_command: |entities, command| {
+                if !script_commands::is_deferred() {
+                    panic!("structural commands require a deferred callback scope");
+                }
+                script_commands::push_reserved_world_command(entities, move |world| {
+                    command(world);
+                    StatusCode::Ok
+                });
+            },
         }
     }
 
     /// Whether the owning queue is inside a deferred callback scope.
     pub fn is_deferred(&self) -> bool {
         (self.is_deferred)()
+    }
+
+    #[cfg(feature = "ui")]
+    pub(crate) fn push_world_command_fn(&self) -> PushWorldCommandFn {
+        self.push_world_command
     }
 
     fn preflight_recursive_clone(&self, world: &World, source: Entity) -> StatusCode {
