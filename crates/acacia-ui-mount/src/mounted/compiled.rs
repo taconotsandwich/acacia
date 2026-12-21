@@ -3,8 +3,7 @@ use std::collections::HashMap;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId};
-use acacia_ui_core::dom::{DomNode, DomTree};
-use acacia_ui_core::node_document::{UIBindingKind, UIBindingTarget, UINodeDocument, UINodeKind, writable_text_slot};
+use acacia_ui_core::node_document::{UIBindingKind, UIBindingTarget, UINodeDocument, UINodeKind};
 use acacia_ui_style::Stylesheet;
 use uuid::Uuid;
 
@@ -13,7 +12,10 @@ mod table;
 pub use collection::{UICollectionField, UICollectionView, UIItemBinding, UIItemTemplate, UITemplateTextSlot};
 pub use table::{UITable, UITableColumn};
 
-use crate::components::{UIElement, UIText, register_ui_element_components, spawn_ui_element, spawn_ui_text};
+use crate::components::{
+    UIElement, UIText, register_ui_element_components, spawn_ui_element, spawn_ui_element_prototype, spawn_ui_text,
+    spawn_ui_text_prototype,
+};
 
 pub(crate) struct MountSeed {
     pub root: Entity,
@@ -109,6 +111,7 @@ impl MountSeed {
                 )
             })
             .collect();
+        let item_templates = collection::item_templates(world, canvas, document, base);
         Self {
             root,
             authored_nodes,
@@ -147,8 +150,8 @@ impl MountSeed {
                     })
                 })
                 .collect(),
-            item_templates: collection::item_templates(document, base),
-            tables: table::tables(document, &mounted),
+            tables: table::tables(document, &mounted, &item_templates),
+            item_templates,
             collection_views,
             collection_fields: document
                 .collection_fields
@@ -162,16 +165,6 @@ impl MountSeed {
             stylesheets: node_document_stylesheets(document, base),
         }
     }
-}
-
-pub(super) fn node_identities(mounted: &HashMap<Uuid, u32>, count: usize) -> Vec<Uuid> {
-    let mut identities = vec![Uuid::nil(); count];
-    for (&node_id, &offset) in mounted {
-        if let Some(slot) = identities.get_mut(offset as usize) {
-            *slot = node_id;
-        }
-    }
-    identities
 }
 
 impl super::MountedUIInstance {
@@ -215,18 +208,76 @@ impl super::MountedUIInstance {
     }
 }
 
-/// Remap template text slots using the writable-content rule.
-pub(crate) fn derived_text_slots(dom: &DomTree) -> Vec<UITemplateTextSlot> {
-    (0..dom.nodes.len() as u32)
-        .filter(|index| dom.nodes[*index as usize].is_element())
-        .filter_map(|element| {
-            let children = dom.nodes[element as usize]
-                .children
-                .iter()
-                .map(|child| (*child, dom.nodes[*child as usize].is_text()));
-            writable_text_slot(children).map(|text| UITemplateTextSlot { element, text })
-        })
-        .collect()
+/// Build an authored template prototype ECS subtree rooted at a detached entity
+/// (neither parented under the document root nor carrying derived runtime
+/// components).
+pub(super) fn spawn_node_subtree_prototype(
+    world: &mut World,
+    canvas: Entity,
+    document: &UINodeDocument,
+    root_id: Uuid,
+    base: Option<&str>,
+) -> (Entity, Vec<Uuid>, HashMap<Uuid, u32>) {
+    let mut node_ids: Vec<Uuid> = Vec::new();
+    let mut offsets: HashMap<Uuid, u32> = HashMap::new();
+    let mut entities: Vec<Entity> = Vec::new();
+    let mut pending: Vec<(Uuid, Option<Entity>)> = vec![(root_id, None)];
+    let mut root_entity = Entity::PLACEHOLDER;
+
+    while let Some((id, parent)) = pending.pop() {
+        let offset = node_ids.len() as u32;
+        let node = document.node(id).expect("validated UI node");
+        let entity = match &node.kind {
+            UINodeKind::Text(text) => spawn_ui_text_prototype(world, UIText::new(canvas, text.as_str(), Some(id))),
+            UINodeKind::Element(element) => {
+                let mut ui_el = UIElement::new(canvas, element.tag.as_str());
+                ui_el.id = element.dom_id.clone();
+                ui_el.authored_classes = element.classes.clone();
+                ui_el.local_id = element.local_id.clone();
+                ui_el.authored_attributes = element.attributes.clone();
+                ui_el.authored_inline_style = element.inline_declarations();
+                if let Some(base) = base {
+                    super::resolve_urls::resolve_declarations(&mut ui_el.authored_inline_style, base);
+                    for (name, value) in &mut ui_el.authored_attributes {
+                        if super::resolve_urls::is_resource_attribute(&ui_el.tag, name) {
+                            *value = super::resolve_urls::resolve(base, value);
+                        }
+                    }
+                }
+                ui_el.is_select_picker = element.is_select_picker;
+                ui_el.node_id = Some(id);
+                spawn_ui_element_prototype(world, ui_el)
+            }
+        };
+        if let Some(inst) = &node.instance {
+            let instance_root = offsets
+                .get(&inst.instance_root)
+                .and_then(|&idx| entities.get(idx as usize).copied())
+                .unwrap_or(entity);
+            world.insert(
+                entity,
+                acacia_node::NodeInstanceSource {
+                    asset_id: None,
+                    source_path: inst.source_path.clone(),
+                    source_node: inst.source_node,
+                    instance_root,
+                },
+            );
+        }
+        node_ids.push(id);
+        offsets.insert(id, offset);
+        entities.push(entity);
+        if let Some(parent) = parent {
+            world.set_parent(entity, parent);
+        } else {
+            root_entity = entity;
+        }
+        if let UINodeKind::Element(element) = &node.kind {
+            pending.extend(element.children.iter().rev().map(|child| (*child, Some(entity))));
+        }
+    }
+
+    (root_entity, node_ids, offsets)
 }
 
 struct SpawnedTree {
@@ -315,54 +366,6 @@ fn spawn_node_document_tree(
         authored_children,
         mounted,
     }
-}
-
-/// Build an authored template prototype [`DomTree`] from `document`.
-pub(crate) fn push_node_subtree(
-    document: &UINodeDocument,
-    id: Uuid,
-    parent: Option<u32>,
-    nodes: &mut Vec<DomNode>,
-    mounted: &mut HashMap<Uuid, u32>,
-    base: Option<&str>,
-) -> u32 {
-    let root = nodes.len() as u32;
-    let mut pending = vec![(id, parent)];
-    while let Some((id, parent)) = pending.pop() {
-        let index = nodes.len() as u32;
-        let node = document.node(id).expect("validated UI node");
-        mounted.insert(id, index);
-        let mut dom = match &node.kind {
-            UINodeKind::Text(text) => DomNode::new_text(text.as_str()),
-            UINodeKind::Element(element) => {
-                let mut dom = DomNode::new(element.tag.as_str());
-                dom.id = element.dom_id.clone();
-                dom.classes = element.classes.clone();
-                dom.local_id = element.local_id.clone();
-                dom.attributes = element.attributes.clone();
-                dom.inline_style = element.inline_declarations();
-                if let Some(base) = base {
-                    super::resolve_urls::resolve_declarations(&mut dom.inline_style, base);
-                    for (name, value) in &mut dom.attributes {
-                        if super::resolve_urls::is_resource_attribute(&dom.tag, name) {
-                            *value = super::resolve_urls::resolve(base, value);
-                        }
-                    }
-                }
-                dom.is_select_picker = element.is_select_picker;
-                dom
-            }
-        };
-        dom.parent = parent;
-        nodes.push(dom);
-        if let Some(parent) = parent {
-            nodes[parent as usize].children.push(index);
-        }
-        if let UINodeKind::Element(element) = &node.kind {
-            pending.extend(element.children.iter().rev().map(|child| (*child, Some(index))));
-        }
-    }
-    root
 }
 
 /// Where the sheet of stylesheet link `link` sits in

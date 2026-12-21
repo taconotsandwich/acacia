@@ -1,14 +1,16 @@
 use acacia_core::Entity;
-use acacia_ui_core::dom::DomNode;
 use acacia_ui_style::{ContainerBox, Declaration, DomAccess, PseudoState, QueryContainers};
 
+use crate::components::UIElement;
 use crate::ecs_dom::UITreeView;
 
 pub(super) struct TemplateRootDom<'a, 'w> {
     pub(super) tree: UITreeView<'a, 'w>,
     pub(super) probe: Entity,
     pub(super) parent: Entity,
-    pub(super) root: &'a DomNode,
+    pub(super) root: &'a UIElement,
+    pub(super) root_child_count: usize,
+    pub(super) inline_style: &'a [Declaration],
     pub(super) style_attr: Option<String>,
 }
 
@@ -31,7 +33,7 @@ impl DomAccess for TemplateRootDom<'_, '_> {
 
     fn classes(&self, entity: Entity) -> &[String] {
         if entity == self.probe {
-            &self.root.classes
+            self.root.classes()
         } else {
             self.tree.classes(entity)
         }
@@ -55,7 +57,7 @@ impl DomAccess for TemplateRootDom<'_, '_> {
 
     fn child_count(&self, entity: Entity) -> usize {
         if entity == self.probe {
-            self.root.children.len()
+            self.root_child_count
         } else {
             self.tree.child_count(entity)
         }
@@ -104,9 +106,12 @@ impl DomAccess for TemplateRootDom<'_, '_> {
     fn attribute(&self, entity: Entity, name: &str) -> Option<&str> {
         if entity == self.probe {
             if name.eq_ignore_ascii_case("style") {
-                return self.style_attr.as_deref().or_else(|| self.root.attribute(name));
+                return self
+                    .style_attr
+                    .as_deref()
+                    .or_else(|| self.root.authored_attribute(name));
             }
-            self.root.attribute(name)
+            self.root.own_attribute(name)
         } else {
             self.tree.attribute(entity, name)
         }
@@ -114,7 +119,7 @@ impl DomAccess for TemplateRootDom<'_, '_> {
 
     fn authored_attribute(&self, entity: Entity, name: &str) -> Option<&str> {
         if entity == self.probe {
-            self.root.attribute(name)
+            self.root.authored_attribute(name)
         } else {
             self.tree.authored_attribute(entity, name)
         }
@@ -122,7 +127,7 @@ impl DomAccess for TemplateRootDom<'_, '_> {
 
     fn inline_declarations(&self, entity: Entity) -> &[Declaration] {
         if entity == self.probe {
-            &self.root.inline_style
+            self.inline_style
         } else {
             self.tree.inline_declarations(entity)
         }
@@ -130,7 +135,7 @@ impl DomAccess for TemplateRootDom<'_, '_> {
 
     fn is_checked(&self, entity: Entity) -> bool {
         if entity == self.probe {
-            matches!(self.root.attribute("checked"), Some(v) if v != "false" && v != "mixed")
+            matches!(self.root.own_attribute("checked"), Some(v) if v != "false" && v != "mixed")
         } else {
             DomAccess::is_checked(&self.tree, entity)
         }
@@ -150,7 +155,7 @@ impl DomAccess for TemplateRootDom<'_, '_> {
 
     fn is_read_write(&self, entity: Entity) -> bool {
         if entity == self.probe {
-            acacia_ui_style::selector::is_control_read_write(self, entity, self.root.children.is_empty())
+            acacia_ui_style::selector::is_control_read_write(self, entity, self.root_child_count == 0)
         } else {
             DomAccess::is_read_write(&self.tree, entity)
         }
@@ -224,11 +229,11 @@ impl DomAccess for TemplateRootDom<'_, '_> {
         if entity == self.probe {
             if self.root.tag == "progress" {
                 self.root
-                    .attribute("value")
+                    .own_attribute("value")
                     .and_then(acacia_ui_controls::parse_value)
                     .is_none()
             } else {
-                matches!(self.root.attribute("checked"), Some("mixed"))
+                matches!(self.root.own_attribute("checked"), Some("mixed"))
             }
         } else {
             DomAccess::is_indeterminate(&self.tree, entity)

@@ -6,7 +6,7 @@ use acacia_text::{TextComposition, TextFieldOp, TextFieldPolicy, TextFieldState}
 use acacia_ui_layout::DirtyFlags;
 
 use super::{UISnapshotError, address, invalid, model::*};
-use crate::components::{UIComputedStyle, UIControlState, UIElement, UILayoutState, UIText};
+use crate::components::{UICanvasCollections, UIComputedStyle, UIControlState, UIElement, UILayoutState, UIText};
 use crate::ecs_dom::{UIWorldViews, collect_pre_order, ui_parent};
 use crate::mounted::project::ProjectionGeometry;
 use crate::{MountedUIInstance, UIFocusModality, UIFocusScopeFrame};
@@ -180,6 +180,9 @@ fn restore_collections(
         crate::presentation::collection::validate(world, state, *id, records)
             .map_err(|error| invalid(format!("invalid snapshot collection: {error:?}")))?;
         state.write_collection_records(*id, records.clone());
+        if let Some(ecs_collections) = world.get_component_mut::<UICanvasCollections>(state.canvas) {
+            ecs_collections.set_records(*id, records.clone());
+        }
     }
     if state
         .collection_views

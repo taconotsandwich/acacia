@@ -4,7 +4,7 @@ use acacia_core::Entity;
 use acacia_ecs::{Children, World};
 
 use super::MountedUIInstance;
-use crate::components::{UIElement, UILayoutState, spawn_ui_element};
+use crate::components::{UIElement, UIGeneratedChild, UILayoutState, spawn_ui_element};
 use crate::ecs_dom::ui_children;
 
 /// Default label shown when a `<details>` has no direct `<summary>` child.
@@ -30,6 +30,7 @@ impl MountedUIInstance {
         el.text = Some(DEFAULT_SUMMARY_TEXT.to_owned());
         el.default_summary_owner = Some(details);
         let summary = spawn_ui_element(world, el);
+        world.insert(summary, UIGeneratedChild);
         world.set_parent(summary, details);
         if let Some(children) = world.get_component_mut::<Children>(details)
             && let Some(pos) = children.0.iter().position(|&c| c == summary)

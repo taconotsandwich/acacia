@@ -14,7 +14,6 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_ecs::{Children, World};
 use acacia_ui_api::{UICollectionId, UIPropertyId};
-use acacia_ui_core::dom::DomNode;
 use acacia_ui_core::node_document::{UIBindingTarget, UIItemSource, UIListLayout};
 use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
 use acacia_ui_style::{
@@ -26,9 +25,7 @@ use super::compiled::{UIItemBinding, UIItemTemplate, UITextSlot};
 use super::interaction::DragState;
 use super::template_dom::{TemplateRootContainers, TemplateRootDom};
 use super::{MountedUIInstance, UISelectionKey};
-use crate::components::{
-    UIComputedStyle, UIElement, UILayoutState, UIText, UITextState, spawn_ui_element, spawn_ui_text,
-};
+use crate::components::{UIComputedStyle, UIElement, UILayoutState, UITextState, attach_ui_runtime_components};
 use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order, ui_children, ui_parent};
 use crate::popup::UIPopupAnchor;
 use crate::presentation::UIBindingValue;
@@ -518,27 +515,18 @@ impl MountedUIInstance {
         }
     }
 
-    /// Spawn one fresh ECS entity subtree from `template`.
+    /// Clone one fresh ECS entity subtree from `template`'s detached prototype
+    /// via [`World::clone_entity_recursive`] and attach fresh default runtime
+    /// components.
     ///
     /// Its root starts detached until [`Self::attach`] parents it under the
     /// collection view element.
     fn materialize(&mut self, world: &mut World, template: &UIItemTemplate) -> ProjectedItem {
-        let mut nodes = Vec::with_capacity(template.dom.nodes.len());
-        for (offset, dom_node) in template.dom.nodes.iter().enumerate() {
-            let node_id = template.node_ids.get(offset).copied();
-            let entity = if dom_node.is_text() {
-                spawn_ui_text(world, UIText::new(self.canvas, dom_node.text().unwrap_or(""), node_id))
-            } else {
-                spawn_ui_element(world, UIElement::from_dom_node(self.canvas, dom_node, node_id))
-            };
-            nodes.push(entity);
-        }
-        for (offset, dom_node) in template.dom.nodes.iter().enumerate() {
-            if let Some(parent_offset) = dom_node.parent {
-                world.set_parent(nodes[offset], nodes[parent_offset as usize]);
-            }
-        }
-        let root = nodes[template.dom.root as usize];
+        let root = world
+            .clone_entity_recursive(template.root, None)
+            .expect("template prototype subtree is alive");
+        let nodes = collect_pre_order(world, root);
+        attach_ui_runtime_components(world, &nodes);
         ProjectedItem {
             root,
             nodes,
@@ -718,7 +706,8 @@ impl MountedUIInstance {
         let view = self.collection_views.get(index)?;
         let overscan = view.overscan?;
         let template = self.item_templates.get(view.template as usize)?;
-        let root_node = template.dom.nodes.first()?;
+        let root_node = world.get::<UIElement>(template.root)?;
+        let root_child_count = world.get::<Children>(template.root).map_or(0, |c| c.0.len());
         let media = self.last_style_environment.unwrap_or_default();
         let views = UIWorldViews::new(world);
         let tree = views.tree(self);
@@ -729,13 +718,15 @@ impl MountedUIInstance {
             probe: probe_entity,
             parent: element,
         };
-        let style_attr =
-            (!root_node.inline_style.is_empty()).then(|| crate::ecs_dom::format_inline_style(&root_node.inline_style));
+        let inline_style = root_node.inline_declarations();
+        let style_attr = (!inline_style.is_empty()).then(|| crate::ecs_dom::format_inline_style(inline_style));
         let probe = TemplateRootDom {
             tree,
             probe: probe_entity,
             parent: element,
-            root: root_node,
+            root: &root_node,
+            root_child_count,
+            inline_style,
             style_attr,
         };
         let (computed, _) = StyleResolver::resolve_with_diagnostics(
@@ -749,8 +740,16 @@ impl MountedUIInstance {
                 fonts: &self.font_metrics,
             },
         );
-        let bound_size_varies =
-            self.row_root_size_reads_bound_property(tree, template, root_node, parent_style, element, media, &computed);
+        let bound_size_varies = self.row_root_size_reads_bound_property(
+            tree,
+            template,
+            &root_node,
+            root_child_count,
+            parent_style,
+            element,
+            media,
+            &computed,
+        );
         if !bound_size_varies
             && let LengthPercentageAuto::Px(height) = computed.height
             && height.is_finite()
@@ -777,7 +776,8 @@ impl MountedUIInstance {
         &self,
         tree: UITreeView<'_, '_>,
         template: &UIItemTemplate,
-        root_node: &DomNode,
+        root_node: &UIElement,
+        root_child_count: usize,
         parent_style: &ComputedStyle,
         element: Entity,
         media: MediaEnvironment,
@@ -786,7 +786,7 @@ impl MountedUIInstance {
         let bound_declarations: Vec<usize> = template
             .bindings
             .iter()
-            .filter(|binding| binding.element == template.dom.root)
+            .filter(|binding| binding.element == 0)
             .filter_map(|binding| match binding.target {
                 UIBindingTarget::CustomProperty { declaration } => Some(declaration as usize),
                 UIBindingTarget::Property(_) => None,
@@ -795,9 +795,9 @@ impl MountedUIInstance {
         if bound_declarations.is_empty() {
             return false;
         }
+        let inline_style = root_node.inline_declarations();
         let reads_bound_custom = bound_declarations.iter().any(|&idx| {
-            root_node
-                .inline_style
+            inline_style
                 .get(idx)
                 .and_then(|decl| decl.value.custom_property())
                 .is_some_and(|name| base.custom_dependencies.reads(name))
@@ -817,23 +817,25 @@ impl MountedUIInstance {
             probe: probe_entity,
             parent: element,
         };
-        let mut probed_root = root_node.clone();
+        let mut probed_inline = inline_style.to_vec();
         for sample in [0.0, 1.0, 1000.0] {
             let mut changed = false;
             for &decl_idx in &bound_declarations {
-                if let Some(decl) = probed_root.inline_style.get_mut(decl_idx) {
+                if let Some(decl) = probed_inline.get_mut(decl_idx) {
                     changed |= decl.set_custom_property_number(sample);
                 }
             }
             if !changed {
                 continue;
             }
-            let style_attr = Some(crate::ecs_dom::format_inline_style(&probed_root.inline_style));
+            let style_attr = Some(crate::ecs_dom::format_inline_style(&probed_inline));
             let probe = TemplateRootDom {
                 tree,
                 probe: probe_entity,
                 parent: element,
-                root: &probed_root,
+                root: root_node,
+                root_child_count,
+                inline_style: &probed_inline,
                 style_attr,
             };
             let (alt, _) = StyleResolver::resolve_with_diagnostics(

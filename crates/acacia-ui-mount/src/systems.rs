@@ -15,6 +15,7 @@ use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::mounted::MountedUIInstance;
 
 pub mod accessibility;
+pub mod bindings;
 pub mod canvas_sync;
 pub mod caret;
 pub mod controls;
@@ -107,6 +108,7 @@ use acacia_ui_style::{Display, MediaEnvironment};
 #[cfg(test)]
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 pub use accessibility::ui_accessibility_publish_system;
+pub use bindings::{UIBindingChangeReaders, ui_binding_sync_system};
 #[cfg(test)]
 use canvas_sync::UICanvasSyncScratch;
 use canvas_sync::mark_canvas_layout_dirty;

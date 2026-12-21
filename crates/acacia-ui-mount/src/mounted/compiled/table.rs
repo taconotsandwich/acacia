@@ -21,7 +21,11 @@ pub struct UITable {
     pub columns: Vec<UITableColumn>,
 }
 
-pub fn tables(document: &UINodeDocument, mounted: &HashMap<Uuid, Entity>) -> Vec<UITable> {
+pub fn tables(
+    document: &UINodeDocument,
+    mounted: &HashMap<Uuid, Entity>,
+    item_templates: &[super::UIItemTemplate],
+) -> Vec<UITable> {
     document
         .tables
         .iter()
@@ -31,9 +35,7 @@ pub fn tables(document: &UINodeDocument, mounted: &HashMap<Uuid, Entity>) -> Vec
                 .iter()
                 .find(|view| view.element == table.view)
                 .expect("validated table");
-            let root = document.item_templates[view.template as usize].root;
-            let mut cells: HashMap<Uuid, u32> = HashMap::new();
-            super::push_node_subtree(document, root, None, &mut Vec::new(), &mut cells, None);
+            let template = &item_templates[view.template as usize];
             UITable {
                 view: *mounted.get(&table.view).expect("mounted table"),
                 header: *mounted.get(&table.header).expect("mounted header"),
@@ -42,7 +44,11 @@ pub fn tables(document: &UINodeDocument, mounted: &HashMap<Uuid, Entity>) -> Vec
                     .iter()
                     .map(|column| UITableColumn {
                         header: *mounted.get(&column.header).expect("mounted column"),
-                        cell: *cells.get(&column.cell).expect("template cell"),
+                        cell: template
+                            .node_ids
+                            .iter()
+                            .position(|&id| id == column.cell)
+                            .expect("template cell") as u32,
                         field: column.field,
                         sortable: column.sortable,
                     })

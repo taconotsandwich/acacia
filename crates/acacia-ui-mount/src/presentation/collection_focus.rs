@@ -3,7 +3,8 @@ use acacia_ecs::World;
 use acacia_ui_api::UICommandError;
 
 use crate::action_events::UIActionSink;
-use crate::ecs_dom::UIWorldViews;
+use crate::components::UIElement;
+use crate::ecs_dom::{UIWorldViews, collect_pre_order};
 use crate::{MountedUIInstance, UISelectionKey};
 
 /// Focus a record's local element, expanding its ancestors and scrolling it into view.
@@ -22,13 +23,15 @@ pub fn try_presentation_collection_focus(
         .item_template(state.collection_views[view].template)
         .ok_or(UICommandError::UnknownElement)?;
     let local = if local_id.is_empty() {
-        template.dom.root
+        0
     } else {
-        template
-            .dom
-            .nodes
-            .iter()
-            .position(|node| node.id.as_deref() == Some(local_id) || node.local_id.as_deref() == Some(local_id))
+        collect_pre_order(world, template.root)
+            .into_iter()
+            .position(|entity| {
+                world.get::<UIElement>(entity).is_some_and(|node| {
+                    node.id.as_deref() == Some(local_id) || node.local_id.as_deref() == Some(local_id)
+                })
+            })
             .map(|index| index as u32)
             .ok_or(UICommandError::UnknownElement)?
     };

@@ -46,11 +46,13 @@ Package: `acacia-ui`. Zone: runtime.
    `ui_accessibility_action_system`. Each input step drains its synchronous
    DOM listeners and pending defaults before routing the next step.
 2. `LateUpdate`, before style: mount, extensions, script commands,
-   popup state, synchronous listener dispatch and CSS loads. Tweens
-   advance between this set and style.
-3. `LateUpdate`: style, layout, shaping, popup placement, context
-   claims and cursor sync, then semantics, the accessibility publish,
-   the script snapshot and motion requests.
+   `ui_binding_sync_system`, popup state, synchronous listener dispatch,
+   `ui_input_prompt_sync_system` and CSS loads. Tweens advance between this
+   set and style.
+3. `LateUpdate`: style, layout (`UIPromptSync` refreshes prompts on
+   materialized virtual rows), shaping, popup placement, context claims and
+   cursor sync, then semantics, the accessibility publish, the script
+   snapshot and motion requests.
 4. `PreRender`: surface layout, element images and `ui_paint_system`.
 5. Per render output: `ui_gpu_upload_system` through
    `RenderOutputPreparers`, against that output's physical grid.

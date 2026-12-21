@@ -20,6 +20,7 @@ pub(crate) mod keyed_focus;
 pub(crate) mod picker;
 pub mod project;
 mod prompt_image;
+pub use prompt_image::UIPromptSync;
 pub(crate) mod resolve_urls;
 mod select;
 mod selection;
@@ -436,6 +437,19 @@ impl MountedUIInstance {
             instance.sync_tooltip_node(world, entity);
             instance.sync_default_summary(world, entity);
         }
+        if world.is_alive(canvas) {
+            let mut collection_ids = Vec::new();
+            for view in instance.collection_views.iter() {
+                if !collection_ids.contains(&view.collection) {
+                    collection_ids.push(view.collection);
+                }
+            }
+            world.insert(
+                canvas,
+                crate::components::UICanvasBindings::new(instance.bindings.len()),
+            );
+            world.insert(canvas, crate::components::UICanvasCollections::new(collection_ids));
+        }
         crate::systems::controls::radio::initialize(world, &mut instance);
         crate::systems::controls::select::initialize(world, &mut instance);
         crate::systems::controls::panels::initialize(world, &mut instance);
@@ -443,11 +457,17 @@ impl MountedUIInstance {
         instance
     }
 
-    /// Despawn every ECS element and text entity belonging to this mounted
-    /// document (triggering entity listener cleanup automatically).
+    /// Despawn every ECS element, text entity, and detached template prototype
+    /// belonging to this mounted document (triggering entity listener cleanup
+    /// automatically).
     pub fn unmount(&self, world: &mut World) {
         if world.is_alive(self.root) {
             world.despawn_recursive(self.root);
+        }
+        for template in self.item_templates.iter() {
+            if world.is_alive(template.root) {
+                world.despawn_recursive(template.root);
+            }
         }
     }
 
@@ -786,6 +806,10 @@ impl UIDocumentStore {
         let removed = world.get_resource_mut::<Self>().and_then(|store| store.remove(entity));
         if let Some(instance) = removed {
             instance.unmount(world);
+            if world.is_alive(entity) {
+                world.remove_component::<crate::components::UICanvasBindings>(entity);
+                world.remove_component::<crate::components::UICanvasCollections>(entity);
+            }
             true
         } else {
             false

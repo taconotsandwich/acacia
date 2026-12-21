@@ -9,7 +9,7 @@ use acacia_ecs::World;
 use acacia_ui_layout::DirtyFlags;
 
 use super::MountedUIInstance;
-use crate::components::{UIElement, UILayoutState, spawn_ui_element};
+use crate::components::{UIElement, UIGeneratedChild, UILayoutState, spawn_ui_element};
 use crate::ecs_dom::UIWorldViews;
 use crate::popup::authored::{POPOVER, TITLE};
 
@@ -59,6 +59,7 @@ impl MountedUIInstance {
         el.text = Some(text);
         el.tooltip_owner = Some(owner);
         let hint = spawn_ui_element(world, el);
+        world.insert(hint, UIGeneratedChild);
         world.set_parent(hint, root);
         if let Some(owner_el) = world.get_component_mut::<UIElement>(owner) {
             owner_el.tooltip_node = Some(hint);

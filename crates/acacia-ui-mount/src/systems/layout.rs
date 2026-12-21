@@ -104,7 +104,15 @@ pub fn ui_layout_system(world: &mut World) {
                     }
                     let split_changed = super::controls::split::settle(world, state);
                     let collection_changed = collections::settle(world, state);
-                    if split_changed || collection_changed {
+                    if collection_changed {
+                        if let Some(sync) = world.get_resource::<crate::mounted::UIPromptSync>().map(|sync| sync.0) {
+                            sync(world, state);
+                        }
+                        super::style::resolve_styles_with_motion(world, state, media, batch.as_deref_mut(), true);
+                        replaced::sync_replaced_intrinsic_sizes(world, state, entity);
+                        continue;
+                    }
+                    if split_changed {
                         super::style::resolve_styles_with_motion(world, state, media, batch.as_deref_mut(), false);
                         continue;
                     }
