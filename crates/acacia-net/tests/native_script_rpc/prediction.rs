@@ -1,6 +1,7 @@
 use super::*;
+use acacia_net::NetError;
 use acacia_net::replication::{network_input_ack, set_network_owner};
-use acacia_net::rpc::{RpcPhase, ScriptRpcError};
+use acacia_net::rpc::RpcPhase;
 
 #[test]
 fn authoritative_correction_replays_only_unacknowledged_inputs_across_sequence_wrap() {
@@ -31,8 +32,7 @@ fn authoritative_correction_replays_only_unacknowledged_inputs_across_sequence_w
     assert_eq!(
         network_input_ack(&client.app.world, replica, ScriptTypeId::from_name(SCRIPT).value())
             .unwrap()
-            .sequence
-            .0,
+            .sequence,
         u32::MAX
     );
     transfer(&client, &server);
@@ -56,7 +56,7 @@ fn losing_ownership_restores_authoritative_fields_and_rejects_new_prediction() {
     client.app.update();
     assert_eq!(client.read(replica).number, 0);
     client.send(replica, true, |ctx| {
-        assert_eq!(Player::send_step(ctx, 10), Err(ScriptRpcError::NotOwner));
+        assert_eq!(Player::send_step(ctx, 10), Err(NetError::Conflict));
     });
     pump(&mut server, &mut client);
     assert_eq!(server.read(entity).number, 0);
@@ -163,7 +163,7 @@ fn predicted_sends_in_consecutive_steps_both_apply() {
     assert_eq!(server.read(entity).number, 12);
     let script = ScriptTypeId::from_name(SCRIPT).value();
     let ack = network_input_ack(&client.app.world, replica, script).unwrap();
-    assert_eq!(ack.sequence.0, 302);
+    assert_eq!(ack.sequence, 302);
 }
 
 #[test]
@@ -205,7 +205,7 @@ fn script_rpc_uses_each_scheduled_fixed_step() {
     assert_eq!(server.read(entity).number, 302);
     let script = ScriptTypeId::from_name(SCRIPT).value();
     let ack = network_input_ack(&client.app.world, replica, script).unwrap();
-    assert_eq!(ack.sequence.0, 302);
+    assert_eq!(ack.sequence, 302);
 }
 
 #[test]
@@ -226,7 +226,7 @@ fn generated_send_uses_the_last_scheduler_step_when_the_script_clock_lags() {
     });
     pump(&mut server, &mut client);
 
-    assert_eq!(server.read(entity).context.unwrap().input_tick, 37);
+    assert_eq!(server.read(entity).context.unwrap().input_tick(), 37);
     assert_eq!(
         client.app.world.resource::<acacia_ecs::FixedTimestep>().tick_count,
         (1_u64 << 32) + 37

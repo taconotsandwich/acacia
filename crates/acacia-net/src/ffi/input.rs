@@ -69,7 +69,7 @@ pub extern "C" fn acacia_net_input_ack(
             };
             let value = ack.map_or(FfiNetworkInputAck::default(), |ack| FfiNetworkInputAck {
                 snapshot_sequence: ack.snapshot_sequence,
-                sequence: u64::from(ack.sequence.0),
+                sequence: u64::from(ack.sequence),
                 server_tick: ack.server_tick,
                 valid: 1,
             });

@@ -58,7 +58,7 @@ use glam::Vec3;
 
 use crate::core::net::ConnectionId;
 use crate::interest::grid::SpatialGrid;
-use crate::interest::visibility::{NetworkVisibility, TeamId, VisibilityPredicate};
+use crate::interest::visibility::{InterestVisibility, TeamId, VisibilityPredicate};
 
 static NEXT_INTEREST_TRACKER_INSTANCE: AtomicU64 = AtomicU64::new(1);
 
@@ -108,10 +108,10 @@ pub struct DespawnMessage {
 /// for any entity regardless of whether it has been inserted into the grid.
 pub struct InterestRules {
     /// Per-entity relevancy overrides.
-    entity_rules: HashMap<Entity, NetworkVisibility>,
-    /// Per-entity owner mapping (used for `NetworkVisibility::OwnerOnly`).
+    entity_rules: HashMap<Entity, InterestVisibility>,
+    /// Per-entity owner mapping (used for `InterestVisibility::OwnerOnly`).
     entity_owner: HashMap<Entity, ConnectionId>,
-    /// Per-entity team mapping (used for `NetworkVisibility::TeamOnly`).
+    /// Per-entity team mapping (used for `InterestVisibility::TeamOnly`).
     entity_team: HashMap<Entity, TeamId>,
     /// Per-connection team membership.
     conn_team: HashMap<ConnectionId, TeamId>,
@@ -128,12 +128,12 @@ impl InterestRules {
     }
 
     /// Set a per-entity relevancy override. Replaces any existing rule.
-    pub fn set_entity_override(&mut self, entity: Entity, rule: NetworkVisibility) {
-        self.entity_rules.insert(entity, rule);
+    pub fn set_entity_override(&mut self, entity: Entity, rule: impl Into<InterestVisibility>) {
+        self.entity_rules.insert(entity, rule.into());
     }
 
     /// Remove a per-entity relevancy override. The entity falls back to
-    /// `NetworkVisibility::Spatial`.
+    /// `InterestVisibility::Spatial`.
     pub fn clear_entity_override(&mut self, entity: Entity) {
         self.entity_rules.remove(&entity);
     }
@@ -154,9 +154,9 @@ impl InterestRules {
     }
 
     /// Resolve the relevancy rule for `entity` (defaults to
-    /// `NetworkVisibility::Spatial` when no override exists).
-    pub fn rule_for(&self, entity: Entity) -> &NetworkVisibility {
-        self.entity_rules.get(&entity).unwrap_or(&NetworkVisibility::Spatial)
+    /// `InterestVisibility::Spatial` when no override exists).
+    pub fn rule_for(&self, entity: Entity) -> &InterestVisibility {
+        self.entity_rules.get(&entity).unwrap_or(&InterestVisibility::Spatial)
     }
 
     /// World-free relevancy evaluation. Returns:
@@ -170,19 +170,19 @@ impl InterestRules {
     /// `in_radius` is the spatial-pass result already computed by the tracker.
     pub(crate) fn evaluate_static(&self, entity: Entity, conn: ConnectionId, in_radius: bool) -> StaticRuleOutcome {
         match self.rule_for(entity) {
-            NetworkVisibility::Spatial => StaticRuleOutcome::Decided(in_radius),
-            NetworkVisibility::Always => StaticRuleOutcome::Decided(true),
-            NetworkVisibility::OwnerOnly => {
+            InterestVisibility::Spatial => StaticRuleOutcome::Decided(in_radius),
+            InterestVisibility::Always => StaticRuleOutcome::Decided(true),
+            InterestVisibility::OwnerOnly => {
                 StaticRuleOutcome::Decided(self.entity_owner.get(&entity).copied() == Some(conn))
             }
-            NetworkVisibility::TeamOnly(team) => {
+            InterestVisibility::TeamOnly(team) => {
                 let entity_team = self.entity_team.get(&entity).copied();
                 let conn_team = self.conn_team.get(&conn).copied();
                 StaticRuleOutcome::Decided(
                     entity_team.is_some() && entity_team == conn_team && entity_team == Some(*team),
                 )
             }
-            NetworkVisibility::Custom(f) => StaticRuleOutcome::Pending(f.clone()),
+            InterestVisibility::Custom(f) => StaticRuleOutcome::Pending(f.clone()),
         }
     }
 

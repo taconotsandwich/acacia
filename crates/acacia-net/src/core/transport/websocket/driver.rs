@@ -102,14 +102,14 @@ async fn authenticate(
 }
 
 async fn upgrade(stream: TcpStream, config: &WebSocketServerConfig) -> Result<Socket, ()> {
-    let io: Box<dyn SocketIo> = match &config.security {
-        WebSocketSecurity::Tls(tls) => Box::new(
+    let io: Box<dyn SocketIo> = match &config.security.kind {
+        WebSocketSecurityKind::Tls(tls) => Box::new(
             tokio_rustls::TlsAcceptor::from(tls.clone())
                 .accept(stream)
                 .await
                 .map_err(|_| ())?,
         ),
-        WebSocketSecurity::TlsProxy | WebSocketSecurity::Loopback => Box::new(stream),
+        WebSocketSecurityKind::TlsProxy | WebSocketSecurityKind::Loopback => Box::new(stream),
     };
     let callback = |request: &Request, response: Response| -> Result<Response, ErrorResponse> {
         let origins = request.headers().get_all("origin");

@@ -141,12 +141,6 @@ impl From<ConnectionId> for FfiConnectionId {
     }
 }
 
-impl From<FfiConnectionId> for ConnectionId {
-    fn from(c: FfiConnectionId) -> Self {
-        ConnectionId(c.0)
-    }
-}
-
 /// FFI-safe `MessageTypeId`. `#[repr(transparent)]` over `u64`.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -191,11 +185,9 @@ impl FfiChannelKind {
             _ => None,
         }
     }
-}
 
-impl From<FfiChannelKind> for ChannelKind {
-    fn from(c: FfiChannelKind) -> Self {
-        match c {
+    pub(crate) fn into_channel_kind(self) -> ChannelKind {
+        match self {
             FfiChannelKind::ReliableOrdered => ChannelKind::ReliableOrdered,
             FfiChannelKind::ReliableUnordered => ChannelKind::ReliableUnordered,
             FfiChannelKind::Unreliable => ChannelKind::Unreliable,

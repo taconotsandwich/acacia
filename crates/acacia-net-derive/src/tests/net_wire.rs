@@ -34,7 +34,7 @@ fn signatures_use_the_c_sharp_names_and_values() {
     let expanded = expand(tree)
         .unwrap()
         .to_string()
-        .replace(":: acacia_net :: core :: wire :: ", "");
+        .replace(":: acacia_net :: __private :: ", "");
     // One impl, whose static names each field's shape by its function,
     // with `Self` named as the struct, since the static cannot name it.
     assert_eq!(expanded.matches("impl NetWire for Node").count(), 1);
@@ -48,7 +48,11 @@ fn signatures_use_the_c_sharp_names_and_values() {
         expanded.contains("static __SHAPE : WireStruct = WireStruct :: new"),
         "{expanded}"
     );
-    assert!(expanded.matches("with_struct (& __SHAPE").count() == 2, "{expanded}");
+    assert!(
+        expanded.contains("writer_with_struct (w , & __SHAPE")
+            && expanded.contains("reader_with_struct (r , & __SHAPE"),
+        "{expanded}"
+    );
     let mode = syn::parse_quote! {
         enum Mode { Fast = 4, Slow = 1, #[net_wire(name = "Idle")] Resting, Off = 9 }
     };
@@ -111,7 +115,7 @@ fn typed_enum_variants_write_the_postcard_tag_before_their_fields() {
         enum Command { Stop, Move(i32, i32), Target { entity: Entity } }
     };
     let tokens = crate::expand_message(&input, "server_rpc", Some(quote!(ServerRpcMarker))).unwrap();
-    let body = tokens.to_string().replace(":: acacia_net :: core :: wire :: ", "");
+    let body = tokens.to_string().replace(":: acacia_net :: __private :: ", "");
     for fragment in [
         "impl ServerRpcMarker for Command",
         "from_type_name (\"Game.Command\")",
@@ -133,7 +137,7 @@ fn payload_structs_carry_the_generic_codec_bound_without_a_signature() {
     let tokens = expand(input)
         .unwrap()
         .to_string()
-        .replace(":: acacia_net :: core :: wire :: ", "");
+        .replace(":: acacia_net :: __private :: ", "");
     assert!(
         tokens.contains("impl < T : NetWire > NetWire for Envelope < T >"),
         "{tokens}"

@@ -7,8 +7,9 @@
 //! Each payload owns a single cursor, recursion budget and entity resolver.
 //! A hand-written value shares them with every surrounding field.
 
-use super::wire::{Color, MAX_RECURSION_DEPTH, WireStruct};
-use acacia_core::{AssetId, Entity};
+use super::error::NetError;
+use super::wire::{MAX_RECURSION_DEPTH, WireStruct};
+use acacia_core::{AssetId, Color, Entity};
 use std::fmt;
 use std::num::NonZeroU64;
 use uuid::Uuid;
@@ -24,13 +25,13 @@ pub use acacia_net_derive::NetSerializable;
 )]
 pub trait NetSerializable: Default + 'static {
     /// Writes the value.
-    fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError>;
+    fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetError>;
 
     /// Reads the value [`write`](Self::write) wrote, into a default instance.
-    fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetCodecError>;
+    fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetError>;
 }
 
-/// Why a hand-written codec could not write or read a value.
+/// Internal classification of wire codec failures before mapping to [`NetError`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NetCodecError {
     InvalidValue(String),
@@ -57,31 +58,35 @@ impl fmt::Display for NetCodecError {
 
 impl std::error::Error for NetCodecError {}
 
+impl NetCodecError {
+    pub(crate) fn into_net_error(self) -> NetError {
+        NetError::Codec(self.to_string())
+    }
+}
+
 type SendEntity<'a> = dyn FnMut(Entity) -> Result<Option<NonZeroU64>, NetCodecError> + 'a;
 pub(super) type ReceiveEntity<'a> = dyn FnMut(NonZeroU64) -> Result<Option<Entity>, NetCodecError> + 'a;
 
 macro_rules! nesting {
     () => {
-        #[doc(hidden)]
-        pub fn with_struct<T>(
+        pub(crate) fn with_struct<T>(
             &mut self,
             shape: &'static WireStruct,
-            body: impl FnOnce(&mut Self) -> Result<T, NetCodecError>,
-        ) -> Result<T, NetCodecError> {
+            body: impl FnOnce(&mut Self) -> Result<T, NetError>,
+        ) -> Result<T, NetError> {
             if !shape.reaches_itself() {
                 return body(self);
             }
             self.with_depth(shape.path(), body)
         }
 
-        #[doc(hidden)]
-        pub fn with_depth<T>(
+        pub(crate) fn with_depth<T>(
             &mut self,
             path: &str,
-            body: impl FnOnce(&mut Self) -> Result<T, NetCodecError>,
-        ) -> Result<T, NetCodecError> {
+            body: impl FnOnce(&mut Self) -> Result<T, NetError>,
+        ) -> Result<T, NetError> {
             if self.depth >= MAX_RECURSION_DEPTH {
-                return Err(NetCodecError::new(format!(
+                return Err(NetError::Codec(format!(
                     "'{}' nests deeper than {MAX_RECURSION_DEPTH} levels",
                     path
                 )));
@@ -99,6 +104,7 @@ pub struct NetWriter<'a> {
     out: &'a mut Vec<u8>,
     depth: usize,
     pub(super) send: Option<&'a mut SendEntity<'a>>,
+    pub(super) last_codec_error: Option<NetCodecError>,
 }
 
 impl<'a> NetWriter<'a> {
@@ -107,13 +113,14 @@ impl<'a> NetWriter<'a> {
             out,
             depth: 0,
             send: None,
+            last_codec_error: None,
         }
     }
 
     nesting!();
 
-    pub(crate) fn write_leaf<T: serde::Serialize>(&mut self, value: &T) -> Result<(), NetCodecError> {
-        super::codec::encode_bounded_value_into(value, self.out).map_err(NetCodecError::new)
+    pub(crate) fn write_leaf<T: serde::Serialize>(&mut self, value: &T) -> Result<(), NetError> {
+        super::codec::encode_bounded_value_into(value, self.out).map_err(|error| NetError::Codec(error.to_string()))
     }
 
     fn varint(&mut self, mut value: u64) {
@@ -189,11 +196,21 @@ impl<'a> NetWriter<'a> {
         self.write_bool(is_some);
     }
 
-    pub fn write_entity(&mut self, value: Entity) -> Result<(), NetCodecError> {
+    pub fn write_entity(&mut self, value: Entity) -> Result<(), NetError> {
         let id = if value == Entity::PLACEHOLDER {
             None
         } else {
-            self.send.as_mut().ok_or(NetCodecError::MissingEntityMap)?(value)?
+            let Some(send) = self.send.as_mut() else {
+                self.last_codec_error = Some(NetCodecError::MissingEntityMap);
+                return Err(NetCodecError::MissingEntityMap.into_net_error());
+            };
+            match send(value) {
+                Ok(id) => id,
+                Err(error) => {
+                    self.last_codec_error = Some(error.clone());
+                    return Err(error.into_net_error());
+                }
+            }
         };
         self.write_option_tag(id.is_some());
         if let Some(id) = id {
@@ -209,9 +226,10 @@ impl<'a> NetWriter<'a> {
 
     /// Writes a color as four f32s, R, G, B then A.
     pub fn write_color(&mut self, value: Color) {
-        for channel in value.0 {
-            self.write_f32(channel);
-        }
+        self.write_f32(value.r);
+        self.write_f32(value.g);
+        self.write_f32(value.b);
+        self.write_f32(value.a);
     }
 }
 
@@ -221,6 +239,7 @@ pub struct NetReader<'a> {
     depth: usize,
     truncated: bool,
     pub(super) receive: Option<&'a mut ReceiveEntity<'a>>,
+    pub(super) last_codec_error: Option<NetCodecError>,
 }
 
 impl<'a> NetReader<'a> {
@@ -230,6 +249,7 @@ impl<'a> NetReader<'a> {
             depth: 0,
             truncated: false,
             receive: None,
+            last_codec_error: None,
         }
     }
 
@@ -239,38 +259,37 @@ impl<'a> NetReader<'a> {
         self.bytes.len()
     }
 
-    pub(crate) fn read_leaf<T: serde::de::DeserializeOwned>(&mut self) -> Result<T, NetCodecError> {
-        super::codec::take_bounded_value(&mut self.bytes).map_err(NetCodecError::new)
+    pub(crate) fn read_leaf<T: serde::de::DeserializeOwned>(&mut self) -> Result<T, NetError> {
+        super::codec::take_bounded_value(&mut self.bytes).map_err(|error| NetError::Codec(error.to_string()))
     }
 
-    fn take(&mut self, count: usize) -> Result<&'a [u8], NetCodecError> {
+    fn take(&mut self, count: usize) -> Result<&'a [u8], NetError> {
         let Some((bytes, rest)) = self.bytes.split_at_checked(count) else {
             self.truncated = true;
-            return Err(NetCodecError::new(postcard::Error::DeserializeUnexpectedEnd));
+            return Err(NetError::Codec(postcard::Error::DeserializeUnexpectedEnd.to_string()));
         };
         self.bytes = rest;
         Ok(bytes)
     }
 
-    #[doc(hidden)]
-    pub fn read_custom<T: NetSerializable>(&mut self) -> Result<T, NetCodecError> {
+    pub(crate) fn read_custom<T: NetSerializable>(&mut self) -> Result<T, NetError> {
         let mut value = T::default();
         let result = value.read(self);
         if self.truncated {
-            return Err(NetCodecError::new(postcard::Error::DeserializeUnexpectedEnd));
+            return Err(NetError::Codec(postcard::Error::DeserializeUnexpectedEnd.to_string()));
         }
         result?;
         Ok(value)
     }
 
-    fn array<const N: usize>(&mut self) -> Result<[u8; N], NetCodecError> {
+    fn array<const N: usize>(&mut self) -> Result<[u8; N], NetError> {
         Ok(self.take(N)?.try_into().expect("exact byte count"))
     }
 
     /// A varint of at most `max_bytes` bytes, whose last byte holds no more
     /// than `max_last`, as C# `PostcardReader` and postcard both check.
-    fn varint(&mut self, max_bytes: u32, max_last: u8, name: &str) -> Result<u64, NetCodecError> {
-        let too_long = || NetCodecError::new(format!("{name} varint exceeds the {max_bytes}-byte limit"));
+    fn varint(&mut self, max_bytes: u32, max_last: u8, name: &str) -> Result<u64, NetError> {
+        let too_long = || NetError::Codec(format!("{name} varint exceeds the {max_bytes}-byte limit"));
         let mut value = 0;
         for index in 0..max_bytes {
             let byte = self.read_u8()?;
@@ -278,7 +297,7 @@ impl<'a> NetReader<'a> {
                 return Err(too_long());
             }
             if index + 1 == max_bytes && byte > max_last {
-                return Err(NetCodecError::new(format!("{name} varint overflows its width")));
+                return Err(NetError::Codec(format!("{name} varint overflows its width")));
             }
             value |= u64::from(byte & 0x7F) << (index * 7);
             if byte & 0x80 == 0 {
@@ -289,110 +308,121 @@ impl<'a> NetReader<'a> {
     }
 
     /// A tag byte that must be 0 or 1, or the error `invalid` names.
-    fn tag(&mut self, invalid: &str) -> Result<bool, NetCodecError> {
+    fn tag(&mut self, invalid: &str) -> Result<bool, NetError> {
         match self.read_u8()? {
             0 => Ok(false),
             1 => Ok(true),
-            byte => Err(NetCodecError::new(format!("{invalid} {byte}"))),
+            byte => Err(NetError::Codec(format!("{invalid} {byte}"))),
         }
     }
 
-    pub fn read_bool(&mut self) -> Result<bool, NetCodecError> {
+    pub fn read_bool(&mut self) -> Result<bool, NetError> {
         self.tag("invalid bool byte")
     }
 
-    pub fn read_u8(&mut self) -> Result<u8, NetCodecError> {
+    pub fn read_u8(&mut self) -> Result<u8, NetError> {
         Ok(self.take(1)?[0])
     }
 
-    pub fn read_i8(&mut self) -> Result<i8, NetCodecError> {
+    pub fn read_i8(&mut self) -> Result<i8, NetError> {
         Ok(self.read_u8()? as i8)
     }
 
-    pub fn read_u16(&mut self) -> Result<u16, NetCodecError> {
+    pub fn read_u16(&mut self) -> Result<u16, NetError> {
         Ok(self.varint(3, 0x03, "u16")? as u16)
     }
 
-    pub fn read_i16(&mut self) -> Result<i16, NetCodecError> {
+    pub fn read_i16(&mut self) -> Result<i16, NetError> {
         let zigzag = self.read_u16()?;
         Ok((zigzag >> 1) as i16 ^ -((zigzag & 1) as i16))
     }
 
-    pub fn read_u32(&mut self) -> Result<u32, NetCodecError> {
+    pub fn read_u32(&mut self) -> Result<u32, NetError> {
         Ok(self.varint(5, 0x0F, "u32")? as u32)
     }
 
-    pub fn read_i32(&mut self) -> Result<i32, NetCodecError> {
+    pub fn read_i32(&mut self) -> Result<i32, NetError> {
         let zigzag = self.read_u32()?;
         Ok((zigzag >> 1) as i32 ^ -((zigzag & 1) as i32))
     }
 
-    pub fn read_u64(&mut self) -> Result<u64, NetCodecError> {
+    pub fn read_u64(&mut self) -> Result<u64, NetError> {
         self.varint(10, 0x01, "u64")
     }
 
-    pub fn read_i64(&mut self) -> Result<i64, NetCodecError> {
+    pub fn read_i64(&mut self) -> Result<i64, NetError> {
         let zigzag = self.read_u64()?;
         Ok((zigzag >> 1) as i64 ^ -((zigzag & 1) as i64))
     }
 
-    pub fn read_f32(&mut self) -> Result<f32, NetCodecError> {
+    pub fn read_f32(&mut self) -> Result<f32, NetError> {
         Ok(f32::from_le_bytes(self.array()?))
     }
 
-    pub fn read_f64(&mut self) -> Result<f64, NetCodecError> {
+    pub fn read_f64(&mut self) -> Result<f64, NetError> {
         Ok(f64::from_le_bytes(self.array()?))
     }
 
     /// Reads UTF-8 bytes behind their varint length.
-    pub fn read_string(&mut self) -> Result<String, NetCodecError> {
-        String::from_utf8(self.read_bytes()?).map_err(|_| NetCodecError::new("string is not UTF-8"))
+    pub fn read_string(&mut self) -> Result<String, NetError> {
+        String::from_utf8(self.read_bytes()?).map_err(|_| NetError::Codec("string is not UTF-8".into()))
     }
 
     /// Reads bytes behind their varint length. Only the bytes that arrive
     /// are stored, so a hostile length cannot drive the allocation.
-    pub fn read_bytes(&mut self) -> Result<Vec<u8>, NetCodecError> {
+    pub fn read_bytes(&mut self) -> Result<Vec<u8>, NetError> {
         let length = self.read_seq_len()?;
         Ok(self.take(length)?.to_vec())
     }
 
     /// Reads the varint length of a sequence; check it against
     /// [`remaining`](Self::remaining) before allocating.
-    pub fn read_seq_len(&mut self) -> Result<usize, NetCodecError> {
-        usize::try_from(self.read_u64()?).map_err(NetCodecError::new)
+    pub fn read_seq_len(&mut self) -> Result<usize, NetError> {
+        usize::try_from(self.read_u64()?).map_err(|error| NetError::Codec(error.to_string()))
     }
 
     /// Reads the tag of an option: true when a value follows.
-    pub fn read_option_tag(&mut self) -> Result<bool, NetCodecError> {
+    pub fn read_option_tag(&mut self) -> Result<bool, NetError> {
         self.tag("invalid Option tag")
     }
 
-    pub fn read_entity(&mut self) -> Result<Entity, NetCodecError> {
+    pub fn read_entity(&mut self) -> Result<Entity, NetError> {
         if !self.read_option_tag()? {
             return Ok(Entity::PLACEHOLDER);
         }
-        let id = NonZeroU64::new(self.read_u64()?).ok_or_else(|| NetCodecError::new("network id 0 names no entity"))?;
-        let entity = self.receive.as_mut().ok_or(NetCodecError::MissingEntityMap)?(id)?;
+        let id =
+            NonZeroU64::new(self.read_u64()?).ok_or_else(|| NetError::Codec("network id 0 names no entity".into()))?;
+        let Some(receive) = self.receive.as_mut() else {
+            self.last_codec_error = Some(NetCodecError::MissingEntityMap);
+            return Err(NetCodecError::MissingEntityMap.into_net_error());
+        };
+        let entity = match receive(id) {
+            Ok(entity) => entity,
+            Err(error) => {
+                self.last_codec_error = Some(error.clone());
+                return Err(error.into_net_error());
+            }
+        };
         Ok(entity.unwrap_or(Entity::PLACEHOLDER))
     }
 
     /// Reads an asset id from its 16 big-endian UUID bytes behind their length.
-    pub fn read_asset_id(&mut self) -> Result<AssetId, NetCodecError> {
+    pub fn read_asset_id(&mut self) -> Result<AssetId, NetError> {
         let length = self.read_seq_len()?;
         if length != 16 {
-            return Err(NetCodecError::new(format!("a UUID is 16 bytes, not {length}")));
+            return Err(NetError::Codec(format!("a UUID is 16 bytes, not {length}")));
         }
         Ok(AssetId::from_uuid(Uuid::from_bytes(self.array()?)))
     }
 
     /// Reads a color from four f32s, R, G, B then A.
-    pub fn read_color(&mut self) -> Result<Color, NetCodecError> {
-        Ok(Color([
+    pub fn read_color(&mut self) -> Result<Color, NetError> {
+        Ok(Color::new(
             self.read_f32()?,
             self.read_f32()?,
             self.read_f32()?,
             self.read_f32()?,
-        ]))
+        ))
     }
 }
 

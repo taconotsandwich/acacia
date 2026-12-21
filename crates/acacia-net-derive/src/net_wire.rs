@@ -110,7 +110,6 @@ pub fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
 }
 
 fn expand_struct(ident: &Ident, fields: &[(Ident, String, &syn::Type)]) -> syn::Result<TokenStream> {
-    let wire = quote!(#NET::core::wire);
     // The static that holds the shape cannot name `Self`, so field types
     // name the struct instead.
     let types = fields
@@ -120,52 +119,58 @@ fn expand_struct(ident: &Ident, fields: &[(Ident, String, &syn::Type)]) -> syn::
     let shapes = fields
         .iter()
         .zip(&types)
-        .map(|((_, name, _), ty)| quote!((#name, <#ty as #wire::RpcWire>::shape)));
+        .map(|((_, name, _), ty)| quote!((#name, <#ty as #NET::RpcWire>::shape)));
     let members = fields
         .iter()
         .map(|(name, _, _)| syn::Member::Named(name.clone()))
         .collect::<Vec<_>>();
     let implementation = struct_codec(
-        quote!(impl #wire::NetWire for #ident),
+        quote!(impl #NET::NetWire for #ident),
         &members,
-        quote!(with_struct),
+        quote!(writer_with_struct),
+        quote!(reader_with_struct),
         quote!(&__SHAPE),
     );
     Ok(quote! {
         const _: () = {
-            static __SHAPE: #wire::WireStruct = #wire::WireStruct::new(
+            static __SHAPE: #NET::WireStruct = #NET::WireStruct::new(
                 concat!(module_path!(), "::", stringify!(#ident)),
                 &[#(#shapes),*],
             );
 
-            impl #wire::RpcWire for #ident {
-                fn shape() -> #wire::WireShape {
-                    #wire::WireShape::Struct(&__SHAPE)
+            impl #NET::RpcWire for #ident {
+                fn shape() -> #NET::WireShape {
+                    #NET::WireShape::Struct(&__SHAPE)
                 }
             }
 
-            impl #wire::VecElement for #ident {}
-            impl #wire::OptionElement for #ident {}
+            impl #NET::VecElement for #ident {}
+            impl #NET::OptionElement for #ident {}
 
             #implementation
         };
     })
 }
 
-fn struct_codec(header: TokenStream, members: &[syn::Member], guard: TokenStream, scope: TokenStream) -> TokenStream {
-    let codec = quote!(#NET::core::net_serializable);
-    let wire = quote!(#NET::core::wire);
+fn struct_codec(
+    header: TokenStream,
+    members: &[syn::Member],
+    write_guard: TokenStream,
+    read_guard: TokenStream,
+    scope: TokenStream,
+) -> TokenStream {
+    let net = NET;
     quote! {
         #header {
-            fn encode(&self, w: &mut #codec::NetWriter<'_>) -> ::core::result::Result<(), #codec::NetCodecError> {
-                w.#guard(#scope, |w| {
-                    #(#wire::NetWire::encode(&self.#members, w)?;)*
+            fn encode(&self, w: &mut #net::NetWriter<'_>) -> ::core::result::Result<(), #net::NetError> {
+                #net::#write_guard(w, #scope, |w| {
+                    #(#net::NetWire::encode(&self.#members, w)?;)*
                     ::core::result::Result::Ok(())
                 })
             }
-            fn decode(r: &mut #codec::NetReader<'_>) -> ::core::result::Result<Self, #codec::NetCodecError> {
-                r.#guard(#scope, |r| {
-                    ::core::result::Result::Ok(Self { #(#members: #wire::NetWire::decode(r)?,)* })
+            fn decode(r: &mut #net::NetReader<'_>) -> ::core::result::Result<Self, #net::NetError> {
+                #net::#read_guard(r, #scope, |r| {
+                    ::core::result::Result::Ok(Self { #(#members: #net::NetWire::decode(r)?,)* })
                 })
             }
         }
@@ -175,25 +180,25 @@ fn struct_codec(header: TokenStream, members: &[syn::Member], guard: TokenStream
 /// A message has an identity of its own and needs no RPC signature.
 pub fn message(input: &DeriveInput) -> syn::Result<TokenStream> {
     let ident = &input.ident;
-    let wire = quote!(#NET::core::wire);
     let mut generics = input.generics.clone();
     for param in generics.type_params_mut() {
-        param.bounds.push(syn::parse_quote!(#wire::NetWire));
+        param.bounds.push(syn::parse_quote!(#NET::NetWire));
     }
     let (params, args, constraints) = generics.split_for_impl();
-    let header = quote!(impl #params #wire::NetWire for #ident #args #constraints);
+    let header = quote!(impl #params #NET::NetWire for #ident #args #constraints);
     match &input.data {
         Data::Struct(data) => {
             let members = data.fields.members().collect::<Vec<_>>();
             Ok(struct_codec(
                 header,
                 &members,
-                quote!(with_depth),
+                quote!(writer_with_depth),
+                quote!(reader_with_depth),
                 quote!(::core::any::type_name::<Self>()),
             ))
         }
         Data::Enum(data) => {
-            let codec = quote!(#NET::core::net_serializable);
+            let net = NET;
             let mut encode = Vec::new();
             let mut decode = Vec::new();
             for (index, variant) in data.variants.iter().enumerate() {
@@ -204,28 +209,28 @@ pub fn message(input: &DeriveInput) -> syn::Result<TokenStream> {
                 encode.push(quote! {
                     Self::#name { #(#fields: #locals,)* } => {
                         w.write_u32(#tag);
-                        #(#wire::NetWire::encode(#locals, w)?;)*
+                        #(#net::NetWire::encode(#locals, w)?;)*
                     }
                 });
                 decode.push(quote! {
-                    #tag => Self::#name { #(#fields: #wire::NetWire::decode(r)?,)* },
+                    #tag => Self::#name { #(#fields: #net::NetWire::decode(r)?,)* },
                 });
             }
             Ok(quote! {
                 #header {
-                    fn encode(&self, w: &mut #codec::NetWriter<'_>)
-                        -> ::core::result::Result<(), #codec::NetCodecError> {
-                        w.with_depth(::core::any::type_name::<Self>(), |w| {
+                    fn encode(&self, w: &mut #NET::NetWriter<'_>)
+                        -> ::core::result::Result<(), #NET::NetError> {
+                        #NET::writer_with_depth(w, ::core::any::type_name::<Self>(), |w| {
                             match self { #(#encode)* }
                             ::core::result::Result::Ok(())
                         })
                     }
-                    fn decode(r: &mut #codec::NetReader<'_>) -> ::core::result::Result<Self, #codec::NetCodecError> {
-                        r.with_depth(::core::any::type_name::<Self>(), |r| {
+                    fn decode(r: &mut #NET::NetReader<'_>) -> ::core::result::Result<Self, #NET::NetError> {
+                        #NET::reader_with_depth(r, ::core::any::type_name::<Self>(), |r| {
                             ::core::result::Result::Ok(match r.read_u32()? {
                                 #(#decode)*
                                 _ => return ::core::result::Result::Err(
-                                    #codec::NetCodecError::new("unknown message variant"),
+                                    #NET::wire_decode_error("unknown message variant"),
                                 ),
                             })
                         })
@@ -255,7 +260,7 @@ fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)], flags: bool) -> 
         let mask = values.iter().fold(0, |mask, value| mask | **value);
         let name = ident.to_string();
         return quote! {
-            impl #NET::core::wire::NetFlags for #ident {
+            impl #NET::NetFlags for #ident {
                 const SIGNATURE: &'static str = #signature;
                 const MASK: u32 = #mask;
                 const NAME: &'static str = #name;
@@ -266,36 +271,35 @@ fn expand_enum(ident: &Ident, members: &[(Ident, String, u32)], flags: bool) -> 
             }
 
             impl ::core::ops::BitOr for #ident {
-                type Output = #NET::core::wire::Flags<#ident>;
+                type Output = #NET::Flags<#ident>;
                 fn bitor(self, other: Self) -> Self::Output {
-                    #NET::core::wire::Flags::from(self) | other
+                    #NET::Flags::from(self) | other
                 }
             }
         };
     }
-    let codec = quote!(#NET::core::net_serializable);
     let undefined = format!("received undefined value {{}} for enum '{ident}'");
     quote! {
-        impl #NET::core::wire::RpcWire for #ident {
-            fn shape() -> #NET::core::wire::WireShape {
-                #NET::core::wire::WireShape::Text(#signature)
+        impl #NET::RpcWire for #ident {
+            fn shape() -> #NET::WireShape {
+                #NET::WireShape::Text(#signature)
             }
         }
 
-        impl #NET::core::wire::VecElement for #ident {}
+        impl #NET::VecElement for #ident {}
 
-        impl #NET::core::wire::OptionElement for #ident {}
+        impl #NET::OptionElement for #ident {}
 
-        impl #NET::core::wire::NetWire for #ident {
-            fn encode(&self, w: &mut #codec::NetWriter<'_>) -> ::core::result::Result<(), #codec::NetCodecError> {
+        impl #NET::NetWire for #ident {
+            fn encode(&self, w: &mut #NET::NetWriter<'_>) -> ::core::result::Result<(), #NET::NetError> {
                 w.write_u32(match self { #(Self::#variants => #values,)* });
                 ::core::result::Result::Ok(())
             }
-            fn decode(r: &mut #codec::NetReader<'_>) -> ::core::result::Result<Self, #codec::NetCodecError> {
+            fn decode(r: &mut #NET::NetReader<'_>) -> ::core::result::Result<Self, #NET::NetError> {
                 match r.read_u32()? {
                     #(#values => ::core::result::Result::Ok(Self::#variants),)*
                     __raw => ::core::result::Result::Err(
-                        #codec::NetCodecError::new(format_args!(#undefined, __raw)),
+                        #NET::wire_decode_error(format_args!(#undefined, __raw)),
                     ),
                 }
             }

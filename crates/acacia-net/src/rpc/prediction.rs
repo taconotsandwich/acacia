@@ -52,8 +52,9 @@ impl Attachment {
             && world
                 .get_resource::<EcsIrReplicationStatus>()
                 .is_some_and(|status| status.current_peer_ready(&bridge, self.upstream))
-            && network_identity(world, self.entity)
-                .is_some_and(|identity| identity.network_id == self.network && identity.owner == Some(self.owner))
+            && network_identity(world, self.entity).is_some_and(|identity| {
+                identity.network_entity_id() == Some(self.network) && identity.owner == Some(self.owner)
+            })
             && super::dispatch::attachment_identity(world, self.entity, self.script) == Some(self.attachment)
     }
 
@@ -102,6 +103,7 @@ pub(crate) fn queue(world: &mut World, request: PredictionRequest) -> Result<Arc
         .ok_or(ScriptRpcError::PeerNotReady)?
         .status();
     let identity = network_identity(world, entity).ok_or(ScriptRpcError::UnknownEntity)?;
+    let network_entity = identity.network_entity_id().ok_or(ScriptRpcError::UnknownEntity)?;
     let owner = session.local_client_id.ok_or(ScriptRpcError::NotOwner)?;
     if session.role != SessionRole::Client || identity.owner != Some(owner) {
         return Err(ScriptRpcError::NotOwner);
@@ -118,7 +120,7 @@ pub(crate) fn queue(world: &mut World, request: PredictionRequest) -> Result<Arc
     let timing = world
         .get_resource::<TimeResource>()
         .map_or_else(TimeResource::default, |time| *time);
-    let acknowledged = network_input_ack(world, entity, method.script_type).map(|ack| ack.sequence);
+    let acknowledged = network_input_ack(world, entity, method.script_type).map(|ack| InputSeq(ack.sequence));
     let mut predictions = world
         .remove_resource::<ScriptPrediction>()
         .ok_or(ScriptRpcError::CommandsUnavailable)?;
@@ -134,7 +136,7 @@ pub(crate) fn queue(world: &mut World, request: PredictionRequest) -> Result<Arc
         entity,
         script: method.script_type,
         attachment,
-        network: identity.network_id,
+        network: network_entity,
         owner,
         upstream,
         generation: session.generation,
@@ -159,7 +161,7 @@ pub(crate) fn queue(world: &mut World, request: PredictionRequest) -> Result<Arc
                         phase: RpcPhase::Prediction,
                         sender: owner,
                         entity,
-                        network_entity: identity.network_id,
+                        network_entity,
                         sequence,
                         input_tick,
                         received_frame: timing.frame_count,

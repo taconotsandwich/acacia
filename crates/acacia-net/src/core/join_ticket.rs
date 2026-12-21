@@ -86,6 +86,18 @@ pub enum JoinTicketValidationError {
     InvalidSystemClock,
 }
 
+impl JoinTicketConfigError {
+    pub(crate) fn into_net_error(self) -> crate::core::error::NetError {
+        crate::core::error::NetError::AuthRejected(self.to_string())
+    }
+}
+
+impl JoinTicketValidationError {
+    pub(crate) fn into_net_error(self) -> crate::core::error::NetError {
+        crate::core::error::NetError::AuthRejected(self.to_string())
+    }
+}
+
 /// Fixed 32-byte HMAC key. Clones receive their own zeroizing allocation and
 /// debug output never exposes the secret.
 #[derive(Clone)]
@@ -95,7 +107,11 @@ pub struct JoinTicketSigningKey {
 }
 
 impl JoinTicketSigningKey {
-    pub fn from_bytes(key_id: u32, secret: &[u8]) -> Result<Self, JoinTicketConfigError> {
+    pub fn from_bytes(key_id: u32, secret: &[u8]) -> Result<Self, crate::core::error::NetError> {
+        Self::from_bytes_detailed(key_id, secret).map_err(JoinTicketConfigError::into_net_error)
+    }
+
+    pub(crate) fn from_bytes_detailed(key_id: u32, secret: &[u8]) -> Result<Self, JoinTicketConfigError> {
         let secret: [u8; JOIN_TICKET_KEY_BYTES] =
             secret.try_into().map_err(|_| JoinTicketConfigError::InvalidKeyLength)?;
         Ok(Self {
@@ -195,7 +211,17 @@ pub struct JoinTicketAuthenticator {
 }
 
 impl JoinTicketAuthenticator {
-    pub fn new(key: JoinTicketSigningKey, options: JoinTicketValidationOptions) -> Result<Self, JoinTicketConfigError> {
+    pub fn new(
+        key: JoinTicketSigningKey,
+        options: JoinTicketValidationOptions,
+    ) -> Result<Self, crate::core::error::NetError> {
+        Self::new_detailed(key, options).map_err(JoinTicketConfigError::into_net_error)
+    }
+
+    pub(crate) fn new_detailed(
+        key: JoinTicketSigningKey,
+        options: JoinTicketValidationOptions,
+    ) -> Result<Self, JoinTicketConfigError> {
         options.validate()?;
         Ok(Self {
             key,
@@ -208,15 +234,29 @@ impl JoinTicketAuthenticator {
         &self.options.audience
     }
 
-    pub fn try_validate(&self, ticket: &[u8]) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
+    pub fn try_validate(&self, ticket: &[u8]) -> Result<JoinTicketIdentity, crate::core::error::NetError> {
+        self.try_validate_detailed(ticket)
+            .map_err(JoinTicketValidationError::into_net_error)
+    }
+
+    pub(crate) fn try_validate_detailed(&self, ticket: &[u8]) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|_| JoinTicketValidationError::InvalidSystemClock)?
             .as_secs();
-        self.try_validate_at(ticket, now)
+        self.try_validate_at_detailed(ticket, now)
     }
 
-    pub fn try_validate_at(&self, ticket: &[u8], now: u64) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
+    pub fn try_validate_at(&self, ticket: &[u8], now: u64) -> Result<JoinTicketIdentity, crate::core::error::NetError> {
+        self.try_validate_at_detailed(ticket, now)
+            .map_err(JoinTicketValidationError::into_net_error)
+    }
+
+    pub(crate) fn try_validate_at_detailed(
+        &self,
+        ticket: &[u8],
+        now: u64,
+    ) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
         let identity = verify_ticket(ticket, &self.key, &self.options, now)?;
         let oldest_accepted_expiration = now.saturating_sub(self.options.clock_skew_whole_seconds());
         let mut spent = self.spent.lock().unwrap_or_else(|error| error.into_inner());

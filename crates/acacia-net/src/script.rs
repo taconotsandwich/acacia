@@ -20,6 +20,8 @@ pub use crate::NetworkCredentials;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub use crate::NetworkListener;
 #[cfg(feature = "quic")]
+pub use crate::NetworkServerIdentity;
+#[cfg(feature = "quic")]
 pub use crate::QuicClientTrust;
 #[cfg(feature = "quic")]
 pub use crate::QuicEndpointConfig;
@@ -36,11 +38,11 @@ pub use crate::ServerListeners;
 pub use crate::ServerRpc;
 pub use crate::SessionRole;
 pub use crate::TransportConfig;
+#[cfg(feature = "websocket")]
+pub use crate::WebSocketServerSecurity;
 pub use crate::core::net_serializable::NetReader;
 pub use crate::core::net_serializable::NetSerializable;
 pub use crate::core::net_serializable::NetWriter;
-#[cfg(feature = "websocket")]
-pub use crate::core::transport::websocket::WebSocketServerConfig;
 pub use crate::core::wire::NetWire;
 #[cfg(feature = "interest")]
 pub use crate::interest::NetworkInterest;

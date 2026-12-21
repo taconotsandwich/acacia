@@ -8,6 +8,7 @@ use acacia_app::App;
 #[cfg(feature = "ffi-quic")]
 use acacia_ffi_abi::Out;
 use acacia_net::core::transport::loopback::LoopbackFabric;
+use acacia_net::engine::{loopback_transport, session_status};
 #[cfg(feature = "ffi-quic")]
 use acacia_net::ffi::{
     FfiByteSlice, FfiJoinTicketValidator, acacia_net_quic_host_authenticated, acacia_net_quic_listen_authenticated,
@@ -39,10 +40,7 @@ fn addr(port: u16) -> SocketAddr {
 }
 
 fn loopback(fabric: &LoopbackFabric, port: u16) -> TransportConfig {
-    TransportConfig::Loopback {
-        fabric: fabric.clone(),
-        local: addr(port),
-    }
+    loopback_transport(fabric.clone(), addr(port))
 }
 
 fn assert_blocked<T>(operation: &str, result: Result<T, NetError>) {
@@ -138,7 +136,7 @@ fn managed_play_blocks_every_session_start_path() {
     assert_blocked("connect", net.connect(addr(7601)));
     assert_blocked("connect_with", net.connect_with(addr(7601), loopback(&fabric, 7600)));
 
-    assert_eq!(net.status().state, SessionState::Stopped);
+    assert_eq!(session_status(&net).state, SessionState::Stopped);
     drop(blocked);
 }
 

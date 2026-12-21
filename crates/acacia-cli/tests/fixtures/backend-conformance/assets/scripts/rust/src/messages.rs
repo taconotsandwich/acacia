@@ -38,15 +38,13 @@ impl Messages {
     }
 
     pub fn update(&self, session: &NetSession) {
-        for incoming in self.pings.drain() {
-            let ping = incoming.message;
+        for (from, _, ping) in self.pings.drain() {
             let authenticated = session
-                .authenticated_identity(incoming.from)
-                .and_then(|data| data.join_ticket)
+                .authenticated_identity(from)
                 .is_some_and(|ticket| ticket.claims == ping.client_nonce.to_le_bytes());
             self.pongs
                 .send(
-                    incoming.from,
+                    from,
                     ConformancePong {
                         client_nonce: ping.client_nonce,
                         sequence: ping.sequence,

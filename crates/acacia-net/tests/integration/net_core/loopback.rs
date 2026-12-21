@@ -66,8 +66,8 @@ fn loopback_reliable_ordered_in_order_1000() {
         server.update();
         client.update();
         if let Some(inbox) = server.world.get_resource::<NetInbox<Numbered>>() {
-            for incoming in inbox.drain() {
-                seen.push(incoming.message.n);
+            for (_, _, message) in inbox.drain() {
+                seen.push(message.n);
             }
         }
         if seen.len() >= 1000 {
@@ -139,7 +139,7 @@ fn net_stats_count_send_receive_and_routing() {
         .resource::<NetInbox<Numbered>>()
         .drain()
         .into_iter()
-        .map(|incoming| incoming.message.n)
+        .map(|(_, _, message)| message.n)
         .collect::<Vec<_>>();
     assert_eq!(received, vec![7]);
 
@@ -178,11 +178,11 @@ fn net_stats_count_fault_dropped_send_as_sent_not_received() {
 
     let mut client = App::new();
     let client_plugin = NetPlugin::new()
-        .transport(TransportConfig::FaultyLoopback {
-            fabric: fabric.clone(),
-            local: addr(44),
-            faults: LoopbackFaults::drop_every(1),
-        })
+        .transport(acacia_net::engine::faulty_loopback_transport(
+            fabric.clone(),
+            addr(44),
+            LoopbackFaults::drop_every(1),
+        ))
         .same_thread();
     let tx_handle = client_plugin.send::<Numbered>(ChannelKind::ReliableOrdered);
     client.add_plugin(client_plugin);
@@ -408,8 +408,8 @@ fn late_open_receiver_delivers_messages_without_an_ecs_inbox_resource() {
     assert!(server.world.get_resource::<NetInbox<Numbered>>().is_none());
     let messages = receiver.drain();
     assert_eq!(messages.len(), 1);
-    assert_eq!(messages[0].message.n, 42);
-    assert_eq!(messages[0].channel, ChannelKind::ReliableOrdered);
+    assert_eq!(messages[0].2.n, 42);
+    assert_eq!(messages[0].1, ChannelKind::ReliableOrdered);
     assert!(receiver.is_empty());
     assert_eq!(server.world.resource::<NetSession>().stats().unknown_message_ids, 0);
 }

@@ -47,7 +47,7 @@ pub use acacia_script_rs::test_harness;
 #[doc(hidden)]
 pub mod __private {
     #[cfg(feature = "acacia-networking")]
-    pub use acacia_net as net;
+    pub use acacia_net::__private as net;
     #[cfg(feature = "script")]
     pub use acacia_script_rs::__private as script;
 }

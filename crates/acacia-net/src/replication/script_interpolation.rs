@@ -39,8 +39,9 @@ impl Track {
     fn matches(&self, world: &World, state: &ScriptState) -> bool {
         state.storage_identity() == self.storage
             && state.schema_identity() == self.schema
-            && network_identity(world, self.entity)
-                .is_some_and(|identity| identity.network_id == self.network && identity.owner == self.owner)
+            && network_identity(world, self.entity).is_some_and(|identity| {
+                identity.network_entity_id() == Some(self.network) && identity.owner == self.owner
+            })
     }
 
     fn restore(&self, world: &mut World) {
@@ -198,10 +199,13 @@ pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &Ec
         if !interpolation.tracks.contains_key(&key) && interpolation.tracks.len() >= MAX_TRACKS {
             continue;
         }
+        let Some(network) = identity.network_entity_id() else {
+            continue;
+        };
         let track = interpolation.tracks.entry(key).or_insert_with(|| Track {
             entity,
             script,
-            network: identity.network_id,
+            network,
             peer,
             owner: identity.owner,
             owned,

@@ -165,7 +165,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 ));
             }
             // The argument's own NetWire impl names it, whatever it is called.
-            shapes.push(quote!(<#ty as #NET::core::wire::RpcWire>::shape()));
+            shapes.push(quote!(<#ty as #NET::RpcWire>::shape()));
             args.push(pattern.ident.clone());
             types.push(argument.ty.clone());
         }
@@ -182,18 +182,18 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
             const LENGTH: usize =
                 <#script_type as #SCRIPT_API::ScriptNetworkContract>::NETWORK_CONTRACT.len()
                 + 2 + #wire_name.len();
-            const PATH: [u8; LENGTH] = #NET::rpc::generated::contract_path(
+            const PATH: [u8; LENGTH] = #NET::contract_path(
                 <#script_type as #SCRIPT_API::ScriptNetworkContract>::NETWORK_CONTRACT,
                 #wire_name,
             );
-            #NET::rpc::generated::method_id_bytes(&PATH)
+            #NET::method_id_bytes(&PATH)
         });
         metadata.push(quote! {
             #SCRIPT_API::ScriptRpcMethod {
                 id: #method_id,
-                script_type: #NET::rpc::generated::script_type_id(
+                script_type: #NET::script_type_id(
                     concat!(env!("CARGO_CRATE_NAME"), "::", #script_name)),
-                signature: #NET::core::wire::rpc_signature_id(&[#(#shapes),*]),
+                signature: #NET::rpc_signature_id(&[#(#shapes),*]),
                 direction: #SCRIPT_API::ScriptRpcDirection::#direction,
                 require_owner: #require_owner,
                 predict: #predict,
@@ -204,7 +204,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
             .collect();
         let context = if has_context {
             quote! {
-                let __context = *ctx.resource::<#NET::rpc::RpcContext>()
+                let __context = *ctx.resource::<#NET::RpcContext>()
                     .ok_or(#SCRIPT_API::ScriptRpcInvocationError::InvalidArguments)?;
             }
         } else {
@@ -215,12 +215,12 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
             calls.push(quote!(__context));
         }
         calls.extend(locals.iter().map(|name| quote!(#name)));
-        let wire = quote!(#NET::core::wire);
+        let net = NET;
         dispatch.push(quote! {
             id if id == #method_id => {
                 let (#(#locals,)*): (#(#types,)*) =
-                    #NET::rpc::generated::decode_arguments(ctx, arguments, |__r| {
-                        Ok((#(<#types as  #wire::NetWire>::decode(__r)?,)*))
+                    #net::decode_arguments(ctx, arguments, |__r| {
+                        Ok((#(<#types as #net::NetWire>::decode(__r)?,)*))
                     })?;
                 #context
                 self.#method_name(#(#calls),*);
@@ -235,10 +235,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                 "owner" => (quote!(Owner), quote!()),
                 "others" => (quote!(Others), quote!()),
                 "observers" => (quote!(Observers), quote!()),
-                "single" => (
-                    quote!(Single(__recipient)),
-                    quote!(__recipient: #NET::core::net::ConnectionId,),
-                ),
+                "single" => (quote!(Single(__recipient)), quote!(__recipient: #NET::ConnectionId,)),
                 _ => {
                     return Err(syn::Error::new_spanned(
                         attribute,
@@ -246,20 +243,20 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                     ));
                 }
             };
-            (quote!(Some(#NET::rpc::RpcTarget::#target)), recipient)
+            (quote!(Some(#NET::RpcTarget::#target)), recipient)
         };
         senders.push(quote! {
             pub fn #send_name(
                 __ctx: &#SCRIPT_API::ScriptCtx<'_>,
                 #(#args: #types,)*
                 #recipient
-            ) -> Result<(), #NET::rpc::ScriptRpcError> {
+            ) -> Result<(), #net::NetError> {
                 let mut __payload = ::std::vec::Vec::new();
-                #NET::rpc::generated::encode_arguments(__ctx, &mut __payload, |__w| {
-                    #( #wire::NetWire::encode(&#args, __w)?;)*
+                #net::encode_arguments(__ctx, &mut __payload, |__w| {
+                    #( #net::NetWire::encode(&#args, __w)?;)*
                     Ok(())
                 })?;
-                #NET::rpc::generated::send::<Self>(__ctx, #method_id, #target, &__payload)
+                #net::send_script_rpc::<Self>(__ctx, #method_id, #target, &__payload)
             }
         });
         method

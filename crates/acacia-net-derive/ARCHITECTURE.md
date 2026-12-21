@@ -11,7 +11,7 @@ Package: `acacia-networking`. Zone: runtime.
 - Generates impls whose paths start at `paths::NET` (and
   `paths::SCRIPT_API` for `network_methods`):
   `::acacia::__private::net` and `::acacia::__private::script` in a crate
-  whose `Cargo.toml` names the `acacia` facade (a game), `::acacia_net` and
+  whose `Cargo.toml` names the `acacia` facade (a game), `::acacia_net::__private` and
   `::acacia_script_rs::__private` in any other. `acacia-script-rs-derive`
   picks its root by the same reading of the manifest. Emits no unsafe code
   (`#![forbid(unsafe_code)]`).

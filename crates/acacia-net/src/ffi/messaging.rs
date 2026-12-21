@@ -35,7 +35,7 @@ pub extern "C" fn acacia_net_register_send(type_id: u64, channel: u8) -> u32 {
                 return status_invalid("invalid channel kind");
             };
             match with_net(|net| {
-                net.register_raw_send(MessageTypeId::from_raw_unchecked(type_id), channel.into())
+                net.register_raw_send(MessageTypeId::from_raw_unchecked(type_id), channel.into_channel_kind())
                     .map_err(map_net_error)
             }) {
                 Ok(()) => status_ok(),
@@ -59,12 +59,12 @@ pub extern "C" fn acacia_net_register_recv(type_id: u64, channel: u8) -> u32 {
                 return status_invalid("invalid channel kind");
             };
             match with_net(|net| {
-                net.register_raw_wire(MessageTypeId::from_raw_unchecked(type_id), channel.into())
+                net.register_raw_wire(MessageTypeId::from_raw_unchecked(type_id), channel.into_channel_kind())
                     .map_err(map_net_error)?;
                 if net.has_raw_inbox(MessageTypeId::from_raw_unchecked(type_id)) {
                     return Ok(());
                 }
-                net.register_raw_recv(MessageTypeId::from_raw_unchecked(type_id), channel.into())
+                net.register_raw_recv(MessageTypeId::from_raw_unchecked(type_id), channel.into_channel_kind())
                     .map(|_queue| ())
                     .map_err(map_net_error)
             }) {
@@ -172,7 +172,7 @@ pub unsafe extern "C" fn acacia_net_send_bytes(
                 net.send_raw(
                     ConnectionId(conn),
                     MessageTypeId::from_raw_unchecked(type_id),
-                    channel.into(),
+                    channel.into_channel_kind(),
                     payload,
                 )
                 .map_err(map_net_error)
@@ -216,8 +216,12 @@ pub unsafe extern "C" fn acacia_net_broadcast_bytes(
                 Err(err) => return bad_arg("bytes_ptr", err),
             };
             match with_net(|net| {
-                net.broadcast_raw(MessageTypeId::from_raw_unchecked(type_id), channel.into(), payload)
-                    .map_err(map_net_error)
+                net.broadcast_raw(
+                    MessageTypeId::from_raw_unchecked(type_id),
+                    channel.into_channel_kind(),
+                    payload,
+                )
+                .map_err(map_net_error)
             }) {
                 Ok(()) => status_ok(),
                 Err(c) => c,

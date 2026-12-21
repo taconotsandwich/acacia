@@ -117,6 +117,12 @@ pub enum QuicConfigError {
     DevelopmentIdentity(#[source] rcgen::Error),
 }
 
+impl QuicConfigError {
+    pub(crate) fn into_net_error(self) -> crate::core::error::NetError {
+        crate::core::error::NetError::Transport(self.to_string())
+    }
+}
+
 fn validate_server_name(server_name: impl Into<String>) -> Result<String, QuicConfigError> {
     let server_name = server_name.into();
     if server_name.is_empty() {
@@ -194,7 +200,17 @@ impl std::fmt::Debug for NetworkServerIdentity {
 impl NetworkServerIdentity {
     /// Construct a server identity from a leaf-first DER certificate chain
     /// and a PKCS#8, PKCS#1, or SEC1 DER private key.
-    pub fn from_der(certificate_chain_der: Vec<Vec<u8>>, private_key_der: Vec<u8>) -> Result<Self, QuicConfigError> {
+    pub fn from_der(
+        certificate_chain_der: Vec<Vec<u8>>,
+        private_key_der: Vec<u8>,
+    ) -> Result<Self, crate::core::error::NetError> {
+        Self::from_der_detailed(certificate_chain_der, private_key_der).map_err(QuicConfigError::into_net_error)
+    }
+
+    pub(crate) fn from_der_detailed(
+        certificate_chain_der: Vec<Vec<u8>>,
+        private_key_der: Vec<u8>,
+    ) -> Result<Self, QuicConfigError> {
         // Wrap the moved secret before any fallible validation so every
         // return path, including an invalid certificate chain, wipes it.
         let private_key_der = SecretPrivateKeyDer::new(private_key_der);
@@ -241,7 +257,11 @@ pub struct QuicClientTrust {
 impl QuicClientTrust {
     /// Verify against Mozilla's WebPKI root set and the expected DNS name or
     /// IP address.
-    pub fn webpki(server_name: impl Into<String>) -> Result<Self, QuicConfigError> {
+    pub fn webpki(server_name: impl Into<String>) -> Result<Self, crate::core::error::NetError> {
+        Self::webpki_detailed(server_name).map_err(QuicConfigError::into_net_error)
+    }
+
+    pub(crate) fn webpki_detailed(server_name: impl Into<String>) -> Result<Self, QuicConfigError> {
         Ok(Self {
             server_name: validate_server_name(server_name)?,
             roots: QuicTrustRoots::WebPki,
@@ -250,7 +270,17 @@ impl QuicClientTrust {
 
     /// Verify against caller-provided DER trust anchors and the expected DNS
     /// name or IP address.
-    pub fn custom_roots(server_name: impl Into<String>, roots_der: Vec<Vec<u8>>) -> Result<Self, QuicConfigError> {
+    pub fn custom_roots(
+        server_name: impl Into<String>,
+        roots_der: Vec<Vec<u8>>,
+    ) -> Result<Self, crate::core::error::NetError> {
+        Self::custom_roots_detailed(server_name, roots_der).map_err(QuicConfigError::into_net_error)
+    }
+
+    pub(crate) fn custom_roots_detailed(
+        server_name: impl Into<String>,
+        roots_der: Vec<Vec<u8>>,
+    ) -> Result<Self, QuicConfigError> {
         validate_certificates(&roots_der)?;
         Ok(Self {
             server_name: validate_server_name(server_name)?,
@@ -264,6 +294,13 @@ impl QuicClientTrust {
     /// This is the safe local-development path. Unlike a trust-all verifier,
     /// another self-signed certificate is rejected.
     pub fn pinned_certificate(
+        server_name: impl Into<String>,
+        certificate_der: Vec<u8>,
+    ) -> Result<Self, crate::core::error::NetError> {
+        Self::pinned_certificate_detailed(server_name, certificate_der).map_err(QuicConfigError::into_net_error)
+    }
+
+    pub(crate) fn pinned_certificate_detailed(
         server_name: impl Into<String>,
         certificate_der: Vec<u8>,
     ) -> Result<Self, QuicConfigError> {
@@ -306,7 +343,14 @@ impl std::fmt::Debug for QuicEndpointConfig {
 impl QuicEndpointConfig {
     /// Configure an authoritative server with required application
     /// authentication.
-    pub fn server_authenticated(identity: NetworkServerIdentity, authenticator: Arc<dyn AuthHandler>) -> Self {
+    pub fn server_authenticated(
+        identity: NetworkServerIdentity,
+        authenticator: crate::core::join_ticket::JoinTicketAuthenticator,
+    ) -> Self {
+        Self::server_with_auth(identity, Arc::new(authenticator))
+    }
+
+    pub(crate) fn server_with_auth(identity: NetworkServerIdentity, authenticator: Arc<dyn AuthHandler>) -> Self {
         Self {
             server_identity: Some(identity),
             client_trust: None,
@@ -337,7 +381,11 @@ impl QuicEndpointConfig {
         self
     }
 
-    pub fn with_server_authenticator(mut self, authenticator: Arc<dyn AuthHandler>) -> Self {
+    pub fn with_server_authenticator(self, authenticator: crate::core::join_ticket::JoinTicketAuthenticator) -> Self {
+        self.with_auth(Arc::new(authenticator))
+    }
+
+    pub(crate) fn with_auth(mut self, authenticator: Arc<dyn AuthHandler>) -> Self {
         self.server_authenticator = Some(authenticator);
         self
     }
@@ -366,14 +414,18 @@ pub struct QuicLocalDevelopmentIdentity {
 impl QuicLocalDevelopmentIdentity {
     /// Generate a self-signed development identity for `server_name` and an
     /// exact pinned client trust policy for the same certificate.
-    pub fn generate(server_name: impl Into<String>) -> Result<Self, QuicConfigError> {
+    pub fn generate(server_name: impl Into<String>) -> Result<Self, crate::core::error::NetError> {
+        Self::generate_detailed(server_name).map_err(QuicConfigError::into_net_error)
+    }
+
+    pub(crate) fn generate_detailed(server_name: impl Into<String>) -> Result<Self, QuicConfigError> {
         let server_name = validate_server_name(server_name)?;
         let certified = rcgen::generate_simple_self_signed(vec![server_name.clone()])
             .map_err(QuicConfigError::DevelopmentIdentity)?;
         let certificate_der = certified.cert.der().to_vec();
         let private_key_der = certified.signing_key.serialize_der();
-        let identity = NetworkServerIdentity::from_der(vec![certificate_der.clone()], private_key_der)?;
-        let trust = QuicClientTrust::pinned_certificate(server_name.clone(), certificate_der)?;
+        let identity = NetworkServerIdentity::from_der_detailed(vec![certificate_der.clone()], private_key_der)?;
+        let trust = QuicClientTrust::pinned_certificate_detailed(server_name.clone(), certificate_der)?;
         Ok(Self {
             server_name,
             identity,

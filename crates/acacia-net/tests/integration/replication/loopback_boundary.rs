@@ -3,11 +3,12 @@ use acacia_core::{Entity, Resource};
 use acacia_ecs::{Component, Phase, World};
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
+use acacia_net::engine::{NetMessageEngine, ReplicatedEngine, send_raw, session_status};
 use acacia_net::replication::{
-    AppliedMessage, ClientAckCursor, NetworkEntityMappings, NetworkEntityRegistry, Replicated as ReplicatedTrait,
-    ReplicationAcks, ReplicationApplied, ReplicationMessage, ReplicationPlugin,
+    AppliedMessage, ClientAckCursor, NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationApplied,
+    ReplicationMessage, ReplicationPlugin,
 };
-use acacia_net::{ChannelKind, ConnectionId, NetMessage, NetPlugin, NetSession, Replicated, SessionState};
+use acacia_net::{ChannelKind, ConnectionId, NetPlugin, NetSession, Replicated, SessionState};
 use serde::{Deserialize, Serialize};
 
 use super::support::addr;
@@ -172,7 +173,7 @@ impl BoundaryPair {
             let client_net = self.client.world.resource::<NetSession>();
             assert!(client_net.connections().is_empty());
             assert!(client_net.authoritative_client_id().is_none());
-            assert_eq!(client_net.status().state, SessionState::Connecting);
+            assert_eq!(session_status(&client_net).state, SessionState::Connecting);
         }
         assert_eq!(projection.client_mapping_count, 0);
         assert_eq!(projection.client_entities, 0);
@@ -331,16 +332,14 @@ fn malformed_replication_packet_counts_decode_error_without_mutation() {
         .into_iter()
         .next()
         .expect("server connection for malformed injection");
-    pair.server
-        .world
-        .resource::<NetSession>()
-        .send_raw(
-            server_conn,
-            <ReplicationMessage as NetMessage>::type_id(),
-            ChannelKind::ReliableOrdered,
-            &[0xff],
-        )
-        .expect("enqueue malformed replication payload");
+    send_raw(
+        &pair.server.world.resource::<NetSession>(),
+        server_conn,
+        <ReplicationMessage as NetMessageEngine>::type_id(),
+        ChannelKind::ReliableOrdered,
+        &[0xff],
+    )
+    .expect("enqueue malformed replication payload");
 
     pair.pump_ordered_pair();
 

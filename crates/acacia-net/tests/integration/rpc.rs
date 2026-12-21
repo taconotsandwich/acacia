@@ -21,9 +21,10 @@ use std::net::SocketAddr;
 use acacia_app::App;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
+use acacia_net::engine::NetMessageEngine;
 use acacia_net::{
-    ClientRpc, ClientRpcSender, ConnectionId, NetInbox, NetMessage, NetPlugin, NetSession, RpcPlugin, RpcTarget,
-    ServerRpc, broadcast_rpc,
+    ClientRpc, ClientRpcSender, ConnectionId, NetInbox, NetPlugin, NetSession, RpcPlugin, RpcTarget, ServerRpc,
+    broadcast_rpc,
 };
 use glam::Vec3;
 
@@ -152,8 +153,8 @@ fn server_rpc_round_trip_within_one_tick() {
         server.update();
         client.update();
         let inbox = server.world.resource::<NetInbox<RequestFire>>();
-        for msg in inbox.drain() {
-            received.push(msg.message);
+        for (_, _, msg) in inbox.drain() {
+            received.push(msg);
         }
         if !received.is_empty() {
             break;
@@ -211,11 +212,11 @@ fn client_rpc_broadcast_to_all_clients() {
         server.update();
         client_a.update();
         client_b.update();
-        for msg in client_a.world.resource::<NetInbox<PlayMuzzleFlash>>().drain() {
-            a_got.push(msg.message);
+        for (_, _, msg) in client_a.world.resource::<NetInbox<PlayMuzzleFlash>>().drain() {
+            a_got.push(msg);
         }
-        for msg in client_b.world.resource::<NetInbox<PlayMuzzleFlash>>().drain() {
-            b_got.push(msg.message);
+        for (_, _, msg) in client_b.world.resource::<NetInbox<PlayMuzzleFlash>>().drain() {
+            b_got.push(msg);
         }
         if !a_got.is_empty() && !b_got.is_empty() {
             break;

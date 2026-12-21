@@ -58,7 +58,7 @@
 
 pub mod grid;
 pub mod plugin;
-mod script;
+pub(crate) mod script;
 pub mod tracker;
 pub mod visibility;
 
@@ -69,4 +69,4 @@ pub use tracker::{
     DespawnMessage, InterestConfig, InterestError, InterestRules, InterestTracker, InterestUpdatePlan,
     ResolvedInterestUpdate, SpawnMessage,
 };
-pub use visibility::{NetworkVisibility, TeamId};
+pub use visibility::{InterestVisibility, NetworkVisibility, TeamId};

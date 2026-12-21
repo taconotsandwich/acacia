@@ -63,7 +63,7 @@ fn issued_tickets_have_fresh_nonces_and_redeem_once() {
         *second.identity()
     );
     assert_eq!(
-        auth.try_validate(first.as_bytes()),
+        auth.try_validate_detailed(first.as_bytes()),
         Err(JoinTicketValidationError::Replay)
     );
     assert_eq!(first.identity().expires_at - first.identity().issued_at, 30);
@@ -102,7 +102,7 @@ fn issuer_enforces_bounds_and_rounds_fractional_lifetimes_like_managed() {
             JoinTicketIssueError::ClaimsTooLarge,
         ),
     ] {
-        assert_eq!(issuer.issue(subject, lifetime, &claims).unwrap_err(), error);
+        assert_eq!(issuer.issue_detailed(subject, lifetime, &claims).unwrap_err(), error);
     }
     assert_eq!(
         issuer
@@ -140,17 +140,17 @@ fn validates_claims_and_fails_closed_for_mutation_expiry_and_audience() {
     *mutated.last_mut().unwrap() ^= 0x80;
     let mutation_auth = JoinTicketAuthenticator::new(key.clone(), options(b"server-alpha")).unwrap();
     assert_eq!(
-        mutation_auth.try_validate_at(&mutated, NOW),
+        mutation_auth.try_validate_at_detailed(&mutated, NOW),
         Err(JoinTicketValidationError::InvalidSignature)
     );
     let expiry_auth = JoinTicketAuthenticator::new(key.clone(), options(b"server-alpha")).unwrap();
     assert_eq!(
-        expiry_auth.try_validate_at(&ticket, NOW + 31),
+        expiry_auth.try_validate_at_detailed(&ticket, NOW + 31),
         Err(JoinTicketValidationError::OutsideValidityWindow)
     );
     let audience_auth = JoinTicketAuthenticator::new(key, options(b"another-server")).unwrap();
     assert_eq!(
-        audience_auth.try_validate_at(&ticket, NOW),
+        audience_auth.try_validate_at_detailed(&ticket, NOW),
         Err(JoinTicketValidationError::WrongAudience)
     );
 }
@@ -170,7 +170,7 @@ fn ticket_expiry_must_fit_the_signed_timestamp_range() {
         maximum
     );
     assert_eq!(
-        authenticator.try_validate_at(&out_of_range, issued),
+        authenticator.try_validate_at_detailed(&out_of_range, issued),
         Err(JoinTicketValidationError::InvalidLifetime)
     );
 }
@@ -185,11 +185,11 @@ fn replay_cache_is_bounded_and_prunes_expired_entries() {
     let second = ticket(&key, 0x20);
     assert!(auth.try_validate_at(&first, NOW).is_ok());
     assert_eq!(
-        auth.try_validate_at(&first, NOW),
+        auth.try_validate_at_detailed(&first, NOW),
         Err(JoinTicketValidationError::Replay)
     );
     assert_eq!(
-        auth.try_validate_at(&second, NOW),
+        auth.try_validate_at_detailed(&second, NOW),
         Err(JoinTicketValidationError::ReplayCapacity)
     );
 
@@ -257,7 +257,7 @@ fn configuration_caps_and_debug_output_are_fail_closed_and_redacted() {
     let mut invalid = options(b"server-alpha");
     invalid.replay_capacity = MAX_JOIN_TICKET_REPLAY_CAPACITY + 1;
     assert!(matches!(
-        JoinTicketAuthenticator::new(key, invalid),
+        JoinTicketAuthenticator::new_detailed(key, invalid),
         Err(JoinTicketConfigError::InvalidReplayCapacity)
     ));
 }
@@ -279,7 +279,7 @@ fn ticket_and_field_limits_match_managed_caps() {
     );
     let auth = JoinTicketAuthenticator::new(key.clone(), options(b"server-alpha")).unwrap();
     assert_eq!(
-        auth.try_validate_at(&oversized_claims, NOW),
+        auth.try_validate_at_detailed(&oversized_claims, NOW),
         Err(JoinTicketValidationError::InvalidFieldLength)
     );
 
@@ -293,14 +293,14 @@ fn ticket_and_field_limits_match_managed_caps() {
         &[],
     );
     assert_eq!(
-        auth.try_validate_at(&excessive_lifetime, NOW),
+        auth.try_validate_at_detailed(&excessive_lifetime, NOW),
         Err(JoinTicketValidationError::InvalidLifetime)
     );
 
     let mut excessive_skew = options(b"server-alpha");
     excessive_skew.clock_skew = Duration::from_secs(MAX_JOIN_TICKET_CLOCK_SKEW_SECONDS + 1);
     assert!(matches!(
-        JoinTicketAuthenticator::new(key, excessive_skew),
+        JoinTicketAuthenticator::new_detailed(key, excessive_skew),
         Err(JoinTicketConfigError::ClockSkewTooLarge)
     ));
 }
@@ -309,7 +309,7 @@ fn config_with(clock_skew: Duration, max_lifetime: Duration) -> Result<JoinTicke
     let mut options = options(b"server-alpha");
     options.clock_skew = clock_skew;
     options.max_lifetime = max_lifetime;
-    JoinTicketAuthenticator::new(key(), options)
+    JoinTicketAuthenticator::new_detailed(key(), options)
 }
 
 const TICK: Duration = Duration::from_nanos(100);
@@ -352,7 +352,7 @@ fn fractional_max_lifetime_rounds_up_to_whole_seconds() {
     let auth = config_with(Duration::ZERO, Duration::from_millis(1500)).unwrap();
     assert!(auth.try_validate_at(&at_limit, NOW).is_ok());
     assert_eq!(
-        auth.try_validate_at(&past_limit, NOW),
+        auth.try_validate_at_detailed(&past_limit, NOW),
         Err(JoinTicketValidationError::InvalidLifetime)
     );
 
@@ -361,7 +361,7 @@ fn fractional_max_lifetime_rounds_up_to_whole_seconds() {
     let two_seconds = encode_ticket(&key, NOW, NOW + 2, [0x53; 16], SUBJECT, b"server-alpha", &[]);
     assert!(one_tick.try_validate_at(&one_second, NOW).is_ok());
     assert_eq!(
-        one_tick.try_validate_at(&two_seconds, NOW),
+        one_tick.try_validate_at_detailed(&two_seconds, NOW),
         Err(JoinTicketValidationError::InvalidLifetime)
     );
 }
@@ -374,7 +374,7 @@ fn fractional_clock_skew_rounds_up_to_whole_seconds() {
     let two_ahead = encode_ticket(&key, NOW + 2, NOW + 32, [0x61; 16], SUBJECT, b"server-alpha", &[]);
     assert!(auth.try_validate_at(&one_ahead, NOW).is_ok());
     assert_eq!(
-        auth.try_validate_at(&two_ahead, NOW),
+        auth.try_validate_at_detailed(&two_ahead, NOW),
         Err(JoinTicketValidationError::OutsideValidityWindow)
     );
 
@@ -382,7 +382,7 @@ fn fractional_clock_skew_rounds_up_to_whole_seconds() {
     let expired_two = encode_ticket(&key, NOW - 32, NOW - 2, [0x63; 16], SUBJECT, b"server-alpha", &[]);
     assert!(auth.try_validate_at(&expired_one, NOW).is_ok());
     assert_eq!(
-        auth.try_validate_at(&expired_two, NOW),
+        auth.try_validate_at_detailed(&expired_two, NOW),
         Err(JoinTicketValidationError::OutsideValidityWindow)
     );
 }

@@ -50,7 +50,7 @@ pub fn net_interp_ingest(world: &mut World) {
         }
         _ => {
             if world.get_resource::<NetInbox<ReplicationMessage>>().is_some() {
-                let drained = world.resource::<NetInbox<ReplicationMessage>>().drain();
+                let drained = world.resource::<NetInbox<ReplicationMessage>>().drain_incoming();
                 if drained.is_empty() {
                     return;
                 }

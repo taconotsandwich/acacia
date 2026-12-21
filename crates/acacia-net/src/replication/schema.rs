@@ -6,7 +6,7 @@ use acacia_script_fields::ReferenceSchemaDigest;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::core::net_serializable::{NetCodecError, NetReader, NetWriter};
+use crate::core::net_serializable::{NetReader, NetWriter};
 use crate::core::wire::NetWire;
 use crate::{MessageTypeId, NetMessage};
 
@@ -98,13 +98,13 @@ impl ScriptSchemaRows {
 }
 
 impl NetWire for ScriptSchemaRows {
-    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), crate::core::error::NetError> {
         self.0.encode(w)
     }
-    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetCodecError> {
+    fn decode(r: &mut NetReader<'_>) -> Result<Self, crate::core::error::NetError> {
         let count = r.read_seq_len()?;
         if count > MAX_SCRIPT_SCHEMA_ROWS {
-            return Err(NetCodecError::new(format!(
+            return Err(crate::core::error::NetError::Transport(format!(
                 "script schema row count exceeds {MAX_SCRIPT_SCHEMA_ROWS}"
             )));
         }
@@ -112,7 +112,7 @@ impl NetWire for ScriptSchemaRows {
         for _ in 0..count {
             rows.push(ScriptSchemaRow::decode(r)?);
         }
-        Self::try_from_rows(rows).map_err(NetCodecError::new)
+        Self::try_from_rows(rows).map_err(|error| crate::core::error::NetError::Transport(error.to_string()))
     }
 }
 
@@ -199,7 +199,7 @@ impl ScriptSchemaOffer {
 }
 
 impl NetWire for ScriptSchemaOffer {
-    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), crate::core::error::NetError> {
         self.generation.encode(w)?;
         self.digest.encode(w)?;
         self.reference_schema_digest.encode(w)?;
@@ -207,7 +207,7 @@ impl NetWire for ScriptSchemaOffer {
         self.rows.encode(w)
     }
 
-    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetCodecError> {
+    fn decode(r: &mut NetReader<'_>) -> Result<Self, crate::core::error::NetError> {
         let offer = Self {
             generation: SchemaGeneration::decode(r)?,
             digest: ScriptSchemaDigest::decode(r)?,
@@ -222,13 +222,15 @@ impl NetWire for ScriptSchemaOffer {
                 offer.rows.as_slice(),
             )
         {
-            return Err(NetCodecError::new("script schema offer digest mismatch"));
+            return Err(crate::core::error::NetError::Transport(
+                "script schema offer digest mismatch".into(),
+            ));
         }
         Ok(offer)
     }
 }
 
-impl NetMessage for ScriptSchemaOffer {
+impl crate::engine::NetMessageEngine for ScriptSchemaOffer {
     const COMPRESS: bool = false;
 
     fn type_id() -> MessageTypeId {
@@ -239,6 +241,8 @@ impl NetMessage for ScriptSchemaOffer {
         "ScriptSchemaOffer"
     }
 }
+
+impl NetMessage for ScriptSchemaOffer {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, NetMessage)]
 pub struct ScriptSchemaAccept {

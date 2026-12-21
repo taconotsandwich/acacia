@@ -100,12 +100,10 @@ pub extern "C" fn acacia_net_authenticated_identity(conn: u64, out_identity: Out
                 return status_invalid("connection is zero");
             }
             let identity = match with_net(|net| {
-                net.authenticated_identity(ConnectionId(conn))
-                    .and_then(|client| client.join_ticket)
-                    .ok_or_else(|| {
-                        set_last_error("connection has no authenticated join-ticket identity");
-                        net_status::NotConnected
-                    })
+                net.authenticated_identity(ConnectionId(conn)).ok_or_else(|| {
+                    set_last_error("connection has no authenticated join-ticket identity");
+                    net_status::NotConnected
+                })
             }) {
                 Ok(identity) => identity,
                 Err(code) => return code,

@@ -24,6 +24,12 @@ pub enum NetworkCredentialsError {
     InvalidJoinTicketLength,
 }
 
+impl NetworkCredentialsError {
+    pub(crate) fn into_net_error(self) -> crate::core::error::NetError {
+        crate::core::error::NetError::AuthRejected(self.to_string())
+    }
+}
+
 /// Owned client admission credential. The byte allocation is wiped on drop
 /// and its debug representation is permanently redacted.
 #[derive(Clone)]
@@ -32,7 +38,11 @@ pub struct NetworkCredentials {
 }
 
 impl NetworkCredentials {
-    pub fn join_ticket(ticket: impl Into<Vec<u8>>) -> Result<Self, NetworkCredentialsError> {
+    pub fn join_ticket(ticket: impl Into<Vec<u8>>) -> Result<Self, crate::core::error::NetError> {
+        Self::join_ticket_detailed(ticket).map_err(NetworkCredentialsError::into_net_error)
+    }
+
+    pub(crate) fn join_ticket_detailed(ticket: impl Into<Vec<u8>>) -> Result<Self, NetworkCredentialsError> {
         let ticket = Zeroizing::new(ticket.into());
         if !(MIN_JOIN_TICKET_BYTES..=MAX_JOIN_TICKET_BYTES).contains(&ticket.len()) {
             return Err(NetworkCredentialsError::InvalidJoinTicketLength);

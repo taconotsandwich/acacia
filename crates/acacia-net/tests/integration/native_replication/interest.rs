@@ -1,7 +1,8 @@
 use super::*;
+use acacia_net::NetError;
 use acacia_net::authority::NetworkOwner;
 use acacia_net::interest::plugin::net_interest_update;
-use acacia_net::interest::{InterestConfig, InterestError, InterestTracker, NetworkInterest, NetworkVisibility};
+use acacia_net::interest::{InterestConfig, InterestTracker, NetworkInterest, NetworkVisibility};
 use glam::Vec3;
 
 #[test]
@@ -11,11 +12,8 @@ fn interest_cleans_departed_peers_dead_entities_and_previous_sessions() {
     let bridge = bridge();
     world.insert_resource(bridge.clone());
     world.insert_resource(InterestTracker::new(InterestConfig::default()));
-    {
-        let tracker = world.interest().unwrap();
-        tracker.track(entity, Vec3::ZERO, NetworkVisibility::Spatial).unwrap();
-        tracker.subscribe(PEER, entity, true).unwrap();
-    }
+    world.track(entity, Vec3::ZERO, NetworkVisibility::Spatial).unwrap();
+    world.subscribe(PEER, entity, true).unwrap();
     net_interest_update(&mut world);
     assert_eq!(world.resource::<InterestTracker>().client_set(PEER).count(), 1);
     assert!(bridge.disconnect_peer(PEER));
@@ -25,7 +23,7 @@ fn interest_cleans_departed_peers_dead_entities_and_previous_sessions() {
     bridge.connect_peer(PEER).unwrap();
     net_interest_update(&mut world);
     assert_eq!(world.resource::<InterestTracker>().client_set(PEER).count(), 0);
-    world.interest().unwrap().subscribe(PEER, entity, true).unwrap();
+    world.subscribe(PEER, entity, true).unwrap();
     net_interest_update(&mut world);
     bridge.transition(SessionRole::Server, 2).unwrap();
     bridge.connect_peer(PEER).unwrap();
@@ -34,10 +32,10 @@ fn interest_cleans_departed_peers_dead_entities_and_previous_sessions() {
     world.despawn(entity);
     net_interest_update(&mut world);
     assert!(!world.resource::<InterestTracker>().grid().contains(entity));
-    assert_eq!(
-        world.interest().unwrap().subscribe(PEER, entity, true),
-        Err(InterestError::UnknownEntity)
-    );
+    assert!(matches!(
+        world.subscribe(PEER, entity, true),
+        Err(NetError::Transport(_))
+    ));
 }
 
 #[test]
@@ -60,25 +58,27 @@ fn script_interest_gates_spawns_refreshes_reentry_and_follows_ownership() {
         // Even a peer not yet registered by the interest system receives no entities.
         emit(&mut server, &mut source, &bridge);
         assert_eq!(bridge.next_outbound_len().unwrap(), None);
-        {
-            let interest = source.world.interest().unwrap();
-            interest.track(near, Vec3::ZERO, NetworkVisibility::Spatial).unwrap();
-            interest
-                .track(far, Vec3::splat(500.0), NetworkVisibility::Spatial)
-                .unwrap();
-            interest
-                .track(private, Vec3::splat(500.0), NetworkVisibility::OwnerOnly)
-                .unwrap();
-            interest.set_view(PEER, Some((Vec3::ZERO, 50.0))).unwrap();
-            assert_eq!(
-                interest.set_view(PEER, Some((Vec3::ZERO, f32::NAN))),
-                Err(InterestError::InvalidView)
-            );
-            assert_eq!(
-                interest.set_view(ConnectionId(123), None),
-                Err(InterestError::UnknownClient)
-            );
-        }
+        source
+            .world
+            .track(near, Vec3::ZERO, NetworkVisibility::Spatial)
+            .unwrap();
+        source
+            .world
+            .track(far, Vec3::splat(500.0), NetworkVisibility::Spatial)
+            .unwrap();
+        source
+            .world
+            .track(private, Vec3::splat(500.0), NetworkVisibility::OwnerOnly)
+            .unwrap();
+        source.world.set_view(PEER, Vec3::ZERO, 50.0).unwrap();
+        assert!(matches!(
+            source.world.set_view(PEER, Vec3::ZERO, f32::NAN),
+            Err(NetError::Transport(_))
+        ));
+        assert_eq!(
+            source.world.set_explicit(ConnectionId(123)),
+            Err(NetError::NotConnected)
+        );
         net_interest_update(&mut source.world);
         emit(&mut server, &mut source, &bridge);
         let first = take_batch(&bridge);
@@ -92,7 +92,7 @@ fn script_interest_gates_spawns_refreshes_reentry_and_follows_ownership() {
             .unwrap();
         assert_eq!(target.read(target.replica(near_id)).health, 10);
 
-        source.world.interest().unwrap().subscribe(PEER, far, true).unwrap();
+        source.world.subscribe(PEER, far, true).unwrap();
         net_interest_update(&mut source.world);
         emit(&mut server, &mut source, &bridge);
         let entered = take_batch(&bridge);
@@ -101,7 +101,7 @@ fn script_interest_gates_spawns_refreshes_reentry_and_follows_ownership() {
             .apply_snapshot(&mut target.world, PEER, &target.catalog, &entered)
             .unwrap();
         let old_replica = target.replica(far_id);
-        source.world.interest().unwrap().subscribe(PEER, far, false).unwrap();
+        source.world.subscribe(PEER, far, false).unwrap();
         net_interest_update(&mut source.world);
         emit(&mut server, &mut source, &bridge);
         let exited = take_batch(&bridge);
@@ -117,7 +117,7 @@ fn script_interest_gates_spawns_refreshes_reentry_and_follows_ownership() {
                 ..source.read(far)
             },
         );
-        source.world.interest().unwrap().subscribe(PEER, far, true).unwrap();
+        source.world.subscribe(PEER, far, true).unwrap();
         net_interest_update(&mut source.world);
         emit(&mut server, &mut source, &bridge);
         client
@@ -139,7 +139,7 @@ fn script_interest_gates_spawns_refreshes_reentry_and_follows_ownership() {
             .unwrap();
         assert_eq!(bridge.next_outbound_len().unwrap(), None);
         source.world.add_component(private, NetworkOwner(late));
-        source.world.interest().unwrap().subscribe(PEER, private, true).unwrap();
+        source.world.subscribe(PEER, private, true).unwrap();
         net_interest_update(&mut source.world);
         assert!(
             !source
@@ -158,7 +158,7 @@ fn script_interest_gates_spawns_refreshes_reentry_and_follows_ownership() {
         emit(&mut server, &mut source, &bridge);
         assert_eq!(take_batch(&bridge).despawns(), [private_id]);
 
-        source.world.interest().unwrap().untrack(far);
+        source.world.untrack(far).unwrap();
         source.world.despawn(private);
         net_interest_update(&mut source.world);
         let tracker = source.world.resource::<InterestTracker>();
@@ -185,9 +185,8 @@ fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
     let seams = ScriptSeams::new(Arc::new(resources), Arc::new(EventAccessRegistry::new()));
     {
         let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
-        let mut interest = ctx.interest().unwrap();
-        interest.track(entity, Vec3::ZERO, NetworkVisibility::Spatial).unwrap();
-        interest.set_view(PEER, None).unwrap();
+        ctx.track(entity, Vec3::ZERO, NetworkVisibility::Spatial).unwrap();
+        ctx.set_explicit(PEER).unwrap();
     }
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_net_interest_subscribe(PEER.0, ffi_entity(entity), 1), 0);
@@ -241,7 +240,7 @@ fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
         );
         scope.with_mut(|world| {
             let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(world), &seams);
-            assert!(matches!(ctx.interest(), Err(InterestError::NotAuthority)));
+            assert_eq!(ctx.set_explicit(PEER), Err(NetError::Conflict));
         });
     })
     .expect("no world is bound");

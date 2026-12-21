@@ -5,11 +5,10 @@
 
 use std::cell::Cell;
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Color, Entity};
+use acacia_net::NetError;
 use acacia_net::core::net_serializable::{NetCodecError, NetReader, NetSerializable, NetWriter};
-use acacia_net::core::wire::{
-    Color, NetWire, RpcWire, read_payload, rpc_signature_id, rpc_signature_text, write_payload,
-};
+use acacia_net::core::wire::{NetWire, RpcWire, read_payload, rpc_signature_id, rpc_signature_text, write_payload};
 use acacia_net::core::wire::{decode, encode_into};
 use std::num::NonZeroU64;
 use uuid::Uuid;
@@ -74,7 +73,7 @@ impl Default for Packed {
 }
 
 impl NetSerializable for Packed {
-    fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+    fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
         w.write_bool(self.flag);
         w.write_u8(self.small);
         w.write_i8(self.tiny);
@@ -104,7 +103,7 @@ impl NetSerializable for Packed {
         Ok(())
     }
 
-    fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetCodecError> {
+    fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetError> {
         REMAINING_AT_READ.set(r.remaining());
         self.flag = r.read_bool()?;
         self.small = r.read_u8()?;
@@ -121,10 +120,10 @@ impl NetSerializable for Packed {
         self.bytes = r.read_bytes()?;
         let count = r.read_seq_len()?;
         if count > r.remaining() {
-            return Err(NetCodecError::new("more numbers than bytes left"));
+            return Err(NetError::Codec("more numbers than bytes left".into()));
         }
         self.numbers = (0..count).map(|_| r.read_i32()).collect::<Result<_, _>>()?;
-        let mut option = || -> Result<Option<u16>, NetCodecError> {
+        let mut option = || -> Result<Option<u16>, NetError> {
             Ok(if r.read_option_tag()? {
                 Some(r.read_u16()?)
             } else {
@@ -146,11 +145,11 @@ impl NetSerializable for Packed {
 struct Versioned;
 
 impl NetSerializable for Versioned {
-    fn write(&self, _: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+    fn write(&self, _: &mut NetWriter<'_>) -> Result<(), NetError> {
         Ok(())
     }
 
-    fn read(&mut self, _: &mut NetReader<'_>) -> Result<(), NetCodecError> {
+    fn read(&mut self, _: &mut NetReader<'_>) -> Result<(), NetError> {
         Ok(())
     }
 }
@@ -166,11 +165,11 @@ impl Default for Target {
 }
 
 impl NetSerializable for Target {
-    fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+    fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
         w.write_entity(self.0)
     }
 
-    fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetCodecError> {
+    fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetError> {
         self.0 = r.read_entity()?;
         Ok(())
     }
@@ -196,7 +195,7 @@ fn sample() -> Packed {
         absent: None,
         target: Entity::PLACEHOLDER,
         icon: AssetId::from_uuid(Uuid::from_u128(0x5f0c_1e2d_3b4a_4c5d_8e6f_7081_92a3_b4c5)),
-        tint: Color([1.0, 0.5, 0.25, 1.0]),
+        tint: Color::new(1.0, 0.5, 0.25, 1.0),
     }
 }
 

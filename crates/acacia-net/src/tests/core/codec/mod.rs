@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::NetMessageEngine;
 
 #[derive(Debug, Clone, PartialEq, Eq, acacia_net::core::wire::NetWire)]
 struct Ping {
@@ -6,7 +7,7 @@ struct Ping {
     text: String,
 }
 
-impl crate::core::message::NetMessage for Ping {
+impl NetMessageEngine for Ping {
     const COMPRESS: bool = false;
     fn type_id() -> MessageTypeId {
         MessageTypeId::from_path("acacia_net::core::codec::tests", "Ping")
@@ -15,6 +16,8 @@ impl crate::core::message::NetMessage for Ping {
         "Ping"
     }
 }
+
+impl crate::core::message::NetMessage for Ping {}
 
 #[test]
 fn round_trip() {
@@ -86,7 +89,7 @@ struct Bulk {
     bytes: Vec<u8>,
 }
 
-impl crate::core::message::NetMessage for Bulk {
+impl NetMessageEngine for Bulk {
     const COMPRESS: bool = false;
     fn type_id() -> MessageTypeId {
         MessageTypeId::from_path("acacia_net::core::codec::tests", "Bulk")
@@ -96,6 +99,8 @@ impl crate::core::message::NetMessage for Bulk {
     }
 }
 
+impl crate::core::message::NetMessage for Bulk {}
+
 #[cfg(feature = "compress")]
 #[derive(Debug, Clone, PartialEq, Eq, acacia_net::core::wire::NetWire)]
 struct CompressedBulk {
@@ -103,7 +108,7 @@ struct CompressedBulk {
 }
 
 #[cfg(feature = "compress")]
-impl crate::core::message::NetMessage for CompressedBulk {
+impl NetMessageEngine for CompressedBulk {
     const COMPRESS: bool = true;
 
     fn type_id() -> MessageTypeId {
@@ -114,6 +119,9 @@ impl crate::core::message::NetMessage for CompressedBulk {
         "CompressedBulk"
     }
 }
+
+#[cfg(feature = "compress")]
+impl crate::core::message::NetMessage for CompressedBulk {}
 
 #[test]
 fn encode_rejects_oversize_payload() {

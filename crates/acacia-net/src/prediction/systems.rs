@@ -194,7 +194,7 @@ pub fn net_reconcile_system<S>(
     let Some(snapshots) = snapshots else {
         return;
     };
-    let drained = snapshots.drain();
+    let drained = snapshots.drain_incoming();
     if let Some(stats) = stats.as_mut() {
         stats.snapshots_received += drained.len() as u64;
     }
@@ -266,7 +266,7 @@ pub struct InputEnvelope<I> {
     pub input: I,
 }
 
-impl<I> crate::core::message::NetMessage for InputEnvelope<I>
+impl<I> crate::engine::NetMessageEngine for InputEnvelope<I>
 where
     I: crate::core::message::NetMessage + Clone,
 {
@@ -281,6 +281,8 @@ where
         "InputEnvelope"
     }
 }
+
+impl<I> crate::core::message::NetMessage for InputEnvelope<I> where I: crate::core::message::NetMessage + Clone {}
 
 // ---------------------------------------------------------------------------
 // Server-side input receiver (W4.5 B5)
@@ -414,8 +416,8 @@ where
     // calling user code that might want world access.
     let handler = world.resource::<ServerInputHandler<I>>().handler.clone();
     let mut handler = handler.lock().expect("ServerInputHandler poisoned");
-    for inc in incoming {
-        (handler)(inc.from, &inc.message.input);
+    for (from, _, envelope) in incoming {
+        (handler)(from, &envelope.input);
     }
 }
 

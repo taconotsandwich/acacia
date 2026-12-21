@@ -1,7 +1,8 @@
 use super::*;
 use crate::core::error::DisconnectReason;
-use crate::core::net_serializable::{NetCodecError, NetReader, NetWriter};
+use crate::core::net_serializable::{NetReader, NetWriter};
 use crate::core::wire::NetWire;
+use crate::engine::NetMessageEngine;
 use std::sync::atomic::AtomicUsize;
 
 static DECODE_CALLS: AtomicUsize = AtomicUsize::new(0);
@@ -9,16 +10,16 @@ static DECODE_CALLS: AtomicUsize = AtomicUsize::new(0);
 struct DecodeProbe(u8);
 
 impl NetWire for DecodeProbe {
-    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
+    fn encode(&self, w: &mut NetWriter<'_>) -> Result<(), NetError> {
         self.0.encode(w)
     }
-    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetCodecError> {
+    fn decode(r: &mut NetReader<'_>) -> Result<Self, NetError> {
         DECODE_CALLS.fetch_add(1, Ordering::Relaxed);
         u8::decode(r).map(Self)
     }
 }
 
-impl NetMessage for DecodeProbe {
+impl NetMessageEngine for DecodeProbe {
     fn type_id() -> MessageTypeId {
         MessageTypeId::from_raw_unchecked(0xDEC0_DE01)
     }
@@ -27,6 +28,8 @@ impl NetMessage for DecodeProbe {
         "DecodeProbe"
     }
 }
+
+impl NetMessage for DecodeProbe {}
 
 #[test]
 fn lifecycle_detail_is_bounded_on_utf8_boundary_before_queueing() {

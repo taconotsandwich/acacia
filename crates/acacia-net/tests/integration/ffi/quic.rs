@@ -45,7 +45,7 @@ fn quic_host_ffi_starts_host_without_self_dial() {
     let validator_lease = host(&mut app.world);
     app.run_once();
     let session = app.world.resource::<NetSession>();
-    let status = session.status();
+    let status = acacia_net::engine::session_status(&session);
     assert_eq!(status.role, SessionRole::Host);
     assert_eq!(status.state, SessionState::Listening);
     assert!(session.connections().is_empty());
@@ -53,11 +53,14 @@ fn quic_host_ffi_starts_host_without_self_dial() {
     drop(session);
 
     stop(&mut app.world, validator_lease);
-    assert_eq!(app.world.resource::<NetSession>().status().state, SessionState::Stopped);
+    assert_eq!(
+        acacia_net::engine::session_status(&app.world.resource::<NetSession>()).state,
+        SessionState::Stopped
+    );
 
     let validator_lease = host(&mut app.world);
     app.run_once();
-    let restarted = app.world.resource::<NetSession>().status();
+    let restarted = acacia_net::engine::session_status(&app.world.resource::<NetSession>());
     assert_eq!(restarted.role, SessionRole::Host);
     assert_eq!(restarted.state, SessionState::Listening);
     assert_ne!(restarted.generation, first_generation);

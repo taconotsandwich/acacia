@@ -22,6 +22,7 @@ use acacia_ecs::Phase;
 use super::*;
 use crate::core::message::{MessageTypeId, NetInbox, NetIncoming, NetMessage};
 use crate::core::net::ConnectionId;
+use crate::engine::NetMessageEngine;
 use crate::prediction::buffer::InputBuffer;
 use crate::prediction::predicted::Predicted;
 
@@ -34,7 +35,7 @@ struct PlayerInput {
     dx: i32,
 }
 
-impl NetMessage for PlayerInput {
+impl NetMessageEngine for PlayerInput {
     fn type_id() -> MessageTypeId {
         MessageTypeId::from_path("test::prediction", "PlayerInput")
     }
@@ -43,12 +44,14 @@ impl NetMessage for PlayerInput {
     }
 }
 
+impl NetMessage for PlayerInput {}
+
 #[derive(Debug, Clone, PartialEq, acacia_net::core::wire::NetWire)]
 struct PlayerState {
     x: i32,
 }
 
-impl NetMessage for PlayerState {
+impl NetMessageEngine for PlayerState {
     fn type_id() -> MessageTypeId {
         MessageTypeId::from_path("test::prediction", "PlayerState")
     }
@@ -56,6 +59,8 @@ impl NetMessage for PlayerState {
         "PlayerState"
     }
 }
+
+impl NetMessage for PlayerState {}
 
 impl Predicted for PlayerState {
     type Input = PlayerInput;
@@ -316,12 +321,12 @@ fn sequence_wraparound_inputs_are_handled() {
 
 #[test]
 fn input_envelope_message_type_id_is_stable_and_unique() {
-    let a = <InputEnvelope<PlayerInput> as NetMessage>::type_id();
-    let b = <InputEnvelope<PlayerInput> as NetMessage>::type_id();
+    let a = <InputEnvelope<PlayerInput> as NetMessageEngine>::type_id();
+    let b = <InputEnvelope<PlayerInput> as NetMessageEngine>::type_id();
     assert_eq!(a, b);
 
     // Different inner type -> different id.
-    let other = <InputEnvelope<PlayerState> as NetMessage>::type_id();
+    let other = <InputEnvelope<PlayerState> as NetMessageEngine>::type_id();
     assert_ne!(a, other);
 }
 

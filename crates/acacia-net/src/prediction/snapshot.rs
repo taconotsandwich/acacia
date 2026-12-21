@@ -52,29 +52,24 @@ impl<S> ServerSnapshot<S> {
 // This means: a `ServerSnapshot<PlayerState>` declared on the client and
 // server produces the same `MessageTypeId` iff `PlayerState` produces the
 // same id on both sides. That is the standard `NetMessage` contract.
-impl<S> NetMessage for ServerSnapshot<S>
+impl<S> crate::engine::NetMessageEngine for ServerSnapshot<S>
 where
     S: NetMessage + Clone + Send + Sync + 'static,
 {
     fn type_id() -> MessageTypeId {
-        // We compose: outer path + leaf-name "ServerSnapshot" + inner type name.
-        // The inner-type-name suffix differentiates `ServerSnapshot<A>` from
-        // `ServerSnapshot<B>` on the wire.
         let module = "acacia_net::prediction::snapshot";
         let leaf = "ServerSnapshot";
         let inner = S::type_name();
-        // Use the existing `from_path` constructor by including the inner
-        // type name in the leaf segment.
         let composed_leaf = format!("{leaf}<{inner}>");
         MessageTypeId::from_path(module, &composed_leaf)
     }
 
     fn type_name() -> &'static str {
-        // Best-effort static -- the runtime-composed name above is the
-        // wire-stable identifier. This `&'static str` exists for logging.
         "ServerSnapshot"
     }
 }
+
+impl<S> NetMessage for ServerSnapshot<S> where S: NetMessage + Clone + Send + Sync + 'static {}
 
 #[cfg(test)]
 #[path = "../tests/prediction/snapshot/mod.rs"]

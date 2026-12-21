@@ -1,6 +1,6 @@
 use super::{net_status, support::status_invalid};
 use crate::core::net::ConnectionId;
-use crate::interest::{InterestError, InterestTracker, NetworkInterest, NetworkVisibility};
+use crate::interest::{InterestError, InterestTracker, NetworkVisibility};
 use acacia_scripting_core::{FfiEntity, StatusCode, error_buffer::set_last_error, ffi::access::write_world};
 
 fn modify(entity: Option<FfiEntity>, operation: impl FnOnce(&mut InterestTracker) -> Result<(), InterestError>) -> u32 {
@@ -9,7 +9,7 @@ fn modify(entity: Option<FfiEntity>, operation: impl FnOnce(&mut InterestTracker
             set_last_error("entity is not alive");
             return StatusCode::EntityDead as u32;
         }
-        let result = world.interest().and_then(operation);
+        let result = crate::interest::script::world_interest_tracker(world).and_then(operation);
         match result {
             Ok(()) => StatusCode::Ok as u32,
             Err(error) => {

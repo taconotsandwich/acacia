@@ -6,6 +6,7 @@ use crate::core::auth::ClientData;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::core::clock::Instant;
 use crate::core::error::NetError;
+use crate::core::join_ticket::JoinTicketIdentity;
 use crate::core::runtime::{NetCommand, NetRuntimeHandle, RuntimeOwner};
 use crate::core::transport::TransportConfig;
 
@@ -138,7 +139,7 @@ impl NetSession {
     ) -> Result<(), NetError> {
         self.start_server_with_and_wait(
             listeners.primary_address(),
-            TransportConfig::Listeners(listeners),
+            TransportConfig::listeners(listeners),
             timeout,
         )
     }
@@ -151,7 +152,7 @@ impl NetSession {
     ) -> Result<(), NetError> {
         self.start_host_with_and_wait(
             listeners.primary_address(),
-            TransportConfig::Listeners(listeners),
+            TransportConfig::listeners(listeners),
             timeout,
         )
     }
@@ -259,7 +260,7 @@ impl NetSession {
     }
 
     /// Current role, state, and generation.
-    pub fn status(&self) -> SessionStatus {
+    pub(crate) fn status(&self) -> SessionStatus {
         self.runtime.status()
     }
 
@@ -272,10 +273,16 @@ impl NetSession {
         self.runtime.authoritative_client_id()
     }
 
-    /// Validated server-side admission metadata for a connected client.
+    /// Validated server-side join-ticket identity for a connected client.
     /// The snapshot is installed before `NetEvent::Connected` is published
     /// and is removed before its matching disconnect becomes visible.
-    pub fn authenticated_identity(&self, conn: ConnectionId) -> Option<ClientData> {
+    pub fn authenticated_identity(&self, conn: ConnectionId) -> Option<JoinTicketIdentity> {
+        self.runtime
+            .authenticated_identity(conn)
+            .and_then(|data| data.join_ticket)
+    }
+
+    pub(crate) fn authenticated_client_data(&self, conn: ConnectionId) -> Option<ClientData> {
         self.runtime.authenticated_identity(conn)
     }
 

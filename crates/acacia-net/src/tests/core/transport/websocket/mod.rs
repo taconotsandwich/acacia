@@ -24,7 +24,7 @@ impl AuthHandler for Verifier {
 }
 
 fn listener() -> (WebSocketTransport, Arc<Verifier>, Runtime) {
-    let config = WebSocketServerConfig::local_development("/game")
+    let config = WebSocketServerConfig::new("/game", WebSocketServerSecurity::local_development())
         .unwrap()
         .with_allowed_origins(vec!["https://game.example".into()])
         .unwrap();
@@ -235,12 +235,12 @@ fn tls_websocket_accepts_a_verified_client() {
     use super::super::quic::QuicLocalDevelopmentIdentity;
     use rustls::pki_types::{CertificateDer, ServerName};
     let identity = QuicLocalDevelopmentIdentity::generate("localhost").unwrap();
-    let config = WebSocketServerConfig::tls(
-        "/game",
+    let security = WebSocketServerSecurity::tls(
         vec![identity.certificate_der().to_vec()],
         identity.private_key_der().to_vec(),
     )
     .unwrap();
+    let config = WebSocketServerConfig::new("/game", security).unwrap();
     let mut server = WebSocketTransport::listen(
         "127.0.0.1:0".parse().unwrap(),
         config,

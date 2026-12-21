@@ -122,7 +122,8 @@ pub(crate) fn queue_reserved_rpc(
     inbox.synchronize(status.generation, &bridge.peers());
     let sequence = inbox.allocate_sequence()?;
     let input_tick = input_tick(world);
-    let call = ScriptRpcCall::new(identity.network_id, method, sequence, input_tick, payload.to_vec())
+    let network_entity = identity.network_entity_id().ok_or(ScriptRpcError::UnknownEntity)?;
+    let call = ScriptRpcCall::new(network_entity, method, sequence, input_tick, payload.to_vec())
         .map_err(|_| ScriptRpcError::Capacity)?;
     let bytes = encode_ecs_ir_message(&EcsIrMessage::Rpc(call)).map_err(|_| ScriptRpcError::Capacity)?;
     let permit = Arc::new(permit);
@@ -148,7 +149,7 @@ pub(crate) fn queue_reserved_rpc(
         _permit: permit,
         prediction_cancelled,
         entity,
-        network_entity: identity.network_id,
+        network_entity,
         target,
         recipients,
         bytes,
@@ -177,7 +178,8 @@ pub(crate) fn flush_script_rpcs(world: &mut World) {
         {
             continue;
         }
-        if network_identity(world, pending.entity).is_none_or(|identity| identity.network_id != pending.network_entity)
+        if network_identity(world, pending.entity)
+            .is_none_or(|identity| identity.network_entity_id() != Some(pending.network_entity))
         {
             continue;
         }

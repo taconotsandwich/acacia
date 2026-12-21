@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct NetworkInputAck {
     pub snapshot_sequence: u64,
-    pub sequence: InputSeq,
+    pub sequence: u32,
     pub server_tick: u64,
 }
 
@@ -114,7 +114,7 @@ impl ScriptInputProgress {
         if bridge.status().role != SessionRole::Client {
             return None;
         }
-        let key = EcsIrScriptKey::new(identity.network_id, script_type).ok()?;
+        let key = EcsIrScriptKey::new(identity.network_entity_id()?, script_type).ok()?;
         self.client.iter().find_map(|((peer, candidate), input)| {
             (*candidate == key
                 && attachment == Some(input.attachment)
@@ -123,7 +123,7 @@ impl ScriptInputProgress {
                 && status.current_peer_ready(bridge, ConnectionId(*peer)))
             .then_some(NetworkInputAck {
                 snapshot_sequence: input.snapshot_sequence,
-                sequence: input.ack.sequence(),
+                sequence: input.ack.sequence().0,
                 server_tick: input.server_tick,
             })
         })
@@ -150,8 +150,9 @@ pub(crate) fn synchronize_server(world: &mut World, bridge: &ReplicationBridgeSe
         input.generation == session.generation
             && matches!(session.role, SessionRole::Server | SessionRole::Host)
             && peers.contains(&input.owner)
-            && network_identity(world, input.entity)
-                .is_some_and(|identity| identity.network_id == key.entity() && identity.owner == Some(input.owner))
+            && network_identity(world, input.entity).is_some_and(|identity| {
+                identity.network_entity_id() == Some(key.entity()) && identity.owner == Some(input.owner)
+            })
             && crate::rpc::dispatch::attachment_identity(world, input.entity, key.script_type_id())
                 == Some(input.attachment)
     });

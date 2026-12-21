@@ -187,7 +187,6 @@ impl std::error::Error for ReplicationCodecError {
 
 /// `decode_bounded` variant for replication codecs (notably the
 /// `Replicated::decode_full` impl emitted by the derive macro).
-#[doc(hidden)]
 pub fn decode_bounded_value<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, ReplicationCodecError> {
     if bytes.len() > MAX_FRAME_PAYLOAD_BYTES {
         return Err(ReplicationCodecError::PayloadTooLarge {
@@ -202,7 +201,6 @@ pub fn decode_bounded_value<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Repl
 
 /// Take one value from the front of `cursor` and advance it to the remainder.
 /// Used by `Replicated::apply_delta` to decode consecutive field payloads.
-#[doc(hidden)]
 pub fn take_bounded_value<T: DeserializeOwned>(cursor: &mut &[u8]) -> Result<T, ReplicationCodecError> {
     if cursor.len() > MAX_FRAME_PAYLOAD_BYTES {
         return Err(ReplicationCodecError::PayloadTooLarge {
@@ -216,10 +214,7 @@ pub fn take_bounded_value<T: DeserializeOwned>(cursor: &mut &[u8]) -> Result<T, 
 }
 
 /// Encode `value` with the wire configuration. The send-side mirror of
-/// [`decode_bounded_value`]; hidden from docs because it exists so the derive
-/// macro can emit encode calls without `postcard` being a dependency of the
-/// deriving crate.
-#[doc(hidden)]
+/// [`decode_bounded_value`], used by derive expansions through `__private`.
 pub fn encode_bounded_value<T: Serialize>(value: &T) -> Result<Vec<u8>, ReplicationCodecError> {
     postcard::to_allocvec(value).map_err(ReplicationCodecError::Postcard)
 }
@@ -234,7 +229,6 @@ impl Extend<u8> for VecAppender<'_> {
 
 /// Append the encoding of `value` to `output`. Used by the derive macro's
 /// per-field delta encoder, which packs several field payloads back to back.
-#[doc(hidden)]
 pub fn encode_bounded_value_into<T: Serialize>(value: &T, output: &mut Vec<u8>) -> Result<(), ReplicationCodecError> {
     postcard::to_extend(value, VecAppender(output))
         .map(|_| ())
