@@ -418,23 +418,45 @@ fn applying_imports_the_authored_settings_and_keeps_the_source_comments() {
     );
 
     let imported = project.imported(panel.asset_id);
-    assert_eq!(imported.slot, "upper");
-    assert!(imported.root_motion);
-    assert_eq!(imported.blend_in, blend);
-    assert_eq!(imported.blend_out_trigger, 0.1);
-    assert_eq!(imported.interruption.replacement, SlotReplacement::Reject);
-    assert_eq!(imported.interruption.on_owner_exit, PlaybackStop::Immediate);
-    let tags = &imported.sections[0].tags;
+    assert_eq!(acacia_animation3d::engine::montage_slot(&imported), "upper");
+    assert!(acacia_animation3d::engine::montage_root_motion(&imported));
+    assert_eq!(acacia_animation3d::engine::montage_blend_in(&imported), blend);
+    assert_eq!(acacia_animation3d::engine::montage_blend_out_trigger(&imported), 0.1);
+    assert_eq!(
+        acacia_animation3d::engine::montage_interruption(&imported).replacement,
+        SlotReplacement::Reject
+    );
+    assert_eq!(
+        acacia_animation3d::engine::montage_interruption(&imported).on_owner_exit,
+        PlaybackStop::Immediate
+    );
+    let tags =
+        acacia_animation3d::engine::montage_section_tags(&acacia_animation3d::engine::montage_sections(&imported)[0]);
     assert_eq!(tags.len(), 2);
     assert_eq!(tags[0].name, "Hit");
-    assert_eq!((tags[0].start_time, tags[0].end_time), (0.25, 0.5));
+    assert_eq!(
+        (
+            acacia_animation3d::engine::animation_tag_start_time(&tags[0]),
+            acacia_animation3d::engine::animation_tag_end_time(&tags[0]),
+        ),
+        (0.25, 0.5)
+    );
     assert_eq!(tags[1].name, "Step");
-    assert_eq!((tags[1].start_time, tags[1].end_time), (0.75, 0.75));
+    assert_eq!(
+        (
+            acacia_animation3d::engine::animation_tag_start_time(&tags[1]),
+            acacia_animation3d::engine::animation_tag_end_time(&tags[1]),
+        ),
+        (0.75, 0.75)
+    );
 
     assert!(project.session.undo().is_success());
     assert_eq!(project.panel().descriptor.slot, "default");
     assert!(!project.panel().dirty);
-    assert_eq!(project.imported(panel.asset_id).slot, "default");
+    assert_eq!(
+        acacia_animation3d::engine::montage_slot(&project.imported(panel.asset_id)),
+        "default"
+    );
 
     assert!(project.session.redo().is_success());
     assert_eq!(project.panel().descriptor.slot, "upper");

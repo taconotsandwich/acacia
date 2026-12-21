@@ -136,7 +136,7 @@ pub(crate) fn inspect_skeleton(skeleton: &Skeleton) -> Result<SkeletonPoseView, 
         let rest_model = parent.map_or(Mat4::IDENTITY, |parent| {
             Mat4::from_cols_array(&bones[parent].rest_model)
         }) * local.to_mat4();
-        let inverse_bind = skeleton.inverse_bind_matrices[index];
+        let inverse_bind = inverse_bind_matrices[index];
         if !valid_affine(inverse_bind) || inverse_bind.determinant() == 0.0 {
             return Err(format!(
                 "Bone {index} has a nonfinite, non-affine, or singular inverse bind matrix."
@@ -147,7 +147,7 @@ pub(crate) fn inspect_skeleton(skeleton: &Skeleton) -> Result<SkeletonPoseView, 
             return Err(format!("Bone {index} produces a nonfinite model-space transform."));
         }
         let mut path = parent.map_or_else(Vec::new, |parent| bones[parent].path.clone());
-        path.push(skeleton.bone_names[index].clone());
+        path.push(bone_names[index].clone());
         for position in [rest_model.w_axis.truncate(), bind_model.w_axis.truncate()] {
             bounds_min = bounds_min.min(position);
             bounds_max = bounds_max.max(position);

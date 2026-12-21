@@ -176,14 +176,17 @@ fn applying_bakes_the_draft_and_undoing_restores_the_last_bake() {
     std::fs::write(&panel.source_path, format!("# Keep this note\n{source}")).unwrap();
     assert!(project.session.reload_motion_database(false).is_success());
     let first = project.imported(panel.asset_id);
-    assert_eq!(first.sample_rate, 30.0);
+    assert_eq!(acacia_animation3d::engine::motion_database_sample_rate(&first), 30.0);
 
     project.edit(MotionDatabaseEdit::SampleRate(10.0));
     project.edit(MotionDatabaseEdit::AddPoseBone("joint".into()));
     project.edit(MotionDatabaseEdit::AddTrajectoryTime(0.8));
     assert!(project.panel().dirty);
     let drafted = project.panel().preview.unwrap();
-    assert_eq!(project.imported(panel.asset_id).sample_rate, 30.0);
+    assert_eq!(
+        acacia_animation3d::engine::motion_database_sample_rate(&project.imported(panel.asset_id)),
+        30.0
+    );
 
     let applied = project.session.apply_preview(owner.id);
 
@@ -197,17 +200,32 @@ fn applying_bakes_the_draft_and_undoing_restores_the_last_bake() {
             .starts_with("# Keep this note\n")
     );
     let baked = project.imported(panel.asset_id);
-    assert_eq!(baked.sample_rate, 10.0);
-    assert!(baked.frame_count < first.frame_count);
-    assert!(baked.schema.dimension() > first.schema.dimension());
+    assert_eq!(acacia_animation3d::engine::motion_database_sample_rate(&baked), 10.0);
+    assert!(
+        acacia_animation3d::engine::motion_database_frame_count(&baked)
+            < acacia_animation3d::engine::motion_database_frame_count(&first)
+    );
+    assert!(
+        acacia_animation3d::engine::motion_database_schema(&baked).dimension()
+            > acacia_animation3d::engine::motion_database_schema(&first).dimension()
+    );
     // What the panel previewed is what the importer baked.
-    assert_eq!(drafted.frame_count, baked.frame_count);
-    assert_eq!(drafted.dimension, baked.schema.dimension());
+    assert_eq!(
+        drafted.frame_count,
+        acacia_animation3d::engine::motion_database_frame_count(&baked)
+    );
+    assert_eq!(
+        drafted.dimension,
+        acacia_animation3d::engine::motion_database_schema(&baked).dimension()
+    );
 
     assert!(project.session.undo().is_success());
     assert_eq!(project.panel().source.config.sample_rate, 30.0);
     assert!(!project.panel().dirty);
-    assert_eq!(project.imported(panel.asset_id).frame_count, first.frame_count);
+    assert_eq!(
+        acacia_animation3d::engine::motion_database_frame_count(&project.imported(panel.asset_id)),
+        acacia_animation3d::engine::motion_database_frame_count(&first)
+    );
 
     assert!(project.session.redo().is_success());
     assert_eq!(project.panel().source.config.sample_rate, 10.0);
@@ -324,7 +342,7 @@ fn a_clip_for_another_skeleton_needs_a_map_from_that_skeleton() {
     let applied = project.session.apply_motion_database();
     assert!(applied.is_success(), "{applied:?}");
     let baked = project.imported(project.panel().asset_id);
-    assert_eq!(baked.clips.len(), 2);
+    assert_eq!(acacia_animation3d::engine::motion_database_clips(&baked).len(), 2);
 
     let cleared = project.session.set_motion_database_clip_map(1, None);
     assert!(cleared.is_success(), "{cleared:?}");
@@ -467,7 +485,10 @@ fn a_clip_reimported_under_a_dirty_draft_leaves_it_able_to_apply() {
     assert!(!project.warned_about_its_source());
     let applied = project.session.apply_motion_database();
     assert!(applied.is_success(), "{applied:?}");
-    assert_eq!(project.imported(project.panel().asset_id).sample_rate, 10.0);
+    assert_eq!(
+        acacia_animation3d::engine::motion_database_sample_rate(&project.imported(project.panel().asset_id)),
+        10.0
+    );
 }
 
 #[test]

@@ -164,7 +164,7 @@ fn a_changed_clip_plays_under_the_running_playback_and_keeps_its_place() {
     assert_eq!(animator.time(), time);
     assert_eq!(animator.speed(), 2.0);
     assert!(animator.is_playing());
-    let clip = acacia_animation2d::engine::animator_animation(animator).get().unwrap();
+    let clip = acacia_animation2d::engine::animator_animation(&animator).get().unwrap();
     assert_eq!(acacia_animation2d::engine::clip_frames(&clip).len(), 3);
     assert_eq!(
         acacia_animation2d::engine::clip_direction(&clip),

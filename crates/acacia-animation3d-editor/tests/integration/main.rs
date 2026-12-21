@@ -1,7 +1,6 @@
 extern crate acacia_animation3d_editor;
 
 use acacia_animation3d::AnimationRuntimePlugin;
-use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::graph::descriptor::{
     AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, compile_descriptor,
 };
@@ -35,7 +34,7 @@ fn editor_play_consumes_runtime_animator_provider_through_transport_port() {
         source_nodes: Vec::new(),
     })
     .unwrap();
-    let revision = graph.revision().unwrap();
+    let revision = acacia_animation3d::engine::graph_revision(&graph).unwrap();
     let handle = Handle::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(graph));
@@ -52,7 +51,7 @@ fn editor_play_consumes_runtime_animator_provider_through_transport_port() {
     let entity_id = play_session.world_mut().assign_id(entity);
     play_session
         .world_mut()
-        .add_component(entity, Animator3D::from_graph_handle(handle));
+        .add_component(entity, acacia_animation3d::engine::animator_from_graph_handle(handle));
     backend.step(1).expect("step play session");
 
     let session_id = InspectionTransport::session(&backend).expect("active inspection session");

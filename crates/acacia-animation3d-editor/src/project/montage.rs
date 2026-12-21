@@ -69,7 +69,7 @@ pub(crate) fn create_montage_asset(
                 retarget_map: None,
             },
             clip_start: 0.0,
-            clip_end: imported.duration,
+            clip_end: imported.duration(),
             next_section: None,
             speed: 1.0,
             events: Vec::new(),

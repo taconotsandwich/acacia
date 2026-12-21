@@ -55,7 +55,7 @@ pub(crate) fn create_motion_database_asset(
         MotionDatabaseAuthoringError::Incompatible,
     )?;
     let document = MotionDatabaseDocument::new(MotionDatabaseSource::new(
-        imported.skeleton_id,
+        acacia_animation3d::engine::clip_skeleton_id(&imported),
         MotionDatabaseBuildConfig {
             sample_rate: DEFAULT_SAMPLE_RATE,
             pose_bones: Vec::new(),
@@ -80,7 +80,7 @@ pub(crate) fn read_motion_database_retarget(
     let imported: RetargetMap = read_imported(state, &store, target, map)?;
     Ok(MotionDatabaseRetarget {
         map,
-        source_skeleton: imported.source_skeleton(),
+        source_skeleton: acacia_animation3d::engine::retarget_map_source_skeleton(&imported),
     })
 }
 
@@ -158,7 +158,9 @@ fn read_skeleton(
 fn check_config(source: &MotionDatabaseSource, skeleton: &Skeleton, diagnostics: &mut Vec<MotionDatabaseDiagnostic>) {
     let before = diagnostics.len();
     for (index, bone) in source.config.pose_bones.iter().enumerate() {
-        let named = skeleton.bone_names.iter().filter(|name| *name == bone);
+        let named = acacia_animation3d::engine::skeleton_bone_names(skeleton)
+            .iter()
+            .filter(|name| *name == bone);
         let problem = match named.count() {
             0 => MotionDatabaseBuildError::MissingBone(bone.clone()),
             1 => continue,
@@ -237,11 +239,12 @@ fn diagnostic(subject: MotionDatabaseSubject, message: impl std::fmt::Display) -
 
 /// The bones in hierarchy order, each deep by how many parents it has.
 fn bones(skeleton: &Skeleton) -> Vec<MotionDatabaseBone> {
-    let mut depths: Vec<usize> = Vec::with_capacity(skeleton.bone_names.len());
-    let mut bones = Vec::with_capacity(skeleton.bone_names.len());
-    for (index, name) in skeleton.bone_names.iter().enumerate() {
-        let parent = skeleton
-            .parent_indices
+    let bone_names = acacia_animation3d::engine::skeleton_bone_names(skeleton);
+    let parent_indices = acacia_animation3d::engine::skeleton_parent_indices(skeleton);
+    let mut depths: Vec<usize> = Vec::with_capacity(bone_names.len());
+    let mut bones = Vec::with_capacity(bone_names.len());
+    for (index, name) in bone_names.iter().enumerate() {
+        let parent = parent_indices
             .get(index)
             .and_then(|parent| usize::try_from(*parent).ok());
         let depth = parent

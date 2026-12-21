@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_animation3d::components::{Animator3D, PoseOutput};
+use acacia_animation3d::components::PoseOutput;
 use acacia_animation3d::debug::{AnimatorDebug3D, MotionQueryDebug};
 use acacia_animation3d::graph::node::{AnimationGraph, GraphNode, MOTION_MATCH_STATE_BYTES, MotionMatchConfig};
 use acacia_animation3d::systems::evaluation::{

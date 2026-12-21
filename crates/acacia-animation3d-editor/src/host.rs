@@ -46,7 +46,9 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
         AnimationRoute::PlayPreviewState => match state_arguments(request) {
             Ok((target, options)) => answer(
                 session
-                    .drive_animator_preview(|animator| animator.play_state(target, options))
+                    .drive_animator_preview(|animator| {
+                        acacia_animation3d::engine::animator_play_state(animator, target, options)
+                    })
                     .map(|handle| json!({ "status": "ok", "handle": handle })),
             ),
             Err(response) => response,

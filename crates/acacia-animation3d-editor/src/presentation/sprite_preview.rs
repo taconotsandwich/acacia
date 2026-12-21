@@ -139,7 +139,7 @@ impl Player {
     /// Start the playback `owner` holds, paused at the start.
     pub(crate) fn begin(&mut self, owner: PlaybackOwner) {
         self.owner = owner;
-        let clip = acacia_animation2d::engine::animator_animation(self.run.animator()).clone();
+        let clip = acacia_animation2d::engine::animator_animation(&self.run.animator()).clone();
         self.start(clip);
         self.run.animator_mut().pause();
         self.run.step(0.0);
@@ -163,7 +163,7 @@ impl Player {
         if timing == self.timing {
             return;
         }
-        let held = acacia_animation2d::engine::animator_animation(self.run.animator()).clone();
+        let held = acacia_animation2d::engine::animator_animation(&self.run.animator()).clone();
         match timing.clip() {
             Ok(clip) if held.state() == AssetState::Loaded => {
                 held.reload_with(clip);
@@ -196,13 +196,13 @@ impl Player {
         }
         let (clip, time, running) = {
             let animator = self.run.animator();
-            let clip = acacia_animation2d::engine::animator_animation(animator).clone();
+            let clip = acacia_animation2d::engine::animator_animation(&animator).clone();
             let played_out = clip
                 .get()
                 .is_some_and(|clip| clip.playback_duration().is_some_and(|end| animator.time() >= end));
             let time = if played_out { 0.0 } else { animator.time() };
             let running =
-                acacia_animation2d::engine::animator_playbacks(animator).is_running(animator.current_playback());
+                acacia_animation2d::engine::animator_playbacks(&animator).is_running(animator.current_playback());
             (clip, time, running)
         };
         if !running {
@@ -218,7 +218,7 @@ impl Player {
         if self.problem.is_some() {
             return;
         }
-        let clip = acacia_animation2d::engine::animator_animation(self.run.animator()).clone();
+        let clip = acacia_animation2d::engine::animator_animation(&self.run.animator()).clone();
         self.start(clip);
         self.run.step(0.0);
     }
@@ -301,7 +301,7 @@ impl Player {
         let animator = self.run.animator();
         let frame = animator.current_frame();
         let key = frame.and_then(|frame| animation_keys(panel).nth(frame));
-        let clip = acacia_animation2d::engine::animator_animation(animator).get();
+        let clip = acacia_animation2d::engine::animator_animation(&animator).get();
         let total_label = clip.map_or_else(String::new, |clip| match clip.playback_duration() {
             Some(total) => format!("Total {}", seconds(total)),
             None => format!(

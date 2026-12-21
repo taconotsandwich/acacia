@@ -125,7 +125,7 @@ impl RetargetMotionPreview {
         target: Skeleton,
         clip: AnimationClip,
     ) -> Result<Self, RetargetAuthoringError> {
-        if !clip.duration.is_finite() || clip.duration < 0.0 {
+        if !clip.duration().is_finite() || clip.duration() < 0.0 {
             return Err(RetargetAuthoringError::RetargetSource(
                 "preview clip has an invalid duration".into(),
             ));
@@ -134,7 +134,11 @@ impl RetargetMotionPreview {
         let source = Arc::new(source);
         let target = Arc::new(target);
         let clip = Arc::new(clip);
-        let unmapped = LoadedClipSource::from_assets(Arc::clone(&clip), clip.skeleton_id, None)?;
+        let unmapped = LoadedClipSource::from_assets(
+            Arc::clone(&clip),
+            acacia_animation3d::engine::clip_skeleton_id(&clip),
+            None,
+        )?;
         let retargeted = LoadedClipSource::from_assets(
             Arc::clone(&clip),
             document.descriptor().target_skeleton,
@@ -180,7 +184,7 @@ impl RetargetMotionPreview {
     }
 
     pub fn duration(&self) -> f32 {
-        self.clip.duration
+        self.clip.duration()
     }
 
     pub fn sample(&mut self, time: f32) -> Result<RetargetPosePreview, RetargetAuthoringError> {
@@ -225,13 +229,14 @@ pub(crate) fn pose_frame(
 ) -> Result<RetargetPoseFrame, RetargetAuthoringError> {
     let mut matrices: Vec<Mat4> = Vec::with_capacity(pose.len());
     let mut parents = Vec::with_capacity(pose.len());
-    if pose.len() != skeleton.parent_indices.len() {
+    let parent_indices = acacia_animation3d::engine::skeleton_parent_indices(skeleton);
+    if pose.len() != parent_indices.len() {
         return Err(RetargetAuthoringError::RetargetSource(
             "sampled pose does not match its skeleton".into(),
         ));
     }
     for (index, transform) in pose.iter().enumerate() {
-        let parent = skeleton.parent_indices[index];
+        let parent = parent_indices[index];
         let model = if parent == -1 {
             Mat4::IDENTITY
         } else {

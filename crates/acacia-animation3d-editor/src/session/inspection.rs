@@ -321,9 +321,7 @@ pub(super) fn authored_animation_graph(
             (source.graph().id, compile_authored(source.graph())?)
         }
     };
-    let authored_revision = authored
-        .graph
-        .revision()
+    let authored_revision = acacia_animation3d::engine::graph_revision(&authored.graph)
         .map_err(|error| AnimationInspectionError::Graph(error.to_string()))?;
     if authored_revision != revision {
         return Err(AnimationInspectionError::StaleGraph {
