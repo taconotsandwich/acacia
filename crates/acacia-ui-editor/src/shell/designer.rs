@@ -9,8 +9,9 @@ use acacia_editor_ui::managed_windows::{SHELL_WORLD_HOOKS, ShellWorldHook, WINDO
 use acacia_editor_ui::surfaces::EditorSurfaces;
 use acacia_editor_ui::ui_designer::{UIDesignerElementBox, UIDesignerLength, UIDesignerPosition};
 use acacia_loader::Handle;
+use acacia_node::NodeAsset;
 use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_core::UINodeDocument;
 use acacia_ui_mount::systems::replace_canvas_state_document;
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, CascadingStyleSheets, RenderMode, UICanvas, UICanvasMount, UIDocumentStore,
@@ -276,7 +277,7 @@ fn present_preview_document(
     world: &mut World,
     existing: Option<Entity>,
     asset: AssetId,
-    document: CompiledUIDocument,
+    document: NodeAsset,
     reference_resolution: [f32; 2],
 ) -> (Entity, Option<UIDocumentInstanceId>) {
     let handle = Handle::new(asset);
@@ -347,7 +348,7 @@ fn attach_external_stylesheets(state: &mut acacia_ui_mount::MountedUIInstance, s
     }
 }
 
-type LoadedPreview = Option<(AssetId, CompiledUIDocument, Vec<Option<Stylesheet>>, u64, Vec<String>)>;
+type LoadedPreview = Option<(AssetId, NodeAsset, Vec<Option<Stylesheet>>, u64, Vec<String>)>;
 
 fn load_preview_from_session(
     project_path: &str,
@@ -377,12 +378,12 @@ fn load_preview_from_session(
 fn load_session_stylesheets(
     project_root: &std::path::Path,
     doc_path: &str,
-    document: &CompiledUIDocument,
+    document: &NodeAsset,
 ) -> Result<(Vec<String>, Vec<Option<Stylesheet>>), String> {
+    let parsed = UINodeDocument::from_node_asset(document).map_err(|error| error.to_string())?;
     let mut paths = Vec::new();
     let mut stylesheets = Vec::new();
-    for link in document.stylesheet_links() {
-        let href = document.string(link.href);
+    for href in parsed.stylesheet_links() {
         let Some(rel) = resolve_stylesheet_relative_path(doc_path, href) else {
             stylesheets.push(None);
             continue;

@@ -1,4 +1,4 @@
-pub fn empty_doc(css_hrefs: Vec<String>) -> crate::CompiledUIDocument {
+pub fn empty_doc(css_hrefs: Vec<String>) -> acacia_node::NodeAsset {
     let links = css_hrefs
         .into_iter()
         .map(|href| format!(r#"<link rel="stylesheet" href="{href}">"#))
@@ -9,7 +9,7 @@ pub fn empty_doc(css_hrefs: Vec<String>) -> crate::CompiledUIDocument {
 pub fn build_test_state_on(
     world: &mut World,
     canvas: acacia_core::Entity,
-    doc: &crate::CompiledUIDocument,
+    doc: &acacia_node::NodeAsset,
     key: Option<&str>,
 ) -> MountedUIInstance {
     build_canvas_state_from_doc(
@@ -37,7 +37,7 @@ pub fn build_test_state_on(
     )
 }
 
-pub fn build_test_state(doc: &crate::CompiledUIDocument, key: Option<&str>) -> (World, MountedUIInstance) {
+pub fn build_test_state(doc: &acacia_node::NodeAsset, key: Option<&str>) -> (World, MountedUIInstance) {
     let mut world = World::new();
     let canvas = world.spawn();
     let state = build_test_state_on(&mut world, canvas, doc, key);

@@ -93,7 +93,7 @@ impl AssetActions {
         if self.target.as_ref().is_some_and(|target| target.asset.is_some()) {
             // Slint gates only Instantiate, on the asset kind; the session
             // refuses what Play or a missing world does not allow.
-            let node_asset = selected_asset(snapshot).is_some_and(|asset| asset.kind == "acacia.node.nodeasset");
+            let node_asset = selected_asset(snapshot).is_some_and(acacia_editor::authoring_source::is_node_asset);
             return WindowMenu::new(
                 "asset-context",
                 "Asset",

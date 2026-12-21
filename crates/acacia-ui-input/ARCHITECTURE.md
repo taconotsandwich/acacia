@@ -33,7 +33,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/scrolling.rs`, `src/drag.rs` | wheel, pan, scrollbar and key scrolling; drag and drop |
 | `src/popup.rs` | which popup owns the pointer and what closes one; the hint shown after resting on an `interestfor` invoker or an element with `title`, or keyboard focus on an `interestfor` invoker; the `command` event a built-in command fires at its target before it runs; the authored context menu raised after `contextmenu` |
 | `src/window.rs`, `src/cancel.rs`, `src/platform.rs` | cursor requests; what a window losing focus lets go of; `ui_accessibility_action_system` |
-| `src/osk.rs`, `build.rs` | `UIOnScreenKeyboard` and its compiled layouts |
+| `src/osk.rs`, `src/osk_layout.rs` | `UIOnScreenKeyboard` and its programmatic `NodeAsset` layouts |
 
 ## Key types
 
@@ -81,8 +81,8 @@ Package: `acacia-ui`. Zone: runtime.
    crate has no scroll policy of its own.
 10. The on-screen keyboard opens only when a controller activates an
     editable field and no native touch keyboard is active. Its layouts
-    are compiled at build time by `build.rs` through
-    `acacia-ui-compiler`.
+    are constructed directly as `NodeAsset`s in `src/osk_layout.rs`
+    without linking `acacia-ui-compiler`.
 11. A native select picker is one `WindowMenus` context request, anchored
     at the select's bottom-left in logical window units, with one item
     per eligible option keyed by its selection key. Its answer is taken
@@ -109,7 +109,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-ui-mount` (mounted state, focus, scroll, hit test, `UITextEditQueue`), `acacia-ui-api`, `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`, `acacia-text`, `acacia-ui-controls`, `acacia-ui-paint`, `acacia-input` (`default-features = false`), `acacia-input-core`, `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-window`, `acacia-image`, `acacia-loader`, `acacia-core`, `uuid`; `acacia-ui-compiler` at build time.
+- `acacia-ui-mount` (mounted state, focus, scroll, hit test, `UITextEditQueue`), `acacia-ui-api`, `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`, `acacia-text`, `acacia-ui-controls`, `acacia-ui-paint`, `acacia-node`, `acacia-input` (`default-features = false`), `acacia-input-core`, `acacia-app`, `acacia-ecs`, `acacia-events`, `acacia-window`, `acacia-image`, `acacia-loader`, `acacia-core`, `uuid`.
 - Must not depend on `acacia-editor`, `acacia-editor-host` or `acacia-editor-app` (`runtime_facing_crates_exclude_the_editor` in `dependency_contract`).
 - Dependents: `acacia-ui`; `acacia-tween` (`test-fixtures`) optionally; `acacia-input-editor` and `acacia-test-host` in tests.
 

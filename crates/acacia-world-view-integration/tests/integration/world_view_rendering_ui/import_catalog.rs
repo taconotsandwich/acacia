@@ -16,7 +16,7 @@ fn viewport_import_catalog_requires_ui_documents_before_capturing_a_ui_only_worl
         .app
         .world
         .resource::<AssetServer>()
-        .load::<acacia_ui_core::CompiledUIDocument>(document_id);
+        .load::<acacia_node::NodeAsset>(document_id);
     let entity = renderer.app.world.spawn();
     renderer
         .app
@@ -37,7 +37,7 @@ fn viewport_import_catalog_requires_ui_documents_before_capturing_a_ui_only_worl
     let bytes = acacia_editor_test_support::ui_documents::compiled_bytes(
         "<!DOCTYPE html><html><body><div>ready</div></body></html>",
     );
-    publish::<acacia_ui_core::CompiledUIDocument>(project.path(), document_id, &bytes);
+    publish::<acacia_node::NodeAsset>(project.path(), document_id, &bytes);
     acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
     let pixels = renderer
         .capture_frame(

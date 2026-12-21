@@ -1,6 +1,6 @@
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment};
-use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_core::UINodeDocument;
 
 use crate::packages::{UIPackageDescriptor, UIPackageRefusal, UIPackageRegistry};
 
@@ -18,7 +18,7 @@ fn fragment(owner: &str, schema_version: u32, extension: Option<&str>) -> UIAuth
         .expect("video is a descriptor name")
 }
 
-fn required(owner: &str, schema_version: u32, extension: Option<&str>) -> CompiledUIDocument {
+fn required(owner: &str, schema_version: u32, extension: Option<&str>) -> UINodeDocument {
     required_by_compiled_document(&fragment(owner, schema_version, extension))
 }
 
@@ -57,7 +57,10 @@ fn a_runtime_with_the_package_accepts_the_document() {
         registry.refusal(&required("acacia-video", 1, Some("acacia-video.ui"))),
         None
     );
-    assert_eq!(registry.refusal(&crate::test_support::document("<body></body>")), None);
+    assert_eq!(
+        registry.refusal(&crate::test_support::compile_document("<body></body>")),
+        None
+    );
 }
 
 #[test]
@@ -118,10 +121,10 @@ fn a_package_without_the_documents_extension_is_refused() {
 /// the manifest its build assembled, projected into the document a canvas
 /// mounts. What it needs is what the compiler wrote into it, not a list a test
 /// made up.
-fn required_by_compiled_document(manifest_fragment: &UIAuthoringFragment) -> CompiledUIDocument {
+fn required_by_compiled_document(manifest_fragment: &UIAuthoringFragment) -> UINodeDocument {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(std::slice::from_ref(manifest_fragment))
         .expect("one package merges with the engine");
-    acacia_ui_compiler::compile_ui_document(
+    acacia_ui_compiler::compile_ui_node_document(
         "tests/document.html",
         "<!DOCTYPE html><html><body><video acacia-id=\"clip\"></video></body></html>",
         &manifest,
@@ -133,13 +136,10 @@ fn required_by_compiled_document(manifest_fragment: &UIAuthoringFragment) -> Com
 fn the_requirement_a_document_carries_is_the_descriptor_its_package_publishes() {
     let published = fragment("acacia-video", 1, Some("acacia-video.ui"));
     let required = required_by_compiled_document(&published);
-    let package = &required.packages()[0];
-    assert_eq!(required.string(package.owner), "acacia-video");
+    let package = &required.packages[0];
+    assert_eq!(package.owner, "acacia-video");
     assert_eq!(package.schema_version, 1);
-    assert_eq!(
-        package.runtime_extension.map(|id| required.string(id)),
-        Some("acacia-video.ui")
-    );
+    assert_eq!(package.runtime_extension.as_deref(), Some("acacia-video.ui"));
 
     let mut registry = UIPackageRegistry::new();
     registry.register(UIPackageDescriptor::from_fragment(&published));

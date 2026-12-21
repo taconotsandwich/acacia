@@ -203,36 +203,35 @@ div {{ width: 100%; height: 100%; background-color: {color}; }}
                     scale_factor: 1.0,
                     ..Default::default()
                 });
-                let mut spawn_world_canvas =
-                    |doc: &acacia_ui_core::CompiledUIDocument, layer_name: &str, order: i16| {
-                        let e = app.world.spawn();
-                        app.world.add_component(e, WorldTransform2D::identity());
-                        let sort_layer = layers.lookup_or_warn(layer_name);
-                        let state = build_canvas_state_from_doc(
-                            &mut app.world,
-                            e,
-                            doc,
-                            None,
-                            UICanvasBuildConfig {
-                                mode: RenderMode::WorldSpace,
-                                scale_mode: CanvasScaleMode::ConstantPixelSize,
-                                target_window: PRIMARY_WINDOW_ID,
-                                sort_layer,
-                                sort_order: order,
-                                target_camera: None,
-                                world_placement: Some(e),
-                                reference_resolution: [SIZE as f32; 2],
-                                screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-                                match_width_or_height: 0.5,
-                                pixels_per_unit: 32.0,
-                                world_size: [2.0; 2],
-                                depth_test: false,
-                                face_camera: false,
-                                clock: acacia_core::ClockId::GAME,
-                            },
-                        );
-                        app.world.resource_mut::<UIDocumentStore>().insert(e, state);
-                    };
+                let mut spawn_world_canvas = |doc: &acacia_node::NodeAsset, layer_name: &str, order: i16| {
+                    let e = app.world.spawn();
+                    app.world.add_component(e, WorldTransform2D::identity());
+                    let sort_layer = layers.lookup_or_warn(layer_name);
+                    let state = build_canvas_state_from_doc(
+                        &mut app.world,
+                        e,
+                        doc,
+                        None,
+                        UICanvasBuildConfig {
+                            mode: RenderMode::WorldSpace,
+                            scale_mode: CanvasScaleMode::ConstantPixelSize,
+                            target_window: PRIMARY_WINDOW_ID,
+                            sort_layer,
+                            sort_order: order,
+                            target_camera: None,
+                            world_placement: Some(e),
+                            reference_resolution: [SIZE as f32; 2],
+                            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+                            match_width_or_height: 0.5,
+                            pixels_per_unit: 32.0,
+                            world_size: [2.0; 2],
+                            depth_test: false,
+                            face_camera: false,
+                            clock: acacia_core::ClockId::GAME,
+                        },
+                    );
+                    app.world.resource_mut::<UIDocumentStore>().insert(e, state);
+                };
                 // Spawn blue first so ties would keep blue beneath red unless layer/order flips it.
                 spawn_world_canvas(&blue_doc, blue_layer, blue_order);
                 spawn_world_canvas(&red_doc, red_layer, red_order);

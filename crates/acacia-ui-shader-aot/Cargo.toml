@@ -29,6 +29,7 @@ acacia-rhi = { path = "../acacia-rhi" }
 acacia-image = { path = "../acacia-image" }
 acacia-import-support = { path = "../acacia-import-support", features = ["texture"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 acacia-shader-aot = { path = "../acacia-shader-aot" }

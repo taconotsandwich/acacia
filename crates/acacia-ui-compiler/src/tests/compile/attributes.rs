@@ -1,22 +1,22 @@
 //! Which attributes an element may carry.
 
-use acacia_ui_core::compiled::{CompiledElement, CompiledUIDocument};
+use acacia_ui_core::node_document::{UIElementNode, UINodeDocument, UINodeKind};
 
 use super::{body_children, compile, document, kinds};
 use crate::diagnostic::UICompileErrorKind;
 
 /// The first element under the body.
-fn first(document: &CompiledUIDocument) -> &CompiledElement {
+fn first(document: &UINodeDocument) -> &UIElementNode {
     document
         .element(body_children(document)[0])
         .expect("the body's first child is an element")
 }
 
-fn attribute_names(document: &CompiledUIDocument) -> Vec<&str> {
+fn attribute_names(document: &UINodeDocument) -> Vec<&str> {
     first(document)
         .attributes
         .iter()
-        .map(|attribute| document.string(attribute.name))
+        .map(|(name, _)| name.as_str())
         .collect()
 }
 
@@ -76,7 +76,12 @@ fn author_data_is_kept_for_the_stylesheet() {
             "data-on-stop",
         ] // legacy-rejected-in-test
     );
-    assert!(compiled.local_ids().is_empty());
+    assert!(
+        !compiled
+            .nodes
+            .iter()
+            .any(|node| matches!(&node.kind, UINodeKind::Element(el) if el.local_id.is_some()))
+    );
 }
 
 #[test]
@@ -171,13 +176,8 @@ fn class_uses_html_ascii_whitespace() {
         "<div class=\" alpha&#9;beta&#10;gamma&#12;delta&#13;epsilon zeta&nbsp;eta theta&#11;iota \"></div>",
     ))
     .unwrap();
-    let classes: Vec<_> = first(&compiled)
-        .classes
-        .iter()
-        .map(|&class| compiled.string(class))
-        .collect();
     assert_eq!(
-        classes,
+        first(&compiled).classes,
         [
             "alpha",
             "beta",

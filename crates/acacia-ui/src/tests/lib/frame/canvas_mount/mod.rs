@@ -7,7 +7,7 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
-use acacia_ui_core::CompiledUIDocument;
+use acacia_node::NodeAsset;
 use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
 
 /// A host with one bordered, padded panel sized as a fraction of the window
@@ -38,14 +38,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 /// is drawn on.
 const OTHER_WINDOW: acacia_window::WindowId = acacia_window::WindowId(7);
 
-fn loaded(markup: &str) -> Handle<CompiledUIDocument> {
-    let handle = Handle::<CompiledUIDocument>::new(AssetId::new());
+fn loaded(markup: &str) -> Handle<NodeAsset> {
+    let handle = Handle::<NodeAsset>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
     handle
 }
 
-fn overlay(document: Handle<CompiledUIDocument>, window: acacia_window::WindowId) -> UICanvas {
+fn overlay(document: Handle<NodeAsset>, window: acacia_window::WindowId) -> UICanvas {
     UICanvas {
         document_id: document,
         mode: RenderMode::ScreenSpaceOverlay,

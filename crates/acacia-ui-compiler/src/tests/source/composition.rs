@@ -1,6 +1,9 @@
-use crate::source::load_ui_source;
-use crate::{UICompileErrorKind, assemble_authoring_manifest, compile_ui_document, compile_ui_source};
 use std::path::Path;
+
+use acacia_ui_core::node_document::{UINodeDocument, UINodeKind, UIStyleEntry};
+
+use crate::source::load_ui_source;
+use crate::{UICompileErrorKind, assemble_authoring_manifest, compile_ui_document, compile_ui_source_document};
 
 fn write(root: &Path, name: &str, text: &str) {
     let path = root.join(name);
@@ -15,10 +18,10 @@ fn write(root: &Path, name: &str, text: &str) {
     std::fs::write(path, text).unwrap();
 }
 
-fn compile(root: &Path) -> Result<acacia_ui_core::CompiledUIDocument, crate::UICompileErrors> {
+fn compile(root: &Path) -> Result<UINodeDocument, crate::UICompileErrors> {
     let entry = root.join("main.html");
     let source = load_ui_source(&entry)?;
-    compile_ui_source(
+    compile_ui_source_document(
         &entry.to_string_lossy(),
         &source,
         &assemble_authoring_manifest(&[]).unwrap(),
@@ -27,11 +30,34 @@ fn compile(root: &Path) -> Result<acacia_ui_core::CompiledUIDocument, crate::UIC
 
 /// Every stylesheet link: its `href` and how many inline rules, `@keyframes`
 /// and `@font-face` rules precede it.
-fn links(document: &acacia_ui_core::CompiledUIDocument) -> Vec<(&str, u32, u32, u32)> {
+fn links(document: &UINodeDocument) -> Vec<(&str, u32, u32, u32)> {
+    let mut rules = 0u32;
+    let mut keyframes = 0u32;
+    let mut font_faces = 0u32;
+    let mut out = Vec::new();
+    for entry in &document.styles {
+        match entry {
+            UIStyleEntry::Inline(css) => {
+                let (sheet, _) = acacia_ui_style::parse_stylesheet_with_diagnostics(css);
+                for rule in sheet.rules.iter() {
+                    rules += rule.selectors.len() as u32;
+                }
+                keyframes += sheet.keyframes.len() as u32;
+                font_faces += sheet.font_faces.len() as u32;
+            }
+            UIStyleEntry::Link(href) => {
+                out.push((href.as_str(), rules, keyframes, font_faces));
+            }
+        }
+    }
+    out
+}
+
+fn rules(document: &UINodeDocument) -> Vec<acacia_ui_style::StyleRule> {
     document
-        .stylesheet_links()
-        .iter()
-        .map(|link| (document.string(link.href), link.rules, link.keyframes, link.font_faces))
+        .parse_inline_stylesheets()
+        .into_iter()
+        .flat_map(|sheet| sheet.rules.to_vec())
         .collect()
 }
 
@@ -66,31 +92,27 @@ fn shared_imports_expand_once_and_keep_definition_and_slot_origins() {
     let source = load_ui_source(&root.join("main.html")).unwrap();
     assert_eq!(source.documents().len(), 3);
     let document = compile(root).unwrap();
-    assert_eq!(document.instances().len(), 2);
-    let nested = document.instances()[1].source;
-    assert!(document.string(nested.document).ends_with("controls/card.html"));
+    assert_eq!(document.instances.len(), 2);
+    let nested = &document.instances[1].source;
+    assert!(nested.document.ends_with("controls/card.html"));
     assert_eq!(nested.line, 3);
     for (tag, file, line) in [("span", "controls/badge.html", 2), ("strong", "main.html", 4)] {
         let node = document
-            .nodes()
+            .nodes
             .iter()
-            .enumerate()
-            .find_map(|(index, node)| match &node.kind {
-                acacia_ui_core::compiled::CompiledNodeKind::Element(element) if document.string(element.tag) == tag => {
-                    Some(acacia_ui_core::compiled::CompiledNodeId::new(index as u32))
-                }
+            .find_map(|node| match &node.kind {
+                UINodeKind::Element(element) if element.tag == tag => Some(node.id),
                 _ => None,
             })
             .unwrap();
-        let location = document.source().location(node).unwrap();
-        assert_eq!(
-            Path::new(document.string(location.document)),
-            root.join(file).canonicalize().unwrap()
-        );
+        let location = document.source_location(node).unwrap();
+        assert_eq!(Path::new(&location.document), root.join(file).canonicalize().unwrap());
         assert_eq!(location.line, line);
     }
     assert_eq!(
-        acacia_ui_core::CompiledUIDocument::from_bytes(&document.to_bytes()).unwrap(),
+        UINodeDocument::from_node_bytes(&document.to_node_bytes().unwrap())
+            .unwrap()
+            .1,
         document
     );
 }
@@ -115,31 +137,20 @@ fn dependency_styles_precede_entry_styles_and_stylesheet_links_use_their_own_fil
     );
     let document = compile(root).unwrap();
     assert_eq!(links(&document), [("controls/card.css", 0, 0, 0)]);
-    assert_eq!(document.rules().len(), 2);
-    assert_eq!(document.rules()[0].declarations[0].value.css(), "10px");
-    assert_eq!(document.rules()[1].declarations[0].value.css(), "20px");
-    assert!(
-        document.rules()[0].declarations[1]
-            .value
-            .css()
-            .contains("art/panel.png")
-    );
+    let compiled_rules = rules(&document);
+    assert_eq!(compiled_rules.len(), 2);
+    assert_eq!(compiled_rules[0].declarations[0].value.css(), "10px");
+    assert_eq!(compiled_rules[1].declarations[0].value.css(), "20px");
+    assert!(compiled_rules[0].declarations[1].value.css().contains("art/panel.png"));
     let image = document
-        .nodes()
+        .nodes
         .iter()
         .find_map(|node| match &node.kind {
-            acacia_ui_core::compiled::CompiledNodeKind::Element(element) if document.string(element.tag) == "img" => {
-                Some(element)
-            }
+            UINodeKind::Element(element) if element.tag == "img" => Some(element),
             _ => None,
         })
         .unwrap();
-    let src = image
-        .attributes
-        .iter()
-        .find(|attribute| document.string(attribute.name) == "src")
-        .unwrap();
-    assert_eq!(document.string(src.value), "project://assets/art/icon.png");
+    assert_eq!(image.attribute("src"), Some("project://assets/art/icon.png"));
 }
 
 #[test]
@@ -178,13 +189,17 @@ fn an_import_cascades_where_its_link_is_written() {
     );
     let document = compile(root).unwrap();
 
-    let rules: Vec<(String, String)> = document
-        .rules()
+    let compiled_rules: Vec<(String, String)> = rules(&document)
         .iter()
-        .map(|rule| (rule.selector.to_string(), rule.declarations[0].value.css().to_string()))
+        .map(|rule| {
+            (
+                rule.selectors[0].to_string(),
+                rule.declarations[0].value.css().to_string(),
+            )
+        })
         .collect();
     assert_eq!(
-        rules,
+        compiled_rules,
         [
             (".main".to_owned(), "1px".to_owned()),
             (".badge".to_owned(), "2px".to_owned()),
@@ -293,20 +308,21 @@ fn imported_component_rebases_an_inline_material_and_compiles_css_material() {
         ),
     );
     let document = compile(dir.path()).expect("inline and stylesheet materials compile");
-    let inline_materials: Vec<&str> = document
-        .nodes()
+    let inline_materials: Vec<String> = document
+        .nodes
         .iter()
         .filter_map(|node| match &node.kind {
-            acacia_ui_core::compiled::CompiledNodeKind::Element(el) => Some(el),
+            UINodeKind::Element(el) => Some(el),
             _ => None,
         })
-        .flat_map(|el| el.inline_style.iter())
+        .flat_map(|el| el.inline_declarations())
         .filter(|decl| decl.value.written_as() == "-acacia-material")
-        .map(|decl| decl.value.css())
+        .map(|decl| decl.value.css().to_owned())
         .collect();
     assert_eq!(inline_materials, [r#"url("components/shaders/card.acaciadata")"#]);
-    assert_eq!(document.rules().len(), 1);
-    assert_eq!(document.rules()[0].declarations.len(), 2);
+    let compiled_rules = rules(&document);
+    assert_eq!(compiled_rules.len(), 1);
+    assert_eq!(compiled_rules[0].declarations.len(), 2);
 }
 
 #[test]
@@ -317,7 +333,6 @@ fn a_component_href_must_be_a_relative_file_path() {
         "card.html",
         "<acacia-component name=x-card><div></div></acacia-component>",
     );
-    // card.html exists, so only the form of the href can refuse these.
     for href in ["", "card.html#top", "card.html?v=1", "project:card.html"] {
         write(
             dir.path(),
@@ -381,5 +396,6 @@ fn imported_component_keeps_root_and_fragment_resource_hrefs_unrebased() {
     );
     let document = compile(root).unwrap();
     assert_eq!(links(&document), [("/shared/theme.css", 0, 0, 1)]);
-    assert_eq!(document.string(document.font_faces()[0].src), "#local");
+    let sheets = document.parse_inline_stylesheets();
+    assert_eq!(sheets[0].font_faces[0].src, "#local");
 }

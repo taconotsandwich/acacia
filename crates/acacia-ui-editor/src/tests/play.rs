@@ -22,7 +22,7 @@ fn world_showing(document: AssetId) -> acacia_ecs::World {
 /// answer its id and the object the bytes are stored as.
 fn published_document(project: &Path, path: &str, bytes: &[u8]) -> (AssetId, Sha256Digest) {
     let target = ImportTarget::default();
-    let type_name = "acacia.uicore.compileduidocument";
+    let type_name = "acacia.node.nodeasset";
     let mut write = ProjectImportStore::begin_write(project).unwrap();
     let id = write.registry_mut().register_authored_source(path, type_name).unwrap();
     let savepoint = write.begin_savepoint().unwrap();

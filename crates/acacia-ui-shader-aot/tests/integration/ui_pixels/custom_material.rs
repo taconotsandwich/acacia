@@ -332,11 +332,12 @@ fn setup_app_with_motion(
 
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let compiled = acacia_ui_compiler::compile_ui_document("custom-material.html", html, &manifest).unwrap();
+    let bytes = acacia_node::binary::write::write_binary(&compiled.0).unwrap();
     let doc_id = AssetId::new();
     let doc_handle = app
         .world
         .resource::<AssetServer>()
-        .load_from_bytes::<acacia_ui_core::CompiledUIDocument>(doc_id, &compiled.to_bytes());
+        .load_from_bytes::<acacia_node::NodeAsset>(doc_id, &bytes);
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,

@@ -6044,16 +6044,7 @@ acacia-ui-api	Acacia.Engine	variant_field	UICollectionChange::Move	after		script
 acacia-ui-api	Acacia.Engine	variant_field	UICollectionChange::Move	key		script
 acacia-ui-api	Acacia.Engine	variant_field	UICollectionChange::Update	fields		script
 acacia-ui-api	Acacia.Engine	variant_field	UICollectionChange::Update	key		script
-acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	element	self|fallible	script
-acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	instances	self	script
-acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	new	assoc|fallible	script
-acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	source	self	script
-acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	string	self	script
-acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	tables	self	script
-acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	text	self|fallible	script
-acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	to_bytes	self	script
 acacia-ui-core	Acacia.Engine	struct	CascadingStyleSheets		pub_fields=stylesheet	script
-acacia-ui-core	Acacia.Engine	struct	CompiledUIDocument			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScaleMode			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScreenMatchMode			script
 acacia-ui-mount	Acacia.Engine	enum	RenderMode			script

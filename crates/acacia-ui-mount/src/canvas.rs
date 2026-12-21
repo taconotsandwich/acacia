@@ -1,10 +1,8 @@
 use acacia_core::{AssetId, ClockId, Entity, RemovalPolicy};
 use acacia_ecs::{Component, World};
 use acacia_loader::Handle;
-use acacia_node::DescriptorField;
+use acacia_node::{DescriptorField, NodeAsset};
 use acacia_window::WindowId;
-
-use acacia_ui_core::CompiledUIDocument;
 
 macro_rules! ui_enum_field {
     ($ty:ty, $default:expr, [$($variant:ident),+ $(,)?]) => {
@@ -97,7 +95,7 @@ ui_enum_field!(
 struct UIDocumentAssetField;
 
 impl acacia_node::DescriptorFieldGroup for UIDocumentAssetField {
-    type Value = Handle<CompiledUIDocument>;
+    type Value = Handle<NodeAsset>;
 
     fn group_fields(field: &str, _display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
         vec![acacia_api_desc::field_descriptor!(
@@ -224,7 +222,7 @@ impl acacia_node::DescriptorFieldGroup for OptionalClockField {
 #[component(enableable, clone = never)]
 pub struct UICanvas {
     #[node_component(rename = "Document", group = UIDocumentAssetField)]
-    pub document_id: Handle<CompiledUIDocument>,
+    pub document_id: Handle<NodeAsset>,
     #[node_component(rename = "RenderMode")]
     pub mode: RenderMode,
     #[node_component(rename = "ScaleMode")]

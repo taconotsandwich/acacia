@@ -10,7 +10,8 @@ use std::sync::{Arc, Mutex};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_core::{CompiledUIDocument, DomTree};
+use acacia_node::NodeAsset;
+use acacia_ui_core::DomTree;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceFormat, UIDynamicSourceId};
 
@@ -120,7 +121,7 @@ impl Fixture {
 
 /// A document whose `<body>` holds `tags` in order. A tag starting with `#` is
 /// a text run, so a test can pin that text nodes are never claimed.
-fn built(tags: &[&str]) -> Arc<CompiledUIDocument> {
+fn built(tags: &[&str]) -> Arc<NodeAsset> {
     let mut dom = DomTree::new();
     let root = dom.root;
     let body = dom.add_node(root, "body");

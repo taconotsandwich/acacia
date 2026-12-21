@@ -1,6 +1,7 @@
 //! Identities and text slots, once expansion has copied them.
 
-use acacia_ui_core::compiled::{CompiledNodeId, CompiledUIDocument};
+use acacia_ui_core::node_document::{UINodeDocument, UINodeKind};
+use uuid::Uuid;
 
 use super::{body_children, compile, document, kinds};
 use crate::diagnostic::UICompileErrorKind;
@@ -17,28 +18,38 @@ const CAPTION: &str = "<acacia-component name=\"x-caption\">\
      </acacia-component>";
 
 /// The text one element's writable slot holds.
-fn slot_text(compiled: &CompiledUIDocument, element: CompiledNodeId) -> Option<&str> {
+fn slot_text(compiled: &UINodeDocument, element: Uuid) -> Option<&str> {
     let slot = compiled.text_slot(element)?;
     compiled.text(slot.text?)
+}
+
+fn local_ids(compiled: &UINodeDocument) -> Vec<(Uuid, &str)> {
+    compiled
+        .nodes
+        .iter()
+        .filter_map(|node| match &node.kind {
+            UINodeKind::Element(element) => element.local_id.as_deref().map(|name| (node.id, name)),
+            UINodeKind::Text(_) => None,
+        })
+        .collect()
 }
 
 /// Every identity in `compiled`, as its scope names it: the component and use
 /// site of each instance it was expanded through, outermost first, and the
 /// name the author wrote. Nothing here is a position in the node table.
-fn identities(compiled: &CompiledUIDocument) -> Vec<(Vec<(&str, u32)>, &str)> {
-    compiled
-        .local_ids()
-        .iter()
-        .map(|local_id| {
+fn identities(compiled: &UINodeDocument) -> Vec<(Vec<(&str, u32)>, &str)> {
+    local_ids(compiled)
+        .into_iter()
+        .map(|(element, name)| {
             let path = compiled
-                .instance_path(local_id.element)
+                .instance_path(element)
                 .iter()
                 .map(|instance| {
                     let instance = compiled.instance(*instance).expect("the instance resolves");
-                    (compiled.string(instance.component), instance.source.line)
+                    (instance.component.as_str(), instance.source.line)
                 })
                 .collect();
-            (path, compiled.string(local_id.name))
+            (path, name)
         })
         .collect()
 }
@@ -68,7 +79,7 @@ fn each_expansion_scopes_the_identities_of_the_component_body() {
         None,
         "the component body named it, not the document"
     );
-    assert_eq!(compiled.local_ids().len(), 2);
+    assert_eq!(local_ids(&compiled).len(), 2);
 }
 
 #[test]
@@ -141,7 +152,7 @@ fn a_text_slot_follows_a_component_body_into_every_expansion() {
     assert_eq!(slot_text(&compiled, first), Some("zero"));
     assert_eq!(slot_text(&compiled, second), Some("nine"));
     assert_eq!(
-        compiled.bindings().len(),
+        compiled.bindings.len(),
         2,
         "each expansion binds the element it holds, not the one the author wrote"
     );
@@ -211,9 +222,18 @@ fn identities_survive_reimport_and_an_edit_that_leaves_them_alone() {
         identities(&first),
         "an edit elsewhere moves nodes, not the identities of other elements"
     );
+    let first_pos = first
+        .nodes
+        .iter()
+        .position(|node| node.id == local_ids(&first)[1].0)
+        .unwrap();
+    let spaced_pos = spaced
+        .nodes
+        .iter()
+        .position(|node| node.id == local_ids(&spaced)[1].0)
+        .unwrap();
     assert_ne!(
-        first.local_ids()[1].element,
-        spaced.local_ids()[1].element,
+        first_pos, spaced_pos,
         "the second label moved down the node table and kept its identity"
     );
 }

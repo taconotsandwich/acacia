@@ -1,30 +1,19 @@
 //! Slots: where a component holds the content its use site writes.
-//!
-//! `<slot>` marks the place, and direct children carrying `slot="name"` (or
-//! lacking `slot` for the default slot) supply what stands there. Neither
-//! reaches the compiled document: projected content is compiled where the slot
-//! stands, keeping the identity and provenance the author wrote and taking the
-//! projection path of the component that holds it.
 
-use acacia_ui_core::compiled::CompiledNodeId;
+use uuid::Uuid;
 
 use crate::compile::component::{ComponentDefinition, NAME_ATTRIBUTE, SLOT_ATTRIBUTE, slot_identity, slot_named};
 use crate::compile::{DocumentBuilder, Expansion};
 use crate::diagnostic::UICompileErrorKind;
 use crate::source::{UISourceDocument, UISourceElement, UISourceRange};
 
-/// The content one use site supplies for one slot.
 #[derive(Clone, Debug)]
 pub(crate) struct SlotFill {
-    /// The slot filled, or `None` for the default slot.
     pub(crate) slot: Option<String>,
-    /// The source nodes the use site wrote, in authored order.
     pub(crate) content: Vec<u32>,
 }
 
 impl DocumentBuilder<'_> {
-    /// Read what one component use site supplies for the component's slots, or `None`
-    /// when it supplies content the component declares nowhere to hold.
     pub(crate) fn collect_fills(
         &mut self,
         source: &UISourceDocument,
@@ -67,8 +56,6 @@ impl DocumentBuilder<'_> {
         (!rejected).then_some(fills)
     }
 
-    /// Record one slot's content, refusing a slot the component declares
-    /// nowhere and a slot filled twice.
     fn record_fill(
         &mut self,
         definition: &ComponentDefinition,
@@ -95,15 +82,13 @@ impl DocumentBuilder<'_> {
         true
     }
 
-    /// Replace one `<slot>` with what was projected into it, appending
-    /// whatever that compiles to to `out`.
     pub(crate) fn expand_slot(
         &mut self,
         source: &UISourceDocument,
         index: u32,
         element: &UISourceElement,
-        parent: Option<CompiledNodeId>,
-        out: &mut Vec<CompiledNodeId>,
+        parent: Option<Uuid>,
+        out: &mut Vec<Uuid>,
     ) {
         let Some(slot) = slot_named(element, NAME_ATTRIBUTE) else {
             return;
@@ -120,24 +105,28 @@ impl DocumentBuilder<'_> {
         let Some(authored) = self.enclosing.get(self.expansion.fills_scope).cloned() else {
             return;
         };
+        let holder_instance = self.expansion.instance;
+        let holder_source_path = self.expansion.source_path.clone();
+        let holder_emitted_root = self.expansion.has_emitted_root;
+        let holder_seq = self.expansion.local_seq;
         self.open_frame(Expansion {
-            instance: self.expansion.instance,
+            instance: holder_instance,
+            source_path: holder_source_path,
+            has_emitted_root: holder_emitted_root,
+            local_seq: holder_seq,
             ..authored
         });
         for child in &content {
             self.compile_child(source, *child, parent, out);
         }
+        let next_emitted_root = self.expansion.has_emitted_root;
+        let next_seq = self.expansion.local_seq;
         self.close_frame();
+        self.expansion.has_emitted_root = next_emitted_root;
+        self.expansion.local_seq = next_seq;
     }
 
-    /// Compile what a slot holds when its use site filled nothing.
-    fn compile_fallback(
-        &mut self,
-        source: &UISourceDocument,
-        index: u32,
-        parent: Option<CompiledNodeId>,
-        out: &mut Vec<CompiledNodeId>,
-    ) {
+    fn compile_fallback(&mut self, source: &UISourceDocument, index: u32, parent: Option<Uuid>, out: &mut Vec<Uuid>) {
         let Some(node) = source.node(index) else {
             return;
         };
@@ -147,9 +136,6 @@ impl DocumentBuilder<'_> {
         }
     }
 
-    /// The slot one direct child carrying `slot="..."` supplies, reporting a
-    /// name that is no identity: a fill is read once per use site, so this is
-    /// its only check.
     fn filled_slot(&mut self, element: &UISourceElement, range: UISourceRange) -> Option<Option<String>> {
         let named = slot_identity(element, SLOT_ATTRIBUTE, range, &mut self.pending);
         self.drain_pending();

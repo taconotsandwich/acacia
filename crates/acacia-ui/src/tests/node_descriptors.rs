@@ -1,8 +1,7 @@
 use acacia_app::App;
 use acacia_binary::Value;
 use acacia_core::{AssetId, Entity};
-use acacia_node::{NodeComponentRegistry, NodePlugin};
-use acacia_ui_core::CompiledUIDocument;
+use acacia_node::{NodeAsset, NodeComponentRegistry, NodePlugin};
 use acacia_ui_mount::{RenderMode, UICanvas};
 use acacia_window::{WindowId, WindowState, Windows};
 
@@ -196,7 +195,7 @@ fn a_canvas_document_is_the_asset_server_handle_for_its_id() {
     let loaded = app
         .world
         .resource::<acacia_loader::AssetServer>()
-        .load_from_bytes::<CompiledUIDocument>(
+        .load_from_bytes::<NodeAsset>(
             document,
             &acacia_ui_mount::test_support::compiled_bytes("<!DOCTYPE html><html><body><div>hi</div></body></html>"),
         );

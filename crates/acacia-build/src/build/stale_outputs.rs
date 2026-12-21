@@ -17,11 +17,17 @@ use acacia_import::{FailedLoadRetry, ProjectImportService};
 
 use crate::error::{AssetBuildError, StaleOutputDecodeError};
 
+use super::content_group_assets::is_ui_document_path;
 use super::import_lifetime::import_store_error;
 use super::shader_validation::is_particle_effect_type_name;
 use super::{BuildContext, BuildError};
 
-const COMPILED_UI_DOCUMENT: &str = "acacia.uicore.compileduidocument";
+const NODE_ASSET_TYPE_NAME: &str = "acacia.node.nodeasset";
+
+/// Whether `path` and `type_name` identify an imported UI document output.
+fn is_ui_document_output(path: &str, type_name: &str) -> bool {
+    type_name == NODE_ASSET_TYPE_NAME && is_ui_document_path(path)
+}
 
 /// An imported output whose bytes do not decode.
 struct Undecodable {
@@ -55,7 +61,7 @@ pub(super) fn step_reimport_undecodable_outputs(
         else {
             continue;
         };
-        if let Some(Err(source)) = decode(&type_name, &bytes) {
+        if let Some(Err(source)) = decode(&path, &type_name, &bytes) {
             return Err(AssetBuildError::UndecodableOutputAfterReimport {
                 path,
                 source,
@@ -77,7 +83,7 @@ fn undecodable_outputs(project_root: &Path, target: &ImportTarget) -> Result<Vec
     let mut undecodable = Vec::new();
     for entry in store.registry().all_entries() {
         let type_name = entry.type_name();
-        if type_name != COMPILED_UI_DOCUMENT && !is_particle_effect_type_name(type_name) {
+        if !is_ui_document_output(entry.path(), type_name) && !is_particle_effect_type_name(type_name) {
             continue;
         }
         let Some(output) = manifest.output(entry.id()) else {
@@ -86,7 +92,7 @@ fn undecodable_outputs(project_root: &Path, target: &ImportTarget) -> Result<Vec
         let Some(bytes) = store.read_output(target, entry.id()).map_err(import_store_error)? else {
             continue;
         };
-        if let Some(Err(error)) = decode(type_name, &bytes) {
+        if let Some(Err(error)) = decode(entry.path(), type_name, &bytes) {
             undecodable.push(Undecodable {
                 path: entry.path().to_owned(),
                 type_name: type_name.to_owned(),
@@ -103,8 +109,8 @@ fn undecodable_outputs(project_root: &Path, target: &ImportTarget) -> Result<Vec
 
 /// Whether `bytes` of an output of `type_name` decode, or `None` when this
 /// build does not decode that type.
-fn decode(type_name: &str, bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeError>> {
-    if type_name == COMPILED_UI_DOCUMENT {
+fn decode(path: &str, type_name: &str, bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeError>> {
+    if is_ui_document_output(path, type_name) {
         decode_ui_document(bytes)
     } else if is_particle_effect_type_name(type_name) {
         decode_particle_effect(bytes)
@@ -116,7 +122,7 @@ fn decode(type_name: &str, bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeE
 #[cfg(feature = "acacia-ui")]
 fn decode_ui_document(bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeError>> {
     Some(
-        acacia_ui_core::CompiledUIDocument::from_bytes(bytes)
+        acacia_ui_core::UINodeDocument::from_node_bytes(bytes)
             .map(drop)
             .map_err(StaleOutputDecodeError::from),
     )

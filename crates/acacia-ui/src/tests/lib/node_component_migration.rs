@@ -9,8 +9,9 @@ use acacia_binary::Value;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_node::node_component::equivalence::descriptor_report;
-use acacia_node::{EditorIcons, NodeComponent, NodeComponentRegistry, NodePlugin, load_node, save_world_node};
-use acacia_ui_core::CompiledUIDocument;
+use acacia_node::{
+    EditorIcons, NodeAsset, NodeComponent, NodeComponentRegistry, NodePlugin, load_node, save_world_node,
+};
 use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId, Windows};
 use std::path::Path;
@@ -69,7 +70,7 @@ fn expected_ui_canvas_descriptor() -> ComponentDescriptor {
 
 fn sample_canvas() -> UICanvas {
     UICanvas {
-        document_id: Handle::<CompiledUIDocument>::new(AssetId::NIL),
+        document_id: Handle::<NodeAsset>::new(AssetId::NIL),
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: PRIMARY_WINDOW_ID,

@@ -57,7 +57,7 @@ fn hydrate_documents(
         return Ok(0);
     }
 
-    let loader = acacia_ui_core::CompiledUIDocumentLoader;
+    let loader = acacia_node::NodeAssetLoader;
     let mut loaded = 0;
     let target = acacia_asset::ImportTarget::default();
     let store = acacia_asset::ProjectImportStore::open(project_root)?;
@@ -66,7 +66,14 @@ fn hydrate_documents(
             continue;
         };
         let mut ctx = LoadContext::new(asset_id);
-        let document = match loader.load(&bytes, &mut ctx) {
+        let document = match loader
+            .load(&bytes, &mut ctx)
+            .map_err(|error| error.to_string())
+            .and_then(|asset| {
+                acacia_ui_core::UINodeDocument::from_node_asset(&asset)
+                    .map(|_| asset)
+                    .map_err(|error| error.to_string())
+            }) {
             Ok(document) => document,
             Err(error) => {
                 let message = format!("UI document {asset_id} does not decode: {error}");

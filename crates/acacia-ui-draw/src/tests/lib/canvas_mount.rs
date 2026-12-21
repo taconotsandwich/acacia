@@ -14,7 +14,6 @@ use acacia_ui_api::{
     UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, UIPointerButton,
     UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
 };
-use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::UIActionSink;
 use acacia_ui_mount::action_events::dispatch::dispatch_next;
 use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
@@ -34,16 +33,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 const FILL: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 
-fn loaded(markup: &str) -> Handle<CompiledUIDocument> {
-    let handle = Handle::<CompiledUIDocument>::new(AssetId::new());
+fn overlay(markup: &str) -> UICanvas {
+    let handle = Handle::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
-    handle
-}
-
-fn overlay(markup: &str) -> UICanvas {
     UICanvas {
-        document_id: loaded(markup),
+        document_id: handle,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: PRIMARY_WINDOW_ID,

@@ -9,10 +9,10 @@ use acacia_app::{App, FrameDemand, FrameExecution, FrameRenderMode, FrameUpdateM
 use acacia_core::{AssetId, ClockId, Color, Entity};
 use acacia_ecs::World;
 use acacia_loader::Handle;
+use acacia_node::NodeAsset;
 use acacia_tween::TweenPlugin;
 use acacia_ui::UIPlugin;
 use acacia_ui_api::{UIActionId, UIEventId, UIEventPhase, UIPropertyId};
-use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UICanvas, UIDocumentStore, UIWorldViews,
     systems::UIMediaPreferences,

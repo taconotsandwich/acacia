@@ -40,8 +40,8 @@ use acacia_window::{
     WindowState, WindowTextEvent, Windows,
 };
 use {
+    acacia_node::{NodeAsset, NodeAssetLoader},
     acacia_ui::UIPlugin,
-    acacia_ui_core::CompiledUIDocumentLoader,
     acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentStore},
 };
 
@@ -147,7 +147,7 @@ impl Fixture {
         fixture
     }
 
-    fn document() -> acacia_ui_core::CompiledUIDocument {
+    fn document() -> NodeAsset {
         let markup = [
             ("theme.css", include_str!("../../../ui/theme.css")),
             ("launcher.css", include_str!("../../../ui/launcher.css")),
@@ -166,8 +166,9 @@ impl Fixture {
         let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/launcher.html");
         let source = acacia_ui_compiler::source::resolve_ui_source(&entry, &markup).unwrap();
         let compiled = acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
-        CompiledUIDocumentLoader
-            .load(&compiled.to_bytes(), &mut LoadContext::new(acacia_core::AssetId::new()))
+        let bytes = acacia_node::binary::write::write_binary(&compiled.0).unwrap();
+        NodeAssetLoader
+            .load(&bytes, &mut LoadContext::new(acacia_core::AssetId::new()))
             .unwrap()
     }
 

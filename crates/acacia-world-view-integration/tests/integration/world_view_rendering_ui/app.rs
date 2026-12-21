@@ -84,7 +84,7 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
     let document = app
         .world
         .resource::<acacia_loader::AssetServer>()
-        .load_from_bytes::<acacia_ui_core::CompiledUIDocument>(document_id, &markup);
+        .load_from_bytes::<acacia_node::NodeAsset>(document_id, &markup);
     app.world
         .get_component_mut::<acacia_ui_mount::UICanvas>(entity)
         .unwrap()

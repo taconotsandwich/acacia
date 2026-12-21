@@ -2,27 +2,24 @@
 //!
 //! Source format: a UTF-8 HTML document with its inline `<style>` blocks and
 //! `<link rel="stylesheet">` references. The import compiles it against the
-//! authoring manifest this build selected and writes the compiled document:
-//! interned strings, resolved identities, parsed declarations, and the engine
-//! packages the document needs. The runtime reads exactly those bytes, so a
-//! document that fails to compile never reaches a screen, and every problem is
-//! reported here against the line the author wrote. The compiled document
-//! names each file it was composed from by its project key, so the bytes are
-//! the same from every checkout of the project.
+//! authoring manifest this build selected and writes a standard `NodeAsset`
+//! carrying the element and text node hierarchy plus UI document components.
+//! The runtime loads that `NodeAsset`, so a document that fails to compile
+//! never reaches a screen, and every problem is reported here against the line
+//! the author wrote. Each composed file is named by its project key, so the
+//! bytes are identical from every checkout of the project.
 
 use std::path::Path;
-use std::sync::LazyLock;
 
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
+use acacia_core::Asset;
+use acacia_node::NodeAsset;
 use acacia_ui_authoring::ui_authoring_manifest;
 use acacia_ui_compiler::{compile_ui_source, source::load_ui_source};
-use acacia_ui_core::{COMPILED_UI_DECLARATIONS, CompiledUIDocument};
 
-/// Names the stored declarations, so a change to how any declaration is stored
-/// reimports every document compiled before it.
-static ALGORITHM_VERSION: LazyLock<String> = LazyLock::new(|| algorithm_version(COMPILED_UI_DECLARATIONS));
+const ALGORITHM_VERSION: &str = "ui-node-document";
 
 pub struct UIDocumentImporter;
 
@@ -30,7 +27,7 @@ impl Importer for UIDocumentImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "ui-document",
-            ALGORITHM_VERSION.as_str(),
+            ALGORITHM_VERSION,
             "acacia-ui",
             ["html"],
             ImportStage::Source,
@@ -71,22 +68,13 @@ impl Importer for UIDocumentImporter {
         let manifest = ui_authoring_manifest().map_err(|error| {
             AssetRegistryError::Import(format!("the authoring manifest does not assemble: {error}"))
         })?;
-        let document: CompiledUIDocument = compile_ui_source(ctx.source_key().as_str(), &authored, &manifest)
+        let asset: NodeAsset = compile_ui_source(ctx.source_key().as_str(), &authored, &manifest)
             .map_err(|errors| AssetRegistryError::Import(errors.to_string()))?;
+        let bytes = acacia_node::binary::write::write_binary(&asset.0)
+            .map_err(|error| AssetRegistryError::Import(format!("failed to encode UI node asset: {error}")))?;
 
-        acacia_import_core::typed::write_payload(
-            ctx,
-            "acacia.uicore.compileduidocument".to_string(),
-            &document.to_bytes(),
-        )
+        acacia_import_core::typed::write_payload(ctx, NodeAsset::TYPE_NAME.to_string(), &bytes)
     }
-}
-
-/// The algorithm version for the declarations manifest `declarations`: the
-/// first 16 hex characters of its SHA-256.
-fn algorithm_version(declarations: &str) -> String {
-    let digest = acacia_asset::hash_bytes(declarations.as_bytes());
-    format!("source-composition/declarations-{}", &digest.as_str()[..16])
 }
 
 /// The project key of `path`, a canonical file the composition read.

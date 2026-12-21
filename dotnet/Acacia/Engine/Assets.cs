@@ -41,7 +41,6 @@ public static partial class Assets
         );
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
         RegisterCatalogType<UI.CascadingStyleSheetsAsset>("acacia.uicore.cascadingstylesheets");
-        RegisterCatalogType<UI.CompiledUIDocumentAsset>("acacia.uicore.compileduidocument");
 #endif
         RegisterAssetServerAsset<TextAsset>("acacia.loader.text", static (id, handle) => new TextAsset(id, handle));
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE

@@ -7,23 +7,25 @@ publish = false
 
 [features]
 default = []
-# Compiling and describing documents writes compiled documents, a build-time
+# Compiling and describing documents packs NodeAsset documents, a build-time
 # act. Without it the crate parses source and assembles the authoring
-# manifest, which a game-linked crate may do; the tooling hosts that compile
-# documents turn it on.
-authoring = ["acacia-ui-core/authoring"]
+# manifest; the tooling hosts that compile documents turn it on.
+authoring = ["acacia-ui-core/authoring", "acacia-node/authoring"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 html5ever = { workspace = true }
 markup5ever = { workspace = true }
 thiserror = { workspace = true }
+uuid = { workspace = true }
 
 [dev-dependencies]
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 tempfile.workspace = true
 

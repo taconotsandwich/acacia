@@ -6,8 +6,26 @@ use acacia_core::AssetId;
 
 use crate::error::{BuildError, ContentGroupBuildError};
 
+const NODE_ASSET_TYPE_NAME: &str = "acacia.node.nodeasset";
+
+pub(super) fn is_ui_document_path(path: &str) -> bool {
+    let source = path.split_once('#').map(|(file, _)| file).unwrap_or(path);
+    Path::new(source)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm"))
+}
+
+pub(super) fn is_ui_node_file_bytes(bytes: &[u8]) -> bool {
+    acacia_node::binary::read::read_binary(bytes).is_ok_and(|file| {
+        file.nodes
+            .iter()
+            .any(|node| node.components.contains_key("acacia.ui.Document"))
+    })
+}
+
 pub(super) fn validate_ui_payload(path: &str, type_name: &str, bytes: &[u8]) -> Result<(), BuildError> {
-    if type_name == "acacia.uicore.compileduidocument" {
+    if type_name == NODE_ASSET_TYPE_NAME && (is_ui_document_path(path) || is_ui_node_file_bytes(bytes)) {
         compiled_ui_stylesheet_links("UI document", path, bytes, UIDecodeKind::Document)?;
     }
     Ok(())
@@ -19,7 +37,7 @@ enum UIDecodeKind {
     GraphView,
 }
 
-/// Decode a compiled UI document and return the stylesheets it links.
+/// Decode a compiled UI node document and return the stylesheets it links.
 #[cfg(feature = "acacia-ui")]
 fn compiled_ui_stylesheet_links(
     _kind: &'static str,
@@ -27,21 +45,18 @@ fn compiled_ui_stylesheet_links(
     bytes: &[u8],
     decode_kind: UIDecodeKind,
 ) -> Result<Vec<String>, BuildError> {
-    let compiled = acacia_ui_core::CompiledUIDocument::from_bytes(bytes).map_err(|source| match decode_kind {
-        UIDecodeKind::Document => ContentGroupBuildError::IncompatibleUIDocument {
-            path: path.to_owned(),
-            source,
-        },
-        UIDecodeKind::GraphView => ContentGroupBuildError::InvalidGraphViewDocument {
-            path: path.to_owned(),
-            source,
-        },
-    })?;
-    Ok(compiled
-        .stylesheet_links()
-        .iter()
-        .map(|link| compiled.string(link.href).to_owned())
-        .collect())
+    let (_asset, compiled) =
+        acacia_ui_core::UINodeDocument::from_node_bytes(bytes).map_err(|source| match decode_kind {
+            UIDecodeKind::Document => ContentGroupBuildError::IncompatibleUIDocument {
+                path: path.to_owned(),
+                source,
+            },
+            UIDecodeKind::GraphView => ContentGroupBuildError::InvalidGraphViewDocument {
+                path: path.to_owned(),
+                source,
+            },
+        })?;
+    Ok(compiled.stylesheet_links().into_iter().map(str::to_owned).collect())
 }
 
 /// acacia-build links acacia-ui-core only with the acacia-ui package; a build

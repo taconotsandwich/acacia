@@ -210,7 +210,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.add_component(
         entity,
         UICanvas {
-            document_id: Handle::<CompiledUIDocument>::new(document),
+            document_id: Handle::<NodeAsset>::new(document),
             mode: RenderMode::WorldSpace,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
@@ -240,7 +240,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .world
         .get_resource::<AssetServer>()
         .expect("AssetServer should be registered")
-        .load_from_bytes::<CompiledUIDocument>(
+        .load_from_bytes::<NodeAsset>(
             document,
             &acacia_ui_mount::test_support::compiled_bytes(r#"<!DOCTYPE html>
 <html><body><div id="loaded">hi</div></body></html>"#),

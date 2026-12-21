@@ -65,10 +65,7 @@ pub fn register() {
             _ => None,
         },
     );
-    acacia_scripting_core::requested_assets::register::<UICanvas>(&[
-        "acacia.uicore.cascadingstylesheets",
-        "acacia.uicore.compileduidocument",
-    ]);
+    acacia_scripting_core::requested_assets::register::<UICanvas>(&["acacia.uicore.cascadingstylesheets"]);
     retain_domain_ffi_exports();
 }
 

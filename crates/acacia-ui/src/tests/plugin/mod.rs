@@ -8,7 +8,7 @@ use acacia_ui_api::{UIActionCommand, UIActionId, UIActionPayloadData, UIEventId,
 use acacia_ui_mount::UIActionQueueExt;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
-use acacia_ui_core::CompiledUIDocument;
+use acacia_node::NodeAsset;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount};
 
 mod commands;
@@ -72,14 +72,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #hit { width: 40px; height: 20px; }
 </style></head><body><div id="hit" command="--play"></div></body></html>"#;
 
-fn loaded_ui_document(markup: &str) -> Handle<CompiledUIDocument> {
-    let handle = Handle::<CompiledUIDocument>::new(AssetId::new());
+fn loaded_ui_document(markup: &str) -> Handle<NodeAsset> {
+    let handle = Handle::<NodeAsset>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
     handle
 }
 
-fn overlay_canvas(document: Handle<CompiledUIDocument>) -> UICanvas {
+fn overlay_canvas(document: Handle<NodeAsset>) -> UICanvas {
     UICanvas {
         document_id: document,
         mode: RenderMode::ScreenSpaceOverlay,

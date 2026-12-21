@@ -7,7 +7,7 @@ fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
     let authored = acacia_editor_test_support::ui_documents::document(
         r#"<!DOCTYPE html><html><body><div id="play">old</div></body></html>"#,
     );
-    let handle = Handle::<acacia_ui_core::CompiledUIDocument>::new(AssetId::new());
+    let handle = Handle::<acacia_node::NodeAsset>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(authored);
     renderer.app.world.add_component(entity, screen_space_canvas(handle));
@@ -35,7 +35,7 @@ fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
         .get_resource::<acacia_ui_mount::UIDocumentStore>()
         .unwrap();
     let state = store.get(entity).unwrap();
-    assert_eq!(state.document.bytes(), live.document.bytes());
+    assert_eq!(state.ui_document.nodes, live.ui_document.nodes);
     let play = state.element_handle(&renderer.app.world, "play").unwrap();
     assert_eq!(
         acacia_ui_mount::presentation_text(&renderer.app.world, state, play).unwrap(),

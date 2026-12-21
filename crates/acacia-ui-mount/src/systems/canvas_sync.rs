@@ -4,8 +4,9 @@ use std::sync::Arc;
 use acacia_core::{AssetId, AssetState, ClockId, Entity};
 use acacia_ecs::{Active, Resource, World};
 use acacia_loader::{AssetEvent, AssetServer};
+use acacia_node::NodeAsset;
 use acacia_ui_api::motion::UIMotionPort;
-use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_core::node_document::UINodeDocument;
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::WindowId;
 
@@ -110,13 +111,14 @@ struct CanvasUpdate {
     config: UICanvasBuildConfig,
     physical_size_scale: f32,
     mount: Option<UICanvasMount>,
-    reloaded: Option<(Arc<CompiledUIDocument>, Option<String>)>,
+    reloaded: Option<(Arc<NodeAsset>, Option<String>)>,
 }
 
 struct CanvasMountPlan {
     entity: Entity,
     document_id: AssetId,
-    document: Arc<CompiledUIDocument>,
+    document: Arc<NodeAsset>,
+    ui_document: Arc<UINodeDocument>,
     document_key: Option<String>,
     config: UICanvasBuildConfig,
     physical_size_scale: f32,
@@ -264,7 +266,17 @@ pub fn ui_canvas_sync_system(world: &mut World) {
 
             let document = canvas.document_id.get().or(cached_document);
             if let Some(doc) = document {
-                if let Some(refusal) = document_package_refusal(packages.as_deref(), &doc) {
+                let parsed = match UINodeDocument::from_node_asset(&doc) {
+                    Ok(parsed) => Arc::new(parsed),
+                    Err(error) => {
+                        tracing::error!(
+                            target: "acacia_ui::mount",
+                            "refused to mount UI document: {error}"
+                        );
+                        return;
+                    }
+                };
+                if let Some(refusal) = document_package_refusal(packages.as_deref(), &parsed) {
                     tracing::error!(
                         target: "acacia_ui::mount",
                         "refused to mount UI document: {refusal}"
@@ -278,6 +290,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                     entity,
                     document_id: canvas.document_id.id(),
                     document: doc,
+                    ui_document: parsed,
                     document_key,
                     config: UICanvasBuildConfig {
                         target_window,
@@ -362,10 +375,11 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     }
 
     for plan in to_mount {
-        let mut state = build_canvas_state_from_shared(
+        let mut state = build_canvas_state_from_parsed(
             world,
             plan.entity,
             plan.document,
+            plan.ui_document,
             plan.document_key.as_deref(),
             plan.config,
         );
@@ -423,9 +437,9 @@ pub(super) fn reloaded_asset_ids(world: &World) -> HashSet<AssetId> {
 /// Why this runtime cannot mount `doc`, or `None` when it can.
 fn document_package_refusal(
     packages: Option<&UIPackageRegistry>,
-    doc: &CompiledUIDocument,
+    doc: &UINodeDocument,
 ) -> Option<crate::packages::UIPackageRefusal> {
-    if doc.packages().is_empty() {
+    if doc.packages.is_empty() {
         return None;
     }
     match packages {
@@ -443,7 +457,7 @@ pub fn mark_canvas_layout_dirty(world: &mut World, state: &mut MountedUIInstance
 pub fn build_canvas_state_from_doc(
     world: &mut World,
     canvas: Entity,
-    doc: &CompiledUIDocument,
+    doc: &NodeAsset,
     document_key: Option<&str>,
     config: UICanvasBuildConfig,
 ) -> MountedUIInstance {
@@ -454,7 +468,19 @@ pub fn build_canvas_state_from_doc(
 pub fn build_canvas_state_from_shared(
     world: &mut World,
     canvas: Entity,
-    document: Arc<CompiledUIDocument>,
+    document: Arc<NodeAsset>,
+    document_key: Option<&str>,
+    config: UICanvasBuildConfig,
+) -> MountedUIInstance {
+    let ui_document = Arc::new(UINodeDocument::from_node_asset(&document).expect("validated UI NodeAsset"));
+    build_canvas_state_from_parsed(world, canvas, document, ui_document, document_key, config)
+}
+
+pub(crate) fn build_canvas_state_from_parsed(
+    world: &mut World,
+    canvas: Entity,
+    document: Arc<NodeAsset>,
+    ui_document: Arc<UINodeDocument>,
     document_key: Option<&str>,
     config: UICanvasBuildConfig,
 ) -> MountedUIInstance {
@@ -476,11 +502,11 @@ pub fn build_canvas_state_from_shared(
         clock,
     } = config;
 
-    let (external_css_keys, stylesheet_link_slots) = resolve_document_css_keys(&document, document_key);
+    let (external_css_keys, stylesheet_link_slots) = resolve_document_css_keys(&ui_document, document_key);
     let pending_css_keys = external_css_keys.clone();
     let external_stylesheets = vec![None; external_css_keys.len()];
 
-    let mut state = MountedUIInstance::mount(world, canvas, document, document_key);
+    let mut state = MountedUIInstance::mount_parsed(world, canvas, document, ui_document, document_key);
     let nodes = collect_pre_order(world, state.root());
     let initial_taffy: Vec<(Entity, acacia_ui_layout::LayoutStyle, bool, bool)> = {
         let views = UIWorldViews::new(world);
@@ -556,11 +582,7 @@ pub fn build_canvas_state_from_shared(
 
 /// Replace `state`'s document in place when `doc` differs, despawning the
 /// previous ECS element tree and spawning the replacement.
-pub fn replace_canvas_state_document(
-    world: &mut World,
-    state: &mut MountedUIInstance,
-    doc: &CompiledUIDocument,
-) -> bool {
+pub fn replace_canvas_state_document(world: &mut World, state: &mut MountedUIInstance, doc: &NodeAsset) -> bool {
     let document_key = state.document_key.clone();
     replace_canvas_state_document_with_key(world, state, doc, document_key.as_deref())
 }
@@ -568,17 +590,28 @@ pub fn replace_canvas_state_document(
 pub(super) fn replace_canvas_state_document_with_key(
     world: &mut World,
     state: &mut MountedUIInstance,
-    doc: &CompiledUIDocument,
+    doc: &NodeAsset,
     document_key: Option<&str>,
 ) -> bool {
-    let (external_css_keys, _) = resolve_document_css_keys(doc, document_key);
-    if canvas_state_document_matches(state, doc, &external_css_keys) {
+    let parsed = match UINodeDocument::from_node_asset(doc) {
+        Ok(parsed) => Arc::new(parsed),
+        Err(error) => {
+            tracing::error!(
+                target: "acacia_ui::mount",
+                "refused to reload invalid UI document: {error}"
+            );
+            return false;
+        }
+    };
+    let (external_css_keys, _) = resolve_document_css_keys(&parsed, document_key);
+    if canvas_state_document_matches(state, &parsed, &external_css_keys) {
         return false;
     }
-    let mut replacement = build_canvas_state_from_doc(
+    let mut replacement = build_canvas_state_from_parsed(
         world,
         state.canvas,
-        doc,
+        Arc::new(doc.clone()),
+        parsed,
         document_key,
         UICanvasBuildConfig::from_state(state),
     );
@@ -593,16 +626,13 @@ pub(super) fn replace_canvas_state_document_with_key(
 
 fn canvas_state_document_matches(
     state: &MountedUIInstance,
-    doc: &CompiledUIDocument,
+    doc: &UINodeDocument,
     external_css_keys: &[String],
 ) -> bool {
-    state.document.as_ref() == doc && state.external_css_keys == external_css_keys
+    state.ui_document.as_ref() == doc && state.external_css_keys == external_css_keys
 }
 
-fn resolve_document_css_keys(
-    doc: &CompiledUIDocument,
-    document_key: Option<&str>,
-) -> (Vec<String>, Vec<Option<usize>>) {
+fn resolve_document_css_keys(doc: &UINodeDocument, document_key: Option<&str>) -> (Vec<String>, Vec<Option<usize>>) {
     let links = doc.stylesheet_links();
     let mut keys: Vec<String> = Vec::new();
     let mut slots = vec![None; links.len()];
@@ -617,8 +647,7 @@ fn resolve_document_css_keys(
         return (keys, slots);
     };
 
-    for (link, slot) in links.iter().zip(&mut slots) {
-        let href = doc.string(link.href);
+    for (href, slot) in links.iter().zip(&mut slots) {
         let Some(key) = resolve_css_href(base, href) else {
             tracing::warn!(document = base, href, "UI stylesheet link escapes its asset root");
             continue;

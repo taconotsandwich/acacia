@@ -5,7 +5,7 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
-use acacia_ui_core::CompiledUIDocument;
+use acacia_node::NodeAsset;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount};
 
 /// A host whose scroller holds `#inner`, the element the canvas is mounted
@@ -26,14 +26,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 /// On `#inner`, clear of the scroller's bar.
 const ON_INNER: [f32; 2] = [40.0, 30.0];
 
-fn loaded(markup: &str) -> Handle<CompiledUIDocument> {
-    let handle = Handle::<CompiledUIDocument>::new(AssetId::new());
+fn loaded(markup: &str) -> Handle<NodeAsset> {
+    let handle = Handle::<NodeAsset>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
     handle
 }
 
-fn overlay(document: Handle<CompiledUIDocument>) -> UICanvas {
+fn overlay(document: Handle<NodeAsset>) -> UICanvas {
     UICanvas {
         document_id: document,
         mode: RenderMode::ScreenSpaceOverlay,

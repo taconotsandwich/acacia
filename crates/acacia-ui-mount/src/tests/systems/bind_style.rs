@@ -4,7 +4,7 @@ use acacia_core::{ClockId, Color, Entity};
 use acacia_ecs::World;
 use acacia_ui_api::motion::{UIKeyframeTrackInput, UIMotionHost, UIMotionPort, UITransitionCandidate};
 use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId, UICommandError};
-use acacia_ui_core::compiled::collection::CompiledListLayout;
+use acacia_ui_core::node_document::UIListLayout;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{LengthPercentage, LengthPercentageAuto};
 
@@ -452,11 +452,11 @@ fn virtual_row_uses_variable_measurement_when_row_size_reads_bound_property() {
     let fix_list = node_index(&world, entity, "#fix-list");
     assert!(matches!(
         canvas(&world, entity).virtual_list_layout(&world, 0, var_list),
-        Some(CompiledListLayout::Variable { .. })
+        Some(UIListLayout::Variable { .. })
     ));
     assert_eq!(
         canvas(&world, entity).virtual_list_layout(&world, 1, fix_list),
-        Some(CompiledListLayout::Fixed {
+        Some(UIListLayout::Fixed {
             height: 20.0,
             overscan: 2
         })

@@ -20,7 +20,7 @@ mod ui {
         state.set_assets(vec![AssetEntry::new(
             "ui",
             "UI",
-            "acacia.uicore.compileduidocument",
+            "acacia.node.nodeasset",
             "assets/ui.html",
         )]);
         state.select_asset("ui");

@@ -15,8 +15,8 @@ pub fn capture(world: &World, state: &MountedUIInstance) -> Result<Snapshot, UIS
             ));
         }
         let projection = state.collections.projection(index).expect("compiled projection");
-        let view_id = address::compiled_id_of(world, view.element)
-            .ok_or_else(|| invalid("collection view has no compiled identity"))?;
+        let view_id =
+            address::node_id_of(world, view.element).ok_or_else(|| invalid("collection view has no node identity"))?;
         projections.push(Projection {
             view: view_id,
             expanded: projection.expanded.clone(),
@@ -136,7 +136,7 @@ pub fn capture(world: &World, state: &MountedUIInstance) -> Result<Snapshot, UIS
         .collect::<Result<_, UISnapshotError>>()?;
     Ok(Snapshot {
         schema: SCHEMA,
-        document: state.document.bytes().to_vec(),
+        document: state.ui_document.as_ref().clone(),
         document_key: state.document_key.clone(),
         bindings: state.bindings.clone(),
         collections,

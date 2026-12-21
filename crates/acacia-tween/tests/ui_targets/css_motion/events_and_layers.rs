@@ -200,9 +200,9 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
     let (screen_doc, world_doc, custom_doc) = {
         let server = app.world.resource::<acacia_loader::AssetServer>();
         (
-            server.load_from_bytes::<CompiledUIDocument>(screen_doc_id, &doc_bytes),
-            server.load_from_bytes::<CompiledUIDocument>(world_doc_id, &doc_bytes),
-            server.load_from_bytes::<CompiledUIDocument>(custom_doc_id, &doc_bytes),
+            server.load_from_bytes::<NodeAsset>(screen_doc_id, &doc_bytes),
+            server.load_from_bytes::<NodeAsset>(world_doc_id, &doc_bytes),
+            server.load_from_bytes::<NodeAsset>(custom_doc_id, &doc_bytes),
         )
     };
 

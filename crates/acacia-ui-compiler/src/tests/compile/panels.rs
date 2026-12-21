@@ -33,8 +33,8 @@ fn details_compiles_with_zero_one_or_multiple_summaries_and_name() {
         "<details><p>Before</p><summary>Mid</summary><p>After</p></details>",
     ] {
         let document = compile(markup).unwrap_or_else(|error| panic!("{markup}: {error}"));
-        let bytes = document.to_bytes();
-        acacia_ui_core::CompiledUIDocument::from_bytes(&bytes).unwrap();
+        let bytes = document.to_node_bytes().unwrap();
+        acacia_ui_core::UINodeDocument::from_node_bytes(&bytes).unwrap();
     }
 }
 
@@ -46,8 +46,8 @@ fn intrinsic_tab_selection_and_details_boolean_values_compile() {
          <details acacia-bind-open='expanded'><summary>Details</summary><div>Body</div></details>",
     )
     .unwrap();
-    let bytes = document.to_bytes();
-    acacia_ui_core::CompiledUIDocument::from_bytes(&bytes).unwrap();
+    let bytes = document.to_node_bytes().unwrap();
+    acacia_ui_core::UINodeDocument::from_node_bytes(&bytes).unwrap();
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn split_fraction_and_expansion_are_distinct_typed_bindings() {
          <div></div><div></div></acacia-split-view>",
     )
     .unwrap();
-    acacia_ui_core::CompiledUIDocument::from_bytes(&compiled.to_bytes()).unwrap();
+    acacia_ui_core::UINodeDocument::from_node_bytes(&compiled.to_node_bytes().unwrap()).unwrap();
     assert!(compile("<details acacia-bind-value='ratio'><summary>Details</summary></details>").is_err());
     assert!(compile("<div acacia-bind-open='expanded'></div>").is_err());
     assert!(

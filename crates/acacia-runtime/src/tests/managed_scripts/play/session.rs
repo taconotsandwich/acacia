@@ -327,16 +327,97 @@ mod ui_listeners {
 
     #[test]
     fn the_administrative_reset_drops_every_managed_ui_listener_and_keeps_the_rest() {
-        let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
-        let bytes = acacia_ui_compiler::compile_ui_document(
-            "reset.html",
-            r#"<!DOCTYPE html><html><body><button id="go">Go</button></body></html>"#,
-            &manifest,
-        )
-        .unwrap()
-        .to_bytes();
+        use acacia_ui_core::node_document::{UIElementNode, UINode, UINodeDocument, UINodeKind, UISourceLocation};
+        use uuid::Uuid;
+
+        let doc_src = UISourceLocation {
+            document: "reset.html".into(),
+            line: 1,
+        };
+        let html_id = Uuid::from_u128(1);
+        let body_id = Uuid::from_u128(2);
+        let btn_id = Uuid::from_u128(3);
+        let txt_id = Uuid::from_u128(4);
+        let digest = acacia_ui_api::merge_authoring_fragments(&[acacia_ui_core::core_authoring_fragment()])
+            .unwrap()
+            .digest();
+        let ui_doc = UINodeDocument {
+            root: html_id,
+            nodes: vec![
+                UINode {
+                    id: html_id,
+                    parent: None,
+                    instance: None,
+                    source: doc_src.clone(),
+                    kind: UINodeKind::Element(UIElementNode {
+                        tag: "html".into(),
+                        dom_id: None,
+                        classes: Vec::new(),
+                        local_id: None,
+                        attributes: Vec::new(),
+                        inline_style_css: None,
+                        is_select_picker: false,
+                        children: vec![body_id],
+                    }),
+                },
+                UINode {
+                    id: body_id,
+                    parent: Some(html_id),
+                    instance: None,
+                    source: doc_src.clone(),
+                    kind: UINodeKind::Element(UIElementNode {
+                        tag: "body".into(),
+                        dom_id: None,
+                        classes: Vec::new(),
+                        local_id: None,
+                        attributes: Vec::new(),
+                        inline_style_css: None,
+                        is_select_picker: false,
+                        children: vec![btn_id],
+                    }),
+                },
+                UINode {
+                    id: btn_id,
+                    parent: Some(body_id),
+                    instance: None,
+                    source: doc_src.clone(),
+                    kind: UINodeKind::Element(UIElementNode {
+                        tag: "button".into(),
+                        dom_id: Some("go".into()),
+                        classes: Vec::new(),
+                        local_id: None,
+                        attributes: Vec::new(),
+                        inline_style_css: None,
+                        is_select_picker: false,
+                        children: vec![txt_id],
+                    }),
+                },
+                UINode {
+                    id: txt_id,
+                    parent: Some(btn_id),
+                    instance: None,
+                    source: doc_src,
+                    kind: UINodeKind::Text("Go".into()),
+                },
+            ],
+            instances: Vec::new(),
+            styles: Vec::new(),
+            binding_slots: Vec::new(),
+            bindings: Vec::new(),
+            item_templates: Vec::new(),
+            item_bindings: Vec::new(),
+            collection_views: Vec::new(),
+            tables: Vec::new(),
+            collection_fields: Vec::new(),
+            packages: Vec::new(),
+            package_elements: Vec::new(),
+            manifest_digest: digest,
+            source_document: "reset.html".into(),
+        };
+        let compiled = ui_doc.to_node_asset().unwrap();
+        let bytes = acacia_node::binary::write::write_binary(&compiled.0).unwrap();
         let id = acacia_core::AssetId::new();
-        let document = acacia_ui_core::CompiledUIDocumentLoader
+        let document = acacia_node::NodeAssetLoader
             .load(&bytes, &mut LoadContext::new(id))
             .unwrap();
         let config = UICanvasBuildConfig {

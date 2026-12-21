@@ -46,7 +46,7 @@ fn viewport_import_catalog_loads_refreshes_and_removes_sprites_and_ui_without_a_
     let original = acacia_editor_test_support::ui_documents::compiled_bytes(
         "<!DOCTYPE html><html><body><div>first</div></body></html>",
     );
-    publish::<acacia_ui_core::CompiledUIDocument>(project.path(), document_id, &original);
+    publish::<acacia_node::NodeAsset>(project.path(), document_id, &original);
 
     let mut sprite = node_2d(Uuid::new_v4(), [0.0; 2]);
     sprite.components.insert(
@@ -126,13 +126,16 @@ FaceCamera = false
     let revised = acacia_editor_test_support::ui_documents::compiled_bytes(
         "<!DOCTYPE html><html><body><div>second</div></body></html>",
     );
-    publish::<acacia_ui_core::CompiledUIDocument>(project.path(), document_id, &revised);
+    publish::<acacia_node::NodeAsset>(project.path(), document_id, &revised);
     publish::<acacia_render2d::Sprite>(project.path(), sprite_id, &sprite_bytes(atlas_id, 2.0));
     renderer
         .refresh_imported_assets(&[sprite_id, document_id], &[])
         .unwrap();
     capture(&mut renderer);
-    assert_eq!(document.get().unwrap().bytes(), revised);
+    assert_eq!(
+        acacia_node::binary::write::write_binary(&document.get().unwrap().0).unwrap(),
+        revised
+    );
     assert_eq!(
         renderer
             .app
@@ -173,11 +176,14 @@ FaceCamera = false
             .is_none()
     );
 
-    publish::<acacia_ui_core::CompiledUIDocument>(project.path(), document_id, &original);
+    publish::<acacia_node::NodeAsset>(project.path(), document_id, &original);
     publish::<acacia_render2d::Sprite>(project.path(), sprite_id, &sprite_bytes(atlas_id, 1.0));
     renderer
         .refresh_imported_assets(&[sprite_id, document_id], &[])
         .unwrap();
     capture(&mut renderer);
-    assert_eq!(document.get().unwrap().bytes(), original);
+    assert_eq!(
+        acacia_node::binary::write::write_binary(&document.get().unwrap().0).unwrap(),
+        original
+    );
 }

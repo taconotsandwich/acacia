@@ -94,9 +94,10 @@ impl acacia_loader::Catalog for DocumentCatalog {
 }
 
 fn catalogued(id: AssetId, path: &str) -> acacia_loader::CatalogEntry {
+    use acacia_core::Asset as _;
     acacia_loader::CatalogEntry {
         asset_id: id,
-        type_name: "CompiledUIDocument".to_string(),
+        type_name: acacia_node::NodeAsset::TYPE_NAME.to_string(),
         content_group: acacia_loader::GroupId(1),
         offset: 0,
         compressed_size: 0,
@@ -108,11 +109,11 @@ fn catalogued(id: AssetId, path: &str) -> acacia_loader::CatalogEntry {
 }
 
 /// A handle whose bytes were read and refused, the way the loader leaves one.
-fn refused_document_handle() -> Handle<CompiledUIDocument> {
-    let handle = Handle::<CompiledUIDocument>::new(AssetId::new());
+fn refused_document_handle() -> Handle<NodeAsset> {
+    let handle = Handle::<NodeAsset>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_failed(std::sync::Arc::new(
-        acacia_loader::error::AssetError::Deserialize("compiled ui document: no nodes".into())
+        acacia_loader::error::AssetError::Deserialize("ui node document: no nodes".into())
     )));
     handle
 }
@@ -120,7 +121,7 @@ fn refused_document_handle() -> Handle<CompiledUIDocument> {
 /// A world with one overlay canvas per named document, and a server that can
 /// name each document's path.
 fn canvases_waiting(
-    documents: &[(&str, &Handle<CompiledUIDocument>)],
+    documents: &[(&str, &Handle<NodeAsset>)],
 ) -> (acacia_ecs::World, Vec<acacia_core::Entity>) {
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();

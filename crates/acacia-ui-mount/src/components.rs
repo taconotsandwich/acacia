@@ -13,11 +13,11 @@ use acacia_core::{Color, Entity};
 use acacia_ecs::{Children, Component, Parent, World};
 use acacia_text::{ShapedText, TextFieldState};
 use acacia_ui_api::UIStateId;
-use acacia_ui_core::compiled::CompiledNodeId;
 use acacia_ui_core::dom::DomNode;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UIImageSource;
 use acacia_ui_style::{ComputedStyle, Declaration, Overflow, OverflowAxes, PseudoElement, PseudoState};
+use uuid::Uuid;
 
 use crate::canvas_state::TextMeasureKey;
 use crate::mounted::{MountedSelection, UISelectionKey};
@@ -91,9 +91,9 @@ pub struct UIElement {
     pub authored_attributes: Vec<(String, String)>,
     /// Authored inline CSS declarations before runtime overrides.
     pub authored_inline_style: Vec<Declaration>,
-    /// Compiled node identifier when this element originated from the authored
-    /// document root tree rather than a projected template or synthetic node.
-    pub compiled_node: Option<CompiledNodeId>,
+    /// Node UUID when this element originated from the authored `NodeAsset`
+    /// document root tree or an item template rather than a synthetic node.
+    pub node_id: Option<Uuid>,
     /// Whether this element is the synthetic `<menu>` picker built inside a
     /// `<select>`.
     pub is_select_picker: bool,
@@ -149,7 +149,7 @@ impl UIElement {
             authored_classes: Vec::new(),
             authored_attributes: Vec::new(),
             authored_inline_style: Vec::new(),
-            compiled_node: None,
+            node_id: None,
             is_select_picker: false,
             in_picker: false,
             item_key: None,
@@ -173,7 +173,7 @@ impl UIElement {
     }
 
     /// Construct an element component from an authored `DomNode`.
-    pub fn from_dom_node(canvas: Entity, node: &DomNode, compiled_node: Option<CompiledNodeId>) -> Self {
+    pub fn from_dom_node(canvas: Entity, node: &DomNode, node_id: Option<Uuid>) -> Self {
         Self {
             canvas,
             tag: node.tag.clone(),
@@ -182,7 +182,7 @@ impl UIElement {
             authored_classes: node.classes.clone(),
             authored_attributes: node.attributes.clone(),
             authored_inline_style: node.inline_style.clone(),
-            compiled_node,
+            node_id,
             is_select_picker: node.is_select_picker,
             in_picker: false,
             item_key: None,
@@ -281,17 +281,17 @@ pub struct UIText {
     pub authored: String,
     /// Runtime text replacement, when written via a text slot or binding.
     pub runtime: Option<String>,
-    /// Compiled node identifier when originated from the authored document.
-    pub compiled_node: Option<CompiledNodeId>,
+    /// Node UUID when originated from the authored `NodeAsset` document.
+    pub node_id: Option<Uuid>,
 }
 
 impl UIText {
-    pub fn new(canvas: Entity, authored: impl Into<String>, compiled_node: Option<CompiledNodeId>) -> Self {
+    pub fn new(canvas: Entity, authored: impl Into<String>, node_id: Option<Uuid>) -> Self {
         Self {
             canvas,
             authored: authored.into(),
             runtime: None,
-            compiled_node,
+            node_id,
         }
     }
 
@@ -546,6 +546,7 @@ pub fn register_ui_element_components(world: &mut World) {
     world.register_component::<Children>("Children");
     world.register_component::<acacia_node::NodeMarker>("NodeMarker");
     world.register_component::<acacia_node::NodeDimension>("NodeDimension");
+    acacia_node::NodeInstanceSource::register(world);
     world.register_component::<UIElement>("UIElement");
     world.register_component::<UIText>("UIText");
     world.register_component::<UIComputedStyle>("UIComputedStyle");

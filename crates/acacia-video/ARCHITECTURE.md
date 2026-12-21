@@ -105,9 +105,9 @@ hardware backend declines falls through to rav1d.
 
 - `acacia-core`, `acacia-ecs`, `acacia-app`, `acacia-events`,
   `acacia-gpu` (default features off), `acacia-loader`, `acacia-binary`;
-  `ui` adds `acacia-ui-mount`, `acacia-ui-paint`,
-  `acacia-ui-style`, `acacia-ui-api`, `acacia-api-desc`, `acacia-window`;
-  `audio` adds `acacia-audio`.
+  `ui` adds `acacia-ui-mount`, `acacia-ui-paint`, `acacia-ui-style`,
+  `acacia-ui-api`, `acacia-api-desc`, `acacia-window`; `audio` adds
+  `acacia-audio`; `benchmarks` adds `acacia-node`.
 - Never FFmpeg: `just deps copyleft` (`quality.engine-copyleft`) bans
   `ffmpeg-next` from what a game ships. No other `acacia-video-*` crate
   (a cycle).

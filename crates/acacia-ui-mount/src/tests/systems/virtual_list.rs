@@ -208,7 +208,7 @@ fn virtual_list_template_root_matches_default_pseudo_class() {
     let state = store.get(entity).unwrap();
     assert_eq!(
         state.virtual_list_layout(&world, 0, list(&world, state)),
-        Some(acacia_ui_core::compiled::collection::CompiledListLayout::Fixed {
+        Some(acacia_ui_core::node_document::UIListLayout::Fixed {
             height: 48.0,
             overscan: 1,
         })

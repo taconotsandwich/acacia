@@ -76,6 +76,7 @@ tracing = { workspace = true }
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-derive = { path = "../acacia-derive" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 insta = { workspace = true }
 proptest = { workspace = true }
 criterion = { workspace = true }

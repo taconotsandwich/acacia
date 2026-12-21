@@ -17,8 +17,8 @@ use acacia_ui_api::{
     UIBindingId, UIPropertyId, UISelectionMode,
 };
 use acacia_ui_core::authoring::BIND_STYLE_ATTRIBUTE;
-use acacia_ui_core::compiled::{
-    CompiledBindingKind, CompiledBindingSurface, binding_attribute, binding_attributes, bound_property,
+use acacia_ui_core::node_document::{
+    UIBindingKind, UIBindingSurface, binding_attribute, binding_attributes, bound_property,
 };
 use acacia_ui_core::{UIAuthoredElementRole, authored_element_role};
 
@@ -171,8 +171,8 @@ impl UIElementDescription {
 
     /// What this element offers a binding: its tag, and the selection its
     /// authored `aria-multiselectable` or `multiple` declares.
-    pub fn binding_surface(&self) -> CompiledBindingSurface<'_> {
-        CompiledBindingSurface {
+    pub fn binding_surface(&self) -> UIBindingSurface<'_> {
+        UIBindingSurface {
             input_type: self.attribute("type").map(|attribute| attribute.value.as_str()),
             tag: &self.tag,
             selection_mode: UISelectionMode::for_element(
@@ -190,7 +190,7 @@ impl UIElementDescription {
     /// The engine decides this from the tag and the selection mode, so an
     /// editor that offers exactly these offers nothing the compiler would
     /// reject and hides nothing it would accept.
-    pub fn bindable(&self) -> Vec<(UIPropertyId, CompiledBindingKind)> {
+    pub fn bindable(&self) -> Vec<(UIPropertyId, UIBindingKind)> {
         let surface = self.binding_surface();
         binding_attributes()
             .filter_map(|(target, _)| Some((target, surface.kind_of(target)?)))
@@ -291,7 +291,7 @@ pub struct UIBindingDescription {
     pub target: UIBindingTargetDescription,
     /// What the slot carries on this element, or `None` when the element
     /// offers the target nothing to drive and the document is rejected.
-    pub kind: Option<CompiledBindingKind>,
+    pub kind: Option<UIBindingKind>,
     /// The source node of the element that authored it.
     pub element: u32,
     /// The authored lines that element covers.
@@ -394,7 +394,7 @@ fn describe_bindings(elements: &[UIElementDescription]) -> Vec<UIBindingDescript
                         continue;
                     };
                     let kind = surface.kind_of(target);
-                    let slot_name = if kind == Some(CompiledBindingKind::Boolean) {
+                    let slot_name = if kind == Some(UIBindingKind::Boolean) {
                         attribute.value.strip_prefix('!').unwrap_or(&attribute.value)
                     } else {
                         attribute.value.as_str()
@@ -432,10 +432,10 @@ fn describe_bindings(elements: &[UIElementDescription]) -> Vec<UIBindingDescript
                             .count();
                         let valid_source = is_style_binding_slot_name(source)
                             || source
-                                .strip_prefix(acacia_ui_core::compiled::ITEM_REFERENCE)
+                                .strip_prefix(acacia_ui_core::node_document::ITEM_REFERENCE)
                                 .and_then(|rest| rest.strip_prefix('.'))
                                 .is_some_and(crate::compile::is_authoring_identity);
-                        let kind = (matches == 1 && valid_source).then_some(CompiledBindingKind::Number);
+                        let kind = (matches == 1 && valid_source).then_some(UIBindingKind::Number);
                         described.push(UIBindingDescription {
                             name: source.to_owned(),
                             id: UIBindingId::from_name(source),

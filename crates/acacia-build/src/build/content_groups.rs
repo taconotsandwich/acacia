@@ -450,6 +450,21 @@ fn staged_node_data(
             asset_path: asset_path.to_owned(),
             source,
         })?;
+    if node_file
+        .nodes
+        .iter()
+        .any(|node| node.components.contains_key("acacia.ui.Document"))
+    {
+        if !ctx.engine_packages.contains("acacia-ui") {
+            return Err(ContentGroupBuildError::AssetTypeNeedsPackage {
+                path: asset_path.to_owned(),
+                type_name: type_name.to_owned(),
+                packages: vec!["acacia-ui".to_owned()],
+            }
+            .into());
+        }
+        return Ok(data);
+    }
     let mut node_file = node_file;
     let package_issues =
         components.validate_enabled_packages(&node_file, |package| ctx.engine_packages.contains(package));

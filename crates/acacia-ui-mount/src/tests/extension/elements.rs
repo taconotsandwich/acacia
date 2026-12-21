@@ -6,7 +6,7 @@
 
 /// One `<surface>` holding `children`: `#text` for a run, anything else for an
 /// element child.
-fn surface_with(children: &[&str]) -> Arc<CompiledUIDocument> {
+fn surface_with(children: &[&str]) -> Arc<NodeAsset> {
     let mut dom = DomTree::new();
     let root = dom.root;
     let body = dom.add_node(root, "body");
@@ -29,7 +29,7 @@ struct Lent {
     canvas: Entity,
 }
 
-fn lent_document(document: Arc<CompiledUIDocument>) -> Lent {
+fn lent_document(document: Arc<NodeAsset>) -> Lent {
     let mut world = World::new();
     let canvas = world.spawn();
     let instance = MountedUIInstance::mount(&mut world, canvas, document, None);

@@ -1,5 +1,5 @@
 use crate::authoring::{BIND_STYLE_ATTRIBUTE, CORE_AUTHORING_OWNER, core_authoring_fragment, is_author_data_attribute};
-use crate::compiled::binding_attributes;
+use crate::node_document::binding_attributes;
 use acacia_ui_api::{
     SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UIAuthoringEntryKind, UIAuthoringObligation, UIEventId, UIEventPhase,
     UIEventSet, dom_event_pairs,

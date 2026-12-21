@@ -4,7 +4,7 @@
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment, UIAuthoringManifest, UIBindingId, UIPropertyId};
 use acacia_ui_core::UIAuthoredElementRole;
-use acacia_ui_core::compiled::CompiledBindingKind;
+use acacia_ui_core::node_document::UIBindingKind;
 
 use super::{
     UIAttributeRole, UIBindingTargetDescription, UIDocumentDescription, UIElementDescription, describe_ui_document,
@@ -278,19 +278,19 @@ fn a_binding_describes_the_facet_it_drives_and_the_identity_it_derives() {
                 "score",
                 "acacia-bind-text",
                 UIBindingTargetDescription::Property(UIPropertyId::TEXT),
-                Some(CompiledBindingKind::Text)
+                Some(UIBindingKind::Text)
             ),
             (
                 "score",
                 "acacia-bind-value",
                 UIBindingTargetDescription::Property(UIPropertyId::VALUE),
-                Some(CompiledBindingKind::Text)
+                Some(UIBindingKind::Text)
             ),
             (
                 "ready",
                 "acacia-bind-disabled",
                 UIBindingTargetDescription::Property(UIPropertyId::ENABLED),
-                Some(CompiledBindingKind::Boolean)
+                Some(UIBindingKind::Boolean)
             ),
         ],
         "one name may drive several facets, and each says what it carries"
@@ -438,7 +438,7 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
 
     assert_eq!(
         carries("input", UIPropertyId::VALUE),
-        Some(CompiledBindingKind::Number),
+        Some(UIBindingKind::Number),
         "a range input's value is the number it holds"
     );
     assert_eq!(
@@ -448,7 +448,7 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
     );
     assert_eq!(
         carries("acacia-list-view", UIPropertyId::SELECTED_KEYS),
-        Some(CompiledBindingKind::CollectionKeys),
+        Some(UIBindingKind::CollectionKeys),
         "the authored selection mode decides which keyed binding is offered"
     );
     assert_eq!(carries("acacia-list-view", UIPropertyId::SELECTED_KEY), None);
@@ -471,10 +471,10 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
 #[test]
 fn field_variants_offer_the_same_value_kinds_the_compiler_records() {
     for (tag, markup, expected) in [
-        ("input", "<input type=number>", CompiledBindingKind::Number),
-        ("input", "<input type=password>", CompiledBindingKind::Text),
-        ("input", "<input type=search>", CompiledBindingKind::Text),
-        ("textarea", "<textarea></textarea>", CompiledBindingKind::Text),
+        ("input", "<input type=number>", UIBindingKind::Number),
+        ("input", "<input type=password>", UIBindingKind::Text),
+        ("input", "<input type=search>", UIBindingKind::Text),
+        ("textarea", "<textarea></textarea>", UIBindingKind::Text),
     ] {
         let description = describe(&format!("<html><body>{markup}</body></html>"));
         assert!(
@@ -514,13 +514,13 @@ fn style_binding_describes_role_and_custom_property_targets() {
                 "depth",
                 "acacia-bind-style",
                 UIBindingTargetDescription::CustomProperty("--depth".to_owned()),
-                Some(CompiledBindingKind::Number),
+                Some(UIBindingKind::Number),
             ),
             (
                 "weight",
                 "acacia-bind-style",
                 UIBindingTargetDescription::CustomProperty("--weight".to_owned()),
-                Some(CompiledBindingKind::Number),
+                Some(UIBindingKind::Number),
             ),
         ]
     );

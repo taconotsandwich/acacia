@@ -6,8 +6,7 @@ use acacia_core::AssetState;
 use acacia_core::{AssetId, Entity};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::node_component::expect_table;
-use acacia_node::{NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeDimension, NodeError};
-use acacia_ui_core::CompiledUIDocument;
+use acacia_node::{NodeAsset, NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeDimension, NodeError};
 use acacia_ui_mount::{RenderMode, UICanvas};
 use acacia_window::WindowId;
 
@@ -112,13 +111,13 @@ fn validate_canvas_fields(world: &acacia_ecs::World, canvas: &UICanvas) -> Resul
     Ok(())
 }
 
-fn ui_document_handle(world: &acacia_ecs::World, document_id: AssetId) -> Handle<CompiledUIDocument> {
+fn ui_document_handle(world: &acacia_ecs::World, document_id: AssetId) -> Handle<NodeAsset> {
     if document_id == AssetId::NIL {
         return Handle::new(document_id);
     }
     world
         .get_resource::<AssetServer>()
-        .map(|server| server.load::<CompiledUIDocument>(document_id))
+        .map(|server| server.load::<NodeAsset>(document_id))
         .filter(|handle| handle.state() != AssetState::Missing)
         .unwrap_or_else(|| Handle::new(document_id))
 }

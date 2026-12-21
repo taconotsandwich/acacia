@@ -27,9 +27,9 @@ const HUD_PATH: &str = "assets/ui/hud.html";
 pub(super) fn compiled_ui_document(markup: &str) -> Vec<u8> {
     let manifest =
         acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
-    acacia_ui_compiler::compile_ui_document(HUD_PATH, markup, &manifest)
-        .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"))
-        .to_bytes()
+    let asset = acacia_ui_compiler::compile_ui_document(HUD_PATH, markup, &manifest)
+        .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"));
+    acacia_node::binary::write::write_binary(&asset.0).expect("UI NodeAsset encodes")
 }
 
 /// Put `markup` on disk and publish it as the import of document `id` that
@@ -38,7 +38,7 @@ pub(super) fn publish_ui_document(project: &Path, id: AssetId, markup: &str) {
     let source = project.join(HUD_PATH);
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(&source, markup).unwrap();
-    let type_name = "acacia.uicore.compileduidocument";
+    let type_name = "acacia.node.nodeasset";
     let target = ImportTarget::editor();
     let mut write = ProjectImportStore::begin_write(project).unwrap();
     *write.registry_mut() = AssetRegistry::from_toml(&format!(
@@ -105,10 +105,11 @@ fn shown(backend: &RuntimePlayBackend, elements: &[&str]) -> Vec<String> {
         &mut world,
         canvas,
         Arc::new(
-            acacia_ui_core::CompiledUIDocument::from_bytes(&compiled_ui_document(
+            acacia_ui_core::UINodeDocument::from_node_bytes(&compiled_ui_document(
                 "<!DOCTYPE html><html><body></body></html>",
             ))
-            .unwrap(),
+            .unwrap()
+            .0,
         ),
         None,
     );
@@ -170,7 +171,7 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
     app.world.add_component(
         entity,
         acacia_ui_mount::UICanvas {
-            document_id: acacia_loader::Handle::<acacia_ui_core::CompiledUIDocument>::new(document),
+            document_id: acacia_loader::Handle::<acacia_node::NodeAsset>::new(document),
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
@@ -209,7 +210,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
         let world = backend.play_session().unwrap().world();
         let server = world.resource::<acacia_loader::AssetServer>();
         let imported = server
-            .load_key::<acacia_ui_core::CompiledUIDocument>("project://assets/ui/hud.html")
+            .load_key::<acacia_node::NodeAsset>("project://assets/ui/hud.html")
             .expect("Play scripts can resolve imported assets by canonical key");
         assert_eq!(imported.id(), asset_id);
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -231,10 +232,11 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
         &mut world,
         canvas,
         std::sync::Arc::new(
-            acacia_ui_core::CompiledUIDocument::from_bytes(&compiled_ui_document(
+            acacia_ui_core::UINodeDocument::from_node_bytes(&compiled_ui_document(
                 "<!DOCTYPE html><html><body></body></html>",
             ))
-            .unwrap(),
+            .unwrap()
+            .0,
         ),
         None,
     );

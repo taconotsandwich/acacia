@@ -24,7 +24,6 @@ pub const UI_LATE_CONTEXT_CLAIMS_SET: &str = "ui_late_context_claims";
 pub const UI_LATE_CURSOR_SYNC_SET: &str = "ui_late_cursor_sync";
 /// LateUpdate schedule set running UI semantics, snapshots, and motion after cursor sync.
 pub const UI_POST_CURSOR_SET: &str = "ui_post_cursor";
-use acacia_ui_core::CompiledUIDocumentLoader;
 use acacia_ui_core::css_loader::CssLoader;
 use acacia_ui_mount::canvas_state::{UIDocumentAssets, UIFontAssets};
 use acacia_ui_mount::element_image::{UIElementImages, ui_element_image_pump, ui_element_image_system};
@@ -180,17 +179,16 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         app.add_resource(acacia_ui_mount::packages::UIPackageRegistry::new());
     }
 
-    // Ensure AssetServer exists and register the CompiledUIDocument loader so the
-    // compiled documents an import writes with
-    // `type_name = "acacia.uicore.compileduidocument"` hydrate into `CompiledUIDocument`
-    // handles at runtime.
+    // Ensure AssetServer exists and register loaders so imported UI `NodeAsset`
+    // documents (`type_name = "acacia.node.nodeasset"`), stylesheets, vectors,
+    // fonts, and materials hydrate at runtime.
     if app.world.get_resource::<AssetServer>().is_none() {
         app.add_resource(AssetServer::new());
     }
     {
         let server = app.world.resource_mut::<AssetServer>();
         register_ui_image_loader(server);
-        server.register_loader(CompiledUIDocumentLoader);
+        server.register_loader(acacia_node::NodeAssetLoader);
         server.register_loader(CssLoader);
         server.register_loader(acacia_ui_core::UIVectorImageLoader);
         server.register_loader(acacia_text::FontLoader);

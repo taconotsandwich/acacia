@@ -14,7 +14,7 @@ fn a_ui_document_asset_preview_draws_at_its_own_size_before_it_is_measured() {
     let project = tempfile::tempdir().unwrap();
     let markup = "<!DOCTYPE html><html><body><div>ready</div></body></html>";
     let document_id = AssetId::new();
-    publish::<acacia_ui_core::CompiledUIDocument>(
+    publish::<acacia_node::NodeAsset>(
         project.path(),
         document_id,
         &acacia_editor_test_support::ui_documents::compiled_bytes(markup),
@@ -26,7 +26,7 @@ fn a_ui_document_asset_preview_draws_at_its_own_size_before_it_is_measured() {
         AssetEntry::new(
             document_id.to_string(),
             "hud",
-            "acacia.uicore.compileduidocument",
+            "acacia.node.nodeasset",
             "assets/ui/hud.html",
         ),
     );

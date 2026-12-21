@@ -55,9 +55,9 @@ fn default_ffi_canvas() -> FfiUICanvas {
 fn compiled_document(markup: &str) -> Vec<u8> {
     let manifest =
         acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
-    acacia_ui_compiler::compile_ui_document("tests/ui.html", markup, &manifest)
-        .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"))
-        .to_bytes()
+    let asset = acacia_ui_compiler::compile_ui_document("tests/ui.html", markup, &manifest)
+        .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"));
+    acacia_node::binary::write::write_binary(&asset.0).expect("UI NodeAsset encodes")
 }
 
 /// The canvas a test document is built for: an overlay on the primary
@@ -91,7 +91,7 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, acacia_core::
         StatusCode::Ok
     );
 
-    let loader = acacia_ui_core::CompiledUIDocumentLoader;
+    let loader = acacia_node::NodeAssetLoader;
     let mut context = LoadContext::new(acacia_core::AssetId::new());
     let bytes = compiled_document(
         r#"<!DOCTYPE html><html><body><div id="panel" acacia-id="panel"><span id="label">old</span><div command="--play"><span id="child">go</span></div></div></body></html>"#,
@@ -115,9 +115,9 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, acacia_core::
 fn canvas_add_loads_document_through_asset_server() {
     let mut world = setup();
     let mut server = acacia_loader::AssetServer::new();
-    server.register_loader(acacia_ui_core::CompiledUIDocumentLoader);
+    server.register_loader(acacia_node::NodeAssetLoader);
     let document_id = acacia_core::AssetId::new();
-    let loaded = server.load_from_bytes::<acacia_ui_core::CompiledUIDocument>(
+    let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(
         document_id,
         &compiled_document(r#"<!DOCTYPE html><html><body><div id="loaded">hi</div></body></html>"#),
     );
@@ -313,7 +313,7 @@ fn action_app() -> (acacia_app::App, acacia_core::Entity) {
     let document = app
         .world
         .resource_mut::<acacia_loader::AssetServer>()
-        .load_from_bytes::<acacia_ui_core::CompiledUIDocument>(document_id, &compiled_document(ACTION_DOC));
+        .load_from_bytes::<acacia_node::NodeAsset>(document_id, &compiled_document(ACTION_DOC));
     assert!(document.get().is_some(), "the test document should load");
 
     let canvas = app.world.spawn();

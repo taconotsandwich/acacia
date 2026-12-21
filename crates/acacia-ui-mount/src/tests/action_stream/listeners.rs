@@ -237,14 +237,14 @@ fn remove(world: &mut World, element: Entity, listener: UIListenerId) -> bool {
     .unwrap()
 }
 
-fn replace(world: &mut World, canvas: Entity, document: &crate::CompiledUIDocument) -> bool {
+fn replace(world: &mut World, canvas: Entity, document: &acacia_node::NodeAsset) -> bool {
     crate::UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
         crate::systems::replace_canvas_state_document(world, state, document)
     })
     .unwrap()
 }
 
-fn changed_document() -> crate::CompiledUIDocument {
+fn changed_document() -> acacia_node::NodeAsset {
     crate::test_support::document(r#"<!DOCTYPE html><html><body><div id="replaced"></div></body></html>"#)
 }
 

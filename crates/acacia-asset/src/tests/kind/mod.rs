@@ -35,9 +35,6 @@ fn paths_map_to_canonical_asset_types() {
         "acacia.asset.script"
     );
     assert_eq!(asset_type_for_path("assets/readme.txt"), "acacia.loader.text");
-    assert_eq!(
-        asset_type_for_path("assets/ui/hud.html"),
-        "acacia.uicore.compileduidocument"
-    );
+    assert_eq!(asset_type_for_path("assets/ui/hud.html"), "acacia.node.nodeasset");
     assert_eq!(asset_type_for_path("assets/data.unknown"), "acacia.loader.bytes");
 }

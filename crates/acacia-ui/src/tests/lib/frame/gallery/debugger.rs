@@ -8,12 +8,12 @@ use acacia_core::AssetId;
 use acacia_input::InputPlugin;
 use acacia_inspection::InspectionProvider;
 use acacia_loader::Handle;
-use acacia_ui_core::CompiledUIDocument;
+use acacia_node::NodeAsset;
 use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentStore};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState};
 
-fn gallery_document(markup: &str) -> Handle<CompiledUIDocument> {
-    let handle = Handle::<CompiledUIDocument>::new(AssetId::new());
+fn gallery_document(markup: &str) -> Handle<NodeAsset> {
+    let handle = Handle::<NodeAsset>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
     handle

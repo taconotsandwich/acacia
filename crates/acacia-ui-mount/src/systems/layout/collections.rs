@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_ecs::World;
-use acacia_ui_core::compiled::collection::CompiledListLayout;
+use acacia_ui_core::node_document::UIListLayout;
 use acacia_ui_layout::computed_to_taffy;
 
 use crate::components::UILayoutState;
@@ -96,7 +96,7 @@ pub fn prepare(world: &World, state: &mut MountedUIInstance) {
                                 style.padding.left = taffy::LengthPercentage::length(padding + 16.0);
                             }
                             style.inset.right = taffy::LengthPercentageAuto::length(0.0);
-                            if let CompiledListLayout::Fixed { height, .. } = layout {
+                            if let UIListLayout::Fixed { height, .. } = layout {
                                 style.box_sizing = taffy::BoxSizing::BorderBox;
                                 style.size.height = taffy::Dimension::length(height);
                                 style.min_size.height = taffy::LengthPercentageAuto::length(height);
@@ -122,7 +122,7 @@ pub fn settle(world: &mut World, state: &mut MountedUIInstance) -> bool {
         let Some(layout) = state.virtual_list_layout(world, index, view.element) else {
             continue;
         };
-        if matches!(layout, CompiledListLayout::Variable { .. }) {
+        if matches!(layout, UIListLayout::Variable { .. }) {
             let measured: Vec<_> = state
                 .collections
                 .projection(index)

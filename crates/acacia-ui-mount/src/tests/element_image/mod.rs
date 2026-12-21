@@ -10,15 +10,16 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_gpu::{GpuTextureId, RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat, TextureStore};
+use acacia_node::NodeAsset;
 use acacia_rhi::Handle;
-use acacia_ui_core::{CompiledUIDocument, DomTree};
+use acacia_ui_core::DomTree;
 use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceId, UIImageSource};
 
 use super::{UIElementImage, UIElementImageRefusal, UIElementImages, set_element_image, ui_element_image_system};
 use crate::mounted::{MountedUIInstance, UIDocumentStore, UIHandleRefusal};
 
 /// A body holding one image element.
-fn built() -> Arc<CompiledUIDocument> {
+fn built() -> Arc<NodeAsset> {
     let mut dom = DomTree::new();
     let root = dom.root;
     let body = dom.add_node(root, "body");

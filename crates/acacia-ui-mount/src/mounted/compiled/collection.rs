@@ -5,12 +5,15 @@
 //! from it for each projected record, using the template's own offsets for
 //! bindings and writable text slots.
 
+use std::collections::HashMap;
+
 use acacia_core::Entity;
 use acacia_ui_api::{UICollectionFieldId, UICollectionId};
-use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget, CompiledItemSource, CompiledUIDocument};
 use acacia_ui_core::dom::{DomNode, DomTree};
+use acacia_ui_core::node_document::{UIBindingKind, UIBindingTarget, UIItemSource, UINodeDocument};
+use uuid::Uuid;
 
-use super::{derived_text_slots, push_compiled_node};
+use super::{derived_text_slots, push_node_subtree};
 
 /// One element offset inside an item template whose text may be replaced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,7 +29,7 @@ pub struct UITemplateTextSlot {
 pub struct UIItemTemplate {
     /// The template's own prototype tree, rooted at index zero.
     pub dom: DomTree,
-    pub compiled_nodes: Vec<acacia_ui_core::compiled::CompiledNodeId>,
+    pub node_ids: Vec<Uuid>,
     /// Every binding inside it, over that prototype tree's own offsets.
     pub bindings: Vec<UIItemBinding>,
     /// Every element of it whose text a projection may write.
@@ -46,9 +49,9 @@ pub struct UIItemBinding {
     /// The element offset inside the template's own prototype tree.
     pub element: u32,
     /// The typed property or inline custom property target it drives.
-    pub target: CompiledBindingTarget,
+    pub target: UIBindingTarget,
     /// Where its value comes from.
-    pub source: CompiledItemSource,
+    pub source: UIItemSource,
     /// Whether to negate the Boolean item value before driving `target`.
     pub inverted: bool,
 }
@@ -76,27 +79,27 @@ pub struct UICollectionField {
     /// The authored field name.
     pub name: String,
     /// The kind every binding that reads it agrees it carries.
-    pub kind: CompiledBindingKind,
+    pub kind: UIBindingKind,
 }
 
-/// Every item template `compiled` declares, as prototype trees of their own.
-pub fn item_templates(compiled: &CompiledUIDocument, base: Option<&str>) -> Vec<UIItemTemplate> {
-    compiled
-        .item_templates()
+/// Every item template `document` declares, as prototype trees of their own.
+pub fn item_templates(document: &UINodeDocument, base: Option<&str>) -> Vec<UIItemTemplate> {
+    document
+        .item_templates
         .iter()
         .enumerate()
         .map(|(index, template)| {
             let mut nodes: Vec<DomNode> = Vec::new();
-            let mut mounted = vec![None; compiled.nodes().len()];
-            push_compiled_node(compiled, template.root, None, &mut nodes, &mut mounted, base);
+            let mut mounted: HashMap<Uuid, u32> = HashMap::new();
+            push_node_subtree(document, template.root, None, &mut nodes, &mut mounted, base);
             let dom = DomTree::from_nodes(nodes, 0);
-            let bindings = compiled
-                .item_bindings()
+            let bindings = document
+                .item_bindings
                 .iter()
                 .filter(|binding| binding.template == index as u32)
                 .filter_map(|binding| {
                     Some(UIItemBinding {
-                        element: mounted.get(binding.element.value() as usize).copied()??,
+                        element: mounted.get(&binding.element).copied()?,
                         target: binding.target,
                         source: binding.source,
                         inverted: binding.inverted,
@@ -104,7 +107,7 @@ pub fn item_templates(compiled: &CompiledUIDocument, base: Option<&str>) -> Vec<
                 })
                 .collect();
             UIItemTemplate {
-                compiled_nodes: super::compiled_identities(&mounted, dom.nodes.len()),
+                node_ids: super::node_identities(&mounted, dom.nodes.len()),
                 text_slots: derived_text_slots(&dom),
                 dom,
                 bindings,

@@ -18,6 +18,7 @@ acacia-input = { path = "../acacia-input", default-features = false }
 acacia-input-core = { path = "../acacia-input-core" }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-ui-core = { path = "../acacia-ui-core" }
@@ -33,9 +34,6 @@ uuid.workspace = true
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
 acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support"] }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["action-maps"] }
-
-[build-dependencies]
-acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 
 [lints]
 workspace = true

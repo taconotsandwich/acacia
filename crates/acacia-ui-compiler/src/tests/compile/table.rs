@@ -1,6 +1,6 @@
 use super::{compile, document, kinds};
 use crate::diagnostic::UICompileErrorKind;
-use acacia_ui_core::compiled::CompiledUIDocument;
+use acacia_ui_core::node_document::{UINodeDocument, UINodeKind};
 
 const ROW: &str = concat!(
     r#"<template name="row"><tr acacia-item-key="$key" style="height: 20px">"#,
@@ -23,13 +23,18 @@ fn table_columns_compile_into_validated_header_and_cell_descriptors() {
         r#"<th name="label" acacia-field="label" style="width: 120px" acacia-sortable>Label</th>"#,
     ))
     .unwrap();
-    let table = &compiled.tables()[0];
+    let table = &compiled.tables[0];
     assert!(table.columns[0].sortable);
     assert_eq!(
         compiled.node(table.columns[0].header).unwrap().parent,
         Some(table.header)
     );
-    assert_eq!(CompiledUIDocument::from_bytes(&compiled.to_bytes()).unwrap(), compiled);
+    assert_eq!(
+        UINodeDocument::from_node_bytes(&compiled.to_node_bytes().unwrap())
+            .unwrap()
+            .1,
+        compiled
+    );
 }
 
 #[test]
@@ -46,11 +51,16 @@ fn table_columns_match_positionally_without_name_attributes() {
         </tr></thead></table>"#,
     ))
     .unwrap();
-    let columns = &compiled.tables()[0].columns;
+    let columns = &compiled.tables[0].columns;
     assert_eq!(columns.len(), 2);
     assert!(columns[0].sortable);
     assert!(!columns[1].sortable);
-    assert_eq!(CompiledUIDocument::from_bytes(&compiled.to_bytes()).unwrap(), compiled);
+    assert_eq!(
+        UINodeDocument::from_node_bytes(&compiled.to_node_bytes().unwrap())
+            .unwrap()
+            .1,
+        compiled
+    );
 }
 
 #[test]
@@ -89,10 +99,10 @@ fn formatted_table_columns_keep_order_when_stray_text_is_foster_parented() {
     };
     for separator in [" ", "\n  "] {
         let compiled = compile(&markup(separator, ["first", "second"])).unwrap();
-        let columns = &compiled.tables()[0].columns;
+        let columns = &compiled.tables[0].columns;
         assert_eq!(columns.len(), 2);
         for (column, name) in columns.iter().zip(["first", "second"]) {
-            assert_eq!(compiled.string(column.name), name);
+            assert_eq!(column.name, name);
         }
         assert!(compile(&markup(separator, ["second", "first"])).is_err());
     }
@@ -101,11 +111,11 @@ fn formatted_table_columns_keep_order_when_stray_text_is_foster_parented() {
     let [before, table] = children.as_slice() else {
         panic!("stray text is a sibling before the table");
     };
-    let acacia_ui_core::compiled::CompiledNodeKind::Text(text) = compiled.nodes()[before.value() as usize].kind else {
+    let UINodeKind::Text(text) = &compiled.node(*before).unwrap().kind else {
         panic!("the first body child is the foster-parented text");
     };
-    assert_eq!(compiled.string(text).trim(), "unexpected");
-    assert_eq!(*table, compiled.tables()[0].view);
+    assert_eq!(text.trim(), "unexpected");
+    assert_eq!(*table, compiled.tables[0].view);
 }
 
 #[test]
@@ -125,10 +135,10 @@ fn a_named_column_takes_an_unnamed_cell_unless_another_cell_carries_its_name() {
         r#"<td acacia-bind-text="$item.label"></td><td acacia-bind-text="$item.status"></td>"#,
     ))
     .expect("unnamed cells take the names of the columns above them");
-    let names: Vec<&str> = compiled.tables()[0]
+    let names: Vec<&str> = compiled.tables[0]
         .columns
         .iter()
-        .map(|column| compiled.string(column.name))
+        .map(|column| column.name.as_str())
         .collect();
     assert_eq!(names, ["title", "state"]);
 

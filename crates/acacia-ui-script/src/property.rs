@@ -19,7 +19,7 @@ use acacia_value::Value;
 use super::{owner, read, write};
 use crate::arena::{UIMessageArena, arena_slice, arena_str};
 use crate::value::{binding_value, collection_key};
-use acacia_ui_mount::CompiledBindingTarget;
+use acacia_ui_mount::UIBindingTarget;
 use acacia_ui_mount::action_events::UIActionSink;
 use acacia_ui_mount::mounted::UIDocumentStore;
 use acacia_ui_mount::presentation::binding::{drive, writable};
@@ -268,7 +268,7 @@ fn set_state(
         // it, after the same question about whether the element offers it.
         _ => {
             let node = element_of(world, state, element)?;
-            let target = CompiledBindingTarget::Property(property);
+            let target = UIBindingTarget::Property(property);
             writable(world, state, node, target)?;
             Ok(drive(world, state, node, target, &value, None))
         }

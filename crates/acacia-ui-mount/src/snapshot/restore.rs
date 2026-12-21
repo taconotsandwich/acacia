@@ -1,9 +1,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_loader::{AssetLoader, LoadContext};
 use acacia_text::{TextComposition, TextFieldOp, TextFieldPolicy, TextFieldState};
 use acacia_ui_layout::DirtyFlags;
 
@@ -11,16 +9,16 @@ use super::{UISnapshotError, address, invalid, model::*};
 use crate::components::{UIComputedStyle, UIControlState, UIElement, UILayoutState, UIText};
 use crate::ecs_dom::{UIWorldViews, collect_pre_order, ui_parent};
 use crate::mounted::project::ProjectionGeometry;
-use crate::{CompiledUIDocumentLoader, MountedUIInstance, UIFocusModality, UIFocusScopeFrame};
+use crate::{MountedUIInstance, UIFocusModality, UIFocusScopeFrame};
 
 pub fn restore(world: &mut World, previous: &mut MountedUIInstance, snapshot: Snapshot) -> Result<(), UISnapshotError> {
-    let document = CompiledUIDocumentLoader
-        .load(&snapshot.document, &mut LoadContext::new(AssetId::NIL))
-        .map_err(invalid)?;
-    let mut state = crate::systems::build_canvas_state_from_doc(
+    let asset = snapshot.document.to_node_asset().map_err(invalid)?;
+    let ui_document = Arc::new(snapshot.document.clone());
+    let mut state = crate::systems::canvas_sync::build_canvas_state_from_parsed(
         world,
         previous.canvas,
-        &document,
+        Arc::new(asset),
+        ui_document,
         snapshot.document_key.as_deref(),
         crate::systems::UICanvasBuildConfig::from_state(previous),
     );
@@ -60,7 +58,7 @@ fn populate(
     if state
         .authored_nodes
         .iter()
-        .filter_map(|&entity| address::compiled_id_of(world, entity))
+        .filter_map(|&entity| address::node_id_of(world, entity))
         .any(|id| !addresses.contains(&Address::Authored(id)))
     {
         return Err(invalid("snapshot is missing an authored node"));

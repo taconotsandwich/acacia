@@ -14,9 +14,8 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_ecs::{Children, World};
 use acacia_ui_api::{UICollectionId, UIPropertyId};
-use acacia_ui_core::compiled::collection::CompiledListLayout;
 use acacia_ui_core::dom::DomNode;
-use acacia_ui_core::{CompiledBindingTarget, CompiledItemSource};
+use acacia_ui_core::node_document::{UIBindingTarget, UIItemSource, UIListLayout};
 use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
 use acacia_ui_style::{
     ComputedStyle, ContainIntrinsicBlockSize, LengthPercentageAuto, MediaEnvironment, StyleContext, StyleResolver,
@@ -526,14 +525,11 @@ impl MountedUIInstance {
     fn materialize(&mut self, world: &mut World, template: &UIItemTemplate) -> ProjectedItem {
         let mut nodes = Vec::with_capacity(template.dom.nodes.len());
         for (offset, dom_node) in template.dom.nodes.iter().enumerate() {
-            let compiled_id = template.compiled_nodes.get(offset).copied();
+            let node_id = template.node_ids.get(offset).copied();
             let entity = if dom_node.is_text() {
-                spawn_ui_text(
-                    world,
-                    UIText::new(self.canvas, dom_node.text().unwrap_or(""), compiled_id),
-                )
+                spawn_ui_text(world, UIText::new(self.canvas, dom_node.text().unwrap_or(""), node_id))
             } else {
-                spawn_ui_element(world, UIElement::from_dom_node(self.canvas, dom_node, compiled_id))
+                spawn_ui_element(world, UIElement::from_dom_node(self.canvas, dom_node, node_id))
             };
             nodes.push(entity);
         }
@@ -718,7 +714,7 @@ impl MountedUIInstance {
 
     /// Resolve a virtual collection's row height or intrinsic block-size estimate
     /// from the item template root's CSS computed style.
-    pub fn virtual_list_layout(&self, world: &World, index: usize, element: Entity) -> Option<CompiledListLayout> {
+    pub fn virtual_list_layout(&self, world: &World, index: usize, element: Entity) -> Option<UIListLayout> {
         let view = self.collection_views.get(index)?;
         let overscan = view.overscan?;
         let template = self.item_templates.get(view.template as usize)?;
@@ -760,7 +756,7 @@ impl MountedUIInstance {
             && height.is_finite()
             && height > 0.0
         {
-            return Some(CompiledListLayout::Fixed { height, overscan });
+            return Some(UIListLayout::Fixed { height, overscan });
         }
         let estimate = match computed.contain_intrinsic_block_size {
             ContainIntrinsicBlockSize::AutoLength(est) | ContainIntrinsicBlockSize::Length(est)
@@ -773,7 +769,7 @@ impl MountedUIInstance {
                 _ => 24.0,
             },
         };
-        Some(CompiledListLayout::Variable { estimate, overscan })
+        Some(UIListLayout::Variable { estimate, overscan })
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -792,8 +788,8 @@ impl MountedUIInstance {
             .iter()
             .filter(|binding| binding.element == template.dom.root)
             .filter_map(|binding| match binding.target {
-                CompiledBindingTarget::CustomProperty { declaration } => Some(declaration as usize),
-                CompiledBindingTarget::Property(_) => None,
+                UIBindingTarget::CustomProperty { declaration } => Some(declaration as usize),
+                UIBindingTarget::Property(_) => None,
             })
             .collect();
         if bound_declarations.is_empty() {
@@ -869,15 +865,13 @@ impl MountedUIInstance {
 /// What one binding of one projected copy carries for `record`.
 fn item_value(binding: &UIItemBinding, record: &UICollectionRecord, position: usize) -> Option<UIBindingValue> {
     match binding.source {
-        CompiledItemSource::Field(field) => record.field(field).cloned(),
-        CompiledItemSource::Key => Some(match binding.target {
-            CompiledBindingTarget::Property(UIPropertyId::SELECTED_KEY) => {
-                UIBindingValue::CollectionKey(record.key.clone())
-            }
+        UIItemSource::Field(field) => record.field(field).cloned(),
+        UIItemSource::Key => Some(match binding.target {
+            UIBindingTarget::Property(UIPropertyId::SELECTED_KEY) => UIBindingValue::CollectionKey(record.key.clone()),
             _ => UIBindingValue::text(key_text(&record.key)),
         }),
-        CompiledItemSource::Index => Some(match binding.target {
-            CompiledBindingTarget::Property(UIPropertyId::SELECTED_INDEX) => UIBindingValue::integer(position as i64),
+        UIItemSource::Index => Some(match binding.target {
+            UIBindingTarget::Property(UIPropertyId::SELECTED_INDEX) => UIBindingValue::integer(position as i64),
             _ => UIBindingValue::text(position.to_string()),
         }),
     }

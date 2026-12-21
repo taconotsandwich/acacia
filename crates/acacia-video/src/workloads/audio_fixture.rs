@@ -59,10 +59,9 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
         app.world
             .resource_mut::<VideoState>()
             .allow_filesystem_root(std::path::PathBuf::from(&directory));
-        acacia_ui_compiler::CompiledUIDocument::from_bytes(
-            &std::fs::read(document_path(std::path::Path::new(&directory), markup)).expect("prepared audio sync UI"),
-        )
-        .expect("decode prepared audio sync UI")
+        let bytes =
+            std::fs::read(document_path(std::path::Path::new(&directory), markup)).expect("prepared audio sync UI");
+        acacia_node::NodeAsset(acacia_node::binary::read::read_binary(&bytes).expect("decode prepared audio sync UI"))
     } else {
         compile_document(markup)
     };
@@ -131,7 +130,7 @@ pub(crate) fn settings(app: &mut acacia_app::App, entity: acacia_core::Entity) -
 }
 
 #[cfg(all(feature = "audio", feature = "ui"))]
-fn compile_document(markup: &str) -> acacia_ui_compiler::CompiledUIDocument {
+fn compile_document(markup: &str) -> acacia_node::NodeAsset {
     assert!(
         std::env::var_os("ACACIA_BENCH_RUN").is_none(),
         "UI fixtures must be prepared before running"
@@ -164,6 +163,8 @@ pub(crate) fn prepare_audio_sync(directory: &std::path::Path) {
             "<div><Video id=\"clip\" src=\"{}\" autoplay=\"true\" loop=\"true\"/></div>",
             path.to_string_lossy()
         );
-        std::fs::write(document_path(directory, &markup), compile_document(&markup).to_bytes()).unwrap();
+        let compiled = compile_document(&markup);
+        let bytes = acacia_node::binary::write::write_binary(&compiled.0).unwrap();
+        std::fs::write(document_path(directory, &markup), bytes).unwrap();
     }
 }

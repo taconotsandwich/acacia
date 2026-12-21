@@ -306,9 +306,9 @@ const HUD_MARKUP: &str = r##"
 fn compiled_ui_document(markup: &str) -> Vec<u8> {
     let manifest =
         acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
-    acacia_ui_compiler::compile_ui_document("assets/ui/hud.html", markup, &manifest)
-        .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"))
-        .to_bytes()
+    let asset = acacia_ui_compiler::compile_ui_document("assets/ui/hud.html", markup, &manifest)
+        .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"));
+    acacia_node::binary::write::write_binary(&asset.0).expect("encode compiled UI NodeAsset")
 }
 
 #[test]
@@ -329,7 +329,7 @@ fn render_ui_canvas_overlay_to_image() {
 id = "{UI_DOCUMENT_ID}"
 path = "assets/ui/hud.html"
 key = "project://assets/ui/hud.html"
-type_name = "acacia.uicore.compileduidocument"
+type_name = "acacia.node.nodeasset"
 
 [assets.importer]
 importer_id = "ui-document"
@@ -374,7 +374,7 @@ importer_id = "ui-document"
             outputs: vec![acacia_asset::ManifestOutput {
                 asset_id,
                 subasset: None,
-                type_name: "acacia.uicore.compileduidocument".to_string(),
+                type_name: "acacia.node.nodeasset".to_string(),
                 object_sha256,
                 dependencies: Vec::new(),
             }],

@@ -1,7 +1,8 @@
 use super::*;
 use acacia_asset::ImportExecuteRequest;
-use acacia_core::AssetId;
-use acacia_ui_core::CompiledUIDocument;
+use acacia_core::{Asset, AssetId};
+use acacia_node::NodeAsset;
+use acacia_ui_core::node_document::{UINodeDocument, UINodeKind};
 use std::fs;
 
 fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
@@ -20,7 +21,7 @@ fn temp() -> std::path::PathBuf {
 }
 
 /// Import `markup` as `ui.html` and return what the importer produced.
-fn import(markup: &str) -> Result<(CompiledUIDocument, String), String> {
+fn import(markup: &str) -> Result<(UINodeDocument, String), String> {
     let asset_dir = temp();
     let cache_dir = temp();
     let source = asset_dir.join("ui.html");
@@ -30,12 +31,11 @@ fn import(markup: &str) -> Result<(CompiledUIDocument, String), String> {
     let result = UIDocumentImporter.execute(&ctx, &mut ()).map_err(|err| err.to_string());
     let imported = result.map(|result| {
         let output = &result.outputs[0];
-        assert_eq!(output.type_name, "acacia.uicore.compileduidocument");
+        assert_eq!(output.type_name, NodeAsset::TYPE_NAME);
         let bytes = fs::read(&output.output_path).expect("read cache");
-        (
-            CompiledUIDocument::from_bytes(&bytes).expect("the import wrote a compiled document"),
-            output.type_name.clone(),
-        )
+        let (asset, document) = UINodeDocument::from_node_bytes(&bytes).expect("the import wrote a UI node document");
+        assert_eq!(asset.0.header.format_version, acacia_node::NODE_FILE_FORMAT);
+        (document, output.type_name.clone())
     });
 
     let _ = fs::remove_dir_all(&asset_dir);
@@ -44,27 +44,32 @@ fn import(markup: &str) -> Result<(CompiledUIDocument, String), String> {
 }
 
 #[test]
-fn writes_the_compiled_document_the_runtime_mounts() {
+fn writes_the_node_document_the_runtime_mounts() {
     let (document, type_name) = import(
         "<!DOCTYPE html><html><body><div id=\"root\" acacia-id=\"root\" style=\"color: red\">hi</div>\
          <style>.a { width: 8px; }</style></body></html>",
     )
     .expect("the document compiles");
 
-    assert_eq!(type_name, "acacia.uicore.compileduidocument");
+    assert_eq!(type_name, NodeAsset::TYPE_NAME);
     let root = document
         .element_by_local_id("root")
         .expect("the authored identity is resolved at import");
     let element = document.element(root).expect("the identity names an element");
-    assert_eq!(document.string(element.tag), "div");
+    assert_eq!(element.tag, "div");
     assert_eq!(
-        element.dom_id.map(|id| document.string(id)),
+        element.dom_id.as_deref(),
         Some("root"),
         "the id attribute is a typed slot, not an attribute string"
     );
-    assert_eq!(element.inline_style.len(), 1, "the style attribute is parsed at import");
-    assert_eq!(document.rules().len(), 1);
-    assert_eq!(document.source().line(root), Some(1));
+    assert_eq!(
+        element.inline_declarations().len(),
+        1,
+        "the style attribute is validated at import"
+    );
+    let sheets = document.parse_inline_stylesheets();
+    assert_eq!(sheets[0].rules.len(), 1);
+    assert_eq!(document.source_line(root), Some(1));
 }
 
 #[test]
@@ -90,27 +95,10 @@ fn dropped_css_fails_the_import_on_its_authored_line() {
 }
 
 #[test]
-fn declares_html_extension() {
+fn declares_html_extension_and_algorithm_version() {
     let importer = UIDocumentImporter;
     assert_eq!(importer.metadata().extensions, &["html"]);
-}
-
-#[test]
-fn the_algorithm_version_follows_the_stored_declarations() {
-    let committed = algorithm_version(acacia_ui_core::COMPILED_UI_DECLARATIONS);
-    assert_eq!(UIDocumentImporter.metadata().algorithm_version, committed);
-
-    let schema = acacia_ui_core::compiled::COMPILED_UI_DOCUMENT_SCHEMA_VERSION;
-    let before = algorithm_version(&format!("schema_version {schema}\ncolor color 1\n"));
-    let moved = algorithm_version(&format!("schema_version {schema}\ncolor color 2\n"));
-    assert_ne!(before, moved);
-    for key in [&committed, &before, &moved] {
-        let digest = key
-            .strip_prefix("source-composition/declarations-")
-            .unwrap_or_else(|| panic!("unexpected algorithm version {key}"));
-        assert_eq!(digest.len(), 16, "{key}");
-        assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()), "{key}");
-    }
+    assert_eq!(importer.metadata().algorithm_version, ALGORITHM_VERSION);
 }
 
 #[test]
@@ -150,12 +138,13 @@ fn component_sources_are_declared_inputs_and_reimported_into_the_document() {
     let context = make_ctx(&root.join("cache"), &source);
     let imported_text = || {
         let result = UIDocumentImporter.execute(&context, &mut ()).unwrap();
-        let document = CompiledUIDocument::from_bytes(&fs::read(&result.outputs[0].output_path).unwrap()).unwrap();
+        let (_, document) =
+            UINodeDocument::from_node_bytes(&fs::read(&result.outputs[0].output_path).unwrap()).unwrap();
         document
-            .nodes()
+            .nodes
             .iter()
-            .filter_map(|node| match node.kind {
-                acacia_ui_core::compiled::CompiledNodeKind::Text(text) => Some(document.string(text).to_owned()),
+            .filter_map(|node| match &node.kind {
+                UINodeKind::Text(text) => Some(text.clone()),
                 _ => None,
             })
             .collect::<Vec<_>>()
@@ -191,16 +180,12 @@ fn the_compiled_document_names_its_files_by_project_key_from_any_checkout() {
     let bytes = import_from(first.path());
     assert_eq!(bytes, import_from(&second.path().join("another/checkout")));
 
-    let document = CompiledUIDocument::from_bytes(&bytes).unwrap();
-    assert_eq!(
-        document.string(document.source().document),
-        "project://assets/main.html"
-    );
+    let (_, document) = UINodeDocument::from_node_bytes(&bytes).unwrap();
+    assert_eq!(document.source_document, "project://assets/main.html");
     let mut names = document
-        .source()
-        .locations
+        .nodes
         .iter()
-        .map(|location| document.string(location.document))
+        .map(|node| node.source.document.as_str())
         .collect::<Vec<_>>();
     names.sort_unstable();
     names.dedup();

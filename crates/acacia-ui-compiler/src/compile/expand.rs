@@ -1,6 +1,7 @@
-//! Expanding a component instance into the nodes a runtime mounts.
+//! Expanding a component instance into node-instance nodes inside the `NodeFile`.
 
-use acacia_ui_core::compiled::{CompiledComponentInstance, CompiledInstanceId, CompiledNodeId, CompiledStringId};
+use acacia_ui_core::node_document::{UI_NODE_NAMESPACE, UIComponentInstanceMeta, UISourceLocation};
+use uuid::Uuid;
 
 use crate::compile::component::{ComponentDefinition, is_use_attribute};
 use crate::compile::{DocumentBuilder, Expansion};
@@ -8,16 +9,16 @@ use crate::diagnostic::UICompileErrorKind;
 use crate::source::{UISourceDocument, UISourceElement, UISourceRange};
 
 impl DocumentBuilder<'_> {
-    /// Replace one component instance tag with the component's body, appending
-    /// whatever it expands into to `out`.
+    /// Replace one component instance tag with the component's body, recording
+    /// a node instance whose nodes derive UUIDs via `acacia_node::remap_descendant_id`.
     pub(crate) fn expand_use(
         &mut self,
         source: &UISourceDocument,
         index: u32,
         element: &UISourceElement,
         range: UISourceRange,
-        parent: Option<CompiledNodeId>,
-        out: &mut Vec<CompiledNodeId>,
+        parent: Option<Uuid>,
+        out: &mut Vec<Uuid>,
     ) {
         let name = element.tag.clone();
         let Some(definition) = self.components.get(&name).cloned() else {
@@ -33,11 +34,16 @@ impl DocumentBuilder<'_> {
         let Some(fills) = self.collect_fills(source, index, &definition, range) else {
             return;
         };
-        let instance = self.push_instance(&name, range);
+        let def_doc = self.documents[definition.range.document as usize].clone();
+        let source_path = format!("{def_doc}#{name}");
+        let instance_root = self.push_instance(&name, &source_path, range);
         let mut stack = self.expansion.stack.clone();
         stack.push(name);
         self.open_frame(Expansion {
-            instance: Some(instance),
+            instance: Some(instance_root),
+            source_path: Some(source_path),
+            has_emitted_root: false,
+            local_seq: 0,
             arguments,
             stack,
             fills,
@@ -50,23 +56,25 @@ impl DocumentBuilder<'_> {
         self.close_frame();
     }
 
-    /// Record the instance this expansion mounts under.
-    fn push_instance(&mut self, name: &str, range: UISourceRange) -> CompiledInstanceId {
-        let component = self.strings.intern(name);
-        let id = CompiledInstanceId::new(self.instances.len() as u32);
-        self.instances.push(CompiledComponentInstance {
-            component,
+    fn push_instance(&mut self, name: &str, source_path: &str, range: UISourceRange) -> Uuid {
+        let seq = self.instances.len() as u32;
+        let id = Uuid::new_v5(
+            &UI_NODE_NAMESPACE,
+            format!("{}:instance:{source_path}:{seq}", self.document).as_bytes(),
+        );
+        self.instances.push(UIComponentInstanceMeta {
+            id,
+            component: name.to_owned(),
+            source_path: source_path.to_owned(),
             parent: self.expansion.instance,
-            source: acacia_ui_core::compiled::CompiledSourceLocation {
-                document: self.strings.intern(&self.documents[range.document as usize]),
+            source: UISourceLocation {
+                document: self.documents[range.document as usize].clone(),
                 line: range.start,
             },
         });
         id
     }
 
-    /// The value every parameter takes at one use site, or `None` when the
-    /// site does not supply a set the definition accepts.
     fn bind_arguments(
         &mut self,
         definition: &ComponentDefinition,
@@ -127,14 +135,6 @@ impl DocumentBuilder<'_> {
         (!rejected).then_some(arguments)
     }
 
-    /// Replace every `$parameter` in `text` with the value this expansion
-    /// bound it to.
-    ///
-    /// Outside a component body nothing is substituted: a `$` an author wrote
-    /// in ordinary content is ordinary content. The open component stack, not
-    /// the instance, decides that: content projected into a slot is compiled
-    /// under the component that holds it but reads the scope it was written
-    /// in, so a `$` written at document scope stays a `$` wherever it lands.
     pub(crate) fn substitute(&mut self, text: &str, range: UISourceRange) -> String {
         if self.expansion.stack.is_empty() || !text.contains('$') {
             return text.to_owned();
@@ -168,13 +168,6 @@ impl DocumentBuilder<'_> {
         out
     }
 
-    /// Substitute `text` and intern the result.
-    pub(crate) fn intern_substituted(&mut self, text: &str, range: UISourceRange) -> CompiledStringId {
-        let text = self.substitute(text, range);
-        self.strings.intern(&text)
-    }
-
-    /// The value this expansion bound `name` to.
     fn argument(&self, name: &str) -> Option<String> {
         self.expansion
             .arguments
@@ -183,7 +176,6 @@ impl DocumentBuilder<'_> {
             .map(|(_, value)| value.clone())
     }
 
-    /// Move everything the definition reader found into the error list.
     pub(crate) fn drain_pending(&mut self) {
         for (range, kind) in std::mem::take(&mut self.pending) {
             self.error(range, kind);
@@ -191,7 +183,6 @@ impl DocumentBuilder<'_> {
     }
 }
 
-/// How much of `text` a `$` reference names.
 fn reference_end(text: &str) -> usize {
     let mut end = 0;
     for (offset, character) in text.char_indices() {

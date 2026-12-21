@@ -18,7 +18,7 @@
 
 use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringManifest, UIAuthoringObligation, UIPropertyId};
 use acacia_ui_compiler::{
-    CompiledBindingKind, UIAuthoredElementRole, UIComponentDescription, UIDocumentDescription, UISourceDocument,
+    UIAuthoredElementRole, UIBindingKind, UIComponentDescription, UIDocumentDescription, UISourceDocument,
     authored_element_role, binding_attribute,
 };
 
@@ -69,16 +69,16 @@ impl UIAuthoringControl {
     }
 }
 
-impl From<CompiledBindingKind> for UIAuthoringControl {
-    fn from(kind: CompiledBindingKind) -> Self {
+impl From<UIBindingKind> for UIAuthoringControl {
+    fn from(kind: UIBindingKind) -> Self {
         match kind {
-            CompiledBindingKind::Boolean => Self::Boolean,
-            CompiledBindingKind::Integer => Self::Integer,
-            CompiledBindingKind::Number => Self::unranged_number(),
-            CompiledBindingKind::Text => Self::Text,
-            CompiledBindingKind::Asset => Self::Asset,
-            CompiledBindingKind::CollectionKey => Self::CollectionKey,
-            CompiledBindingKind::CollectionKeys => Self::CollectionKeys,
+            UIBindingKind::Boolean => Self::Boolean,
+            UIBindingKind::Integer => Self::Integer,
+            UIBindingKind::Number => Self::unranged_number(),
+            UIBindingKind::Text => Self::Text,
+            UIBindingKind::Asset => Self::Asset,
+            UIBindingKind::CollectionKey => Self::CollectionKey,
+            UIBindingKind::CollectionKeys => Self::CollectionKeys,
         }
     }
 }

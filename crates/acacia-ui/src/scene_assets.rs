@@ -1,10 +1,11 @@
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
-use acacia_node::NodeFile;
+use acacia_node::{NodeAsset, NodeFile};
 use cssparser::{Parser, Token};
 
-use acacia_ui_core::{CascadingStyleSheets, CompiledUIDocument};
+use acacia_ui_core::CascadingStyleSheets;
+use acacia_ui_core::node_document::{UINodeDocument, UINodeKind, is_ui_node_file};
 
 /// Dependency metadata only: loading and activation belong to the node barrier.
 pub(crate) fn collect(
@@ -19,49 +20,47 @@ pub(crate) fn collect(
     let mut references = Vec::new();
     let mut uses_fonts = false;
     for &id in ids {
-        if let Some(document) = server
-            .get_handle::<CompiledUIDocument>(id)
-            .and_then(|handle| handle.get())
+        if let Some(node_asset) = server.get_handle::<NodeAsset>(id).and_then(|handle| handle.get())
+            && is_ui_node_file(&node_asset.0)
+            && let Ok(document) = UINodeDocument::from_node_asset(&node_asset)
         {
             uses_fonts = true;
             let base = server.id_to_path(id);
             let base = base.as_deref().filter(|key| !key.starts_with("asset:"));
             if let Some(key) = server.id_to_path(id) {
-                for link in document.stylesheet_links() {
-                    let href = document.string(link.href);
+                for href in document.stylesheet_links() {
                     let resolved = acacia_ui_mount::systems::canvas_sync::resolve_css_href(&key, href)
                         .unwrap_or_else(|| format!("invalid stylesheet link '{href}' from '{key}'"));
                     push_ref(&mut references, &resolved, None);
                 }
             }
-            for node in document.nodes() {
-                let acacia_ui_core::compiled::CompiledNodeKind::Element(element) = &node.kind else {
+            for node in &document.nodes {
+                let UINodeKind::Element(element) = &node.kind else {
                     continue;
                 };
-                if matches!(document.string(element.tag), "img" | "video" | "source") {
-                    for attribute in &element.attributes {
-                        if matches!(document.string(attribute.name), "src" | "poster") {
-                            let value = document.string(attribute.value);
-                            if !value.starts_with('$') {
-                                push_ref(&mut references, value, base);
-                            }
+                if matches!(element.tag.as_str(), "img" | "video" | "source") {
+                    for (name, value) in &element.attributes {
+                        if matches!(name.as_str(), "src" | "poster") && !value.starts_with('$') {
+                            push_ref(&mut references, value, base);
                         }
                     }
                 }
-                declarations(&element.inline_style, base, &mut references);
+                let inline = element.inline_declarations();
+                declarations(&inline, base, &mut references);
             }
-            for rule in document.rules() {
-                declarations(&rule.declarations, base, &mut references);
-            }
-            for keyframes in document.keyframes() {
-                for block in &keyframes.blocks {
-                    declarations(&block.declarations, base, &mut references);
+            for sheet in document.parse_inline_stylesheets() {
+                for rule in sheet.rules.iter() {
+                    declarations(&rule.declarations, base, &mut references);
                 }
-            }
-            for face in document.font_faces() {
-                let src = document.string(face.src);
-                if !src.is_empty() {
-                    push_ref(&mut references, src, None);
+                for keyframes in &sheet.keyframes {
+                    for block in &keyframes.blocks {
+                        declarations(&block.declarations, base, &mut references);
+                    }
+                }
+                for face in &sheet.font_faces {
+                    if !face.src.is_empty() {
+                        push_ref(&mut references, &face.src, None);
+                    }
                 }
             }
         }

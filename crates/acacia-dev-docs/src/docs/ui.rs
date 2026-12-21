@@ -10,7 +10,7 @@ use acacia_ui_api::{
     UIAuthoringObligation, UISelectionMode,
 };
 use acacia_ui_core::authoring::BIND_STYLE_ATTRIBUTE;
-use acacia_ui_core::compiled::{CompiledBindingSurface, binding_attributes, binding_selection_mode, bound_property};
+use acacia_ui_core::node_document::{UIBindingSurface, binding_attributes, binding_selection_mode, bound_property};
 use acacia_ui_core::{UIAuthoredElementRole, authored_element_is_void, authored_element_role};
 use acacia_ui_style::property::registry::{
     UIDamage, UIPropertyDescriptor, descriptor_by_name, longhand_css_name, shorthand_longhands,
@@ -196,7 +196,7 @@ fn package_facts(manifest: &UIAuthoringManifest, entry: &UIAuthoringEntry) -> Ve
 /// a binding to drive. Each is answered as the attribute that declares it.
 fn bindings_on(tag: &str) -> impl Iterator<Item = &'static str> + '_ {
     let mounts = authored_element_role(tag) == UIAuthoredElementRole::Mounted;
-    let surface = CompiledBindingSurface {
+    let surface = UIBindingSurface {
         tag,
         input_type: None,
         selection_mode: UISelectionMode::for_element(tag, None, None),

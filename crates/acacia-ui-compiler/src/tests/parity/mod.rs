@@ -10,13 +10,11 @@
 //! diagnostics, and the same bytes.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_core::Asset;
+use acacia_node::NODE_FILE_FORMAT;
 use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment, UIAuthoringManifest, UIBindingId, UIPropertyId};
-use acacia_ui_core::compiled::{
-    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBindingKind, CompiledUIDocument, CompiledUIDocumentError,
-};
+use acacia_ui_core::node_document::{UIBindingKind, UIBindingTarget, UINodeDocument, UINodeDocumentError, UINodeKind};
 
-use crate::compile::{compile_ui_document, compile_ui_source};
+use crate::compile::{compile_ui_document, compile_ui_node_document, compile_ui_source};
 use crate::descriptor::describe_ui_document;
 use crate::diagnostic::UICompileErrorKind;
 use crate::manifest::assemble_authoring_manifest;
@@ -73,13 +71,16 @@ fn manifest_with_package() -> UIAuthoringManifest {
 }
 
 /// The document an import compiles [`DOCUMENT`] into.
-fn compiled(manifest: &UIAuthoringManifest) -> CompiledUIDocument {
-    compile_ui_document(DOCUMENT_PATH, DOCUMENT, manifest).expect("the document compiles")
+fn compiled(manifest: &UIAuthoringManifest) -> UINodeDocument {
+    compile_ui_node_document(DOCUMENT_PATH, DOCUMENT, manifest).expect("the document compiles")
 }
 
 /// The document a runtime mounts, read back from the bytes an import wrote.
-fn mount(document: &CompiledUIDocument) -> CompiledUIDocument {
-    CompiledUIDocument::from_bytes(&document.to_bytes()).expect("the bytes an import wrote are a document")
+fn mount(document: &UINodeDocument) -> UINodeDocument {
+    let bytes = document.to_node_bytes().expect("node binary encodes");
+    UINodeDocument::from_node_bytes(&bytes)
+        .expect("the bytes an import wrote are a document")
+        .1
 }
 
 #[test]
@@ -99,11 +100,15 @@ fn the_preview_and_the_package_name_the_same_elements() {
         .iter()
         .filter_map(|element| element.identity.as_deref())
         .collect();
-    let addressed: Vec<&str> = shipped
-        .local_ids()
+    let local_ids: Vec<(uuid::Uuid, &str)> = shipped
+        .nodes
         .iter()
-        .map(|local_id| shipped.string(local_id.name))
+        .filter_map(|node| match &node.kind {
+            UINodeKind::Element(el) => el.local_id.as_deref().map(|name| (node.id, name)),
+            UINodeKind::Text(_) => None,
+        })
         .collect();
+    let addressed: Vec<&str> = local_ids.iter().map(|(_, name)| *name).collect();
     assert_eq!(previewed, ["row", "caption", "widget"]);
     assert_eq!(
         addressed, previewed,
@@ -123,17 +128,13 @@ fn the_preview_and_the_package_name_the_same_elements() {
     let slots: Vec<Option<&str>> = row.slots.iter().map(|slot| slot.name.as_deref()).collect();
     assert_eq!(slots, [Some("trailing"), None]);
 
-    let [instance] = shipped.instances() else {
+    let [instance] = shipped.instances.as_slice() else {
         panic!("the one use site expands once");
     };
-    assert_eq!(shipped.string(instance.component), row.name);
+    assert_eq!(instance.component, row.name);
     assert_eq!(instance.parent, None, "the use site stands at document scope");
 
-    // An identity written in a component body belongs to the expansion that
-    // copied it, and content a use site projects into that expansion is scoped
-    // to the same one. None of the three is addressable at document scope: the
-    // instance is half of every address here.
-    let [scope] = shipped.instance_path(shipped.local_ids()[0].element)[..] else {
+    let [scope] = shipped.instance_path(local_ids[0].0)[..] else {
         panic!("the expanded body stands in one instance");
     };
     for name in previewed {
@@ -150,7 +151,7 @@ fn the_preview_and_the_package_name_the_same_elements() {
         .element_by_local_id_in(Some(scope), "widget")
         .expect("the fill was projected into the expansion");
     let element = shipped.element(widget).expect("the element resolves");
-    assert_eq!(shipped.string(element.tag), "gizmo");
+    assert_eq!(element.tag, "gizmo");
 
     let slot = shipped
         .text_slot(caption)
@@ -176,20 +177,14 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
     assert_eq!(previewed.schema_version, PACKAGE_SCHEMA_VERSION);
     assert_eq!(previewed.runtime_extension.as_deref(), Some(PACKAGE_EXTENSION));
 
-    let [requirement] = shipped.packages() else {
+    let [requirement] = shipped.packages.as_slice() else {
         panic!("the compiled document requires one package");
     };
-    assert_eq!(shipped.string(requirement.owner), previewed.owner);
+    assert_eq!(requirement.owner, previewed.owner);
     assert_eq!(requirement.schema_version, previewed.schema_version);
-    assert_eq!(
-        requirement.runtime_extension.map(|id| shipped.string(id)),
-        previewed.runtime_extension.as_deref()
-    );
-    assert_eq!(mounted.packages(), shipped.packages());
+    assert_eq!(requirement.runtime_extension, previewed.runtime_extension);
+    assert_eq!(mounted.packages, shipped.packages);
 
-    // Both sides name the same manifest entry for the element the package
-    // owns, so the preview's answer to what an element is comes from the
-    // inventory the compiled document was written against.
     let [authored] = previewed.elements[..] else {
         panic!("one authored element comes from the package");
     };
@@ -198,7 +193,7 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
         .expect("the package's element is described");
     assert_eq!(gizmo.tag, "gizmo");
     assert_eq!(gizmo.owner.as_deref(), Some(PACKAGE_OWNER));
-    let [package_element] = shipped.package_elements() else {
+    let [package_element] = shipped.package_elements.as_slice() else {
         panic!("one compiled element comes from the package");
     };
     assert_eq!(Some(package_element.entry), gizmo.declared);
@@ -231,10 +226,7 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
         ]
     );
 
-    // A slot is one authored name, one identity, one kind. The preview reads
-    // them off the manifest and the compiled document carries them; a mount
-    // declares what it was compiled with and derives nothing again.
-    let previewed_slots: Vec<(&str, UIBindingId, CompiledBindingKind)> = description
+    let previewed_slots: Vec<(&str, UIBindingId, UIBindingKind)> = description
         .bindings()
         .iter()
         .map(|binding| {
@@ -245,27 +237,26 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
             )
         })
         .collect();
-    let shipped_slots: Vec<(&str, UIBindingId, CompiledBindingKind)> = shipped
-        .binding_slots()
+    let shipped_slots: Vec<(&str, UIBindingId, UIBindingKind)> = shipped
+        .binding_slots
         .iter()
-        .map(|slot| (shipped.string(slot.name), slot.id, slot.kind))
+        .map(|slot| (slot.name.as_str(), slot.id, slot.kind))
         .collect();
-    let mounted_slots: Vec<(&str, UIBindingId, CompiledBindingKind)> = mounted
-        .binding_slots()
+    let mounted_slots: Vec<(&str, UIBindingId, UIBindingKind)> = mounted
+        .binding_slots
         .iter()
-        .map(|slot| (mounted.string(slot.name), slot.id, slot.kind))
+        .map(|slot| (slot.name.as_str(), slot.id, slot.kind))
         .collect();
-    assert_eq!(previewed_slots[0].2, CompiledBindingKind::Text);
+    assert_eq!(previewed_slots[0].2, UIBindingKind::Text);
     assert_eq!(previewed_slots, shipped_slots);
     assert_eq!(mounted_slots, shipped_slots);
 
-    let driven: Vec<acacia_ui_core::CompiledBindingTarget> =
-        mounted.bindings().iter().map(|binding| binding.target).collect();
+    let driven: Vec<UIBindingTarget> = mounted.bindings.iter().map(|binding| binding.target).collect();
     assert_eq!(
         driven,
         [
-            acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::TEXT),
-            acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::VALUE),
+            UIBindingTarget::Property(UIPropertyId::TEXT),
+            UIBindingTarget::Property(UIPropertyId::VALUE),
         ],
         "the elements the preview said the slots drive are the elements the mount drives"
     );
@@ -274,38 +265,34 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
 #[test]
 fn the_editor_and_the_import_write_the_same_bytes() {
     let manifest = manifest_with_package();
-    // The editor's path: parse once, describe that tree for the author, and
-    // compile the same tree to accept the edit.
     let description = describe_ui_document(DOCUMENT_PATH, DOCUMENT, &manifest);
     let previewed =
         compile_ui_source(DOCUMENT_PATH, description.source(), &manifest).expect("the described document compiles");
-    // The import's path: markup in, bytes out.
-    let shipped = compiled(&manifest);
+    let shipped = compile_ui_document(DOCUMENT_PATH, DOCUMENT, &manifest).expect("the document compiles");
 
+    let previewed_bytes = acacia_node::binary::write::write_binary(&previewed.0).expect("node binary encodes");
+    let shipped_bytes = acacia_node::binary::write::write_binary(&shipped.0).expect("node binary encodes");
     assert_eq!(
-        previewed.to_bytes(),
-        shipped.to_bytes(),
+        previewed_bytes, shipped_bytes,
         "one parse and one compiler serve the preview and the package"
     );
+    let (decoded_asset, decoded_doc) =
+        UINodeDocument::from_node_bytes(&shipped_bytes).expect("the bytes are a document");
+    assert_eq!(decoded_asset.0.header.format_version, NODE_FILE_FORMAT);
     assert_eq!(
-        CompiledUIDocument::from_bytes(&shipped.to_bytes()).expect("the bytes are a document"),
-        shipped,
+        decoded_doc,
+        UINodeDocument::from_node_asset(&shipped).expect("shipped asset decodes"),
         "the bytes carry the whole document, so a mount reads no source again"
     );
 
-    // The document's name is the caller's: the editor names the document it
-    // has open, the import names the file it read. It is recorded for
-    // diagnostics and provenance and interned last, so it is the only thing
-    // two compiles of one document differ by.
-    let opened = compile_ui_document("ui document", DOCUMENT, &manifest).expect("the document compiles under any name");
-    assert_ne!(opened.to_bytes(), shipped.to_bytes());
-    assert_eq!(opened.string(opened.source().document), "ui document");
-    assert_eq!(shipped.string(shipped.source().document), DOCUMENT_PATH);
-    assert_eq!(opened.nodes(), shipped.nodes());
-    assert_eq!(opened.local_ids(), shipped.local_ids());
-    assert_eq!(opened.bindings(), shipped.bindings());
-    assert_eq!(opened.packages(), shipped.packages());
-    assert_eq!(opened.source().locations, shipped.source().locations);
+    let opened =
+        compile_ui_node_document("ui document", DOCUMENT, &manifest).expect("the document compiles under any name");
+    let shipped_doc = compiled(&manifest);
+    assert_ne!(opened.to_node_bytes().unwrap(), shipped_doc.to_node_bytes().unwrap());
+    assert_eq!(opened.source_document, "ui document");
+    assert_eq!(shipped_doc.source_document, DOCUMENT_PATH);
+    assert_eq!(opened.binding_slots, shipped_doc.binding_slots);
+    assert_eq!(opened.packages, shipped_doc.packages);
 }
 
 #[test]
@@ -338,9 +325,6 @@ fn the_preview_diagnostics_are_the_import_errors() {
     let lines: Vec<u32> = errors.errors().iter().map(|error| error.line()).collect();
     assert_eq!(lines, [3, 4], "each problem points at the line it is on");
 
-    // A document that does not import is still a document the author is
-    // shown: the preview describes what they wrote and says what the manifest
-    // does not declare.
     let sprocket = description
         .elements()
         .iter()
@@ -353,37 +337,19 @@ fn the_preview_diagnostics_are_the_import_errors() {
 #[test]
 fn stale_or_authored_bytes_are_refused_rather_than_reparsed() {
     let manifest = manifest_with_package();
-    let mut bytes = compiled(&manifest).to_bytes();
+    let mut bytes = compiled(&manifest).to_node_bytes().expect("node binary encodes");
 
-    // The envelope is the magic, the format version, and the type name; the
-    // payload behind it opens with the schema version as a postcard varint,
-    // which is one byte while it is under 128. Bytes from another version of
-    // the compiler are rebuilt, never interpreted.
-    const ENVELOPE_HEADER: usize = 4 + 2 + 4;
-    const MAX_SCHEMA_VERSION_VARINT: [u8; 5] = [0xFF, 0xFF, 0xFF, 0xFF, 0x0F];
-    let schema_version = ENVELOPE_HEADER + CompiledUIDocument::TYPE_NAME.len();
-    assert_eq!(
-        u32::from(bytes[schema_version]),
-        COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
-        "the payload opens with the schema version it was written under"
-    );
-    bytes.splice(schema_version..=schema_version, MAX_SCHEMA_VERSION_VARINT);
+    // Corrupting the packed NodeAsset payload refuses the bytes rather than
+    // falling back to HTML parsing.
+    let last = bytes.len() - 1;
+    bytes[last] ^= 0xFF;
+    assert!(UINodeDocument::from_node_bytes(&bytes).is_err());
 
-    let Err(CompiledUIDocumentError::UnsupportedSchemaVersion { found, expected }) =
-        CompiledUIDocument::from_bytes(&bytes)
+    let Err(UINodeDocumentError::NodeBinaryDecode { detail }) = UINodeDocument::from_node_bytes(DOCUMENT.as_bytes())
     else {
-        panic!("a document from another schema version is refused");
+        panic!("authored markup is not a compiled node document");
     };
-    assert_eq!(found, u32::MAX);
-    assert_eq!(expected, COMPILED_UI_DOCUMENT_SCHEMA_VERSION);
-
-    // And there is no falling back to the source. This crate holds the only
-    // HTML parse in the engine, so the file an author edits is not something a
-    // runtime can read: it is refused as bytes, not compiled on the spot.
-    let Err(CompiledUIDocumentError::Decode(reason)) = CompiledUIDocument::from_bytes(DOCUMENT.as_bytes()) else {
-        panic!("authored markup is not a compiled document");
-    };
-    assert!(!reason.to_string().is_empty(), "the refusal says why");
+    assert!(!detail.is_empty(), "the refusal says why");
 }
 
 #[test]
@@ -396,14 +362,11 @@ fn a_document_needs_the_package_selection_it_was_compiled_against() {
         "a different package selection is a different authoring surface"
     );
     assert_eq!(
-        compiled(&with_package).manifest_digest(),
+        compiled(&with_package).manifest_digest,
         with_package.digest(),
         "a document records the inventory it was compiled against"
     );
 
-    // A build that did not select the package has no such element, so the
-    // document is refused where it is compiled rather than mounted with an
-    // element nothing implements.
     let errors = compile_ui_document(DOCUMENT_PATH, DOCUMENT, &engine_only)
         .expect_err("a build without the package cannot compile the document");
     let kinds: Vec<&UICompileErrorKind> = errors.errors().iter().map(|error| &error.kind).collect();

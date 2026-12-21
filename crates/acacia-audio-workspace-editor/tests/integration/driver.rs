@@ -12,8 +12,8 @@ use acacia_window::{
     WindowEventKind, WindowId, WindowInputFrames, WindowMenus, WindowState, Windows,
 };
 use {
+    acacia_node::{NodeAsset, NodeAssetLoader},
     acacia_ui::UIPlugin,
-    acacia_ui_core::CompiledUIDocumentLoader,
     acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentStore},
 };
 
@@ -181,16 +181,16 @@ fn compiled_document_bytes(markup: &str) -> Vec<u8> {
         .expect("editor UI source in the workspace");
     let source = acacia_ui_compiler::source::resolve_ui_source(&entry, &markup).unwrap();
     let compiled = acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
-    compiled.to_bytes()
+    acacia_node::binary::write::write_binary(&compiled.0).unwrap()
 }
 
-fn load_compiled_document(bytes: &[u8]) -> acacia_ui_core::CompiledUIDocument {
-    CompiledUIDocumentLoader
+fn load_compiled_document(bytes: &[u8]) -> NodeAsset {
+    NodeAssetLoader
         .load(bytes, &mut LoadContext::new(acacia_core::AssetId::new()))
         .unwrap()
 }
 
-fn load_document(markup: &str) -> acacia_ui_core::CompiledUIDocument {
+fn load_document(markup: &str) -> NodeAsset {
     load_compiled_document(&compiled_document_bytes(markup))
 }
 
@@ -265,7 +265,7 @@ fn fixture_with(thread: SessionThread, install_ui: impl FnOnce(&mut App)) -> (Ap
 fn fixture_with_document(
     thread: SessionThread,
     install_ui: impl FnOnce(&mut App),
-    loaded: acacia_ui_core::CompiledUIDocument,
+    loaded: NodeAsset,
 ) -> (App, SessionThread, acacia_core::Entity) {
     acacia_runtime::retain_managed_pinvoke_exports();
     let id = acacia_core::AssetId::new();

@@ -33,7 +33,7 @@ fn authoring_rows(markup: &str, element_id: &str) -> Vec<acacia_editor::presenta
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",
         "hud.html",
-        "acacia.uicore.compileduidocument",
+        "acacia.node.nodeasset",
         "assets/ui/hud.html",
     )]);
     state.select_asset("ui-asset");

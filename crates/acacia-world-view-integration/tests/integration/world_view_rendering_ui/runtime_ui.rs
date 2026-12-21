@@ -23,7 +23,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     let authored_doc = acacia_editor_test_support::ui_documents::document(
         r#"<!DOCTYPE html><html><body><div id="state">static edit document</div></body></html>"#,
     );
-    let handle = Handle::<acacia_ui_core::CompiledUIDocument>::new(AssetId::new());
+    let handle = Handle::<acacia_node::NodeAsset>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(authored_doc);
     renderer.app.world.add_component(entity, screen_space_canvas(handle));
@@ -63,7 +63,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     );
 }
 
-fn play_ui_canvas_snapshot(node_id: Uuid, document: acacia_ui_core::CompiledUIDocument) -> PlayUICanvasSnapshot {
+fn play_ui_canvas_snapshot(node_id: Uuid, document: acacia_node::NodeAsset) -> PlayUICanvasSnapshot {
     let mut world = acacia_ecs::World::new();
     let canvas = world.spawn();
     let state = acacia_ui_mount::MountedUIInstance::mount(&mut world, canvas, std::sync::Arc::new(document), None);

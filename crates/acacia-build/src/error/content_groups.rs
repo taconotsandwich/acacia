@@ -134,15 +134,15 @@ pub enum ContentGroupBuildError {
     IncompatibleUIDocument {
         path: String,
         #[source]
-        source: acacia_ui_core::CompiledUIDocumentError,
+        source: acacia_ui_core::UINodeDocumentError,
     },
 
     #[cfg(feature = "acacia-ui")]
-    #[error("Graph view '{path}' is not a compiled UI document: {source}")]
+    #[error("Graph view '{path}' is not a valid UI node document: {source}")]
     InvalidGraphViewDocument {
         path: String,
         #[source]
-        source: acacia_ui_core::CompiledUIDocumentError,
+        source: acacia_ui_core::UINodeDocumentError,
     },
 
     #[error("{kind} '{path}' needs the acacia-ui engine package, which this build does not compile")]

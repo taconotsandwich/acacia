@@ -11,7 +11,8 @@ use std::path::Path;
 use acacia_asset::{AssetRegistry, FailedLoad, ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetId};
 use acacia_editor_host::editor_services::EditorServices;
-use acacia_ui_core::CompiledUIDocument;
+use acacia_node::NodeAsset;
+use acacia_ui_core::UINodeDocument;
 
 /// Why an editor UI document did not load: the error a window shows and,
 /// when the document's imported output does not decode, the load the import
@@ -66,7 +67,11 @@ fn read_editor_ui_document(
         .registry()
         .lookup(id)
         .ok_or(EditorUIDocumentError::AssetNotInProject { id })?;
-    if entry.type_name() != CompiledUIDocument::TYPE_NAME {
+    let is_html = Path::new(entry.path())
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm"));
+    if entry.type_name() != NodeAsset::TYPE_NAME || !is_html {
         return Err(EditorUIDocumentError::NotUIDocument {
             path: entry.path().to_owned(),
             actual_type: entry.type_name().to_owned(),
@@ -82,7 +87,7 @@ fn read_editor_ui_document(
         .ok_or_else(|| EditorUIDocumentError::NotImported {
             path: entry.path().to_owned(),
         })?;
-    let document = CompiledUIDocument::from_bytes(&bytes).map_err(|source| {
+    let (document, parsed) = UINodeDocument::from_node_bytes(&bytes).map_err(|source| {
         LoadFailure::undecodable(
             &store,
             id,
@@ -92,7 +97,7 @@ fn read_editor_ui_document(
             },
         )
     })?;
-    let stylesheets = linked_stylesheets(store.registry(), entry.path(), &document);
+    let stylesheets = linked_stylesheets(store.registry(), entry.path(), &parsed);
     let parsed_stylesheets = if load_stylesheets {
         load_linked_stylesheets(&store, &stylesheets)?
     } else {
@@ -102,7 +107,7 @@ fn read_editor_ui_document(
 }
 
 type LinkedEditorUIDocument = (
-    CompiledUIDocument,
+    NodeAsset,
     Vec<Option<AssetId>>,
     Vec<Option<acacia_ui_style::Stylesheet>>,
 );
@@ -146,13 +151,13 @@ fn load_linked_stylesheets(
 fn linked_stylesheets(
     registry: &AssetRegistry,
     document_path: &str,
-    document: &CompiledUIDocument,
+    document: &UINodeDocument,
 ) -> Vec<Option<AssetId>> {
     document
         .stylesheet_links()
-        .iter()
-        .map(|link| {
-            let path = linked_path(document_path, document.string(link.href))?;
+        .into_iter()
+        .map(|href| {
+            let path = linked_path(document_path, &href)?;
             registry.lookup_by_path(&path).map(|entry| entry.id())
         })
         .collect()
@@ -181,7 +186,7 @@ fn linked_path(document_path: &str, href: &str) -> Option<String> {
 
 /// A loaded editor UI document and the revision it was loaded at.
 pub struct EditorUIDocument {
-    pub document: CompiledUIDocument,
+    pub document: NodeAsset,
     pub revision: u64,
 }
 
@@ -282,7 +287,7 @@ pub enum EditorUIDocumentError {
     },
     DecodeDocument {
         path: String,
-        source: acacia_ui_core::CompiledUIDocumentError,
+        source: acacia_ui_core::UINodeDocumentError,
     },
     ReadStylesheet {
         id: AssetId,
@@ -295,7 +300,7 @@ pub enum EditorUIDocumentError {
     PackageAsset(Box<acacia_editor_host::editor_services::ExtensionServiceError>),
     DecodePackageDocument {
         path: String,
-        source: acacia_ui_core::CompiledUIDocumentError,
+        source: acacia_ui_core::UINodeDocumentError,
     },
 }
 
@@ -453,7 +458,7 @@ fn load_package_document(
     if previous.is_some_and(|(old_id, _)| old_id == id) {
         return Ok(None);
     }
-    let document = acacia_ui_core::CompiledUIDocument::from_bytes(&bytes).map_err(|source| {
+    let (document, _parsed) = acacia_ui_core::UINodeDocument::from_node_bytes(&bytes).map_err(|source| {
         EditorUIDocumentError::DecodePackageDocument {
             path: path.to_owned(),
             source,

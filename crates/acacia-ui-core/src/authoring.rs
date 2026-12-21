@@ -8,7 +8,7 @@
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UIAuthoringEntryKind, UIAuthoringFragment};
 
-use crate::compiled::binding_attributes;
+use crate::node_document::binding_attributes;
 
 /// The owner key every core entry is filed under.
 pub const CORE_AUTHORING_OWNER: &str = "acacia-ui-core";

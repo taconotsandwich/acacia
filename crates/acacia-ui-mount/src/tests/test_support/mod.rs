@@ -85,21 +85,31 @@ pub fn take_counters() -> BTreeMap<&'static str, u64> {
 // projected into the document a canvas mounts — so what they exercise is what
 // ships.
 
-/// Compile `markup` against the engine's authoring surface.
-pub fn compile(markup: &str) -> acacia_ui_core::CompiledUIDocument {
+/// Compile `markup` against the engine's authoring surface into a `NodeAsset`.
+pub fn compile(markup: &str) -> acacia_node::NodeAsset {
     let manifest =
         acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
     acacia_ui_compiler::compile_ui_document("tests/document.html", &with_doctype(markup), &manifest)
         .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"))
 }
 
+/// Compile `markup` into its validated `UINodeDocument` representation.
+pub fn compile_document(markup: &str) -> acacia_ui_core::UINodeDocument {
+    let manifest =
+        acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
+    acacia_ui_compiler::compile_ui_node_document("tests/document.html", &with_doctype(markup), &manifest)
+        .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"))
+}
+
 /// The bytes an import writes for `markup`.
 pub fn compiled_bytes(markup: &str) -> Vec<u8> {
-    compile(markup).to_bytes()
+    compile_document(markup)
+        .to_node_bytes()
+        .expect("test node document encodes")
 }
 
 /// The document a canvas mounts for `markup`.
-pub fn document(markup: &str) -> crate::CompiledUIDocument {
+pub fn document(markup: &str) -> acacia_node::NodeAsset {
     compile(markup)
 }
 

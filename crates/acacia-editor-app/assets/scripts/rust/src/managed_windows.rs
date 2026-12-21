@@ -15,7 +15,7 @@ use acacia_editor_host::session_thread::{
 use acacia_loader::Handle;
 use acacia_ui_script::UIPresentationForwarder;
 use {
-    acacia_ui_core::CompiledUIDocument,
+    acacia_node::NodeAsset,
     acacia_ui_mount::{
         CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UIDocumentStore, UISelectionKey,
         systems::replace_canvas_state_document,
@@ -54,18 +54,11 @@ impl std::error::Error for WindowDocumentLoadError {
     }
 }
 
-pub type WindowDocumentLoad = Result<Option<(AssetId, CompiledUIDocument, u64)>, WindowDocumentLoadError>;
+pub type WindowDocumentLoad = Result<Option<(AssetId, NodeAsset, u64)>, WindowDocumentLoadError>;
 /// A preview document and, for each of its stylesheet links in tree order, the
 /// linked sheet or `None` when it could not be read.
-pub type PreviewDocumentLoad = Result<
-    Option<(
-        AssetId,
-        CompiledUIDocument,
-        Vec<Option<acacia_ui_style::Stylesheet>>,
-        u64,
-    )>,
-    WindowDocumentLoadError,
->;
+pub type PreviewDocumentLoad =
+    Result<Option<(AssetId, NodeAsset, Vec<Option<acacia_ui_style::Stylesheet>>, u64)>, WindowDocumentLoadError>;
 
 pub struct WindowFrontend {
     pub install: fn(&mut App),
@@ -350,7 +343,7 @@ impl<K: CanvasOwner> Mounted<K> {
 /// unmounts the old one and mounts the new one afresh; a new revision of the
 /// document it shows replaces that document in place, as a hot reload does.
 /// The canvas is drawn where it is mounted.
-fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, document: CompiledUIDocument) -> Entity {
+fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, document: NodeAsset) -> Entity {
     let handle = Handle::new(asset);
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));

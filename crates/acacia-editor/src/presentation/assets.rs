@@ -46,8 +46,6 @@ pub fn asset_kind_icon(kind: &str) -> &'static str {
         "acacia.asset.script" => "document-text",
         // Tile data: tilesets and per-tile map data.
         "acacia.tilemap.tileset" | "acacia.tilemap.tiledata" => "map",
-        // UI documents.
-        "acacia.uicore.compileduidocument" => "rectangle-group",
         // Everything else — text/binary assets, solutions, project files, sub-assets,
         // and any kind without a fitting Heroicon — uses the generic document glyph.
         _ => "document",
@@ -63,6 +61,14 @@ pub fn asset_kind_icon(kind: &str) -> &'static str {
 /// cannot enumerate and so falls back to `document` — does the presence of a
 /// harvested data type promote the row to the `circle-stack` data bucket.
 pub fn asset_icon(asset: &AssetEntry) -> &'static str {
+    let source = asset.path.split_once('#').map(|(file, _)| file).unwrap_or(&asset.path);
+    if std::path::Path::new(source)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm"))
+    {
+        return "rectangle-group";
+    }
     let kind_icon = asset_kind_icon(&asset.kind);
     if kind_icon == "document" && asset.data_type_name.is_some() {
         "circle-stack"

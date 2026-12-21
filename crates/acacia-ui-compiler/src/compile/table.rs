@@ -1,15 +1,12 @@
 use super::*;
 use acacia_ui_api::UICollectionFieldId;
-use acacia_ui_core::compiled::table::{CompiledTable, CompiledTableColumn};
+use acacia_ui_core::node_document::{UIBindingKind, UIItemSource, UITableColumnDef, UITableDef};
 
-/// The attribute naming the collection field a `<th>` displays.
 const FIELD_ATTRIBUTE: &str = "acacia-field";
-
-/// The attribute marking a `<th>` column as sortable.
 const SORTABLE_ATTRIBUTE: &str = "acacia-sortable";
 
 impl DocumentBuilder<'_> {
-    pub(super) fn record_table(&mut self, view: CompiledNodeId, range: UISourceRange) {
+    pub(super) fn record_table(&mut self, view: Uuid, range: UISourceRange) {
         let Some(template_idx) = self
             .collection_views
             .iter()
@@ -32,13 +29,13 @@ impl DocumentBuilder<'_> {
             }
         };
         if let Err(reason) = self.table_columns(template_idx, header).map(|columns| {
-            self.tables.push(CompiledTable { view, header, columns });
+            self.tables.push(UITableDef { view, header, columns });
         }) {
             self.error(range, UICompileErrorKind::InvalidTable { reason });
         }
     }
 
-    fn table_header_row(&self, view: CompiledNodeId) -> Result<CompiledNodeId, String> {
+    fn table_header_row(&self, view: Uuid) -> Result<Uuid, String> {
         let table = self.table_element(view, "table")?;
         let mut headers = Vec::new();
         for child_id in self.table_children(table) {
@@ -71,7 +68,7 @@ impl DocumentBuilder<'_> {
         Ok(*header_id)
     }
 
-    fn table_columns(&mut self, template_idx: u32, header: CompiledNodeId) -> Result<Vec<CompiledTableColumn>, String> {
+    fn table_columns(&mut self, template_idx: u32, header: Uuid) -> Result<Vec<UITableColumnDef>, String> {
         let root = self.item_templates[template_idx as usize].root;
         let row = self.table_element(root, "tr")?;
         let header_node = self.table_element(header, "tr")?;
@@ -81,20 +78,20 @@ impl DocumentBuilder<'_> {
             return Err("every column requires exactly one matching cell".to_owned());
         }
         let mut explicit_names: Vec<String> = Vec::new();
-        let mut used_ids: Vec<CompiledStringId> = Vec::new();
+        let mut used_names: Vec<String> = Vec::new();
         let mut columns = Vec::new();
         for (col_idx, (&th_id, &td_id)) in header_children.iter().zip(&row_children).enumerate() {
             let th_node = self.table_element(th_id, "th")?;
-            let th_name = self.table_attribute(th_node, "name").map(str::to_owned);
-            let field_name = self
-                .table_attribute(th_node, FIELD_ATTRIBUTE)
+            let th_name = th_node.attribute("name").map(str::to_owned);
+            let field_name = th_node
+                .attribute(FIELD_ATTRIBUTE)
                 .filter(|name| is_authoring_identity(name))
                 .ok_or("column requires an acacia-field read by its row template")?
                 .to_owned();
-            let sortable_attr = self.table_attribute(th_node, SORTABLE_ATTRIBUTE).map(str::to_owned);
+            let sortable_attr = th_node.attribute(SORTABLE_ATTRIBUTE).map(str::to_owned);
 
             let td_node = self.table_element(td_id, "td")?;
-            let td_name = self.table_attribute(td_node, "name").map(str::to_owned);
+            let td_name = td_node.attribute("name").map(str::to_owned);
 
             if let Some(name) = &th_name {
                 if !is_authoring_identity(name) {
@@ -111,7 +108,7 @@ impl DocumentBuilder<'_> {
                         other_idx != col_idx
                             && self
                                 .table_element(other, "td")
-                                .is_ok_and(|cell| self.table_attribute(cell, "name") == Some(name.as_str()))
+                                .is_ok_and(|cell| cell.attribute("name") == Some(name.as_str()))
                     }) =>
                     {
                         return Err("table cells must follow authored column order".to_owned());
@@ -122,10 +119,11 @@ impl DocumentBuilder<'_> {
             }
 
             let field = UICollectionFieldId::from_name(&field_name);
-            if !self.item_bindings.iter().any(|binding| {
-                binding.template == template_idx
-                    && binding.source == acacia_ui_core::compiled::CompiledItemSource::Field(field)
-            }) {
+            if !self
+                .item_bindings
+                .iter()
+                .any(|binding| binding.template == template_idx && binding.source == UIItemSource::Field(field))
+            {
                 return Err("column field is not read by its row template".to_owned());
             }
             let sortable = match sortable_attr.as_deref() {
@@ -138,24 +136,24 @@ impl DocumentBuilder<'_> {
                     known.id == field
                         && matches!(
                             known.kind,
-                            acacia_ui_core::compiled::CompiledBindingKind::Text
-                                | acacia_ui_core::compiled::CompiledBindingKind::Number
-                                | acacia_ui_core::compiled::CompiledBindingKind::Integer
-                                | acacia_ui_core::compiled::CompiledBindingKind::Boolean
+                            UIBindingKind::Text
+                                | UIBindingKind::Number
+                                | UIBindingKind::Integer
+                                | UIBindingKind::Boolean
                         )
                 })
             {
                 return Err("sortable column requires a scalar field".to_owned());
             }
 
-            let name = self.unique_column_name(
+            let name = unique_column_name(
                 th_name.as_deref().or(td_name.as_deref()),
                 &field_name,
                 col_idx,
-                &used_ids,
+                &used_names,
             );
-            used_ids.push(name);
-            columns.push(CompiledTableColumn {
+            used_names.push(name.clone());
+            columns.push(UITableColumnDef {
                 name,
                 header: th_id,
                 cell: td_id,
@@ -166,51 +164,34 @@ impl DocumentBuilder<'_> {
         Ok(columns)
     }
 
-    fn unique_column_name(
-        &mut self,
-        explicit: Option<&str>,
-        field_name: &str,
-        col_idx: usize,
-        used: &[CompiledStringId],
-    ) -> CompiledStringId {
-        let base = explicit.unwrap_or(field_name);
-        let candidate = self.strings.intern(base);
-        if !used.contains(&candidate) {
-            return candidate;
-        }
-        let mut suffix = col_idx;
-        loop {
-            let id = self.strings.intern(&format!("{field_name}-{suffix}"));
-            if !used.contains(&id) {
-                return id;
-            }
-            suffix += 1;
-        }
-    }
-
-    fn table_children(&self, element: &CompiledElement) -> Vec<CompiledNodeId> {
+    fn table_children(&self, element: &UIElementNode) -> Vec<Uuid> {
         element
             .children
             .iter()
             .copied()
-            .filter(|id| {
-                !matches!(&self.nodes[id.value() as usize].kind,
-                CompiledNodeKind::Text(text) if self.strings.get(*text).is_some_and(|text| text.trim().is_empty()))
-            })
+            .filter(|id| !matches!(&self.node(*id).kind, UINodeKind::Text(text) if text.trim().is_empty()))
             .collect()
     }
 
-    fn table_element(&self, id: CompiledNodeId, tag: &str) -> Result<&CompiledElement, String> {
-        match &self.nodes[id.value() as usize].kind {
-            CompiledNodeKind::Element(node) if self.strings.get(node.tag) == Some(tag) => Ok(node),
+    fn table_element(&self, id: Uuid, tag: &str) -> Result<&UIElementNode, String> {
+        match &self.node(id).kind {
+            UINodeKind::Element(node) if node.tag == tag => Ok(node),
             _ => Err(format!("expected <{tag}>")),
         }
     }
+}
 
-    fn table_attribute<'a>(&'a self, node: &CompiledElement, name: &str) -> Option<&'a str> {
-        node.attributes
-            .iter()
-            .find(|attribute| self.strings.get(attribute.name) == Some(name))
-            .and_then(|attribute| self.strings.get(attribute.value))
+fn unique_column_name(explicit: Option<&str>, field_name: &str, col_idx: usize, used: &[String]) -> String {
+    let base = explicit.unwrap_or(field_name);
+    if !used.iter().any(|known| known == base) {
+        return base.to_owned();
+    }
+    let mut suffix = col_idx;
+    loop {
+        let candidate = format!("{field_name}-{suffix}");
+        if !used.iter().any(|known| known == &candidate) {
+            return candidate;
+        }
+        suffix += 1;
     }
 }

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::RuntimeRole;
 use acacia_import::{ArtifactChangeKind, ProjectImportService};
-use acacia_ui_core::compiled::CompiledNodeId;
+use acacia_ui_core::node_document::UINodeKind;
 
 use super::*;
 
@@ -96,7 +96,7 @@ fn a_package_document_loads_only_while_its_package_editor_runs() {
     services.shutdown_with_host();
 }
 
-fn load_editor_ui_document(project: &Path, id: AssetId) -> Result<CompiledUIDocument, EditorUIDocumentError> {
+fn load_editor_ui_document(project: &Path, id: AssetId) -> Result<NodeAsset, EditorUIDocumentError> {
     EditorUIDocuments::default()
         .load(project, id)
         .map(|loaded| loaded.document)
@@ -141,9 +141,15 @@ fn asset_id(project_root: &Path, path: &str) -> AssetId {
 }
 
 /// Every text node of `document`, in document order.
-fn text_of(document: &CompiledUIDocument) -> String {
-    (0..document.nodes().len() as u32)
-        .filter_map(|index| document.text(CompiledNodeId::new(index)))
+fn text_of(document: &NodeAsset) -> String {
+    let parsed = UINodeDocument::from_node_asset(document).unwrap();
+    parsed
+        .nodes
+        .iter()
+        .filter_map(|node| match &node.kind {
+            UINodeKind::Text(text) => Some(text.as_str()),
+            UINodeKind::Element(_) => None,
+        })
         .collect()
 }
 

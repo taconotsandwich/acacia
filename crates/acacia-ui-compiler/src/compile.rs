@@ -1,4 +1,4 @@
-//! Compiling an authored document into the bytes a runtime mounts.
+//! Compiling an authored HTML document into a `NodeAsset` UI node document.
 
 pub(crate) mod binding;
 pub(crate) mod component;
@@ -11,47 +11,63 @@ pub(crate) mod template;
 
 pub use elements::is_authoring_identity;
 
+use std::collections::HashMap;
+
+use acacia_node::NodeAsset;
 use acacia_ui_api::UIAuthoringManifest;
-use acacia_ui_core::compiled::{
-    CompiledBinding, CompiledBindingSlot, CompiledCollectionField, CompiledCollectionView, CompiledComponentInstance,
-    CompiledFontFace, CompiledInstanceId, CompiledItemBinding, CompiledItemTemplate, CompiledKeyframes,
-    CompiledLocalId, CompiledNode, CompiledNodeId, CompiledPackageElement, CompiledPackageRequirement, CompiledSource,
-    CompiledSourceLocation, CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledStylesheetLink,
-    CompiledTextSlot, CompiledUIDocument, CompiledUIDocumentParts,
+use acacia_ui_core::node_document::{
+    UI_NODE_NAMESPACE, UIBindingSlotDef, UICollectionFieldDef, UICollectionViewDef, UIComponentInstanceMeta,
+    UIElementBinding, UIItemBindingDef, UIItemTemplateDef, UINode, UINodeDocument, UINodeInstanceRef, UIPackageElement,
+    UIPackageRequirement, UIStyleEntry, UITableDef,
 };
+use acacia_ui_style::Declaration;
+use uuid::Uuid;
 
 use crate::compile::component::{ComponentDefinitions, collect_definitions};
 use crate::compile::slot::SlotFill;
 use crate::compile::template::{ItemTemplateDefinitions, collect_item_templates};
-
 use crate::diagnostic::{UICompileError, UICompileErrorKind, UICompileErrors};
 use crate::source::{UISourceDocument, UISourceRange, parse_ui_source};
 
-/// Compile the document authored at `document` into compiled bytes.
-///
-/// `manifest` is the assembled authoring inventory: it decides which elements
-/// exist, which package owns each one, and which schema version the document
-/// records. Compilation reports every problem it finds; a document that
-/// compiles is a document a runtime with the same packages can mount.
+/// Compile the document authored at `document` into a [`NodeAsset`].
 pub fn compile_ui_document(
     document: &str,
     markup: &str,
     manifest: &UIAuthoringManifest,
-) -> Result<CompiledUIDocument, UICompileErrors> {
+) -> Result<NodeAsset, UICompileErrors> {
     compile_ui_source(document, &parse_ui_source(markup), manifest)
 }
 
-/// Compile the document already parsed into `source`.
-///
-/// The parse and the compile are separate steps because a reader that means to
-/// describe a document as well as compile it -- the editor asking what an
-/// author may write, the importer reporting what is wrong -- reads one tree
-/// rather than parsing the same markup again for each answer.
+/// Compile the document already parsed into `source` into a [`NodeAsset`].
 pub fn compile_ui_source(
     document: &str,
     source: &UISourceDocument,
     manifest: &UIAuthoringManifest,
-) -> Result<CompiledUIDocument, UICompileErrors> {
+) -> Result<NodeAsset, UICompileErrors> {
+    let doc = compile_ui_source_document(document, source, manifest)?;
+    doc.to_node_asset().map_err(|error| {
+        UICompileErrors::new(
+            document.to_owned(),
+            vec![UICompileError::at(0, UICompileErrorKind::InvalidDocument(error))],
+        )
+    })
+}
+
+/// Compile the document authored at `document` into a validated [`UINodeDocument`].
+pub fn compile_ui_node_document(
+    document: &str,
+    markup: &str,
+    manifest: &UIAuthoringManifest,
+) -> Result<UINodeDocument, UICompileErrors> {
+    compile_ui_source_document(document, &parse_ui_source(markup), manifest)
+}
+
+/// Compile the document already parsed into `source` into a validated [`UINodeDocument`].
+pub fn compile_ui_source_document(
+    document: &str,
+    source: &UISourceDocument,
+    manifest: &UIAuthoringManifest,
+) -> Result<UINodeDocument, UICompileErrors> {
     let mut pending = Vec::new();
     if source.quirks {
         pending.push((UISourceRange::default(), UICompileErrorKind::MissingDoctype));
@@ -89,9 +105,6 @@ pub fn compile_ui_source(
     builder.templates = templates;
     builder.pending = pending;
     builder.drain_pending();
-    // Templates are compiled first: an element that repeats one names it, and
-    // a name is resolved to the subgraph it already stands for rather than to
-    // a promise a second pass keeps.
     builder.compile_item_templates(source);
     let root = builder.compile_node(source, source.html(), None);
     builder.compile_styles(source);
@@ -102,62 +115,45 @@ pub fn compile_ui_source(
 pub(crate) struct DocumentBuilder<'a> {
     pub(crate) manifest: &'a UIAuthoringManifest,
     pub(crate) document: String,
-    pub(crate) strings: CompiledStringsBuilder,
-    pub(crate) nodes: Vec<CompiledNode>,
-    pub(crate) source_ranges: Vec<UISourceRange>,
+    pub(crate) nodes: Vec<UINode>,
+    pub(crate) node_indices: HashMap<Uuid, usize>,
+    pub(crate) inline_declarations: HashMap<Uuid, Vec<Declaration>>,
+    pub(crate) source_ranges: HashMap<Uuid, UISourceRange>,
+    pub(crate) next_node_seq: u32,
     pub(crate) documents: Vec<String>,
-    pub(crate) instances: Vec<CompiledComponentInstance>,
+    pub(crate) instances: Vec<UIComponentInstanceMeta>,
     pub(crate) components: ComponentDefinitions,
-    /// Every `<template>` the document declares, read before compiling.
     pub(crate) templates: ItemTemplateDefinitions,
-    /// The item template whose body is being compiled, when one is.
-    ///
-    /// Inside one, a binding attribute reads the record rather than naming a
-    /// declared slot, so this is what tells the two apart.
     pub(crate) template: Option<u32>,
     pub(crate) expansion: Expansion,
-    /// The expansions open around the current one, outermost first.
     pub(crate) enclosing: Vec<Expansion>,
-    pub(crate) local_ids: Vec<CompiledLocalId>,
-    /// The source element that declared each authored identity.
-    ///
-    /// A body is compiled once per use site, so the same element declares its
-    /// identity again in every expansion. Remembering which element that was
-    /// tells the copies apart from a second element claiming the same name.
-    pub(crate) declared_ids: Vec<(CompiledStringId, Option<u32>, u32)>,
-    pub(crate) text_slots: Vec<CompiledTextSlot>,
-    /// Every binding name the document declares, in the order first bound.
-    pub(crate) binding_slots: Vec<CompiledBindingSlot>,
-    pub(crate) bindings: Vec<CompiledBinding>,
-    pub(crate) item_templates: Vec<CompiledItemTemplate>,
-    pub(crate) item_bindings: Vec<CompiledItemBinding>,
-    pub(crate) collection_views: Vec<CompiledCollectionView>,
-    pub(crate) tables: Vec<acacia_ui_core::compiled::table::CompiledTable>,
-    pub(crate) collection_fields: Vec<CompiledCollectionField>,
-    pub(crate) packages: Vec<CompiledPackageRequirement>,
-    pub(crate) package_elements: Vec<CompiledPackageElement>,
-    pub(crate) rules: Vec<CompiledStyleRule>,
-    pub(crate) keyframes: Vec<CompiledKeyframes>,
-    pub(crate) font_faces: Vec<CompiledFontFace>,
-    pub(crate) layer_order: Vec<acacia_ui_style::LayerDeclaration>,
-    pub(crate) next_anonymous_layer: u32,
-    pub(crate) links: Vec<CompiledStylesheetLink>,
+    pub(crate) declared_ids: Vec<(String, Option<u32>, u32)>,
+    pub(crate) binding_slots: Vec<UIBindingSlotDef>,
+    pub(crate) bindings: Vec<UIElementBinding>,
+    pub(crate) item_templates: Vec<UIItemTemplateDef>,
+    pub(crate) item_bindings: Vec<UIItemBindingDef>,
+    pub(crate) collection_views: Vec<UICollectionViewDef>,
+    pub(crate) tables: Vec<UITableDef>,
+    pub(crate) collection_fields: Vec<UICollectionFieldDef>,
+    pub(crate) packages: Vec<UIPackageRequirement>,
+    pub(crate) package_elements: Vec<UIPackageElement>,
+    pub(crate) styles: Vec<UIStyleEntry>,
     pub(crate) errors: Vec<UICompileError>,
-    /// Problems found before compiling, waiting to be reported in order.
     pub(crate) pending: Vec<(UISourceRange, UICompileErrorKind)>,
 }
 
 /// The component expansion whose body is being compiled.
-///
-/// One frame, swapped in and out around an expansion: everything compiled
-/// while it stands belongs to that instance and reads its parameters. A frame
-/// opened for projected content splits the two, taking its instance from the
-/// component that holds the slot and everything else from the scope the
-/// content was authored in.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Expansion {
-    /// The instance every node compiled now belongs to.
-    pub(crate) instance: Option<CompiledInstanceId>,
+    /// Instance root UUID of the current component expansion, if any.
+    pub(crate) instance: Option<Uuid>,
+    /// Canonical component source path (`"<doc>#<component>"`).
+    pub(crate) source_path: Option<String>,
+    /// Whether this expansion has already assigned its `instance_root` UUID to
+    /// its first emitted node.
+    pub(crate) has_emitted_root: bool,
+    /// Per-instance ordinal for deterministic `source_node` UUIDs.
+    pub(crate) local_seq: u32,
     /// What each parameter was bound to at the use site.
     pub(crate) arguments: Vec<(String, String)>,
     /// The components open on the expansion stack, outermost first.
@@ -165,10 +161,6 @@ pub(crate) struct Expansion {
     /// The content the use site supplied for each of the component's slots.
     pub(crate) fills: Vec<SlotFill>,
     /// Which enclosing expansion wrote that content.
-    ///
-    /// Projected content keeps the scope it was authored in -- its parameters,
-    /// its open components and its own fills -- and takes only its place from
-    /// the component that holds it.
     pub(crate) fills_scope: usize,
 }
 
@@ -177,9 +169,11 @@ impl<'a> DocumentBuilder<'a> {
         Self {
             manifest,
             document: document.to_owned(),
-            strings: CompiledStringsBuilder::new(),
             nodes: Vec::new(),
-            source_ranges: Vec::new(),
+            node_indices: HashMap::new(),
+            inline_declarations: HashMap::new(),
+            source_ranges: HashMap::new(),
+            next_node_seq: 0,
             documents: vec![document.to_owned()],
             instances: Vec::new(),
             components: ComponentDefinitions::default(),
@@ -187,9 +181,7 @@ impl<'a> DocumentBuilder<'a> {
             template: None,
             expansion: Expansion::default(),
             enclosing: Vec::new(),
-            local_ids: Vec::new(),
             declared_ids: Vec::new(),
-            text_slots: Vec::new(),
             binding_slots: Vec::new(),
             bindings: Vec::new(),
             item_templates: Vec::new(),
@@ -199,22 +191,58 @@ impl<'a> DocumentBuilder<'a> {
             collection_fields: Vec::new(),
             packages: Vec::new(),
             package_elements: Vec::new(),
-            rules: Vec::new(),
-            keyframes: Vec::new(),
-            font_faces: Vec::new(),
-            layer_order: Vec::new(),
-            next_anonymous_layer: 0,
-            links: Vec::new(),
+            styles: Vec::new(),
             errors: Vec::new(),
             pending: Vec::new(),
         }
     }
 
-    /// Report what is wrong over `range`, once.
-    ///
-    /// A component body is compiled once per use site, so one mistake in it is
-    /// found again at every use. The author wrote it once and reads it once:
-    /// the same problem over the same source is the same problem.
+    pub(crate) fn node(&self, id: Uuid) -> &UINode {
+        let idx = self.node_indices[&id];
+        &self.nodes[idx]
+    }
+
+    pub(crate) fn node_mut(&mut self, id: Uuid) -> &mut UINode {
+        let idx = self.node_indices[&id];
+        &mut self.nodes[idx]
+    }
+
+    /// Allocate a deterministic `NodeData.id` (using `acacia_node::remap_descendant_id`
+    /// inside `<acacia-component>` node instances) and optional instance provenance.
+    pub(crate) fn allocate_node_identity(&mut self, source_index: u32) -> (Uuid, Option<UINodeInstanceRef>) {
+        if let Some(instance_root) = self.expansion.instance {
+            let source_path = self.expansion.source_path.clone().unwrap_or_default();
+            let seq = self.expansion.local_seq;
+            self.expansion.local_seq += 1;
+            let source_node = Uuid::new_v5(
+                &UI_NODE_NAMESPACE,
+                format!("component:{source_path}:src:{source_index}:{seq}").as_bytes(),
+            );
+            let is_root = !self.expansion.has_emitted_root;
+            let id = if is_root {
+                self.expansion.has_emitted_root = true;
+                instance_root
+            } else {
+                acacia_node::remap_descendant_id(instance_root, source_node)
+            };
+            let instance_ref = UINodeInstanceRef {
+                instance_root,
+                source_path,
+                source_node,
+                is_root,
+            };
+            (id, Some(instance_ref))
+        } else {
+            let seq = self.next_node_seq;
+            self.next_node_seq += 1;
+            let id = Uuid::new_v5(
+                &UI_NODE_NAMESPACE,
+                format!("{}:node:{source_index}:{seq}", self.document).as_bytes(),
+            );
+            (id, None)
+        }
+    }
+
     pub(crate) fn error(&mut self, range: UISourceRange, kind: UICompileErrorKind) {
         let error = UICompileError::over(range, kind).in_document(&self.documents[range.document as usize]);
         if self.errors.contains(&error) {
@@ -223,45 +251,27 @@ impl<'a> DocumentBuilder<'a> {
         self.errors.push(error);
     }
 
-    /// Open `frame`, keeping the one it stands inside.
     pub(crate) fn open_frame(&mut self, frame: Expansion) {
         let outer = std::mem::replace(&mut self.expansion, frame);
         self.enclosing.push(outer);
     }
 
-    /// Close the frame the matching `open_frame` opened.
     pub(crate) fn close_frame(&mut self) {
         if let Some(outer) = self.enclosing.pop() {
             self.expansion = outer;
         }
     }
 
-    /// The compiled document, or everything wrong with it.
-    fn finish(mut self, root: Option<CompiledNodeId>) -> Result<CompiledUIDocument, UICompileErrors> {
+    fn finish(self, root: Option<Uuid>) -> Result<UINodeDocument, UICompileErrors> {
         let name = self.document.clone();
         let Some(root) = root.filter(|_| self.errors.is_empty()) else {
             return Err(UICompileErrors::new(name, self.errors));
         };
-        let document = self.strings.intern(&name);
-        let locations = self
-            .source_ranges
-            .iter()
-            .map(|range| CompiledSourceLocation {
-                document: self.strings.intern(&self.documents[range.document as usize]),
-                line: range.start,
-            })
-            .collect();
-        let parts = CompiledUIDocumentParts {
+        let doc = UINodeDocument {
+            root,
             nodes: self.nodes,
             instances: self.instances,
-            root,
-            rules: self.rules,
-            keyframes: self.keyframes,
-            font_faces: self.font_faces,
-            layer_order: self.layer_order,
-            stylesheet_links: self.links,
-            local_ids: self.local_ids,
-            text_slots: self.text_slots,
+            styles: self.styles,
             binding_slots: self.binding_slots,
             bindings: self.bindings,
             item_templates: self.item_templates,
@@ -272,15 +282,15 @@ impl<'a> DocumentBuilder<'a> {
             packages: self.packages,
             package_elements: self.package_elements,
             manifest_digest: self.manifest.digest(),
-            source: CompiledSource { document, locations },
-            strings: self.strings.finish(),
+            source_document: name.clone(),
         };
-        CompiledUIDocument::new(parts).map_err(|error| {
+        doc.validate().map_err(|error| {
             UICompileErrors::new(
                 name,
                 vec![UICompileError::at(0, UICompileErrorKind::InvalidDocument(error))],
             )
-        })
+        })?;
+        Ok(doc)
     }
 }
 
