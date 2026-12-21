@@ -37,10 +37,10 @@ pub struct SessionFrame {
     pub rebuild_prompt: Option<PlayBuildPrompt>,
     /// User closes waiting for a Save, Discard or Cancel answer.
     pub window_close_prompts: Vec<crate::managed_editor::WindowClosePrompt>,
-    /// The presentation command batches editor code on the session thread
-    /// wrote since the last frame, oldest first, for the frontend to apply
-    /// to its UI world before that lays out.
-    pub presentation: Vec<Vec<u8>>,
+    /// Typed DOM writes editor code on the session thread recorded since the
+    /// last frame, oldest first, for the frontend to apply to its UI world
+    /// before layout.
+    pub presentation: Vec<crate::presentation::EditorDomOp>,
 }
 
 impl SessionFrame {

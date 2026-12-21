@@ -38,9 +38,9 @@ fn listen_once(
     let doc = document_from_world(world, canvas);
     let target = doc.get_element_by_id(id).expect("the document authors the element");
     let options = UIListenerOptions {
-        capture: false.into(),
-        passive: false.into(),
-        once: true.into(),
+        capture: false,
+        passive: false,
+        once: true,
     };
     target
         .add_event_listener(event_type, options, acacia_ui_api::engine::ui_listener(listener))
@@ -54,7 +54,7 @@ struct CheckboxListener {
 
 impl UIListenerCallback for CheckboxListener {
     fn call(&self, world: &mut World, call: UIListenerCall<'_>, outcome: &mut UIDispatchOutcome) {
-        let mut event = acacia_ui_api::UIEvent::from_listener_call(&call, outcome).unwrap();
+        let mut event = acacia_ui_api::engine::event_for_listener_call(&call, outcome);
         assert!(event.cancelable());
         assert_eq!(event.target(), event.current_target());
         assert!(
@@ -65,7 +65,7 @@ impl UIListenerCallback for CheckboxListener {
             event.prevent_default();
         }
         assert_eq!(event.default_prevented(), self.cancel);
-        event.write_dispatch_outcome(outcome);
+        acacia_ui_api::engine::write_event_dispatch_outcome(&event, outcome);
     }
 
     fn owner(&self) -> UIListenerHostKind {
@@ -95,19 +95,19 @@ fn listener_mutations_are_visible_before_queued_focus_dispatch() {
         canvas: Entity,
         input: Entity,
         modal: Entity,
-        seen: Arc<Mutex<Vec<UIEventId>>>,
+        seen: Arc<Mutex<Vec<String>>>,
     }
     impl UIListenerCallback for React {
         fn call(&self, world: &mut World, call: UIListenerCall<'_>, _: &mut UIDispatchOutcome) {
-            self.seen.lock().unwrap().push(call.action.event);
-            if call.action.event == UIEventId::Click {
+            self.seen.lock().unwrap().push(call.event.event_type().to_owned());
+            if call.event.event_type() == "click" {
                 let doc = document_from_world(world, self.canvas);
                 let input = doc.get_element(self.input).unwrap();
                 let modal = doc.get_element(self.modal).unwrap();
                 input.focus().unwrap();
                 input.set_value("written during click").unwrap();
                 modal.show_modal().unwrap();
-                assert_eq!(*self.seen.lock().unwrap(), [UIEventId::Click]);
+                assert_eq!(*self.seen.lock().unwrap(), ["click"]);
             } else {
                 let value = document_from_world(world, self.canvas)
                     .get_element(self.input)
@@ -147,7 +147,7 @@ fn listener_mutations_are_visible_before_queued_focus_dispatch() {
     frame(&mut world);
     pointer_on_box(&mut world, false);
     frame(&mut world);
-    assert_eq!(*seen.lock().unwrap(), [UIEventId::Click, UIEventId::Focus]);
+    assert_eq!(*seen.lock().unwrap(), ["click", "focus"]);
 }
 
 #[test]

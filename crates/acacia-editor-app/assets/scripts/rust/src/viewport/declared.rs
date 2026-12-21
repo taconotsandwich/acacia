@@ -1,5 +1,5 @@
 use acacia_editor::state::{EditorPanelSnapshot, ToolIcon};
-use acacia_ui_api::presentation::UICollectionKey;
+use acacia_ui_api::UICollectionKey;
 use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use crate::thumbnails::{ThumbnailTarget, clip, shown};

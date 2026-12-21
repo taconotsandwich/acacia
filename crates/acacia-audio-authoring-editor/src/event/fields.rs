@@ -242,8 +242,8 @@ pub(crate) fn edit_event(
 pub(crate) fn show_part(host: &PanelHost<'_>, id: &str, visible: bool) -> Result<(), PanelError> {
     let element = host
         .presentation
-        .find_element(id)?
+        .get_element_by_id(id)?
         .ok_or_else(|| PanelError::MissingElement { id: id.into() })?;
-    host.presentation.set_hidden(element, !visible)?;
+    element.set_hidden(!visible)?;
     Ok(())
 }

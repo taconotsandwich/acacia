@@ -2,7 +2,7 @@ use std::fmt;
 
 use acacia_editor_protocol::JoinedFailuresError;
 use acacia_scripting_tools::AgenticError;
-use acacia_ui_api::AbiDecodeError;
+use acacia_ui_api::UICodecError;
 
 use crate::{EditorContextError, native::SavedWindowError};
 
@@ -203,7 +203,7 @@ pub enum EditorSessionError {
     },
     EditorContext(EditorContextError),
     EditorGui(EditorGuiError),
-    AbiDecode(AbiDecodeError),
+    UICodec(UICodecError),
     InvalidGuiInstanceToken,
 }
 
@@ -258,7 +258,7 @@ impl fmt::Display for EditorSessionError {
             Self::PanelNoGui { kind } => write!(f, "The {kind} has no GUI"),
             Self::EditorContext(error) => fmt::Display::fmt(error, f),
             Self::EditorGui(error) => fmt::Display::fmt(error, f),
-            Self::AbiDecode(error) => fmt::Display::fmt(error, f),
+            Self::UICodec(error) => fmt::Display::fmt(error, f),
             Self::InvalidGuiInstanceToken => f.write_str("Invalid editor GUI instance token"),
         }
     }
@@ -275,7 +275,7 @@ impl std::error::Error for EditorSessionError {
             Self::PanelFailures(error) => Some(error),
             Self::EditorContext(error) => Some(error),
             Self::EditorGui(error) => Some(error),
-            Self::AbiDecode(error) => Some(error),
+            Self::UICodec(error) => Some(error),
             _ => None,
         }
     }
@@ -311,8 +311,8 @@ impl From<EditorGuiError> for EditorSessionError {
     }
 }
 
-impl From<AbiDecodeError> for EditorSessionError {
-    fn from(error: AbiDecodeError) -> Self {
-        Self::AbiDecode(error)
+impl From<UICodecError> for EditorSessionError {
+    fn from(error: UICodecError) -> Self {
+        Self::UICodec(error)
     }
 }

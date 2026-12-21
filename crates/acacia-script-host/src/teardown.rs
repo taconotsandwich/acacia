@@ -217,7 +217,11 @@ fn fire_native_entity_teardown(
     #[cfg(feature = "ui")]
     for record in &instances {
         if let Some(identity) = states_mut(world).attachment_identity(entity, record.cid) {
-            acacia_ui_script::remove_listeners_of(world, acacia_ui_api::UIListenerHostKind::Rust, Some(identity));
+            acacia_ui_mount::dom::ops::remove_listeners_of(
+                world,
+                acacia_ui_api::UIListenerHostKind::Rust,
+                Some(identity),
+            );
         }
     }
 

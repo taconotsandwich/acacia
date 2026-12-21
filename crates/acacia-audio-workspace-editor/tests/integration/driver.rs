@@ -402,6 +402,6 @@ fn fixture_with_document(
 fn receive_session_presentation(world: &mut acacia_ecs::World) {
     let frame = world.resource::<SessionHandle>().take_frame();
     if let Some(frame) = frame {
-        acacia_ui_script::apply_presentation_messages(world, &frame.presentation);
+        acacia_editor_host::presentation::apply_editor_dom_ops(world, &frame.presentation);
     }
 }

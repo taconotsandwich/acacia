@@ -5,12 +5,10 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
-use acacia_ui_api::presentation::{
-    UIBindingWrite as ApiBindingWrite, UICollectionChange as ApiCollectionChange, UICollectionKey as ApiCollectionKey,
-    UICollectionRecord as ApiCollectionRecord, UIValue as ApiValue,
-};
 use acacia_ui_api::{
-    DomRect, UICommandError, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, UIScrollAlignment,
+    DomRect, UIBindingWrite as ApiBindingWrite, UICollectionChange as ApiCollectionChange,
+    UICollectionKey as ApiCollectionKey, UICollectionRecord as ApiCollectionRecord, UICommandError, UIListenerCallback,
+    UIListenerHostKind, UIListenerId, UIListenerOptions, UIScrollAlignment, UIValue as ApiValue,
 };
 use acacia_ui_layout::DirtyFlags;
 use acacia_value::Value;
@@ -28,10 +26,7 @@ use crate::presentation::{
 use crate::systems::controls::{file, is_text_input, panels, picker};
 use crate::{MountedUIInstance, UIDocumentStore};
 
-pub(crate) fn with_action_sink<R>(
-    world: &mut World,
-    f: impl FnOnce(&mut World, Option<&mut UIActionSink<'_>>) -> R,
-) -> R {
+pub fn with_action_sink<R>(world: &mut World, f: impl FnOnce(&mut World, Option<&mut UIActionSink<'_>>) -> R) -> R {
     let mut f = Some(f);
     if let Some(result) = world.resource_scope::<EngineEventQueue, _>(|world, queue| {
         let mut stream = UIActionSink::new(queue);

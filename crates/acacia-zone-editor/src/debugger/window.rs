@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use acacia_editor_protocol::routes::api::{
     EDITOR_APPLICATION_PLAY_INSPECT, EDITOR_APPLICATION_PLAY_INSPECTION_SESSION,
 };
-use acacia_editor_rs::ui::presentation::{UICollectionField, UICollectionKey, UICollectionRecord};
+use acacia_editor_rs::ui::{UICollectionField, UICollectionKey, UICollectionRecord};
 use acacia_editor_rs::{
     EditorContext, EditorGui, EditorWindow, EditorWindowError, EditorWindows, WindowHandle, editor_window,
 };
@@ -207,14 +207,14 @@ impl ZoneQueryDebuggerWindow {
             },
         };
 
-        let Some(presentation) = gui.presentation()? else {
+        let Some(document) = gui.document()? else {
             return Ok(());
         };
-        if let Some(el) = presentation.find_element(SUMMARY_ID)? {
-            presentation.set_text(el, &model.summary)?;
+        if let Some(el) = document.get_element_by_id(SUMMARY_ID)? {
+            el.set_text_content(&model.summary)?;
         }
-        if let Some(el) = presentation.find_element(LAYERS_ID)? {
-            presentation.set_text(el, &model.layer_summary)?;
+        if let Some(el) = document.get_element_by_id(LAYERS_ID)? {
+            el.set_text_content(&model.layer_summary)?;
         }
         let type_records: Vec<UICollectionRecord> = model
             .type_rows
@@ -231,7 +231,7 @@ impl ZoneQueryDebuggerWindow {
                 )
             })
             .collect();
-        presentation.replace_collection(TYPES_COLLECTION, &type_records)?;
+        document.replace_collection(TYPES_COLLECTION, &type_records)?;
 
         let source_records: Vec<UICollectionRecord> = model
             .source_rows
@@ -247,7 +247,7 @@ impl ZoneQueryDebuggerWindow {
                 )
             })
             .collect();
-        presentation.replace_collection(SOURCES_COLLECTION, &source_records)?;
+        document.replace_collection(SOURCES_COLLECTION, &source_records)?;
         Ok(())
     }
 }

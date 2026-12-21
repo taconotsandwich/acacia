@@ -1,6 +1,5 @@
 use super::*;
-use acacia_ui_api as api;
-use acacia_ui_script::{UIPresentationForwarder, UIPresentationProxy};
+use acacia_editor_host::presentation::{self, EditorDomForwarder, EditorDomOp};
 
 #[test]
 fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
@@ -33,7 +32,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
             clock: None,
         },
     );
-    app.world.resource_mut::<UIPresentationForwarder>().present(canvas);
+    app.world.resource_mut::<EditorDomForwarder>().present(canvas);
     run_until_idle(&mut app);
     let status = app
         .world
@@ -44,25 +43,11 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
         .unwrap();
     handle
         .with_services(move |_| {
-            let mut writer = api::UIMessageWriter::new(api::UIMessageRootKind::PresentationCommands);
-            let text = writer.push_str("ordinary session delivery").unwrap();
-            let commands = writer
-                .push_list(&[api::UIPresentationCommand::new(
-                    api::UIPresentationCommandData::WriteControlProperty(api::UICommandTargetValue {
-                        command: api::UICommandId::new(1),
-                        element: acacia_events::entity_to_u64(status),
-                        property: api::UIPropertyId::TEXT,
-                        value: api::UIPropertyValue::new(api::UIPropertyValueData::String(text)),
-                    }),
-                )])
-                .unwrap();
-            let batch = writer
-                .finish(&api::UIPresentationCommands {
-                    producing_frame: 0,
-                    commands,
-                })
-                .unwrap();
-            UIPresentationProxy::bound().unwrap().execute(&batch).unwrap();
+            assert!(presentation::bound().unwrap().record_op(EditorDomOp::SetTextContent {
+                canvas: acacia_events::entity_to_u64(canvas),
+                element: acacia_events::entity_to_u64(status),
+                text: "ordinary session delivery".to_owned(),
+            }));
         })
         .unwrap();
     // Run one session tick, then park until the test ends. The barrier runs

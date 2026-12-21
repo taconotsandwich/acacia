@@ -537,9 +537,9 @@ fn a_row_leaving_the_collection_releases_its_listeners_and_a_kept_row_keeps_them
     let listen = |world: &mut acacia_ecs::World, state: &mut MountedUIInstance, element| {
         let released = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let options = acacia_ui_api::UIListenerOptions {
-            capture: false.into(),
-            passive: true.into(),
-            once: false.into(),
+            capture: false,
+            passive: true,
+            once: false,
         };
         let listener = state
             .add_event_listener(

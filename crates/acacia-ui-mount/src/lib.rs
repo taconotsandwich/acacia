@@ -24,14 +24,12 @@ pub mod text_edit_queue;
 pub use acacia_core::ClockId;
 pub use text_edit_queue::{UITextEditCommand, UITextEditQueue};
 
-pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
 pub use acacia_ui_api::{
-    AbiType, UIActionCommand, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll,
+    DomRect, UIActionCommand, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll,
     UIBindingId, UICollectionFieldId, UICollectionId, UICommandError, UIDrawKind, UIElementRect, UIEventId, UIEventKey,
-    UIEventPhase, UIEventRecord, UIFillRule, UIFocusDirection, UIMessage, UIOptionValue, UIPointerButton,
-    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPresentationHit, UIPropertyId, UIPropertyValue,
-    UIPropertyValueData, UIPropertyValueKind, UIScrollAlignment, UISelectionMode, UIStateId, UIUnitScalar, UIValue,
-    UIValueData,
+    UIEventPhase, UIFillRule, UIFocusDirection, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId,
+    UIPointerType, UIPresentationHit, UIPropertyId, UIPropertyValueKind, UIScrollAlignment, UISelectionMode, UIStateId,
+    UITextRange, UIValue,
 };
 use acacia_ui_core::css_loader;
 pub use acacia_ui_core::{

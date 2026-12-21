@@ -2,10 +2,7 @@
 //! built from the launcher state one region at a time.
 
 use acacia_editor_protocol::startup::unix_now_ms;
-use acacia_ui_api::{
-    UIBindingId,
-    presentation::{UICollectionKey, UIValue},
-};
+use acacia_ui_api::{UIBindingId, UICollectionKey, UIValue};
 use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use crate::state::LauncherState;

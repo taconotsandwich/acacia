@@ -4,13 +4,10 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api as api;
-use acacia_ui_script::{UIPresentationProxy, apply_presentation_messages};
-use {
-    acacia_events::{EngineEventQueue, entity_to_u64},
-    acacia_ui_api::{UIEventId, UIEventPhase},
-    acacia_ui_mount::{UIActionQueueExt, UIDocumentStore},
-};
+use acacia_editor_host::presentation::{self, EditorDomForwarder, EditorDomOp, apply_editor_dom_ops};
+use acacia_events::{EngineEventQueue, entity_to_u64};
+use acacia_ui_api::{UIEventId, UIEventPhase};
+use acacia_ui_mount::{UIActionQueueExt, UIDocumentStore};
 
 use crate::presentation::forward_presentation;
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
@@ -113,7 +110,7 @@ fn shell(handle: &SessionHandle) -> (World, Entity) {
         None,
     );
     world.resource_mut::<UIDocumentStore>().insert(canvas, instance);
-    let mut forwarder = acacia_ui_script::UIPresentationForwarder::default();
+    let mut forwarder = EditorDomForwarder::default();
     forwarder.present(canvas);
     world.insert_resource(forwarder);
     world.insert_resource(handle.clone());
@@ -134,31 +131,16 @@ fn text(world: &World, canvas: Entity, element: Entity) -> String {
         .expect("the element has a text run")
 }
 
-/// One command batch setting `element`'s text, as managed code writes one.
-fn set_text(element: Entity, text: &str) -> Vec<u8> {
-    let mut writer = api::UIMessageWriter::new(api::UIMessageRootKind::PresentationCommands);
-    let text = writer.push_str(text).unwrap();
-    let command = api::UIPresentationCommand::new(api::UIPresentationCommandData::WriteControlProperty(
-        api::UICommandTargetValue {
-            command: api::UICommandId::new(1),
-            element: entity_to_u64(element),
-            property: api::UIPropertyId::TEXT,
-            value: api::UIPropertyValue::new(api::UIPropertyValueData::String(text)),
-        },
-    ));
-    let commands = writer.push_list(&[command]).unwrap();
-    writer
-        .finish(&api::UIPresentationCommands {
-            producing_frame: 0,
-            commands,
-        })
-        .unwrap()
-}
-
 /// Have editor code on the session thread write `text` to `element`.
-fn write(handle: &SessionHandle, element: Entity, text: &'static str) {
+fn write(handle: &SessionHandle, canvas: Entity, element: Entity, text: &'static str) {
     let written = handle.with_services(move |_| {
-        UIPresentationProxy::bound().map(|proxy| proxy.execute(&set_text(element, text)).is_ok())
+        presentation::bound().map(|proxy| {
+            proxy.record_op(EditorDomOp::SetTextContent {
+                canvas: entity_to_u64(canvas),
+                element: entity_to_u64(element),
+                text: text.to_owned(),
+            })
+        })
     });
     assert_eq!(written, Some(Some(true)), "the session records the write");
 }
@@ -174,7 +156,7 @@ fn click(world: &mut World, canvas: Entity, element: Entity) {
         window_y: 2.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: acacia_ui_api::UIUnitScalar::ZERO,
+        pressure: 0.0,
         click_count: 1,
     };
     assert!(world.resource_mut::<EngineEventQueue>().push_ui_action(
@@ -190,9 +172,8 @@ fn click(world: &mut World, canvas: Entity, element: Entity) {
     ));
 }
 
-/// The presentation batches of the frames the session hands over, from the
-/// first frame that carries any.
-fn next_presentation(handle: &SessionHandle) -> Option<Vec<Vec<u8>>> {
+/// The DOM ops of the first frame the session hands over that carries any.
+fn next_presentation(handle: &SessionHandle) -> Option<Vec<EditorDomOp>> {
     let started = Instant::now();
     while started.elapsed() < HANDOFF_TIMEOUT {
         match handle.take_frame() {
@@ -217,9 +198,13 @@ fn what_editor_code_writes_on_the_session_thread_reaches_the_shell_world_with_th
     let woken = wakes.count();
 
     let written = handle.with_services(move |_| {
-        let proxy = UIPresentationProxy::bound()?;
-        let written = proxy.execute(&set_text(note, "written by the session"));
-        Some((proxy.presents(canvas), written.is_ok()))
+        let proxy = presentation::bound()?;
+        let recorded = proxy.record_op(EditorDomOp::SetTextContent {
+            canvas: entity_to_u64(canvas),
+            element: entity_to_u64(note),
+            text: "written by the session".into(),
+        });
+        Some((proxy.presents(canvas), recorded))
     });
     assert_eq!(
         written,
@@ -232,10 +217,10 @@ fn what_editor_code_writes_on_the_session_thread_reaches_the_shell_world_with_th
         "a write waits for the frame that carries it"
     );
 
-    let batches = next_presentation(&handle).expect("the next frame carries the write");
+    let ops = next_presentation(&handle).expect("the next frame carries the write");
     assert!(wakes.count() > woken, "a write wakes an idle frontend");
-    assert_eq!(batches.len(), 1);
-    apply_presentation_messages(&mut shell, &batches);
+    assert_eq!(ops.len(), 1);
+    apply_editor_dom_ops(&mut shell, &ops);
     assert_eq!(text(&shell, canvas, note), "written by the session");
     thread.stop().unwrap();
 }
@@ -256,7 +241,7 @@ fn a_write_still_waiting_for_its_frame_cannot_take_back_a_later_one() {
 
     // A tick parks this write for the next frame, after the shell took this
     // frame's and before it forwards this frame's input.
-    write(&handle, note, "older");
+    write(&handle, canvas, note, "older");
     let started = Instant::now();
     while wakes.count() == woken {
         assert!(started.elapsed() < HANDOFF_TIMEOUT, "no tick parked the write");
@@ -264,7 +249,7 @@ fn a_write_still_waiting_for_its_frame_cannot_take_back_a_later_one() {
     }
 
     // What a handler writes when it reads the click comes after it.
-    write(&handle, note, "newer");
+    write(&handle, canvas, note, "newer");
     click(&mut shell, canvas, go);
     forward_presentation(&mut shell);
     assert_eq!(
@@ -274,7 +259,7 @@ fn a_write_still_waiting_for_its_frame_cannot_take_back_a_later_one() {
     );
 
     let parked = handle.take_frame().map_or_else(Vec::new, |frame| frame.presentation);
-    apply_presentation_messages(&mut shell, &parked);
+    apply_editor_dom_ops(&mut shell, &parked);
     assert_eq!(
         text(&shell, canvas, note),
         "newer",
@@ -295,8 +280,24 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
     // then `Update` forwards it before editor code reads.
     click(&mut shell, canvas, go);
     forward_presentation(&mut shell);
-    let read = handle
-        .with_services(move |_| Some(UIPresentationProxy::bound()?.take_events(canvas)))
+    let read: Vec<_> = handle
+        .with_services(move |_| {
+            let events = presentation::bound()?.take_events(canvas);
+            Some(
+                events
+                    .into_iter()
+                    .map(|event| {
+                        acacia_ui_api::event_codec::decode_ui_event(
+                            &event.wire,
+                            Some(canvas),
+                            Some(event.frame),
+                            Some(event.sequence),
+                        )
+                        .unwrap()
+                    })
+                    .collect::<Vec<_>>(),
+            )
+        })
         .flatten()
         .expect("the session thread reads the canvas's events");
 
@@ -320,9 +321,7 @@ fn input_no_handler_reads_reaches_a_busy_session_without_holding_up_the_frame() 
     let (mut shell, canvas) = shell(&handle);
     forward_presentation(&mut shell);
     let go = element(&shell, canvas, "go");
-    shell
-        .resource_mut::<acacia_ui_script::UIPresentationForwarder>()
-        .withdraw(canvas);
+    shell.resource_mut::<EditorDomForwarder>().withdraw(canvas);
 
     // A long submitted command, such as an import, holds the session thread.
     let (release, held) = std::sync::mpsc::channel::<()>();
@@ -352,7 +351,7 @@ fn input_no_handler_reads_reaches_a_busy_session_without_holding_up_the_frame() 
     watchdog.join().unwrap();
     assert!(!waited, "the frame waited for the busy session");
 
-    let presents = handle.with_services(move |_| UIPresentationProxy::bound().map(|proxy| proxy.presents(canvas)));
+    let presents = handle.with_services(move |_| presentation::bound().map(|proxy| proxy.presents(canvas)));
     assert_eq!(
         presents,
         Some(Some(false)),

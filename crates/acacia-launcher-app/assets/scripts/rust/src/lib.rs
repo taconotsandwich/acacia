@@ -95,9 +95,9 @@ impl LauncherShell {
 
     fn bind_listeners(&self, cx: &ScriptCtx, root: &Element<'_, '_>) {
         let options = UIListenerOptions {
-            capture: true.into(),
-            passive: true.into(),
-            once: false.into(),
+            capture: true,
+            passive: true,
+            once: false,
         };
         for &event_type in LAUNCHER_EVENTS {
             let listener = cx.ui_listener(Self::on_ui_event);

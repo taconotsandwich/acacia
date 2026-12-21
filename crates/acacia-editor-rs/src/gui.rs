@@ -1,14 +1,9 @@
 use crate::{
     EditorContext, EditorContextError, EditorGuiError, EditorSessionError, EditorWindow, WindowHandle,
-    native::{HostRequest, PresentationOperation, PresentationUIEvent},
+    native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent},
 };
 use acacia_core::Entity;
-use acacia_ui_api::{
-    AbiDecodeError, UICommandCanvas, UICommandError, UICommandFindElement, UICommandId, UICommandResultValueData,
-    UICommandTargetValue, UIDirectResult, UIEvent, UIMessage, UIMessageRootKind, UIMessageWriter,
-    UIPresentationCommand, UIPresentationCommandData, UIPropertyId, UIPropertyValue, UIPropertyValueData,
-    presentation::UIPresentationEncodeError,
-};
+use acacia_ui_api::{UICodecError, UIDocumentInstanceId, UIEvent};
 use std::{
     cell::{Cell, RefCell},
     fmt,
@@ -20,6 +15,7 @@ mod writes;
 pub(crate) use owner::GuiOwner;
 #[doc(hidden)]
 pub use owner::Surface;
+pub use writes::{CssStyleDeclaration, DomTokenList, Element};
 
 pub(crate) fn entity_to_wire(entity: Entity) -> u64 {
     if entity == Entity::PLACEHOLDER {
@@ -42,7 +38,7 @@ pub(crate) fn wire_to_entity(bits: u64) -> Entity {
 pub(crate) enum EventReadError {
     EditorContext(EditorContextError),
     DecodeResponse(serde_json::Error),
-    AbiDecode(AbiDecodeError),
+    Codec(UICodecError),
 }
 
 impl fmt::Display for EventReadError {
@@ -50,7 +46,7 @@ impl fmt::Display for EventReadError {
         match self {
             Self::EditorContext(error) => fmt::Display::fmt(error, f),
             Self::DecodeResponse(error) => fmt::Display::fmt(error, f),
-            Self::AbiDecode(error) => fmt::Display::fmt(error, f),
+            Self::Codec(error) => fmt::Display::fmt(error, f),
         }
     }
 }
@@ -60,7 +56,7 @@ impl std::error::Error for EventReadError {
         match self {
             Self::EditorContext(error) => Some(error),
             Self::DecodeResponse(error) => Some(error),
-            Self::AbiDecode(error) => Some(error),
+            Self::Codec(error) => Some(error),
         }
     }
 }
@@ -77,42 +73,32 @@ impl From<serde_json::Error> for EventReadError {
     }
 }
 
-impl From<AbiDecodeError> for EventReadError {
-    fn from(error: AbiDecodeError) -> Self {
-        Self::AbiDecode(error)
+impl From<UICodecError> for EventReadError {
+    fn from(error: UICodecError) -> Self {
+        Self::Codec(error)
     }
 }
 
-/// Why a [`UIPresentation`] command or query failed.
+/// Why an editor [`Document`] or [`Element`] operation failed.
 #[derive(Debug)]
-pub enum UIPresentationError {
+pub enum EditorDomError {
     EditorGui(EditorGuiError),
     Remounted,
     EditorContext(EditorContextError),
-    AbiDecode(AbiDecodeError),
-    Encode(UIPresentationEncodeError),
     DecodeResponse(serde_json::Error),
-    MissingCommandResult,
-    InvalidDocumentInstanceResult,
-    InvalidElementResult,
     EmptyElementId,
     EmptyStateName,
     UnresolvedState,
     NonFiniteNumber,
 }
 
-impl fmt::Display for UIPresentationError {
+impl fmt::Display for EditorDomError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EditorGui(error) => fmt::Display::fmt(error, f),
-            Self::Remounted => f.write_str("The editor UI presentation has been remounted"),
+            Self::Remounted => f.write_str("The editor UI document has been remounted"),
             Self::EditorContext(error) => fmt::Display::fmt(error, f),
-            Self::AbiDecode(error) => fmt::Display::fmt(error, f),
-            Self::Encode(error) => fmt::Display::fmt(error, f),
             Self::DecodeResponse(error) => fmt::Display::fmt(error, f),
-            Self::MissingCommandResult => f.write_str("Missing UI command result"),
-            Self::InvalidDocumentInstanceResult => f.write_str("Invalid document instance result"),
-            Self::InvalidElementResult => f.write_str("Invalid element result"),
             Self::EmptyElementId => f.write_str("An element id must not be empty"),
             Self::EmptyStateName => f.write_str("A custom state name must not be empty"),
             Self::UnresolvedState => f.write_str("Failed to resolve the UI custom state"),
@@ -121,18 +107,13 @@ impl fmt::Display for UIPresentationError {
     }
 }
 
-impl std::error::Error for UIPresentationError {
+impl std::error::Error for EditorDomError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::EditorGui(error) => Some(error),
             Self::EditorContext(error) => Some(error),
-            Self::AbiDecode(error) => Some(error),
-            Self::Encode(error) => Some(error),
             Self::DecodeResponse(error) => Some(error),
             Self::Remounted
-            | Self::MissingCommandResult
-            | Self::InvalidDocumentInstanceResult
-            | Self::InvalidElementResult
             | Self::EmptyElementId
             | Self::EmptyStateName
             | Self::UnresolvedState
@@ -141,27 +122,15 @@ impl std::error::Error for UIPresentationError {
     }
 }
 
-impl From<EditorGuiError> for UIPresentationError {
+impl From<EditorGuiError> for EditorDomError {
     fn from(error: EditorGuiError) -> Self {
         Self::EditorGui(error)
     }
 }
 
-impl From<EditorContextError> for UIPresentationError {
+impl From<EditorContextError> for EditorDomError {
     fn from(error: EditorContextError) -> Self {
         Self::EditorContext(error)
-    }
-}
-
-impl From<AbiDecodeError> for UIPresentationError {
-    fn from(error: AbiDecodeError) -> Self {
-        Self::AbiDecode(error)
-    }
-}
-
-impl From<UIPresentationEncodeError> for UIPresentationError {
-    fn from(error: UIPresentationEncodeError) -> Self {
-        Self::Encode(error)
     }
 }
 
@@ -225,21 +194,20 @@ impl<T: 'static> EditorGui<T> {
         }));
         Self { owner, state, handlers }
     }
-    /// The presentation of the canvas the editor mounted for this GUI, or
-    /// `None` while no canvas is mounted: a window updates before its first
-    /// canvas mounts, and again after a remount clears the old one. `Err` is a
-    /// real failure, such as a GUI whose owner has retired.
-    pub fn presentation(&self) -> Result<Option<UIPresentation>, EditorGuiError> {
+    /// The mounted DOM document for this editor surface, or `None` while no
+    /// canvas is mounted: a window updates before its first canvas mounts, and
+    /// again after a remount clears the old one. `Err` is a real failure, such
+    /// as a GUI whose owner has retired.
+    pub fn document(&self) -> Result<Option<Document>, EditorGuiError> {
         self.owner.check()?;
         let canvas = self.state.canvas.get();
         if canvas == 0 {
             return Ok(None);
         }
-        Ok(Some(UIPresentation {
+        Ok(Some(Document {
             owner: self.owner.clone(),
             state: self.state.clone(),
             canvas,
-            last_error: Rc::new(Cell::new(None)),
         }))
     }
     /// Show the UI document at `path`: a project-relative path, or
@@ -291,12 +259,13 @@ impl<T: 'static> EditorGui<T> {
     }
 }
 
+/// DOM document view for an editor window, overlay, settings page, or inspector
+/// running on the editor session thread.
 #[derive(Clone)]
-pub struct UIPresentation {
+pub struct Document {
     owner: GuiOwner,
     state: Rc<GuiState>,
     canvas: u64,
-    last_error: Rc<Cell<Option<UICommandError>>>,
 }
 
 impl<T: EditorWindow> EditorGui<T> {
@@ -308,11 +277,15 @@ impl<T: EditorWindow> EditorGui<T> {
     }
 }
 
-impl UIPresentation {
-    fn reach(&self, operation: PresentationOperation) -> Result<serde_json::Value, UIPresentationError> {
+impl Document {
+    pub(crate) fn canvas_bits(&self) -> u64 {
+        self.canvas
+    }
+
+    pub(crate) fn reach(&self, operation: PresentationOperation) -> Result<serde_json::Value, EditorDomError> {
         self.owner.check()?;
         if self.state.canvas.get() != self.canvas {
-            return Err(UIPresentationError::Remounted);
+            return Err(EditorDomError::Remounted);
         }
         Ok(EditorContext::current()?.transport(HostRequest::Presentation {
             owner: self.owner.target(),
@@ -321,85 +294,59 @@ impl UIPresentation {
             operation,
         })?)
     }
-    pub fn last_command_error(&self) -> Option<UICommandError> {
-        self.last_error.get()
+
+    pub(crate) fn apply(&self, op: EditorDomOp) -> Result<bool, EditorDomError> {
+        serde_json::from_value(self.reach(PresentationOperation::Apply { op })?).map_err(EditorDomError::DecodeResponse)
     }
-    /// Execute the canonical UI command surface. The existing proxy answers
-    /// forwarded lookups, records writes, and refuses live reads whole.
-    pub fn execute(&self, message: &[u8]) -> Result<Vec<u8>, UIPresentationError> {
-        UIMessage::parse(message).and_then(|message| message.presentation_commands())?;
-        serde_json::from_value(self.reach(PresentationOperation::Execute {
-            message: message.to_vec(),
-        })?)
-        .map_err(UIPresentationError::DecodeResponse)
+
+    /// Mounted document instance identifier, or `None` while unmounted.
+    pub fn document_instance(&self) -> Result<Option<UIDocumentInstanceId>, EditorDomError> {
+        let raw: Option<u64> = serde_json::from_value(self.reach(PresentationOperation::DocumentInstance)?)
+            .map_err(EditorDomError::DecodeResponse)?;
+        Ok(raw.filter(|&id| id != 0).map(UIDocumentInstanceId::new))
     }
-    fn command(
-        &self,
-        build: impl FnOnce(&mut UIMessageWriter) -> Result<UIPresentationCommandData, UIPresentationError>,
-    ) -> Result<Option<UICommandResultValueData>, UIPresentationError> {
-        let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
-        let command = UIPresentationCommand::new(build(&mut writer)?);
-        let commands = writer.push_list(&[command])?;
-        let bytes = writer.finish(&acacia_ui_api::UIPresentationCommands {
-            producing_frame: 0,
-            commands,
-        })?;
-        let result = self.execute(&bytes)?;
-        let message = UIMessage::parse(&result)?;
-        let root = message.root::<UIDirectResult>()?;
-        let results = message.list(root.results)?;
-        let result = results.first().ok_or(UIPresentationError::MissingCommandResult)?;
-        self.last_error.set(result.error.get());
-        if result.error.get().is_some() {
-            return Ok(None);
-        }
-        Ok(Some(result.value.data()?))
-    }
-    pub fn document_instance(&self) -> Result<Option<acacia_ui_api::UIDocumentInstanceId>, UIPresentationError> {
-        match self.command(|_| {
-            Ok(UIPresentationCommandData::TryGetDocumentInstance(UICommandCanvas {
-                command: UICommandId::new(1),
-                canvas: self.canvas,
-            }))
-        })? {
-            Some(UICommandResultValueData::DocumentInstance(instance)) => Ok(Some(instance)),
-            None => Ok(None),
-            _ => Err(UIPresentationError::InvalidDocumentInstanceResult),
-        }
-    }
-    pub fn is_mounted(&self) -> Result<bool, UIPresentationError> {
+
+    /// Whether this canvas currently has a mounted UI document.
+    pub fn is_mounted(&self) -> Result<bool, EditorDomError> {
         Ok(self.document_instance()?.is_some())
     }
-    pub fn find_element(&self, id: &str) -> Result<Option<Entity>, UIPresentationError> {
-        if id.trim().is_empty() {
-            return Err(UIPresentationError::EmptyElementId);
-        }
-        let Some(document_instance) = self.document_instance()? else {
-            return Ok(None);
-        };
-        match self.command(|writer| {
-            Ok(UIPresentationCommandData::TryFindElement(UICommandFindElement {
-                command: UICommandId::new(1),
-                document_instance,
-                authored_id: writer.push_str(id)?,
-            }))
-        })? {
-            Some(UICommandResultValueData::Element(bits)) => Ok(Some(wire_to_entity(bits))),
-            None => Ok(None),
-            _ => Err(UIPresentationError::InvalidElementResult),
-        }
+
+    /// Root element of the mounted document, when mounted.
+    pub fn root(&self) -> Result<Option<Element>, EditorDomError> {
+        let raw: Option<u64> =
+            serde_json::from_value(self.reach(PresentationOperation::Root)?).map_err(EditorDomError::DecodeResponse)?;
+        Ok(raw
+            .filter(|&bits| bits != 0)
+            .map(|bits| Element::new(self.clone(), wire_to_entity(bits))))
     }
-    pub fn set_text(&self, element: Entity, text: &str) -> Result<bool, UIPresentationError> {
-        self.command(|writer| {
-            let text = writer.push_str(text)?;
-            Ok(UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
-                command: UICommandId::new(1),
-                element: entity_to_wire(element),
-                property: UIPropertyId::TEXT,
-                value: UIPropertyValue::new(UIPropertyValueData::String(text)),
-            }))
-        })
-        .map(|value| value.is_some())
+
+    /// Wrap an entity already known to belong to this document.
+    pub fn get_element(&self, entity: Entity) -> Result<Option<Element>, EditorDomError> {
+        let bits = entity_to_wire(entity);
+        if bits == 0 {
+            return Ok(None);
+        }
+        let valid: bool = serde_json::from_value(self.reach(PresentationOperation::GetElement { element: bits })?)
+            .map_err(EditorDomError::DecodeResponse)?;
+        Ok(valid.then(|| Element::new(self.clone(), entity)))
+    }
+
+    /// Find an element by its `acacia-id` or HTML `id`.
+    pub fn get_element_by_id(&self, id: &str) -> Result<Option<Element>, EditorDomError> {
+        if id.trim().is_empty() {
+            return Err(EditorDomError::EmptyElementId);
+        }
+        let raw: Option<u64> =
+            serde_json::from_value(self.reach(PresentationOperation::GetElementById { id: id.to_owned() })?)
+                .map_err(EditorDomError::DecodeResponse)?;
+        Ok(raw
+            .filter(|&bits| bits != 0)
+            .map(|bits| Element::new(self.clone(), wire_to_entity(bits))))
+    }
+
+    /// Clear keyboard focus on this canvas.
+    pub fn clear_focus(&self) -> Result<bool, EditorDomError> {
+        self.apply(EditorDomOp::ClearFocus { canvas: self.canvas })
     }
 }
 
@@ -412,12 +359,11 @@ pub(crate) fn take_events(
     mut deliver: impl FnMut(&UIEvent) -> Result<(), EditorSessionError>,
 ) -> Vec<String> {
     let mut failures = Vec::new();
-    let entity = Entity::new(canvas as u32, (canvas >> 32) as u32);
     let reading: Result<(), EventReadError> = (|| {
         let items = take()?;
         let mut decoded = Vec::with_capacity(items.len());
         for item in items {
-            decoded.push(UIEvent::from_wire_bytes(entity, &item.wire, item.frame, item.sequence)?);
+            decoded.push(item.decode(canvas)?);
         }
         for event in &decoded {
             if !live() {

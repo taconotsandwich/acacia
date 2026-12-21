@@ -135,13 +135,13 @@ fn text_ranges_are_written_and_validated_through_the_document() {
         let doc = document_from_world(&mut world, canvas);
         let field = doc.get_element_by_id("field").unwrap();
         let caption = doc.get_element_by_id("caption").unwrap();
-        assert_eq!(field.set_text_ranges(&[(0..3, "kw".to_owned())]), Ok(true));
+        assert_eq!(field.set_text_ranges(&[UITextRange::new(0, 3, "kw")]), Ok(true));
         assert_eq!(
-            field.set_text_ranges(&[(0..3, "missing".to_owned())]),
+            field.set_text_ranges(&[UITextRange::new(0, 3, "missing")]),
             Err(UICommandError::WrongValueKind)
         );
         assert_eq!(
-            caption.set_text_ranges(&[(0..1, "kw".to_owned())]),
+            caption.set_text_ranges(&[UITextRange::new(0, 1, "kw")]),
             Err(UICommandError::PropertyNotWritable)
         );
         field.entity()

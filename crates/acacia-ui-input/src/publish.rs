@@ -8,8 +8,7 @@
 //! decides which of them a frame means.
 
 use acacia_ui_api::{
-    UIActionCommand, UIActionId, UIActionModifiers, UIActionPayloadData, UIOptionValue, UIPointerButton,
-    UIPointerFacts, UIValue, UIValueData,
+    UIActionCommand, UIActionId, UIActionModifiers, UIActionPayloadData, UIPointerButton, UIPointerFacts, UIValue,
 };
 use acacia_ui_mount::mounted::interaction::{DefaultAction, PointerActivation};
 use acacia_ui_mount::popup::authored;
@@ -188,10 +187,7 @@ pub(super) fn push_form_submit(
         window,
         UIEventId::Submit.at(UIEventPhase::End),
         modifiers,
-        UIActionPayloadData::Command(UIActionCommand {
-            action,
-            argument: UIOptionValue::none(),
-        }),
+        UIActionPayloadData::Command(UIActionCommand { action, argument: None }),
     );
 }
 
@@ -239,7 +235,7 @@ fn push_synthetic_click(
         window_y: 0.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: acacia_ui_api::UIUnitScalar::ZERO,
+        pressure: 0.0,
         click_count: 0,
     };
     acacia_ui_mount::systems::push_node_event(
@@ -507,10 +503,7 @@ pub(super) fn activate(
             window,
             UIEventId::Command.at(UIEventPhase::End),
             modifiers,
-            UIActionPayloadData::Command(UIActionCommand {
-                action,
-                argument: UIOptionValue::none(),
-            }),
+            UIActionPayloadData::Command(UIActionCommand { action, argument: None }),
         );
     }
     if super::popup::invoke_command(world, state, stream.as_deref_mut(), canvas, modifiers, target) {
@@ -536,7 +529,7 @@ pub(super) fn activate(
             window,
             UIEventKey::change(UIPropertyId::VALUE),
             modifiers,
-            UIActionPayloadData::Value(UIValue::boolean(ascending)),
+            UIActionPayloadData::Value(UIValue::Boolean(ascending)),
         );
         return;
     }
@@ -584,7 +577,7 @@ pub(super) fn activate(
                 window,
                 UIEventKey::input(UIPropertyId::VALUE),
                 modifiers,
-                UIActionPayloadData::Value(UIValue::boolean(checked)),
+                UIActionPayloadData::Value(UIValue::Boolean(checked)),
             );
             push_ui_event(
                 world,
@@ -595,7 +588,7 @@ pub(super) fn activate(
                 window,
                 UIEventKey::change(UIPropertyId::VALUE),
                 modifiers,
-                UIActionPayloadData::Value(UIValue::boolean(checked)),
+                UIActionPayloadData::Value(UIValue::Boolean(checked)),
             );
         }
         // Native radio: invoking one takes the group from whichever member had
@@ -612,13 +605,11 @@ pub(super) fn activate(
             if let Some((owner, value)) = controls::panels::invoke(world, state, control) {
                 if let Some(stream) = stream.as_deref_mut() {
                     let value = if let Some(value) = value.as_bool() {
-                        Some(UIValue::boolean(value))
+                        Some(UIValue::Boolean(value))
                     } else if let Some(value) = value.as_number() {
-                        Some(UIValue::new(UIValueData::Number(value)))
-                    } else if let Some(value) = value.as_text() {
-                        stream.push_text(value).map(UIValue::text)
+                        Some(UIValue::Number(value))
                     } else {
-                        None
+                        value.as_text().map(|text| UIValue::Text(text.to_owned()))
                     };
                     if let Some(value) = value {
                         push_ui_event(
@@ -662,7 +653,7 @@ pub(super) fn tree_expansion(
         window,
         UIEventKey::change(UIPropertyId::VALUE),
         modifiers,
-        UIActionPayloadData::Value(UIValue::boolean(expanded)),
+        UIActionPayloadData::Value(UIValue::Boolean(expanded)),
     );
 }
 
@@ -702,9 +693,6 @@ fn report_radio(
     let Some(stream) = stream else {
         return;
     };
-    let Some(text) = stream.push_text(value) else {
-        return;
-    };
     let source = UIActionSource::new(world, state, group);
     push_ui_event(
         world,
@@ -715,7 +703,7 @@ fn report_radio(
         window,
         UIEventKey::input(UIPropertyId::VALUE),
         modifiers,
-        UIActionPayloadData::Value(UIValue::text(text)),
+        UIActionPayloadData::Value(UIValue::Text(value.to_owned())),
     );
     push_ui_event(
         world,
@@ -726,7 +714,7 @@ fn report_radio(
         window,
         UIEventKey::change(UIPropertyId::VALUE),
         modifiers,
-        UIActionPayloadData::Value(UIValue::text(text)),
+        UIActionPayloadData::Value(UIValue::Text(value.to_owned())),
     );
 }
 
@@ -751,7 +739,7 @@ pub(super) fn push_number_input(
         window,
         UIEventKey::input(UIPropertyId::VALUE),
         modifiers,
-        UIActionPayloadData::Value(UIValue::new(UIValueData::Number(f64::from(value)))),
+        UIActionPayloadData::Value(UIValue::Number(f64::from(value))),
     );
 }
 
@@ -776,6 +764,6 @@ pub(super) fn push_number_changed(
         window,
         UIEventKey::change(UIPropertyId::VALUE),
         modifiers,
-        UIActionPayloadData::Value(UIValue::new(UIValueData::Number(f64::from(value)))),
+        UIActionPayloadData::Value(UIValue::Number(f64::from(value))),
     );
 }

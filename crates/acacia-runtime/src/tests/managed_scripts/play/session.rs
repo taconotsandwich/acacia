@@ -442,9 +442,9 @@ mod ui_listeners {
         let mut state = build_canvas_state_from_doc(&mut world, canvas, &document, None, config);
         let element = state.element_handle(&world, "go").unwrap();
         let options = UIListenerOptions {
-            capture: false.into(),
-            passive: false.into(),
-            once: false.into(),
+            capture: false,
+            passive: false,
+            once: false,
         };
         let managed = Arc::new(AtomicUsize::new(0));
         let rust = Arc::new(AtomicUsize::new(0));

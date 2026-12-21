@@ -40,7 +40,7 @@ fn submits(world: &World) -> Vec<(Entity, acacia_ui_api::UIActionId)> {
     let mut fired = Vec::new();
     for record in actions.iter().filter(|record| record.event.what() == SUBMIT) {
         match record.event.payload.data() {
-            Ok(UIActionPayloadData::Command(command)) => fired.push((record.node, command.action)),
+            UIActionPayloadData::Command(command) => fired.push((record.node, command.action)),
             other => panic!("submit carries a command, got {other:?}"),
         }
     }

@@ -2,9 +2,7 @@ use crate::action_events::UIActionSink;
 use crate::{MountedSelection, MountedUIInstance, UIDocumentStore, UISelectionKey};
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{
-    UIActionModifiers, UIActionPayloadData, UICollectionKey, UIEventKey, UIPropertyId, UIValue, UIValueData,
-};
+use acacia_ui_api::{UIActionModifiers, UIActionPayloadData, UICollectionKey, UIEventKey, UIPropertyId, UIValue};
 
 pub fn publish(
     world: &World,
@@ -73,21 +71,14 @@ fn publish_with_key(
     let Some(stream) = stream else {
         return;
     };
-    let mut keys = Vec::new();
-    for key in &selection.keys {
-        keys.push(match key {
-            UISelectionKey::Integer(value) => UICollectionKey::integer(*value),
-            UISelectionKey::Text(value) => {
-                let Some(text) = stream.push_text(value) else {
-                    return;
-                };
-                UICollectionKey::text(text)
-            }
-        });
-    }
-    let Some(keys) = stream.push_slice(&keys) else {
-        return;
-    };
+    let keys: Vec<UICollectionKey> = selection
+        .keys
+        .iter()
+        .map(|key| match key {
+            UISelectionKey::Integer(value) => UICollectionKey::Integer(*value),
+            UISelectionKey::Text(value) => UICollectionKey::Text(value.clone()),
+        })
+        .collect();
     let mut emit = |property: UIPropertyId, value: UIValue| {
         super::push_ui_event(
             world,
@@ -102,13 +93,10 @@ fn publish_with_key(
         );
     };
     if let Some(index) = selection.index {
-        emit(UIPropertyId::SELECTED_INDEX, UIValue::integer(index));
+        emit(UIPropertyId::SELECTED_INDEX, UIValue::Integer(index));
     }
     if selection.index.is_none() || !selection.keys.is_empty() {
-        emit(
-            UIPropertyId::SELECTED_KEYS,
-            UIValue::new(UIValueData::CollectionKeys(keys)),
-        );
+        emit(UIPropertyId::SELECTED_KEYS, UIValue::CollectionKeys(keys));
     }
 }
 
@@ -166,7 +154,7 @@ fn flush_text(
             state.target_window,
             UIEventKey::change(UIPropertyId::TEXT_SELECTION),
             modifiers,
-            UIActionPayloadData::Value(UIValue::none()),
+            UIActionPayloadData::Value(UIValue::None),
         );
     }
 }

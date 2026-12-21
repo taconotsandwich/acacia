@@ -162,7 +162,7 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
             0,
             UIEventKey::change(UIPropertyId::VALUE),
             acacia_ui_api::UIActionModifiers::EMPTY,
-            UIActionPayload::new(UIActionPayloadData::Value(UIValue::boolean(false)))
+            UIActionPayload::new(UIActionPayloadData::Value(UIValue::Boolean(false)))
         ));
     }
     while acacia_ui_mount::action_events::dispatch::dispatch_next(&mut app.world).is_some() {}

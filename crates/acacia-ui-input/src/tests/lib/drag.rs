@@ -22,8 +22,8 @@ fn dragged_text(world: &World, kind: (UIEventId, UIEventPhase)) -> Option<String
         .unwrap_or_else(|| panic!("{kind:?} should be published"));
     let drag = event.as_drag().expect("a drag action must carry drag state");
     match &drag.value {
-        acacia_ui_api::presentation::UIValue::None => None,
-        acacia_ui_api::presentation::UIValue::Text(text) => Some(text.clone()),
+        acacia_ui_api::UIValue::None => None,
+        acacia_ui_api::UIValue::Text(text) => Some(text.clone()),
         other => panic!("a dragged value is text or nothing, got {other:?}"),
     }
 }

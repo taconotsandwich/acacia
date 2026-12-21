@@ -77,7 +77,7 @@ Package: `acacia-timeline`. Zone: tooling.
   `acacia-curve`, `acacia-ui-controls`, `acacia-core`, `toml_edit`,
   `linkme`.
 - `shell` adds `acacia-editor-host`, `acacia-editor-theme`,
-  `acacia-editor-ui`, `acacia-ui-script`, `acacia-ui-mount`,
+  `acacia-editor-ui`, `acacia-ui-mount`,
   `acacia-ui-api`, `acacia-window`, and turns on
   `acacia-tweening-editor/host`.
 - Dev: `acacia-paths`, for the shared editor driver the integration tests

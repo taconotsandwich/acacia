@@ -5,7 +5,7 @@
 
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIActionWheel, UIPointerButton, UIPointerButtons, UIPointerFacts,
-    UIPointerType, UIReserved32,
+    UIPointerType,
 };
 
 use acacia_ui_mount::mounted::interaction::{DefaultAction, PointerActivation};
@@ -619,7 +619,6 @@ pub(super) fn wheel(
             delta_x: -x,
             delta_y: -y,
             delta_mode: wheel.delta_mode,
-            reserved: UIReserved32::ZERO,
         };
         acacia_ui_mount::systems::push_node_event(
             world,

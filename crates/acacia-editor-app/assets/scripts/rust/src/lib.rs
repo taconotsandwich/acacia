@@ -126,9 +126,9 @@ impl EditorShell {
             return;
         };
         let options = UIListenerOptions {
-            capture: true.into(),
-            passive: true.into(),
-            once: false.into(),
+            capture: true,
+            passive: true,
+            once: false,
         };
         let mut seen = std::collections::BTreeSet::new();
         for row in acacia_ui_api::UI_EVENT_NAMES {
@@ -247,7 +247,7 @@ impl Update for EditorShell {
             || self.palette.is_open()
             || self.inspector.picker_open();
         for event in &events {
-            if event.canvas() != canvas {
+            if acacia_ui_api::engine::event_canvas(event) != canvas {
                 continue;
             }
             if self.menus.dismissed_click_away() && !menus::Menus::is_bar_trigger(event) {

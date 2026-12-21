@@ -106,7 +106,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .into_iter()
-        .find_map(|r| match (r.event.what(), r.event.payload.data().ok()?) {
+        .find_map(|r| match (r.event.what(), r.event.payload.data()) {
             ((UIEventId::Click, UIEventPhase::End), UIActionPayloadData::Pointer(facts)) => {
                 Some((r.node, facts.pointer_type))
             }

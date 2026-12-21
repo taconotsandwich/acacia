@@ -9,11 +9,11 @@ use acacia_app::{App, FrameDemand};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_editor::panels::VIEWPORT;
-use acacia_editor_host::session_thread::{
-    EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle,
+use acacia_editor_host::{
+    presentation::EditorDomForwarder,
+    session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle},
 };
 use acacia_loader::Handle;
-use acacia_ui_script::UIPresentationForwarder;
 use {
     acacia_node::NodeAsset,
     acacia_ui_mount::{
@@ -383,12 +383,12 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
             clock: None,
         },
     );
-    world.resource_mut::<UIPresentationForwarder>().present(canvas);
+    world.resource_mut::<EditorDomForwarder>().present(canvas);
     canvas
 }
 
 fn withdraw_canvas(world: &mut World, canvas: Entity) {
-    world.resource_mut::<UIPresentationForwarder>().withdraw(canvas);
+    world.resource_mut::<EditorDomForwarder>().withdraw(canvas);
     world.despawn(canvas);
 }
 
@@ -399,12 +399,12 @@ mod tests {
 
     use acacia_core::{AssetId, Entity};
     use acacia_ecs::World;
+    use acacia_editor_host::presentation::EditorDomForwarder;
     use acacia_events::EngineEventQueue;
     use acacia_ui_api::UIDocumentInstanceId;
     use acacia_ui_mount::UIDocumentStore;
     use acacia_ui_mount::systems::ui_canvas_sync_system;
     use acacia_ui_mount::test_support::document;
-    use acacia_ui_script::UIPresentationForwarder;
 
     use super::present_document;
 
@@ -422,7 +422,7 @@ mod tests {
         acacia_ui_mount::canvas::register_canvas_components(&mut world);
         world.insert_resource(EngineEventQueue::new());
         world.insert_resource(UIDocumentStore::new());
-        world.insert_resource(UIPresentationForwarder::default());
+        world.insert_resource(EditorDomForwarder::default());
         let palette = AssetId::new();
         let canvas = present_document(&mut world, None, palette, document(PALETTE));
         let instance = sync(&mut world, canvas);

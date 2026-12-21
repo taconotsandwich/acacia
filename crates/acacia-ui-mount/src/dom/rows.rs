@@ -2,8 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use acacia_ui_api::presentation::{UICollectionField, UICollectionKey, UICollectionRecord, UIValue};
-use acacia_ui_api::{UICollectionFieldId, UICollectionId};
+use acacia_ui_api::{
+    UICollectionField, UICollectionFieldId, UICollectionId, UICollectionKey, UICollectionRecord, UIValue,
+};
 
 use super::Document;
 

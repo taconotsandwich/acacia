@@ -71,7 +71,7 @@ impl acacia_ui_api::UIListenerCallback for Cancel {
         outcome: &mut acacia_ui_api::UIDispatchOutcome,
     ) {
         if self.preactivated {
-            let handle = acacia_events::u64_to_entity(call.action.origin);
+            let handle = call.event.target();
             let store = world.resource::<UIDocumentStore>();
             let canvas = acacia_ui_mount::presentation::element_owner(world, &store, handle).unwrap();
             let state = store.get(canvas).unwrap();
@@ -94,9 +94,9 @@ fn listen_once(
     listener: Cancel,
 ) {
     let options = acacia_ui_api::UIListenerOptions {
-        capture: false.into(),
-        passive: false.into(),
-        once: true.into(),
+        capture: false,
+        passive: false,
+        once: true,
     };
     let event_type = acacia_ui_api::dom_event_name(what.0, what.1).expect("known DOM event");
     with_canvas_mut(world, canvas, |world, state| {

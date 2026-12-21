@@ -79,7 +79,7 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
         assert_eq!(event.collection_view(), Some(tree));
         assert_eq!(
             event.collection_key(),
-            Some(&acacia_ui_api::presentation::UICollectionKey::Integer(1))
+            Some(&acacia_ui_api::UICollectionKey::Integer(1))
         );
         assert_eq!(event.authored_id(), "row");
     }

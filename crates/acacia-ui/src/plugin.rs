@@ -29,10 +29,6 @@ use acacia_ui_mount::canvas_state::{UIDocumentAssets, UIFontAssets};
 use acacia_ui_mount::element_image::{UIElementImages, ui_element_image_pump, ui_element_image_system};
 use acacia_ui_mount::extension::{UIExtensionAttachments, UIMountedExtensions, ui_extension_system};
 use acacia_ui_mount::mounted::UIDocumentStore;
-use acacia_ui_script::{
-    UIPresentationCommands, UIPresentationSnapshot, UIScriptCommandResults, ui_script_command_system,
-    ui_script_snapshot_system,
-};
 use {
     acacia_ui_draw::ui_paint_system,
     acacia_ui_input::UIOnScreenKeyboard,
@@ -107,14 +103,6 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     EngineEventQueue::ensure_mut(&mut app.world);
     app.add_resource(UIPointerCapture::new());
     app.add_resource(UIOnScreenKeyboard::default());
-    // The script-facing presentation surface: a queue commands are written
-    // into, the snapshot the frame publishes back, and one consumer's position
-    // in the action stream. They exist whether or not a script host is
-    // assembled, so a direct Rust caller reaches the same surface a script
-    // does and the two are never two different things.
-    app.add_resource(UIPresentationCommands::new());
-    app.add_resource(UIPresentationSnapshot::new());
-    app.add_resource(UIScriptCommandResults::default());
     app.add_resource(UIBindingChangeReaders::new());
     app.add_resource(acacia_ui_mount::mounted::UIPromptSync(
         acacia_ui_input::prompt::sync_instance_prompts,
@@ -260,10 +248,6 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // appeared and whatever its extension writes is styled, laid out and
     // painted by the passes below rather than a frame later.
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_extension_system);
-    // The commands `Update` wrote are applied once the mount has settled and
-    // before anything reads the frame's style: a script's write is part of the
-    // frame it was written on, not of the frame after it.
-    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_script_command_system);
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_binding_sync_system);
     // What a document says is open is what is open. It is settled before the
     // frame's style resolves, so a popup that opened is laid out and drawn on
@@ -296,9 +280,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // and the platform is told what they mean once they are current.
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_CURSOR_SET, ui_semantics_system);
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_CURSOR_SET, ui_accessibility_publish_system);
-    // Last of the frame's passes, so the boxes and values it publishes are the
-    // settled ones.
-    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_CURSOR_SET, ui_script_snapshot_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_CURSOR_SET, ui_selection_actions_flush_system);
     // Once nothing else will start, tick or end an animation this frame, a
     // canvas still moving asks for the frame that moves it further.
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_CURSOR_SET, ui_motion_frame_system);

@@ -24,9 +24,9 @@ pub(crate) fn listen_for_game_keys(ctx: &ScriptCtx<'_>, doc: &Document<'_>, elem
     let _ = el.add_event_listener(
         "keydown",
         UIListenerOptions {
-            capture: false.into(),
-            passive: false.into(),
-            once: false.into(),
+            capture: false,
+            passive: false,
+            once: false,
         },
         listener,
     );

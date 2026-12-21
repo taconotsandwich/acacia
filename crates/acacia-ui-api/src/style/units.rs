@@ -1,8 +1,9 @@
 //! Dimensional style payloads: lengths, angles, durations, and the fixed
 //! side/corner orders built from them.
 
-crate::abi_enum! {
+ui_enum! {
     /// Unit a [`UILengthPercentage`] is expressed in.
+    #[derive(serde::Serialize, serde::Deserialize)]
     pub enum UILengthPercentageUnit {
         /// Logical pixels.
         Px = 0,
@@ -23,14 +24,13 @@ crate::abi_enum! {
     }
 }
 
-crate::abi_record! {
-    /// A finite length or percentage in one explicit unit.
-    pub struct UILengthPercentage {
-        /// Magnitude in `unit`.
-        pub value: f32,
-        /// Unit the magnitude is expressed in.
-        pub unit: UILengthPercentageUnit,
-    }
+/// A finite length or percentage in one explicit unit.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct UILengthPercentage {
+    /// Magnitude in `unit`.
+    pub value: f32,
+    /// Unit the magnitude is expressed in.
+    pub unit: UILengthPercentageUnit,
 }
 
 impl UILengthPercentage {
@@ -54,8 +54,6 @@ impl UILengthPercentage {
     }
 
     /// Project a pixel or percentage length into `acacia-value`'s canonical [`Length`](acacia_value::Length).
-    ///
-    /// Relative CSS units (`em`, `rem`, viewport units) return `None` until layout resolves them.
     pub const fn to_value_length(self) -> Option<acacia_value::Length> {
         match self.unit {
             UILengthPercentageUnit::Px => Some(acacia_value::Length::px(self.value)),
@@ -73,12 +71,11 @@ impl UILengthPercentage {
     }
 }
 
-crate::abi_record! {
-    /// A finite angle in radians.
-    pub struct UIAngle {
-        /// Angle in radians.
-        pub radians: f32,
-    }
+/// A finite angle in radians.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct UIAngle {
+    /// Angle in radians.
+    pub radians: f32,
 }
 
 impl UIAngle {
@@ -91,12 +88,11 @@ impl UIAngle {
     }
 }
 
-crate::abi_record! {
-    /// A finite duration in seconds.
-    pub struct UIDuration {
-        /// Duration in seconds.
-        pub seconds: f32,
-    }
+/// A finite duration in seconds.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct UIDuration {
+    /// Duration in seconds.
+    pub seconds: f32,
 }
 
 impl UIDuration {
@@ -109,14 +105,13 @@ impl UIDuration {
     }
 }
 
-crate::abi_record! {
-    /// A two-axis position expressed in lengths or percentages.
-    pub struct UIPosition2 {
-        /// Horizontal component.
-        pub x: UILengthPercentage,
-        /// Vertical component.
-        pub y: UILengthPercentage,
-    }
+/// A two-axis position expressed in lengths or percentages.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct UIPosition2 {
+    /// Horizontal component.
+    pub x: UILengthPercentage,
+    /// Vertical component.
+    pub y: UILengthPercentage,
 }
 
 impl UIPosition2 {
@@ -132,18 +127,17 @@ impl UIPosition2 {
     }
 }
 
-crate::abi_record! {
-    /// The four physical sides, in fixed top/right/bottom/left order.
-    pub struct UIEdgeSizes {
-        /// Top side.
-        pub top: UILengthPercentage,
-        /// Right side.
-        pub right: UILengthPercentage,
-        /// Bottom side.
-        pub bottom: UILengthPercentage,
-        /// Left side.
-        pub left: UILengthPercentage,
-    }
+/// The four physical sides, in fixed top/right/bottom/left order.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct UIEdgeSizes {
+    /// Top side.
+    pub top: UILengthPercentage,
+    /// Right side.
+    pub right: UILengthPercentage,
+    /// Bottom side.
+    pub bottom: UILengthPercentage,
+    /// Left side.
+    pub left: UILengthPercentage,
 }
 
 impl UIEdgeSizes {
@@ -156,18 +150,17 @@ impl UIEdgeSizes {
     };
 }
 
-crate::abi_record! {
-    /// The four physical corners, in fixed clockwise order from top left.
-    pub struct UICornerRadii {
-        /// Top left radius.
-        pub top_left: UIPosition2,
-        /// Top right radius.
-        pub top_right: UIPosition2,
-        /// Bottom right radius.
-        pub bottom_right: UIPosition2,
-        /// Bottom left radius.
-        pub bottom_left: UIPosition2,
-    }
+/// The four physical corners, in fixed clockwise order from top left.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct UICornerRadii {
+    /// Top left radius.
+    pub top_left: UIPosition2,
+    /// Top right radius.
+    pub top_right: UIPosition2,
+    /// Bottom right radius.
+    pub bottom_right: UIPosition2,
+    /// Bottom left radius.
+    pub bottom_left: UIPosition2,
 }
 
 impl UICornerRadii {

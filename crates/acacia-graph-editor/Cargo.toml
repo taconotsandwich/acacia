@@ -34,7 +34,6 @@ shell = [
     "dep:acacia-editor",
     "dep:acacia-editor-host",
     "dep:acacia-editor-ui",
-    "dep:acacia-ui-script",
     "dep:acacia-ui-style",
     "dep:acacia-ui-mount",
     "dep:acacia-ui-api",
@@ -57,7 +56,6 @@ acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
 acacia-graph = { path = "../acacia-graph" }
 acacia-shader = { path = "../acacia-shader", features = ["graph-authoring"], optional = true }
-acacia-ui-script = { path = "../acacia-ui-script", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-style = { path = "../acacia-ui-style", optional = true }
 acacia-ui-api = { path = "../acacia-ui-api", optional = true }
@@ -85,7 +83,6 @@ acacia-paths = { path = "../acacia-paths" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }
 acacia-script-fields = { path = "../acacia-script-fields" }
 acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
-acacia-ui-script = { path = "../acacia-ui-script" }
 acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support"] }
 acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }

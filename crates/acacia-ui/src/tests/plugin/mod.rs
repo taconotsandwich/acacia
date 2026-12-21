@@ -4,7 +4,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_input::InputPlugin;
 use acacia_loader::Handle;
-use acacia_ui_api::{UIActionCommand, UIActionId, UIActionPayloadData, UIEventId, UIEventPhase, UIOptionValue};
+use acacia_ui_api::{UIActionCommand, UIActionId, UIActionPayloadData, UIEventId, UIEventPhase};
 use acacia_ui_mount::UIActionQueueExt;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
@@ -234,10 +234,10 @@ fn actions_stay_readable_for_the_rest_of_the_producing_frame() {
         .find(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
         .expect("the authored command must publish its own command");
     assert_eq!(
-        command.event.payload.data().expect("command payload decodes"),
-        UIActionPayloadData::Command(UIActionCommand {
+        command.event.payload.data(),
+        &UIActionPayloadData::Command(UIActionCommand {
             action: UIActionId::from_name("--play"),
-            argument: UIOptionValue::none(),
+            argument: None,
         }),
         "the command names the authored action, not a DOM position"
     );

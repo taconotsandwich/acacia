@@ -1,8 +1,6 @@
 //! Listener registration and the callables a listener slot owns.
 
-use crate::UIBool;
-
-crate::abi_enum! {
+ui_enum! {
     /// Who owns a listener's callable: a Rust script, managed code, or the
     /// engine itself.
     pub enum UIListenerHostKind {
@@ -12,13 +10,12 @@ crate::abi_enum! {
     }
 }
 
-crate::abi_record! {
-    /// Phase and lifetime of a listener.
-    pub struct UIListenerOptions {
-        pub capture: UIBool,
-        pub passive: UIBool,
-        pub once: UIBool,
-    }
+/// Phase and lifetime of a DOM event listener.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub struct UIListenerOptions {
+    pub capture: bool,
+    pub passive: bool,
+    pub once: bool,
 }
 
 #[cfg(feature = "ecs")]
@@ -28,7 +25,7 @@ mod callback {
     use acacia_core::Entity;
     use acacia_ecs::World;
 
-    use crate::{UIEventRecord, UIListenerHostKind, UIListenerOptions};
+    use crate::{UIEvent, UIListenerHostKind, UIListenerOptions};
 
     /// An opaque UI event listener registered on a DOM element.
     #[derive(Clone)]
@@ -44,14 +41,12 @@ mod callback {
         }
     }
 
-    /// The canvas, options and wire event record for one delivery on a frozen event path.
+    /// The canvas, options, and DOM event for one synchronous listener delivery.
     #[derive(Clone, Copy)]
     pub struct UIListenerCall<'a> {
         pub canvas: Entity,
         pub options: UIListenerOptions,
-        pub action: UIEventRecord,
-        pub arena: &'a [u8],
-        pub synthetic: Option<&'a crate::UIEvent>,
+        pub event: &'a UIEvent,
     }
 
     /// Effects of the listeners already called for the event.
@@ -63,11 +58,6 @@ mod callback {
     }
 
     /// The callable a listener slot owns.
-    ///
-    /// The slot on its node holds it, so dropping the slot releases it: by
-    /// removal, a `once` delivery, its node leaving the tree, document
-    /// replacement or the canvas unmounting. A call in flight holds its own
-    /// reference, so a listener that removes itself finishes first.
     pub trait UIListenerCallback: Send + Sync {
         /// Run the listener for one delivery, with no UI resource borrowed.
         fn call(&self, world: &mut World, call: UIListenerCall<'_>, outcome: &mut UIDispatchOutcome);

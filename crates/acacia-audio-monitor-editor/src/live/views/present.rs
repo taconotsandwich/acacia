@@ -6,22 +6,22 @@ use std::fmt;
 use std::time::{Duration, Instant};
 
 use acacia_editor_rs::ui::UIDocumentInstanceId;
-use acacia_editor_rs::{EditorGui, UIPresentationError};
+use acacia_editor_rs::{EditorDomError, EditorGui};
 
-/// Failure when writing live view bindings to an editor window's presentation.
+/// Failure when writing live view bindings to an editor window's document.
 #[derive(Debug)]
 pub enum PresentError {
-    UIPresentation(UIPresentationError),
+    EditorDom(EditorDomError),
     SetBinding {
         binding: &'static str,
-        source: UIPresentationError,
+        source: EditorDomError,
     },
 }
 
 impl fmt::Display for PresentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UIPresentation(source) => write!(f, "{source}"),
+            Self::EditorDom(source) => write!(f, "{source}"),
             Self::SetBinding { source, .. } => write!(f, "{source}"),
         }
     }
@@ -30,7 +30,7 @@ impl fmt::Display for PresentError {
 impl std::error::Error for PresentError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::UIPresentation(source) => Some(source),
+            Self::EditorDom(source) => Some(source),
             Self::SetBinding { source, .. } => Some(source),
         }
     }
@@ -103,13 +103,10 @@ impl Shown {
         gui: &EditorGui<T>,
         values: &[(&'static str, &str)],
     ) -> Result<(), PresentError> {
-        let Some(ui) = gui
-            .presentation()
-            .map_err(|error| PresentError::UIPresentation(error.into()))?
-        else {
+        let Some(doc) = gui.document().map_err(|error| PresentError::EditorDom(error.into()))? else {
             return Ok(());
         };
-        let Some(document) = ui.document_instance().map_err(PresentError::UIPresentation)? else {
+        let Some(document) = doc.document_instance().map_err(PresentError::EditorDom)? else {
             return Ok(());
         };
         if self.document != Some(document) {
@@ -118,7 +115,7 @@ impl Shown {
         }
         for (binding, value) in values {
             if self.changed(binding, value) {
-                ui.set_binding(binding, *value)
+                doc.set_binding(binding, *value)
                     .map_err(|source| PresentError::SetBinding { binding, source })?;
             }
         }

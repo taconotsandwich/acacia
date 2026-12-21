@@ -8,10 +8,9 @@ use acacia_audio::{
 };
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
-use acacia_editor_rs::native::PresentationUIEvent;
 use acacia_editor_rs::ui::{
-    AbiType, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIEvent, UIEventId, UIEventPhase, UIEventRecord,
-    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
+    UIActionModifiers, UIActionPayloadData, UIDispatchPhase, UIEvent, UIEventId, UIEventPhase, UIPointerButton,
+    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
 };
 use acacia_editor_rs::{CurveEditor, CurvePoint};
 
@@ -167,6 +166,7 @@ const RELEASE: (UIEventId, UIEventPhase) = (UIEventId::Press, UIEventPhase::End)
 
 /// The primary pointer at `at`, in window units, reporting `what`.
 fn pointer((event, phase): (UIEventId, UIEventPhase), at: [f32; 2]) -> UIEvent {
+    let entity = UIEvent::new("", false, false).target();
     let facts = UIPointerFacts {
         pointer: UIPointerId::new(1),
         pointer_type: UIPointerType::Mouse,
@@ -176,27 +176,24 @@ fn pointer((event, phase): (UIEventId, UIEventPhase), at: [f32; 2]) -> UIEvent {
         window_y: at[1],
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UIUnitScalar::ONE,
+        pressure: 1.0,
         click_count: 1,
     };
-    let record = UIEventRecord::new(
+    acacia_editor_rs::ui::engine::event_from_action(
+        entity,
         1,
         1,
         1,
-        (1_u64 << 32) | 1,
+        entity,
+        entity,
+        UIDispatchPhase::Target,
         event.at(phase),
         UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Pointer(facts)),
+        String::new(),
+        None,
+        None,
+        &UIActionPayloadData::Pointer(facts),
     )
-    .unwrap();
-    let mut wire = vec![0u8; <UIEventRecord as AbiType>::ABI_SIZE as usize];
-    record.abi_write(&mut wire);
-    PresentationUIEvent {
-        frame: 1,
-        sequence: 1,
-        wire,
-    }
-    .decode(1)
     .unwrap()
 }
 

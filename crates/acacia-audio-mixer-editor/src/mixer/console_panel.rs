@@ -6,8 +6,7 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use acacia_editor_rs::ui::presentation::UIValue;
-use acacia_editor_rs::ui::{UIEvent, UIPropertyId};
+use acacia_editor_rs::ui::{UIEvent, UIPropertyId, UIValue};
 use acacia_editor_rs::{EditorGui, EditorWindow};
 
 use acacia_audio_session_editor::audio_panel;
@@ -148,23 +147,23 @@ pub(super) fn out_of_view() -> Result<(), String> {
 /// Read the game for the page, when the page is what shows. Call from the
 /// window's `on_update`.
 pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let presentation = gui.presentation()?;
-    let shown = match &presentation {
-        Some(presentation) => presentation.find_element(METERS)?.is_some(),
+    let doc = gui.document()?;
+    let shown = match &doc {
+        Some(doc) => doc.get_element_by_id(METERS)?.is_some(),
         None => false,
     };
     if !shown {
         return Ok(BENCH.with_borrow_mut(ConsoleBench::rest)?);
     }
     let lines = BENCH.with_borrow_mut(ConsoleBench::refresh)?;
-    let Some(presentation) = presentation else {
+    let Some(doc) = doc else {
         return Ok(());
     };
     for (id, text) in lines {
-        let (Some(text), Some(element)) = (text, presentation.find_element(id)?) else {
+        let (Some(text), Some(element)) = (text, doc.get_element_by_id(id)?) else {
             continue;
         };
-        presentation.set_text(element, &text)?;
+        element.set_text_content(&text)?;
     }
     Ok(())
 }
@@ -211,8 +210,8 @@ impl ConsolePanel {
             Ok(volume_db) => (volume_db, None),
             Err(problem) => (0.0, Some(problem)),
         };
-        if let Some(element) = host.presentation.find_element(id)? {
-            host.presentation.set_number(element, f64::from(volume_db))?;
+        if let Some(element) = host.presentation.get_element_by_id(id)? {
+            element.set_number(f64::from(volume_db))?;
         }
         Ok(problem)
     }

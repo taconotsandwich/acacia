@@ -59,15 +59,14 @@ fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mou
     let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     queue.begin_frame();
     let mut stream = UIActionSink::new(queue);
-    let value = stream.push_text(value).unwrap();
     assert!(stream.push(
         entity,
         source.clone(),
         0,
         acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
         acacia_ui_api::UIActionModifiers::EMPTY,
-        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::text(
-            value
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::Text(
+            value.to_owned()
         )))
     ));
     run_until_idle(app);
@@ -99,7 +98,7 @@ fn finish_field(
         acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
             acacia_ui_api::UIActionCommand {
                 action: acacia_ui_api::UIActionId::from_name("submit"),
-                argument: acacia_ui_api::UIOptionValue::none()
+                argument: None
             }
         ))
     ));
@@ -351,7 +350,7 @@ fn point_overlay_edits_height_and_corner_of_the_selected_point() {
         0,
         UIEventKey::change(UIPropertyId::VALUE),
         UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Value(UIValue::boolean(false)))
+        UIActionPayload::new(UIActionPayloadData::Value(UIValue::Boolean(false)))
     ));
     run_until_idle(&mut editor.app);
     assert!(!editor.points()[0].corner);

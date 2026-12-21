@@ -250,9 +250,7 @@ struct RecordingListener {
 
 impl UIListenerCallback for RecordingListener {
     fn call(&self, _world: &mut World, call: UIListenerCall<'_>, outcome: &mut UIDispatchOutcome) {
-        let Ok(mut event) = UIEvent::from_listener_call(&call, outcome) else {
-            return;
-        };
+        let mut event = acacia_ui_api::engine::event_for_listener_call(&call, outcome);
         self.log.lock().unwrap().push((
             event.current_target(),
             event.dispatch_phase(),
@@ -264,7 +262,7 @@ impl UIListenerCallback for RecordingListener {
         if self.stop_propagation {
             event.stop_propagation();
         }
-        event.write_dispatch_outcome(outcome);
+        acacia_ui_api::engine::write_event_dispatch_outcome(&event, outcome);
     }
 
     fn owner(&self) -> UIListenerHostKind {
@@ -297,14 +295,14 @@ fn dispatch_event_captures_targets_bubbles_and_cancels() {
     }));
 
     let default_opts = UIListenerOptions {
-        capture: acacia_ui_api::UIBool::from(false),
-        passive: acacia_ui_api::UIBool::from(false),
-        once: acacia_ui_api::UIBool::from(false),
+        capture: false,
+        passive: false,
+        once: false,
     };
     let capture_opts = UIListenerOptions {
-        capture: acacia_ui_api::UIBool::from(true),
-        passive: acacia_ui_api::UIBool::from(false),
-        once: acacia_ui_api::UIBool::from(false),
+        capture: true,
+        passive: false,
+        once: false,
     };
 
     panel
@@ -368,9 +366,9 @@ fn deferred_document_reserves_entities_and_applies_on_flush() {
             stop_propagation: false,
         }));
         let opts = UIListenerOptions {
-            capture: acacia_ui_api::UIBool::from(false),
-            passive: acacia_ui_api::UIBool::from(false),
-            once: acacia_ui_api::UIBool::from(false),
+            capture: false,
+            passive: false,
+            once: false,
         };
         let listener_id = item
             .add_event_listener("deferred-ping", opts, listener)

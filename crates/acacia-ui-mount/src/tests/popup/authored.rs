@@ -333,9 +333,9 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
             shown_ev,
             "click",
             acacia_ui_api::UIListenerOptions {
-                capture: false.into(),
-                passive: false.into(),
-                once: false.into(),
+                capture: false,
+                passive: false,
+                once: false,
             },
             std::sync::Arc::new(NoopListener),
         )

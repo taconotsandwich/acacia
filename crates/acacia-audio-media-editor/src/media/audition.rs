@@ -291,10 +291,10 @@ impl ClipAuditionWindow {
         let Some(gui) = self.gui.clone() else {
             return Ok(());
         };
-        let Some(presentation) = gui.presentation()? else {
+        let Some(doc) = gui.document()? else {
             return Ok(());
         };
-        let Ok(Some(instance)) = presentation.document_instance() else {
+        let Ok(Some(instance)) = doc.document_instance() else {
             return Ok(());
         };
         if self.instance != Some(instance) {
@@ -315,7 +315,7 @@ impl ClipAuditionWindow {
         ];
         for (binding, value, before) in bindings {
             if value != before {
-                let _ = presentation.set_binding(binding, value.as_str());
+                let _ = doc.set_binding(binding, value.as_str());
             }
         }
         self.shown = now;

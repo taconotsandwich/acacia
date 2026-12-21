@@ -88,8 +88,9 @@ acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting", "node-references"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 acacia-ui = { path = "../acacia-ui" }
-acacia-ui-script = { path = "../acacia-ui-script" }
+acacia-ui-ffi = { path = "../acacia-ui-ffi" }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-ui-core = { path = "../acacia-ui-core" }

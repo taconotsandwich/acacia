@@ -225,13 +225,13 @@ fn a_native_picker_choice_dispatches_to_listeners_in_the_receiving_pass() {
     };
     use std::sync::{Arc, Mutex};
 
-    struct Observe(Arc<Mutex<Vec<(UIEventId, UIPropertyId)>>>);
+    struct Observe(Arc<Mutex<Vec<(String, UIPropertyId)>>>);
     impl UIListenerCallback for Observe {
         fn call(&self, _: &mut World, call: UIListenerCall<'_>, _: &mut UIDispatchOutcome) {
             self.0
                 .lock()
                 .unwrap()
-                .push((call.action.event, call.action.edited().unwrap()));
+                .push((call.event.event_type().to_owned(), call.event.edited().unwrap()));
         }
         fn owner(&self) -> UIListenerHostKind {
             UIListenerHostKind::Engine
@@ -244,9 +244,9 @@ fn a_native_picker_choice_dispatches_to_listeners_in_the_receiving_pass() {
     with_canvas_mut(&mut world, entity, |world, state| {
         for event_type in ["input", "change"] {
             let options = UIListenerOptions {
-                capture: false.into(),
-                passive: true.into(),
-                once: false.into(),
+                capture: false,
+                passive: true,
+                once: false,
             };
             let observe = Arc::new(Observe(seen.clone()));
             state
@@ -267,10 +267,10 @@ fn a_native_picker_choice_dispatches_to_listeners_in_the_receiving_pass() {
     assert_eq!(
         *seen.lock().unwrap(),
         [
-            (UIEventId::Input, UIPropertyId::SELECTED_INDEX),
-            (UIEventId::Input, UIPropertyId::SELECTED_KEYS),
-            (UIEventId::Change, UIPropertyId::SELECTED_INDEX),
-            (UIEventId::Change, UIPropertyId::SELECTED_KEYS),
+            ("input".to_owned(), UIPropertyId::SELECTED_INDEX),
+            ("input".to_owned(), UIPropertyId::SELECTED_KEYS),
+            ("change".to_owned(), UIPropertyId::SELECTED_INDEX),
+            ("change".to_owned(), UIPropertyId::SELECTED_KEYS),
         ]
     );
 }

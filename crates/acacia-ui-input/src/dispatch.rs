@@ -14,7 +14,7 @@ use acacia_input::gesture::{
     SurfacePointerSample, SurfaceTap,
 };
 use acacia_input::ui_bridge::InputDeviceKind;
-use acacia_ui_api::{UIPointerButton, UIPointerButtons, UIPointerFacts, UIUnitScalar};
+use acacia_ui_api::{UIPointerButton, UIPointerButtons, UIPointerFacts};
 use acacia_ui_mount::systems::push_scroll;
 use acacia_ui_mount::systems::window_hit::{
     UICanvasTarget, UIModalReach, UIPointerSample, UIWindowPointing, canvas_target_at,
@@ -810,7 +810,7 @@ fn recognize_canvas_gestures(
                     window_y: tap.position[1],
                     delta_x: 0.0,
                     delta_y: 0.0,
-                    pressure: UIUnitScalar::ZERO,
+                    pressure: 0.0,
                     click_count: tap.click_count.max(1),
                 };
                 let key = UIEventId::Click.at(UIEventPhase::End);

@@ -436,9 +436,6 @@ pub fn push_value_event(
         return;
     };
     let value = state.value_at(world, input, color::VALUE).unwrap_or_default();
-    let Some(text) = stream.push_text(&value) else {
-        return;
-    };
     crate::systems::push_ui_event(
         world,
         state,
@@ -448,7 +445,7 @@ pub fn push_value_event(
         state.target_window,
         key,
         modifiers,
-        UIActionPayloadData::Value(UIValue::text(text)),
+        UIActionPayloadData::Value(UIValue::Text(value)),
     );
 }
 

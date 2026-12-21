@@ -91,12 +91,7 @@ pub(crate) fn closed(world: &World) -> Vec<(Entity, acacia_ui_api::UIPopupReason
         .iter()
         .filter(|record| record.event.what() == (UIEventId::Popup, UIEventPhase::End))
         .map(|record| {
-            let acacia_ui_api::UIActionPayloadData::Popup(closed) = record
-                .event
-                .payload
-                .data()
-                .expect("a published close should decode")
-            else {
+            let acacia_ui_api::UIActionPayloadData::Popup(closed) = record.event.payload.data() else {
                 panic!("a close must carry a close payload");
             };
             (record.node, closed.reason)

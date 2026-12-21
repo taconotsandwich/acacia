@@ -16,7 +16,7 @@ const PLUGIN: WindowPlugin<'static> = WindowPlugin {
     document: include_str!("presentation_helpers/Probe.html"),
     managed_source: include_str!("presentation_helpers/probe_window.cs"),
     rust_source: include_str!("presentation_helpers/probe_window.rs"),
-    rust_dependencies: &["acacia-core"],
+    rust_dependencies: &[],
 };
 
 #[test]

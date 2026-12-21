@@ -8,27 +8,11 @@ use acacia_ui_api::{
 
 use acacia_ui_mount::action_events::UI_RETAINED_ACTION_FRAMES;
 
-/// Report one click on the stream the way the input pass reports one.
-fn push_click(world: &mut World, canvas: Entity, source: Entity) {
-    let pushed = world.resource_mut::<acacia_events::EngineEventQueue>().push_ui_action(
-        canvas,
-        acacia_ui_mount::UIActionSource {
-            node: source,
-            ..Default::default()
-        },
-        WINDOW,
-        UIEventId::Click.at(UIEventPhase::End),
-        UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Pointer(facts())),
-    );
-    assert!(pushed, "the stream accepts a well-formed action");
-}
-
 /// Report one text change carrying `text`.
+#[allow(dead_code)]
 fn push_text(world: &mut World, canvas: Entity, source: Entity, text: &str) {
     let queue = world.resource_mut::<acacia_events::EngineEventQueue>();
     let mut sink = acacia_ui_mount::action_events::UIActionSink::new(queue);
-    let text = sink.push_text(text).expect("the frame arena holds the text");
     let pushed = sink.push(
         canvas,
         acacia_ui_mount::UIActionSource {
@@ -38,7 +22,7 @@ fn push_text(world: &mut World, canvas: Entity, source: Entity, text: &str) {
         WINDOW,
         UIEventKey::change(UIPropertyId::TEXT),
         UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Value(acacia_ui_api::UIValue::text(text))),
+        UIActionPayload::new(UIActionPayloadData::Value(UIValue::Text(text.to_owned()))),
     );
     assert!(pushed, "the stream accepts a well-formed action");
 }
@@ -60,7 +44,6 @@ fn row_context_survives_retirement_of_the_producing_frame() {
     ui_selection_actions_flush_system(&mut world);
     let queue = world.resource_mut::<acacia_events::EngineEventQueue>();
     let mut sink = acacia_ui_mount::action_events::UIActionSink::new(queue);
-    let text = sink.push_text("new value").unwrap();
     assert!(sink.push(
         canvas,
         acacia_ui_mount::UIActionSource {
@@ -75,7 +58,7 @@ fn row_context_survives_retirement_of_the_producing_frame() {
         WINDOW,
         UIEventKey::change(UIPropertyId::TEXT),
         UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Value(acacia_ui_api::UIValue::text(text)))
+        UIActionPayload::new(UIActionPayloadData::Value(UIValue::Text("new value".to_owned())))
     ));
     let events = published(&world);
     for _ in 0..UI_RETAINED_ACTION_FRAMES + 1 {
@@ -84,13 +67,11 @@ fn row_context_survives_retirement_of_the_producing_frame() {
     assert_eq!(events[0].authored_id(), "field-value");
     assert_eq!(
         events[0].collection_key(),
-        Some(&acacia_ui_api::presentation::UICollectionKey::Text(
-            "row-before-recycle".to_owned()
-        ))
+        Some(&UICollectionKey::Text("row-before-recycle".to_owned()))
     );
     assert_eq!(events[0].collection_view(), Some(source));
     assert_eq!(
         events[0].as_input().map(|input| &input.value),
-        Some(&acacia_ui_api::presentation::UIValue::Text("new value".to_owned()))
+        Some(&UIValue::Text("new value".to_owned()))
     );
 }

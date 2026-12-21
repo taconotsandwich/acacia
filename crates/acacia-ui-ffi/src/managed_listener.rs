@@ -2,13 +2,14 @@
 //! the listener slot on its element, and the release of handles whose slots
 //! dropped.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::World;
 use acacia_scripting_core::managed_dispatch::{DispatchControlBatch, dispatch_controls};
 use acacia_scripting_core::script_packet::MAX_PHASE_ENTRIES;
 use acacia_scripting_ffi::package_hooks::AdministrativeResetError;
-use acacia_ui_api::{AbiType, UIDispatchOutcome, UIListenerCall, UIListenerCallback, UIListenerHostKind};
+use acacia_ui_api::{UIDispatchOutcome, UIListenerCall, UIListenerCallback, UIListenerHostKind};
 
 /// GC handles of managed listeners whose slots dropped, waiting for C# to
 /// free them. Process-wide, as the handles C# allocates are.
@@ -21,31 +22,43 @@ fn released() -> std::sync::MutexGuard<'static, Vec<u64>> {
 /// A managed listener, as the slot on its element owns it.
 pub(crate) struct ManagedListener {
     handle: u64,
+    armed: AtomicBool,
 }
 
 impl ManagedListener {
-    /// The callable for the GC handle an `AddEventListener` names. The slot
-    /// owns the handle from here, and its release hands the handle back.
-    pub(crate) fn resolve(handle: u64) -> Option<Arc<dyn UIListenerCallback>> {
-        (handle != 0).then(|| Arc::new(Self { handle }) as Arc<dyn UIListenerCallback>)
+    /// Construct a managed listener callback for `handle`. The slot does not
+    /// own `handle` until [`Self::arm`] is called after registration succeeds,
+    /// preventing a double-free if registration fails and C# frees the handle.
+    pub(crate) fn new(handle: u64) -> Option<Arc<Self>> {
+        (handle != 0).then(|| {
+            Arc::new(Self {
+                handle,
+                armed: AtomicBool::new(false),
+            })
+        })
+    }
+
+    /// Take ownership of `handle` once the element's listener slot accepted it.
+    pub(crate) fn arm(&self) {
+        self.armed.store(true, Ordering::Release);
     }
 }
 
 impl UIListenerCallback for ManagedListener {
     fn call(&self, world: &mut World, call: UIListenerCall<'_>, outcome: &mut UIDispatchOutcome) {
+        let Ok(encoded) = acacia_ui_api::event_codec::encode_ui_event(call.event) else {
+            return;
+        };
         let word = u32::from(outcome.default_prevented)
             | (u32::from(outcome.propagation_stopped) << 1)
             | (u32::from(outcome.immediate_propagation_stopped) << 2);
-        let mut payload = Vec::new();
+        let mut payload = Vec::with_capacity(24 + encoded.len());
         payload.extend_from_slice(&word.to_le_bytes());
         payload.extend_from_slice(&1_u32.to_le_bytes());
         payload.extend_from_slice(&self.handle.to_le_bytes());
-        payload.extend_from_slice(&u32::from(call.options.passive.get()).to_le_bytes());
-        payload.extend_from_slice(&u32::from(call.options.once.get()).to_le_bytes());
-        let record = payload.len();
-        payload.resize(record + <acacia_ui_api::UIEventRecord as AbiType>::ABI_SIZE as usize, 0);
-        call.action.abi_write(&mut payload[record..]);
-        payload.extend_from_slice(call.arena);
+        payload.extend_from_slice(&u32::from(call.options.passive).to_le_bytes());
+        payload.extend_from_slice(&u32::from(call.options.once).to_le_bytes());
+        payload.extend_from_slice(&encoded);
         if let Some(word) = acacia_scripting_ffi::systems::dispatch_ui_event(world, payload) {
             outcome.default_prevented |= word & 1 != 0;
             outcome.propagation_stopped |= word & 2 != 0;
@@ -60,7 +73,9 @@ impl UIListenerCallback for ManagedListener {
 
 impl Drop for ManagedListener {
     fn drop(&mut self) {
-        released().push(self.handle);
+        if self.armed.load(Ordering::Acquire) {
+            released().push(self.handle);
+        }
     }
 }
 

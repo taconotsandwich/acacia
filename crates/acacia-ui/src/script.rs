@@ -7,7 +7,7 @@ pub use acacia_ui_api::script::{
     UICollectionId, UICollectionKey, UICollectionRecord, UICommandError, UIDispatchPhase, UIDocumentInstanceId,
     UIEvent, UIFillRule, UIFocusDirection, UILengthPercentage, UILengthPercentageUnit, UIListener, UIListenerId,
     UIListenerOptions, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType, UIPopupReason, UIPosition2,
-    UIPropertyId, UIScrollAlignment, UIStateId, UIValue, UIValueKind, UIWheelDeltaMode, WheelEvent,
+    UIPropertyId, UIScrollAlignment, UIStateId, UITextRange, UIValue, UIValueKind, UIWheelDeltaMode, WheelEvent,
 };
 pub use acacia_ui_core::script::CascadingStyleSheets;
 pub use acacia_ui_mount::script::{

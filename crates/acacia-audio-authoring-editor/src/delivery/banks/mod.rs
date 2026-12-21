@@ -167,13 +167,13 @@ impl AudioBanksWindow {
             .map_err(|_| format!("'{}' is not a number of bytes.", self.bytes))
     }
 
-    fn present(&mut self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::UIPresentationError> {
+    fn present(&mut self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::EditorDomError> {
         // No canvas yet: try again on a later frame.
-        let Some(presentation) = gui.presentation()? else {
+        let Some(doc) = gui.document()? else {
             return Ok(());
         };
         // Loading the document takes frames: try again on a later one.
-        if presentation.find_element(STATUS)?.is_none() {
+        if doc.get_element_by_id(STATUS)?.is_none() {
             return Ok(());
         }
         for (id, text) in [
@@ -185,8 +185,8 @@ impl AudioBanksWindow {
             (MEMORY, memory_line(self.residency.memory())),
             (FAILURES, self.residency.failure_lines()),
         ] {
-            if let Some(element) = presentation.find_element(id)? {
-                presentation.set_text(element, &text)?;
+            if let Some(element) = doc.get_element_by_id(id)? {
+                element.set_text_content(&text)?;
             }
         }
         self.stale = false;
@@ -194,7 +194,7 @@ impl AudioBanksWindow {
     }
 
     /// What the game holds, once it has said something new.
-    fn show_live(&mut self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::UIPresentationError> {
+    fn show_live(&mut self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::EditorDomError> {
         let Some(live) = &self.live else {
             return Ok(());
         };
@@ -210,11 +210,11 @@ impl AudioBanksWindow {
         if line == self.live_shown {
             return Ok(());
         }
-        let Some(presentation) = gui.presentation()? else {
+        let Some(doc) = gui.document()? else {
             return Ok(());
         };
-        if let Some(element) = presentation.find_element(LIVE)? {
-            presentation.set_text(element, &line)?;
+        if let Some(element) = doc.get_element_by_id(LIVE)? {
+            element.set_text_content(&line)?;
             self.live_shown = line;
         }
         Ok(())

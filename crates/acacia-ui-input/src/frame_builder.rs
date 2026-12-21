@@ -12,7 +12,6 @@ use acacia_input_core::window_feed::{
     FeedPointerKind, FeedPointerSample, FeedTextEvent, FeedWheel, FeedWheelPhase, FeedWheelUnit, WindowFeedFrame,
     WindowFramesFeed,
 };
-use acacia_ui_api::abi::UIUnitScalar;
 use acacia_ui_api::action::UIEventPhase;
 use acacia_ui_api::ids::UIPointerId;
 use acacia_ui_api::input::{UIActionModifiers, UIPointerButton, UIPointerButtons, UIPointerType, UIWheelDeltaMode};
@@ -383,19 +382,19 @@ fn pointer_button_from_feed(button: FeedPointerButton) -> Option<UIPointerButton
 fn pointer_buttons_from_mask(mask: u8) -> UIPointerButtons {
     let mut out = UIPointerButtons::EMPTY;
     if mask & 0x01 != 0 {
-        out = out.with(UIPointerButtons::PRIMARY);
+        out |= UIPointerButtons::PRIMARY;
     }
     if mask & 0x02 != 0 {
-        out = out.with(UIPointerButtons::SECONDARY);
+        out |= UIPointerButtons::SECONDARY;
     }
     if mask & 0x04 != 0 {
-        out = out.with(UIPointerButtons::AUXILIARY);
+        out |= UIPointerButtons::AUXILIARY;
     }
     if mask & 0x08 != 0 {
-        out = out.with(UIPointerButtons::BACK);
+        out |= UIPointerButtons::BACK;
     }
     if mask & 0x10 != 0 {
-        out = out.with(UIPointerButtons::FORWARD);
+        out |= UIPointerButtons::FORWARD;
     }
     out
 }
@@ -429,12 +428,11 @@ fn feed_pointer_frame(
     UIInputPointerFrame {
         pointer: UIPointerId::new(pointer.id.saturating_add(1)),
         pointer_type: pointer_type_from_feed(pointer.kind),
-        pressure: UIUnitScalar::new(if sample.pressure.is_finite() {
+        pressure: if sample.pressure.is_finite() {
             sample.pressure.clamp(0.0, 1.0)
         } else {
             0.0
-        })
-        .unwrap_or(UIUnitScalar::ZERO),
+        },
         position: [sample.position[0] / scale, sample.position[1] / scale],
         delta: [0.0, 0.0],
         ray: sample.ray.map(|r| UIInputRay {
@@ -454,16 +452,16 @@ fn feed_pointer_frame(
 fn modifiers_from_feed(mods: FeedKeyModifiers) -> UIActionModifiers {
     let mut out = UIActionModifiers::EMPTY;
     if mods.shift {
-        out = out.with(UIActionModifiers::SHIFT);
+        out |= UIActionModifiers::SHIFT;
     }
     if mods.control {
-        out = out.with(UIActionModifiers::CONTROL);
+        out |= UIActionModifiers::CONTROL;
     }
     if mods.alt {
-        out = out.with(UIActionModifiers::ALT);
+        out |= UIActionModifiers::ALT;
     }
     if mods.meta {
-        out = out.with(UIActionModifiers::META);
+        out |= UIActionModifiers::META;
     }
     out
 }

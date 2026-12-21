@@ -1,84 +1,214 @@
-//! Language-neutral UI identities, values, actions, commands, and snapshots.
+//! Language-neutral UI identities, values, DOM events, styling primitives,
+//! authoring inventory, and motion ports.
 //!
-//! This crate is the single source for every type that crosses a UI language
-//! boundary. It owns no renderer, no platform backend, and no document model:
-//! it describes the bytes that C#, direct Rust, and Rust scripts all exchange
-//! with the running UI, and the codecs that validate them.
-//!
-//! Three rules hold for everything here.
-//!
-//! * Layout is explicit. Every ABI record is `#[repr(C)]` with concretely
-//!   typed fields of explicit integer width, and its field offsets are read
-//!   back from the compiler, so a declaration and the manifest describing it
-//!   cannot drift apart.
-//! * Nothing is implicit. Optionality is a named record, a union is a
-//!   discriminant beside a fixed payload block, and a list or string is an
-//!   offset into the owning message arena. No ABI record contains a pointer,
-//!   a Rust enum layout, or a platform-sized integer.
-//! * Decoding validates. Unknown discriminants, invalid ranges, non-finite
-//!   numbers, invalid UTF-8, non-zero reserved bytes, and payload-kind
-//!   mismatches are rejected before a caller ever sees the record.
+//! This crate owns no renderer, platform backend, or ECS document model: it
+//! defines the shared pure-Rust UI vocabulary and the compact validating codecs
+//! that cross the C ABI boundary between Rust and managed code.
 
 #![forbid(unsafe_code)]
 
-pub mod abi;
+macro_rules! ui_id {
+    (
+        $(#[$meta:meta])*
+        pub struct $name:ident($repr:ty);
+    ) => {
+        $(#[$meta])*
+        #[repr(transparent)]
+        #[derive(
+            Clone,
+            Copy,
+            Debug,
+            Default,
+            PartialEq,
+            Eq,
+            PartialOrd,
+            Ord,
+            Hash,
+            serde::Serialize,
+            serde::Deserialize,
+        )]
+        #[serde(transparent)]
+        pub struct $name($repr);
+
+        impl $name {
+            /// Sentinel zero identifier.
+            pub const NONE: Self = Self(0);
+
+            /// Construct an identifier from its raw number.
+            pub const fn new(value: $repr) -> Self {
+                Self(value)
+            }
+
+            /// Raw underlying identifier value.
+            pub const fn value(self) -> $repr {
+                self.0
+            }
+
+            /// Whether this identifier is the sentinel zero value.
+            pub const fn is_none(self) -> bool {
+                self.0 == 0
+            }
+        }
+    };
+}
+
+macro_rules! ui_enum {
+    (
+        $(#[$meta:meta])*
+        pub enum $name:ident {
+            $(
+                $(#[$vmeta:meta])*
+                $variant:ident = $value:literal,
+            )+
+        }
+    ) => {
+        $(#[$meta])*
+        #[repr(u32)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        pub enum $name {
+            $(
+                $(#[$vmeta])*
+                $variant = $value,
+            )+
+        }
+
+        impl $name {
+            /// Every declared variant in declaration order.
+            pub const ALL: &'static [Self] = &[$(Self::$variant),+];
+
+            /// Decode a variant from its numeric discriminant.
+            pub const fn from_u32(raw: u32) -> Option<Self> {
+                match raw {
+                    $($value => Some(Self::$variant),)+
+                    _ => None,
+                }
+            }
+
+            /// Numeric discriminant of this variant.
+            pub const fn to_u32(self) -> u32 {
+                self as u32
+            }
+        }
+    };
+}
+
+macro_rules! ui_mask {
+    (
+        $(#[$meta:meta])*
+        pub struct $name:ident(u32) {
+            $(
+                $flag:ident = $bits:literal,
+            )+
+        }
+    ) => {
+        $(#[$meta])*
+        #[repr(transparent)]
+        #[derive(
+            Clone,
+            Copy,
+            Debug,
+            Default,
+            PartialEq,
+            Eq,
+            Hash,
+            serde::Serialize,
+            serde::Deserialize,
+        )]
+        #[serde(transparent)]
+        pub struct $name(u32);
+
+        impl $name {
+            /// No flags set.
+            pub const EMPTY: Self = Self(0);
+            $(pub const $flag: Self = Self($bits);)+
+            /// Every defined flag set.
+            pub const ALL: Self = Self(0 $(| $bits)+);
+
+            /// Construct from raw bits, rejecting undefined bits.
+            pub const fn from_bits(bits: u32) -> Option<Self> {
+                if bits & !Self::ALL.0 == 0 {
+                    Some(Self(bits))
+                } else {
+                    None
+                }
+            }
+
+            /// Raw bitmask storage.
+            pub const fn bits(self) -> u32 {
+                self.0
+            }
+
+            /// Whether no flag is set.
+            pub const fn is_empty(self) -> bool {
+                self.0 == 0
+            }
+
+            /// Whether every bit in `other` is set in `self`.
+            pub const fn contains(self, other: Self) -> bool {
+                (self.0 & other.0) == other.0
+            }
+        }
+
+        impl core::ops::BitOr for $name {
+            type Output = Self;
+
+            fn bitor(self, rhs: Self) -> Self::Output {
+                Self(self.0 | rhs.0)
+            }
+        }
+
+        impl core::ops::BitOrAssign for $name {
+            fn bitor_assign(&mut self, rhs: Self) {
+                self.0 |= rhs.0;
+            }
+        }
+
+        impl core::ops::BitAnd for $name {
+            type Output = Self;
+
+            fn bitand(self, rhs: Self) -> Self::Output {
+                Self(self.0 & rhs.0)
+            }
+        }
+
+        impl core::ops::BitAndAssign for $name {
+            fn bitand_assign(&mut self, rhs: Self) {
+                self.0 &= rhs.0;
+            }
+        }
+    };
+}
 
 pub mod action;
-pub mod arena;
 pub mod authoring;
-pub mod binding;
-pub mod command;
 pub mod engine;
+pub mod event_codec;
 pub mod geometry;
 pub mod ids;
 pub mod input;
 pub mod listener;
-pub mod manifest;
-pub mod message;
 pub mod motion;
 pub mod navigation;
-pub mod option;
-pub mod presentation;
 mod property;
-pub mod snapshot;
+pub mod script;
 pub mod style;
 pub mod value;
+pub mod value_codec;
 pub mod web_event;
 
-pub use abi::{
-    AbiConstraint, AbiDecodeError, AbiEnum, AbiFieldDesc, AbiId, AbiMask, AbiRecord, AbiType, AbiUnion, AbiVariantDesc,
-    UI_ABI_SCHEMA_VERSION, UIBool, UIBool8, UIExtent, UIReserved32, UIUnitScalar,
-};
 pub use action::{
     UI_EVENT_NAMES, UI_EVENT_TABLE, UIActionCommand, UIActionDrag, UIActionPayload, UIActionPayloadData,
     UIActionPayloadKind, UIActionPopup, UIActionScroll, UIActionWheel, UIDispatchPhase, UIEventId, UIEventKey,
-    UIEventNameRow, UIEventPhase, UIEventRecord, UIEventRow, UIEventSet, dom_event_name, dom_event_pairs,
-    is_dom_event_name,
+    UIEventNameRow, UIEventPhase, UIEventRow, UIEventSet, dom_event_name, dom_event_pairs, is_dom_event_name,
 };
-pub use arena::{UISliceRef, UIStringRef};
 pub use authoring::{
     UIAuthoringDigest, UIAuthoringEntry, UIAuthoringEntryId, UIAuthoringEntryKind, UIAuthoringFragment,
     UIAuthoringManifest, UIAuthoringMergeError, UIAuthoringObligation, UIAuthoringPackage, merge_authoring_fragments,
 };
-pub use binding::{
-    UIBindingReadback, UIBindingUpdate, UICollectionChange, UICollectionChangeData, UICollectionChangeKind,
-    UICollectionFieldValue, UICollectionInsert, UICollectionMove, UICollectionRecord, UICollectionUpdate,
-    UICustomStateEntry,
-};
-pub use command::{
-    UICommandBinding, UICommandBindingUpdates, UICommandBindingValue, UICommandCanvas, UICommandCollection,
-    UICommandCollectionChanges, UICommandCollectionFocus, UICommandCollectionRecords, UICommandDrawList,
-    UICommandError, UICommandFindAll, UICommandFindElement, UICommandFindItem, UICommandHitTest, UICommandListener,
-    UICommandListenerId, UICommandPopupAnchor, UICommandResult, UICommandResultValue, UICommandResultValueData,
-    UICommandResultValueKind, UICommandStateName, UICommandTarget, UICommandTargetClass, UICommandTargetProperty,
-    UICommandTargetScroll, UICommandTargetState, UICommandTargetStateFlag, UICommandTargetText, UICommandTargetValue,
-    UICommandTreeKey, UICommandTreeKeyFlag, UICommandWindow, UICommandWindowDirection, UIDirectResult, UIDrawKind,
-    UIDrawRecord, UIPresentationCommand, UIPresentationCommandData, UIPresentationCommandKind, UIPresentationCommands,
-};
-pub use geometry::{DomRect, UIElementRect, UIPresentationHit};
+pub use geometry::{DomRect, UIElementRect, UIExtent, UIPresentationHit};
 pub use ids::{
-    UIActionId, UIBindingId, UICollectionFieldId, UICollectionId, UICommandId, UIDocumentInstanceId, UIKeywordId,
-    UIListenerId, UIPointerId, UIPropertyId, UIStateId,
+    UIActionId, UIBindingId, UICollectionFieldId, UICollectionId, UIDocumentInstanceId, UIKeywordId, UIListenerId,
+    UIPointerId, UIPropertyId, UIStateId,
 };
 pub use input::{
     UIActionModifiers, UICursorIcon, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType, UIWheelDeltaMode,
@@ -86,33 +216,21 @@ pub use input::{
 #[cfg(feature = "ecs")]
 pub use listener::{UIDispatchOutcome, UIListener, UIListenerCall, UIListenerCallback};
 pub use listener::{UIListenerHostKind, UIListenerOptions};
-pub use message::{
-    UI_ABI_MAX_ACTION_COUNT, UI_ABI_MAX_ARENA_BYTES, UI_ABI_MAX_COMMAND_COUNT, UI_ABI_MAX_LIST_COUNT,
-    UI_ABI_MAX_MESSAGE_BYTES, UI_ABI_MESSAGE_ALIGN, UIAbiMessageHeader, UIMessage, UIMessageRootKind, UIMessageWriter,
-};
 pub use navigation::{
     SELECTION_MODE_ATTRIBUTE, UIFocusDirection, UIPopupAlignment, UIPopupPlacement, UIPopupReason, UIPopupSide,
     UIScrollAlignment, UISelectionMode,
 };
-pub use option::{
-    UIOptionCollectionKey, UIOptionCommandError, UIOptionElementRect, UIOptionI64, UIOptionLengthPercentage,
-    UIOptionValue,
-};
 pub use property::{STATE_PROPERTIES, UIPropertyAccess, UIStateProperty};
-pub use snapshot::{UIElementSnapshot, UIPresentationSnapshot};
 pub use style::{
-    UIAngle, UIBackgroundRepeatStyle, UIBlendMode, UIClipCircle, UIClipEllipse, UIClipInset, UIClipPath,
-    UIClipPathData, UIClipPathKind, UIClipPolygon, UICornerRadii, UIDropShadow, UIDuration, UIEase, UIEdgeSizes,
-    UIFillRule, UIFilterItem, UIFilterItemData, UIFilterItemKind, UIFilterList, UIGradient, UIGradientConic,
-    UIGradientGeometry, UIGradientGeometryData, UIGradientKind, UIGradientRadial, UIGradientStop, UIImageSampler,
-    UILengthPercentage, UILengthPercentageUnit, UIObjectFit, UIPosition2, UIPropertyValue, UIPropertyValueData,
-    UIPropertyValueKind, UIRadialGradientShape, UIShadow, UITextRange, UITrack, UITrackKind, UITrackRepeat,
-    UITrackRepeatData, UITrackRepeatKind, UITransformList, UITransformMatrix3d, UITransformOp, UITransformOpData,
-    UITransformOpKind, UITransformRotation3d, UITransformScale, UITransformScale3d,
+    UIAngle, UIBackgroundRepeatStyle, UIBlendMode, UICornerRadii, UIDuration, UIEdgeSizes, UIFillRule, UIImageSampler,
+    UILengthPercentage, UILengthPercentageUnit, UIObjectFit, UIPosition2, UIPropertyValueKind, UIRadialGradientShape,
+    UITextRange,
 };
-pub use value::{UICollectionKey, UICollectionKeyKind, UIValue, UIValueData, UIValueKind};
+pub use value::{
+    UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionKeyKind, UICollectionRecord,
+    UICommandError, UIDrawKind, UIValue, UIValueKind,
+};
+pub use value_codec::UICodecError;
 pub use web_event::{
     CommandEvent, DragEvent, FocusEvent, InputEvent, KeyboardEvent, PointerEvent, ToggleEvent, UIEvent, WheelEvent,
 };
-
-pub mod script;

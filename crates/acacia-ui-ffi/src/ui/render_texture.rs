@@ -20,7 +20,8 @@ pub extern "C" fn acacia_ui_element_render_texture_set(
         set_image(
             canvas_entity,
             bits_to_optional_entity(element.0).unwrap_or(acacia_core::Entity::PLACEHOLDER),
-            (texture != 0).then_some(acacia_ui_mount::UIElementImage::RenderTexture(texture)),
+            true,
+            (texture != 0).then_some(texture),
         )
     })
 }
@@ -42,7 +43,8 @@ pub extern "C" fn acacia_ui_element_texture_set(
         set_image(
             canvas_entity,
             bits_to_optional_entity(element.0).unwrap_or(acacia_core::Entity::PLACEHOLDER),
-            (texture != 0).then_some(acacia_ui_mount::UIElementImage::Texture(texture)),
+            false,
+            (texture != 0).then_some(texture),
         )
     })
 }
@@ -50,10 +52,18 @@ pub extern "C" fn acacia_ui_element_texture_set(
 fn set_image(
     canvas_entity: FfiEntity,
     element: acacia_core::Entity,
-    image: Option<acacia_ui_mount::UIElementImage>,
+    is_render_texture: bool,
+    texture: Option<u64>,
 ) -> StatusCode {
-    match with_world_mut(|world| {
-        let canvas = acacia_core::Entity::from(canvas_entity);
+    let canvas = acacia_core::Entity::from(canvas_entity);
+    let image = texture.map(|id| {
+        if is_render_texture {
+            acacia_ui_mount::UIElementImage::RenderTexture(id)
+        } else {
+            acacia_ui_mount::UIElementImage::Texture(id)
+        }
+    });
+    if let Some(status) = with_world_mut(|world| {
         if let Err(status) = require_canvas(world, canvas) {
             return status;
         }
@@ -65,10 +75,20 @@ fn set_image(
             }
         }
     }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
+        return status;
     }
+    if let Some(result) = crate::fallback::with_dom_fallback(|fb| {
+        if is_render_texture {
+            fb.set_render_texture(canvas, element, texture)
+        } else {
+            fb.set_texture(canvas, element, texture)
+        }
+    }) {
+        return match result {
+            Ok(()) => StatusCode::Ok,
+            Err(status) => status,
+        };
+    }
+    set_last_error("no world pointer set");
+    StatusCode::InternalError
 }

@@ -2,7 +2,7 @@ use crate::graph_projection::GraphPropertyProjection;
 use crate::snapshot::GraphSnapshot;
 use acacia_core::Entity;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIEvent, presentation::UICollectionKey};
+use acacia_ui_api::{UICollectionKey, UIEvent};
 use acacia_ui_controls::value_edit::ValueContext;
 use acacia_ui_mount::dom::{Document, UICollectionRow};
 use acacia_window::WindowInputFrames;

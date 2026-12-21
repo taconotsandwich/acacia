@@ -3,7 +3,6 @@
 //! and [`InputResource`](acacia_input::InputResource).
 
 use acacia_input::ui_bridge::InputDeviceKind;
-use acacia_ui_api::abi::UIUnitScalar;
 use acacia_ui_api::action::UIEventPhase;
 use acacia_ui_api::ids::UIPointerId;
 use acacia_ui_api::input::{
@@ -45,7 +44,7 @@ pub(crate) struct UIInputWheel {
 pub(crate) struct UIInputPointerFrame {
     pub(crate) pointer: UIPointerId,
     pub(crate) pointer_type: UIPointerType,
-    pub(crate) pressure: UIUnitScalar,
+    pub(crate) pressure: f32,
     pub(crate) position: [f32; 2],
     pub(crate) delta: [f32; 2],
     pub(crate) ray: Option<UIInputRay>,
@@ -66,7 +65,7 @@ impl UIInputPointerFrame {
         Self {
             pointer: UIPointerId::new(1),
             pointer_type: UIPointerType::Mouse,
-            pressure: UIUnitScalar::ZERO,
+            pressure: 0.0,
             position: [0.0, 0.0],
             delta: [0.0, 0.0],
             ray: None,

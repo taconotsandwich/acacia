@@ -1,41 +1,37 @@
 //! What the console page reads off the actions a fader sends.
 
-use acacia_editor_rs::native::PresentationUIEvent;
 use acacia_editor_rs::ui::{
-    AbiType, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIEvent, UIEventId, UIEventPhase, UIEventRecord,
-    UIValue, UIValueData,
+    UIActionModifiers, UIActionPayloadData, UIDispatchPhase, UIEvent, UIEventId, UIEventPhase, UIValue,
 };
 
 use super::action_number;
 
 /// One change event carrying `payload`.
 fn change_event(payload: UIActionPayloadData) -> UIEvent {
-    let record = UIEventRecord::new(
+    let entity = UIEvent::new("", false, false).target();
+    acacia_editor_rs::ui::engine::event_from_action(
+        entity,
         1,
         1,
         1,
-        (1_u64 << 32) | 1,
+        entity,
+        entity,
+        UIDispatchPhase::Target,
         UIEventId::Change.at(UIEventPhase::End),
         UIActionModifiers::EMPTY,
-        UIActionPayload::new(payload),
+        String::new(),
+        None,
+        None,
+        &payload,
     )
-    .unwrap();
-    let mut wire = vec![0u8; <UIEventRecord as AbiType>::ABI_SIZE as usize];
-    record.abi_write(&mut wire);
-    PresentationUIEvent {
-        frame: 1,
-        sequence: 1,
-        wire,
-    }
-    .decode(1)
     .unwrap()
 }
 
 #[test]
 fn a_fader_action_carries_its_number_and_any_other_value_none() {
-    let moved = change_event(UIActionPayloadData::Value(UIValue::new(UIValueData::Number(-6.5))));
+    let moved = change_event(UIActionPayloadData::Value(UIValue::Number(-6.5)));
     assert_eq!(action_number(&moved), Some(-6.5));
-    let toggled = change_event(UIActionPayloadData::Value(UIValue::boolean(true)));
+    let toggled = change_event(UIActionPayloadData::Value(UIValue::Boolean(true)));
     assert_eq!(action_number(&toggled), None);
 }
 

@@ -498,7 +498,7 @@ pub(crate) fn collect_pre_order(world: &World, root: Entity) -> Vec<Entity> {
 
 /// Parent UI element of `entity` within the canvas rooted at `root`, directly
 /// from a [`World`].
-pub(crate) fn ui_parent(world: &World, root: Entity, entity: Entity) -> Option<Entity> {
+pub fn ui_parent(world: &World, root: Entity, entity: Entity) -> Option<Entity> {
     if entity == root {
         return None;
     }

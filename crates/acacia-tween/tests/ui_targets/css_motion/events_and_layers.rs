@@ -5,7 +5,7 @@ use acacia_value::Value;
 fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners_and_immediate_suppression() {
     use std::sync::{Arc, Mutex};
 
-    type HeardEvents = Arc<Mutex<Vec<(Entity, UIEventId, UIEventPhase, u32)>>>;
+    type HeardEvents = Arc<Mutex<Vec<(Entity, String, u32)>>>;
 
     struct MotionListener {
         node: Entity,
@@ -23,7 +23,7 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
             self.log
                 .lock()
                 .unwrap()
-                .push((self.node, call.action.event, call.action.phase, call.action.subject));
+                .push((self.node, call.event.event_type().to_owned(), call.event.subject()));
             if self.stop {
                 outcome.propagation_stopped = true;
             }
@@ -68,9 +68,9 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
                         node,
                         event_type,
                         acacia_ui_api::UIListenerOptions {
-                            capture: false.into(),
-                            passive: true.into(),
-                            once: false.into(),
+                            capture: false,
+                            passive: true,
+                            once: false,
                         },
                         Arc::new(MotionListener {
                             node,
@@ -107,7 +107,7 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
     );
     assert_eq!(
         *heard.lock().unwrap(),
-        [(box_node, UIEventId::Transition, UIEventPhase::Start, opacity_subj)]
+        [(box_node, "transitionstart".to_owned(), opacity_subj)]
     );
     heard.lock().unwrap().clear();
     assert_eq!(h.step(0.5), []);
@@ -118,7 +118,7 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
     );
     assert_eq!(
         *heard.lock().unwrap(),
-        [(box_node, UIEventId::Transition, UIEventPhase::End, opacity_subj)]
+        [(box_node, "transitionend".to_owned(), opacity_subj)]
     );
     heard.lock().unwrap().clear();
     assert_eq!(h.step(0.5), []);
@@ -155,11 +155,11 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
         .unwrap()
         .iter()
         .filter(|entry| entry.0 == outer_node)
-        .copied()
+        .cloned()
         .collect();
     assert_eq!(
         outer_started,
-        [(outer_node, UIEventId::Animation, UIEventPhase::Start, fade_subj)],
+        [(outer_node, "animationstart".to_owned(), fade_subj)],
         "only #spin reaches #outer; #muted stops #blocked"
     );
     heard.lock().unwrap().clear();
@@ -172,12 +172,9 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
         .unwrap()
         .iter()
         .filter(|entry| entry.0 == outer_node)
-        .copied()
+        .cloned()
         .collect();
-    assert_eq!(
-        outer_ended,
-        [(outer_node, UIEventId::Animation, UIEventPhase::End, fade_subj)]
-    );
+    assert_eq!(outer_ended, [(outer_node, "animationend".to_owned(), fade_subj)]);
 }
 
 #[test]
@@ -437,9 +434,9 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
     let neg_node = h.node("#neg");
     UIDocumentStore::with_instance_mut(&mut h.app.world, h.canvas, |world, state| {
         let options = acacia_ui_api::UIListenerOptions {
-            capture: false.into(),
-            passive: true.into(),
-            once: false.into(),
+            capture: false,
+            passive: true,
+            once: false,
         };
         for event_type in ["transitionstart", "transitionend", "transitioncancel"] {
             state

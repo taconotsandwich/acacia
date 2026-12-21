@@ -43,7 +43,7 @@ fn script_class_switch_and_text_ranges_apply_through_the_document() {
         let panel = doc.get_element_by_id("panel").unwrap();
         let field = doc.get_element_by_id("field").unwrap();
         assert_eq!(panel.class_list().add("rotated"), Ok(true));
-        assert_eq!(field.set_text_ranges(&[(0..3, "kw".to_owned())]), Ok(true));
+        assert_eq!(field.set_text_ranges(&[UITextRange::new(0, 3, "kw")]), Ok(true));
         (panel.entity(), field.entity())
     };
     frame(&mut world);

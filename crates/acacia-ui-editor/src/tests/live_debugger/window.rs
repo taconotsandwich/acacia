@@ -3,11 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use acacia_editor_protocol::routes::api::EDITOR_APPLICATION_PLAY_INSPECTION_SESSION;
-use acacia_editor_rs::native::{HostRequest, PresentationOperation, PresentationUIEvent};
-use acacia_editor_rs::ui::{
-    UIBindingId, UICollectionId, UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult,
-    UIDocumentInstanceId, UIMessage, UIMessageRootKind, UIMessageWriter, UIPresentationCommandData, UIValueData,
-};
+use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
+use acacia_editor_rs::ui::{UIBindingId, UICollectionId, UIValue};
 use acacia_editor_rs::{DeclaredEditorWindow, LinkedEditorSession, LinkedEditors, json};
 
 use super::UILiveDebuggerWindow;
@@ -31,36 +28,39 @@ fn window_update_paints_bindings_and_collections() {
             ..
         } => Ok(json!(Vec::<PresentationUIEvent>::new())),
         HostRequest::Presentation {
-            operation: PresentationOperation::Execute { message },
+            operation: PresentationOperation::DocumentInstance,
+            ..
+        } => Ok(json!(1_u64)),
+        HostRequest::Presentation {
+            operation: PresentationOperation::Apply { op },
             ..
         } => {
-            let parsed = UIMessage::parse(&message).unwrap();
-            let commands = parsed.presentation_commands().unwrap();
-            let id = commands[0].command().unwrap();
-            let value = match commands[0].data().unwrap() {
-                UIPresentationCommandData::TryGetDocumentInstance(_) => {
-                    UICommandResultValue::new(UICommandResultValueData::DocumentInstance(UIDocumentInstanceId::new(1)))
-                }
-                UIPresentationCommandData::ApplyBindings(batch) => {
-                    for update in parsed.list(batch.updates).unwrap() {
-                        if let Ok(UIValueData::Text(text)) = update.value.data() {
-                            bindings_ref
-                                .borrow_mut()
-                                .insert(update.binding, parsed.string(text).unwrap().to_owned());
+            match op {
+                EditorDomOp::ApplyBindings { writes, .. } => {
+                    for write in writes {
+                        if let UIValue::Text(text) = write.value {
+                            bindings_ref.borrow_mut().insert(write.binding, text);
                         }
                     }
-                    UICommandResultValue::none()
                 }
-                UIPresentationCommandData::ReplaceCollection(replace) => {
-                    collections_ref.borrow_mut().push(replace.collection);
-                    UICommandResultValue::none()
+                EditorDomOp::ReplaceCollection { collection, .. } => {
+                    collections_ref.borrow_mut().push(collection);
                 }
-                _ => UICommandResultValue::none(),
-            };
-            let mut writer = UIMessageWriter::new(UIMessageRootKind::DirectResult);
-            let results = writer.push_list(&[UICommandResult::served(id, value)]).unwrap();
-            Ok(json!(writer.finish(&UIDirectResult { results }).unwrap()))
+                _ => {}
+            }
+            Ok(json!(true))
         }
+        HostRequest::Presentation {
+            operation: PresentationOperation::GetElement { .. },
+            ..
+        } => Ok(json!(false)),
+        HostRequest::Presentation {
+            operation:
+                PresentationOperation::Root
+                | PresentationOperation::GetElementById { .. }
+                | PresentationOperation::ResolveState { .. },
+            ..
+        } => Ok(json!(null)),
         HostRequest::PluginFunction { .. } => Err("no plugin function".into()),
     });
 

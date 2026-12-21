@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use acacia_core::Entity;
 use acacia_editor::state::AssetEntry;
-use acacia_ui_api::presentation::UICollectionKey;
+use acacia_ui_api::UICollectionKey;
 use acacia_ui_mount::dom::Document;
 use acacia_ui_mount::engine::request_frame_after;
 

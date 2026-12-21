@@ -1,17 +1,11 @@
-//! What a semantic action is about, which stage of it a record reports, and
+//! What a semantic action is about, which stage of it an event reports, and
 //! the one payload shape each such pair carries.
-//!
-//! An action's identity is a number looked up in a table rather than a variant
-//! of the payload union. Publishing something new adds an identifier or a row
-//! here; no record changes its layout for it.
 
 use super::payload::UIActionPayloadKind;
 use crate::ids::UIPropertyId;
 
-crate::abi_enum! {
+ui_enum! {
     /// What a semantic action is about.
-    ///
-    /// An identifier is permanent: it is never renumbered and never reused.
     pub enum UIEventId {
         /// A pointer is over the element.
         Hover = 1,
@@ -19,8 +13,7 @@ crate::abi_enum! {
         Press = 2,
         /// A pointer completed a click or a tap; the pointer type says which.
         Click = 3,
-        /// A box scrolled: each movement is an `Update`, and the box says it
-        /// came to rest with one `End` once nothing moves or holds it.
+        /// A box scrolled: each movement is an `Update`, and `End` when it settles.
         Scroll = 4,
         /// Focus arrived at or left the element.
         Focus = 7,
@@ -42,11 +35,9 @@ crate::abi_enum! {
         Transition = 15,
         /// A keyframe animation ran; the subject names the keyframes.
         Animation = 16,
-        /// A resource the element shows finished loading. Reserved: no row
-        /// publishes it yet.
+        /// A resource the element shows finished loading. Reserved.
         Load = 18,
-        /// The user edited a control value; `Cancel` reports a pick the user
-        /// dismissed without changing it.
+        /// The user edited a control value; `Cancel` reports a dismissed pick.
         Input = 19,
         /// A pointer completed a double-click.
         DoubleClick = 20,
@@ -63,11 +54,8 @@ crate::abi_enum! {
     }
 }
 
-crate::abi_enum! {
+ui_enum! {
     /// Which stage of an event a record reports.
-    ///
-    /// These four are the whole set. An event that happens at one instant
-    /// publishes `End` alone.
     pub enum UIEventPhase {
         /// The event began.
         Start = 0,
@@ -80,14 +68,15 @@ crate::abi_enum! {
     }
 }
 
-crate::abi_enum! {
-    /// Which part of DOM dispatch delivered an action.
+ui_enum! {
+    /// Which part of DOM dispatch delivered an event.
+    #[derive(serde::Serialize, serde::Deserialize)]
     pub enum UIDispatchPhase {
-        /// An ancestor received the action on the way to its target.
+        /// An ancestor received the event on the way to its target.
         Capture = 0,
-        /// The target received the action.
+        /// The target received the event.
         Target = 1,
-        /// An ancestor received the action on the way back from its target.
+        /// An ancestor received the event on the way back from its target.
         Bubble = 2,
     }
 }
@@ -96,18 +85,11 @@ crate::abi_enum! {
 /// that pair carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UIEventRow {
-    /// What the action is about.
     pub id: UIEventId,
-    /// Which stage of it the row describes.
     pub phase: UIEventPhase,
-    /// The one payload shape the pair carries.
     pub payload: UIActionPayloadKind,
-    /// Whether the action propagates from its target to its ancestors.
     pub bubbles: bool,
-    /// Whether the event is composed according to its DOM event type.
     pub composed: bool,
-    /// Whether a listener can cancel what the event would go on to do, as
-    /// its DOM event type can (DOM §2.10, the canceled flag).
     pub cancelable: bool,
 }
 
@@ -237,11 +219,8 @@ pub const UI_EVENT_TABLE: &[UIEventRow] = &UI_EVENT_ROWS;
 /// One DOM event name and the `(event, phase)` pair it corresponds to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UIEventNameRow {
-    /// Lowercase DOM event name (for example `"click"`, `"keydown"`).
     pub name: &'static str,
-    /// Event identifier the name matches.
     pub id: UIEventId,
-    /// Event phase the name matches.
     pub phase: UIEventPhase,
 }
 
@@ -327,40 +306,32 @@ pub fn is_dom_event_name(name: &str) -> bool {
 pub struct UIEventSet(u128);
 
 impl UIEventSet {
-    /// An empty set matching no event or phase.
     pub const EMPTY: Self = Self(0);
 
-    /// The single bit for `(id, phase)` at `id as u32 * 4 + phase as u32`.
     pub const fn of(id: UIEventId, phase: UIEventPhase) -> Self {
         Self(1u128 << Self::bit_index(id, phase))
     }
 
-    /// Construct a set from raw bit storage.
     pub const fn from_bits(bits: u128) -> Self {
         Self(bits)
     }
 
-    /// Raw bit storage.
     pub const fn bits(self) -> u128 {
         self.0
     }
 
-    /// Whether the set matches no `(event, phase)` pair.
     pub const fn is_empty(self) -> bool {
         self.0 == 0
     }
 
-    /// Whether `(id, phase)` is in the set.
     pub const fn contains(self, id: UIEventId, phase: UIEventPhase) -> bool {
         (self.0 & (1u128 << Self::bit_index(id, phase))) != 0
     }
 
-    /// Union of two event sets.
     pub const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)
     }
 
-    /// Whether any pair in `other` is also in `self`.
     pub const fn intersects(self, other: Self) -> bool {
         (self.0 & other.0) != 0
     }
@@ -391,16 +362,12 @@ const _: () = {
 /// What one action reports: an event, the stage of it, and what it names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UIEventKey {
-    /// What the action is about.
     pub id: UIEventId,
-    /// Which stage of the event the action reports.
     pub phase: UIEventPhase,
-    /// What the event names, or zero when it names nothing.
     pub subject: u32,
 }
 
 impl UIEventKey {
-    /// The live edit of a property.
     pub const fn input(property: UIPropertyId) -> Self {
         Self {
             id: UIEventId::Input,
@@ -409,7 +376,6 @@ impl UIEventKey {
         }
     }
 
-    /// The change of a property.
     pub const fn change(property: UIPropertyId) -> Self {
         Self {
             id: UIEventId::Change,
@@ -418,7 +384,6 @@ impl UIEventKey {
         }
     }
 
-    /// `phase` of a transition of `property`.
     pub const fn transition(property: UIPropertyId, phase: UIEventPhase) -> Self {
         Self {
             id: UIEventId::Transition,
@@ -427,11 +392,6 @@ impl UIEventKey {
         }
     }
 
-    /// `phase` of a run of the `@keyframes` rule `name`.
-    ///
-    /// The subject is the identifier the name derives, the same number every
-    /// language surface derives an authored name to, so a listener names the
-    /// animation it waits for without asking a running engine.
     pub const fn animation(name: &str, phase: UIEventPhase) -> Self {
         Self {
             id: UIEventId::Animation,
@@ -440,7 +400,6 @@ impl UIEventKey {
         }
     }
 
-    /// `phase` of the key named `name`.
     pub const fn key(name: &str, phase: UIEventPhase) -> Self {
         Self {
             id: UIEventId::Key,
@@ -451,7 +410,6 @@ impl UIEventKey {
 }
 
 impl UIEventId {
-    /// This event at `phase`, naming nothing.
     pub const fn at(self, phase: UIEventPhase) -> UIEventKey {
         UIEventKey {
             id: self,
@@ -460,7 +418,6 @@ impl UIEventId {
         }
     }
 
-    /// Whether the published event at this phase bubbles.
     pub const fn bubbles(self, phase: UIEventPhase) -> bool {
         match self.payload_kind(phase) {
             Some(payload) => row(self, phase, payload).bubbles,
@@ -468,7 +425,6 @@ impl UIEventId {
         }
     }
 
-    /// Whether the published event at this phase is composed.
     pub const fn composed(self, phase: UIEventPhase) -> bool {
         match self.payload_kind(phase) {
             Some(payload) => row(self, phase, payload).composed,
@@ -476,8 +432,6 @@ impl UIEventId {
         }
     }
 
-    /// Whether a listener can cancel the published event at this phase:
-    /// `click`, `submit`, `reset`, `command`, `keydown` and `keyup`.
     pub const fn cancelable(self, phase: UIEventPhase) -> bool {
         match self.payload_kind(phase) {
             Some(payload) => row(self, phase, payload).cancelable,
@@ -485,8 +439,6 @@ impl UIEventId {
         }
     }
 
-    /// The payload shape this event carries at `phase`, when the pair is
-    /// published at all.
     pub const fn payload_kind(self, phase: UIEventPhase) -> Option<UIActionPayloadKind> {
         let engine_phase = match phase {
             UIEventPhase::Start => acacia_events::EventPhase::Start,

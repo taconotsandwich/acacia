@@ -18,7 +18,7 @@ fn menu_facts(world: &World) -> acacia_ui_api::UIPointerFacts {
         .find(|record| record.event.what() == MENU)
         .unwrap_or_else(|| panic!("contextmenu expected, got {:?}", frame_kinds(world)));
     match record.event.payload.data() {
-        Ok(UIActionPayloadData::Pointer(facts)) => facts,
+        UIActionPayloadData::Pointer(facts) => *facts,
         other => panic!("contextmenu carries pointer facts, got {other:?}"),
     }
 }

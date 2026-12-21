@@ -20,7 +20,7 @@ fn set_level(app: &mut App, canvas: acacia_core::Entity, id: &str, shown: bool) 
             0,
             UIEventKey::change(UIPropertyId::VALUE),
             acacia_ui_api::UIActionModifiers::EMPTY,
-            UIActionPayload::new(UIActionPayloadData::Value(UIValue::boolean(shown)))
+            UIActionPayload::new(UIActionPayloadData::Value(UIValue::Boolean(shown)))
         ));
     }
     while acacia_ui_mount::action_events::dispatch::dispatch_next(&mut app.world).is_some() {}

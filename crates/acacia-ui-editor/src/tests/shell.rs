@@ -4,7 +4,7 @@ use acacia_app::App;
 use acacia_editor::session::EditorSession;
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_editor_ui::{panels::ShellPanel, surfaces::EditorSurfaces};
-use acacia_ui_api::{UIBindingId, presentation::UIValue};
+use acacia_ui_api::{UIBindingId, UIValue};
 use acacia_ui_mount::{
     MountedUIInstance, UIDocumentStore,
     engine::document_from_world,
@@ -34,19 +34,22 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
         let state = store.get(canvas).unwrap();
         let node = state.find_authored_node(&app.world, "box").unwrap();
         let source = acacia_ui_mount::UIActionSource::new(&app.world, state, node);
-        let source_bits = (u64::from(source.node.generation()) << 32) | u64::from(source.node.index());
-        let mut record = acacia_ui_api::UIEventRecord::new(
+        acacia_ui_api::engine::event_from_action(
+            canvas,
             0,
             0,
             0,
-            source_bits,
+            source.node,
+            source.node,
+            acacia_ui_api::UIDispatchPhase::Target,
             acacia_ui_api::UIEventId::Reset.at(acacia_ui_api::UIEventPhase::End),
             acacia_ui_api::UIActionModifiers::EMPTY,
-            acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::None),
+            "box".to_owned(),
+            None,
+            None,
+            &acacia_ui_api::UIActionPayloadData::None,
         )
-        .expect("reset record");
-        record.authored_id = acacia_ui_api::UIStringRef { offset: 0, byte_len: 3 };
-        acacia_ui_api::UIEvent::from_wire(canvas, &record, b"box").expect("reset event")
+        .expect("reset event")
     };
     let thread = SessionThread::spawn(EditorSession::default).unwrap();
     let session = thread.handle();

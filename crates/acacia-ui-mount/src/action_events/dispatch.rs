@@ -11,35 +11,36 @@ use acacia_events::{
     DispatchPhase, EngineEventQueue, EntityEventCallback, EntityEventContext, EventListeners, ListenerId,
     ListenerOptions, PropagationOutcome, ancestor_chain, dispatch_on_parent_chain, propagate,
 };
+use acacia_ui_api::engine::{prepare_synthetic_event, ui_listener_id};
 use acacia_ui_api::{
-    AbiType, UIBool, UICommandError, UIDispatchOutcome, UIDispatchPhase, UIEventKey, UIListenerCall,
-    UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, dom_event_name,
+    UICommandError, UIDispatchOutcome, UIDispatchPhase, UIEvent, UIEventKey, UIListenerCall, UIListenerCallback,
+    UIListenerHostKind, UIListenerId, UIListenerOptions, dom_event_name,
 };
 
-use super::{BorrowedSource, DeliveryTarget, UIAction, UIActionSource, action_for_delivery};
+use super::{UIAction, UIActionSource, ui_event_for_delivery};
 use crate::{MountedUIInstance, UIDocumentStore};
 
 fn to_listener_id(id: UIListenerId) -> Option<ListenerId> {
     ListenerId::from_raw(id.value())
 }
 
-fn to_ui_listener_id(id: ListenerId) -> UIListenerId {
-    UIListenerId::abi_read(&id.value().to_le_bytes()).expect("u64 decodes as UIListenerId")
+const fn to_ui_listener_id(id: ListenerId) -> UIListenerId {
+    ui_listener_id(id.value())
 }
 
-fn to_event_options(options: UIListenerOptions) -> ListenerOptions {
+const fn to_event_options(options: UIListenerOptions) -> ListenerOptions {
     ListenerOptions {
-        capture: options.capture.get(),
-        passive: options.passive.get(),
-        once: options.once.get(),
+        capture: options.capture,
+        passive: options.passive,
+        once: options.once,
     }
 }
 
-fn to_ui_options(options: ListenerOptions) -> UIListenerOptions {
+const fn to_ui_options(options: ListenerOptions) -> UIListenerOptions {
     UIListenerOptions {
-        capture: UIBool::new(options.capture),
-        passive: UIBool::new(options.passive),
-        once: UIBool::new(options.once),
+        capture: options.capture,
+        passive: options.passive,
+        once: options.once,
     }
 }
 
@@ -56,7 +57,6 @@ enum UIDispatchPayload {
     Queued {
         action: UIAction,
         target_source: UIActionSource,
-        arena: Vec<u8>,
         frame: u64,
     },
     Synthetic {
@@ -64,7 +64,7 @@ enum UIDispatchPayload {
         target: Entity,
         window: u64,
         authored_id: String,
-        event: acacia_ui_api::UIEvent,
+        event: UIEvent,
     },
 }
 
@@ -83,23 +83,18 @@ impl EntityEventCallback for UIEntityListenerCallback {
             UIDispatchPayload::Queued {
                 action,
                 target_source,
-                arena,
                 frame,
             } => {
                 if self.canvas != action.canvas {
                     return;
                 }
-                let Some((record, arena)) = action_for_delivery(
-                    DeliveryTarget {
-                        frame: *frame,
-                        sequence: 0,
-                        current_target: context.current_target,
-                        target: BorrowedSource::from(target_source),
-                        dispatch_phase: to_ui_dispatch_phase(context.phase),
-                    },
+                let Some(ui_event) = ui_event_for_delivery(
+                    *frame,
+                    0,
+                    context.current_target,
+                    target_source,
                     action,
-                    arena,
-                    Vec::new(),
+                    to_ui_dispatch_phase(context.phase),
                 ) else {
                     return;
                 };
@@ -113,9 +108,7 @@ impl EntityEventCallback for UIEntityListenerCallback {
                     UIListenerCall {
                         canvas: action.canvas,
                         options: to_ui_options(context.options),
-                        action: record,
-                        arena: &arena,
-                        synthetic: None,
+                        event: &ui_event,
                     },
                     &mut ui_outcome,
                 );
@@ -139,7 +132,7 @@ impl EntityEventCallback for UIEntityListenerCallback {
                     propagation_stopped: outcome.propagation_stopped,
                     immediate_propagation_stopped: outcome.immediate_propagation_stopped,
                 };
-                acacia_ui_api::engine::prepare_synthetic_event(
+                prepare_synthetic_event(
                     &mut prepared,
                     *canvas,
                     *target,
@@ -148,30 +141,18 @@ impl EntityEventCallback for UIEntityListenerCallback {
                     authored_id.clone(),
                     to_ui_dispatch_phase(context.phase),
                     context.options.passive,
-                    acacia_events::PropagationOutcome {
+                    PropagationOutcome {
                         default_prevented: ui_outcome.default_prevented,
                         propagation_stopped: ui_outcome.propagation_stopped,
                         immediate_propagation_stopped: ui_outcome.immediate_propagation_stopped,
                     },
                 );
-                let dummy = acacia_ui_api::UIEventRecord::new(
-                    0,
-                    0,
-                    0,
-                    acacia_events::entity_to_u64(context.current_target),
-                    acacia_ui_api::UIEventId::Reset.at(acacia_ui_api::UIEventPhase::End),
-                    acacia_ui_api::UIActionModifiers::EMPTY,
-                    acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::None),
-                )
-                .expect("reset-end record is valid");
                 self.inner.call(
                     world,
                     UIListenerCall {
                         canvas: *canvas,
                         options: to_ui_options(context.options),
-                        action: dummy,
-                        arena: &[],
-                        synthetic: Some(&prepared),
+                        event: &prepared,
                     },
                     &mut ui_outcome,
                 );
@@ -194,7 +175,7 @@ pub(crate) fn dispatch_synthetic(
     target: Entity,
     window: u64,
     authored_id: String,
-    event: &mut acacia_ui_api::UIEvent,
+    event: &mut UIEvent,
 ) -> UIDispatchOutcome {
     let payload = UIDispatchPayload::Synthetic {
         canvas,
@@ -443,7 +424,6 @@ fn has_entity_path_listener(
 pub(super) struct PendingEvent {
     pub(super) action: UIAction,
     pub(super) source: UIActionSource,
-    pub(super) arena: Vec<u8>,
 }
 
 #[derive(Default)]
@@ -503,7 +483,6 @@ fn dispatch(world: &mut World, mut pending: PendingEvent) -> UIDispatchOutcome {
         let payload = UIDispatchPayload::Queued {
             action: pending.action,
             target_source: pending.source,
-            arena: pending.arena,
             frame,
         };
         let prop_outcome = dispatch_on_parent_chain(world, target, event_type, bubbles, &payload);
@@ -529,7 +508,6 @@ fn dispatch(world: &mut World, mut pending: PendingEvent) -> UIDispatchOutcome {
     let payload = UIDispatchPayload::Queued {
         action: pending.action,
         target_source: pending.source,
-        arena: pending.arena,
         frame,
     };
     let prop_outcome = propagate(&captured_ancestors, target, bubbles, |node, phase, capture, outcome| {

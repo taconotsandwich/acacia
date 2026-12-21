@@ -1,7 +1,6 @@
 //! Convenience extractors over [`UIEvent`] for editor shell and package panels.
 
-use acacia_ui_api::presentation::{UICollectionKey, UIValue};
-use acacia_ui_api::{UIEvent, UIPropertyId};
+use acacia_ui_api::{UICollectionKey, UIEvent, UIPropertyId, UIValue};
 
 pub fn item_text_key(event: &UIEvent) -> Option<&str> {
     match event.collection_key()? {

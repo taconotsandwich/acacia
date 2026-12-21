@@ -1,25 +1,21 @@
-//! What each presentation write puts on the wire. The paired CoreClr and Rust
-//! windows in the editor tests hold the same writes to what they do to a
-//! mounted document; these hold the messages and the edges no document reaches.
+//! What each editor DOM write sends to the host transport. The paired CoreClr
+//! and Rust windows in the editor tests hold the same writes to what they do to
+//! a mounted document; these hold the typed operations and the edges no
+//! document reaches.
 
 use crate::gui::{entity_to_wire, wire_to_entity};
-use crate::native::{HostRequest, PresentationOperation};
+use crate::native::{EditorDomOp, HostRequest, PresentationOperation};
 use crate::ui::{
-    UIBindingId, UICollectionChangeData, UICollectionFieldId, UICollectionId, UICollectionKeyKind, UICommandError,
-    UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult, UIDocumentInstanceId, UIMessage,
-    UIMessageRootKind, UIMessageWriter, UIPresentationCommandData, UIPropertyId, UIPropertyValueData, UIStateId,
-    UIValueData,
-    presentation::{
-        UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionRecord, UIValue,
-    },
+    UIBindingId, UIBindingWrite, UICollectionChange, UICollectionField, UICollectionId, UICollectionKey,
+    UICollectionRecord, UIDocumentInstanceId, UIStateId, UIValue,
 };
-use crate::{EditorGui, EditorPluginSession, EditorWindow, UIPresentation, editor_window, json};
+use crate::{Document, EditorDomError, EditorGui, EditorPluginSession, EditorWindow, editor_window, json};
 use acacia_core::Entity;
 use std::{cell::RefCell, rc::Rc};
 
 thread_local! {
     static GUI: RefCell<Option<EditorGui<WriterWindow>>> = const { RefCell::new(None) };
-    static OUTCOME: RefCell<Option<Result<(), crate::UIPresentationError>>> = const { RefCell::new(None) };
+    static OUTCOME: RefCell<Option<Result<(), EditorDomError>>> = const { RefCell::new(None) };
 }
 
 #[derive(Default)]
@@ -38,8 +34,8 @@ fn element() -> Entity {
     Entity::new(7, 1)
 }
 
-fn presentation() -> UIPresentation {
-    GUI.with(|held| held.borrow().as_ref().unwrap().presentation().unwrap().unwrap())
+fn document() -> Document {
+    GUI.with(|held| held.borrow().as_ref().unwrap().document().unwrap().unwrap())
 }
 
 fn row(key: impl Into<UICollectionKey>, label: &str) -> UICollectionRecord {
@@ -49,19 +45,19 @@ fn row(key: impl Into<UICollectionKey>, label: &str) -> UICollectionRecord {
 #[acacia_script_rs::script::editor::menu_item("Tests/Presentation Writes")]
 fn writes() {
     let outcome = (|| {
-        let ui = presentation();
-        let target = element();
-        assert!(ui.set_class(target, "armed", true)?);
-        let state = ui.resolve_state("hot")?;
+        let doc = document();
+        let target = doc.root()?.expect("mounted root element");
+        assert!(target.class_list().add("armed")?);
+        let state = doc.resolve_state("hot")?;
         assert_eq!(state, UIStateId::new(5));
-        assert!(ui.set_state(target, state, true)?);
-        assert!(ui.set_binding("caption", "managed title")?);
-        assert!(ui.apply_bindings(&[
+        assert!(target.set_state("hot", true)?);
+        assert!(doc.set_binding("caption", "managed title")?);
+        assert!(doc.apply_bindings(&[
             UIBindingWrite::new("first", 3_i64),
             UIBindingWrite::new("second", "two"),
         ])?);
-        assert!(ui.replace_collection("rows", &[row(4_i64, "four"), row("text", "text")])?);
-        assert!(ui.apply_collection_diff(
+        assert!(doc.replace_collection("rows", &[row(4_i64, "four"), row("text", "text")])?);
+        assert!(doc.apply_collection_diff(
             "rows",
             &[
                 UICollectionChange::Insert {
@@ -80,10 +76,10 @@ fn writes() {
                 UICollectionChange::Clear,
             ],
         )?);
-        assert!(ui.set_number(target, 0.5)?);
-        assert!(ui.set_checked(target, true)?);
-        assert!(ui.set_enabled(target, false)?);
-        assert!(ui.set_hidden(target, true)?);
+        assert!(target.set_number(0.5)?);
+        assert!(target.set_checked(true)?);
+        assert!(target.set_enabled(false)?);
+        assert!(target.set_hidden(true)?);
         Ok(())
     })();
     OUTCOME.with(|held| *held.borrow_mut() = Some(outcome));
@@ -92,13 +88,11 @@ fn writes() {
 #[acacia_script_rs::script::editor::menu_item("Tests/Presentation Refusals")]
 fn refusals() {
     let outcome = (|| {
-        let ui = presentation();
-        let target = element();
-        assert!(!ui.set_text(target, "refused")?);
-        assert_eq!(ui.last_command_error(), Some(UICommandError::UnknownElement));
-        assert!(!ui.set_number(target, 7.0)?);
-        assert_eq!(ui.last_command_error(), Some(UICommandError::UnknownElement));
-        assert!(ui.resolve_state("hot").is_err());
+        let doc = document();
+        let target = doc.root()?.expect("root element");
+        assert!(!target.set_text_content("refused")?);
+        assert!(!target.set_number(7.0)?);
+        assert!(matches!(doc.resolve_state("hot"), Err(EditorDomError::UnresolvedState)));
         Ok(())
     })();
     OUTCOME.with(|held| *held.borrow_mut() = Some(outcome));
@@ -106,36 +100,53 @@ fn refusals() {
 
 #[acacia_script_rs::script::editor::menu_item("Tests/Presentation Bad Arguments")]
 fn bad_arguments() {
-    let outcome = {
-        let ui = presentation();
-        let target = element();
-        assert!(ui.set_number(target, f64::NAN).is_err());
-        assert!(ui.set_number(target, f64::INFINITY).is_err());
-        assert!(ui.set_binding("caption", f64::NAN).is_err());
-        assert!(
-            ui.replace_collection(
+    let outcome = (|| {
+        let doc = document();
+        let target = doc.root()?.expect("root element");
+        assert!(matches!(
+            target.set_number(f64::NAN),
+            Err(EditorDomError::NonFiniteNumber)
+        ));
+        assert!(matches!(
+            target.set_number(f64::INFINITY),
+            Err(EditorDomError::NonFiniteNumber)
+        ));
+        assert!(matches!(
+            doc.set_binding("caption", f64::NAN),
+            Err(EditorDomError::NonFiniteNumber)
+        ));
+        assert!(matches!(
+            doc.replace_collection(
                 "rows",
                 &[UICollectionRecord::new(
                     1_i64,
                     vec![UICollectionField::new("value", f64::INFINITY)],
                 )],
-            )
-            .is_err()
-        );
-        assert!(ui.resolve_state("  ").is_err());
+            ),
+            Err(EditorDomError::NonFiniteNumber)
+        ));
+        assert!(matches!(doc.resolve_state("  "), Err(EditorDomError::EmptyStateName)));
+        assert!(matches!(
+            target.set_state("  ", true),
+            Err(EditorDomError::EmptyStateName)
+        ));
+        assert!(matches!(
+            doc.get_element_by_id(" "),
+            Err(EditorDomError::EmptyElementId)
+        ));
         Ok(())
-    };
+    })();
     OUTCOME.with(|held| *held.borrow_mut() = Some(outcome));
 }
 
 #[acacia_script_rs::script::editor::menu_item("Tests/Presentation Unmounted")]
 fn unmounted() {
     let outcome = (|| {
-        let ui = presentation();
-        assert!(!ui.set_binding("caption", true)?);
-        assert!(!ui.apply_bindings(&[UIBindingWrite::new("first", true)])?);
-        assert!(!ui.replace_collection("rows", &[])?);
-        assert!(!ui.apply_collection_diff("rows", &[UICollectionChange::Clear])?);
+        let doc = document();
+        assert!(!doc.set_binding("caption", true)?);
+        assert!(!doc.apply_bindings(&[UIBindingWrite::new("first", true)])?);
+        assert!(!doc.replace_collection("rows", &[])?);
+        assert!(!doc.apply_collection_diff("rows", &[UICollectionChange::Clear])?);
         Ok(())
     })();
     OUTCOME.with(|held| *held.borrow_mut() = Some(outcome));
@@ -145,55 +156,52 @@ fn unmounted() {
 pub(super) enum Host {
     /// The UI proxy: lookups answer, writes are taken.
     Takes,
-    /// Every command but the document lookup refused, as the world refuses.
+    /// Every write and state lookup is refused.
     Refuses,
     /// The canvas shows no document.
     Unmounted,
 }
 
-pub(super) fn answer(host: Host, message: &[u8]) -> Vec<u8> {
-    let parsed = UIMessage::parse(message).unwrap();
-    let commands = parsed.presentation_commands().unwrap();
-    let id = commands[0].command().unwrap();
-    let result = match (host, commands[0].data().unwrap()) {
-        (Host::Unmounted, UIPresentationCommandData::TryGetDocumentInstance(_)) => {
-            UICommandResult::refused(id, UICommandError::StaleGeneration)
+pub(super) fn answer(host: Host, operation: &PresentationOperation) -> serde_json::Value {
+    match (host, operation) {
+        (Host::Unmounted, PresentationOperation::DocumentInstance) => json!(null),
+        (_, PresentationOperation::DocumentInstance) => json!(INSTANCE.value()),
+        (Host::Unmounted, PresentationOperation::Root) => json!(null),
+        (_, PresentationOperation::Root) => json!(entity_to_wire(element())),
+        (Host::Takes, PresentationOperation::GetElement { .. }) => json!(true),
+        (_, PresentationOperation::GetElement { .. }) => json!(false),
+        (Host::Takes, PresentationOperation::GetElementById { .. }) => json!(entity_to_wire(element())),
+        (_, PresentationOperation::GetElementById { .. }) => json!(null),
+        (Host::Takes, PresentationOperation::ResolveState { .. }) => json!(5_u32),
+        (_, PresentationOperation::ResolveState { .. }) => json!(null),
+        (Host::Takes, PresentationOperation::Apply { .. }) => json!(true),
+        (Host::Refuses, PresentationOperation::Apply { .. }) => json!(false),
+        (Host::Unmounted, PresentationOperation::Apply { op }) => {
+            panic!("a write reached an unmounted canvas: {op:?}")
         }
-        (_, UIPresentationCommandData::TryGetDocumentInstance(_)) => UICommandResult::served(
-            id,
-            UICommandResultValue::new(UICommandResultValueData::DocumentInstance(INSTANCE)),
-        ),
-        (Host::Refuses, _) => UICommandResult::refused(id, UICommandError::UnknownElement),
-        (Host::Takes, UIPresentationCommandData::ResolveState(_)) => UICommandResult::served(
-            id,
-            UICommandResultValue::new(UICommandResultValueData::State(UIStateId::new(5))),
-        ),
-        (Host::Takes, _) => UICommandResult::served(id, UICommandResultValue::none()),
-        (Host::Unmounted, data) => panic!("a write reached an unmounted canvas: {data:?}"),
-    };
-    let mut writer = UIMessageWriter::new(UIMessageRootKind::DirectResult);
-    let results = writer.push_list(&[result]).unwrap();
-    writer.finish(&UIDirectResult { results }).unwrap()
+        (_, PresentationOperation::TakeEvents) => json!([]),
+    }
 }
 
-/// Run the menu item in a window on a canvas, returning every command message
-/// it sent but the document lookups.
-fn sent_by(host: Host, command: &str) -> Vec<Vec<u8>> {
+/// Run the menu item in a window on a canvas, returning every non-lookup
+/// presentation operation it sent.
+fn sent_by(host: Host, command: &str) -> Vec<PresentationOperation> {
     let sent = Rc::new(RefCell::new(Vec::new()));
     let log = sent.clone();
     let session = EditorPluginSession::with_transport(move |request| match request {
         HostRequest::ClaimToken => Ok(json!(10)),
-        HostRequest::Presentation {
-            operation: PresentationOperation::Execute { message },
-            ..
-        } => {
-            log.borrow_mut().push(message.clone());
-            Ok(json!(answer(host, &message)))
+        HostRequest::Presentation { operation, .. } => {
+            let reply = answer(host, &operation);
+            if !matches!(
+                operation,
+                PresentationOperation::DocumentInstance
+                    | PresentationOperation::Root
+                    | PresentationOperation::TakeEvents
+            ) {
+                log.borrow_mut().push(operation);
+            }
+            Ok(reply)
         }
-        HostRequest::Presentation {
-            operation: PresentationOperation::TakeEvents,
-            ..
-        } => Ok(json!([])),
         _ => panic!("unexpected host call"),
     });
     session.call("windowOpen", &json!("presentation-writer")).unwrap();
@@ -208,135 +216,145 @@ fn sent_by(host: Host, command: &str) -> Vec<Vec<u8>> {
     GUI.with(|held| held.borrow_mut().take());
     session.call("windowRetire", &json!("presentation-writer")).unwrap();
     drop(session);
-    let sent = sent.borrow().clone();
-    sent.into_iter()
-        .filter(|message| {
-            !matches!(
-                UIMessage::parse(message).unwrap().presentation_commands().unwrap()[0]
-                    .data()
-                    .unwrap(),
-                UIPresentationCommandData::TryGetDocumentInstance(_)
-            )
-        })
-        .collect()
+    sent.borrow().clone()
 }
 
 #[test]
-fn writes_put_the_canonical_commands_on_the_wire() {
+fn writes_send_canonical_typed_dom_operations() {
     let sent = sent_by(Host::Takes, "menu:Tests/Presentation Writes");
-    let messages: Vec<UIMessage<'_>> = sent.iter().map(|message| UIMessage::parse(message).unwrap()).collect();
-    let commands: Vec<UIPresentationCommandData> = messages
-        .iter()
-        .map(|message| message.presentation_commands().unwrap()[0].data().unwrap())
-        .collect();
-    assert_eq!(commands.len(), 11);
+    assert_eq!(sent.len(), 11);
 
-    let UIPresentationCommandData::TrySetClass(class) = commands[0] else {
-        panic!("{:?}", commands[0]);
-    };
-    assert_eq!(class.element, entity_to_wire(element()));
-    assert_eq!(messages[0].string(class.class), Ok("armed"));
-    assert!(class.enabled.get());
-
-    let UIPresentationCommandData::ResolveState(name) = commands[1] else {
-        panic!("{:?}", commands[1]);
-    };
-    assert_eq!(messages[1].string(name.name), Ok("hot"));
-    let UIPresentationCommandData::TrySetState(state) = commands[2] else {
-        panic!("{:?}", commands[2]);
-    };
-    assert_eq!(state.element, entity_to_wire(element()));
-    assert_eq!(state.state, UIStateId::new(5));
-    assert!(state.enabled.get());
-
-    let UIPresentationCommandData::TrySetBinding(binding) = commands[3] else {
-        panic!("{:?}", commands[3]);
-    };
-    assert_eq!(binding.document_instance, INSTANCE);
-    assert_eq!(binding.binding, UIBindingId::from_name("caption"));
-    let UIValueData::Text(title) = binding.value.data().unwrap() else {
-        panic!("{:?}", binding.value);
-    };
-    assert_eq!(messages[3].string(title), Ok("managed title"));
-
-    let UIPresentationCommandData::ApplyBindings(bindings) = commands[4] else {
-        panic!("{:?}", commands[4]);
-    };
-    let updates = messages[4].list(bindings.updates).unwrap();
-    assert_eq!(updates[0].binding, UIBindingId::from_name("first"));
-    assert!(matches!(updates[0].value.data().unwrap(), UIValueData::Integer(3)));
-    let UIValueData::Text(second) = updates[1].value.data().unwrap() else {
-        panic!("{:?}", updates[1].value);
-    };
-    assert_eq!(messages[4].string(second), Ok("two"));
-
-    let UIPresentationCommandData::ReplaceCollection(replace) = commands[5] else {
-        panic!("{:?}", commands[5]);
-    };
-    assert_eq!(replace.collection, UICollectionId::from_name("rows"));
-    let records = messages[5].list(replace.records).unwrap();
-    assert_eq!(records[0].key.kind, UICollectionKeyKind::Integer);
-    assert_eq!(records[0].key.integer, 4);
-    assert_eq!(records[1].key.kind, UICollectionKeyKind::Text);
-    assert_eq!(messages[5].string(records[1].key.text), Ok("text"));
-    assert!(!records[0].parent.is_present());
-    let fields = messages[5].list(records[0].fields).unwrap();
-    assert_eq!(fields[0].field, UICollectionFieldId::from_name("label"));
-
-    let UIPresentationCommandData::ApplyCollectionDiff(diff) = commands[6] else {
-        panic!("{:?}", commands[6]);
-    };
-    let changes = messages[6].list(diff.changes).unwrap();
-    let UICollectionChangeData::Insert(insert) = changes[0].data().unwrap() else {
-        panic!("{:?}", changes[0]);
-    };
-    assert_eq!(insert.after_key.get().unwrap().integer, 4);
-    assert_eq!(messages[6].string(insert.record.key.text), Ok("new"));
-    let UICollectionChangeData::Update(update) = changes[1].data().unwrap() else {
-        panic!("{:?}", changes[1]);
-    };
-    assert_eq!(messages[6].string(update.key.text), Ok("text"));
-    assert_eq!(messages[6].list(update.fields).unwrap().len(), 1);
-    let UICollectionChangeData::Move(moved) = changes[2].data().unwrap() else {
-        panic!("{:?}", changes[2]);
-    };
-    assert!(!moved.after_key.is_present());
-    let UICollectionChangeData::Remove(removed) = changes[3].data().unwrap() else {
-        panic!("{:?}", changes[3]);
-    };
-    assert_eq!(removed.integer, 4);
-    assert!(matches!(changes[4].data().unwrap(), UICollectionChangeData::Clear));
-
-    let typed = |index: usize| {
-        let UIPresentationCommandData::WriteControlProperty(set) = commands[index] else {
-            panic!("{:?}", commands[index]);
-        };
-        assert_eq!(set.element, entity_to_wire(element()));
-        (set.property, set.value.data().unwrap())
-    };
-    let (property, value) = typed(7);
-    assert_eq!(property, UIPropertyId::VALUE);
-    assert!(matches!(value, UIPropertyValueData::Number(number) if number == 0.5));
-    for (index, expected) in [
-        (8, (UIPropertyId::CHECKED, true)),
-        (9, (UIPropertyId::ENABLED, false)),
-        (10, (UIPropertyId::HIDDEN, true)),
-    ] {
-        let (property, value) = typed(index);
-        let UIPropertyValueData::Boolean(flag) = value else {
-            panic!("{value:?}");
-        };
-        assert_eq!((property, flag.get()), expected);
-    }
+    let target = entity_to_wire(element());
+    assert_eq!(
+        sent[0],
+        PresentationOperation::Apply {
+            op: EditorDomOp::SetClass {
+                canvas: 1,
+                element: target,
+                token: "armed".into(),
+                enabled: true,
+            }
+        }
+    );
+    assert_eq!(sent[1], PresentationOperation::ResolveState { name: "hot".into() });
+    assert_eq!(
+        sent[2],
+        PresentationOperation::Apply {
+            op: EditorDomOp::SetState {
+                canvas: 1,
+                element: target,
+                name: "hot".into(),
+                enabled: true,
+            }
+        }
+    );
+    assert_eq!(
+        sent[3],
+        PresentationOperation::Apply {
+            op: EditorDomOp::SetBinding {
+                canvas: 1,
+                binding: UIBindingId::from_name("caption"),
+                value: UIValue::Text("managed title".into()),
+            }
+        }
+    );
+    assert_eq!(
+        sent[4],
+        PresentationOperation::Apply {
+            op: EditorDomOp::ApplyBindings {
+                canvas: 1,
+                writes: vec![
+                    UIBindingWrite::new("first", 3_i64),
+                    UIBindingWrite::new("second", "two"),
+                ],
+            }
+        }
+    );
+    assert_eq!(
+        sent[5],
+        PresentationOperation::Apply {
+            op: EditorDomOp::ReplaceCollection {
+                canvas: 1,
+                collection: UICollectionId::from_name("rows"),
+                records: vec![row(4_i64, "four"), row("text", "text")],
+            }
+        }
+    );
+    assert_eq!(
+        sent[6],
+        PresentationOperation::Apply {
+            op: EditorDomOp::ApplyCollectionDiff {
+                canvas: 1,
+                collection: UICollectionId::from_name("rows"),
+                changes: vec![
+                    UICollectionChange::Insert {
+                        record: row("new", "inserted"),
+                        after: Some(4_i64.into()),
+                    },
+                    UICollectionChange::Update {
+                        key: "text".into(),
+                        fields: vec![UICollectionField::new("label", "updated")],
+                    },
+                    UICollectionChange::Move {
+                        key: "new".into(),
+                        after: None,
+                    },
+                    UICollectionChange::Remove(4_i64.into()),
+                    UICollectionChange::Clear,
+                ],
+            }
+        }
+    );
+    assert_eq!(
+        sent[7],
+        PresentationOperation::Apply {
+            op: EditorDomOp::SetNumber {
+                canvas: 1,
+                element: target,
+                value: 0.5,
+            }
+        }
+    );
+    assert_eq!(
+        sent[8],
+        PresentationOperation::Apply {
+            op: EditorDomOp::SetChecked {
+                canvas: 1,
+                element: target,
+                value: true,
+            }
+        }
+    );
+    assert_eq!(
+        sent[9],
+        PresentationOperation::Apply {
+            op: EditorDomOp::SetEnabled {
+                canvas: 1,
+                element: target,
+                value: false,
+            }
+        }
+    );
+    assert_eq!(
+        sent[10],
+        PresentationOperation::Apply {
+            op: EditorDomOp::SetHidden {
+                canvas: 1,
+                element: target,
+                value: true,
+            }
+        }
+    );
 }
 
 #[test]
-fn a_refused_write_answers_false_and_keeps_its_reason() {
-    sent_by(Host::Refuses, "menu:Tests/Presentation Refusals");
+fn a_refused_write_answers_false_and_unresolved_state_errors() {
+    let sent = sent_by(Host::Refuses, "menu:Tests/Presentation Refusals");
+    assert_eq!(sent.len(), 3);
 }
 
 #[test]
-fn values_the_abi_cannot_carry_stop_before_the_host() {
+fn values_the_dom_cannot_carry_stop_before_the_host() {
     assert_eq!(sent_by(Host::Takes, "menu:Tests/Presentation Bad Arguments").len(), 0);
 }
 

@@ -21,11 +21,11 @@ impl EditorWindow for Palette {
         let gui = self.gui.as_ref().ok_or("The palette has no GUI")?;
         gui.load(&path.replace(".acaciadata", ".html"))?;
         window.repaint()?;
-        if let Some(presentation) = gui.presentation()? {
-            let status = presentation
-                .find_element("swatch-status")?
+        if let Some(doc) = gui.document()? {
+            let status = doc
+                .get_element_by_id("swatch-status")?
                 .ok_or("Missing swatch status element")?;
-            presentation.set_text(status, &format!("{asset} {path}"))?;
+            status.set_text_content(&format!("{asset} {path}"))?;
         }
         Ok(())
     }
@@ -35,16 +35,16 @@ impl EditorWindow for Palette {
         gui.on_action("palette-apply", |window, gui, action| {
             if action.event_type() == "click" {
                 window.applied += 1;
-                let presentation = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
-                let status = presentation
-                    .find_element("palette-status")?
+                let doc = gui.document()?.ok_or("The editor UI canvas is not mounted")?;
+                let status = doc
+                    .get_element_by_id("palette-status")?
                     .ok_or("Missing status element")?;
                 let text = if window.applied == 1 {
                     "applied".into()
                 } else {
                     format!("applied:{}", window.applied)
                 };
-                presentation.set_text(status, &text)?;
+                status.set_text_content(&text)?;
             }
             Ok(())
         })?;

@@ -10,7 +10,7 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIEvent, UIPropertyId, presentation::UICollectionKey};
+use acacia_ui_api::{UICollectionKey, UIEvent, UIPropertyId};
 use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 use acacia_ui_mount::engine::request_frame_after;
 

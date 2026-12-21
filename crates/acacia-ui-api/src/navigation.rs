@@ -2,8 +2,9 @@
 
 use crate::style::UILengthPercentage;
 
-crate::abi_enum! {
+ui_enum! {
     /// Direction sequential or spatial focus movement travels in.
+    #[derive(serde::Serialize, serde::Deserialize)]
     pub enum UIFocusDirection {
         /// The next element in authored order.
         Next = 0,
@@ -20,8 +21,9 @@ crate::abi_enum! {
     }
 }
 
-crate::abi_enum! {
+ui_enum! {
     /// Where a scrolled element comes to rest inside its viewport.
+    #[derive(serde::Serialize, serde::Deserialize)]
     pub enum UIScrollAlignment {
         /// Against the start edge.
         Start = 0,
@@ -34,8 +36,9 @@ crate::abi_enum! {
     }
 }
 
-crate::abi_enum! {
+ui_enum! {
     /// How many records a collection control may have selected.
+    #[derive(serde::Serialize, serde::Deserialize)]
     pub enum UISelectionMode {
         /// Selection is not offered.
         None = 0,
@@ -76,12 +79,6 @@ impl UISelectionMode {
     }
 
     /// The mode `value` declares.
-    ///
-    /// An element that declares nothing, or a word this engine does not know,
-    /// selects nothing: a mode is never guessed from what an element looks
-    /// like. Compiling a document and mounting one read the same words, so an
-    /// author who is told a selection binding needs a mode writes the word the
-    /// runtime then recognizes.
     pub fn from_authored(value: Option<&str>) -> Self {
         Self::ALL
             .iter()
@@ -91,8 +88,9 @@ impl UISelectionMode {
     }
 }
 
-crate::abi_enum! {
+ui_enum! {
     /// Which side of its anchor a popup opens on.
+    #[derive(serde::Serialize, serde::Deserialize)]
     pub enum UIPopupSide {
         /// Above the anchor.
         Top = 0,
@@ -105,8 +103,9 @@ crate::abi_enum! {
     }
 }
 
-crate::abi_enum! {
+ui_enum! {
     /// How a popup lines up along its anchor's cross axis.
+    #[derive(serde::Serialize, serde::Deserialize)]
     pub enum UIPopupAlignment {
         /// Against the start edge.
         Start = 0,
@@ -117,23 +116,20 @@ crate::abi_enum! {
     }
 }
 
-crate::abi_record! {
-    /// Where a popup opens relative to its anchor.
-    pub struct UIPopupPlacement {
-        /// Anchor side the popup opens on.
-        pub side: UIPopupSide,
-        /// Cross-axis alignment against the anchor.
-        pub alignment: UIPopupAlignment,
-        /// Extra offset along the anchor side.
-        pub offset: UILengthPercentage,
-    }
+/// Where a popup opens relative to its anchor.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct UIPopupPlacement {
+    /// Anchor side the popup opens on.
+    pub side: UIPopupSide,
+    /// Cross-axis alignment against the anchor.
+    pub alignment: UIPopupAlignment,
+    /// Extra offset along the anchor side.
+    pub offset: UILengthPercentage,
 }
 
-crate::abi_enum! {
+ui_enum! {
     /// Why a popup opened or closed.
-    ///
-    /// A popup opens for one of the first five reasons and closes for the
-    /// first or one of the last seven.
+    #[derive(serde::Serialize, serde::Deserialize)]
     pub enum UIPopupReason {
         /// A presentation command opened or closed it.
         Programmatic = 0,

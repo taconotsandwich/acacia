@@ -2121,9 +2121,7 @@
     <Compile Include="UI/UIFocusDirection.cs" />
     <Compile Include="UI/UIScrollAlignment.cs" />
     <Compile Include="UI/UIWorldPlacement.cs" />
-    <Compile Include="UI/UIAbi.g.cs" />
     <Compile Include="UI/UIMessageBuilder.cs" />
-    <Compile Include="UI/UIPresentationProperties.g.cs" />
     <Compile Include="UI/UIPropertyId.g.cs" />
     <Compile Include="UI/UIPropertyValue.cs" />
     <Compile Include="UI/UIPropertyValueLayout.cs" />

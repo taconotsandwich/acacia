@@ -29,9 +29,9 @@ impl FieldDrawer for Range {
                 if field.get_value()? != PropertyValue::float(max) {
                     return Err("Rust field did not change".into());
                 }
-                let p = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
-                if let Some(status) = p.find_element("turret-status")? {
-                    p.set_text(status, "fired")?;
+                let doc = gui.document()?.ok_or("The editor UI canvas is not mounted")?;
+                if let Some(status) = doc.get_element_by_id("turret-status")? {
+                    status.set_text_content("fired")?;
                 }
             }
             Ok(())

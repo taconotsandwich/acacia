@@ -65,7 +65,6 @@ fn publish_key(world: &World, window: WindowId, canvases: &[Entity], event: &UII
     }
     let mut queue = world.resources().borrow_mut::<acacia_events::EngineEventQueue>()?;
     let mut stream = UIActionSink::new(&mut queue);
-    let text = stream.push_text(&event.key)?;
     push_node_event(
         world,
         Some(&mut stream),
@@ -75,7 +74,7 @@ fn publish_key(world: &World, window: WindowId, canvases: &[Entity], event: &UII
         window,
         UIEventKey::key(&event.key, event.phase),
         event.modifiers,
-        UIActionPayloadData::Value(acacia_ui_api::UIValue::text(text)),
+        UIActionPayloadData::Value(acacia_ui_api::UIValue::Text(event.key.clone())),
     );
     stream.pending_default()
 }

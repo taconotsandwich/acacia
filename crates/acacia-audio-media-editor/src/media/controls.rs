@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::str::FromStr;
 
 use acacia_editor_rs::ui::UIDocumentInstanceId;
-use acacia_editor_rs::{EditorGui, EditorGuiError, UIPresentationError};
+use acacia_editor_rs::{EditorDomError, EditorGui, EditorGuiError};
 
 use acacia_audio_session_editor::document::action_text;
 
@@ -21,11 +21,11 @@ impl Bindings {
         &mut self,
         gui: &EditorGui<W>,
         now: impl IntoIterator<Item = (&'static str, String)>,
-    ) -> Result<(), UIPresentationError> {
-        let Some(presentation) = gui.presentation()? else {
+    ) -> Result<(), EditorDomError> {
+        let Some(doc) = gui.document()? else {
             return Ok(());
         };
-        let Ok(Some(instance)) = presentation.document_instance() else {
+        let Ok(Some(instance)) = doc.document_instance() else {
             return Ok(());
         };
         if self.instance != Some(instance) {
@@ -34,7 +34,7 @@ impl Bindings {
         }
         for (binding, value) in now {
             if self.shown.get(binding) != Some(&value) {
-                let _ = presentation.set_binding(binding, value.as_str());
+                let _ = doc.set_binding(binding, value.as_str());
                 self.shown.insert(binding, value);
             }
         }

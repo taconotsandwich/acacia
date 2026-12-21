@@ -553,10 +553,7 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
                 window,
                 acacia_ui_api::UIEventId::Submit.at(acacia_ui_api::UIEventPhase::End),
                 UIActionModifiers::EMPTY,
-                acacia_ui_api::UIActionPayloadData::Command(acacia_ui_api::UIActionCommand {
-                    action,
-                    argument: acacia_ui_api::UIOptionValue::none(),
-                }),
+                acacia_ui_api::UIActionPayloadData::Command(acacia_ui_api::UIActionCommand { action, argument: None }),
             );
         });
     });

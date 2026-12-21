@@ -41,15 +41,14 @@ pub(crate) fn type_field(
     let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     queue.begin_frame();
     let mut stream = acacia_ui_mount::UIActionSink::new(queue);
-    let value = stream.push_text(value).unwrap();
     assert!(stream.push(
         entity,
         source.clone(),
         0,
         acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
         acacia_ui_api::UIActionModifiers::EMPTY,
-        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::text(
-            value
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::Text(
+            value.to_owned()
         )))
     ));
     run_until_idle(app);

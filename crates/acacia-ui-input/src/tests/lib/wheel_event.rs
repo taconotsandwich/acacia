@@ -46,7 +46,7 @@ fn wheels(world: &World) -> Vec<(Entity, UIActionWheel)> {
         .iter()
         .filter(|record| record.event.what() == WHEEL)
         .map(|record| match record.event.payload.data() {
-            Ok(UIActionPayloadData::Wheel(wheel)) => (record.node, wheel),
+            UIActionPayloadData::Wheel(wheel) => (record.node, *wheel),
             other => panic!("wheel carries a wheel, got {other:?}"),
         })
         .collect()

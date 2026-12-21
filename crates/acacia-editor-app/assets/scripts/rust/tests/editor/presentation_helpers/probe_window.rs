@@ -1,8 +1,6 @@
 use acacia_editor_rs::{
-    EditorGui, EditorWindow, UIPresentation, editor_window,
-    ui::presentation::{
-        UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionRecord,
-    },
+    Document, EditorGui, EditorWindow, Element, editor_window,
+    ui::{UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionRecord},
 };
 
 const ROWS: &str = "rows";
@@ -16,10 +14,10 @@ fn row(key: impl Into<UICollectionKey>, value: &str) -> UICollectionRecord {
 }
 
 fn element(
-    ui: &UIPresentation,
+    doc: &Document,
     id: &str,
-) -> Result<acacia_core::Entity, Box<dyn std::error::Error + Send + Sync>> {
-    Ok(ui.find_element(id)?.ok_or_else(|| format!("Missing {id}"))?)
+) -> Result<Element, Box<dyn std::error::Error + Send + Sync>> {
+    Ok(doc.get_element_by_id(id)?.ok_or_else(|| format!("Missing {id}"))?)
 }
 
 #[derive(Default)]
@@ -39,17 +37,17 @@ impl EditorWindow for PresentationProbe {
             if action.event_type() != "click" {
                 return Ok(());
             }
-            let ui = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
-            let note = element(&ui, "probe-note")?;
-            let gain = element(&ui, "probe-gain")?;
-            let mute = element(&ui, "probe-mute")?;
-            let status = element(&ui, "probe-status")?;
-            let mut took = ui.set_binding("note-width", 137.0)?;
-            took &= ui.set_class(note, "tall", true)?;
-            took &= ui.set_state(note, ui.resolve_state("armed")?, true)?;
-            took &= ui.set_binding("caption", "managed title")?;
-            took &= ui.apply_bindings(&[UIBindingWrite::new("detail", "managed detail")])?;
-            took &= ui.replace_collection(
+            let doc = gui.document()?.ok_or("The editor UI canvas is not mounted")?;
+            let note = element(&doc, "probe-note")?;
+            let gain = element(&doc, "probe-gain")?;
+            let mute = element(&doc, "probe-mute")?;
+            let status = element(&doc, "probe-status")?;
+            let mut took = doc.set_binding("note-width", 137.0)?;
+            took &= note.class_list().add("tall")?;
+            took &= note.set_state("armed", true)?;
+            took &= doc.set_binding("caption", "managed title")?;
+            took &= doc.apply_bindings(&[UIBindingWrite::new("detail", "managed detail")])?;
+            took &= doc.replace_collection(
                 ROWS,
                 &[
                     row(1_i64, "row 1"),
@@ -57,7 +55,7 @@ impl EditorWindow for PresentationProbe {
                     row(3_i64, "row 3"),
                 ],
             )?;
-            took &= ui.apply_collection_diff(
+            took &= doc.apply_collection_diff(
                 ROWS,
                 &[
                     UICollectionChange::Insert {
@@ -75,11 +73,11 @@ impl EditorWindow for PresentationProbe {
                     UICollectionChange::Remove(1_i64.into()),
                 ],
             )?;
-            took &= ui.set_number(gain, 0.25)?;
-            took &= ui.set_checked(mute, true)?;
-            took &= ui.set_enabled(mute, false)?;
+            took &= gain.set_number(0.25)?;
+            took &= mute.set_checked(true)?;
+            took &= mute.set_enabled(false)?;
             if took {
-                ui.set_text(status, "applied")?;
+                status.set_text_content("applied")?;
             }
             Ok(())
         })?;
@@ -87,24 +85,24 @@ impl EditorWindow for PresentationProbe {
             if action.event_type() != "click" {
                 return Ok(());
             }
-            let ui = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
-            let note = element(&ui, "probe-note")?;
-            let gain = element(&ui, "probe-gain")?;
-            ui.set_binding("note-width", 180.0)?;
-            ui.set_class(note, "tall", false)?;
-            ui.set_state(note, ui.resolve_state("armed")?, false)?;
-            ui.set_hidden(gain, true)?;
-            ui.apply_collection_diff(ROWS, &[UICollectionChange::Clear])?;
+            let doc = gui.document()?.ok_or("The editor UI canvas is not mounted")?;
+            let note = element(&doc, "probe-note")?;
+            let gain = element(&doc, "probe-gain")?;
+            doc.set_binding("note-width", 180.0)?;
+            note.class_list().remove("tall")?;
+            note.set_state("armed", false)?;
+            gain.set_hidden(true)?;
+            doc.apply_collection_diff(ROWS, &[UICollectionChange::Clear])?;
             Ok(())
         })?;
         gui.on_action("probe-refused", |_, gui, action| {
             if action.event_type() != "click" {
                 return Ok(());
             }
-            let ui = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
-            ui.set_binding("note-width", "not-a-number")?;
-            ui.replace_collection(ROWS, &[row(1_i64, "kept")])?;
-            ui.apply_collection_diff(
+            let doc = gui.document()?.ok_or("The editor UI canvas is not mounted")?;
+            doc.set_binding("note-width", "not-a-number")?;
+            doc.replace_collection(ROWS, &[row(1_i64, "kept")])?;
+            doc.apply_collection_diff(
                 ROWS,
                 &[
                     UICollectionChange::Update {

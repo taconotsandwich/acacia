@@ -214,16 +214,16 @@ pub fn pointers(fixture: &mut Fixture) {
                 record.event.what() == (UIEventId::Press, UIEventPhase::Start)
                     && record.event.source == acacia_events::entity_to_u64(handle)
             })
-            .copied()
+            .cloned()
             .expect("the contact reaches its control");
         assert_eq!(action.event.window, SECONDARY.0);
         assert!(action.event.modifiers.contains(UIActionModifiers::META));
-        let UIActionPayloadData::Pointer(facts) = action.event.payload.data().unwrap() else {
+        let UIActionPayloadData::Pointer(facts) = action.event.payload.data() else {
             panic!("pointer payload");
         };
         assert_eq!(facts.pointer, UIPointerId::new(id + 1));
         assert_eq!(facts.pointer_type, public_kind);
-        assert_eq!(facts.pressure.get(), 0.5);
+        assert_eq!(facts.pressure, 0.5);
         assert_eq!(
             [facts.window_x, facts.window_y],
             [at[0] / fixture.scale, at[1] / fixture.scale]

@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_editor_rs::ui::presentation::{UICollectionField, UICollectionKey, UICollectionRecord};
+use acacia_editor_rs::ui::{UICollectionField, UICollectionKey, UICollectionRecord};
 use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window};
 
 use super::document::ZoneProfileDocument;
@@ -149,11 +149,11 @@ impl ZoneProfileWindow {
                 ..ZoneProfileWindowModel::default()
             },
         };
-        let Some(presentation) = gui.presentation()? else {
+        let Some(document) = gui.document()? else {
             return Ok(());
         };
-        if let Some(element) = presentation.find_element(SUMMARY_ID)? {
-            presentation.set_text(element, &model.summary)?;
+        if let Some(element) = document.get_element_by_id(SUMMARY_ID)? {
+            element.set_text_content(&model.summary)?;
         }
         let block_records: Vec<UICollectionRecord> = model
             .block_rows
@@ -169,7 +169,7 @@ impl ZoneProfileWindow {
                 )
             })
             .collect();
-        presentation.replace_collection(BLOCKS_COLLECTION, &block_records)?;
+        document.replace_collection(BLOCKS_COLLECTION, &block_records)?;
         let diag_records: Vec<UICollectionRecord> = model
             .diagnostics
             .iter()
@@ -181,7 +181,7 @@ impl ZoneProfileWindow {
                 )
             })
             .collect();
-        presentation.replace_collection(DIAGNOSTICS_COLLECTION, &diag_records)?;
+        document.replace_collection(DIAGNOSTICS_COLLECTION, &diag_records)?;
         Ok(())
     }
 }

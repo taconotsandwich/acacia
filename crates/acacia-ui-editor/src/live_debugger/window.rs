@@ -5,10 +5,7 @@ use std::time::{Duration, Instant};
 
 use acacia_editor_rs::{
     EditorContext, EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window,
-    ui::{
-        UIEvent, UIPropertyId,
-        presentation::{UIBindingWrite, UICollectionField, UICollectionKey, UICollectionRecord, UIValue},
-    },
+    ui::{UIBindingWrite, UICollectionField, UICollectionKey, UICollectionRecord, UIEvent, UIPropertyId, UIValue},
 };
 
 use super::model::UILiveDebuggerModel;
@@ -125,7 +122,7 @@ impl UILiveDebuggerWindow {
         let Some(gui) = &self.gui else {
             return Ok(());
         };
-        let Some(presentation) = gui.presentation()? else {
+        let Some(document) = gui.document()? else {
             return Ok(());
         };
         let selected = self.model.selected_view();
@@ -141,7 +138,7 @@ impl UILiveDebuggerWindow {
             return Ok(());
         }
 
-        presentation.apply_bindings(&[
+        document.apply_bindings(&[
             UIBindingWrite::new("ui_debug_status", self.model.status()),
             UIBindingWrite::new("ui_debug_canvas_label", self.model.canvas_label()),
             UIBindingWrite::new("ui_debug_canvas_info", self.model.canvas_info()),
@@ -177,7 +174,7 @@ impl UILiveDebuggerWindow {
                 )
             })
             .collect();
-        presentation.replace_collection("ui-debug-elements", &element_records)?;
+        document.replace_collection("ui-debug-elements", &element_records)?;
 
         let style_records: Vec<UICollectionRecord> = self
             .model
@@ -195,7 +192,7 @@ impl UILiveDebuggerWindow {
                 )
             })
             .collect();
-        presentation.replace_collection("ui-debug-styles", &style_records)?;
+        document.replace_collection("ui-debug-styles", &style_records)?;
 
         gui.request_repaint()?;
         self.last_rendered = signature;

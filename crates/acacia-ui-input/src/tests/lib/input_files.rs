@@ -169,10 +169,10 @@ fn dialog_answers_dispatch_input_change_and_cancel_in_the_receiving_pass() {
     use acacia_ui_api::{UIDispatchOutcome, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerOptions};
     use std::sync::{Arc, Mutex};
 
-    struct Observe(Arc<Mutex<Vec<(UIEventId, UIEventPhase)>>>);
+    struct Observe(Arc<Mutex<Vec<String>>>);
     impl UIListenerCallback for Observe {
         fn call(&self, _: &mut World, call: UIListenerCall<'_>, _: &mut UIDispatchOutcome) {
-            self.0.lock().unwrap().push(call.action.what());
+            self.0.lock().unwrap().push(call.event.event_type().to_owned());
         }
         fn owner(&self) -> UIListenerHostKind {
             UIListenerHostKind::Engine
@@ -183,9 +183,9 @@ fn dialog_answers_dispatch_input_change_and_cancel_in_the_receiving_pass() {
     with_canvas_mut(&mut world, canvas, |world, state| {
         for event_type in ["input", "change", "cancel"] {
             let options = UIListenerOptions {
-                capture: false.into(),
-                passive: true.into(),
-                once: false.into(),
+                capture: false,
+                passive: true,
+                once: false,
             };
             let observe = Arc::new(Observe(seen.clone()));
             state
@@ -197,10 +197,10 @@ fn dialog_answers_dispatch_input_change_and_cancel_in_the_receiving_pass() {
     click_at(&mut world, ON_ONE);
     let request = requests(&mut world).remove(0);
     answer(&mut world, &request, Ok(chosen(&["/a.png"])));
-    assert_eq!(*seen.lock().unwrap(), [INPUT, CHANGE]);
+    assert_eq!(*seen.lock().unwrap(), ["input", "change"]);
 
     click_at(&mut world, ON_ONE);
     let request = requests(&mut world).remove(0);
     answer(&mut world, &request, Ok(None));
-    assert_eq!(*seen.lock().unwrap(), [INPUT, CHANGE, CANCEL]);
+    assert_eq!(*seen.lock().unwrap(), ["input", "change", "cancel"]);
 }

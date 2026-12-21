@@ -909,9 +909,9 @@ impl UIDocumentStore {
     /// [`acacia_events::EventListeners`].
     pub fn remove_event_listener(
         world: &mut World,
-        registration: acacia_ui_api::UICommandListenerId,
+        element: Entity,
+        listener: acacia_ui_api::UIListenerId,
     ) -> Result<bool, acacia_ui_api::UICommandError> {
-        let element = acacia_events::u64_to_entity(registration.element);
         let entity = {
             let Some(store) = world.get_resource::<Self>() else {
                 return Err(acacia_ui_api::UICommandError::UnknownElement);
@@ -921,9 +921,7 @@ impl UIDocumentStore {
             state.resolve(world, element)?
         };
         Ok(crate::action_events::dispatch::remove_entity_listener(
-            world,
-            entity,
-            registration.listener,
+            world, entity, listener,
         ))
     }
 

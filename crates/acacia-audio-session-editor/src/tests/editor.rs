@@ -11,13 +11,10 @@ use std::path::Path;
 use std::rc::Rc;
 
 use acacia_audio_session_editor::document::{AudioPanel, DocumentSession, PanelHost, panels_for};
-use acacia_editor_rs::native::{HostRequest, PresentationOperation, PresentationUIEvent};
+use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
 use acacia_editor_rs::ui::{
-    AbiType, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBindingId, UICommandResult,
-    UICommandResultValue, UICommandResultValueData, UIDirectResult, UIDocumentInstanceId, UIEvent, UIEventId,
-    UIEventKey, UIEventPhase, UIEventRecord, UIMessage, UIMessageRootKind, UIMessageWriter, UIPointerButton,
-    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPresentationCommandData, UIPropertyId,
-    UIPropertyValueData, UIStringRef, UIUnitScalar, UIValue, UIValueData,
+    UIActionModifiers, UIActionPayloadData, UIBindingId, UIDispatchPhase, UIEvent, UIEventId, UIEventKey, UIEventPhase,
+    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPropertyId, UIValue,
 };
 use acacia_editor_rs::{EditorGui, EditorWindow, LinkedEditorSession, LinkedEditors, Value, editor_window, json};
 use acacia_script_rs::script::editor::menu_item;
@@ -93,60 +90,63 @@ impl Default for Shown {
 }
 
 impl Shown {
-    fn answer(&mut self, message: &[u8]) -> Result<Vec<u8>, String> {
+    fn answer(&mut self, operation: PresentationOperation) -> Result<Value, String> {
         if !self.presenting {
             return Err("This editor has no UI to present on".into());
         }
-        let parsed = UIMessage::parse(message).unwrap();
-        let commands = parsed.presentation_commands().unwrap();
-        let id = commands[0].command().unwrap();
-        let value = match commands[0].data().unwrap() {
-            UIPresentationCommandData::TryGetDocumentInstance(_) => UICommandResultValue::new(
-                UICommandResultValueData::DocumentInstance(UIDocumentInstanceId::new(self.instance)),
-            ),
-            UIPresentationCommandData::TryFindElement(find) => {
+        match operation {
+            PresentationOperation::DocumentInstance => Ok(json!(self.instance)),
+            PresentationOperation::Root => Ok(if self.ready {
+                json!((1_u64 << 32) | 1)
+            } else {
+                Value::Null
+            }),
+            PresentationOperation::GetElement { element } => {
+                let valid = self.ready
+                    && usize::try_from(element as u32)
+                        .ok()
+                        .and_then(|slot| slot.checked_sub(1))
+                        .is_some_and(|index| index < self.elements.len());
+                Ok(json!(valid))
+            }
+            PresentationOperation::GetElementById { id } => {
                 if !self.ready {
-                    UICommandResultValue::none()
+                    Ok(Value::Null)
                 } else {
-                    let authored = parsed.string(find.authored_id).unwrap().to_owned();
-                    let index = match self.elements.iter().position(|known| *known == authored) {
+                    let index = match self.elements.iter().position(|known| *known == id) {
                         Some(index) => index,
                         None => {
-                            self.elements.push(authored);
+                            self.elements.push(id);
                             self.elements.len() - 1
                         }
                     };
                     let slot = u64::try_from(index).unwrap() + 1;
-                    UICommandResultValue::new(UICommandResultValueData::Element((1_u64 << 32) | slot))
+                    Ok(json!((1_u64 << 32) | slot))
                 }
             }
-            UIPresentationCommandData::WriteControlProperty(set) if set.property == UIPropertyId::TEXT => {
-                let UIPropertyValueData::String(text) = set.value.data().unwrap() else {
-                    panic!("text set as {:?}", set.value);
-                };
-                let index = usize::try_from(set.element as u32).unwrap() - 1;
-                if self.refused.as_ref() == Some(&self.elements[index]) {
-                    return Err(format!("The presentation cannot show '{}'", self.elements[index]));
+            PresentationOperation::ResolveState { .. } => Ok(json!(1_u32)),
+            PresentationOperation::Apply { op } => match op {
+                EditorDomOp::SetTextContent { element, text, .. } => {
+                    let index = usize::try_from(element as u32).unwrap() - 1;
+                    if self.refused.as_ref() == Some(&self.elements[index]) {
+                        return Err(format!("The presentation cannot show '{}'", self.elements[index]));
+                    }
+                    self.texts.insert(self.elements[index].clone(), text);
+                    Ok(json!(true))
                 }
-                let text = parsed.string(text).unwrap().to_owned();
-                self.texts.insert(self.elements[index].clone(), text);
-                UICommandResultValue::none()
-            }
-            UIPresentationCommandData::TrySetBinding(set) => {
-                if self.refused_binding == Some(set.binding) {
-                    return Err("The presentation cannot write binding".into());
+                EditorDomOp::SetBinding { binding, value, .. } => {
+                    if self.refused_binding == Some(binding) {
+                        return Err("The presentation cannot write binding".into());
+                    }
+                    if let UIValue::Text(text) = value {
+                        self.bindings.push((binding, text));
+                    }
+                    Ok(json!(true))
                 }
-                if let Ok(UIValueData::Text(text)) = set.value.data() {
-                    let text = parsed.string(text).unwrap().to_owned();
-                    self.bindings.push((set.binding, text));
-                }
-                UICommandResultValue::none()
-            }
-            _ => UICommandResultValue::none(),
-        };
-        let mut writer = UIMessageWriter::new(UIMessageRootKind::DirectResult);
-        let results = writer.push_list(&[UICommandResult::served(id, value)]).unwrap();
-        Ok(writer.finish(&UIDirectResult { results }).unwrap())
+                _ => Ok(json!(true)),
+            },
+            PresentationOperation::TakeEvents => Ok(json!([])),
+        }
     }
 }
 
@@ -184,10 +184,7 @@ impl Editor {
                 let drained = std::mem::take(&mut *played.borrow_mut());
                 Ok(json!(drain_events(&drained)))
             }
-            HostRequest::Presentation {
-                operation: PresentationOperation::Execute { message },
-                ..
-            } => presented.borrow_mut().answer(&message).map(|result| json!(result)),
+            HostRequest::Presentation { operation, .. } => presented.borrow_mut().answer(operation),
             HostRequest::PluginFunction { .. } => Err("This editor links no other plugin".into()),
         });
         let linked = LinkedEditorSession::default();
@@ -278,12 +275,12 @@ impl Editor {
         self.shown.borrow_mut().refused_binding = name.map(UIBindingId::from_name);
     }
 
-    /// Control whether `TryFindElement` finds elements or reports not mounted yet.
+    /// Control whether `GetElementById` finds elements or reports not mounted yet.
     pub(crate) fn set_ready(&self, ready: bool) {
         self.shown.borrow_mut().ready = ready;
     }
 
-    /// Advance the document instance returned by `TryGetDocumentInstance`.
+    /// Advance the document instance returned by `DocumentInstance`.
     pub(crate) fn next_document_instance(&self) {
         self.shown.borrow_mut().instance += 1;
     }
@@ -370,12 +367,12 @@ pub(crate) fn with_panel_gui<R>(task: impl FnOnce(&EditorGui<PanelWindow>) -> R)
 /// Run `task` on a panel host over `document`, presenting on the panel
 /// window. Call it inside [`Editor::inside`], with the panel window open.
 pub(crate) fn with_host<R>(document: &mut DocumentSession, task: impl FnOnce(&mut PanelHost<'_>) -> R) -> R {
-    let presentation = with_panel_gui(EditorGui::presentation)
+    let doc = with_panel_gui(EditorGui::document)
         .unwrap()
         .expect("the panel window has mounted its canvas");
     task(&mut PanelHost {
         document,
-        presentation: &presentation,
+        presentation: &doc,
     })
 }
 
@@ -424,6 +421,32 @@ fn drain_events(actions: &[QueuedAction]) -> Vec<PresentationUIEvent> {
         .collect()
 }
 
+fn wire_event(sequence: u64, key: UIEventKey, id: &str, payload: &UIActionPayloadData) -> PresentationUIEvent {
+    let entity = UIEvent::new("", false, false).target();
+    let event = acacia_editor_rs::ui::engine::event_from_action(
+        entity,
+        1,
+        sequence,
+        1,
+        entity,
+        entity,
+        UIDispatchPhase::Target,
+        key,
+        UIActionModifiers::EMPTY,
+        id.to_owned(),
+        None,
+        None,
+        payload,
+    )
+    .unwrap();
+    let wire = acacia_editor_rs::ui::event_codec::encode_ui_event(&event).unwrap();
+    PresentationUIEvent {
+        frame: 1,
+        sequence,
+        wire,
+    }
+}
+
 fn pointer_wire(sequence: u64, event: UIEventKey, id: &str) -> PresentationUIEvent {
     let facts = UIPointerFacts {
         pointer: UIPointerId::new(1),
@@ -434,64 +457,19 @@ fn pointer_wire(sequence: u64, event: UIEventKey, id: &str) -> PresentationUIEve
         window_y: 0.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UIUnitScalar::ONE,
+        pressure: 1.0,
         click_count: 1,
     };
-    let mut record = UIEventRecord::new(
-        1,
-        sequence,
-        1,
-        (1_u64 << 32) | 1,
-        event,
-        UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Pointer(facts)),
-    )
-    .unwrap();
-    record.authored_id = UIStringRef {
-        offset: 0,
-        byte_len: id.len() as u32,
-    };
-    let mut wire = vec![0u8; <UIEventRecord as AbiType>::ABI_SIZE as usize];
-    record.abi_write(&mut wire);
-    wire.extend_from_slice(id.as_bytes());
-    PresentationUIEvent {
-        frame: 1,
-        sequence,
-        wire,
-    }
+    wire_event(sequence, event, id, &UIActionPayloadData::Pointer(facts))
 }
 
 fn text_wire(sequence: u64, id: &str, text: &str) -> PresentationUIEvent {
-    let mut arena = Vec::new();
-    let id_ref = UIStringRef {
-        offset: 0,
-        byte_len: id.len() as u32,
-    };
-    arena.extend_from_slice(id.as_bytes());
-    let text_ref = UIStringRef {
-        offset: arena.len() as u32,
-        byte_len: text.len() as u32,
-    };
-    arena.extend_from_slice(text.as_bytes());
-    let mut record = UIEventRecord::new(
-        1,
+    wire_event(
         sequence,
-        1,
-        (1_u64 << 32) | 1,
         UIEventKey::input(UIPropertyId::TEXT),
-        UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text_ref))),
+        id,
+        &UIActionPayloadData::Value(UIValue::Text(text.to_owned())),
     )
-    .unwrap();
-    record.authored_id = id_ref;
-    let mut wire = vec![0u8; <UIEventRecord as AbiType>::ABI_SIZE as usize];
-    record.abi_write(&mut wire);
-    wire.extend_from_slice(&arena);
-    PresentationUIEvent {
-        frame: 1,
-        sequence,
-        wire,
-    }
 }
 
 /// An asset as the host's asset routes serve it.

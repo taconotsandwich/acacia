@@ -1,21 +1,49 @@
-//! The canonical runtime value carried by control values, bindings, semantic
-//! actions, and collection fields.
+//! Runtime UI values, binding writes, collection records/diffs, draw kinds,
+//! and command error codes.
 
-#[cfg(test)]
-use acacia_core::{AssetId, Color};
-use acacia_value::{Value, ValueShape};
-#[cfg(test)]
-use glam::{Vec2, Vec3, Vec4};
-#[cfg(test)]
-use uuid::Uuid;
+use acacia_value::ValueShape;
 
-use crate::abi::{AbiDecodeError, AbiPayload8, UIBool8};
-#[cfg(test)]
-use crate::arena::resolve_slice;
-use crate::arena::{UISliceRef, UIStringRef, resolve_str};
+use crate::ids::{UIBindingId, UICollectionFieldId};
 
-crate::abi_enum! {
+ui_enum! {
+    /// Why a DOM or presentation operation was refused.
+    #[derive(serde::Serialize, serde::Deserialize)]
+    pub enum UICommandError {
+        /// No mounted element has that identity.
+        UnknownElement = 0,
+        /// The slot was reused by a later mount.
+        StaleGeneration = 1,
+        /// The target does not accept a value of that kind.
+        WrongValueKind = 2,
+        /// The property is not writable from a presentation surface.
+        PropertyNotWritable = 3,
+        /// The command would have mutated authored topology improperly.
+        TopologyMutation = 4,
+        /// The whole transaction was rejected and nothing was applied.
+        TransactionRejected = 5,
+        /// No property has that identifier.
+        UnknownProperty = 6,
+        /// The property cannot be read from a presentation surface.
+        PropertyNotReadable = 7,
+    }
+}
+
+ui_enum! {
+    /// What one `<canvas>` draw list item paints.
+    #[derive(serde::Serialize, serde::Deserialize)]
+    pub enum UIDrawKind {
+        /// An SVG path, filled and then stroked.
+        Path = 0,
+        /// A rectangle, filled and then stroked.
+        Rect = 1,
+        /// A run of text in the fill colour.
+        Text = 2,
+    }
+}
+
+ui_enum! {
     /// Which of the two collection key spellings is active.
+    #[derive(serde::Serialize, serde::Deserialize)]
     pub enum UICollectionKeyKind {
         /// A stable integer key.
         Integer = 0,
@@ -24,205 +52,82 @@ crate::abi_enum! {
     }
 }
 
-crate::abi_record! {
-    /// Stable identity of one record inside an authored collection.
-    ///
-    /// Integer zero and the empty string are both valid keys, so the active
-    /// spelling is carried by `kind` rather than inferred from the payload.
-    /// The inactive field is always zero.
-    pub struct UICollectionKey {
-        /// Which field carries the key.
-        pub kind: UICollectionKeyKind,
-        /// The integer key; zero unless `kind` is `Integer`.
-        pub integer: i64,
-        /// The text key; empty unless `kind` is `Text`.
-        pub text: UIStringRef,
+/// Stable identity of one record inside an authored collection.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum UICollectionKey {
+    Integer(i64),
+    Text(String),
+}
+
+impl From<i64> for UICollectionKey {
+    fn from(value: i64) -> Self {
+        Self::Integer(value)
     }
-    validate(this) {
-        match this.kind {
-            UICollectionKeyKind::Integer => {
-                if !this.text.is_empty() || this.text.offset != 0 {
-                    return Err(AbiDecodeError::ReservedNotZero {
-                        record: "UICollectionKey",
-                        field: "text",
-                    });
-                }
-            }
-            UICollectionKeyKind::Text => {
-                if this.integer != 0 {
-                    return Err(AbiDecodeError::ReservedNotZero {
-                        record: "UICollectionKey",
-                        field: "integer",
-                    });
-                }
-            }
-        }
+}
+
+impl From<&str> for UICollectionKey {
+    fn from(value: &str) -> Self {
+        Self::Text(value.into())
+    }
+}
+
+impl From<String> for UICollectionKey {
+    fn from(value: String) -> Self {
+        Self::Text(value)
     }
 }
 
 impl UICollectionKey {
-    /// An integer key.
-    pub const fn integer(value: i64) -> Self {
-        Self {
-            kind: UICollectionKeyKind::Integer,
-            integer: value,
-            text: UIStringRef::EMPTY,
-        }
-    }
-
-    /// A text key stored at `text` in the owning message arena.
-    pub const fn text(text: UIStringRef) -> Self {
-        Self {
-            kind: UICollectionKeyKind::Text,
-            integer: 0,
-            text,
+    /// Which spelling this collection key carries.
+    pub const fn kind(&self) -> UICollectionKeyKind {
+        match self {
+            Self::Integer(_) => UICollectionKeyKind::Integer,
+            Self::Text(_) => UICollectionKeyKind::Text,
         }
     }
 
     /// Canonical `acacia-value` shape carried by this key's spelling.
-    pub const fn value_shape(self) -> ValueShape {
-        match self.kind {
-            UICollectionKeyKind::Integer => ValueShape::Int,
-            UICollectionKeyKind::Text => ValueShape::String,
-        }
-    }
-
-    /// Project this key into `Value::Int` or `Value::String`, resolving text against `arena`.
-    pub(crate) fn to_canonical_value(self, arena: &[u8]) -> Option<Value> {
-        match self.kind {
-            UICollectionKeyKind::Integer => Some(Value::Int(self.integer)),
-            UICollectionKeyKind::Text => resolve_str(arena, self.text).map(|text| Value::String(text.to_owned())),
+    pub const fn value_shape(&self) -> ValueShape {
+        match self {
+            Self::Integer(_) => ValueShape::Int,
+            Self::Text(_) => ValueShape::String,
         }
     }
 }
 
-crate::abi_union! {
-    /// One canonical runtime value.
-    pub struct UIValue {
-        /// Which payload a `UIValue` carries.
-        kind: UIValueKind,
-        /// Decoded payload of a [`UIValue`].
-        data: UIValueData,
-        payload: AbiPayload8<24>,
-        variants {
-            /// No value.
-            None = 0,
-            /// A boolean.
-            Boolean = 1 (value: UIBool8),
-            /// A signed 64-bit integer.
-            Integer = 2 (value: i64),
-            /// A finite double.
-            Number = 3 (value: f64),
-            /// UTF-8 text in the owning message arena.
-            Text = 4 (value: UIStringRef),
-            /// Linear premultiplication-free RGBA.
-            Color = 5 (value: [f32; 4]),
-            /// A 16-byte asset identifier.
-            AssetId = 6 (value: [u8; 16]),
-            /// One collection key.
-            CollectionKey = 7 (value: UICollectionKey),
-            /// An ordered list of collection keys.
-            CollectionKeys = 8 (value: UISliceRef<UICollectionKey>),
-            /// A 2-component float vector.
-            Vec2 = 9 (value: [f32; 2]),
-            /// A 3-component float vector.
-            Vec3 = 10 (value: [f32; 3]),
-            /// A 4-component float vector.
-            Vec4 = 11 (value: [f32; 4]),
-        }
-    }
-}
-
-impl UIValue {
-    /// The empty value.
-    pub fn none() -> Self {
-        Self::new(UIValueData::None)
-    }
-
-    /// A boolean value.
-    pub fn boolean(value: bool) -> Self {
-        Self::new(UIValueData::Boolean(UIBool8::new(value)))
-    }
-
-    /// An integer value.
-    pub fn integer(value: i64) -> Self {
-        Self::new(UIValueData::Integer(value))
-    }
-
-    /// A finite double value.
-    pub fn number(value: f64) -> Self {
-        Self::new(UIValueData::Number(value))
-    }
-
-    /// Text stored in the owning message arena.
-    pub fn text(value: UIStringRef) -> Self {
-        Self::new(UIValueData::Text(value))
-    }
-
-    /// A linear RGBA color.
-    #[doc(hidden)]
-    pub fn color(value: [f32; 4]) -> Self {
-        Self::new(UIValueData::Color(value))
-    }
-
-    /// An asset reference, as its canonical 16 identity bytes.
-    #[doc(hidden)]
-    pub fn asset(value: [u8; 16]) -> Self {
-        Self::new(UIValueData::AssetId(value))
-    }
-
-    /// A 2-component float vector.
-    #[doc(hidden)]
-    pub fn vec2(value: [f32; 2]) -> Self {
-        Self::new(UIValueData::Vec2(value))
-    }
-
-    /// A 3-component float vector.
-    pub fn vec3(value: [f32; 3]) -> Self {
-        Self::new(UIValueData::Vec3(value))
-    }
-
-    /// A 4-component float vector.
-    pub fn vec4(value: [f32; 4]) -> Self {
-        Self::new(UIValueData::Vec4(value))
-    }
-
-    /// Canonical `acacia-value` shape carried by this value, or `None` when empty or malformed.
-    pub fn value_shape(&self) -> Option<ValueShape> {
-        match self.data().ok()? {
-            UIValueData::CollectionKey(key) => Some(key.value_shape()),
-            _ => self.kind().value_shape(),
-        }
-    }
-
-    /// Project this wire value into the closed canonical [`Value`] representation using `arena`.
-    #[cfg(test)]
-    pub(crate) fn to_canonical_value(self, arena: &[u8]) -> Option<Value> {
-        match self.data().ok()? {
-            UIValueData::None => None,
-            UIValueData::Boolean(flag) => Some(Value::Bool(flag.get())),
-            UIValueData::Integer(integer) => Some(Value::Int(integer)),
-            UIValueData::Number(number) => Some(Value::Float(number)),
-            UIValueData::Text(text) => resolve_str(arena, text).map(|s| Value::String(s.to_owned())),
-            UIValueData::Color([r, g, b, a]) => Some(Value::Color(Color::new(r, g, b, a))),
-            UIValueData::AssetId(bytes) => Some(Value::Asset(AssetId::from_uuid(Uuid::from_bytes(bytes)))),
-            UIValueData::CollectionKey(key) => key.to_canonical_value(arena),
-            UIValueData::CollectionKeys(keys) => resolve_slice(arena, keys)?
-                .into_iter()
-                .map(|key| key.to_canonical_value(arena))
-                .collect::<Option<Vec<_>>>()
-                .map(Value::List),
-            UIValueData::Vec2(v) => Some(Value::Vec2(Vec2::from_array(v))),
-            UIValueData::Vec3(v) => Some(Value::Vec3(Vec3::from_array(v))),
-            UIValueData::Vec4(v) => Some(Value::Vec4(Vec4::from_array(v))),
-        }
+ui_enum! {
+    /// Which payload a [`UIValue`] carries.
+    #[derive(serde::Serialize, serde::Deserialize)]
+    pub enum UIValueKind {
+        /// No value.
+        None = 0,
+        /// A boolean.
+        Boolean = 1,
+        /// A signed 64-bit integer.
+        Integer = 2,
+        /// A finite double.
+        Number = 3,
+        /// UTF-8 text.
+        Text = 4,
+        /// Linear RGBA color.
+        Color = 5,
+        /// A 16-byte asset identifier.
+        AssetId = 6,
+        /// One collection key.
+        CollectionKey = 7,
+        /// An ordered list of collection keys.
+        CollectionKeys = 8,
+        /// A 2-component float vector.
+        Vec2 = 9,
+        /// A 3-component float vector.
+        Vec3 = 10,
+        /// A 4-component float vector.
+        Vec4 = 11,
     }
 }
 
 impl UIValueKind {
     /// Canonical `acacia-value` shape when one fixed shape covers this kind.
-    ///
-    /// `CollectionKey` carries either an integer or text key and resolves dynamically on [`UIValue`].
     pub const fn value_shape(self) -> Option<ValueShape> {
         match self {
             Self::None | Self::CollectionKey => None,
@@ -240,7 +145,151 @@ impl UIValueKind {
     }
 }
 
-const _: () = {
-    assert!(core::mem::size_of::<UIValue>() == 32);
-    assert!(core::mem::align_of::<UIValue>() == 8);
-};
+/// A value for a binding slot, control input event, or collection record field.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum UIValue {
+    None,
+    Boolean(bool),
+    Integer(i64),
+    Number(f64),
+    Text(String),
+    Color([f32; 4]),
+    AssetId([u8; 16]),
+    CollectionKey(UICollectionKey),
+    CollectionKeys(Vec<UICollectionKey>),
+    Vec2([f32; 2]),
+    Vec3([f32; 3]),
+    Vec4([f32; 4]),
+}
+
+impl From<bool> for UIValue {
+    fn from(value: bool) -> Self {
+        Self::Boolean(value)
+    }
+}
+
+impl From<i64> for UIValue {
+    fn from(value: i64) -> Self {
+        Self::Integer(value)
+    }
+}
+
+impl From<f64> for UIValue {
+    fn from(value: f64) -> Self {
+        Self::Number(value)
+    }
+}
+
+impl From<&str> for UIValue {
+    fn from(value: &str) -> Self {
+        Self::Text(value.into())
+    }
+}
+
+impl From<String> for UIValue {
+    fn from(value: String) -> Self {
+        Self::Text(value)
+    }
+}
+
+impl UIValue {
+    /// Discriminant describing which variant this value holds.
+    pub const fn kind(&self) -> UIValueKind {
+        match self {
+            Self::None => UIValueKind::None,
+            Self::Boolean(_) => UIValueKind::Boolean,
+            Self::Integer(_) => UIValueKind::Integer,
+            Self::Number(_) => UIValueKind::Number,
+            Self::Text(_) => UIValueKind::Text,
+            Self::Color(_) => UIValueKind::Color,
+            Self::AssetId(_) => UIValueKind::AssetId,
+            Self::CollectionKey(_) => UIValueKind::CollectionKey,
+            Self::CollectionKeys(_) => UIValueKind::CollectionKeys,
+            Self::Vec2(_) => UIValueKind::Vec2,
+            Self::Vec3(_) => UIValueKind::Vec3,
+            Self::Vec4(_) => UIValueKind::Vec4,
+        }
+    }
+
+    /// Canonical `acacia-value` shape carried by this value, or `None` when empty.
+    pub const fn value_shape(&self) -> Option<ValueShape> {
+        match self {
+            Self::CollectionKey(key) => Some(key.value_shape()),
+            _ => self.kind().value_shape(),
+        }
+    }
+}
+
+/// One binding slot write in a batch.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct UIBindingWrite {
+    pub binding: UIBindingId,
+    pub value: UIValue,
+}
+
+impl UIBindingWrite {
+    /// A write to the slot an authored binding name derives.
+    pub fn new(binding: &str, value: impl Into<UIValue>) -> Self {
+        Self {
+            binding: UIBindingId::from_name(binding),
+            value: value.into(),
+        }
+    }
+}
+
+/// One field of a collection record.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct UICollectionField {
+    pub field: UICollectionFieldId,
+    pub value: UIValue,
+}
+
+impl UICollectionField {
+    /// The field an authored field name derives.
+    pub fn new(field: &str, value: impl Into<UIValue>) -> Self {
+        Self {
+            field: UICollectionFieldId::from_name(field),
+            value: value.into(),
+        }
+    }
+}
+
+/// One record of a collection. `parent` names its parent in a tree-shaped
+/// collection.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct UICollectionRecord {
+    pub key: UICollectionKey,
+    pub parent: Option<UICollectionKey>,
+    pub fields: Vec<UICollectionField>,
+}
+
+impl UICollectionRecord {
+    /// Creates a root collection record with `key` and `fields`.
+    pub fn new(key: impl Into<UICollectionKey>, fields: Vec<UICollectionField>) -> Self {
+        Self {
+            key: key.into(),
+            parent: None,
+            fields,
+        }
+    }
+}
+
+/// One change of an ordered collection diff. An absent `after` targets the
+/// start of the collection.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum UICollectionChange {
+    Insert {
+        record: UICollectionRecord,
+        after: Option<UICollectionKey>,
+    },
+    Update {
+        key: UICollectionKey,
+        fields: Vec<UICollectionField>,
+    },
+    Move {
+        key: UICollectionKey,
+        after: Option<UICollectionKey>,
+    },
+    Remove(UICollectionKey),
+    Clear,
+}

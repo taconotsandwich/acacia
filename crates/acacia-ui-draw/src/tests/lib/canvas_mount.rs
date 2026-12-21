@@ -10,9 +10,9 @@ use acacia_core::{AssetId, Entity};
 use acacia_events::EngineEventQueue;
 use acacia_loader::Handle;
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBool, UIDispatchOutcome, UIEventId, UIEventPhase,
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIDispatchOutcome, UIEventId, UIEventPhase,
     UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, UIPointerButton,
-    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
+    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
 };
 use acacia_ui_mount::UIActionSink;
 use acacia_ui_mount::action_events::dispatch::dispatch_next;
@@ -208,9 +208,9 @@ fn listen_for_clicks(world: &mut World, canvas: Entity, element: Entity, heard: 
                 element,
                 "click",
                 UIListenerOptions {
-                    capture: UIBool::new(false),
-                    passive: UIBool::new(true),
-                    once: UIBool::new(false),
+                    capture: false,
+                    passive: true,
+                    once: false,
                 },
                 Arc::new(heard.clone()),
             )
@@ -233,7 +233,7 @@ fn click(world: &World, canvas: Entity, element: Entity) {
         window_y: 0.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UIUnitScalar::ZERO,
+        pressure: 0.0,
         click_count: 1,
     };
     assert!(UIActionSink::new(&mut queue).push_node(

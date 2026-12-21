@@ -2,7 +2,7 @@ use acacia_editor::presentation::activity::{debugger_rows, task_rows};
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle};
-use acacia_ui_api::{UIEvent, UIPropertyId, presentation::UICollectionKey};
+use acacia_ui_api::{UICollectionKey, UIEvent, UIPropertyId};
 use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use crate::presentation::{flag, text};

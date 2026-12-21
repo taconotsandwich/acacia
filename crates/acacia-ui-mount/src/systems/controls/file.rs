@@ -214,9 +214,6 @@ pub fn push_value_event(
         let views = UIWorldViews::new(world);
         value(views.tree(state), input).to_owned()
     };
-    let Some(text) = stream.push_text(&val) else {
-        return;
-    };
     crate::systems::push_ui_event(
         world,
         state,
@@ -226,7 +223,7 @@ pub fn push_value_event(
         state.target_window,
         key,
         modifiers,
-        UIActionPayloadData::Value(UIValue::text(text)),
+        UIActionPayloadData::Value(UIValue::Text(val)),
     );
 }
 

@@ -9,7 +9,7 @@ use acacia_loader::{
 };
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayload, UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton,
-    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
+    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowState, Windows};
 use {
@@ -260,11 +260,7 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
         if changed {
             let view = doc.get_element_by_id("view").unwrap();
             let label = doc
-                .find_collection_item(
-                    &view,
-                    &acacia_ui_api::presentation::UICollectionKey::Integer(2),
-                    "label",
-                )
+                .find_collection_item(&view, &acacia_ui_api::UICollectionKey::Integer(2), "label")
                 .unwrap();
             assert_eq!(label.text_content(), "written after recycling");
             assert!(doc.get_element(old_item).is_none());
@@ -299,9 +295,9 @@ impl acacia_script_rs::script::Update for ListenerDriver {
                 .add_event_listener(
                     "click",
                     acacia_ui_api::UIListenerOptions {
-                        capture: false.into(),
-                        passive: false.into(),
-                        once: true.into(),
+                        capture: false,
+                        passive: false,
+                        once: true,
                     },
                     listener,
                 )
@@ -395,7 +391,7 @@ fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
                 window_y: 0.0,
                 delta_x: 0.0,
                 delta_y: 0.0,
-                pressure: UIUnitScalar::ZERO,
+                pressure: 0.0,
                 click_count: 1,
             })),
         ));
@@ -443,9 +439,9 @@ impl acacia_script_rs::script::Update for PresentationDriver {
         self.canvas_a = Some(canvas_a);
         self.canvas_b = Some(canvas_b);
         let opts = acacia_ui_api::UIListenerOptions {
-            capture: false.into(),
-            passive: false.into(),
-            once: false.into(),
+            capture: false,
+            passive: false,
+            once: false,
         };
         match self.stage {
             0 => {
@@ -526,7 +522,7 @@ fn push_click(app: &mut App, canvas_entity: Entity, element: Entity) {
             window_y: 0.0,
             delta_x: 0.0,
             delta_y: 0.0,
-            pressure: UIUnitScalar::ZERO,
+            pressure: 0.0,
             click_count: 1,
         })),
     ));

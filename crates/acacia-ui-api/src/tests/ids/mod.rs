@@ -1,6 +1,5 @@
 //! What an authored name derives, wherever it is written.
 
-use crate::abi::AbiType;
 use crate::ids::{UIActionId, UIBindingId, UIListenerId};
 
 #[test]
@@ -16,7 +15,7 @@ fn an_authored_name_derives_one_identity_for_every_surface() {
 }
 
 #[test]
-fn ui_listener_id_exposes_value_and_round_trips_wire_bytes() {
+fn ui_listener_id_exposes_value() {
     assert!(UIListenerId::NONE.is_none());
     assert_eq!(UIListenerId::default(), UIListenerId::NONE);
     assert_eq!(UIListenerId::default().value(), 0);
@@ -24,8 +23,4 @@ fn ui_listener_id_exposes_value_and_round_trips_wire_bytes() {
     let id = UIListenerId::new(0x0001_0000_0000_002a);
     assert!(!id.is_none());
     assert_eq!(id.value(), 0x0001_0000_0000_002a);
-
-    let mut bytes = [0u8; 8];
-    id.abi_write(&mut bytes);
-    assert_eq!(UIListenerId::abi_read(&bytes).unwrap(), id);
 }

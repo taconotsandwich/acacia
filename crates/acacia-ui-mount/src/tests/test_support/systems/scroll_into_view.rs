@@ -35,7 +35,7 @@ pub fn published_scrolls(stream: &acacia_events::EngineEventQueue) -> Vec<(acaci
         .iter()
         .map(
             |record| match (record.event.what(), record.event.payload.data()) {
-                ((UIEventId::Scroll, UIEventPhase::Update), Ok(UIActionPayloadData::Scroll(scroll))) => {
+                ((UIEventId::Scroll, UIEventPhase::Update), UIActionPayloadData::Scroll(scroll)) => {
                     (record.node, [scroll.delta_x, scroll.delta_y])
                 }
                 other => panic!("showing an element publishes scrolls only, got {other:?}"),

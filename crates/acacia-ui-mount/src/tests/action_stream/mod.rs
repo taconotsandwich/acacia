@@ -3,8 +3,7 @@ use acacia_core::Entity;
 use acacia_events::{EngineEventQueue, entity_to_u64};
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIEvent, UIEventId, UIEventKey,
-    UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPropertyId,
-    UIUnitScalar, UIValue,
+    UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPropertyId, UIValue,
 };
 
 use super::*;
@@ -27,7 +26,7 @@ fn facts(x: f32, y: f32) -> UIPointerFacts {
         window_y: y,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UIUnitScalar::ZERO,
+        pressure: 0.0,
         click_count: 1,
     }
 }
@@ -48,9 +47,6 @@ fn push_click(stream: &mut EngineEventQueue, canvas: Entity, node: Entity) -> bo
 
 fn push_text(stream: &mut EngineEventQueue, canvas: Entity, node: Entity, text: &str) -> bool {
     let mut sink = crate::action_events::UIActionSink::new(stream);
-    let Some(text) = sink.push_text(text) else {
-        return false;
-    };
     sink.push(
         canvas,
         crate::UIActionSource {
@@ -60,7 +56,7 @@ fn push_text(stream: &mut EngineEventQueue, canvas: Entity, node: Entity, text: 
         0,
         UIEventKey::change(UIPropertyId::TEXT),
         UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text))),
+        UIActionPayload::new(UIActionPayloadData::Value(UIValue::Text(text.to_owned()))),
     )
 }
 
@@ -115,14 +111,16 @@ fn wire_reads_decode_to_owned_ui_events_and_outlive_their_frame() {
 
     assert_eq!(wire.len(), 1);
     let record = &wire[0];
-    let event = UIEvent::from_wire_bytes(record.canvas, &record.wire, record.frame, record.sequence)
-        .expect("wire bytes decode");
+    let event = acacia_ui_api::event_codec::decode_ui_event(
+        &record.wire,
+        Some(record.canvas),
+        Some(record.frame),
+        Some(record.sequence),
+    )
+    .expect("wire bytes decode");
     assert_eq!(event.event_type(), "change");
     let input = event.as_input().expect("text change decodes as InputEvent");
-    assert_eq!(
-        input.value,
-        acacia_ui_api::presentation::UIValue::Text("héllo".to_owned())
-    );
+    assert_eq!(input.value, UIValue::Text("héllo".to_owned()));
 }
 
 #[test]
@@ -212,7 +210,6 @@ fn reset_events_stay_readable_from_a_later_frame() {
 fn target_event_carries_text_payload_and_single_target_record() {
     let mut stream = acacia_events::EngineEventQueue::new();
     let mut sink = crate::action_events::UIActionSink::new(&mut stream);
-    let text = sink.push_text("héllo").expect("the text fits");
     let happened_at = Entity::new(3, 1);
     assert!(sink.push(
         canvas_entity(),
@@ -224,7 +221,7 @@ fn target_event_carries_text_payload_and_single_target_record() {
         0,
         UIEventKey::change(UIPropertyId::TEXT),
         UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text))),
+        UIActionPayload::new(UIActionPayloadData::Value(UIValue::Text("héllo".to_owned()))),
     ));
 
     let (_, events) = read_events(&stream, 0, None);
@@ -234,7 +231,7 @@ fn target_event_carries_text_payload_and_single_target_record() {
     assert_eq!(events[0].authored_id(), "field");
     assert_eq!(
         events[0].as_input().map(|input| &input.value),
-        Some(&acacia_ui_api::presentation::UIValue::Text("héllo".to_owned()))
+        Some(&UIValue::Text("héllo".to_owned()))
     );
 }
 
@@ -375,9 +372,9 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules_via_code_list
                 node,
                 event_type,
                 UIListenerOptions {
-                    capture: capture.into(),
-                    passive: true.into(),
-                    once: false.into(),
+                    capture,
+                    passive: true,
+                    once: false,
                 },
                 recorder.build(),
             )
@@ -482,10 +479,10 @@ fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_
     let mut state = mounted(&mut world, canvas, html);
     let [form, a, b] = ["form", "a", "b"].map(|id| state.find_authored_node(&world, id).unwrap());
     let (a_id, b_id) = (entity_to_u64(a), entity_to_u64(b));
-    let heard: Arc<Mutex<Vec<(UIEventId, UIEventPhase, DP)>>> = Arc::default();
+    let heard: Arc<Mutex<Vec<(String, DP)>>> = Arc::default();
     for event_type in ["focus", "blur", "focusin", "focusout"] {
         let heard = Arc::clone(&heard);
-        struct FormListener(Arc<Mutex<Vec<(UIEventId, UIEventPhase, DP)>>>);
+        struct FormListener(Arc<Mutex<Vec<(String, DP)>>>);
         impl acacia_ui_api::UIListenerCallback for FormListener {
             fn call(
                 &self,
@@ -496,7 +493,7 @@ fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_
                 self.0
                     .lock()
                     .unwrap()
-                    .push((call.action.event, call.action.phase, call.action.dispatch_phase));
+                    .push((call.event.event_type().to_owned(), call.event.dispatch_phase()));
             }
             fn owner(&self) -> acacia_ui_api::UIListenerHostKind {
                 acacia_ui_api::UIListenerHostKind::Engine
@@ -508,9 +505,9 @@ fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_
                 form,
                 event_type,
                 UIListenerOptions {
-                    capture: false.into(),
-                    passive: true.into(),
-                    once: false.into(),
+                    capture: false,
+                    passive: true,
+                    once: false,
                 },
                 Arc::new(FormListener(heard)),
             )
@@ -543,9 +540,9 @@ fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_
         .current_frame_ui_actions()
         .into_iter()
         .map(|rec| {
-            let related = match rec.event.payload.data().unwrap() {
+            let related = match *rec.event.payload.data() {
                 UIActionPayloadData::Focus(rel) => rel,
-                other => panic!("expected focus payload, got {other:?}"),
+                ref other => panic!("expected focus payload, got {other:?}"),
             };
             (rec.node, rec.event.what(), rec.event.dispatch_phase, related)
         })
@@ -561,10 +558,7 @@ fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_
     );
     assert_eq!(
         *heard.lock().unwrap(),
-        [
-            (UIEventId::FocusOut, UIEventPhase::End, DP::Bubble),
-            (UIEventId::FocusIn, UIEventPhase::End, DP::Bubble),
-        ]
+        [("focusout".to_owned(), DP::Bubble), ("focusin".to_owned(), DP::Bubble)]
     );
 }
 
@@ -588,9 +582,9 @@ fn a_listener_on_the_path_is_what_hears_an_event() {
         ("aside", "reset", false),
     ] {
         let options = UIListenerOptions {
-            capture: capture.into(),
-            passive: false.into(),
-            once: false.into(),
+            capture,
+            passive: false,
+            once: false,
         };
         let handle = state.element_handle(&world, element).unwrap();
         state

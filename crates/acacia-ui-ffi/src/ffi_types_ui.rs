@@ -58,3 +58,51 @@ pub struct FfiFfiUICanvasMount {
     pub host: u64,
     pub element: u64,
 }
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiFfiDomRect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiFfiUIEvent {
+    pub target: u64,
+    pub current_target: u64,
+    pub canvas: u64,
+    pub frame: u64,
+    pub sequence: u64,
+    pub window: u64,
+    pub collection_view: u64,
+    pub collection_key_int: i64,
+    pub pointer_id: u64,
+    pub related_or_source: u64,
+    pub drop_target: u64,
+    pub modifiers: u32,
+    pub subject: u32,
+    pub event_type_offset: u32,
+    pub event_type_len: u32,
+    pub authored_id_offset: u32,
+    pub authored_id_len: u32,
+    pub collection_key_text_offset: u32,
+    pub collection_key_text_len: u32,
+    pub detail_offset: u32,
+    pub detail_len: u32,
+    pub f0: f32,
+    pub f1: f32,
+    pub f2: f32,
+    pub f3: f32,
+    pub f4: f32,
+    pub u0: u32,
+    pub u1: u32,
+    pub u2: u32,
+    pub flags: u8,
+    pub dispatch_phase: u8,
+    pub detail_kind: u8,
+    pub collection_key_kind: u8,
+    pub reserved: u32,
+}

@@ -187,7 +187,7 @@ fn typed_runtime_factories_restore_generic_windows_and_generate_update_capabilit
 
 thread_local! {
     static KEPT: RefCell<Option<EditorGui<Retained>>> = const { RefCell::new(None) };
-    static PRESENTATION: RefCell<Option<crate::UIPresentation>> = const { RefCell::new(None) };
+    static DOCUMENT: RefCell<Option<crate::Document>> = const { RefCell::new(None) };
 }
 #[derive(Default)]
 pub(super) struct Retained;
@@ -201,16 +201,15 @@ impl EditorWindow for Retained {
 #[acacia_script_rs::script::editor::menu_item("Tests/Remember Presentation")]
 fn remember_presentation() {
     KEPT.with(|kept| {
-        PRESENTATION
-            .with(|held| *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().presentation().unwrap().unwrap()))
+        DOCUMENT.with(|held| *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().document().unwrap().unwrap()))
     });
 }
 #[acacia_script_rs::script::editor::menu_item("Tests/Stale Presentation")]
 fn stale_presentation() {
-    PRESENTATION.with(|held| {
+    DOCUMENT.with(|held| {
         assert!(matches!(
             held.borrow().as_ref().unwrap().is_mounted(),
-            Err(crate::UIPresentationError::Remounted)
+            Err(crate::EditorDomError::Remounted)
         ))
     });
 }
@@ -256,7 +255,7 @@ fn old_canvas_presentations_and_retired_gui_handles_cannot_write() {
     session.call("windowRetire", &json!("retained")).unwrap();
     session.call("command", &json!("menu:Tests/Retired Gui")).unwrap();
     KEPT.with(|kept| kept.borrow_mut().take());
-    PRESENTATION.with(|held| held.borrow_mut().take());
+    DOCUMENT.with(|held| held.borrow_mut().take());
 }
 
 thread_local! {
@@ -271,8 +270,8 @@ impl EditorWindow for Presence {
         Ok(())
     }
 }
-fn presence() -> Result<Option<crate::UIPresentation>, crate::EditorGuiError> {
-    PRESENCE_GUI.with(|kept| kept.borrow().as_ref().unwrap().presentation())
+fn presence() -> Result<Option<crate::Document>, crate::EditorGuiError> {
+    PRESENCE_GUI.with(|kept| kept.borrow().as_ref().unwrap().document())
 }
 #[acacia_script_rs::script::editor::menu_item("Tests/Presence Unmounted")]
 fn presence_unmounted() {

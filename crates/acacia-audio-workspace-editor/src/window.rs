@@ -115,12 +115,12 @@ impl AudioWindow {
         let Some(live) = &self.live else {
             return Ok(());
         };
-        let Some(presentation) = gui.presentation()? else {
+        let Some(doc) = gui.document()? else {
             return Ok(());
         };
         live.update();
-        if let Ok(Some(line)) = presentation.find_element(HUB_LIVE) {
-            let _ = presentation.set_text(line, &live_line(live));
+        if let Ok(Some(line)) = doc.get_element_by_id(HUB_LIVE) {
+            let _ = line.set_text_content(&live_line(live));
         }
         Ok(())
     }

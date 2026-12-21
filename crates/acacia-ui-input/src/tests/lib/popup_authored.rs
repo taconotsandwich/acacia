@@ -442,7 +442,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     .iter()
                     .filter(|record| record.event.what() == COMMAND)
                     .map(|record| match record.event.payload.data() {
-                        Ok(UIActionPayloadData::Command(command)) => (record.node, command.action),
+                        UIActionPayloadData::Command(command) => (record.node, command.action),
                         other => panic!("command carries its command, got {other:?}"),
                     })
                     .collect()
@@ -499,7 +499,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     .iter()
                     .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
                     .map(|record| match record.event.payload.data() {
-                        Ok(UIActionPayloadData::Command(command)) => (record.node, command.action),
+                        UIActionPayloadData::Command(command) => (record.node, command.action),
                         other => panic!("command carries its command, got {other:?}"),
                     })
                     .collect()

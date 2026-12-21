@@ -8,7 +8,7 @@ use crate::{
 use acacia_core::Entity;
 use acacia_editor::presentation::inspector::{FieldFeedback, InspectorPanel, InspectorRow};
 use acacia_editor::state::AssetEntry;
-use acacia_ui_api::presentation::UICollectionKey;
+use acacia_ui_api::UICollectionKey;
 use acacia_ui_mount::dom::{Document, UICollectionRows};
 
 /// The in-list Add Component button, which the component picker opens over.

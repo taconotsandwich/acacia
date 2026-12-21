@@ -6,10 +6,7 @@ use std::path::PathBuf;
 use acacia_launcher::presentation::notices::{Notice, NoticeAction};
 use acacia_launcher::presentation::{ProjectOpen, movable_to_trash, removable_from_list};
 use acacia_launcher::project::{ProjectInfo, reveal_project};
-use acacia_ui_api::{
-    UIActionId, UIEvent, UIPointerButton, UIPropertyId,
-    presentation::{UICollectionKey, UIValue},
-};
+use acacia_ui_api::{UIActionId, UICollectionKey, UIEvent, UIPointerButton, UIPropertyId, UIValue};
 
 use crate::state::{DeleteRequest, FolderTarget, LauncherState, Tab};
 use crate::view::notices;

@@ -533,10 +533,7 @@ mod binding {
                 };
                 Ok(json!(events))
             }
-            HostRequest::Presentation {
-                operation: PresentationOperation::Execute { message },
-                ..
-            } => Ok(json!(answer(Host::Takes, &message))),
+            HostRequest::Presentation { operation, .. } => Ok(answer(Host::Takes, &operation)),
             _ => Err("unexpected host call".into()),
         });
         session.call("windowOpen", &json!("test.curve.bound")).unwrap();
@@ -559,8 +556,8 @@ mod binding {
         fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             self.curve = Some(editor(three()));
             gui.on_action("present-curve", |window, gui, _| {
-                let ui = gui.presentation()?.unwrap();
-                window.curve.as_mut().unwrap().present(&ui)?;
+                let doc = gui.document()?.unwrap();
+                window.curve.as_mut().unwrap().present(&doc)?;
                 Ok(())
             })?;
             Ok(())
@@ -569,10 +566,6 @@ mod binding {
 
     #[test]
     fn remounting_curve_editor_to_a_new_document_rebinds_element_pool() {
-        use crate::ui::{
-            UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult, UIMessageRootKind,
-            UIMessageWriter,
-        };
         use std::rc::Rc;
 
         let doc = Rc::new(Cell::new(1_u64));
@@ -592,35 +585,18 @@ mod binding {
                 batch_ref.set(n + 1);
                 Ok(json!([super::super::action_reads::click_wire(n, "present-curve")]))
             }
-            HostRequest::Presentation {
-                operation: PresentationOperation::Execute { message },
-                ..
-            } => {
-                let parsed = crate::ui::UIMessage::parse(&message).unwrap();
-                let commands = parsed.presentation_commands().unwrap();
-                let id = commands[0].command().unwrap();
-                let res = match commands[0].data().unwrap() {
-                    crate::ui::UIPresentationCommandData::TryGetDocumentInstance(_) => UICommandResult::served(
-                        id,
-                        UICommandResultValue::new(UICommandResultValueData::DocumentInstance(
-                            crate::ui::UIDocumentInstanceId::new(doc_ref.get()),
-                        )),
-                    ),
-                    crate::ui::UIPresentationCommandData::TryFindElement(_) => {
-                        finds_ref.set(finds_ref.get() + 1);
-                        UICommandResult::served(
-                            id,
-                            UICommandResultValue::new(UICommandResultValueData::Element(crate::gui::entity_to_wire(
-                                acacia_core::Entity::new(finds_ref.get() as u32, 1),
-                            ))),
-                        )
-                    }
-                    _ => UICommandResult::served(id, UICommandResultValue::none()),
-                };
-                let mut writer = UIMessageWriter::new(UIMessageRootKind::DirectResult);
-                let results = writer.push_list(&[res]).unwrap();
-                Ok(json!(writer.finish(&UIDirectResult { results }).unwrap()))
-            }
+            HostRequest::Presentation { operation, .. } => Ok(match operation {
+                PresentationOperation::DocumentInstance => json!(doc_ref.get()),
+                PresentationOperation::GetElementById { .. } => {
+                    finds_ref.set(finds_ref.get() + 1);
+                    json!(crate::gui::entity_to_wire(acacia_core::Entity::new(
+                        finds_ref.get() as u32,
+                        1,
+                    )))
+                }
+                PresentationOperation::Apply { .. } => json!(true),
+                other => answer(Host::Takes, &other),
+            }),
             _ => Err("unexpected host call".into()),
         });
 
@@ -677,12 +653,9 @@ mod binding {
                 };
                 Ok(json!(events))
             }
-            HostRequest::Presentation {
-                operation: PresentationOperation::Execute { .. },
-                ..
-            } => {
+            HostRequest::Presentation { operation, .. } => {
                 exec_ref.set(exec_ref.get() + 1);
-                Ok(json!(answer(Host::Takes, &[])))
+                Ok(answer(Host::Takes, &operation))
             }
             _ => Err("unexpected host call".into()),
         });

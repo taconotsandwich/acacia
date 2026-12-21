@@ -11,9 +11,9 @@ impl EditorOverlay for Stats {
         gui.load("assets/editor/Stats.html")?;
         gui.on_action("stats-apply", |_, gui, action| {
             if action.event_type() == "click" {
-                let presentation = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
-                if let Some(status) = presentation.find_element("stats-status")? {
-                    presentation.set_text(status, "applied")?;
+                let doc = gui.document()?.ok_or("The editor UI canvas is not mounted")?;
+                if let Some(status) = doc.get_element_by_id("stats-status")? {
+                    status.set_text_content("applied")?;
                 }
             }
             Ok(())

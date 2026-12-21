@@ -3,7 +3,9 @@ use std::fmt;
 use acacia_editor_protocol::callback::{ExchangeError, exchange_bytes};
 use serde_json::Value;
 
+mod dom_op;
 mod window_state;
+pub use dom_op::{EditorDomOp, EditorDrawItem};
 pub use window_state::{SavedWindow, SavedWindowError};
 
 /// Why a two-phase native byte exchange across the editor image ABI failed.
@@ -44,7 +46,7 @@ pub use acacia_ffi_abi::native_export;
 
 pub const ABI_VERSION: u32 = 0;
 
-/// The Rust image's host transport. Presentation carries canonical UI bytes;
+/// The Rust image's host transport. Presentation carries typed DOM operations;
 /// editor requests keep the common editor route envelope unchanged.
 #[doc(hidden)]
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -90,24 +92,27 @@ pub struct PresentationUIEvent {
 
 #[cfg(feature = "plugin")]
 impl PresentationUIEvent {
-    /// Decode the wire event for a canvas entity encoded as raw bits.
-    pub fn decode(&self, canvas_bits: u64) -> Result<acacia_ui_api::UIEvent, acacia_ui_api::AbiDecodeError> {
-        acacia_ui_api::UIEvent::from_wire_bytes(
-            acacia_core::Entity::new(canvas_bits as u32, (canvas_bits >> 32) as u32),
-            &self.wire,
-            self.frame,
-            self.sequence,
-        )
+    /// Decode the canonical `[FfiUIEvent][tail]` bytes for a canvas entity
+    /// encoded as raw bits.
+    pub fn decode(&self, canvas_bits: u64) -> Result<acacia_ui_api::UIEvent, acacia_ui_api::UICodecError> {
+        let canvas = acacia_core::Entity::new(canvas_bits as u32, (canvas_bits >> 32) as u32);
+        acacia_ui_api::event_codec::decode_ui_event(&self.wire, Some(canvas), Some(self.frame), Some(self.sequence))
     }
 }
 
 #[doc(hidden)]
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum PresentationOperation {
-    Execute { message: Vec<u8> },
+    DocumentInstance,
+    Root,
+    GetElement { element: u64 },
+    GetElementById { id: String },
+    ResolveState { name: String },
+    Apply { op: EditorDomOp },
     TakeEvents,
 }
+
 pub type HostDispatch = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
 pub type PluginDispatch = unsafe extern "C" fn(*const u8, i32, *mut u8, i32, Option<HostDispatch>) -> i32;
 

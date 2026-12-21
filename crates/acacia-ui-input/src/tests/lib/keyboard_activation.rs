@@ -31,7 +31,7 @@ fn click_facts(world: &World) -> acacia_ui_api::UIPointerFacts {
         .find(|record| record.event.what() == CLICK)
         .unwrap_or_else(|| panic!("click expected, got {:?}", frame_kinds(world)));
     match record.event.payload.data() {
-        Ok(UIActionPayloadData::Pointer(facts)) => facts,
+        UIActionPayloadData::Pointer(facts) => *facts,
         other => panic!("click carries pointer facts, got {other:?}"),
     }
 }

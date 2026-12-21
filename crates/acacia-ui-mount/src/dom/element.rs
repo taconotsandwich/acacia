@@ -1,8 +1,10 @@
 //! Thin DOM [`Element`] handle scoped to a [`Document`].
 
 use acacia_core::Entity;
-use acacia_ui_api::presentation::UICollectionKey;
-use acacia_ui_api::{DomRect, UICommandError, UIEvent, UIListener, UIListenerId, UIListenerOptions, UIScrollAlignment};
+use acacia_ui_api::{
+    DomRect, UICollectionKey, UICommandError, UIEvent, UIListener, UIListenerId, UIListenerOptions, UIScrollAlignment,
+    UITextRange,
+};
 use glam::Vec2;
 
 use super::api::{CssStyleDeclaration, Document, DomBackend, DomTokenList};
@@ -428,11 +430,14 @@ impl<'a, 'w> Element<'a, 'w> {
         })
     }
 
-    /// Replace styled text ranges (`(start..end, class_name)`) on this element.
-    pub fn set_text_ranges(&self, ranges: &[(std::ops::Range<usize>, String)]) -> Result<bool, UICommandError> {
+    /// Replace styled text ranges on this element.
+    pub fn set_text_ranges(&self, ranges: &[UITextRange]) -> Result<bool, UICommandError> {
         let canvas = self.doc.canvas();
         let entity = self.entity;
-        let owned: Vec<(std::ops::Range<usize>, String)> = ranges.to_vec();
+        let owned: Vec<(std::ops::Range<usize>, String)> = ranges
+            .iter()
+            .map(|r| (r.start as usize..r.end as usize, r.class.clone()))
+            .collect();
         self.doc.mutate_or_defer(Ok(true), move |world| {
             UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
                 let borrowed: Vec<_> = owned

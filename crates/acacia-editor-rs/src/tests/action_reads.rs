@@ -2,9 +2,8 @@
 
 use crate::native::{HostRequest, PresentationOperation, PresentationUIEvent};
 use crate::ui::{
-    AbiType, UIActionCommand, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIEvent, UIEventId,
-    UIEventKey, UIEventPhase, UIOptionValue, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId,
-    UIPointerType, UIStringRef, UIUnitScalar,
+    UIActionCommand, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIDispatchPhase, UIEvent,
+    UIEventId, UIEventKey, UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
 };
 use crate::{
     ComponentEditor, EditorGui, EditorPluginSession, EditorWindow, InspectorGui, SettingsPage, Value, component_editor,
@@ -69,23 +68,25 @@ impl ComponentEditor for ReadingInspector {
 }
 
 fn wire_event(sequence: u64, id: &str, key: UIEventKey, payload: UIActionPayload) -> PresentationUIEvent {
-    let mut record = crate::ui::UIEventRecord::new(
+    let target = acacia_core::Entity::new(1, 1);
+    let canvas = acacia_core::Entity::new(1, 0);
+    let event = acacia_ui_api::engine::event_from_action(
+        canvas,
         1,
         sequence,
         1,
-        crate::gui::entity_to_wire(acacia_core::Entity::new(1, 1)),
+        target,
+        target,
+        UIDispatchPhase::Target,
         key,
         UIActionModifiers::EMPTY,
-        payload,
+        id.to_owned(),
+        None,
+        None,
+        payload.data(),
     )
     .unwrap();
-    record.authored_id = UIStringRef {
-        offset: 0,
-        byte_len: id.len() as u32,
-    };
-    let mut wire = vec![0u8; <crate::ui::UIEventRecord as AbiType>::ABI_SIZE as usize];
-    record.abi_write(&mut wire);
-    wire.extend_from_slice(id.as_bytes());
+    let wire = acacia_ui_api::event_codec::encode_ui_event(&event).unwrap();
     PresentationUIEvent {
         frame: 1,
         sequence,
@@ -103,7 +104,7 @@ pub(super) fn click_wire(sequence: u64, id: &str) -> PresentationUIEvent {
         window_y: 0.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UIUnitScalar::ONE,
+        pressure: 1.0,
         click_count: 1,
     };
     wire_event(
@@ -121,7 +122,7 @@ pub(super) fn command_wire(sequence: u64, id: &str) -> PresentationUIEvent {
         UIEventId::Command.at(UIEventPhase::End),
         UIActionPayload::new(UIActionPayloadData::Command(UIActionCommand {
             action: UIActionId::new(1),
-            argument: UIOptionValue::none(),
+            argument: None,
         })),
     )
 }
@@ -251,8 +252,9 @@ fn dispatch_preserves_author_error_and_gui_error_typed() {
         None,
     );
     let item = click_wire(0, "run");
-    let event =
-        UIEvent::from_wire_bytes(acacia_core::Entity::new(1, 0), &item.wire, item.frame, item.sequence).unwrap();
+    let event = item
+        .decode(crate::gui::entity_to_wire(acacia_core::Entity::new(1, 0)))
+        .unwrap();
 
     context.with(|| {
         let surface = Surface::new(

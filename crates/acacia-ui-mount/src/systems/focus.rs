@@ -22,7 +22,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_events::entity_to_u64;
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase, UIPropertyId, UIValue, UIValueData,
+    UIActionModifiers, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase, UIPropertyId, UIValue,
 };
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{Display, Visibility};
@@ -397,7 +397,7 @@ pub fn push_field_commit(
             window,
             UIEventKey::change(UIPropertyId::VALUE),
             modifiers,
-            UIActionPayloadData::Value(UIValue::new(UIValueData::Number(f64::from(number)))),
+            UIActionPayloadData::Value(UIValue::Number(f64::from(number))),
         );
     }
 }

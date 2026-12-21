@@ -144,19 +144,19 @@ impl OutputBench {
 }
 
 /// Show an answer that has arrived on the page, when the page is what shows.
-pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), acacia_editor_rs::UIPresentationError> {
+pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), acacia_editor_rs::EditorDomError> {
     let lines = BENCH.with_borrow_mut(|bench| bench.collect().then(|| bench.lines()));
     let Some(lines) = lines else {
         return Ok(());
     };
-    let Some(presentation) = gui.presentation()? else {
+    let Some(doc) = gui.document()? else {
         return Ok(());
     };
     for (id, text) in lines {
-        let Some(element) = presentation.find_element(id)? else {
+        let Some(element) = doc.get_element_by_id(id)? else {
             return Ok(());
         };
-        presentation.set_text(element, &text)?;
+        element.set_text_content(&text)?;
     }
     Ok(())
 }

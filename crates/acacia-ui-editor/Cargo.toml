@@ -28,7 +28,6 @@ shell = [
     "dep:acacia-ecs",
     "dep:acacia-loader",
     "dep:acacia-script-rs",
-    "dep:acacia-ui-script",
     "dep:acacia-ui-core",
     "dep:acacia-window",
 ]
@@ -78,7 +77,6 @@ acacia-inspection = { path = "../acacia-inspection", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 base64 = { workspace = true, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
-acacia-ui-script = { path = "../acacia-ui-script", optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }

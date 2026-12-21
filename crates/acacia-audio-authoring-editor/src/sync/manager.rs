@@ -318,23 +318,23 @@ fn set_shown(
     id: &str,
     text: &str,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let Some(presentation) = gui.presentation()? else {
+    let Some(doc) = gui.document()? else {
         return Ok(());
     };
-    let element = presentation
-        .find_element(id)?
+    let element = doc
+        .get_element_by_id(id)?
         .ok_or_else(|| format!("The Game Syncs document has no element '{id}'"))?;
-    presentation.set_text(element, text)?;
+    element.set_text_content(text)?;
     Ok(())
 }
 
 impl GameSyncWindow {
     /// Show the lists, once the document is up to take them.
     fn show(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let Some(presentation) = gui.presentation()? else {
+        let Some(doc) = gui.document()? else {
             return Ok(());
         };
-        if !matches!(presentation.find_element(LIST), Ok(Some(_))) {
+        if !matches!(doc.get_element_by_id(LIST), Ok(Some(_))) {
             return Ok(());
         }
         self.stale = false;

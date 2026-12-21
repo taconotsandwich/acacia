@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ui_api::{UIEvent, UIPopupReason, presentation::UICollectionKey};
+use acacia_ui_api::{UICollectionKey, UIEvent, UIPopupReason};
 use acacia_ui_mount::dom::{Document, UICollectionRows};
 use acacia_ui_mount::engine::show_popover_at;
 use acacia_window::{WindowKeyPress, WindowMenu, WindowMenuEntry};
@@ -109,7 +109,7 @@ impl Menus {
         let canvas = doc.canvas();
         let mut open = self.is_open();
         for event in events {
-            if event.canvas() != canvas {
+            if acacia_ui_api::engine::event_canvas(event) != canvas {
                 continue;
             }
             if !open && event.event_type() == "pointerdown" {
@@ -133,7 +133,8 @@ impl Menus {
     pub fn finish_events(&mut self, canvas: Entity, events: &[UIEvent]) {
         if !self.is_open()
             && events.iter().any(|event| {
-                event.canvas() == canvas && matches!(event.event_type(), "pointerup" | "pointercancel" | "click")
+                acacia_ui_api::engine::event_canvas(event) == canvas
+                    && matches!(event.event_type(), "pointerup" | "pointercancel" | "click")
             })
         {
             self.dismissed_click_away = false;

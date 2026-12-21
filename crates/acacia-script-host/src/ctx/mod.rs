@@ -226,16 +226,6 @@ impl<'w> ScriptCtx<'w> {
         }
     }
 
-    #[cfg(feature = "ui")]
-    pub(crate) fn ui_listener_scripts(&self) -> Option<Borrow<'_, crate::ui::UIListenerScripts>> {
-        self.world_access().resources().borrow::<crate::ui::UIListenerScripts>()
-    }
-
-    #[cfg(feature = "ui")]
-    pub(crate) fn ui_world_ref(&self) -> &'w World {
-        self.world_ref()
-    }
-
     /// Access the UI DOM document for `canvas`.
     ///
     /// Reads execute immediately against the mounted UI entities; mutations
@@ -261,12 +251,6 @@ impl<'w> ScriptCtx<'w> {
         method: fn(&mut S, &mut acacia_ui_api::UIEvent, &mut ScriptCtx<'_>),
     ) -> acacia_ui_api::UIListener {
         crate::ui::bind_dom_listener(self, method)
-    }
-
-    /// Access the UI presentation surface scoped to `canvas`.
-    #[cfg(feature = "ui")]
-    pub fn ui_presentation(&mut self, canvas: Entity) -> crate::ui::UIPresentation<'_, 'w> {
-        crate::ui::UIPresentation::new(self, canvas)
     }
 
     pub(crate) fn for_behavior(mut self, cid: ComponentTypeId) -> Self {

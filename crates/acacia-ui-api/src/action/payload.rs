@@ -1,109 +1,108 @@
-//! The closed payload union carried by every semantic action.
-//!
-//! A payload is a shape, not an identity: what happened is the event and phase
-//! on the envelope, and several events share one shape. Publishing something
-//! new therefore adds a row to the event table and leaves this union alone; a
-//! shape is appended here only when no existing one can carry the facts.
+//! Owned payload shapes carried by internal UI event producers.
 
-use crate::abi::{AbiPayload8, UIReserved32};
 use crate::ids::UIActionId;
 use crate::input::{UIPointerFacts, UIWheelDeltaMode};
 use crate::navigation::UIPopupReason;
-use crate::option::UIOptionValue;
 use crate::value::UIValue;
 
-crate::abi_record! {
-    /// Wheel or trackpad movement carried by the scroll events.
-    pub struct UIActionScroll {
-        /// Horizontal movement in logical window units.
-        pub delta_x: f32,
-        /// Vertical movement in logical window units.
-        pub delta_y: f32,
+/// Scroll movement carried by scroll events.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UIActionScroll {
+    pub delta_x: f32,
+    pub delta_y: f32,
+}
+
+/// Semantic command carried by command and submit events.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UIActionCommand {
+    pub action: UIActionId,
+    pub argument: Option<UIValue>,
+}
+
+/// Drag state carried by drag events.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UIActionDrag {
+    pub source: u64,
+    pub target: u64,
+    pub facts: UIPointerFacts,
+    pub value: UIValue,
+}
+
+/// Popup state carried by toggle events.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UIActionPopup {
+    pub popup: u64,
+    pub reason: UIPopupReason,
+}
+
+/// Wheel movement and pointer coordinates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UIActionWheel {
+    pub facts: UIPointerFacts,
+    pub delta_x: f32,
+    pub delta_y: f32,
+    pub delta_mode: UIWheelDeltaMode,
+}
+
+ui_enum! {
+    /// Discriminant describing which payload shape an event carries.
+    pub enum UIActionPayloadKind {
+        None = 0,
+        Pointer = 2,
+        Scroll = 3,
+        Focus = 5,
+        Value = 6,
+        Command = 7,
+        Drag = 8,
+        Popup = 9,
+        Wheel = 10,
     }
 }
 
-crate::abi_record! {
-    /// Semantic command carried by the command and submit events.
-    pub struct UIActionCommand {
-        /// Authored action name identifier.
-        pub action: UIActionId,
-        /// Authored argument, when the action carries one.
-        pub argument: UIOptionValue,
-    }
+/// Everything one semantic action reports beyond its event key and modifiers.
+#[derive(Clone, Debug, PartialEq)]
+pub enum UIActionPayloadData {
+    None,
+    Pointer(UIPointerFacts),
+    Scroll(UIActionScroll),
+    Focus(u64),
+    Value(UIValue),
+    Command(UIActionCommand),
+    Drag(UIActionDrag),
+    Popup(UIActionPopup),
+    Wheel(UIActionWheel),
 }
 
-crate::abi_record! {
-    /// Drag state carried by every drag event.
-    pub struct UIActionDrag {
-        /// Element entity wire bits the drag started from.
-        pub source: u64,
-        /// Element entity wire bits currently under the pointer, or zero when none.
-        pub target: u64,
-        /// Pointer driving the drag.
-        pub facts: UIPointerFacts,
-        /// Value being dragged.
-        pub value: UIValue,
-    }
+/// Owned payload wrapper carried by internal UI event sinks.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UIActionPayload {
+    data: UIActionPayloadData,
 }
 
-crate::abi_record! {
-    /// Popup state carried by the popup events.
-    pub struct UIActionPopup {
-        /// Popup element entity wire bits that opened or closed.
-        pub popup: u64,
-        /// Why it did.
-        pub reason: UIPopupReason,
+impl UIActionPayload {
+    pub fn new(data: UIActionPayloadData) -> Self {
+        Self { data }
     }
-}
 
-crate::abi_record! {
-    /// A wheel movement and the pointer at which it occurred.
-    pub struct UIActionWheel {
-        /// Pointer at the wheel event target.
-        pub facts: UIPointerFacts,
-        /// Horizontal delta, positive toward the right.
-        pub delta_x: f32,
-        /// Vertical delta, positive toward the bottom.
-        pub delta_y: f32,
-        /// Unit of both deltas.
-        pub delta_mode: UIWheelDeltaMode,
-        /// Must be zero.
-        pub reserved: UIReserved32,
-    }
-}
-
-crate::abi_union! {
-    /// Everything one semantic action reports beyond its envelope.
-    pub struct UIActionPayload {
-        /// Which payload a [`UIActionPayload`] carries.
-        kind: UIActionPayloadKind,
-        /// Decoded payload of a [`UIActionPayload`].
-        data: UIActionPayloadData,
-        payload: AbiPayload8<96>,
-        variants {
-            /// Nothing beyond the envelope.
-            None = 0,
-            /// Pointer facts.
-            Pointer = 2 (facts: UIPointerFacts),
-            /// Wheel or trackpad movement.
-            Scroll = 3 (scroll: UIActionScroll),
-            /// The element entity wire bits focus moved to or from (zero when none).
-            Focus = 5 (related: u64),
-            /// The new value of the property the envelope's subject names.
-            Value = 6 (value: UIValue),
-            /// A semantic command and its argument.
-            Command = 7 (command: UIActionCommand),
-            /// Drag and drop state.
-            Drag = 8 (drag: UIActionDrag),
-            /// A popup opening or closing.
-            Popup = 9 (popup: UIActionPopup),
-            /// Wheel deltas in their input units.
-            Wheel = 10 (wheel: UIActionWheel),
+    pub const fn kind(&self) -> UIActionPayloadKind {
+        match &self.data {
+            UIActionPayloadData::None => UIActionPayloadKind::None,
+            UIActionPayloadData::Pointer(_) => UIActionPayloadKind::Pointer,
+            UIActionPayloadData::Scroll(_) => UIActionPayloadKind::Scroll,
+            UIActionPayloadData::Focus(_) => UIActionPayloadKind::Focus,
+            UIActionPayloadData::Value(_) => UIActionPayloadKind::Value,
+            UIActionPayloadData::Command(_) => UIActionPayloadKind::Command,
+            UIActionPayloadData::Drag(_) => UIActionPayloadKind::Drag,
+            UIActionPayloadData::Popup(_) => UIActionPayloadKind::Popup,
+            UIActionPayloadData::Wheel(_) => UIActionPayloadKind::Wheel,
         }
     }
-}
 
-const _: () = {
-    assert!(core::mem::size_of::<UIActionPayload>() == 104);
-    assert!(core::mem::align_of::<UIActionPayload>() == 8);
-};
+    pub fn data(&self) -> &UIActionPayloadData {
+        &self.data
+    }
+
+    pub fn into_data(self) -> UIActionPayloadData {
+        self.data
+    }
+}

@@ -4,13 +4,10 @@
 
 use acacia_audio::{AudioEvent, BuiltinParameter, ParameterKind};
 use acacia_audio_effects::CurveShape;
-use acacia_editor_rs::ui::{
-    UICommandId, UICommandTarget, UIEvent, UIMessageRootKind, UIMessageWriter, UIPointerButton, UIPresentationCommand,
-    UIPresentationCommandData, UIPresentationCommands,
-};
+use acacia_editor_rs::ui::{UIEvent, UIPointerButton};
 use acacia_editor_rs::{
     CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurveEditorError, CurvePoint, CurvePresentError, CurveSurface,
-    UIPresentation,
+    Document,
 };
 
 /// How far a built-in without an upper bound shows until a point lies further.
@@ -152,35 +149,20 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
         editor.set_interpolation(shape)
     }
 
-    pub(crate) fn present(&mut self, ui: &UIPresentation) -> Result<(), CurvePresentError> {
+    pub(crate) fn present(&mut self, doc: &Document) -> Result<(), CurvePresentError> {
         let id = format!("{}-surface", D::ID);
-        let surface = ui.find_element(&id)?.ok_or(CurvePresentError::MissingElement { id })?;
-        ui.set_hidden(surface, self.editor.is_none())?;
+        let surface = doc
+            .get_element_by_id(&id)?
+            .ok_or(CurvePresentError::MissingElement { id })?;
+        surface.set_hidden(self.editor.is_none())?;
         if std::mem::take(&mut self.focus_surface) && self.editor.is_some() {
-            let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
-            let element = if surface.index() == u32::MAX && surface.generation() == 0 {
-                0
-            } else {
-                (u64::from(surface.generation()) << 32) | u64::from(surface.index())
-            };
-            let command = UIPresentationCommand::new(UIPresentationCommandData::TryFocus(UICommandTarget {
-                command: UICommandId::new(1),
-                element,
-            }));
-            let commands = writer.push_list(&[command]).expect("single focus command fits");
-            let bytes = writer
-                .finish(&UIPresentationCommands {
-                    producing_frame: 0,
-                    commands,
-                })
-                .expect("single focus command encodes");
-            let _ = ui.execute(&bytes);
+            let _ = surface.focus();
         }
         if let Some(editor) = &mut self.editor {
-            ui.set_binding(&format!("{}-handle", D::ID), f64::from(HANDLE_SIZE))?;
-            ui.set_binding(&format!("{}-plot-w", D::ID), f64::from(D::SIZE[0]))?;
-            ui.set_binding(&format!("{}-plot-h", D::ID), f64::from(D::SIZE[1]))?;
-            editor.present(ui)?;
+            doc.set_binding(&format!("{}-handle", D::ID), f64::from(HANDLE_SIZE))?;
+            doc.set_binding(&format!("{}-plot-w", D::ID), f64::from(D::SIZE[0]))?;
+            doc.set_binding(&format!("{}-plot-h", D::ID), f64::from(D::SIZE[1]))?;
+            editor.present(doc)?;
         }
         Ok(())
     }

@@ -10,12 +10,9 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_text::{FontSystem, GlyphAtlas};
-use acacia_ui_api::presentation::{
-    UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionRecord, UIValue,
-};
 use acacia_ui_api::{
-    UIBindingId, UICollectionId, UICommandError, UIEvent, UIFocusDirection, UIPointerButton, UIPointerButtons,
-    UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
+    UIBindingId, UIBindingWrite, UICollectionChange, UICollectionField, UICollectionId, UICollectionKey,
+    UICollectionRecord, UICommandError, UIEvent, UIFocusDirection, UITextRange, UIValue,
 };
 use acacia_ui_input::test_support::step_ui_input;
 use acacia_ui_input::ui_event_dispatch_system;
@@ -38,21 +35,6 @@ use glam::Vec2;
 
 const WINDOW: u64 = PRIMARY_WINDOW_ID.0;
 
-fn facts() -> UIPointerFacts {
-    UIPointerFacts {
-        pointer: UIPointerId::new(1),
-        pointer_type: UIPointerType::Mouse,
-        button: UIPointerButton::Primary,
-        buttons: UIPointerButtons::EMPTY,
-        window_x: 1.0,
-        window_y: 2.0,
-        delta_x: 0.0,
-        delta_y: 0.0,
-        pressure: UIUnitScalar::ZERO,
-        click_count: 1,
-    }
-}
-
 include!("commands.rs");
 include!("scroll.rs");
 include!("geometry.rs");
@@ -72,18 +54,6 @@ include!("properties.rs");
 include!("text_selection.rs");
 include!("query.rs");
 include!("prevent_default.rs");
-
-mod proxy {
-    use super::{
-        Entity, UICommandError, UIDocumentStore, World, add_canvas, element, frame, push_click, push_text, world,
-    };
-    use acacia_events::{entity_to_u64, u64_to_entity};
-    use acacia_ui_api::{UICommandId, UICommandResultValueData};
-    use acacia_ui_script::test_support::{batch, set_text, write_text};
-    use acacia_ui_script::{UIPresentationForwarder, UIPresentationProxy, UIProxyError, apply_presentation_messages};
-
-    include!("proxy.rs");
-}
 
 /// One canvas mounting `html` in a world wired the way the plugin wires one,
 /// with one frame already run so layout has settled.
