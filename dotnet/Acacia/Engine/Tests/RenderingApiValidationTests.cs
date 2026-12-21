@@ -255,6 +255,65 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
+    public void AcaciaRendererAsset_DrawnPassTags_NormalizesAndSerializes()
+    {
+        var renderer = new AcaciaRenderer3DAsset();
+        Assert.Empty(renderer.DrawnPassTags);
+
+        renderer.SetDrawnPassTags(
+            new[] { new MaterialPassTag("outline"), new MaterialPassTag("outline"), new MaterialPassTag("cel_rim") }
+        );
+
+        Assert.Equal(2, renderer.DrawnPassTags.Count);
+        Assert.Equal("outline", renderer.DrawnPassTags[0].Name);
+        Assert.Equal("cel_rim", renderer.DrawnPassTags[1].Name);
+
+        var payload = renderer.ToPipelineConfigPayload();
+        Assert.True(payload.TryGetValue("drawn_pass_tags", out object? rawTags));
+        var tags = Assert.IsType<List<object?>>(rawTags);
+        Assert.Equal(new object?[] { "outline", "cel_rim" }, tags);
+
+        Assert.Throws<ArgumentNullException>(() => renderer.SetDrawnPassTags(null!));
+
+        renderer.ClearDrawnPassTags();
+        Assert.Empty(renderer.DrawnPassTags);
+        Assert.False(renderer.ToPipelineConfigPayload().ContainsKey("drawn_pass_tags"));
+    }
+
+    [Fact]
+    public void CameraRenderOverrides_RejectsInvalidManagedInputsBeforeNativeCall()
+    {
+        var overrides = new CameraRenderOverrides(TestEntity(15));
+
+        Assert.Throws<ArgumentException>(() => overrides.GetFeatureEnabled(""));
+        Assert.Throws<ArgumentException>(() => overrides.GetFeatureEnabled("   "));
+        Assert.Throws<ArgumentException>(() => overrides.SetFeatureEnabled("", true));
+        Assert.Throws<ArgumentException>(() => overrides.ClearFeatureEnabled(" "));
+        Assert.Throws<ArgumentException>(() => overrides.GetFeatureSetting("", "threshold"));
+        Assert.Throws<ArgumentException>(() => overrides.GetFeatureSetting("acacia::bloom", " "));
+        Assert.Throws<ArgumentException>(() =>
+            overrides.SetFeatureSetting("", "threshold", SettingValue.FromFloat(1.0f))
+        );
+        Assert.Throws<ArgumentException>(() =>
+            overrides.SetFeatureSetting("acacia::bloom", "", SettingValue.FromFloat(1.0f))
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            overrides.SetFeatureSetting("acacia::bloom", "threshold", SettingValue.FromFloat(float.NaN))
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            overrides.SetFeatureSetting(
+                "acacia::bloom",
+                "offset",
+                SettingValue.FromVec2(new Vector2(float.PositiveInfinity, 0f))
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            overrides.SetFeatureSetting("acacia::bloom", "tint", SettingValue.FromColor(new Color(1.5f, 0f, 0f)))
+        );
+        Assert.Throws<ArgumentException>(() => overrides.ClearFeatureSetting("acacia::bloom", ""));
+    }
+
+    [Fact]
     public void AcaciaRendererFeatures_RejectInvalidTypedValues()
     {
         var shadow = new AcaciaShadowFeatureAsset();
@@ -279,10 +338,6 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.RenderType = (CameraRenderType)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureMode = (ExposureMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureMetering = (ExposureMetering)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Effects = (CameraEffects)4);
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            camera.Effects = CameraEffects.DepthOfField | (CameraEffects)128
-        );
     }
 
     [Fact]

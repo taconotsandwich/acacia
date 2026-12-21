@@ -170,6 +170,7 @@ impl Scene {
                 rendering_path: Some(path),
                 settings: Default::default(),
                 features,
+                drawn_pass_tags: Vec::new(),
             },
         )
         .unwrap();

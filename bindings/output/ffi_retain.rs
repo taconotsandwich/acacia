@@ -1583,6 +1583,26 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_camera3d_set_culling_mask();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_camera3d_world_to_screen();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_add();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_clear_all();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_clear_feature_enabled();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_clear_feature_setting();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_get_feature_enabled();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_get_feature_setting();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_is_empty();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_remove();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_set_feature_enabled();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_camera_render_overrides_set_feature_setting();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_capsule_collider2d_get();
         #[cfg(feature = "acacia-physics2d")]
@@ -5717,6 +5737,26 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_camera3d_set_culling_mask as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_camera3d_world_to_screen as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_add as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_clear_all as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_clear_feature_enabled as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_clear_feature_setting as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_get_feature_enabled as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_get_feature_setting as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_is_empty as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_remove as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_set_feature_enabled as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_camera_render_overrides_set_feature_setting as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_capsule_collider2d_get as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]

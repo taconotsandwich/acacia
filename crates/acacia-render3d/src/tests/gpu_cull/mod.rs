@@ -1,5 +1,7 @@
 use super::*;
+use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
+use acacia_render::engine::{NativeRenderFeature, RhiRenderGraph};
 use acacia_render::pass::PassKind;
 
 fn default_feature() -> AcaciaGpuCullFeature {
@@ -109,7 +111,7 @@ fn zero_max_instances_sizes() {
 fn build_graph(feature: &AcaciaGpuCullFeature) -> RhiRenderGraph {
     let world = World::new();
     let mut graph = RhiRenderGraph::new(1920, 1080);
-    acacia_render::engine::run_feature_passes(&feature, &mut graph, &world);
+    acacia_render::engine::run_feature_passes(feature, &mut graph, &world);
     graph
 }
 

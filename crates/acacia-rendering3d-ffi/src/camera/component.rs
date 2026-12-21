@@ -51,7 +51,6 @@ fn pending_camera_from_ffi(ffi: FfiCamera3D) -> crate::overlays::PendingCamera3D
         environment_effects: ffi.environment_effects,
         has_exposure_mode: ffi.has_exposure_mode,
         exposure_metering: ffi.exposure_metering.0,
-        effects: ffi.effects,
         renderer_id: ffi.renderer_id,
     }
 }
@@ -102,7 +101,6 @@ fn ffi_from_pending_camera(pending: crate::overlays::PendingCamera3D) -> FfiCame
         environment_effects: pending.environment_effects,
         has_exposure_mode: pending.has_exposure_mode,
         exposure_metering: super::FfiExposureMetering(pending.exposure_metering),
-        effects: pending.effects,
         renderer_id: pending.renderer_id,
     }
 }

@@ -1,3 +1,4 @@
+pub mod camera_overrides;
 pub mod gpu_resources;
 pub mod graphics;
 mod loaded_asset;
@@ -11,6 +12,13 @@ pub mod screen_capture;
 pub mod text_renderer;
 pub mod texture;
 
+use camera_overrides::{
+    acacia_camera_render_overrides_add, acacia_camera_render_overrides_clear_all,
+    acacia_camera_render_overrides_clear_feature_enabled, acacia_camera_render_overrides_clear_feature_setting,
+    acacia_camera_render_overrides_get_feature_enabled, acacia_camera_render_overrides_get_feature_setting,
+    acacia_camera_render_overrides_is_empty, acacia_camera_render_overrides_remove,
+    acacia_camera_render_overrides_set_feature_enabled, acacia_camera_render_overrides_set_feature_setting,
+};
 use graphics::acacia_graphics_snapshot;
 pub use registration::register;
 use render_pipeline::{
@@ -156,6 +164,16 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_compute_pass_allow_pass_culling,
         acacia_compute_pass_dispatch,
         acacia_render_zones_get,
+        acacia_camera_render_overrides_add,
+        acacia_camera_render_overrides_remove,
+        acacia_camera_render_overrides_is_empty,
+        acacia_camera_render_overrides_get_feature_enabled,
+        acacia_camera_render_overrides_set_feature_enabled,
+        acacia_camera_render_overrides_clear_feature_enabled,
+        acacia_camera_render_overrides_get_feature_setting,
+        acacia_camera_render_overrides_set_feature_setting,
+        acacia_camera_render_overrides_clear_feature_setting,
+        acacia_camera_render_overrides_clear_all,
         acacia_text_renderer_add,
         acacia_text_renderer_get,
         acacia_text_renderer_remove,

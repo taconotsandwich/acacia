@@ -59,6 +59,7 @@ fn renderer(name: &str, asset_type: &str, rendering_path: Option<i64>, features:
                 order: None,
             })
             .collect(),
+        drawn_pass_tags: Vec::new(),
     };
     BakedRenderer {
         id: AssetId::from_stable_name(name),

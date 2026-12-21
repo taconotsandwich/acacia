@@ -2,6 +2,7 @@ use super::*;
 use acacia_gpu::GpuTextureId;
 use acacia_render::CameraSourceKind;
 use acacia_render::debug::compiled_pass_names;
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render::settings::AcaciaRenderPipelineAsset;
 use acacia_render3d::ExposureSettings;
 use acacia_rhi::TextureFormat;

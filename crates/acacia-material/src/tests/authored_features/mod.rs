@@ -162,6 +162,7 @@ fn renderer_with_shadow(enabled: bool, settings: Table) -> AcaciaRendererConfig 
             event: None,
             order: None,
         }],
+        drawn_pass_tags: Vec::new(),
     }
 }
 

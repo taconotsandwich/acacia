@@ -2,8 +2,8 @@ use acacia_app::App;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_post::{AcaciaMotionBlurFeature, MotionBlurConfig};
-use acacia_render::{AcaciaRenderer, FrameTarget};
-use acacia_render3d::{Camera3D, CameraEffects, MeshFilter, MeshRenderer};
+use acacia_render::{AcaciaRenderer, CameraRenderOverrides, FrameTarget};
+use acacia_render3d::{Camera3D, MeshFilter, MeshRenderer};
 use glam::Vec2;
 
 use crate::motion_vectors::{covering, spawn_cube, unlit_blue};
@@ -23,9 +23,10 @@ impl BlurView {
         app.world.register_component::<MeshFilter>("MeshFilter");
         app.world.register_component::<MeshRenderer>("MeshRenderer");
         app.world
-            .get_component_mut::<Camera3D>(camera)
-            .unwrap()
-            .set_effects(CameraEffects::MOTION_BLUR);
+            .register_component::<CameraRenderOverrides>("CameraRenderOverrides");
+        let mut overrides = CameraRenderOverrides::default();
+        overrides.set_feature_enabled("acacia::motion_blur", true);
+        app.world.add_component(camera, overrides);
         let cube = spawn_cube(&mut app, unlit_blue(), Vec2::new(8.0, 24.0));
         spawn_cube(&mut app, unlit_blue(), Vec2::new(44.0, 24.0));
         let pipeline = app.world.resource_mut::<AcaciaRenderer>();
@@ -74,11 +75,7 @@ fn movement_blurs_only_while_the_camera_opts_in_and_the_object_moves() {
         let stopped = view.frame(&gpu);
         assert!(Pixel::Reddish.matches(pixel(&stopped, 15)));
         assert!(Pixel::Bluish.matches(pixel(&stopped, 16)));
-        view.app
-            .world
-            .get_component_mut::<Camera3D>(view.camera)
-            .unwrap()
-            .set_effects(CameraEffects::NONE);
+        view.app.world.remove_component::<CameraRenderOverrides>(view.camera);
         view.move_cube(24.0);
         let disabled = view.frame(&gpu);
         assert!(Pixel::Reddish.matches(pixel(&disabled, 23)));
@@ -112,12 +109,16 @@ fn camera_movement_blurs_static_objects() {
     let mut view = BlurView::new(&gpu, 1, 1.0);
     view.move_cube(16.0);
     view.frame(&gpu);
-    view.app
+    let current = *view.app.world.get_component::<WorldTransform3D>(view.camera).unwrap();
+    *view
+        .app
         .world
         .get_component_mut::<WorldTransform3D>(view.camera)
-        .unwrap()
-        .position()
-        .x += 8.0;
+        .unwrap() = acacia_ecs::engine::world_transform_3d(
+        current.position() + glam::Vec3::new(8.0, 0.0, 0.0),
+        current.rotation(),
+        current.scale(),
+    );
     let moving = view.frame(&gpu);
     let edge = pixel(&moving, 24);
     assert!(edge[0] >= 48 && edge[2] >= 24, "camera-motion edge: {edge:?}");
@@ -159,11 +160,7 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
     };
     for samples in [1, 4] {
         let mut view = BlurView::new(&gpu, samples, 1.0);
-        view.app
-            .world
-            .get_component_mut::<Camera3D>(view.camera)
-            .unwrap()
-            .set_effects(CameraEffects::NONE);
+        view.app.world.remove_component::<CameraRenderOverrides>(view.camera);
         acacia_zone::engine::Zones::install(&mut view.app.world);
         acacia_post::install_fullscreen_pipelines(&mut view.app.world);
         let binding = view

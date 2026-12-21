@@ -40,6 +40,7 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
             event: None,
             order: None,
         }],
+        drawn_pass_tags: Vec::new(),
     };
     let id = acacia_core::AssetId::from_stable_name("no-post-2d-renderer");
     let manifest = acacia_loader::RendererManifest {

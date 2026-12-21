@@ -2415,7 +2415,6 @@ struct acacia_camera3_d {
     uint8_t environment_effects;
     uint8_t has_exposure_mode;
     acacia_exposure_metering exposure_metering;
-    uint8_t effects;
     uint8_t renderer_id[16];
 };
 
@@ -4696,6 +4695,16 @@ acacia_status_code acacia_compute_pass_set_global_texture(const uint8_t* name_pt
 acacia_status_code acacia_compute_pass_set_keyword(const uint8_t* name_ptr, int32_t name_len, uint8_t enabled);
 acacia_status_code acacia_compute_pass_allow_pass_culling(uint8_t allow);
 acacia_status_code acacia_compute_pass_dispatch(uint64_t shader_handle, const uint8_t* kernel_ptr, int32_t kernel_len, uint32_t groups_x, uint32_t groups_y, uint32_t groups_z);
+acacia_status_code acacia_camera_render_overrides_add(acacia_entity entity);
+acacia_status_code acacia_camera_render_overrides_remove(acacia_entity entity);
+acacia_status_code acacia_camera_render_overrides_is_empty(acacia_entity entity, uint8_t* out_empty);
+acacia_status_code acacia_camera_render_overrides_get_feature_enabled(acacia_entity entity, const uint8_t* feature_id_ptr, int32_t feature_id_len, uint8_t* out_has_value, uint8_t* out_enabled);
+acacia_status_code acacia_camera_render_overrides_set_feature_enabled(acacia_entity entity, const uint8_t* feature_id_ptr, int32_t feature_id_len, uint8_t enabled);
+acacia_status_code acacia_camera_render_overrides_clear_feature_enabled(acacia_entity entity, const uint8_t* feature_id_ptr, int32_t feature_id_len, uint8_t* out_removed);
+acacia_status_code acacia_camera_render_overrides_get_feature_setting(acacia_entity entity, const uint8_t* feature_id_ptr, int32_t feature_id_len, const uint8_t* key_ptr, int32_t key_len, uint8_t* out_has_value, uint8_t* out_kind, uint8_t* out_value_ptr, uint32_t value_capacity, uint32_t* out_required);
+acacia_status_code acacia_camera_render_overrides_set_feature_setting(acacia_entity entity, const uint8_t* feature_id_ptr, int32_t feature_id_len, const uint8_t* key_ptr, int32_t key_len, uint8_t kind, const uint8_t* value_ptr, int32_t value_len);
+acacia_status_code acacia_camera_render_overrides_clear_feature_setting(acacia_entity entity, const uint8_t* feature_id_ptr, int32_t feature_id_len, const uint8_t* key_ptr, int32_t key_len, uint8_t* out_removed);
+acacia_status_code acacia_camera_render_overrides_clear_all(acacia_entity entity);
 acacia_status_code acacia_render_zones_get(uint8_t* out_has_zones, uint8_t* out_dimension, uint8_t* out_has_anchor, acacia_entity* out_anchor, uint64_t* out_query);
 acacia_status_code acacia_rigidbody3d_get(acacia_entity entity, acacia_rigidbody3_d* out);
 acacia_status_code acacia_rigidbody3d_set(acacia_entity entity, const acacia_rigidbody3_d* data);

@@ -4,7 +4,9 @@ use acacia_render::camera::RenderViewSpace;
 use acacia_render::debug::{compiled_pass_names, pass_names, to_dot};
 use acacia_render::motion::MOTION_FORMAT;
 use acacia_render::reactive::REACTIVE_FORMAT;
-use acacia_render::{CameraSourceKind, FrameTargetKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget};
+use acacia_render::{
+    CameraRenderOverrides, CameraSourceKind, FrameTargetKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
+};
 use glam::{Mat4, Quat};
 
 #[test]
@@ -23,8 +25,12 @@ fn the_feature_names_and_describes_motion_blur() {
 fn motion_blur_reads_depth_motion_and_reactive_except_in_neighbour_pass() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<CameraRenderOverrides>("CameraRenderOverrides");
     let camera = world.spawn();
-    world.add_component(camera, Camera3D::default().with_effects(CameraEffects::MOTION_BLUR));
+    world.add_component(camera, Camera3D::default());
+    let mut overrides = CameraRenderOverrides::default();
+    overrides.set_feature_enabled("acacia::motion_blur", true);
+    world.add_component(camera, overrides);
     world.insert_resource(CurrentRenderCamera {
         entity: Some(camera),
         is_main: true,

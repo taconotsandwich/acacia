@@ -599,7 +599,7 @@ fn gpu_init_and_upload_planning_compute_growth_offsets_and_counts() {
 fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
     use crate::components::MeshFilter;
     use crate::skinned_mesh::SkinnedMeshRenderer;
-    use acacia_core::{Aabb3D, SkinInfluence};
+    use acacia_core::Aabb3D;
     use acacia_loader::Handle;
     use acacia_mesh::Mesh;
     use glam::Vec2;

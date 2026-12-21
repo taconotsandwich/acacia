@@ -41,7 +41,8 @@ fn entityless_output_rejects_different_missing_and_invalid_canonical_pose() {
     let original = *world.get_component::<WorldTransform3D>(entity).unwrap();
     // A magnitude-scaled matrix epsilon could admit this representable metre
     // at a large world translation. Identical canonical construction cannot.
-    world.get_component_mut::<WorldTransform3D>(entity).unwrap().position.x += 1.0;
+    *world.get_component_mut::<WorldTransform3D>(entity).unwrap() =
+        acacia_ecs::engine::world_transform_3d(original.position() + Vec3::X, original.rotation(), original.scale());
     assert!(SsrCamera::of(&world, &actual).is_none());
     *world.get_component_mut::<WorldTransform3D>(entity).unwrap() = original;
     assert!(world.set_component_enabled::<Camera3D>(entity, false));

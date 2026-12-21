@@ -1,6 +1,7 @@
 use acacia_binary::{Table, Value};
+use acacia_render::CameraSourceKind;
 use acacia_render::config::{FeatureSettingError, RenderConfigError, RenderFeatureDescriptor};
-use acacia_render::{AcaciaRenderFeature, CameraSourceKind};
+use acacia_render::engine::NativeRenderFeature;
 
 use super::*;
 use crate::{AntiAliasingMode, BloomConfig, ColorGradingMode};

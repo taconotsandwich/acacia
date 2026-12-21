@@ -49,7 +49,7 @@ pub use validation::{is_2d_renderer_config, render_target_settings_from_config, 
 /// not by the authored asset type; the compiler translates each through the
 /// descriptor its package registered, so the applied config speaks a single
 /// vocabulary.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct AcaciaRendererConfig {
     #[serde(rename = "type", default)]
@@ -68,6 +68,10 @@ pub struct AcaciaRendererConfig {
     pub settings: acacia_binary::Table,
     #[serde(default)]
     pub features: Vec<AcaciaRenderFeatureConfig>,
+    /// Custom [`MaterialPassTag`](crate::material::MaterialPassTag) values this
+    /// renderer draws in addition to [`MaterialPassTag::BUILT_IN`](crate::material::MaterialPassTag::BUILT_IN).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drawn_pass_tags: Vec<crate::material::MaterialPassTag>,
 }
 
 /// Supported HDR scene color target formats for project render target settings.

@@ -1,10 +1,10 @@
 //! Depth of field from the lens of the 3D camera being rendered.
 //!
 //! [`AcaciaDepthOfFieldFeature`] blurs what lies off the plane a camera's lens
-//! focuses on, for the cameras whose effects name
-//! [`CameraEffects::DEPTH_OF_FIELD`], by as much as a thin lens of the
-//! camera's focal length, aperture and focus distance would. It adds three
-//! passes:
+//! focuses on, for the cameras that enable `acacia::depth_of_field` through
+//! [`acacia_render::CameraRenderOverrides`] or an active [`crate::DepthOfFieldOverride`]
+//! zone, by as much as a thin lens of the camera's focal length, aperture and
+//! focus distance would. It adds three passes:
 //!
 //! 1. `dof_setup` halves the scene colour into `dof_half`, with each texel's
 //!    circle of confusion in alpha.
@@ -18,7 +18,7 @@
 
 pub(crate) mod gpu;
 
-use acacia_core::{SettingBlock, SettingSchema};
+use acacia_core::{SettingBlock, SettingSchema, SettingValue};
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{f32_field, setting_f32};
 use std::f32::consts::{FRAC_PI_2, TAU};
@@ -30,7 +30,7 @@ use acacia_render::RenderPassEvent;
 use acacia_render::camera::CurrentRenderCamera;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::{RenderResources, RenderTargetSettings, ResourceSizing, VirtualResourceId, engine::RhiRenderGraph};
-use acacia_render3d::{Camera3D, CameraEffects};
+use acacia_render3d::Camera3D;
 use acacia_rhi::TextureFormat;
 
 use crate::fullscreen::linear_sampler;
@@ -99,14 +99,10 @@ impl Default for AcaciaDepthOfFieldFeature {
     }
 }
 
-/// The thin lens `camera` blurs its view with, or `None` when it draws no
-/// depth of field: its effects leave depth of field out, it is
+/// The thin lens `camera` blurs its view with, or `None` when the camera is
 /// orthographic, its lens has no aperture or sensor, or `max_blur_radius`
 /// allows no blur.
 pub(crate) fn lens_params(camera: &Camera3D, max_blur_radius: f32) -> Option<DepthOfFieldParamsGpu> {
-    if !camera.effects().contains(CameraEffects::DEPTH_OF_FIELD) {
-        return None;
-    }
     let lens = camera.lens();
     let positive = |value: f32| value.is_finite() && value > 0.0;
     if !positive(lens.aperture) || !positive(lens.sensor_height) || !positive(max_blur_radius) {
@@ -161,16 +157,23 @@ pub(crate) fn current_lens_params(world: &World, max_blur_radius: f32) -> Option
     if !crate::camera_effect_availability::available_in_view(world) {
         return None;
     }
-    let mut camera = world.get_component::<Camera3D>(entity)?.clone();
-    let base = DepthOfFieldConfig { max_blur_radius };
-    let settings = crate::zone::in_view(
-        world,
-        crate::DepthOfFieldOverride::from_base(camera.effects().contains(CameraEffects::DEPTH_OF_FIELD), base),
-    )
-    .applied_to(base)?;
-    let mut effects = camera.effects();
-    effects.set(CameraEffects::DEPTH_OF_FIELD, true);
-    camera.set_effects(effects);
+    let camera = world.get_component::<Camera3D>(entity)?;
+    let overrides = acacia_render::engine::current_camera_render_overrides(world);
+    let camera_enabled = overrides
+        .as_ref()
+        .and_then(|o| o.feature_enabled("acacia::depth_of_field"))
+        .unwrap_or(false);
+    let mut base = DepthOfFieldConfig { max_blur_radius };
+    if let Some(SettingValue::F32(radius)) = overrides
+        .as_ref()
+        .and_then(|o| o.feature_setting("acacia::depth_of_field", "max_blur_radius"))
+        && radius.is_finite()
+        && (0.0..=0.1).contains(radius)
+    {
+        base.max_blur_radius = *radius;
+    }
+    let settings =
+        crate::zone::in_view(world, crate::DepthOfFieldOverride::from_base(camera_enabled, base)).applied_to(base)?;
     lens_params(&camera, settings.max_blur_radius)
 }
 
@@ -287,6 +290,14 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaDepthOfFieldFeature {
             max_blur_radius: setting_f32(settings, "max_blur_radius")?,
         };
         Ok(())
+    }
+
+    fn handles_camera_override_disable(&self) -> bool {
+        true
+    }
+
+    fn handles_camera_override_settings(&self) -> bool {
+        true
     }
 }
 

@@ -4,7 +4,7 @@
 //! a new HDR target consumed by downstream tonemapping, backed by the shared
 //! [`acacia_render::filters`] color-matrix pass.
 
-use acacia_core::{SettingBlock, SettingSchema};
+use acacia_core::{SettingBlock, SettingSchema, SettingValue};
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_render::RenderPassEvent;
@@ -96,10 +96,64 @@ impl AcaciaColorGradingFeature {
         self.config
     }
 
-    /// The settings of the view being built: this feature's, with the
-    /// grading of the view's zones blended in.
+    /// The settings of the view being built: this feature's, layered with any
+    /// per-camera overrides and then the view's spatial zones (`renderer <
+    /// CameraRenderOverrides < Zone`).
     pub(crate) fn view_config(&self, world: &World) -> ColorGradingConfig {
-        in_view(world, ColorGradingOverride::from_base(&self.config)).applied_to(self.config)
+        let mut base = self.config;
+        let mut active_mode = if base.mode == ColorGradingMode::Off {
+            ColorGradingMode::Simple
+        } else {
+            base.mode
+        };
+        if let Some(overrides) = acacia_render::engine::current_camera_render_overrides(world) {
+            if let Some(SettingValue::Enum(mode)) = overrides.feature_setting(self.id(), "mode") {
+                base.mode = if *mode == 0 {
+                    ColorGradingMode::Off
+                } else {
+                    active_mode = ColorGradingMode::Simple;
+                    ColorGradingMode::Simple
+                };
+            }
+            if let Some(SettingValue::F32(v)) = overrides.feature_setting(self.id(), "post_exposure")
+                && v.is_finite()
+            {
+                base.post_exposure = *v;
+            }
+            if let Some(SettingValue::F32(v)) = overrides.feature_setting(self.id(), "contrast")
+                && v.is_finite()
+            {
+                base.contrast = *v;
+            }
+            if let Some(SettingValue::F32(v)) = overrides.feature_setting(self.id(), "saturation")
+                && v.is_finite()
+            {
+                base.saturation = *v;
+            }
+            if let Some(SettingValue::F32(v)) = overrides.feature_setting(self.id(), "temperature")
+                && v.is_finite()
+            {
+                base.temperature = *v;
+            }
+            if let Some(SettingValue::F32(v)) = overrides.feature_setting(self.id(), "tint")
+                && v.is_finite()
+            {
+                base.tint = *v;
+            }
+            if let Some(enabled) = overrides.feature_enabled(self.id()) {
+                base.mode = if enabled { active_mode } else { ColorGradingMode::Off };
+            }
+        }
+        in_view(world, ColorGradingOverride::from_base(&base)).applied_to(ColorGradingConfig {
+            mode: active_mode,
+            ..base
+        })
+    }
+
+    fn camera_override_enables(&self, world: &World) -> bool {
+        acacia_render::engine::current_camera_render_overrides(world)
+            .and_then(|overrides| overrides.feature_enabled(self.id()))
+            == Some(true)
     }
 }
 
@@ -136,7 +190,7 @@ impl AcaciaRenderFeature for AcaciaColorGradingFeature {
 
     fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
         let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
-            if !self.is_active() {
+            if !self.is_active() && !self.camera_override_enables(world) {
                 return;
             }
             let config = self.view_config(world);
@@ -221,7 +275,10 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaColorGradingFeature {
     }
 
     fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
-        if !self.is_active() || !self.draws_in_output(world) || self.view_config(world).mode == ColorGradingMode::Off {
+        if (!self.is_active() && !self.camera_override_enables(world))
+            || !self.draws_in_output(world)
+            || self.view_config(world).mode == ColorGradingMode::Off
+        {
             return Ok(());
         }
         let Some(gpu) = world.get_resource::<GpuDevice>() else {
@@ -278,6 +335,14 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaColorGradingFeature {
             tint: setting_f32(settings, "tint")?,
         };
         Ok(())
+    }
+
+    fn handles_camera_override_disable(&self) -> bool {
+        true
+    }
+
+    fn handles_camera_override_settings(&self) -> bool {
+        true
     }
 }
 

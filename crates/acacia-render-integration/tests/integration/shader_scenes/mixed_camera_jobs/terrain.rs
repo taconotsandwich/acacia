@@ -319,6 +319,7 @@ fn lit_below_middle_with(
         } else {
             Vec::new()
         },
+        drawn_pass_tags: Vec::new(),
     };
     acacia_render::config::apply_authored_pipeline(&mut app.world, &config)
         .expect("the terrain's authored renderer applies");

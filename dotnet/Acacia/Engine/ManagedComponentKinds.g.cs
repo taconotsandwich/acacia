@@ -94,6 +94,7 @@ internal enum ManagedComponentKind : uint
     VolumetricFog = 83,
     AudioRoom = 84,
     AudioPortal = 85,
+    CameraRenderOverrides = 86,
 }
 
 internal enum NativeComponentCategory : uint
@@ -383,6 +384,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
         RegisterNativeKind<global::Acacia.Engine.Audio.AudioPortal>(ManagedComponentKind.AudioPortal);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+        RegisterNativeKind<global::Acacia.Engine.Rendering.CameraRenderOverrides>(ManagedComponentKind.CameraRenderOverrides);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -686,6 +690,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
             ManagedComponentKind.AudioPortal => new global::Acacia.Engine.Audio.AudioPortal(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+            ManagedComponentKind.CameraRenderOverrides => new global::Acacia.Engine.Rendering.CameraRenderOverrides(entity),
 #endif
             _ => null,
         };

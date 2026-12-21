@@ -48,8 +48,7 @@
         assert_eq!(std::mem::offset_of!(FfiCamera3D, environment_effects), 144);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, has_exposure_mode), 145);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_metering), 146);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, effects), 147);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 148);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 147);
     }
 
     #[test]
@@ -95,7 +94,6 @@
                 exposure_mode: FfiExposureMode::PHYSICAL,
                 has_exposure_mode: 1,
                 exposure_metering: FfiExposureMetering::SPOT,
-                effects: 1,
                 target_texture: 99,
                 zone_anchor: FfiEntity::from(acacia_core::Entity::new(9, 2)),
                 culling_mask: 0b101,
@@ -137,7 +135,6 @@
             assert_eq!(out.exposure_mode, FfiExposureMode::PHYSICAL);
             assert_eq!(out.has_exposure_mode, 1);
             assert_eq!(out.exposure_metering, FfiExposureMetering::SPOT);
-            assert_eq!(out.effects, 1);
             assert_eq!(out.exposure_min_ev100, -2.0);
             assert_eq!(out.exposure_max_ev100, 16.0);
             assert_eq!(out.exposure_dark_to_light_speed, 2.5);

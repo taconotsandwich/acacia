@@ -1,6 +1,6 @@
 //! Fullscreen tone mapping feature.
 
-use acacia_core::{SettingBlock, SettingSchema};
+use acacia_core::{SettingBlock, SettingSchema, SettingValue};
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
 use acacia_render::RenderPassEvent;
@@ -55,10 +55,19 @@ impl AcaciaTonemapFeature {
         }
     }
 
-    /// The settings of the view being built: this feature's, with the tone
-    /// mapping of the view's zones blended in.
+    /// The settings of the view being built: this feature's, layered with any
+    /// per-camera overrides and then the view's spatial zones (`renderer <
+    /// CameraRenderOverrides < Zone`).
     pub(crate) fn view_config(&self, world: &World) -> TonemapConfig {
-        in_view(world, TonemapOverride::from_base(&self.config)).applied_to(self.config.clone())
+        let mut base = self.config.clone();
+        if let Some(overrides) = acacia_render::engine::current_camera_render_overrides(world)
+            && let Some(SettingValue::F32(contrast)) = overrides.feature_setting(self.id(), "contrast")
+            && contrast.is_finite()
+            && *contrast >= 0.0
+        {
+            base.contrast = *contrast;
+        }
+        in_view(world, TonemapOverride::from_base(&base)).applied_to(base)
     }
 }
 
@@ -192,6 +201,10 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaTonemapFeature {
             contrast: setting_f32(settings, "contrast")?,
         };
         Ok(())
+    }
+
+    fn handles_camera_override_settings(&self) -> bool {
+        true
     }
 }
 

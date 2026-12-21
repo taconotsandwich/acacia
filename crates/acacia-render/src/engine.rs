@@ -20,6 +20,13 @@ use crate::world_text::TextRenderer;
 
 pub use crate::allocator::{PhysicalResource, ResourceAllocations};
 pub use crate::builder::PassBuilder;
+pub use crate::camera_overrides::{
+    CameraOverrideFeatureCache, CameraRenderOverridesWriteError, CurrentCameraRenderOverrides, apply_clear_all,
+    apply_clear_feature_enabled, apply_clear_feature_setting, apply_set_feature_enabled, apply_set_feature_setting,
+    camera_render_overrides_bit_eq, check_feature_id, check_setting_key, check_setting_value,
+    current_camera_render_overrides, setting_value_from_binary_value, setting_value_kind_from_u8,
+    setting_value_kind_to_u8, setting_value_to_binary_value,
+};
 pub use crate::compile::{CompiledGraph, ResourceLifetime};
 pub use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use crate::feature::NativeRenderFeature;

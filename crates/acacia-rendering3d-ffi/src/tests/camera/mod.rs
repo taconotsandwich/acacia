@@ -26,6 +26,5 @@ mod cases {
     include!("exposure.rs");
     include!("convergence.rs");
     include!("cut.rs");
-    include!("effects.rs");
     include!("buffers.rs");
 }

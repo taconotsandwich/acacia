@@ -11,8 +11,8 @@ use acacia_gpu::GpuDevice;
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{AcaciaDepthOfFieldFeature, DepthOfFieldConfig};
-use acacia_render::{AcaciaRenderer, CameraViewport, FrameTarget, RenderTargetSettings};
-use acacia_render3d::{Camera3D, CameraEffects, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
+use acacia_render::{AcaciaRenderer, CameraRenderOverrides, CameraViewport, FrameTarget, RenderTargetSettings};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use glam::{Quat, Vec3};
 
 use super::{Pixel, SIZE, composed_mixed_app, loaded, pixel, render, unlit_blue};
@@ -72,11 +72,28 @@ fn spawn_blue_plane(app: &mut App) {
     spawn_box(app, unlit_blue(), Vec3::new(-2.0, 0.0, 0.0), Vec3::new(4.0, 4.0, 0.01));
 }
 
-/// Give `camera3d` the `effects` and an f/1 lens focused at
-/// `focus_distance`.
-fn set_lens(app: &mut App, camera3d: Entity, effects: CameraEffects, focus_distance: f32) {
+/// Give `camera3d` depth-of-field override state `dof_enabled` and an f/1 lens
+/// focused at `focus_distance`.
+fn set_lens(app: &mut App, camera3d: Entity, dof_enabled: bool, focus_distance: f32) {
+    app.world
+        .register_component::<CameraRenderOverrides>("CameraRenderOverrides");
+    let mut overrides = app
+        .world
+        .get_component::<CameraRenderOverrides>(camera3d)
+        .map(|c| c.clone())
+        .unwrap_or_default();
+    if dof_enabled {
+        overrides.set_feature_enabled("acacia::depth_of_field", true);
+        app.world.add_component(camera3d, overrides);
+    } else {
+        overrides.clear_feature_enabled("acacia::depth_of_field");
+        if overrides.is_empty() {
+            app.world.remove_component::<CameraRenderOverrides>(camera3d);
+        } else {
+            app.world.add_component(camera3d, overrides);
+        }
+    }
     let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
-    camera.set_effects(effects);
     let mut lens = camera.lens();
     lens.aperture = 1.0;
     lens.focus_distance = focus_distance;
@@ -122,7 +139,7 @@ fn check_depth_of_field(gpu: &GpuDevice, samples: u32, scale: f32) {
     add_depth_of_field(&mut app, 0.1);
 
     // Without the effect the edge is sharp, whatever the lens.
-    set_lens(&mut app, camera3d, CameraEffects::NONE, 0.1);
+    set_lens(&mut app, camera3d, false, 0.1);
     let sharp = render(&mut app, &target, gpu);
     let got = COLUMNS.map(|x| pixel(&sharp, x));
     assert!(
@@ -133,7 +150,7 @@ fn check_depth_of_field(gpu: &GpuDevice, samples: u32, scale: f32) {
 
     // Focused on the plane, the lens blurs the clear far behind it by under
     // half a pixel, which leaves the view as it was.
-    set_lens(&mut app, camera3d, CameraEffects::DEPTH_OF_FIELD, 2.0);
+    set_lens(&mut app, camera3d, true, 2.0);
     let focused = render(&mut app, &target, gpu);
     assert!(
         focused == sharp,
@@ -143,7 +160,7 @@ fn check_depth_of_field(gpu: &GpuDevice, samples: u32, scale: f32) {
     // Focused at 10 cm, it blurs the plane and the clear by the largest
     // radius, a tenth of the view or 6.4 output pixels at any scale: the edge
     // mixes the two, and what lies further from it keeps its colour.
-    set_lens(&mut app, camera3d, CameraEffects::DEPTH_OF_FIELD, 0.1);
+    set_lens(&mut app, camera3d, true, 0.1);
     let blurred = render(&mut app, &target, gpu);
     let got = COLUMNS.map(|x| pixel(&blurred, x));
     assert!(
@@ -179,13 +196,14 @@ fn check_split_screen(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, came
         .add_component(right, camera.with_priority(1).with_viewport(half(0.5)));
     app.world.add_component(right, at_z2());
 
-    let (none, blur) = (CameraEffects::NONE, CameraEffects::DEPTH_OF_FIELD);
-    for effects in [[blur, none], [none, blur]] {
-        set_lens(app, camera3d, effects[0], 0.1);
-        set_lens(app, right, effects[1], 0.1);
+    for dof_pair in [[true, false], [false, true]] {
+        set_lens(app, camera3d, dof_pair[0], 0.1);
+        set_lens(app, right, dof_pair[1], 0.1);
         let pixels = render(app, target, gpu);
-        for (side, (columns, effects)) in ["left", "right"].into_iter().zip(HALF_COLUMNS.into_iter().zip(effects)) {
-            let blurred = effects.contains(blur);
+        for (side, (columns, blurred)) in ["left", "right"]
+            .into_iter()
+            .zip(HALF_COLUMNS.into_iter().zip(dof_pair))
+        {
             let got = columns.map(|x| pixel(&pixels, x));
             assert!(
                 shows_edge(got, blurred),
@@ -196,8 +214,8 @@ fn check_split_screen(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, came
         }
     }
 
-    set_lens(app, camera3d, blur, 0.1);
-    set_lens(app, right, blur, 0.1);
+    set_lens(app, camera3d, true, 0.1);
+    set_lens(app, right, true, 0.1);
     let features = app
         .world
         .resource::<AcaciaRenderer>()
@@ -217,7 +235,13 @@ fn check_split_screen(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, came
                 shows_edge(got, camera != suppressed),
                 "view gate changed another output at {config}: {got:?}"
             );
-            assert_eq!(app.world.get_component::<Camera3D>(camera).unwrap().effects(), blur);
+            assert_eq!(
+                app.world
+                    .get_component::<CameraRenderOverrides>(camera)
+                    .unwrap()
+                    .feature_enabled("acacia::depth_of_field"),
+                Some(true)
+            );
         }
     }
     app.world.remove_resource::<acacia_post::CameraEffectAvailability>();
@@ -285,7 +309,7 @@ fn a_camera3d_spreads_highlights_out_of_focus_into_the_shape_of_its_lens_blades(
     // A blur wider than a renderer's settings allow, a radius of 19 pixels,
     // so its shape spans enough of the view to read.
     add_depth_of_field(&mut app, 0.3);
-    set_lens(&mut app, camera3d, CameraEffects::DEPTH_OF_FIELD, 0.03);
+    set_lens(&mut app, camera3d, true, 0.03);
     let mut heights = |blade_rotation: f32| {
         let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
         let mut lens = camera.lens();
@@ -331,7 +355,7 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
         look_at_z0_from_z2(&mut app, camera, 1.0);
         spawn_blue_plane(&mut app);
         add_depth_of_field(&mut app, 0.1);
-        set_lens(&mut app, camera, CameraEffects::NONE, 0.1);
+        set_lens(&mut app, camera, false, 0.1);
         acacia_zone::engine::Zones::install(&mut app.world);
         acacia_post::install_fullscreen_pipelines(&mut app.world);
         let binding = app

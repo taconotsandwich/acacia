@@ -1,21 +1,33 @@
-//! The editor camera following the lens and effects of the camera the
+//! The editor camera following the lens and render overrides of the camera the
 //! runtime would draw from.
 
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_post::CameraEffectAvailability;
-use acacia_render3d::{Camera3D, CameraEffects, CameraLens};
+use acacia_render::CameraRenderOverrides;
+use acacia_render::engine::camera_render_overrides_bit_eq;
+use acacia_render3d::{Camera3D, CameraLens};
 
 use super::runtime_camera;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone)]
 pub(super) struct FollowedCameraEffects {
     source: Option<Entity>,
     lens: [u32; 5],
-    effects: CameraEffects,
+    overrides: CameraRenderOverrides,
 }
 
-/// Copy the active camera's lens and effects onto the editor camera, or
+impl PartialEq for FollowedCameraEffects {
+    fn eq(&self, other: &Self) -> bool {
+        self.source == other.source
+            && self.lens == other.lens
+            && camera_render_overrides_bit_eq(&self.overrides, &other.overrides)
+    }
+}
+
+impl Eq for FollowedCameraEffects {}
+
+/// Copy the active camera's lens and render overrides onto the editor camera, or
 /// drop them when `follow` is off; whether the followed state changed.
 pub(super) fn sync(
     world: &mut World,
@@ -24,9 +36,16 @@ pub(super) fn sync(
     follow: bool,
 ) -> bool {
     let source = follow.then(|| runtime_camera::active(world, camera)).flatten();
-    let (source, lens, effects) = source.map_or(
-        (None, CameraLens::default(), CameraEffects::NONE),
-        |(entity, camera)| (Some(entity), camera.lens(), camera.effects()),
+    let (source, lens, overrides) = source.map_or(
+        (None, CameraLens::default(), CameraRenderOverrides::default()),
+        |(entity, camera)| {
+            let overrides = world
+                .is_component_enabled::<CameraRenderOverrides>(entity)
+                .then(|| world.get_component::<CameraRenderOverrides>(entity).map(|c| c.clone()))
+                .flatten()
+                .unwrap_or_default();
+            (Some(entity), camera.lens(), overrides)
+        },
     );
     let state = FollowedCameraEffects {
         source,
@@ -37,15 +56,19 @@ pub(super) fn sync(
             lens.blade_count,
             lens.blade_rotation.to_bits(),
         ],
-        effects,
+        overrides: overrides.clone(),
     };
-    let changed = *followed != Some(state);
+    let changed = *followed != Some(state.clone());
     if changed {
         *followed = Some(state);
     }
     if let Some(editor) = world.get_component_mut::<Camera3D>(camera) {
         editor.set_lens(lens);
-        editor.set_effects(effects);
+    }
+    if overrides.is_empty() {
+        world.remove_component::<CameraRenderOverrides>(camera);
+    } else {
+        world.add_component(camera, overrides);
     }
     world.insert_resource(CameraEffectAvailability {
         camera,

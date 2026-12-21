@@ -9,6 +9,7 @@ use acacia_core::{SettingBlend, SettingBlock, SettingSchema, SettingValueKind};
 
 use super::FeatureSettingError;
 use super::settings::settings_block;
+use crate::material::MaterialPassTag;
 use crate::{CameraSourceKind, NativeRenderFeature, RenderPassEvent, RenderingPaths};
 
 /// A render feature as its package registers it with its constructor.
@@ -25,6 +26,7 @@ pub struct RenderFeatureDescriptor {
     order: i32,
     zone_override: Option<String>,
     yields_to: Option<&'static str>,
+    drawn_pass_tags: Vec<MaterialPassTag>,
 }
 
 impl RenderFeatureDescriptor {
@@ -46,6 +48,7 @@ impl RenderFeatureDescriptor {
             order: 0,
             zone_override: None,
             yields_to: None,
+            drawn_pass_tags: Vec::new(),
         }
     }
 
@@ -133,6 +136,18 @@ impl RenderFeatureDescriptor {
         Ok(self)
     }
 
+    /// Custom material pass tags this feature draws in addition to the
+    /// built-in tags.
+    #[must_use]
+    pub fn with_drawn_pass_tags(mut self, tags: impl IntoIterator<Item = MaterialPassTag>) -> Self {
+        for tag in tags {
+            if !self.drawn_pass_tags.contains(&tag) {
+                self.drawn_pass_tags.push(tag);
+            }
+        }
+        self
+    }
+
     /// The feature id.
     #[must_use]
     pub fn id(&self) -> &'static str {
@@ -192,6 +207,12 @@ impl RenderFeatureDescriptor {
     #[must_use]
     pub fn yields_to(&self) -> Option<&'static str> {
         self.yields_to
+    }
+
+    /// Custom material pass tags this feature declares it draws.
+    #[must_use]
+    pub fn drawn_pass_tags(&self) -> &[MaterialPassTag] {
+        &self.drawn_pass_tags
     }
 
     /// `table` read against this feature's settings schema.

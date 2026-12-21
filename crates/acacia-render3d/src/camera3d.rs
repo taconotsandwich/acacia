@@ -7,7 +7,6 @@ use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec3};
 
-use crate::camera_effects::CameraEffects;
 use crate::camera_lens::CameraLens;
 use crate::camera_selection3d::ExclusiveCamera3D;
 use crate::exposure::ExposureSettings;
@@ -52,9 +51,9 @@ fn default_iso() -> f32 {
 }
 
 /// The field order is the descriptor's field order, which is the order the
-/// inspector lays a camera out: framing, the lens and shutter, exposure, the
-/// lens effects, then whether it draws and when, then what it clears to, then
-/// where it draws and what it sees, then the renderer it draws with.
+/// inspector lays a camera out: framing, the lens and shutter, exposure,
+/// then whether it draws and when, then what it clears to, then where it draws
+/// and what it sees, then the renderer it draws with.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.render3d.Camera3D",
@@ -83,11 +82,6 @@ pub struct Camera3D {
     #[serde(default)]
     #[node_component(rename = "Exposure", group = ExposureSettings)]
     pub(crate) exposure: ExposureSettings,
-    /// The lens effects the camera draws with, when its renderer has the
-    /// features that draw them.
-    #[serde(default)]
-    #[node_component(rename = "Effects", group = CameraEffects)]
-    pub(crate) effects: CameraEffects,
     #[node_component(rename = "Priority")]
     pub(crate) priority: i32,
     #[node_component(rename = "ClearMode")]
@@ -207,7 +201,6 @@ impl Default for Camera3D {
             shutter_time: DEFAULT_SHUTTER_TIME,
             iso: DEFAULT_ISO,
             exposure: ExposureSettings::default(),
-            effects: CameraEffects::NONE,
             priority: 0,
             clear_mode: CameraClearMode::Sky,
             environment_effects: acacia_render::EnvironmentEffects::ALL,
@@ -291,20 +284,6 @@ impl Camera3D {
     #[must_use]
     pub const fn with_exposure(mut self, exposure: ExposureSettings) -> Self {
         self.exposure = exposure;
-        self
-    }
-
-    pub const fn effects(&self) -> CameraEffects {
-        self.effects
-    }
-
-    pub fn set_effects(&mut self, effects: CameraEffects) {
-        self.effects = effects;
-    }
-
-    #[must_use]
-    pub const fn with_effects(mut self, effects: CameraEffects) -> Self {
-        self.effects = effects;
         self
     }
 

@@ -113,8 +113,12 @@ ExposureMode = "Fixed"
 ExposureEv100 = 0.0
 LensAperture = 1.0
 LensFocusDistance = {focus}
-EffectsDepthOfField = {dof}
-EffectsMotionBlur = {blur}
+
+[node.components.CameraRenderOverrides]
+FeatureEnabled = [
+  {{ FeatureId = "acacia::depth_of_field", Enabled = {dof} }},
+  {{ FeatureId = "acacia::motion_blur", Enabled = {blur} }},
+]
 
 [[node]]
 id = "00000000-0000-4000-8000-000000000011"

@@ -218,7 +218,7 @@ fn system_autodestructs_after_recorded_points_expire() {
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.insert_resource(Time::default());
     std::thread::sleep(std::time::Duration::from_millis(2));
-    world.resource_mut::<Time>().update();
+    acacia_app::engine::TimeState::of_mut(world.resource_mut::<Time>()).update();
     let initial_time = world.resource::<Time>().total_secs() as f32;
 
     let entity = world.spawn();
@@ -239,7 +239,7 @@ fn system_autodestructs_after_recorded_points_expire() {
     assert!(world.is_alive(entity));
 
     std::thread::sleep(std::time::Duration::from_millis(2));
-    world.resource_mut::<Time>().update();
+    acacia_app::engine::TimeState::of_mut(world.resource_mut::<Time>()).update();
     system.run(&mut world);
     system.flush_commands(&mut world);
 

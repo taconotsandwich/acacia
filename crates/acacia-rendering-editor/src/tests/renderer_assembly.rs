@@ -43,6 +43,7 @@ fn renderer(name: &str, overlay: bool) -> acacia_loader::BakedRenderer {
             event: None,
             order: None,
         }],
+        drawn_pass_tags: Vec::new(),
     };
     acacia_loader::BakedRenderer {
         id: acacia_core::AssetId::from_stable_name(name),

@@ -1803,6 +1803,8 @@ files = [
 requirements = [["acacia-rendering"]]
 files = [
   "Rendering/FontAsset.cs",
+  "Rendering/CameraRenderOverrides.cs",
+  "Enablement/CameraRenderOverrides.g.cs",
   "Rendering/TextRenderer.cs",
   "Enablement/TextRenderer.g.cs",
   "Gizmos/GizmoAsset2D.cs",
@@ -1950,7 +1952,6 @@ files = [
   "Rendering3D/Camera3D.Exposure.cs",
   "Rendering3D/ExposureSettings.cs",
   "Rendering3D/Camera3D.Rendering.cs",
-  "Rendering3D/CameraEffects.cs",
   "Rendering3D/CameraLens.cs",
   "Rendering3D/EnvironmentEffects.cs",
   "Enablement/Camera3D.g.cs",

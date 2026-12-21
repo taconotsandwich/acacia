@@ -8,7 +8,7 @@
 //! 3. `bloom_combine` adds the blurred bloom into a full-resolution
 //!    `bloomed_hdr` target.
 
-use acacia_core::{SettingBlock, SettingSchema};
+use acacia_core::{SettingBlock, SettingSchema, SettingValue};
 use acacia_render::config::FeatureSettingError;
 use acacia_render::config::settings::{f32_field, setting_f32, setting_u32, u32_field};
 use std::sync::Arc;
@@ -112,10 +112,46 @@ impl AcaciaBloomFeature {
         self.config
     }
 
-    /// The settings of the view being built: this feature's, with the bloom
-    /// of the view's zones blended in.
+    /// The settings of the view being built: this feature's, layered with any
+    /// per-camera overrides and then the view's spatial zones (`renderer <
+    /// CameraRenderOverrides < Zone`).
     pub(crate) fn view_config(&self, world: &World) -> BloomConfig {
-        in_view(world, BloomOverride::from_base(&self.config)).applied_to(self.config)
+        let mut base = self.config;
+        if let Some(overrides) = acacia_render::engine::current_camera_render_overrides(world) {
+            if let Some(enabled) = overrides.feature_enabled(self.id()) {
+                base.enabled = enabled;
+            }
+            if let Some(SettingValue::F32(threshold)) = overrides.feature_setting(self.id(), "threshold")
+                && threshold.is_finite()
+                && *threshold >= 0.0
+            {
+                base.threshold = *threshold;
+            }
+            if let Some(SettingValue::F32(intensity)) = overrides.feature_setting(self.id(), "intensity")
+                && intensity.is_finite()
+                && *intensity >= 0.0
+            {
+                base.intensity = *intensity;
+            }
+            if let Some(SettingValue::F32(scatter)) = overrides.feature_setting(self.id(), "scatter")
+                && scatter.is_finite()
+                && (0.0..=1.0).contains(scatter)
+            {
+                base.scatter = *scatter;
+            }
+            if let Some(SettingValue::U32(max_iterations)) = overrides.feature_setting(self.id(), "max_iterations")
+                && *max_iterations >= 1
+            {
+                base.max_iterations = *max_iterations;
+            }
+        }
+        in_view(world, BloomOverride::from_base(&base)).applied_to(base)
+    }
+
+    fn camera_override_enables(&self, world: &World) -> bool {
+        acacia_render::engine::current_camera_render_overrides(world)
+            .and_then(|overrides| overrides.feature_enabled(self.id()))
+            == Some(true)
     }
 }
 
@@ -152,7 +188,7 @@ impl AcaciaRenderFeature for AcaciaBloomFeature {
 
     fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
         let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, world| {
-            if !self.is_active() {
+            if !self.is_active() && !self.camera_override_enables(world) {
                 return;
             }
             let config = self.view_config(world);
@@ -341,7 +377,10 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaBloomFeature {
     }
 
     fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
-        if !self.is_active() || !self.draws_in_output(world) || !self.view_config(world).enabled {
+        if (!self.is_active() && !self.camera_override_enables(world))
+            || !self.draws_in_output(world)
+            || !self.view_config(world).enabled
+        {
             return Ok(());
         }
         let Some(gpu) = world.get_resource::<GpuDevice>() else {
@@ -383,6 +422,14 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaBloomFeature {
             max_iterations: setting_u32(settings, "max_iterations")?,
         };
         Ok(())
+    }
+
+    fn handles_camera_override_disable(&self) -> bool {
+        true
+    }
+
+    fn handles_camera_override_settings(&self) -> bool {
+        true
     }
 }
 

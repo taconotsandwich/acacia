@@ -60,7 +60,6 @@ public sealed partial class Camera3D : Component3D
             ExposureMode = global::Acacia.Engine.Rendering3D.ExposureMode.Fixed,
             HasExposureMode = 0,
             ExposureMetering = ExposureMetering.Average,
-            Effects = 0,
         };
 
     private unsafe FfiCamera3D ReadNativeCamera()
@@ -288,32 +287,6 @@ public sealed partial class Camera3D : Component3D
             {
                 var data = ReadNativeCamera();
                 data.Iso = value;
-                WriteNativeCamera(data);
-            }
-        }
-    }
-
-    /// <summary>
-    /// The lens effects this camera draws, such as depth of field from its <see cref="Lens"/>.
-    /// None by default.
-    /// </summary>
-    public CameraEffects Effects
-    {
-        get
-        {
-            unsafe
-            {
-                return (CameraEffects)ReadNativeCamera().Effects;
-            }
-        }
-        set
-        {
-            if ((value & ~(CameraEffects.DepthOfField | CameraEffects.MotionBlur)) != 0)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown CameraEffects flag value.");
-            unsafe
-            {
-                var data = ReadNativeCamera();
-                data.Effects = (byte)value;
                 WriteNativeCamera(data);
             }
         }

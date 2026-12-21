@@ -40,6 +40,7 @@ fn empty_3d_config() -> AcaciaRendererConfig {
         rendering_path: Some(crate::engine::rendering_path_authored(RenderingPath::Forward)),
         settings: acacia_binary::Table::new(),
         features: Vec::new(),
+        drawn_pass_tags: Vec::new(),
     }
 }
 

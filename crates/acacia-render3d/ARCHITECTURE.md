@@ -28,7 +28,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `plugin` | `RenderPlugin3D`: installs the render core, `LightPlugin3D`, components, resources, the `ExposureOverride` zone schema (crate-private `ZoneOverrides`) and PreRender systems |
-| `camera3d`, `camera_lens`, `camera_effects`, `camera_serde` | `Camera3D` and `ProjectionType`, viewports, `CameraOverlayStack`, `CameraLens`, `CameraEffects`, `CameraEffectsError`, the camera descriptor |
+| `camera3d`, `camera_lens`, `camera_serde` | `Camera3D` and `ProjectionType`, viewports, `CameraOverlayStack`, `CameraLens`, the camera descriptor |
 | `camera_selection3d` | `main_camera_3d`, `render_camera_3d`, `ExclusiveCamera3D`, `CaptureCamera3D`, the active frustum |
 | `exposure` | `ExposureSettings`, `CameraExposure`, `AutomaticExposure`, `adapt_automatic_exposure`; `ExposureOverride` for zones |
 | `components`, `decal`, `skybox`, `node_descriptors`, `mesh_filter_serde`, `mesh_renderer_serde` | Authored render components and their descriptors |
@@ -45,7 +45,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Key types
 
 - `Camera3D`: projection, viewport, target, priority, lens, shutter, ISO,
-  exposure and `CameraEffects`.
+  exposure and `EnvironmentEffects`.
 - `MeshFilter` and `MeshRenderer`: mesh handle with LOD meshes;
   material, sort layer and order, shadow casting, `GlobalIllumination`.
 - `InstanceTable`: resident `InstanceData` records (per-entity, crossfade,
@@ -146,4 +146,4 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Entry points
 
 - `RenderPlugin3D` (`acacia-runtime`, `acacia-editor-manifest`); `VARIANT_SETS` (`acacia-rendering3d-shader-aot`).
-- `script`: opt-in script surface re-exporting 3D camera, `ProjectionType`, `CameraEffectsError`, `MaterialId`, mesh renderer, decal and exposure types.
+- `script`: opt-in script surface re-exporting 3D camera, `ProjectionType`, `MaterialId`, mesh renderer, decal and exposure types.

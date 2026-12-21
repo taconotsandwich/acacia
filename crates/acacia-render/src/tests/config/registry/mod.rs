@@ -46,6 +46,7 @@ fn pipeline_config(features: Vec<AcaciaRenderFeatureConfig>) -> AcaciaRendererCo
         rendering_path: None,
         settings: Table::new(),
         features,
+        drawn_pass_tags: Vec::new(),
     }
 }
 

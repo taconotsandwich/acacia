@@ -2,7 +2,7 @@
 fn count_empty_pipeline() {
     let mut world = setup_empty();
     enter_world(&mut world, |_| {
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 0);
+        assert_eq!(feature_count(), 0);
     })
     .expect("no world is bound");
 }
@@ -11,7 +11,7 @@ fn count_empty_pipeline() {
 fn count_populated_pipeline() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
+        assert_eq!(feature_count(), 2);
     })
     .expect("no world is bound");
 }
@@ -22,8 +22,7 @@ fn get_id_valid_index() {
     enter_world(&mut world, |_| {
         let mut buf = [0u8; 64];
         // SAFETY: `buf` is `buf.len()` writable bytes.
-        let len =
-            unsafe { acacia_render_pipeline_get_feature_id(0, buf.as_mut_ptr(), buf.len() as i32) };
+        let len = unsafe { acacia_renderer_get_feature_id(0, std::ptr::null(), 0, buf.as_mut_ptr(), buf.len() as i32) };
         assert_eq!(len, 14);
         assert_eq!(&buf[..len as usize], b"acacia::opaque");
     })
@@ -36,8 +35,7 @@ fn get_id_buffer_too_small() {
     enter_world(&mut world, |_| {
         let mut buf = [0u8; 2];
         // SAFETY: `buf` is `buf.len()` writable bytes.
-        let len =
-            unsafe { acacia_render_pipeline_get_feature_id(0, buf.as_mut_ptr(), buf.len() as i32) };
+        let len = unsafe { acacia_renderer_get_feature_id(0, std::ptr::null(), 0, buf.as_mut_ptr(), buf.len() as i32) };
         assert_eq!(len, -14);
     })
     .expect("no world is bound");
@@ -48,7 +46,7 @@ fn get_id_null_buffer() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
         // SAFETY: a null buffer is a size query and is never written.
-        let len = unsafe { acacia_render_pipeline_get_feature_id(0, std::ptr::null_mut(), 0) };
+        let len = unsafe { acacia_renderer_get_feature_id(0, std::ptr::null(), 0, std::ptr::null_mut(), 0) };
         assert_eq!(len, -14);
     })
     .expect("no world is bound");
@@ -60,8 +58,7 @@ fn get_id_out_of_range() {
     enter_world(&mut world, |_| {
         let mut buf = [0u8; 64];
         // SAFETY: `buf` is `buf.len()` writable bytes.
-        let len =
-            unsafe { acacia_render_pipeline_get_feature_id(5, buf.as_mut_ptr(), buf.len() as i32) };
+        let len = unsafe { acacia_renderer_get_feature_id(0, std::ptr::null(), 5, buf.as_mut_ptr(), buf.len() as i32) };
         assert_eq!(len, 0);
     })
     .expect("no world is bound");
@@ -73,9 +70,8 @@ fn get_name_valid_index() {
     enter_world(&mut world, |_| {
         let mut buf = [0u8; 64];
         // SAFETY: `buf` is `buf.len()` writable bytes.
-        let len = unsafe {
-            acacia_render_pipeline_get_feature_name(0, buf.as_mut_ptr(), buf.len() as i32)
-        };
+        let len =
+            unsafe { acacia_renderer_get_feature_name(0, std::ptr::null(), 0, buf.as_mut_ptr(), buf.len() as i32) };
         assert_eq!(&buf[..len as usize], b"Opaque Pass");
     })
     .expect("no world is bound");
@@ -85,7 +81,7 @@ fn get_name_valid_index() {
 fn get_enabled_default_true() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
-        assert_eq!(acacia_render_pipeline_get_feature_enabled(0), 1);
+        assert_eq!(feature_enabled(0), 1);
     })
     .expect("no world is bound");
 }
@@ -97,33 +93,33 @@ fn set_and_get_enabled_round_trip() {
         let id = b"acacia::opaque";
         // SAFETY: `id` is `id.len()` readable bytes.
         let status =
-            unsafe { acacia_render_pipeline_set_feature_enabled(id.as_ptr(), id.len() as i32, 0) };
+            unsafe { acacia_renderer_set_feature_enabled(0, std::ptr::null(), id.as_ptr(), id.len() as i32, 0) };
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_render_pipeline_get_feature_enabled(0), 0);
+        assert_eq!(feature_enabled(0), 0);
 
         // SAFETY: `id` is `id.len()` readable bytes.
         let status =
-            unsafe { acacia_render_pipeline_set_feature_enabled(id.as_ptr(), id.len() as i32, 1) };
+            unsafe { acacia_renderer_set_feature_enabled(0, std::ptr::null(), id.as_ptr(), id.len() as i32, 1) };
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_render_pipeline_get_feature_enabled(0), 1);
+        assert_eq!(feature_enabled(0), 1);
 
         // SAFETY: `id` is `id.len()` readable bytes.
         let status =
-            unsafe { acacia_render_pipeline_set_feature_enabled(id.as_ptr(), id.len() as i32, 2) };
+            unsafe { acacia_renderer_set_feature_enabled(0, std::ptr::null(), id.as_ptr(), id.len() as i32, 2) };
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
 }
 
 #[test]
-fn set_unknown_id_returns_invalid_argument() {
+fn set_unknown_id_returns_reference_not_found() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
         let id = b"nonexistent";
         // SAFETY: `id` is `id.len()` readable bytes.
         let status =
-            unsafe { acacia_render_pipeline_set_feature_enabled(id.as_ptr(), id.len() as i32, 0) };
-        assert_eq!(status, StatusCode::InvalidArgument);
+            unsafe { acacia_renderer_set_feature_enabled(0, std::ptr::null(), id.as_ptr(), id.len() as i32, 0) };
+        assert_eq!(status, StatusCode::ReferenceNotFound);
     })
     .expect("no world is bound");
 }
@@ -133,7 +129,7 @@ fn set_null_ptr_returns_invalid_argument() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
         // SAFETY: a null id with a length is rejected before it is read.
-        let status = unsafe { acacia_render_pipeline_set_feature_enabled(std::ptr::null(), 5, 0) };
+        let status = unsafe { acacia_renderer_set_feature_enabled(0, std::ptr::null(), std::ptr::null(), 5, 0) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "id_ptr: null pointer with length 5");
     })
@@ -142,25 +138,22 @@ fn set_null_ptr_returns_invalid_argument() {
 
 #[test]
 fn all_getters_no_world_return_defaults() {
-    assert_eq!(acacia_render_pipeline_get_feature_count(), 0);
+    assert_eq!(feature_count(), 0);
     let mut buf = [0u8; 64];
     // SAFETY: `buf` is `buf.len()` writable bytes.
-    let len =
-        unsafe { acacia_render_pipeline_get_feature_id(0, buf.as_mut_ptr(), buf.len() as i32) };
+    let len = unsafe { acacia_renderer_get_feature_id(0, std::ptr::null(), 0, buf.as_mut_ptr(), buf.len() as i32) };
     assert_eq!(len, 0);
     // SAFETY: `buf` is `buf.len()` writable bytes.
-    let len =
-        unsafe { acacia_render_pipeline_get_feature_name(0, buf.as_mut_ptr(), buf.len() as i32) };
+    let len = unsafe { acacia_renderer_get_feature_name(0, std::ptr::null(), 0, buf.as_mut_ptr(), buf.len() as i32) };
     assert_eq!(len, 0);
-    assert_eq!(acacia_render_pipeline_get_feature_enabled(0), 0);
+    assert_eq!(feature_enabled(0), 0);
 }
 
 #[test]
 fn set_no_world_returns_internal_error() {
     let id = b"acacia::opaque";
     // SAFETY: `id` is `id.len()` readable bytes.
-    let status =
-        unsafe { acacia_render_pipeline_set_feature_enabled(id.as_ptr(), id.len() as i32, 0) };
+    let status = unsafe { acacia_renderer_set_feature_enabled(0, std::ptr::null(), id.as_ptr(), id.len() as i32, 0) };
     assert_eq!(status, StatusCode::InternalError);
 }
 
@@ -186,8 +179,8 @@ fn apply_config_preserves_plugin_features_with_enabled_state() {
         }),
         false,
     );
-    // Full replacement drops an omitted registered feature while carrying
-    // the plugin-only terrain passes with their enabled state.
+    // Additive assembly preserves existing baseline features (including
+    // plugin-only terrain passes and omitted world sprites) with their enabled state.
     pipeline.add_feature(Box::new(TestFeature {
         id: "acacia::world_sprites",
         display_name: "World Sprites",
@@ -227,17 +220,19 @@ enabled = true
         let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 6);
+        assert_eq!(feature_count(), 7);
         // Carried-over plugin features land at their events, with their
         // enabled state.
         assert_eq!(feature_id(0), "acacia::terrain_gbuffer");
         assert_eq!(feature_id(1), "acacia::opaque");
         assert_eq!(feature_id(2), "acacia::sky");
-        assert_eq!(feature_id(3), "acacia::tonemap");
-        assert_eq!(feature_id(4), "acacia::composite");
-        assert_eq!(feature_id(5), "acacia::terrain_debug_lod");
-        assert_eq!(acacia_render_pipeline_get_feature_enabled(0), 1);
-        assert_eq!(acacia_render_pipeline_get_feature_enabled(5), 0);
+        assert_eq!(feature_id(3), "acacia::world_sprites");
+        assert_eq!(feature_id(4), "acacia::tonemap");
+        assert_eq!(feature_id(5), "acacia::composite");
+        assert_eq!(feature_id(6), "acacia::terrain_debug_lod");
+        assert_eq!(feature_enabled(0), 1);
+        assert_eq!(feature_enabled(3), 1);
+        assert_eq!(feature_enabled(6), 0);
     })
     .expect("no world is bound");
 }
@@ -275,7 +270,7 @@ enabled = true
         let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 5);
+        assert_eq!(feature_count(), 5);
         assert_eq!(feature_id(0), "acacia::shadow");
         assert_eq!(feature_id(1), "acacia::light_clusters");
         assert_eq!(feature_id(2), "acacia::opaque");
@@ -323,7 +318,7 @@ enabled = true
         let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 6);
+        assert_eq!(feature_count(), 6);
         assert_eq!(feature_id(0), "acacia::opaque");
         assert_eq!(feature_id(1), "acacia::bloom");
         assert_eq!(feature_id(2), "acacia::color_grading");
@@ -369,7 +364,7 @@ enabled = true
         let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 6);
+        assert_eq!(feature_count(), 6);
         assert_eq!(feature_id(0), "acacia::gbuffer");
         assert_eq!(feature_id(1), "acacia::depth_copy");
         assert_eq!(feature_id(2), "acacia::decal");
@@ -408,7 +403,7 @@ enabled = true
         let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
-        let ids: Vec<String> = (0..acacia_render_pipeline_get_feature_count()).map(feature_id).collect();
+        let ids: Vec<String> = (0..feature_count()).map(feature_id).collect();
         let position = |id: &str| ids.iter().position(|feature| feature == id).unwrap();
         assert!(position("acacia::ssao") < position("acacia::deferred_lighting"), "{ids:?}");
     })
@@ -442,7 +437,7 @@ enabled = true
         let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 4);
+        assert_eq!(feature_count(), 4);
         assert_eq!(feature_id(0), "acacia::indirect_draw");
         assert_eq!(feature_id(1), "acacia::opaque");
     })
@@ -472,7 +467,7 @@ enabled = true
         let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 3);
+        assert_eq!(feature_count(), 3);
         assert_eq!(feature_id(0), "acacia::light_clusters");
     })
     .expect("no world is bound");
@@ -500,7 +495,7 @@ enabled = true
         let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
-        let ids: Vec<String> = (0..acacia_render_pipeline_get_feature_count()).map(feature_id).collect();
+        let ids: Vec<String> = (0..feature_count()).map(feature_id).collect();
         let position = |id: &str| ids.iter().position(|feature| feature == id).unwrap();
         assert!(position("acacia::light_clusters") < position("acacia::opaque"), "{ids:?}");
     })

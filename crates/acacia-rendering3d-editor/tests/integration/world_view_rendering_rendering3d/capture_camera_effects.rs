@@ -1,7 +1,7 @@
 use acacia_ecs::WorldTransform3D;
 use acacia_post::CameraEffectAvailability;
+use acacia_render::CameraRenderOverrides;
 use acacia_render3d::Camera3D;
-use acacia_render3d::CameraEffects;
 use acacia_render3d::CameraLens;
 use acacia_rendering_editor::viewport::test_support::capture::camera_effects::capture;
 use acacia_rendering_editor::viewport::test_support::capture::camera_effects::game_camera;
@@ -27,13 +27,25 @@ fn scene_view_copies_only_the_game_camera_lens_and_effects() {
         .world
         .get_component::<WorldTransform3D>(renderer.camera)
         .unwrap();
-    assert_eq!(before.effects(), CameraEffects::NONE);
+    assert!(
+        renderer
+            .app
+            .world
+            .get_component::<CameraRenderOverrides>(renderer.camera)
+            .is_none_or(|overrides| overrides.is_empty())
+    );
     renderer.set_follow_game_camera_effects(true);
     capture(&mut renderer);
     let editor = renderer.app.world.get_component::<Camera3D>(renderer.camera).unwrap();
     let source = renderer.app.world.get_component::<Camera3D>(game).unwrap();
+    let editor_overrides = renderer
+        .app
+        .world
+        .get_component::<CameraRenderOverrides>(renderer.camera)
+        .unwrap();
     assert_eq!(editor.lens(), source.lens());
-    assert_eq!(editor.effects(), CameraEffects::ALL);
+    assert_eq!(editor_overrides.feature_enabled("acacia::depth_of_field"), Some(true));
+    assert_eq!(editor_overrides.feature_enabled("acacia::motion_blur"), Some(true));
     assert_eq!(editor.projection_type(), before.projection_type());
     assert_eq!(editor.exposure(), before.exposure());
     assert_eq!(editor.shutter_time(), before.shutter_time());
@@ -44,8 +56,8 @@ fn scene_view_copies_only_the_game_camera_lens_and_effects() {
         .get_component::<WorldTransform3D>(renderer.camera)
         .unwrap();
     assert_eq!(
-        (after_pose.position, after_pose.rotation, after_pose.scale),
-        (pose.position, pose.rotation, pose.scale)
+        (after_pose.position(), after_pose.rotation(), after_pose.scale()),
+        (pose.position(), pose.rotation(), pose.scale())
     );
     assert_eq!(source.lens().focus_distance, 2.5);
     assert_eq!(source.shutter_time(), 0.01);
@@ -88,8 +100,14 @@ fn followed_effects_reset_when_the_game_camera_changes_or_disappears() {
     capture(&mut renderer);
     let editor = renderer.app.world.get_component::<Camera3D>(renderer.camera).unwrap();
     assert_eq!(editor.lens(), CameraLens::default());
-    assert_eq!(editor.effects(), CameraEffects::NONE);
     drop(editor);
+    assert!(
+        renderer
+            .app
+            .world
+            .get_component::<CameraRenderOverrides>(renderer.camera)
+            .is_none_or(|overrides| overrides.is_empty())
+    );
     assert!(!renderer.app.world.resource::<CameraEffectAvailability>().enabled);
     assert!(
         renderer.follows_game_camera_effects(),
@@ -114,14 +132,12 @@ fn followed_effects_reset_when_the_game_camera_changes_or_disappears() {
     );
     renderer.set_follow_game_camera_effects(false);
     capture(&mut renderer);
-    assert_eq!(
+    assert!(
         renderer
             .app
             .world
-            .get_component::<Camera3D>(renderer.camera)
-            .unwrap()
-            .effects(),
-        CameraEffects::NONE
+            .get_component::<CameraRenderOverrides>(renderer.camera)
+            .is_none_or(|overrides| overrides.is_empty())
     );
 }
 
@@ -133,8 +149,8 @@ fn an_unchanged_invalid_followed_lens_still_converges() {
     };
     let game = game_camera(&mut renderer, f32::NAN);
     {
+        renderer.app.world.remove_component::<CameraRenderOverrides>(game);
         let camera = renderer.app.world.get_component_mut::<Camera3D>(game).unwrap();
-        camera.set_effects(CameraEffects::NONE);
         let mut lens = camera.lens();
         lens.aperture = f32::NAN;
         camera.set_lens(lens);

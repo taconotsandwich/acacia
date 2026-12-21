@@ -1,8 +1,7 @@
 use acacia_core::AssetId;
 use acacia_core::SettingBlend;
-use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
-use acacia_render::{AcaciaRenderFeature, engine::RhiRenderGraph};
+use acacia_render::engine::RhiRenderGraph;
 use acacia_zone::engine::Zones;
 use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::{Quat, Vec2, Vec3};
@@ -186,7 +185,7 @@ fn passes_that_run(world: &World, features: &[&dyn acacia_render::engine::Native
         b.write_color("hdr", HDR);
     });
     for feature in features {
-        acacia_render::engine::run_feature_passes(&feature, &mut graph, world);
+        acacia_render::engine::run_feature_passes(*feature, &mut graph, world);
     }
     graph.import_texture("swapchain", acacia_gpu::GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |b| {
@@ -374,6 +373,115 @@ fn the_post_effects_register_their_zone_overrides() {
     assert_eq!(
         TonemapOverride::default(),
         TonemapOverride::from_base(&TonemapConfig::default())
+    );
+}
+
+#[test]
+fn camera_render_overrides_layer_between_renderer_and_zone_for_shared_post_effects() {
+    use crate::{AcaciaAntiAliasingFeature, AntiAliasingMode};
+    use acacia_core::SettingValue;
+    use acacia_render::CameraRenderOverrides;
+
+    let mut world = zoned_world();
+    world.register_component::<CameraRenderOverrides>("CameraRenderOverrides");
+    let camera = world.spawn();
+    let mut overrides = CameraRenderOverrides::default();
+    overrides.set_feature_enabled("acacia::bloom", true);
+    overrides.set_feature_setting("acacia::bloom", "threshold", SettingValue::F32(1.4));
+    overrides.set_feature_setting("acacia::bloom", "intensity", SettingValue::F32(0.6));
+    overrides.set_feature_enabled("acacia::color_grading", false);
+    overrides.set_feature_setting("acacia::color_grading", "saturation", SettingValue::F32(0.8));
+    overrides.set_feature_setting("acacia::tonemap", "contrast", SettingValue::F32(1.2));
+    overrides.set_feature_enabled("acacia::anti_aliasing", false);
+    overrides.set_feature_setting("acacia::anti_aliasing", "quality", SettingValue::U32(5));
+    world.add_component(camera, overrides);
+    world.insert_resource(acacia_render::camera::CurrentRenderCamera {
+        entity: Some(camera),
+        is_main: true,
+        target_texture: None,
+        kind: Some(acacia_render::CameraSourceKind::Camera3D),
+        culling_mask: u32::MAX,
+    });
+
+    // Renderer has bloom disabled; CameraRenderOverrides enables and tunes it.
+    let bloom = AcaciaBloomFeature::with_config(BloomConfig {
+        enabled: false,
+        threshold: 1.0,
+        intensity: 0.8,
+        ..BloomConfig::default()
+    });
+    let grading = AcaciaColorGradingFeature::new();
+    let tonemap = AcaciaTonemapFeature::new();
+    let aa = AcaciaAntiAliasingFeature::new();
+
+    // Without a zone, CameraRenderOverrides wins over renderer.
+    let bloom_cam = bloom.view_config(&world);
+    assert!(bloom_cam.enabled);
+    assert!((bloom_cam.threshold - 1.4).abs() < 1e-6);
+    assert!((bloom_cam.intensity - 0.6).abs() < 1e-6);
+    assert_eq!(grading.view_config(&world).mode, ColorGradingMode::Off);
+    assert!((grading.view_config(&world).saturation - 0.8).abs() < 1e-6);
+    assert!((tonemap.view_config(&world).contrast - 1.2).abs() < 1e-6);
+    assert_eq!(aa.view_config(&world).mode, AntiAliasingMode::None);
+    assert_eq!(aa.view_config(&world).quality, 5);
+    assert_eq!(
+        passes_that_run(&world, &[&bloom, &grading, &tonemap]),
+        [
+            "lighting",
+            "bloom_prefilter",
+            "bloom_blur_x",
+            "bloom_blur",
+            "bloom_combine",
+            "tonemap",
+            "composite",
+        ]
+    );
+
+    // With a full-weight Zone, Zone wins over CameraRenderOverrides:
+    // Zone disables bloom and re-enables color grading while overriding contrast/saturation.
+    let profile = {
+        let registry = world.resource::<ZoneOverrideRegistry>();
+        ZoneProfile::new()
+            .with(
+                &registry.register().unwrap(),
+                BloomOverride {
+                    enabled: SettingOverride::set(false),
+                    threshold: SettingOverride::set(2.2),
+                    ..BloomOverride::default()
+                },
+            )
+            .unwrap()
+            .with(
+                &registry.register().unwrap(),
+                ColorGradingOverride {
+                    enabled: SettingOverride::set(true),
+                    saturation: SettingOverride::set(0.25),
+                    ..ColorGradingOverride::default()
+                },
+            )
+            .unwrap()
+            .with(
+                &registry.register().unwrap(),
+                TonemapOverride {
+                    contrast: SettingOverride::set(1.8),
+                },
+            )
+            .unwrap()
+    };
+    spawn_zone(&mut world, profile, 1.0);
+    view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
+
+    let bloom_zone = bloom.view_config(&world);
+    assert!(!bloom_zone.enabled);
+    assert!((bloom_zone.threshold - 2.2).abs() < 1e-6);
+    assert!((bloom_zone.intensity - 0.6).abs() < 1e-6);
+    let grading_zone = grading.view_config(&world);
+    assert_eq!(grading_zone.mode, ColorGradingMode::Simple);
+    assert!((grading_zone.saturation - 0.25).abs() < 1e-6);
+    assert!((tonemap.view_config(&world).contrast - 1.8).abs() < 1e-6);
+    assert_eq!(
+        passes_that_run(&world, &[&bloom, &grading, &tonemap]),
+        ["lighting", "color_grading", "tonemap", "composite"]
     );
 }
 

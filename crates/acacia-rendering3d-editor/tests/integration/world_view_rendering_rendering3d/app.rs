@@ -20,6 +20,7 @@ fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
             event: None,
             order: None,
         }],
+        drawn_pass_tags: Vec::new(),
     };
 
     apply_authored_pipeline(&mut app.world, &config).expect("authored bloom merges into the editor pipeline");

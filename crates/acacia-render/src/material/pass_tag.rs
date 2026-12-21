@@ -117,23 +117,28 @@ impl fmt::Display for MaterialPassTagDiagnostic {
 
 /// The build diagnostics for the pass `tags` a project's material shaders
 /// author, given the `renderers` it bakes for a game whose render packages
-/// registered into `features`. Every built-in renderer accepts
-/// [`MaterialPassTag::BUILT_IN`] and skips every other tag. Each other tag
-/// gets one diagnostic per renderer that skips it, the baked ones and the
-/// default of each drawn camera kind none of the baked defaults is of, then
-/// one that no renderer draws it.
+/// registered into `features`. Every renderer draws [`MaterialPassTag::BUILT_IN`]
+/// plus any custom tags declared on the renderer config (`drawn_pass_tags`) or
+/// on an enabled feature's descriptor (`RenderFeatureDescriptor::drawn_pass_tags`),
+/// and each plugin-assembled default renderer also draws tags registered via
+/// [`RenderFeatureConstructorRegistry::register_drawn_pass_tags`]. Each other
+/// tag gets one diagnostic per renderer that skips it, and [`MaterialPassTagDiagnostic::Undrawn`]
+/// when no renderer in the project draws it.
 #[cfg(any(feature = "authoring", test))]
 pub fn material_pass_tag_diagnostics<'a>(
     renderers: &RendererManifest,
     features: &RenderFeatureConstructorRegistry,
     tags: impl IntoIterator<Item = &'a MaterialPassTag>,
 ) -> Vec<MaterialPassTagDiagnostic> {
-    let defaulted: Vec<CameraSourceKind> = renderers
+    let decoded_renderers: Vec<(AssetId, Option<AcaciaRendererConfig>)> = renderers
         .renderers
         .iter()
-        .filter(|renderer| renderers.defaults.contains(&renderer.id))
-        .filter_map(|renderer| AcaciaRendererConfig::from_binary(&renderer.pipeline).ok())
-        .map(|config| renderer_config_kind(&config))
+        .map(|renderer| (renderer.id, AcaciaRendererConfig::from_binary(&renderer.pipeline).ok()))
+        .collect();
+    let defaulted: Vec<CameraSourceKind> = decoded_renderers
+        .iter()
+        .filter(|(id, _)| renderers.defaults.contains(id))
+        .filter_map(|(_, config)| config.as_ref().map(renderer_config_kind))
         .collect();
     let built_in_defaults: Vec<CameraSourceKind> = [CameraSourceKind::Camera3D, CameraSourceKind::Camera2D]
         .into_iter()
@@ -141,24 +146,33 @@ pub fn material_pass_tag_diagnostics<'a>(
         .collect();
     let mut diagnostics = Vec::new();
     for tag in tags.into_iter().filter(|tag| !tag.is_built_in()) {
-        diagnostics.extend(
-            renderers
-                .renderers
-                .iter()
-                .map(|renderer| MaterialPassTagDiagnostic::Skipped {
-                    renderer: renderer.id,
+        let mut any_drawn = false;
+        for (renderer_id, config) in &decoded_renderers {
+            if config
+                .as_ref()
+                .is_some_and(|config| features.config_draws_pass_tag(config, tag))
+            {
+                any_drawn = true;
+            } else {
+                diagnostics.push(MaterialPassTagDiagnostic::Skipped {
+                    renderer: *renderer_id,
                     tag: tag.clone(),
-                }),
-        );
-        diagnostics.extend(
-            built_in_defaults
-                .iter()
-                .map(|camera| MaterialPassTagDiagnostic::SkippedByDefault {
+                });
+            }
+        }
+        for camera in &built_in_defaults {
+            if features.kind_draws_pass_tag(*camera, tag) {
+                any_drawn = true;
+            } else {
+                diagnostics.push(MaterialPassTagDiagnostic::SkippedByDefault {
                     camera: *camera,
                     tag: tag.clone(),
-                }),
-        );
-        diagnostics.push(MaterialPassTagDiagnostic::Undrawn { tag: tag.clone() });
+                });
+            }
+        }
+        if !any_drawn {
+            diagnostics.push(MaterialPassTagDiagnostic::Undrawn { tag: tag.clone() });
+        }
     }
     diagnostics
 }

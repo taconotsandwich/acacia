@@ -2,8 +2,6 @@
 
 pub use crate::BillboardRenderer;
 pub use crate::Camera3D;
-pub use crate::CameraEffects;
-pub use crate::CameraEffectsError;
 pub use crate::CameraLens;
 pub use crate::CloudQuality;
 pub use crate::Decal;

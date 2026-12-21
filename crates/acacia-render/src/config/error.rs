@@ -83,6 +83,12 @@ pub enum RenderConfigError {
     InvalidFeatureAssetReference { index: usize },
     #[error("renderer feature_assets[{index}] must not be empty")]
     EmptyFeatureAssetReference { index: usize },
+    #[error("renderer drawn_pass_tags must be an array")]
+    InvalidDrawnPassTagsField,
+    #[error("renderer drawn_pass_tags[{index}] must be a string material pass tag")]
+    InvalidDrawnPassTag { index: usize },
+    #[error("renderer drawn_pass_tags[{index}] must not be empty")]
+    EmptyDrawnPassTag { index: usize },
     #[error("renderer field \"{field}\" is only valid on {renderer}")]
     RendererFieldWrongType { field: String, renderer: &'static str },
     #[error("renderer asset has unknown field \"{field}\"")]

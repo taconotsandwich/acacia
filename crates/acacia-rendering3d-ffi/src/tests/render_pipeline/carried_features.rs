@@ -114,7 +114,7 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
     world.insert_resource(registry);
     let (replaced, status) = enter_world(&mut world, |_| {
         let status = apply_config(BUILTIN_RENDERER);
-        let replaced: Vec<String> = (0..acacia_render_pipeline_get_feature_count())
+        let replaced: Vec<String> = (0..feature_count())
             .map(feature_id)
             .collect();
         (replaced, status)

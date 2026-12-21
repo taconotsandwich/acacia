@@ -231,6 +231,7 @@ pub(crate) fn assemble_on(
     camera_renderers.assembled_at(manifest.clone(), level, substitutions);
     camera_renderers.set_live_kind(live_kind);
     RenderFeatureConstructorRegistry::ensure_in(world).mark_assembled();
+    world.remove_resource::<crate::camera_overrides::CameraOverrideFeatureCache>();
     for kind in KINDS {
         let Some(default) = defaults.get(&kind) else {
             continue;

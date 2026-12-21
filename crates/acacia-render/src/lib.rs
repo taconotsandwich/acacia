@@ -3,6 +3,7 @@
 pub mod allocator;
 pub mod builder;
 pub mod camera;
+pub mod camera_overrides;
 mod camera_rect;
 pub mod camera_source;
 pub mod capabilities;
@@ -60,6 +61,7 @@ pub use camera::{
     CurrentRenderCamera, CurrentRenderView, RenderViewSpace, collect_camera_target_textures, collect_camera_viewports,
     is_camera_target,
 };
+pub use camera_overrides::{CameraRenderOverrides, register_camera_render_overrides_descriptor};
 pub use camera_rect::camera_pass_rect;
 pub use camera_source::CameraSourceKind;
 pub use capabilities::MultiviewSupport;

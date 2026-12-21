@@ -85,10 +85,7 @@ impl acacia_render::engine::NativeRenderFeature for DepthNormalPrepass {
 /// replacing it reads it: the G-buffer, and the prepass after it.
 fn plugin_pipeline() -> AcaciaRenderer {
     let mut pipeline = AcaciaRenderer::new();
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::gbuffer",
-        display_name: "G-Buffer",
-    }));
+    pipeline.add_feature(Box::new(acacia_material::AcaciaGBufferFeature));
     pipeline.add_feature(Box::new(DepthNormalPrepass));
     pipeline
 }
@@ -102,11 +99,11 @@ fn apply_config_draws_a_forward_renderer_without_its_deferred_features() {
         let status = apply_config(FORWARD_DECAL_RENDERER);
 
         assert_eq!(status, StatusCode::Ok);
-        let drawn: Vec<(String, u8)> = (0..acacia_render_pipeline_get_feature_count())
+        let drawn: Vec<(String, u8)> = (0..feature_count())
             .map(|index| {
                 (
                     feature_id(index),
-                    acacia_render_pipeline_get_feature_enabled(index),
+                    feature_enabled(index),
                 )
             })
             .collect();
@@ -141,7 +138,7 @@ fn apply_config_rejects_a_forward_renderer_whose_depth_copy_has_no_prepass() {
 
         // Nothing before the depth copy draws the depth it copies.
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 0);
+        assert_eq!(feature_count(), 0);
 
     })
     .expect("no world is bound");

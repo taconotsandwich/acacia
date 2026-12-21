@@ -777,3 +777,125 @@ params = [
     { name = "groups_z", type = "u32" },
 ]
 doc = "Record a compute shader dispatch on the active ComputePassBuilder."
+
+[[functions]]
+name = "acacia_camera_render_overrides_add"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Attach a default CameraRenderOverrides component to an entity."
+
+[[functions]]
+name = "acacia_camera_render_overrides_remove"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Remove the CameraRenderOverrides component from an entity."
+
+[[functions]]
+name = "acacia_camera_render_overrides_is_empty"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_empty", type = "*mut u8", web_single_value = true },
+]
+doc = "Write 1 to out_empty if CameraRenderOverrides on entity has no enabled or setting overrides, else 0."
+
+[[functions]]
+name = "acacia_camera_render_overrides_get_feature_enabled"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "feature_id_ptr", type = "*const u8" },
+    { name = "feature_id_len", type = "i32" },
+    { name = "out_has_value", type = "*mut u8", web_single_value = true },
+    { name = "out_enabled", type = "*mut u8", web_single_value = true },
+]
+doc = "Read the explicit feature enablement override for feature_id on an entity's CameraRenderOverrides."
+
+[[functions]]
+name = "acacia_camera_render_overrides_set_feature_enabled"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "feature_id_ptr", type = "*const u8" },
+    { name = "feature_id_len", type = "i32" },
+    { name = "enabled", type = "u8" },
+]
+doc = "Set a feature enablement override on an entity's CameraRenderOverrides."
+
+[[functions]]
+name = "acacia_camera_render_overrides_clear_feature_enabled"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "feature_id_ptr", type = "*const u8" },
+    { name = "feature_id_len", type = "i32" },
+    { name = "out_removed", type = "*mut u8", web_single_value = true },
+]
+doc = "Clear a feature enablement override on an entity's CameraRenderOverrides."
+
+[[functions]]
+name = "acacia_camera_render_overrides_get_feature_setting"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "feature_id_ptr", type = "*const u8" },
+    { name = "feature_id_len", type = "i32" },
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "out_has_value", type = "*mut u8", web_single_value = true },
+    { name = "out_kind", type = "*mut u8", web_single_value = true },
+    { name = "out_value_ptr", type = "*mut u8" },
+    { name = "value_capacity", type = "u32" },
+    { name = "out_required", type = "*mut u32", web_single_value = true },
+]
+doc = "Read one binary-value encoded feature setting override on an entity's CameraRenderOverrides."
+
+[[functions]]
+name = "acacia_camera_render_overrides_set_feature_setting"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "feature_id_ptr", type = "*const u8" },
+    { name = "feature_id_len", type = "i32" },
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "kind", type = "u8" },
+    { name = "value_ptr", type = "*const u8" },
+    { name = "value_len", type = "i32" },
+]
+doc = "Set one binary-value encoded feature setting override on an entity's CameraRenderOverrides."
+
+[[functions]]
+name = "acacia_camera_render_overrides_clear_feature_setting"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "feature_id_ptr", type = "*const u8" },
+    { name = "feature_id_len", type = "i32" },
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "out_removed", type = "*mut u8", web_single_value = true },
+]
+doc = "Clear one feature setting override on an entity's CameraRenderOverrides."
+
+[[functions]]
+name = "acacia_camera_render_overrides_clear_all"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Clear all feature enablement and setting overrides on an entity's CameraRenderOverrides."

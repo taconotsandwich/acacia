@@ -32,6 +32,8 @@ struct Editor3dView {
 fn create(app: &mut acacia_app::App, camera: Entity, pose: ViewPose, clear_color: [f32; 4]) -> Box<dyn WorldView3d> {
     // RenderPlugin3D registers Camera3D; the registration is idempotent.
     app.world.register_component::<Camera3D>("Camera3D");
+    app.world
+        .register_component::<acacia_render::CameraRenderOverrides>("CameraRenderOverrides");
     app.world.add_component(
         camera,
         Camera3D::default()

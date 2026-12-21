@@ -15,7 +15,7 @@
 //! instances the indirect path is a no-op and never emits a draw call.
 
 use acacia_ecs::World;
-use acacia_render::{AcaciaRenderFeature, engine::RhiRenderGraph};
+use acacia_render::engine::RhiRenderGraph;
 use acacia_render3d::{
     AcaciaGpuCullFeature, DrawIndexedIndirectArgs, IndirectDispatcher, IndirectDrawBuffer, InstanceBuffer,
     dispatch_indirect_draws,

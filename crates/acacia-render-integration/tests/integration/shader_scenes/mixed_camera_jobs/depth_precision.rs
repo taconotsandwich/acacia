@@ -29,6 +29,7 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, ro
             rendering_path: Some(path),
             settings: Default::default(),
             features: Vec::new(),
+            drawn_pass_tags: Vec::new(),
         },
     )
     .expect("the camera renderer applies");

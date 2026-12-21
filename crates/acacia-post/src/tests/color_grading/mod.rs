@@ -1,6 +1,7 @@
 use super::*;
 use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
+use acacia_render::engine::{NativeRenderFeature, RhiRenderGraph};
 use acacia_render::filters::{ColorMatrixAlphaMode, ColorMatrixUniform};
 
 #[test]

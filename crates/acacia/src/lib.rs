@@ -252,11 +252,11 @@ pub mod rendering {
     pub use acacia_gpu::script::{RenderTexture, RuntimeTexture, TextureFilterMode, TextureFormat};
     pub use acacia_render::script::{
         AcaciaRenderCamera, AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderPipelineFrame, BlitDesc, BlurDesc,
-        CameraClearMode, CameraSourceKind, CameraViewport, ClearDesc, ComputeDispatchDesc, ComputePassBuilder,
-        DrawMeshDesc, GraphBufferDesc, GraphBufferUsage, GraphTextureDesc, GraphTextureSize, MaterialPassTag,
-        PrimitiveTopology, RasterPassBuilder, RenderBufferHandle, RenderGraph, RenderGraphContext, RenderGraphError,
-        RenderPassEvent, RenderSortCriteria, RenderStateBlock, RenderTextureHandle, RendererListDesc, RenderingPaths,
-        ScreenSize, SortLayerSettings, TextRenderer,
+        CameraClearMode, CameraRenderOverrides, CameraSourceKind, CameraViewport, ClearDesc, ComputeDispatchDesc,
+        ComputePassBuilder, DrawMeshDesc, GraphBufferDesc, GraphBufferUsage, GraphTextureDesc, GraphTextureSize,
+        MaterialPassTag, PrimitiveTopology, RasterPassBuilder, RenderBufferHandle, RenderGraph, RenderGraphContext,
+        RenderGraphError, RenderPassEvent, RenderSortCriteria, RenderStateBlock, RenderTextureHandle, RendererListDesc,
+        RenderingPaths, ScreenSize, SortLayerSettings, TextRenderer,
     };
     pub use acacia_text::script::Font;
 }
@@ -280,7 +280,7 @@ pub mod rendering3d {
         CameraRenderType, EnvironmentEffects, ExposureMode, RenderingPath, TextureSampler,
     };
     pub use acacia_render3d::script::{
-        BillboardRenderer, Camera3D, CameraEffects, CameraLens, CloudQuality, Decal, DecalChannels, ExposureMetering,
+        BillboardRenderer, Camera3D, CameraLens, CloudQuality, Decal, DecalChannels, ExposureMetering,
         ExposureOverride, ExposureSettings, GlobalIllumination, MeshFilter, MeshRenderer, SkinnedMeshRenderer,
         SkyEnvironmentUpdate,
     };

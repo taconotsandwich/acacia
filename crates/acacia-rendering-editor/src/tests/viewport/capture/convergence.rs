@@ -24,6 +24,7 @@ pub fn aa_config(mode: Option<i64>) -> acacia_loader::RendererManifest {
                 }
             })
             .collect(),
+        drawn_pass_tags: Vec::new(),
     };
     let id = acacia_core::AssetId::from_stable_name("capture-convergence-renderer");
     acacia_loader::RendererManifest {

@@ -58,6 +58,8 @@ fn authoring_registry_resolves_authorable_component_names() {
         "UICanvas",
         #[cfg(feature = "acacia-rendering")]
         "TextRenderer",
+        #[cfg(feature = "acacia-rendering")]
+        "CameraRenderOverrides",
         #[cfg(feature = "acacia-audio")]
         "AudioSource2D",
         #[cfg(feature = "acacia-audio")]
