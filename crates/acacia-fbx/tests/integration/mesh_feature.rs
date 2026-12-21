@@ -77,9 +77,12 @@ fn skinned_skeleton_skin_and_clips() {
         &fs::read(&by_subasset(&result, "skeleton.acaciadata").output_path).unwrap(),
     )
     .unwrap();
-    assert_eq!(skeleton.bone_count, 2);
-    assert_eq!(skeleton.bone_names, vec!["Root", "Child"]);
-    assert_eq!(skeleton.parent_indices, vec![-1, 0]);
+    assert_eq!(acacia_animation3d::engine::skeleton_bone_count(&skeleton), 2);
+    assert_eq!(
+        acacia_animation3d::engine::skeleton_bone_names(&skeleton),
+        &["Root".to_string(), "Child".to_string()]
+    );
+    assert_eq!(acacia_animation3d::engine::skeleton_parent_indices(&skeleton), &[-1, 0]);
 
     // Two clips with the two takes' durations.
     let clip0: AnimationClip = acacia_animation3d::asset_codec::decode(
@@ -90,9 +93,15 @@ fn skinned_skeleton_skin_and_clips() {
         &fs::read(&by_subasset(&result, "animation/1.acaciadata").output_path).unwrap(),
     )
     .unwrap();
-    assert!((clip0.duration - 1.0).abs() < 1e-3, "clip0 dur {}", clip0.duration);
-    assert!((clip1.duration - 0.5).abs() < 1e-3, "clip1 dur {}", clip1.duration);
-    assert!(!clip0.tracks.resident().unwrap().bones.is_empty());
+    assert!((clip0.duration() - 1.0).abs() < 1e-3, "clip0 dur {}", clip0.duration());
+    assert!((clip1.duration() - 0.5).abs() < 1e-3, "clip1 dur {}", clip1.duration());
+    assert!(
+        !acacia_animation3d::engine::clip_tracks(&clip0)
+            .resident()
+            .unwrap()
+            .bones
+            .is_empty()
+    );
 
     // The graph wires the skeleton and clip 0.
     let graph = by_subasset(&result, "animation/graph.acaciadata");
@@ -107,10 +116,11 @@ fn skinned_skeleton_skin_and_clips() {
         &fs::read(&by_subasset(&result, "skin/0.acaciadata").output_path).unwrap(),
     )
     .unwrap();
-    assert_eq!(skin.influences.len(), 4);
-    let solo = &skin.influences[0];
+    let influences = acacia_animation3d::engine::skin_influences(&skin);
+    assert_eq!(influences.len(), 4);
+    let solo = &influences[0];
     assert!((solo.weights()[0] - 1.0).abs() < EPS);
-    let shared = &skin.influences[2];
+    let shared = &influences[2];
     assert_eq!([shared.joints()[0], shared.joints()[1]], [0, 1]);
     assert!((shared.weights()[0] - 0.5).abs() < EPS);
     assert!((shared.weights()[1] - 0.5).abs() < EPS);
