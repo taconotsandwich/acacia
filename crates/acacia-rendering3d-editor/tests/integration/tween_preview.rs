@@ -27,24 +27,12 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
     let node = world.spawn();
     let material = MaterialId(acacia_core::AssetId::new());
     let mut store = MaterialStore::new();
-    store.insert(
-        material,
-        PbrMaterial {
-            roughness: 0.8,
-            ..Default::default()
-        },
-    );
+    store.insert(material, PbrMaterial::default().with_roughness(0.8));
     world.insert_resource(store);
     let camera = Camera3D::default();
-    let original = camera.projection_type;
+    let original = camera.projection_type();
     world.add_component(node, camera);
-    world.add_component(
-        node,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    world.add_component(node, MeshRenderer::default().with_material(material));
     let bindings = resolve_bindings(
         &world,
         &[
@@ -100,8 +88,11 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
     {
         let mut preview = TweenPreview::begin(&mut world, &clip, &bindings).unwrap();
         preview.seek(1.).unwrap();
-        let ProjectionType::Perspective { fov_y, .. } =
-            preview.world().get_component::<Camera3D>(node).unwrap().projection_type
+        let ProjectionType::Perspective { fov_y, .. } = preview
+            .world()
+            .get_component::<Camera3D>(node)
+            .unwrap()
+            .projection_type()
         else {
             panic!("perspective")
         };
@@ -113,8 +104,8 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
             .as_any()
             .downcast_ref::<PbrMaterial>()
             .unwrap();
-        assert_eq!(sampled.base_color, acacia_core::Color::BLACK);
-        assert_eq!(sampled.emissive_color, [4., 6., 8.]);
+        assert_eq!(sampled.base_color(), acacia_core::Color::BLACK);
+        assert_eq!(sampled.emissive_color(), [4., 6., 8.]);
         assert_eq!(
             preview
                 .world()
@@ -125,11 +116,14 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
                 .as_any()
                 .downcast_ref::<PbrMaterial>()
                 .unwrap()
-                .roughness,
+                .roughness(),
             0.2
         );
     }
-    assert_eq!(world.get_component::<Camera3D>(node).unwrap().projection_type, original);
+    assert_eq!(
+        world.get_component::<Camera3D>(node).unwrap().projection_type(),
+        original
+    );
     {
         let store = world.get_resource::<MaterialStore>().unwrap();
         let restored = store
@@ -138,8 +132,8 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
             .as_any()
             .downcast_ref::<PbrMaterial>()
             .unwrap();
-        assert_eq!(restored.base_color, PbrMaterial::default().base_color);
-        assert_eq!(restored.emissive_color, PbrMaterial::default().emissive_color);
+        assert_eq!(restored.base_color(), PbrMaterial::default().base_color());
+        assert_eq!(restored.emissive_color(), PbrMaterial::default().emissive_color());
     }
     assert_eq!(
         world
@@ -150,7 +144,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
             .as_any()
             .downcast_ref::<PbrMaterial>()
             .unwrap()
-            .roughness,
+            .roughness(),
         0.8
     );
     world.remove_component::<MeshRenderer>(node);

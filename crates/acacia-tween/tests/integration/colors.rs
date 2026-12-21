@@ -177,7 +177,7 @@ fn hdr_material_vectors_preserve_values_above_one() {
             .as_any()
             .downcast_ref::<PbrMaterial>()
             .unwrap()
-            .emissive_color,
+            .emissive_color(),
         [4., 6., 8.]
     );
     assert!(

@@ -38,7 +38,7 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
     let dir = tempfile::tempdir().unwrap();
     let mesh_id = AssetId::new();
     let sphere = sphere_mesh(32, 16);
-    let expected = sphere.positions.len();
+    let expected = sphere.positions().len();
     record_import_output(dir.path(), mesh_id, &encode_mesh(&sphere).unwrap(), "acacia.mesh.mesh");
 
     // Author one node with a MeshFilter pointing at that asset.
@@ -78,8 +78,8 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
         .app
         .world
         .for_each_instance::<MeshFilter>(IncludeInactive, |_, filter| {
-            if let Some(mesh) = filter.mesh.get() {
-                loaded.push(mesh.positions.len());
+            if let Some(mesh) = filter.mesh().get() {
+                loaded.push(mesh.positions().len());
             }
         });
     assert!(
@@ -128,7 +128,7 @@ fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
                     .app
                     .world
                     .get_component::<MeshFilter>(*entity)
-                    .and_then(|filter| filter.mesh.get())
+                    .and_then(|filter| filter.mesh().get())
                     .map(|mesh| mesh.vertex_count())
             })
             .collect::<Vec<_>>()
@@ -158,12 +158,12 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
     let first_lod = plane_mesh();
     let second_lod = sphere_mesh(12, 6);
     let mut first = cube_mesh();
-    first.lods = vec![LodLevel {
+    *acacia_mesh::engine::lods_mut(&mut first) = vec![LodLevel {
         mesh: first_lod.clone(),
         screen_threshold: 0.5,
     }];
     let mut second = cube_mesh();
-    second.lods = vec![LodLevel {
+    *acacia_mesh::engine::lods_mut(&mut second) = vec![LodLevel {
         mesh: second_lod.clone(),
         screen_threshold: 0.5,
     }];
@@ -202,7 +202,7 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
                     .get_component::<MeshFilter>(*entity)
                     .and_then(|filter| {
                         filter
-                            .lod_meshes
+                            .lod_meshes()
                             .first()
                             .and_then(Handle::get)
                             .map(|mesh| mesh.vertex_count())
@@ -253,7 +253,7 @@ fn set_world_hydrates_materials_from_the_project_import_store() {
     let material = store
         .get::<UnlitMaterial>(MaterialId(material_id))
         .expect("default.acaciadata routes to the unlit draw list");
-    assert_eq!(material.base_color, acacia_core::Color::WHITE);
+    assert_eq!(material.base_color(), acacia_core::Color::WHITE);
 }
 
 #[test]
@@ -276,7 +276,7 @@ fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
         .world
         .get_component::<MeshRenderer>(overlays(&renderer).grid)
         .unwrap()
-        .material;
+        .material();
     let color = |renderer: &ViewportRenderer| {
         renderer
             .app
@@ -285,7 +285,7 @@ fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
             .unwrap()
             .get::<UnlitMaterial>(MaterialId(material_id))
             .unwrap()
-            .base_color
+            .base_color()
     };
     assert_eq!(color(&renderer), acacia_core::Color::new(0.0, 0.0, 1.0, 1.0));
 
@@ -396,7 +396,7 @@ fn action_digest_refresh_evicts_an_unreferenced_material_before_a_future_reload(
     renderer.reload_world(&material_world).unwrap();
     let store = renderer.app.world.get_resource::<MaterialStore>().unwrap();
     let material = store.get::<UnlitMaterial>(MaterialId(material_id)).unwrap();
-    assert_eq!(material.base_color, acacia_core::Color::new(1.0, 0.0, 0.0, 1.0));
+    assert_eq!(material.base_color(), acacia_core::Color::new(1.0, 0.0, 0.0, 1.0));
 }
 
 #[test]
@@ -443,5 +443,5 @@ fn exact_import_output_wins_over_the_acaciadata_source() {
         "material should hydrate from its exact import output"
     );
     let material = store.get::<UnlitMaterial>(MaterialId(material_id)).unwrap();
-    assert_eq!(material.base_color, acacia_core::Color::new(1.0, 0.0, 0.0, 1.0));
+    assert_eq!(material.base_color(), acacia_core::Color::new(1.0, 0.0, 0.0, 1.0));
 }

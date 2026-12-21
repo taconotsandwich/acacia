@@ -34,6 +34,9 @@ fn describe(world: &World, _width: u32, _height: u32) -> Option<String> {
         .unwrap_or_default();
     Some(format!(
         "Camera2D | pos ({:.2}, {:.2}) | priority {} | zoom {:.2}",
-        position.x, position.y, camera.priority, camera.zoom
+        position.x,
+        position.y,
+        camera.priority(),
+        camera.zoom()
     ))
 }

@@ -57,18 +57,16 @@ fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
     let green = Vec4::new(0., 1., 0., 1.);
     world.add_component(
         camera,
-        Camera3D {
-            clear_mode: CameraClearMode::SolidColor,
-            clear_color: red.to_array(),
-            ..Default::default()
-        },
+        Camera3D::default()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_clear_color(red.to_array()),
     );
     TweenBinding::<Vec4>::register_native::<Camera3D>(
         world,
         "clear_color",
-        std::mem::offset_of!(Camera3D, clear_color) as u32,
-        |camera| Vec4::from_array(camera.clear_color),
-        |camera, color| camera.clear_color = color.to_array(),
+        acacia_render3d::engine::camera_3d_clear_color_offset() as u32,
+        |camera| Vec4::from_array(camera.clear_color()),
+        |camera, color| camera.set_clear_color(color.to_array()),
     )
     .unwrap();
     let clip = TweenClip::from_to(
@@ -103,7 +101,7 @@ fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
             .world
             .get_component::<Camera3D>(camera)
             .unwrap()
-            .clear_color,
+            .clear_color(),
         red.to_array()
     );
     assert!(renderer.clear_frame_override());

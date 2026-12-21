@@ -18,22 +18,14 @@ fn a_mesh_node_reads_its_mesh_material_transform_and_shadows() {
     let mut world = mesh_world();
     let (mesh, material) = (AssetId::new(), AssetId::new());
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        MeshFilter {
-            mesh: Handle::<Mesh>::new(mesh),
-            lod_meshes: Vec::new(),
-        },
-    );
+    world.add_component(entity, MeshFilter::new(Handle::<Mesh>::new(mesh)));
     assert_eq!(read(&world, entity), Err("has no material renderer"));
 
     world.add_component(
         entity,
-        MeshRenderer {
-            material: MaterialId(material),
-            casts_shadows: false,
-            ..Default::default()
-        },
+        MeshRenderer::default()
+            .with_material(MaterialId(material))
+            .with_casts_shadows(false),
     );
     assert_eq!(read(&world, entity), Err("has no 3D transform"));
 

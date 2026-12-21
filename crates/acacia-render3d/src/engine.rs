@@ -77,6 +77,11 @@ pub const fn camera_3d_projection_type_offset() -> usize {
     core::mem::offset_of!(Camera3D, projection_type)
 }
 
+/// Byte offset of `clear_color` within [`Camera3D`] for conflict tracking.
+pub const fn camera_3d_clear_color_offset() -> usize {
+    core::mem::offset_of!(Camera3D, clear_color)
+}
+
 /// Revision counter incremented whenever `renderer`'s morph inputs change.
 pub const fn skinned_mesh_morph_revision(renderer: &SkinnedMeshRenderer) -> u64 {
     renderer.morph_revision_internal()

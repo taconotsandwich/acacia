@@ -4,7 +4,7 @@ use acacia_animation3d::graph::eval::{
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::Entity;
 use acacia_core::playback::PlaybackOwner;
-use acacia_curve::Ease;
+use acacia_curve::engine::ease_from_wire;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::is_deferred;
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
         if !is_valid_seconds(fade) {
             return invalid_argument("fade must be finite and not negative");
         }
-        let Ok(curve) = Ease::from_wire(curve.into()) else {
+        let Ok(curve) = ease_from_wire(curve.into()) else {
             return invalid_argument("unknown blend curve");
         };
         let Some(restart) = AnimationRestart::from_raw(restart) else {
@@ -128,7 +128,7 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
         if !is_valid_seconds(fade) || !is_valid_seconds(early_fade) {
             return invalid_argument("fade times must be finite and not negative");
         }
-        let Ok(curve) = Ease::from_wire(curve.into()) else {
+        let Ok(curve) = ease_from_wire(curve.into()) else {
             return invalid_argument("unknown blend curve");
         };
         let Some(sync) = AnimationSync::from_raw(sync) else {

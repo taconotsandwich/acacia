@@ -21,10 +21,12 @@ fn setup_2d() -> (World, Entity) {
     let two = world.spawn();
     world.add_component(
         two,
-        Camera2D {
-            viewport: [0., 0., 1., 0.5],
-            ..Default::default()
-        },
+        Camera2D::default().with_viewport(acacia_render::CameraViewport {
+            x: 0.,
+            y: 0.,
+            width: 1.,
+            height: 0.5,
+        }),
     );
     (world, two)
 }
@@ -36,15 +38,12 @@ fn setup_3d() -> (World, Entity) {
     let three = world.spawn();
     world.add_component(
         three,
-        Camera3D {
-            projection_type: ProjectionType::Perspective {
-                fov_y: 1.,
-                aspect: 2.,
-                near: 0.5,
-                far: 500.,
-            },
-            ..Default::default()
-        },
+        Camera3D::default().with_projection_type(ProjectionType::Perspective {
+            fov_y: 1.,
+            aspect: 2.,
+            near: 0.5,
+            far: 500.,
+        }),
     );
     (world, three)
 }
@@ -60,7 +59,7 @@ fn clip(target: TweenTarget<f32>, to: f32) -> TweenClip {
 
 #[cfg(feature = "camera-3d")]
 fn fov(world: &World, entity: Entity) -> f32 {
-    match world.get_component::<Camera3D>(entity).unwrap().projection_type {
+    match world.get_component::<Camera3D>(entity).unwrap().projection_type() {
         ProjectionType::Perspective { fov_y, .. } => fov_y,
         _ => panic!("perspective expected"),
     }
@@ -81,7 +80,7 @@ fn camera2d_overshoot_saturates_without_invalidating_valid_playback() {
             .unwrap();
         tick(&mut world, 0.5);
         assert!(handle.is_active(&world));
-        let zoom = world.get_component::<Camera2D>(two).unwrap().zoom;
+        let zoom = world.get_component::<Camera2D>(two).unwrap().zoom();
         assert!(zoom.is_finite() && zoom > 1.);
         if small {
             for _ in 0..4 {
@@ -91,7 +90,7 @@ fn camera2d_overshoot_saturates_without_invalidating_valid_playback() {
             tick(&mut world, 0.5);
         }
         assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
-        assert!((world.get_component::<Camera2D>(two).unwrap().zoom - 30.).abs() < 1e-4);
+        assert!((world.get_component::<Camera2D>(two).unwrap().zoom() - 30.).abs() < 1e-4);
     }
 }
 
@@ -102,14 +101,17 @@ fn camera3d_overshoot_saturates_without_invalidating_valid_playback() {
         for small in [false, true] {
             let (mut world, three) = setup_3d();
             if kind == 1 {
-                world.get_component_mut::<Camera3D>(three).unwrap().projection_type = ProjectionType::Orthographic {
-                    left: -3.,
-                    right: 5.,
-                    bottom: 2.,
-                    top: 6.,
-                    near: 0.5,
-                    far: 500.,
-                };
+                world
+                    .get_component_mut::<Camera3D>(three)
+                    .unwrap()
+                    .set_projection_type(ProjectionType::Orthographic {
+                        left: -3.,
+                        right: 5.,
+                        bottom: 2.,
+                        top: 6.,
+                        near: 0.5,
+                        far: 500.,
+                    });
             }
             let target = match kind {
                 0 => TweenTarget::camera_field_of_view(three).unwrap(),
@@ -146,7 +148,7 @@ fn camera3d_overshoot_saturates_without_invalidating_valid_playback() {
                         top,
                         bottom,
                         ..
-                    } = world.get_component::<Camera3D>(three).unwrap().projection_type
+                    } = world.get_component::<Camera3D>(three).unwrap().projection_type()
                     else {
                         unreachable!()
                     };
@@ -188,20 +190,23 @@ fn camera_fov_sequences_use_radians_and_capture_at_activation() {
 #[test]
 fn orthographic_size_is_full_height_and_preserves_center_aspect_and_depth() {
     let (mut world, entity) = setup_3d();
-    world.get_component_mut::<Camera3D>(entity).unwrap().projection_type = ProjectionType::Orthographic {
-        left: -3.,
-        right: 5.,
-        bottom: 2.,
-        top: 6.,
-        near: 0.5,
-        far: 500.,
-    };
+    world
+        .get_component_mut::<Camera3D>(entity)
+        .unwrap()
+        .set_projection_type(ProjectionType::Orthographic {
+            left: -3.,
+            right: 5.,
+            bottom: 2.,
+            top: 6.,
+            near: 0.5,
+            far: 500.,
+        });
     clip(TweenTarget::camera_orthographic_size(entity).unwrap(), 8.)
         .play(&mut world)
         .unwrap();
     tick(&mut world, 0.5);
     assert_eq!(
-        world.get_component::<Camera3D>(entity).unwrap().projection_type,
+        world.get_component::<Camera3D>(entity).unwrap().projection_type(),
         ProjectionType::Orthographic {
             left: -5.,
             right: 7.,
@@ -221,13 +226,13 @@ fn camera2d_size_tracks_viewport_pixel_density_and_resized_output() {
         .play(&mut world)
         .unwrap();
     tick(&mut world, 0.5);
-    assert!((world.get_component::<Camera2D>(entity).unwrap().zoom - 2. / 3.).abs() < 1e-6);
-    world.get_resource_mut::<ScreenSize>().unwrap().height = 1200;
+    assert!((world.get_component::<Camera2D>(entity).unwrap().zoom() - 2. / 3.).abs() < 1e-6);
+    *world.get_resource_mut::<ScreenSize>().unwrap() = ScreenSize::new(800, 1200);
     tick(&mut world, 0.25);
-    assert!((world.get_component::<Camera2D>(entity).unwrap().zoom - 6. / 5.25).abs() < 1e-6);
+    assert!((world.get_component::<Camera2D>(entity).unwrap().zoom() - 6. / 5.25).abs() < 1e-6);
     world.get_resource_mut::<PixelsPerUnit>().unwrap().0 = 200.;
     tick(&mut world, 0.25);
-    assert_eq!(world.get_component::<Camera2D>(entity).unwrap().zoom, 0.5);
+    assert_eq!(world.get_component::<Camera2D>(entity).unwrap().zoom(), 0.5);
 }
 
 #[cfg(feature = "camera-2d")]
@@ -238,9 +243,9 @@ fn camera2d_preview_and_backward_seek_restore_physical_zoom_after_resize() {
     {
         let mut preview = TweenPreview::begin(&mut world, &clip, &TweenBindings::new()).unwrap();
         preview.seek(0.5).unwrap();
-        preview.world_mut().get_resource_mut::<ScreenSize>().unwrap().height = 1200;
+        *preview.world_mut().get_resource_mut::<ScreenSize>().unwrap() = ScreenSize::new(800, 1200);
     }
-    assert_eq!(world.get_component::<Camera2D>(entity).unwrap().zoom, 1.);
+    assert_eq!(world.get_component::<Camera2D>(entity).unwrap().zoom(), 1.);
     let handle = clip
         .with(TweenSettings {
             delay: 1.,
@@ -250,9 +255,9 @@ fn camera2d_preview_and_backward_seek_restore_physical_zoom_after_resize() {
         .play(&mut world)
         .unwrap();
     handle.seek(&mut world, 1.5).unwrap();
-    world.get_resource_mut::<ScreenSize>().unwrap().height = 600;
+    *world.get_resource_mut::<ScreenSize>().unwrap() = ScreenSize::new(800, 600);
     handle.seek(&mut world, 0.).unwrap();
-    assert_eq!(world.get_component::<Camera2D>(entity).unwrap().zoom, 1.);
+    assert_eq!(world.get_component::<Camera2D>(entity).unwrap().zoom(), 1.);
 }
 
 #[cfg(feature = "camera-3d")]
@@ -281,15 +286,17 @@ fn camera_invalidation_applies_to_paused_delayed_and_forced_playback() {
                         world.remove_component::<Camera3D>(entity);
                     }
                     _ => {
-                        world.get_component_mut::<Camera3D>(entity).unwrap().projection_type =
-                            ProjectionType::Orthographic {
+                        world
+                            .get_component_mut::<Camera3D>(entity)
+                            .unwrap()
+                            .set_projection_type(ProjectionType::Orthographic {
                                 left: -1.,
                                 right: 1.,
                                 bottom: -1.,
                                 top: 1.,
                                 near: 0.1,
                                 far: 100.,
-                            };
+                            });
                     }
                 }
                 if complete {
@@ -319,9 +326,9 @@ fn camera2d_size_adapter_conflicts_with_typed_zoom_and_kill_all() {
     let binding = TweenBinding::<f32>::register_native::<Camera2D>(
         &mut world,
         "zoom",
-        core::mem::offset_of!(Camera2D, zoom) as u32,
-        |camera| camera.zoom,
-        |camera, value| camera.zoom = value,
+        acacia_render2d::engine::camera_2d_zoom_offset() as u32,
+        |camera| camera.zoom(),
+        |camera, value| camera.set_zoom(value),
     )
     .unwrap();
     let size = clip(TweenTarget::camera_orthographic_size(two).unwrap(), 6.)

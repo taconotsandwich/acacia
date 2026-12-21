@@ -26,11 +26,9 @@ fn the_presented_texture_shows_the_pixels_a_capture_reads() {
             let camera = renderer.app.world.spawn();
             renderer.app.world.add_component(
                 camera,
-                Camera3D {
-                    clear_mode: CameraClearMode::SolidColor,
-                    clear_color: [1.0, 0.0, 0.0, 1.0],
-                    ..Default::default()
-                },
+                Camera3D::default()
+                    .with_clear_mode(CameraClearMode::SolidColor)
+                    .with_clear_color([1.0, 0.0, 0.0, 1.0]),
             );
             renderer.app.world.add_component(camera, WorldTransform3D::default());
         }

@@ -6,11 +6,11 @@ use glam::Vec2;
 /// sprites need their `atlas` field resolvable for the render-parity skip
 /// check to pass, and tilesets carry one too.
 pub fn loaded_atlas_2d() -> Handle<acacia_render2d::TextureAtlas> {
-    let atlas = acacia_render2d::TextureAtlas {
+    let atlas = acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
         width: 256,
         height: 256,
         ..Default::default()
-    };
+    });
     let h = Handle::<acacia_render2d::TextureAtlas>::new(AssetId::new());
     h.set_loading();
     h.set_loaded(atlas);

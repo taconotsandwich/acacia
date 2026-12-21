@@ -25,11 +25,11 @@ fn describe(world: &World, width: u32, height: u32) -> Option<String> {
         cameras.push((entity, camera.clone(), ()));
     });
     let (_, camera, ()) = acacia_render3d::select_main_camera_3d(cameras)?;
-    let rect = camera.viewport.pixel_rect(width, height);
+    let rect = acacia_render::engine::viewport_pixel_rect(camera.viewport(), width, height);
     Some(format!(
         "Camera3D | priority {} | {} | viewport {}x{}",
-        camera.priority,
-        projection::status(&camera.projection_type),
+        camera.priority(),
+        projection::status(&camera.projection_type()),
         rect.width,
         rect.height
     ))

@@ -55,7 +55,7 @@ fn roughness(world: &World, id: MaterialId, authored: bool) -> f32 {
             .unwrap()
             .get::<PbrMaterial>(id)
             .unwrap()
-            .roughness
+            .roughness()
     }
 }
 fn set_override(world: &mut World, id: MaterialId, name: &str, value: f32) {
@@ -145,8 +145,8 @@ fn rgba_and_rgb_have_explicit_alpha_semantics_and_type_validation() {
     tick(&mut world, 0.5);
     let builtins = world.get_resource::<MaterialStore>().unwrap();
     let pbr = builtins.get::<PbrMaterial>(builtin).unwrap();
-    assert_eq!(pbr.base_color, acacia_core::Color::new(0.5, 0.5, 0.5, 0.5));
-    assert_eq!(pbr.emissive_color, [0.5; 3]);
+    assert_eq!(pbr.base_color(), acacia_core::Color::new(0.5, 0.5, 0.5, 0.5));
+    assert_eq!(pbr.emissive_color(), [0.5; 3]);
     let authored = world.get_resource::<AuthoredMaterialStore>().unwrap();
     let asset = authored.get(project).unwrap();
     assert_eq!(asset.uniform_words[1..5], [0.5f32.to_bits(); 4]);
@@ -306,7 +306,7 @@ fn pbr_extension_animation_updates_render_routing_and_preview_restores_it() {
                 .unwrap()
                 .get::<PbrMaterial>(id)
                 .unwrap()
-                .lobe_flags,
+                .lobe_flags(),
             MATERIAL_FLAG_CLEARCOAT | MATERIAL_FLAG_TRANSMISSION
         );
     }
@@ -316,7 +316,7 @@ fn pbr_extension_animation_updates_render_routing_and_preview_restores_it() {
             .unwrap()
             .get::<PbrMaterial>(id)
             .unwrap()
-            .lobe_flags,
+            .lobe_flags(),
         0
     );
 }
@@ -413,13 +413,10 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
     use acacia_material::{AlphaMode, LitMaterial, StylizedMaterial, UnlitMaterial};
     let mut world = World::new();
     let (id, _) = scene::install(&mut world);
-    world.get_resource_mut::<MaterialStore>().unwrap().insert(
-        id,
-        UnlitMaterial {
-            uv_rotation: 0.,
-            ..Default::default()
-        },
-    );
+    world
+        .get_resource_mut::<MaterialStore>()
+        .unwrap()
+        .insert(id, UnlitMaterial::default().with_uv_rotation(0.));
     scalar(id, "uv_rotation", 2.).play(&mut world).unwrap();
     tick(&mut world, 1.);
     assert_eq!(
@@ -428,16 +425,13 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
             .unwrap()
             .get::<UnlitMaterial>(id)
             .unwrap()
-            .uv_rotation,
+            .uv_rotation(),
         2.
     );
-    world.get_resource_mut::<MaterialStore>().unwrap().insert(
-        id,
-        LitMaterial {
-            shininess: 0.,
-            ..Default::default()
-        },
-    );
+    world
+        .get_resource_mut::<MaterialStore>()
+        .unwrap()
+        .insert(id, LitMaterial::default().with_shininess(0.));
     scalar(id, "shininess", 32.).play(&mut world).unwrap();
     tick(&mut world, 1.);
     assert_eq!(
@@ -446,16 +440,13 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
             .unwrap()
             .get::<LitMaterial>(id)
             .unwrap()
-            .shininess,
+            .shininess(),
         32.
     );
-    world.get_resource_mut::<MaterialStore>().unwrap().insert(
-        id,
-        StylizedMaterial {
-            alpha_mode: AlphaMode::Cutoff(0.25),
-            ..Default::default()
-        },
-    );
+    world
+        .get_resource_mut::<MaterialStore>()
+        .unwrap()
+        .insert(id, StylizedMaterial::default().with_alpha_mode(AlphaMode::Cutoff(0.25)));
     color(id, "rim_color", Vec4::ZERO)
         .join(scalar(id, "rim_strength", 1.))
         .unwrap()
@@ -468,7 +459,7 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
             .unwrap()
             .get::<StylizedMaterial>(id)
             .unwrap()
-            .rim_color,
+            .rim_color(),
         acacia_core::Color::CLEAR
     );
     let handle = scalar(id, "alpha_cutoff", 1.).play(&mut world).unwrap();
@@ -479,7 +470,7 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
             .unwrap()
             .get::<StylizedMaterial>(id)
             .unwrap()
-            .alpha_mode,
+            .alpha_mode(),
         AlphaMode::Cutoff(0.625)
     );
     world
@@ -487,7 +478,7 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
         .unwrap()
         .get_mut::<StylizedMaterial>(id)
         .unwrap()
-        .alpha_mode = AlphaMode::Blend;
+        .set_alpha_mode(AlphaMode::Blend);
     handle.complete(&mut world).unwrap();
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::BindingInvalidated);
     assert_eq!(
@@ -496,7 +487,7 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
             .unwrap()
             .get::<StylizedMaterial>(id)
             .unwrap()
-            .alpha_mode,
+            .alpha_mode(),
         AlphaMode::Blend
     );
 }

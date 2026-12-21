@@ -63,29 +63,17 @@ pub fn spawn_red_cube(renderer: &mut ViewportRenderer, size: f32) {
         .expect("editor viewport registers a MaterialStore")
         .insert(
             material,
-            UnlitMaterial {
-                base_color: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
-                ..Default::default()
-            },
+            UnlitMaterial::default().with_base_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
         );
     let mesh = Handle::<Mesh>::new(AssetId::new());
     mesh.set_loading();
     mesh.set_loaded(cube_mesh());
     let cube = renderer.app.world.spawn();
-    renderer.app.world.add_component(
-        cube,
-        MeshFilter {
-            mesh,
-            lod_meshes: Vec::new(),
-        },
-    );
-    renderer.app.world.add_component(
-        cube,
-        MeshRenderer {
-            material,
-            ..Default::default()
-        },
-    );
+    renderer.app.world.add_component(cube, MeshFilter::new(mesh));
+    renderer
+        .app
+        .world
+        .add_component(cube, MeshRenderer::default().with_material(material));
     renderer.app.world.add_component(
         cube,
         WorldTransform3D {

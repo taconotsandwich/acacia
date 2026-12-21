@@ -95,11 +95,11 @@ fn tool_draw_mesh_pushes_its_transformed_triangles_once_per_frame() {
     let linear_tint = Color::new(tint[0], tint[1], tint[2], tint[3]).to_linear().to_array();
     let corner = |index: u32| {
         world
-            .transform_point3(Vec3::from(cube.positions[index as usize]))
+            .transform_point3(Vec3::from(cube.positions()[index as usize]))
             .to_array()
     };
     let expected: Vec<_> = cube
-        .indices
+        .indices()
         .as_chunks::<3>()
         .0
         .iter()

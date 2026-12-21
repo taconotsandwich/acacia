@@ -13,19 +13,17 @@ pub fn game_camera(renderer: &mut ViewportRenderer, focus: f32) -> Entity {
     let camera = renderer.app.world.spawn();
     renderer.app.world.add_component(
         camera,
-        Camera3D {
-            lens: CameraLens {
+        Camera3D::default()
+            .with_lens(CameraLens {
                 sensor_height: 32.0,
                 aperture: 1.4,
                 focus_distance: focus,
                 blade_count: 7,
                 blade_rotation: 13.0,
-            },
-            effects: CameraEffects::ALL,
-            shutter_time: 0.01,
-            iso: 400.0,
-            ..Default::default()
-        },
+            })
+            .with_effects(CameraEffects::ALL)
+            .with_shutter_time(0.01)
+            .with_iso(400.0),
     );
     renderer.app.world.add_component(
         camera,

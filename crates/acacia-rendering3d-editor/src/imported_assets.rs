@@ -40,22 +40,16 @@ fn inject_placeholder_geometry(world: &mut World) {
 
     let mut renderers: Vec<(Entity, MaterialId)> = Vec::new();
     world.for_each_instance::<MeshRenderer>(IncludeInactive, |entity, renderer| {
-        renderers.push((entity, renderer.material));
+        renderers.push((entity, renderer.material()));
     });
 
     for (entity, material) in renderers {
         let needs_mesh = world
             .get_component::<MeshFilter>(entity)
-            .map(|filter| filter.mesh.get().is_none())
+            .map(|filter| filter.mesh().get().is_none())
             .unwrap_or(true);
         if needs_mesh {
-            world.add_component(
-                entity,
-                MeshFilter {
-                    mesh: placeholder.clone(),
-                    lod_meshes: Vec::new(),
-                },
-            );
+            world.add_component(entity, MeshFilter::new(placeholder.clone()));
             // Draw-list collection routes any entity carrying
             // `SkinnedMeshRenderer` down the skinned path only, and that path
             // drops the entity unless the skin's influences match the mesh
@@ -77,10 +71,7 @@ fn inject_placeholder_geometry(world: &mut World) {
         if !has_material && let Some(store) = world.get_resource_mut::<MaterialStore>() {
             store.insert(
                 material,
-                UnlitMaterial {
-                    base_color: acacia_core::Color::new(0.85, 0.45, 0.25, 1.0),
-                    ..Default::default()
-                },
+                UnlitMaterial::default().with_base_color(acacia_core::Color::new(0.85, 0.45, 0.25, 1.0)),
             );
         }
     }
