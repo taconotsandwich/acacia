@@ -56,7 +56,10 @@ fn tiled_json_navigation_objects_keep_collision_and_apply_offsets_and_rotation()
         "[tileset]\nmode = \"tiled_json\"\nsource = \"terrain.tsj\"\n",
         Some(("terrain.tsj", metadata)),
     );
-    assert_eq!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0].collision, Some(TileCollision2D::Full));
+    assert_eq!(
+        acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0].collision,
+        Some(TileCollision2D::Full)
+    );
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0].navigation,
         Some(TileNavigation2D {
@@ -72,7 +75,11 @@ fn tiled_json_navigation_objects_keep_collision_and_apply_offsets_and_rotation()
             ]),
         })
     );
-    assert!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[1].collision.is_none());
+    assert!(
+        acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[1]
+            .collision
+            .is_none()
+    );
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[1].navigation,
         Some(TileNavigation2D {
@@ -85,9 +92,21 @@ fn tiled_json_navigation_objects_keep_collision_and_apply_offsets_and_rotation()
             ]]),
         })
     );
-    assert!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[2].collision.is_none());
-    assert!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[2].navigation.is_none());
-    assert!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[3].navigation.is_none());
+    assert!(
+        acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[2]
+            .collision
+            .is_none()
+    );
+    assert!(
+        acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[2]
+            .navigation
+            .is_none()
+    );
+    assert!(
+        acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[3]
+            .navigation
+            .is_none()
+    );
 }
 
 #[test]
@@ -103,7 +122,10 @@ fn tiled_xml_navigation_class_is_separate_from_collision() {
         "[tileset]\nmode = \"tiled_json\"\nsource = \"terrain.tsx\"\n",
         Some(("terrain.tsx", metadata)),
     );
-    assert_eq!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0].collision, Some(TileCollision2D::Full));
+    assert_eq!(
+        acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0].collision,
+        Some(TileCollision2D::Full)
+    );
     assert_eq!(
         acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0].navigation,
         Some(TileNavigation2D {
@@ -146,7 +168,10 @@ rect = [48, 0, 16, 16]
             ),
             None,
         );
-        assert_eq!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0].collision, Some(TileCollision2D::Full));
+        assert_eq!(
+            acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0].collision,
+            Some(TileCollision2D::Full)
+        );
         assert_eq!(
             acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[0].navigation,
             Some(TileNavigation2D {
@@ -154,7 +179,11 @@ rect = [48, 0, 16, 16]
                 shape: TileNavigationShape2D::Full
             })
         );
-        assert!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[1].collision.is_none());
+        assert!(
+            acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[1]
+                .collision
+                .is_none()
+        );
         assert_eq!(
             acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[1].navigation,
             Some(TileNavigation2D {
@@ -166,7 +195,15 @@ rect = [48, 0, 16, 16]
                 ]]),
             })
         );
-        assert!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[2].navigation.is_none());
-        assert!(acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[3].navigation.is_none());
+        assert!(
+            acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[2]
+                .navigation
+                .is_none()
+        );
+        assert!(
+            acacia_tilemap::engine::tilemap2d::tileset_2d_tiles(&runtime)[3]
+                .navigation
+                .is_none()
+        );
     }
 }

@@ -6,7 +6,7 @@ use acacia_loader::AssetServer;
 use glam::Vec3;
 
 use crate::VfxBudget;
-use crate::unstable::component_kit::{
+use crate::engine::component_kit::{
     CompiledEffectCache, ParticleOutputs, ParticleSystemComponent, SimulationInputs, SimulationResources,
     simulate_particle_system,
 };

@@ -32,7 +32,10 @@ pub fn validate_water_surface(surface: &WaterSurface) -> Result<(), InvalidWater
 }
 
 /// Check a replacement `WaterSurface` value for an existing component.
-pub fn check_replace_water_surface(_current: &WaterSurface, next: WaterSurface) -> Result<WaterSurface, InvalidWaterSurface> {
+pub fn check_replace_water_surface(
+    _current: &WaterSurface,
+    next: WaterSurface,
+) -> Result<WaterSurface, InvalidWaterSurface> {
     next.validate_fields()?;
     Ok(next)
 }

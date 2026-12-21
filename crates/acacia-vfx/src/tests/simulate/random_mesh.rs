@@ -21,26 +21,20 @@ fn sub_millisecond_steps_draw_distinct_spawn_randomness() {
     let effect = sphere_effect(0.0);
 
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.seed = 12345;
-    emitter.max_particles = 1000;
+    emitter.set_seed(12345);
+    emitter.set_max_particles(1000);
 
     // Step 1 spawns 2 particles (indices 0,1).
     emitter.emit(2);
     step_3d(&mut emitter, &effect, dt, Vec3::ZERO);
     assert_eq!(emitter.particle_count(), 2);
-    let s1 = [
-        emitter.particles().positions()[0],
-        emitter.particles().positions()[1],
-    ];
+    let s1 = [emitter.particles().positions()[0], emitter.particles().positions()[1]];
 
     // Step 2 spawns 2 more (indices 2,3) a sub-millisecond later.
     emitter.emit(2);
     step_3d(&mut emitter, &effect, dt, Vec3::ZERO);
     assert_eq!(emitter.particle_count(), 4);
-    let s2 = [
-        emitter.particles().positions()[2],
-        emitter.particles().positions()[3],
-    ];
+    let s2 = [emitter.particles().positions()[2], emitter.particles().positions()[3]];
 
     // The second step's spawns must not be a replay of the first step's
     assert!(
@@ -60,8 +54,8 @@ fn fixed_seed_and_step_sequence_replays_identically() {
 
     let run = || {
         let mut e = TestCpuSystem::new(Handle::new(AssetId::new()));
-        e.seed = 99;
-        e.max_particles = 1000;
+        e.set_seed(99);
+        e.set_max_particles(1000);
         for &dt in &dts {
             e.simulate_step(&effect, dt, Vec3::ZERO, Quat::IDENTITY);
         }
@@ -76,9 +70,6 @@ fn fixed_seed_and_step_sequence_replays_identically() {
     let (pos_b, vel_b, life_b) = run();
     assert_eq!(pos_a, pos_b, "positions diverged across identical replays");
     assert_eq!(vel_a, vel_b, "velocities diverged across identical replays");
-    assert_eq!(
-        life_a, life_b,
-        "lifetimes diverged across identical replays"
-    );
+    assert_eq!(life_a, life_b, "lifetimes diverged across identical replays");
     assert!(!pos_a.is_empty(), "expected the run to actually spawn");
 }

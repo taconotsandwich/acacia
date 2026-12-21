@@ -5,8 +5,8 @@ use acacia_particles2d::{
     ParticleEmitParams2D, ParticleSystemFinishedEvent2D,
 };
 use acacia_vfx::{
-    Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameterOverrides,
-    ParticleParameters, ParticleParametersMut, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
+    Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameters,
+    ParticleParametersMut, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 
 /// Pin the controls every particle system shares. `$vec` is its vector type,
@@ -49,28 +49,26 @@ macro_rules! lock_emitter {
         let _: fn(&$name) -> ParticleParameters<'_> = <$name>::parameters;
         let _: fn(&mut $name) -> ParticleParametersMut<'_> = <$name>::parameters_mut;
 
-        // Authored fields.
+        // Authored field accessors.
         let emitter = <$name>::default();
         let _: (
-            &AssetRef<ParticleEffect>,
-            &u64,
-            &ParticleSeedMode,
-            &u32,
-            &bool,
-            &f32,
-            &i32,
-            &ParticleFinishedAction,
-            &ParticleParameterOverrides,
+            AssetRef<ParticleEffect>,
+            u64,
+            ParticleSeedMode,
+            u32,
+            bool,
+            f32,
+            i32,
+            ParticleFinishedAction,
         ) = (
-            &emitter.effect,
-            &emitter.seed,
-            &emitter.seed_mode,
-            &emitter.max_particles,
-            &emitter.auto_play,
-            &emitter.simulation_speed,
-            &emitter.sorting_order,
-            &emitter.finished_action,
-            &emitter.parameter_overrides,
+            emitter.effect(),
+            emitter.seed(),
+            emitter.seed_mode(),
+            emitter.max_particles(),
+            emitter.auto_play(),
+            emitter.simulation_speed(),
+            emitter.sorting_order(),
+            emitter.finished_action(),
         );
     }};
 }
@@ -151,7 +149,7 @@ fn events_name_their_emitter_in_two_dimensions() {
 #[test]
 fn emit_queues_pending_and_accumulates() {
     let mut emitter = CpuParticleSystem2D::new(Handle::new(acacia_core::AssetId::new()));
-    emitter.max_particles = 5;
+    emitter.set_max_particles(5);
     // emit no longer spawns directly; it accumulates a pending count that
     // the simulate step drains (and caps at max_particles).
     emitter.emit(10);
@@ -166,6 +164,6 @@ fn emit_queues_pending_and_accumulates() {
 fn emitter_2d_constructs_and_plays() {
     let id = acacia_core::AssetId::new();
     let emitter = CpuParticleSystem2D::new(Handle::new(id));
-    assert_eq!(emitter.effect.id(), id);
+    assert_eq!(emitter.effect().id(), id);
     assert!(emitter.is_playing());
 }

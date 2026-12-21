@@ -25,9 +25,13 @@ pub mod tilemap3d {
     pub use crate::tilemap3d::CellAxis;
     pub use crate::tilemap3d::CellHit;
     pub use crate::tilemap3d::CellOrientation;
+    pub use crate::tilemap3d::TileBox3D;
     pub use crate::tilemap3d::TileCell3D;
+    pub use crate::tilemap3d::TileCollision3D;
     pub use crate::tilemap3d::TileData3D;
     pub use crate::tilemap3d::TileDef3D;
+    pub use crate::tilemap3d::TileNavigationSource3D;
+    pub use crate::tilemap3d::TilePart3D;
     pub use crate::tilemap3d::Tilemap3D;
     pub use crate::tilemap3d::Tilemap3DSettingError;
     pub use crate::tilemap3d::TilemapBoundsError3D;

@@ -26,7 +26,11 @@ fn tile_data3d_round_trips_and_rejects_unsorted_cells() {
     assert_eq!(decoded, data);
     assert_eq!(decoded.cell_bounds(), data.cell_bounds());
     assert_eq!(decoded.used_cell_count(), 3);
-    assert_eq!(decoded.encode_bytes().unwrap(), bytes, "equal cells encode to equal bytes");
+    assert_eq!(
+        decoded.encode_bytes().unwrap(),
+        bytes,
+        "equal cells encode to equal bytes"
+    );
 
     let bounds = ([0, 0, 0], [16, 1, 1]);
     let unsorted = encode_raw(bounds.0, bounds.1, vec![([0, 0, 0], vec![(2, 1, 0), (1, 1, 0)])]);

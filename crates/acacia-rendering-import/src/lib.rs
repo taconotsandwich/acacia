@@ -45,7 +45,7 @@ fn validate_font(source: &Path) -> Result<(), AssetRegistryError> {
 
 #[cfg(feature = "ui")]
 pub fn register_ui_authoring() {
-    acacia_ui_authoring::register_ui_authoring_fragment(acacia_vfx::unstable::ui::vfx_authoring_fragment);
+    acacia_ui_authoring::register_ui_authoring_fragment(acacia_vfx::engine::ui::vfx_authoring_fragment);
 }
 
 #[cfg(test)]

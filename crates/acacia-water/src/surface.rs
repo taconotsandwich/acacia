@@ -115,80 +115,52 @@ impl WaterSurface {
         self.wind_speed
     }
 
-    pub fn set_wind_speed(&mut self, wind_speed: f32) -> Result<(), InvalidWaterSurface> {
-        if !wind_speed.is_finite() || wind_speed < 0.0 {
-            return Err(InvalidWaterSurface {
-                field: "wind_speed",
-                requirement: "finite and non-negative",
-            });
-        }
+    pub fn set_wind_speed(&mut self, wind_speed: f32) {
         self.wind_speed = wind_speed;
-        Ok(())
     }
 
-    pub fn with_wind_speed(mut self, wind_speed: f32) -> Result<Self, InvalidWaterSurface> {
-        self.set_wind_speed(wind_speed)?;
-        Ok(self)
+    pub fn with_wind_speed(mut self, wind_speed: f32) -> Self {
+        self.wind_speed = wind_speed;
+        self
     }
 
     pub fn wind_direction(&self) -> f32 {
         self.wind_direction
     }
 
-    pub fn set_wind_direction(&mut self, wind_direction: f32) -> Result<(), InvalidWaterSurface> {
-        if !wind_direction.is_finite() {
-            return Err(InvalidWaterSurface {
-                field: "wind_direction",
-                requirement: "finite",
-            });
-        }
+    pub fn set_wind_direction(&mut self, wind_direction: f32) {
         self.wind_direction = wind_direction;
-        Ok(())
     }
 
-    pub fn with_wind_direction(mut self, wind_direction: f32) -> Result<Self, InvalidWaterSurface> {
-        self.set_wind_direction(wind_direction)?;
-        Ok(self)
+    pub fn with_wind_direction(mut self, wind_direction: f32) -> Self {
+        self.wind_direction = wind_direction;
+        self
     }
 
     pub fn fetch(&self) -> f32 {
         self.fetch
     }
 
-    pub fn set_fetch(&mut self, fetch: f32) -> Result<(), InvalidWaterSurface> {
-        if !fetch.is_finite() || fetch <= 0.0 {
-            return Err(InvalidWaterSurface {
-                field: "fetch",
-                requirement: "finite and greater than zero",
-            });
-        }
+    pub fn set_fetch(&mut self, fetch: f32) {
         self.fetch = fetch;
-        Ok(())
     }
 
-    pub fn with_fetch(mut self, fetch: f32) -> Result<Self, InvalidWaterSurface> {
-        self.set_fetch(fetch)?;
-        Ok(self)
+    pub fn with_fetch(mut self, fetch: f32) -> Self {
+        self.fetch = fetch;
+        self
     }
 
     pub fn choppiness(&self) -> f32 {
         self.choppiness
     }
 
-    pub fn set_choppiness(&mut self, choppiness: f32) -> Result<(), InvalidWaterSurface> {
-        if !choppiness.is_finite() || choppiness < 0.0 {
-            return Err(InvalidWaterSurface {
-                field: "choppiness",
-                requirement: "finite and non-negative",
-            });
-        }
+    pub fn set_choppiness(&mut self, choppiness: f32) {
         self.choppiness = choppiness;
-        Ok(())
     }
 
-    pub fn with_choppiness(mut self, choppiness: f32) -> Result<Self, InvalidWaterSurface> {
-        self.set_choppiness(choppiness)?;
-        Ok(self)
+    pub fn with_choppiness(mut self, choppiness: f32) -> Self {
+        self.choppiness = choppiness;
+        self
     }
 
     pub fn seed(&self) -> u32 {
@@ -208,60 +180,39 @@ impl WaterSurface {
         self.absorption
     }
 
-    pub fn set_absorption(&mut self, absorption: Vec3) -> Result<(), InvalidWaterSurface> {
-        if !absorption.is_finite() || absorption.min_element() < 0.0 {
-            return Err(InvalidWaterSurface {
-                field: "absorption",
-                requirement: "finite and non-negative",
-            });
-        }
+    pub fn set_absorption(&mut self, absorption: Vec3) {
         self.absorption = absorption;
-        Ok(())
     }
 
-    pub fn with_absorption(mut self, absorption: Vec3) -> Result<Self, InvalidWaterSurface> {
-        self.set_absorption(absorption)?;
-        Ok(self)
+    pub fn with_absorption(mut self, absorption: Vec3) -> Self {
+        self.absorption = absorption;
+        self
     }
 
     pub fn scattering(&self) -> Vec3 {
         self.scattering
     }
 
-    pub fn set_scattering(&mut self, scattering: Vec3) -> Result<(), InvalidWaterSurface> {
-        if !scattering.is_finite() || scattering.min_element() < 0.0 {
-            return Err(InvalidWaterSurface {
-                field: "scattering",
-                requirement: "finite and non-negative",
-            });
-        }
+    pub fn set_scattering(&mut self, scattering: Vec3) {
         self.scattering = scattering;
-        Ok(())
     }
 
-    pub fn with_scattering(mut self, scattering: Vec3) -> Result<Self, InvalidWaterSurface> {
-        self.set_scattering(scattering)?;
-        Ok(self)
+    pub fn with_scattering(mut self, scattering: Vec3) -> Self {
+        self.scattering = scattering;
+        self
     }
 
     pub fn footprint(&self) -> Vec2 {
         self.footprint
     }
 
-    pub fn set_footprint(&mut self, footprint: Vec2) -> Result<(), InvalidWaterSurface> {
-        if !footprint.is_finite() || footprint.min_element() <= 0.0 {
-            return Err(InvalidWaterSurface {
-                field: "footprint",
-                requirement: "finite and greater than zero",
-            });
-        }
+    pub fn set_footprint(&mut self, footprint: Vec2) {
         self.footprint = footprint;
-        Ok(())
     }
 
-    pub fn with_footprint(mut self, footprint: Vec2) -> Result<Self, InvalidWaterSurface> {
-        self.set_footprint(footprint)?;
-        Ok(self)
+    pub fn with_footprint(mut self, footprint: Vec2) -> Self {
+        self.footprint = footprint;
+        self
     }
 
     /// Check every field against what the waves accept.

@@ -50,7 +50,7 @@ macro_rules! impl_test_emitter {
             }
 
             fn authored_seed(&self) -> u64 {
-                self.seed
+                self.seed()
             }
 
             fn cap(&self, effect_max: u32) -> u32 {

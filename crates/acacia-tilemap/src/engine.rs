@@ -12,7 +12,9 @@ pub mod tilemap2d {
 
     use crate::{TileData2D, TileData2DDecodeError};
     #[cfg(feature = "tilemap2d")]
-    use crate::{TileDef2D, Tilemap2D, TilemapAnimationClip, TilemapAnimationClipError, TilemapAnimationFrame, Tileset2D};
+    use crate::{
+        TileDef2D, Tilemap2D, TilemapAnimationClip, TilemapAnimationClipError, TilemapAnimationFrame, Tileset2D,
+    };
 
     pub fn tile_data_2d_to_bytes(data: &TileData2D) -> Result<Vec<u8>, acacia_binary::BinaryError> {
         data.encode_bytes()
@@ -194,7 +196,10 @@ pub mod tilemap3d {
             .expect("validated tile_anchor must apply");
     }
 
-    pub fn check_tilemap_3d_casts_shadows(_tilemap: &Tilemap3D, casts_shadows: bool) -> Result<bool, Tilemap3DSettingError> {
+    pub fn check_tilemap_3d_casts_shadows(
+        _tilemap: &Tilemap3D,
+        casts_shadows: bool,
+    ) -> Result<bool, Tilemap3DSettingError> {
         Ok(casts_shadows)
     }
 

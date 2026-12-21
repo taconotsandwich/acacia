@@ -26,7 +26,7 @@ use acacia_ui_mount::{
     UIMountedExtensions, UIPackageRefusal, UIPackageRegistry, canvas::UICanvas, ui_extension_system,
 };
 use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceFormat};
-use acacia_vfx::unstable::ui::{VFX_AUTHORING_OWNER, VFX_RUNTIME_EXTENSION, vfx_authoring_fragment};
+use acacia_vfx::engine::ui::{VFX_AUTHORING_OWNER, VFX_RUNTIME_EXTENSION, vfx_authoring_fragment};
 use acacia_vfx::{ParticleColor, ParticleEffect, ParticleValue};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use glam::Vec4;
@@ -277,7 +277,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
             "acacia-render2d",
             acacia_render2d::pipeline::shader_variants::RENDER2D_SHADER_VARIANTS,
         ),
-        ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
+        ("acacia-vfx", acacia_vfx::engine::SHADER_VARIANT_SETS),
         (
             "acacia-render",
             &[acacia_render::shader_registry::KEYED_SORT_VARIANTS][..],
@@ -372,14 +372,14 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     app.world.add_component(vfx_cam, WorldTransform2D::default());
 
     let mut effect = ParticleEffect::default();
-    effect.lifecycle.max_particles = 4;
-    effect.lifecycle.looping = true;
-    effect.emission.rate_over_time = ParticleValue::constant(0.0);
-    effect.initial.lifetime = ParticleValue::constant(10.0);
-    effect.initial.speed = ParticleValue::constant(0.0);
-    effect.initial.size = ParticleValue::constant(16.0);
-    effect.initial.color = ParticleColor::constant(Vec4::new(1.0, 0.0, 0.0, 1.0));
-    effect.culling.simulate_off_screen = true;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 4;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).looping = true;
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::constant(16.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).color = ParticleColor::constant(Vec4::new(1.0, 0.0, 0.0, 1.0));
+    acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = true;
     let effect_id = AssetId::new();
     let effect_bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap()).unwrap();
     app.world

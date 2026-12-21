@@ -49,11 +49,7 @@ fn pick_tilemaps(context: &WorldViewContext<'_>, world_pt: Vec2) -> Option<(Worl
         ) {
             keep_world_view_hit(
                 &mut best,
-                WorldViewPickOrder::Painter(encode_tilemap_sort_key(
-                    tilemap.sort_layer(),
-                    tilemap.sort_order(),
-                    0,
-                )),
+                WorldViewPickOrder::Painter(encode_tilemap_sort_key(tilemap.sort_layer(), tilemap.sort_order(), 0)),
                 entity,
             );
         }

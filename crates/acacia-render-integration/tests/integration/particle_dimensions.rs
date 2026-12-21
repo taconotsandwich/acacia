@@ -7,7 +7,7 @@ fn install_gpu(app: &mut App, gpu: &acacia_gpu::GpuDevice) {
     };
     let library = acacia_shader_aot::build_shader_library(
         &[
-            ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
+            ("acacia-vfx", acacia_vfx::engine::SHADER_VARIANT_SETS),
             (
                 "acacia-render",
                 &[acacia_render::shader_registry::KEYED_SORT_VARIANTS][..],
@@ -34,10 +34,10 @@ use glam::{Quat, Vec2, Vec3, Vec4};
 
 fn effect() -> ParticleEffect {
     let mut effect = ParticleEffect::default();
-    effect.emission.rate_over_time = ParticleValue::constant(0.0);
-    effect.initial.lifetime = ParticleValue::constant(100.0);
-    effect.initial.speed = ParticleValue::constant(0.0);
-    effect.lifecycle.max_particles = 1000;
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(100.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 1000;
     effect
 }
 
@@ -74,7 +74,7 @@ fn every_backend_and_dimension_counts_without_a_transform() {
     app.world.resource_mut::<VfxBudget>().begin_frame();
     macro_rules! account {
         ($component:ty) => {
-            let mut system = acacia_vfx::unstable::component_kit::vfx_budget_account::<$component>.into_system();
+            let mut system = acacia_vfx::engine::component_kit::vfx_budget_account::<$component>.into_system();
             system.initialize(&mut app.world);
             system.run(&mut app.world);
         };
@@ -114,7 +114,7 @@ fn registration_keeps_3d_before_2d_and_retained_gpu_admissions_share_the_cap() {
         app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.add_resource(VfxBudget::with_global_budget(7));
         let mut effect = effect();
-        effect.emission.rate_over_time = ParticleValue::constant(100.0);
+        acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(100.0);
         let id = load_effect(&mut app, &effect);
         let first = app.world.spawn();
         if gpu_first {
@@ -133,7 +133,7 @@ fn registration_keeps_3d_before_2d_and_retained_gpu_admissions_share_the_cap() {
             app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.25);
             app.run_frame(FrameExecution::UpdateOnly);
             if gpu.is_some() {
-                acacia_vfx::unstable::run_gpu_particles(&mut app.world);
+                acacia_vfx::engine::run_gpu_particles(&mut app.world);
             }
             assert_eq!(
                 app.world.resource::<VfxBudget>().frame_remaining(),
@@ -170,7 +170,7 @@ fn each_dimension_publishes_its_own_event_type() {
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let mut effect = effect();
-    effect.events.death = true;
+    acacia_vfx::engine::effect::events_mut(&mut effect).death = true;
     let id = load_effect(&mut app, &effect);
     let entity = app.world.spawn();
     let mut planar = CpuParticleSystem2D::from_ref(AssetRef::new(id));
@@ -237,11 +237,13 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sorting_order(
     app.add_exclusive_system(Phase::Render, acacia_render::render_pipeline_system);
     acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
     let mut red = effect();
-    red.initial.color = acacia_vfx::ParticleColor::constant(Vec4::new(1.0, 0.0, 0.0, 1.0));
-    red.initial.size = ParticleValue::constant(4.0);
+    acacia_vfx::engine::effect::initial_mut(&mut red).color =
+        acacia_vfx::ParticleColor::constant(Vec4::new(1.0, 0.0, 0.0, 1.0));
+    acacia_vfx::engine::effect::initial_mut(&mut red).size = ParticleValue::constant(4.0);
     let mut green = effect();
-    green.initial.color = acacia_vfx::ParticleColor::constant(Vec4::new(0.0, 1.0, 0.0, 1.0));
-    green.initial.size = ParticleValue::constant(16.0);
+    acacia_vfx::engine::effect::initial_mut(&mut green).color =
+        acacia_vfx::ParticleColor::constant(Vec4::new(0.0, 1.0, 0.0, 1.0));
+    acacia_vfx::engine::effect::initial_mut(&mut green).size = ParticleValue::constant(16.0);
     let red_id = load_effect(&mut app, &red);
     let green_id = load_effect(&mut app, &green);
     let entity = app.world.spawn();

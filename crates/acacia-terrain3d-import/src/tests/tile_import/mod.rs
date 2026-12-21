@@ -213,7 +213,10 @@ fn import_tile_minimal_path_decodes_back() {
     assert_eq!(terrain_engine::terrain_tile_data_coord(&tile_data), UVec2::new(0, 0));
     assert_eq!(terrain_engine::terrain_tile_data_hole_mask(&tile_data).resolution(), 9);
     assert_eq!(terrain_engine::terrain_tile_data_heightmap_mips(&tile_data).len(), 3);
-    assert_eq!(terrain_engine::terrain_tile_data_normal_map(&tile_data).len(), 9 * 9 * 4);
+    assert_eq!(
+        terrain_engine::terrain_tile_data_normal_map(&tile_data).len(),
+        9 * 9 * 4
+    );
 }
 
 #[test]
@@ -246,7 +249,11 @@ fn import_tile_with_splatmap_and_hole_mask() {
     // every input pixel is 255.
     for y in 0..resolution {
         for x in 0..resolution {
-            assert!(terrain_engine::terrain_tile_data_hole_mask(&tile_data).is_hole(x, y).unwrap());
+            assert!(
+                terrain_engine::terrain_tile_data_hole_mask(&tile_data)
+                    .is_hole(x, y)
+                    .unwrap()
+            );
         }
     }
 }

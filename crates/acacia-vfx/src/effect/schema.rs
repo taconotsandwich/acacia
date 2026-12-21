@@ -89,11 +89,10 @@ pub fn decode_effect(value: Value) -> Result<ParticleEffect, EffectDecodeError> 
     Ok(doc.into())
 }
 
-impl TryFrom<Value> for ParticleEffect {
-    type Error = EffectDecodeError;
-
-    fn try_from(value: Value) -> Result<Self, Self::Error> {
-        decode_effect(value)
+impl<'de> Deserialize<'de> for ParticleEffect {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = Value::deserialize(deserializer)?;
+        decode_effect(value).map_err(serde::de::Error::custom)
     }
 }
 

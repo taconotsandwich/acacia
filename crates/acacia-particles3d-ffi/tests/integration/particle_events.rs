@@ -9,7 +9,7 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::events::acacia_events_drain;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_vfx::ParticleDimension;
-use acacia_vfx::unstable::component_kit::{
+use acacia_vfx::engine::component_kit::{
     publish_collision_to_engine_queue, publish_death_to_engine_queue, publish_finished_to_engine_queue,
 };
 

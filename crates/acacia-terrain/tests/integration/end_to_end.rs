@@ -65,8 +65,14 @@ fn smallest_spec_legal_tile_round_trips() {
     let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode 129x129");
     let mut ctx = LoadContext::new(AssetId::new());
     let decoded = TerrainTileDataLoader.load(&bytes, &mut ctx).expect("load 129x129");
-    assert_eq!(acacia_terrain::engine::terrain3d::terrain_tile_data_coord(&decoded), UVec2::new(1, 2));
-    assert_eq!(acacia_terrain::engine::terrain3d::terrain_tile_data_hole_mask(&decoded).resolution(), 129);
+    assert_eq!(
+        acacia_terrain::engine::terrain3d::terrain_tile_data_coord(&decoded),
+        UVec2::new(1, 2)
+    );
+    assert_eq!(
+        acacia_terrain::engine::terrain3d::terrain_tile_data_hole_mask(&decoded).resolution(),
+        129
+    );
 }
 
 // ---------------------------------------------------------------------------

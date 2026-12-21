@@ -3,7 +3,7 @@ use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use glam::Vec2;
 
-use acacia_vfx::unstable::component_kit::{
+use acacia_vfx::engine::component_kit::{
     EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor, register_particle_system_descriptor,
 };
 use acacia_vfx::{
@@ -41,7 +41,7 @@ pub(crate) fn camera_mask_2d(world: &acacia_ecs::world::World) -> u32 {
 }
 
 pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::world::World) {
-    acacia_vfx::unstable::component_kit::register_gpu_particle_system::<CpuParticleSystem2D, GpuParticleSystem2D>(
+    acacia_vfx::engine::component_kit::register_gpu_particle_system::<CpuParticleSystem2D, GpuParticleSystem2D>(
         world,
         node_pose_2d,
         camera_mask_2d,
@@ -76,7 +76,6 @@ acacia_vfx::define_particle_system! {
     /// code can read and write its particles and receives its death and
     /// collision events.
     CpuParticleSystem2D, Vec2, f32, "2D", Cpu,
-    shadow = CpuParticleSystem2DAuthored = "CpuParticleSystem2DAuthored",
     events = ParticleEvents2D, ParticleDeathEvent2D, ParticleCollisionEvent2D
 }
 
@@ -84,7 +83,6 @@ acacia_vfx::define_particle_system! {
     /// Simulates its particles on the GPU, in the 2D particle phases. Its
     /// particles stay on the device.
     GpuParticleSystem2D, Vec2, f32, "2D", Gpu,
-    shadow = GpuParticleSystem2DAuthored = "GpuParticleSystem2DAuthored",
     events = ParticleEvents2D, ParticleDeathEvent2D, ParticleCollisionEvent2D
 }
 

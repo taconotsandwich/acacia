@@ -55,7 +55,7 @@ fn camera_mask_3d_uses_highest_priority_camera_or_all_bits() {
 
 #[test]
 fn register_gpu_executor_registers_3d_cpu_and_gpu_systems() {
-    use acacia_vfx::unstable::component_kit::is_gpu_particle_system_registered;
+    use acacia_vfx::engine::component_kit::is_gpu_particle_system_registered;
 
     let mut world = acacia_ecs::world::World::new();
     assert!(!is_gpu_particle_system_registered::<

@@ -56,7 +56,9 @@ fn update_source(world: &mut World, entity: Entity, ppu: f32) {
     if world
         .get_component::<NavigationSourceState>(entity)
         .is_some_and(|state| {
-            state.revision == map.content_revision() && Arc::ptr_eq(&state.tileset, &tileset) && state.ppu_bits == ppu.to_bits()
+            state.revision == map.content_revision()
+                && Arc::ptr_eq(&state.tileset, &tileset)
+                && state.ppu_bits == ppu.to_bits()
         })
         && world.get_component::<NavMeshSource>(entity).is_some()
     {

@@ -23,7 +23,7 @@ use super::{Content, Entry, Language, NameList, site_link};
 /// fragment for, the same as a default build.
 pub(super) fn entries() -> Result<Vec<Entry>, String> {
     #[cfg(feature = "acacia-vfx")]
-    acacia_ui_authoring::register_ui_authoring_fragment(acacia_vfx::unstable::ui::vfx_authoring_fragment);
+    acacia_ui_authoring::register_ui_authoring_fragment(acacia_vfx::engine::ui::vfx_authoring_fragment);
     #[cfg(feature = "acacia-video")]
     acacia_ui_authoring::register_ui_authoring_fragment(acacia_video::video_authoring_fragment);
     let manifest =

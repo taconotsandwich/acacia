@@ -6,7 +6,7 @@ use acacia_loader::AssetServer;
 use acacia_physics3d::PhysicsWorld3D;
 use acacia_render3d::Camera3D;
 use acacia_vfx::VfxBudget;
-use acacia_vfx::unstable::component_kit::{
+use acacia_vfx::engine::component_kit::{
     CollisionProvider, CompiledEffectCache, ParticleOutputs, ParticleSystemComponent, SimulationInputs,
     SimulationResources, simulate_particle_system,
 };
@@ -41,7 +41,7 @@ type Camera3dInputs<'w> = (
 ///
 /// For a [`MeshSurface`](acacia_vfx::EmitterShapeDesc::MeshSurface) emitter it
 /// resolves the referenced mesh through the [`AssetServer`] and builds (once per
-/// unique mesh, cached in [`acacia_vfx::unstable::component_kit::MeshSampleDataCache`]) the surface-sampling data, then
+/// unique mesh, cached in [`acacia_vfx::engine::component_kit::MeshSampleDataCache`]) the surface-sampling data, then
 /// feeds it into the spawn so the emitter spawns ON the mesh surface — the CPU
 /// analogue of the GPU prepare path's `resolve_mesh_sample_data` + per-mesh
 /// triangle-buffer cache. While the mesh is still loading the data is `None` and
@@ -57,9 +57,9 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3, Events
     #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld3D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
     (mut mesh_cache, mut effect_cache, mesh_source): (
-        ResMut<'_, acacia_vfx::unstable::component_kit::MeshSampleDataCache>,
+        ResMut<'_, acacia_vfx::engine::component_kit::MeshSampleDataCache>,
         ResMut<'_, CompiledEffectCache>,
-        Option<Res<'_, acacia_vfx::unstable::component_kit::VfxMeshSource>>,
+        Option<Res<'_, acacia_vfx::engine::component_kit::VfxMeshSource>>,
     ),
     mut outputs: ParticleOutputs<'_, ParticleEvents3D>,
 ) {

@@ -191,7 +191,10 @@ fn there_is_no_water_beyond_a_lake() {
     let body = |x| at_rest(Vec3::new(x, -1.0, 0.0), Quat::IDENTITY);
 
     assert!(raft().compute_pushes(&body(100.0), &water, GRAVITY, DT).is_empty());
-    assert_near(total(&raft().compute_pushes(&body(0.0), &water, GRAVITY, DT)), lift_of(2.0));
+    assert_near(
+        total(&raft().compute_pushes(&body(0.0), &water, GRAVITY, DT)),
+        lift_of(2.0),
+    );
 }
 
 #[test]

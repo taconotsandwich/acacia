@@ -9,7 +9,7 @@ Package: `acacia-rendering`. Zone: tooling.
 ## Responsibilities
 
 - Registers one `ShaderGroup`, `acacia-vfx`, over
-  `acacia_vfx::unstable::SHADER_VARIANT_SETS`, selected by either
+  `acacia_vfx::engine::SHADER_VARIANT_SETS`, selected by either
   particle package, since `acacia-vfx` serves both.
 - Owns the device tests that check the GPU kernels against the CPU
   backend; the simulation is described in `crates/acacia-vfx/ARCHITECTURE.md`.
@@ -35,7 +35,7 @@ Package: `acacia-rendering`. Zone: tooling.
    particle packages are enabled, and never enters a shipped runtime
    graph (`absent_from_shipped_runtime_graph` in `acacia-shader-aot`).
 2. Parity compares the GPU pool, read back through
-   `acacia_vfx::unstable::run_gpu_particles`, against the CPU emitter:
+   `acacia_vfx::engine::run_gpu_particles`, against the CPU emitter:
    live counts exactly, particle state within float tolerance.
 
 ## Dependencies

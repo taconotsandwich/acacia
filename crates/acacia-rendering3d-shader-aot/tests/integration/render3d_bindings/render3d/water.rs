@@ -205,8 +205,7 @@ impl Scene {
             .world
             .get_component_mut::<WaterSurface>(self.water)
             .unwrap()
-            .set_wind_speed(wind_speed)
-            .unwrap();
+            .set_wind_speed(wind_speed);
     }
 
     fn render(&mut self) -> Vec<[u8; 4]> {
@@ -340,7 +339,7 @@ impl Scene {
         self.set_wind(8.0);
         let lake = self.app.world.get_component_mut::<WaterSurface>(self.water).unwrap();
         lake.set_kind(WaterKind::Lake);
-        lake.set_footprint(Vec2::new(60.0, 30.0)).unwrap();
+        lake.set_footprint(Vec2::new(60.0, 30.0));
         self.app
             .world
             .get_component_mut::<WorldTransform3D>(self.water)

@@ -17,9 +17,9 @@ fn global_budget_caps_combined_live_count() {
     // caps the combined live total at 120. Neither loses existing particles.
     let effect = point_effect(100.0, 1000.0);
     let mut a = TestCpuSystem::new(Handle::new(AssetId::new()));
-    a.max_particles = 1000;
+    a.set_max_particles(1000);
     let mut b = TestCpuSystem::new(Handle::new(AssetId::new()));
-    b.max_particles = 1000;
+    b.set_max_particles(1000);
 
     let mut budget = crate::budget::VfxBudget::with_global_budget(120);
 
@@ -28,26 +28,8 @@ fn global_budget_caps_combined_live_count() {
         // Pre-account both emitters' existing particles (as the ECS
         // begin-frame system does) before either spawns.
         budget_begin_frame_3d(&mut budget, &[&a, &b]);
-        step_with(
-            &mut a,
-            &effect,
-            0.1,
-            Vec3::ZERO,
-            None,
-            true,
-            Some(&mut budget),
-            None,
-        );
-        step_with(
-            &mut b,
-            &effect,
-            0.1,
-            Vec3::ZERO,
-            None,
-            true,
-            Some(&mut budget),
-            None,
-        );
+        step_with(&mut a, &effect, 0.1, Vec3::ZERO, None, true, Some(&mut budget), None);
+        step_with(&mut b, &effect, 0.1, Vec3::ZERO, None, true, Some(&mut budget), None);
         let combined = a.particle_count() + b.particle_count();
         max_combined = max_combined.max(combined);
         // Invariant every frame: combined live never exceeds the budget.
@@ -64,50 +46,23 @@ fn global_budget_never_kills_existing_particles() {
     // the now-tight budget) spawns nothing.
     let effect = point_effect(100.0, 1000.0);
     let mut a = TestCpuSystem::new(Handle::new(AssetId::new()));
-    a.max_particles = 1000;
+    a.set_max_particles(1000);
     let mut b = TestCpuSystem::new(Handle::new(AssetId::new()));
-    b.max_particles = 1000;
+    b.set_max_particles(1000);
 
     let mut budget = crate::budget::VfxBudget::with_global_budget(100);
     // 10/frame (rate 100 * dt 0.1); 12 frames saturates A at the budget 100.
     for _ in 0..12 {
         budget_begin_frame_3d(&mut budget, &[&a, &b]);
-        step_with(
-            &mut a,
-            &effect,
-            0.1,
-            Vec3::ZERO,
-            None,
-            true,
-            Some(&mut budget),
-            None,
-        );
+        step_with(&mut a, &effect, 0.1, Vec3::ZERO, None, true, Some(&mut budget), None);
     }
     assert_eq!(a.particle_count(), 100);
 
     // Now the budget (80) is smaller than A's live count (100).
     let mut tight = crate::budget::VfxBudget::with_global_budget(80);
     budget_begin_frame_3d(&mut tight, &[&a, &b]);
-    step_with(
-        &mut a,
-        &effect,
-        0.1,
-        Vec3::ZERO,
-        None,
-        true,
-        Some(&mut tight),
-        None,
-    );
-    step_with(
-        &mut b,
-        &effect,
-        0.1,
-        Vec3::ZERO,
-        None,
-        true,
-        Some(&mut tight),
-        None,
-    );
+    step_with(&mut a, &effect, 0.1, Vec3::ZERO, None, true, Some(&mut tight), None);
+    step_with(&mut b, &effect, 0.1, Vec3::ZERO, None, true, Some(&mut tight), None);
     // A is never trimmed; B is throttled to zero (remaining headroom is 0).
     assert_eq!(a.particle_count(), 100);
     assert_eq!(b.particle_count(), 0);
@@ -126,7 +81,7 @@ fn death_events_emitted_one_per_killed_particle() {
     effect.emission.bursts = vec![Burst::once(0.0, 10)];
 
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 100;
+    emitter.set_max_particles(100);
 
     // Frame 1: burst spawns 10 (none die yet at age 0 < 0.05).
     step_with(
@@ -176,7 +131,7 @@ fn death_events_not_captured_when_disabled() {
     effect.emission.bursts = vec![Burst::once(0.0, 5)];
     assert!(!effect.events.death);
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 100;
+    emitter.set_max_particles(100);
     for _ in 0..20 {
         step_3d(&mut emitter, &effect, 0.02, Vec3::ZERO);
         assert!(emitter.death_events().is_empty());
@@ -211,7 +166,7 @@ fn collision_events_are_captured_when_enabled_and_provider_hits() {
     effect.emission.bursts = vec![Burst::once(0.0, 1)];
 
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 10;
+    emitter.set_max_particles(10);
     let provider = AlwaysHitProvider;
     step_colliding(
         &mut emitter,
@@ -242,7 +197,7 @@ fn collision_events_not_captured_when_disabled() {
     assert!(!effect.events.collision);
 
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 10;
+    emitter.set_max_particles(10);
     let provider = AlwaysHitProvider;
     step_colliding(
         &mut emitter,
@@ -269,18 +224,9 @@ fn culled_emitter_keeps_simulating_when_off_screen_enabled() {
     // emitter still advances elapsed and spawns.
     let effect = point_effect(100.0, 1000.0); // culling default = true
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
+    emitter.set_max_particles(1000);
     for _ in 0..10 {
-        step_with(
-            &mut emitter,
-            &effect,
-            0.1,
-            Vec3::ZERO,
-            None,
-            false,
-            None,
-            None,
-        );
+        step_with(&mut emitter, &effect, 0.1, Vec3::ZERO, None, false, None, None);
     }
     assert!(
         (emitter.playback_time() - 1.0).abs() < 1e-5,
@@ -297,33 +243,15 @@ fn culled_emitter_freezes_when_off_screen_disabled() {
     let mut effect = point_effect(100.0, 1000.0);
     effect.culling.simulate_off_screen = false;
     let mut emitter = TestCpuSystem::new(Handle::new(AssetId::new()));
-    emitter.max_particles = 1000;
+    emitter.set_max_particles(1000);
     for _ in 0..10 {
-        step_with(
-            &mut emitter,
-            &effect,
-            0.1,
-            Vec3::ZERO,
-            None,
-            false,
-            None,
-            None,
-        );
+        step_with(&mut emitter, &effect, 0.1, Vec3::ZERO, None, false, None, None);
     }
     assert_eq!(emitter.playback_time(), 0.0);
     assert_eq!(emitter.particle_count(), 0);
 
     // When visible again, it resumes (elapsed advances, particles spawn).
-    step_with(
-        &mut emitter,
-        &effect,
-        0.1,
-        Vec3::ZERO,
-        None,
-        true,
-        None,
-        None,
-    );
+    step_with(&mut emitter, &effect, 0.1, Vec3::ZERO, None, true, None, None);
     assert!(emitter.playback_time() > 0.0);
     assert!(emitter.particle_count() > 0);
 }

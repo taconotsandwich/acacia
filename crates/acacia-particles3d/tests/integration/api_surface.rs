@@ -10,8 +10,8 @@ use acacia_particles3d::{
     ParticleEmitParams3D, ParticleSystemFinishedEvent3D,
 };
 use acacia_vfx::{
-    Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameterOverrides,
-    ParticleParameters, ParticleParametersMut, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
+    Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameters,
+    ParticleParametersMut, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 
 /// Pin the controls every particle system shares. `$vec` is its vector type,
@@ -54,28 +54,26 @@ macro_rules! lock_emitter {
         let _: fn(&$name) -> ParticleParameters<'_> = <$name>::parameters;
         let _: fn(&mut $name) -> ParticleParametersMut<'_> = <$name>::parameters_mut;
 
-        // Authored fields.
+        // Authored field accessors.
         let emitter = <$name>::default();
         let _: (
-            &AssetRef<ParticleEffect>,
-            &u64,
-            &ParticleSeedMode,
-            &u32,
-            &bool,
-            &f32,
-            &i32,
-            &ParticleFinishedAction,
-            &ParticleParameterOverrides,
+            AssetRef<ParticleEffect>,
+            u64,
+            ParticleSeedMode,
+            u32,
+            bool,
+            f32,
+            i32,
+            ParticleFinishedAction,
         ) = (
-            &emitter.effect,
-            &emitter.seed,
-            &emitter.seed_mode,
-            &emitter.max_particles,
-            &emitter.auto_play,
-            &emitter.simulation_speed,
-            &emitter.sorting_order,
-            &emitter.finished_action,
-            &emitter.parameter_overrides,
+            emitter.effect(),
+            emitter.seed(),
+            emitter.seed_mode(),
+            emitter.max_particles(),
+            emitter.auto_play(),
+            emitter.simulation_speed(),
+            emitter.sorting_order(),
+            emitter.finished_action(),
         );
     }};
 }

@@ -94,19 +94,12 @@ impl TryFrom<FfiWaterSurface> for WaterSurface {
             .with_kind(kind)
             .with_seed(data.seed)
             .with_wind_speed(data.wind_speed)
-            .map_err(|invalid| invalid.to_string())?
             .with_wind_direction(data.wind_direction)
-            .map_err(|invalid| invalid.to_string())?
             .with_fetch(data.fetch)
-            .map_err(|invalid| invalid.to_string())?
             .with_choppiness(data.choppiness)
-            .map_err(|invalid| invalid.to_string())?
             .with_absorption(vec3(data.absorption))
-            .map_err(|invalid| invalid.to_string())?
             .with_scattering(vec3(data.scattering))
-            .map_err(|invalid| invalid.to_string())?
-            .with_footprint(Vec2::new(data.footprint.x, data.footprint.y))
-            .map_err(|invalid| invalid.to_string())?;
+            .with_footprint(Vec2::new(data.footprint.x, data.footprint.y));
         engine::validate_water_surface(&surface).map_err(|invalid| invalid.to_string())?;
         Ok(surface)
     }
@@ -152,15 +145,10 @@ impl TryFrom<FfiBuoyancy> for Buoyancy {
     fn try_from(data: FfiBuoyancy) -> Result<Self, Self::Error> {
         let buoyancy = Self::default()
             .with_center(vec3(data.center))
-            .map_err(|invalid| invalid.to_string())?
             .with_size(vec3(data.size))
-            .map_err(|invalid| invalid.to_string())?
             .with_resolution(data.resolution)
-            .map_err(|invalid| invalid.to_string())?
             .with_water_density(data.water_density)
-            .map_err(|invalid| invalid.to_string())?
-            .with_drag(data.drag)
-            .map_err(|invalid| invalid.to_string())?;
+            .with_drag(data.drag);
         engine::validate_buoyancy(&buoyancy).map_err(|invalid| invalid.to_string())?;
         Ok(buoyancy)
     }
@@ -179,7 +167,11 @@ pub extern "C" fn acacia_water_surface_get(entity: FfiEntity, out_data: Out<'_, 
         if out_data.is_null() {
             return report("out_data", ArgError::Null { len: None });
         }
-        match read_component::<WaterSurface>(acacia_core::Entity::from(entity), WATER_SURFACE_OVERLAY, WATER_SURFACE_MISSING) {
+        match read_component::<WaterSurface>(
+            acacia_core::Entity::from(entity),
+            WATER_SURFACE_OVERLAY,
+            WATER_SURFACE_MISSING,
+        ) {
             Ok(surface) => {
                 out_data.write(FfiWaterSurface::from(&surface));
                 StatusCode::Ok

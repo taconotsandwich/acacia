@@ -49,7 +49,7 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
     )
     .expect("the entry names an event");
     acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
-    acacia_vfx::unstable::set_gpu_particle_readback(&mut app.world, false);
+    acacia_vfx::engine::set_gpu_particle_readback(&mut app.world, false);
 
     let material = MaterialId(AssetId::new());
     app.world
@@ -82,16 +82,16 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
     );
 
     let mut effect = ParticleEffect::default();
-    effect.lifecycle.max_particles = 8;
-    effect.lifecycle.looping = true;
-    effect.lifecycle.simulation_space = SimulationSpace::World;
-    effect.emission.rate_over_time = ParticleValue::constant(0.0);
-    effect.initial.lifetime = ParticleValue::constant(10.0);
-    effect.initial.size = ParticleValue::constant(0.1);
-    effect.collision.mode = CollisionMode::Depth;
-    effect.collision.response = true;
-    effect.collision.bounce = bounce;
-    effect.collision.dampen = dampen;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 8;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).looping = true;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).simulation_space = SimulationSpace::World;
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::constant(0.1);
+    acacia_vfx::engine::effect::collision_mut(&mut effect).mode = CollisionMode::Depth;
+    acacia_vfx::engine::effect::collision_mut(&mut effect).response = true;
+    acacia_vfx::engine::effect::collision_mut(&mut effect).bounce = bounce;
+    acacia_vfx::engine::effect::collision_mut(&mut effect).dampen = dampen;
     let id = AssetId::new();
     let value = acacia_binary::to_value(&effect).unwrap();
     app.world
@@ -136,7 +136,7 @@ fn check_response(bounce: f32, dampen: f32, expected_velocity: f32) {
                 .collect()
         };
         let particles =
-            acacia_particles3d::unstable::read_gpu_particles(&app.world, emitter).expect("the emitter has a GPU slot");
+            acacia_particles3d::engine::read_gpu_particles(&app.world, emitter).expect("the emitter has a GPU slot");
         assert_eq!(particles.len(), 1, "frame {frame}");
         let particle = &particles[0];
         assert!(

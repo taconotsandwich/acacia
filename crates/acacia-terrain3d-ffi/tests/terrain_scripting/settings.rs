@@ -47,21 +47,22 @@ fn script_reads_and_writes_its_terrains_settings_on_the_native_component() {
     let (_serial, host, assembly_dll, mut world) = setup_world();
     let probe = ProbeExports::resolve(host.runtime(), &assembly_dll, "TerrainSettingsProbe");
     // A 32-texel heightmap admits the probe's 16-vertex collider.
-    let data = acacia_terrain::engine::terrain3d::new_terrain_data(acacia_terrain::engine::terrain3d::TerrainDataFields {
-        grid_size: UVec2::ONE,
-        tile_world_size: 4.0,
-        height_range: (0.0, 100.0),
-        heightmap_resolution: 32,
-        heightmap_format: acacia_core::HeightmapFormat::R16Unorm,
-        splatmap_resolution: super::RESOLUTION,
-        layers: Vec::new(),
-        collision_resolution: 0,
-        friction: 1.0,
-        restitution: 0.0,
-        collision_groups_membership: u32::MAX,
-        collision_groups_filter: u32::MAX,
-        tile_path_prefix: String::new(),
-    });
+    let data =
+        acacia_terrain::engine::terrain3d::new_terrain_data(acacia_terrain::engine::terrain3d::TerrainDataFields {
+            grid_size: UVec2::ONE,
+            tile_world_size: 4.0,
+            height_range: (0.0, 100.0),
+            heightmap_resolution: 32,
+            heightmap_format: acacia_core::HeightmapFormat::R16Unorm,
+            splatmap_resolution: super::RESOLUTION,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
+        });
     let _ = terrain_data();
     let terrain = spawn_terrain_root(&mut world, data, |terrain_data| {
         Terrain3D::default()

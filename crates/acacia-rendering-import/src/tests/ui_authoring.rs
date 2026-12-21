@@ -5,6 +5,6 @@ fn register_ui_authoring_exposes_vfx_view() {
     assert!(
         fragments
             .iter()
-            .any(|fragment| fragment.owner().as_str() == acacia_vfx::unstable::ui::VFX_AUTHORING_OWNER)
+            .any(|fragment| fragment.owner().as_str() == acacia_vfx::engine::ui::VFX_AUTHORING_OWNER)
     );
 }

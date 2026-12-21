@@ -104,16 +104,16 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
         app.world.add_component(
             zone,
             acacia_zone::Zone3D::default().with_profile(loaded(
-                    acacia_zone::ZoneProfile::new()
-                        .with(
-                            &binding,
-                            acacia_material::ContactShadowOverride {
-                                length: acacia_core::SettingOverride::set(length),
-                                ..Default::default()
-                            },
-                        )
-                        .unwrap(),
-                )),
+                acacia_zone::ZoneProfile::new()
+                    .with(
+                        &binding,
+                        acacia_material::ContactShadowOverride {
+                            length: acacia_core::SettingOverride::set(length),
+                            ..Default::default()
+                        },
+                    )
+                    .unwrap(),
+            )),
         );
     }
     if blocker {

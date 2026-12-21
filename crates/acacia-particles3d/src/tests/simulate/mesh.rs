@@ -1,18 +1,13 @@
 use acacia_core::Aabb3D;
 use acacia_mesh::{Mesh, MeshLoader, MeshVertexAttributes, encode_mesh};
-use acacia_vfx::unstable::component_kit::MeshSampleDataCache;
+use acacia_vfx::engine::component_kit::MeshSampleDataCache;
 use acacia_vfx::{EmitterShapeDesc, MeshRef};
 
 /// The unit quad in the XZ plane (two triangles, +Y normals) — identical to
 /// the `shape.rs::quad_mesh` and the GPU test's `unit_quad_mesh`.
 fn quad_mesh() -> Mesh {
     Mesh {
-        positions: vec![
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [1.0, 0.0, 1.0],
-            [0.0, 0.0, 1.0],
-        ],
+        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
         normals: vec![[0.0, 1.0, 0.0]; 4],
         uvs: Vec::new(),
         uv_sets: Vec::new(),
@@ -33,11 +28,7 @@ fn server_with_loaded_mesh(id: AssetId, mesh: &Mesh) -> AssetServer {
     server.register_loader(MeshLoader);
     let bytes = encode_mesh(mesh).unwrap();
     let handle = server.load_from_bytes::<Mesh>(id, &bytes);
-    assert_eq!(
-        handle.state(),
-        AssetState::Loaded,
-        "test mesh must load synchronously"
-    );
+    assert_eq!(handle.state(), AssetState::Loaded, "test mesh must load synchronously");
     server
 }
 
@@ -46,7 +37,7 @@ fn server_with_loaded_mesh(id: AssetId, mesh: &Mesh) -> AssetServer {
 /// triangle bounds. Long lifetime so nothing dies before the assertions.
 fn mesh_surface_effect(mesh_id: AssetId) -> ParticleEffect {
     let mut effect = point_effect(1000.0, 1000.0);
-    effect.shape = EmitterShapeDesc::MeshSurface {
+    *acacia_vfx::engine::effect::shape_mut(&mut effect) = EmitterShapeDesc::MeshSurface {
         mesh: MeshRef::new(mesh_id),
     };
     effect
@@ -54,21 +45,18 @@ fn mesh_surface_effect(mesh_id: AssetId) -> ParticleEffect {
 
 fn mesh_world(mut server: AssetServer, effect: &ParticleEffect, seed: u64) -> (World, Entity) {
     let effect_id = AssetId::new();
-    server.register_loader(acacia_vfx::unstable::component_kit::ParticleEffectLoader);
+    server.register_loader(acacia_vfx::engine::component_kit::ParticleEffectLoader);
     let value = acacia_binary::to_value(effect).unwrap();
-    let handle =
-        server.load_from_bytes::<ParticleEffect>(effect_id, &encode_binary_value(&value).unwrap());
+    let handle = server.load_from_bytes::<ParticleEffect>(effect_id, &encode_binary_value(&value).unwrap());
     assert_eq!(handle.state(), AssetState::Loaded);
     let mut world = world_3d(effect_id, effect);
     world.insert_resource(server);
     world.insert_resource(time_with_delta(0.01));
     let entity = spawn_emitter_3d(&mut world, effect_id, Vec3::ZERO);
     {
-        let emitter = world
-            .get_component_mut::<CpuParticleSystem3D>(entity)
-            .unwrap();
-        emitter.seed = seed;
-        emitter.max_particles = 1000;
+        let emitter = world.get_component_mut::<CpuParticleSystem3D>(entity).unwrap();
+        emitter.set_seed(seed);
+        emitter.set_max_particles(1000);
     }
     (world, entity)
 }
@@ -84,18 +72,11 @@ fn mesh_surface_emitter_spawns_on_mesh_surface() {
         run_simulate_3d(&mut world);
         let mut cache = world.remove_resource::<MeshSampleDataCache>().unwrap();
         let samples = cache
-            .get_or_build(
-                &world.resource::<AssetServer>(),
-                mesh_id,
-                &crate::mesh::SOURCE,
-            )
+            .get_or_build(&world.resource::<AssetServer>(), mesh_id, &crate::mesh::SOURCE)
             .expect("loaded mesh must resolve to sampling data");
         let pointer = std::ptr::from_ref(samples).cast::<()>();
         if let Some(first) = first_surface {
-            assert!(
-                std::ptr::eq(pointer, first),
-                "mesh sampling data must be cached once"
-            );
+            assert!(std::ptr::eq(pointer, first), "mesh sampling data must be cached once");
         } else {
             first_surface = Some(pointer);
         }
@@ -135,21 +116,14 @@ fn mesh_surface_emitter_without_loaded_mesh_falls_back_to_point() {
     let mut cache = world.remove_resource::<MeshSampleDataCache>().unwrap();
     assert!(
         cache
-            .get_or_build(
-                &world.resource::<AssetServer>(),
-                mesh_id,
-                &crate::mesh::SOURCE
-            )
+            .get_or_build(&world.resource::<AssetServer>(), mesh_id, &crate::mesh::SOURCE)
             .is_none(),
         "an unresolved mesh must not yield sampling data"
     );
     world.insert_resource(cache);
     run_simulate_3d(&mut world);
     let emitter = emitter_3d(&world, entity);
-    assert!(
-        emitter.particle_count() > 0,
-        "Point fallback still spawns particles"
-    );
+    assert!(emitter.particle_count() > 0, "Point fallback still spawns particles");
     for particle in emitter.live_particles() {
         assert_eq!(
             particle.position,
@@ -167,11 +141,7 @@ fn mesh_surface_emitter_without_loaded_mesh_falls_back_to_point() {
     let mut cache = world.remove_resource::<MeshSampleDataCache>().unwrap();
     assert!(
         cache
-            .get_or_build(
-                &world.resource::<AssetServer>(),
-                mesh_id,
-                &crate::mesh::SOURCE
-            )
+            .get_or_build(&world.resource::<AssetServer>(), mesh_id, &crate::mesh::SOURCE)
             .is_some(),
         "an unresolved mesh must not be cached (retried until Loaded)"
     );

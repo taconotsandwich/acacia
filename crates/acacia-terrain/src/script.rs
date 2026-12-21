@@ -6,6 +6,7 @@
 pub mod terrain2d {
     pub use crate::terrain2d::ShapeCornerKind;
     pub use crate::terrain2d::ShapePoint;
+    pub use crate::terrain2d::ShapePointError;
     pub use crate::terrain2d::ShapeProfile;
     pub use crate::terrain2d::ShapeTangentMode;
     pub use crate::terrain2d::Terrain2D;

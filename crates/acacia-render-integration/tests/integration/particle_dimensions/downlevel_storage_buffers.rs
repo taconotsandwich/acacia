@@ -120,7 +120,7 @@ fn vfx_pipeline_contracts() -> Vec<PipelineContract> {
         .into_iter()
         .map(|(name, entry_points)| PipelineContract {
             label: name.replace('_', "-"),
-            wgsl: composed(acacia_vfx::unstable::SHADER_VARIANT_SETS, name, &BTreeSet::new()),
+            wgsl: composed(acacia_vfx::engine::SHADER_VARIANT_SETS, name, &BTreeSet::new()),
             entry_points: entry_points.to_vec(),
         })
         .collect()

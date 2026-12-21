@@ -6,7 +6,7 @@ use acacia_vfx::{ParticleColor, ParticleEffect, ParticleValue};
 use glam::Vec4;
 
 fn particle_app(gpu: &GpuDevice, mixed: bool, samples: u32) -> (App, GpuTextureId) {
-    let vfx = [("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)];
+    let vfx = [("acacia-vfx", acacia_vfx::engine::SHADER_VARIANT_SETS)];
     if mixed {
         let (app, target, camera3d) =
             super::super::mixed_camera_jobs::composed_mixed_app(gpu, false, &vfx, true, samples);
@@ -91,15 +91,15 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
             view.target_texture = camera_target;
             spawn_camera(&mut app, view, Vec2::new(x, 0.0));
             let mut effect = ParticleEffect::default();
-            effect.lifecycle.max_particles = 4;
-            effect.lifecycle.looping = true;
-            effect.emission.rate_over_time = ParticleValue::constant(0.0);
-            effect.initial.lifetime = ParticleValue::constant(10.0);
-            effect.initial.speed = ParticleValue::constant(0.0);
-            effect.initial.size = ParticleValue::constant(8.0);
-            effect.initial.color = ParticleColor::constant(color);
-            effect.culling.simulate_off_screen = false;
-            effect.lod = Some(acacia_vfx::LodConfig::default());
+            acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 4;
+            acacia_vfx::engine::effect::lifecycle_mut(&mut effect).looping = true;
+            acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+            acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
+            acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::constant(0.0);
+            acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::constant(8.0);
+            acacia_vfx::engine::effect::initial_mut(&mut effect).color = ParticleColor::constant(color);
+            acacia_vfx::engine::effect::culling_mut(&mut effect).simulate_off_screen = false;
+            *acacia_vfx::engine::effect::lod_mut(&mut effect) = Some(acacia_vfx::LodConfig::default());
             let id = AssetId::new();
             let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap()).unwrap();
             let handle = app
@@ -177,7 +177,7 @@ fn assert_dimension_viewports(on_gpu: bool) {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let vfx = [("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)];
+    let vfx = [("acacia-vfx", acacia_vfx::engine::SHADER_VARIANT_SETS)];
     let (mut app, target, camera3d) = super::super::mixed_camera_jobs::composed_mixed_app(&gpu, false, &vfx, false, 1);
     super::super::mixed_camera_jobs::look_at_z0_from_z111(&mut app, camera3d);
     app.world.register_component::<RenderLayers>("RenderLayers");
@@ -199,12 +199,13 @@ fn assert_dimension_viewports(on_gpu: bool) {
     spawn_camera(&mut app, view, Vec2::new(64.0, 0.0));
     for in_2d in [false, true] {
         let mut effect = ParticleEffect::default();
-        effect.lifecycle.max_particles = 4;
-        effect.emission.rate_over_time = ParticleValue::constant(0.0);
-        effect.initial.lifetime = ParticleValue::constant(10.0);
-        effect.initial.speed = ParticleValue::constant(0.0);
-        effect.initial.size = ParticleValue::constant(if in_2d { 8.0 } else { 16.0 });
-        effect.initial.color = ParticleColor::constant(if in_2d {
+        acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 4;
+        acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+        acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
+        acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::constant(0.0);
+        acacia_vfx::engine::effect::initial_mut(&mut effect).size =
+            ParticleValue::constant(if in_2d { 8.0 } else { 16.0 });
+        acacia_vfx::engine::effect::initial_mut(&mut effect).color = ParticleColor::constant(if in_2d {
             Vec4::new(0.0, 0.0, 1.0, 1.0)
         } else {
             Vec4::new(1.0, 0.0, 0.0, 1.0)
@@ -306,14 +307,14 @@ fn assert_particle_order(on_gpu: bool) {
         );
     }
     let mut effect = ParticleEffect::default();
-    effect.lifecycle.max_particles = 4;
-    effect.lifecycle.looping = true;
-    effect.emission.rate_over_time = ParticleValue::constant(0.0);
-    effect.initial.lifetime = ParticleValue::constant(10.0);
-    effect.initial.speed = ParticleValue::constant(0.0);
-    effect.initial.size = ParticleValue::constant(16.0);
-    effect.initial.color = ParticleColor::constant(Vec4::new(1.0, 1.0, 1.0, 0.5));
-    effect.render.sort = acacia_vfx::SortMode::ByDistance;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 4;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).looping = true;
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::constant(16.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).color = ParticleColor::constant(Vec4::new(1.0, 1.0, 1.0, 0.5));
+    acacia_vfx::engine::effect::render_mut(&mut effect).sort = acacia_vfx::SortMode::ByDistance;
     let id = AssetId::new();
     let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap()).unwrap();
     let handle = app
@@ -364,7 +365,7 @@ fn assert_particle_order(on_gpu: bool) {
         );
     }
     let particles = if on_gpu {
-        acacia_particles2d::unstable::read_gpu_particles(&app.world, emitter).expect("the GPU emitter was admitted")
+        acacia_particles2d::engine::read_gpu_particles(&app.world, emitter).expect("the GPU emitter was admitted")
     } else {
         app.world
             .get_component::<CpuParticleSystem2D>(emitter)
@@ -450,12 +451,13 @@ fn assert_first_loading_camera_particles(on_gpu: bool) {
                 Vec2::ZERO,
             );
             let mut effect = ParticleEffect::default();
-            effect.lifecycle.max_particles = 4;
-            effect.emission.rate_over_time = ParticleValue::constant(0.0);
-            effect.initial.lifetime = ParticleValue::constant(10.0);
-            effect.initial.speed = ParticleValue::constant(0.0);
-            effect.initial.size = ParticleValue::constant(8.0);
-            effect.initial.color = ParticleColor::constant(Vec4::new(1.0, 0.0, 0.0, 1.0));
+            acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 4;
+            acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
+            acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
+            acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::constant(0.0);
+            acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::constant(8.0);
+            acacia_vfx::engine::effect::initial_mut(&mut effect).color =
+                ParticleColor::constant(Vec4::new(1.0, 0.0, 0.0, 1.0));
             let id = AssetId::new();
             let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap()).unwrap();
             let handle = app

@@ -9,7 +9,7 @@ use acacia_scripting_core::{
     FfiParticleSystemStatus, StatusCode, report,
 };
 use acacia_value::{Value, ValueShape};
-use acacia_vfx::unstable::component_kit::{ParticleSystemAuthored, ParticleSystemComponent, ParticleVec, system};
+use acacia_vfx::engine::component_kit::{ParticleSystemAuthored, ParticleSystemComponent, ParticleVec, system};
 use acacia_vfx::{
     Particle, ParticleEmitParams, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };

@@ -5,40 +5,20 @@ expression: render(&krate)
 // ==== crate acacia_particles2d ====
 
 // ==== CpuParticleSystem2D ====
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[derive(Debug, Clone, serde::Serialize, acacia_ecs::Component)]
 #[component(enableable)]
-#[serde(from = "CpuParticleSystem2DAuthored")]
 /// (has private fields)
-pub struct CpuParticleSystem2D {
-    pub effect: AssetRef<ParticleEffect>,
-    #[serde(default)]
-    pub seed: u64,
-    #[serde(default)]
-    pub seed_mode: ParticleSeedMode,
-    #[serde(default)]
-    pub max_particles: u32,
-    #[serde(default = "default_true")]
-    pub auto_play: bool,
-    #[serde(default = "default_speed")]
-    pub simulation_speed: f32,
-    #[serde(default)]
-    pub sorting_order: i32,
-    #[serde(default)]
-    pub finished_action: ParticleFinishedAction,
-    #[serde(
-        rename = "parameters",
-        default,
-        skip_serializing_if = "ParticleParameterOverrides::is_empty"
-    )]
-    pub parameter_overrides: ParticleParameterOverrides,
-}
+pub struct CpuParticleSystem2D {}
 impl CpuParticleSystem2D {
     pub const BACKEND: ParticleBackend = ParticleBackend::Cpu;
+    pub fn auto_play(&self) -> bool {}
     pub fn clear(&mut self) {}
     pub fn collision_events(&self) -> &[ParticleCollisionEvent2D] {}
     pub fn death_events(&self) -> &[ParticleDeathEvent2D] {}
+    pub fn effect(&self) -> AssetRef<ParticleEffect> {}
     pub fn emit(&mut self, count: u32) {}
     pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec2>) {}
+    pub fn finished_action(&self) -> ParticleFinishedAction {}
     pub fn from_authored(
         effect: AssetRef<ParticleEffect>,
         seed: u64,
@@ -53,6 +33,7 @@ impl CpuParticleSystem2D {
     pub fn is_playing(&self) -> bool {}
     pub fn is_stopped(&self) -> bool {}
     pub fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<Vec2>> + '_ {}
+    pub fn max_particles(&self) -> u32 {}
     pub fn new(effect: Handle<ParticleEffect>) -> Self {}
     pub fn parameters(&self) -> ParticleParameters<'_> {}
     pub fn parameters_mut(&mut self) -> ParticleParametersMut<'_> {}
@@ -62,12 +43,22 @@ impl CpuParticleSystem2D {
     pub fn play(&mut self) {}
     pub fn playback_time(&self) -> f32 {}
     pub fn restart(&mut self, keep_seed: bool) {}
+    pub fn seed(&self) -> u64 {}
+    pub fn seed_mode(&self) -> ParticleSeedMode {}
+    pub fn set_auto_play(&mut self, auto_play: bool) {}
+    pub fn set_effect(&mut self, effect: AssetRef<ParticleEffect>) {}
+    pub fn set_finished_action(&mut self, finished_action: ParticleFinishedAction) {}
+    pub fn set_max_particles(&mut self, max_particles: u32) {}
     pub fn set_particles(&mut self, particles: &[Particle<Vec2>]) -> u32 {}
     pub fn set_particles_from<I>(&mut self, particles: I) -> u32
     where
         I: IntoIterator<Item = Particle<Vec2>>,
         I::IntoIter: ExactSizeIterator,
     {}
+    pub fn set_seed(&mut self, seed: u64) {}
+    pub fn set_seed_mode(&mut self, seed_mode: ParticleSeedMode) {}
+    pub fn set_simulation_speed(&mut self, simulation_speed: f32) {}
+    pub fn set_sorting_order(&mut self, sorting_order: i32) {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -76,46 +67,40 @@ impl CpuParticleSystem2D {
         position: Vec2,
         rotation: f32,
     ) {}
+    pub fn simulation_speed(&self) -> f32 {}
+    pub fn sorting_order(&self) -> i32 {}
     pub fn state(&self) -> ParticleSystemState {}
     pub fn stop(&mut self) {}
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
     pub fn sub_emitter_particle_count(&self) -> u32 {}
+    pub fn with_auto_play(mut self, auto_play: bool) -> Self {}
+    pub fn with_effect(mut self, effect: AssetRef<ParticleEffect>) -> Self {}
+    pub fn with_finished_action(
+        mut self,
+        finished_action: ParticleFinishedAction,
+    ) -> Self {}
+    pub fn with_max_particles(mut self, max_particles: u32) -> Self {}
+    pub fn with_seed(mut self, seed: u64) -> Self {}
+    pub fn with_seed_mode(mut self, seed_mode: ParticleSeedMode) -> Self {}
+    pub fn with_simulation_speed(mut self, simulation_speed: f32) -> Self {}
+    pub fn with_sorting_order(mut self, sorting_order: i32) -> Self {}
 }
+impl<'de> serde::Deserialize<'de> for CpuParticleSystem2D {}
 impl Default for CpuParticleSystem2D {}
 
 // ==== GpuParticleSystem2D ====
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[derive(Debug, Clone, serde::Serialize, acacia_ecs::Component)]
 #[component(enableable)]
-#[serde(from = "GpuParticleSystem2DAuthored")]
 /// (has private fields)
-pub struct GpuParticleSystem2D {
-    pub effect: AssetRef<ParticleEffect>,
-    #[serde(default)]
-    pub seed: u64,
-    #[serde(default)]
-    pub seed_mode: ParticleSeedMode,
-    #[serde(default)]
-    pub max_particles: u32,
-    #[serde(default = "default_true")]
-    pub auto_play: bool,
-    #[serde(default = "default_speed")]
-    pub simulation_speed: f32,
-    #[serde(default)]
-    pub sorting_order: i32,
-    #[serde(default)]
-    pub finished_action: ParticleFinishedAction,
-    #[serde(
-        rename = "parameters",
-        default,
-        skip_serializing_if = "ParticleParameterOverrides::is_empty"
-    )]
-    pub parameter_overrides: ParticleParameterOverrides,
-}
+pub struct GpuParticleSystem2D {}
 impl GpuParticleSystem2D {
     pub const BACKEND: ParticleBackend = ParticleBackend::Gpu;
+    pub fn auto_play(&self) -> bool {}
     pub fn clear(&mut self) {}
+    pub fn effect(&self) -> AssetRef<ParticleEffect> {}
     pub fn emit(&mut self, count: u32) {}
     pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec2>) {}
+    pub fn finished_action(&self) -> ParticleFinishedAction {}
     pub fn from_authored(
         effect: AssetRef<ParticleEffect>,
         seed: u64,
@@ -128,6 +113,7 @@ impl GpuParticleSystem2D {
     pub fn is_paused(&self) -> bool {}
     pub fn is_playing(&self) -> bool {}
     pub fn is_stopped(&self) -> bool {}
+    pub fn max_particles(&self) -> u32 {}
     pub fn new(effect: Handle<ParticleEffect>) -> Self {}
     pub fn parameters(&self) -> ParticleParameters<'_> {}
     pub fn parameters_mut(&mut self) -> ParticleParametersMut<'_> {}
@@ -137,6 +123,16 @@ impl GpuParticleSystem2D {
     pub fn play(&mut self) {}
     pub fn playback_time(&self) -> f32 {}
     pub fn restart(&mut self, keep_seed: bool) {}
+    pub fn seed(&self) -> u64 {}
+    pub fn seed_mode(&self) -> ParticleSeedMode {}
+    pub fn set_auto_play(&mut self, auto_play: bool) {}
+    pub fn set_effect(&mut self, effect: AssetRef<ParticleEffect>) {}
+    pub fn set_finished_action(&mut self, finished_action: ParticleFinishedAction) {}
+    pub fn set_max_particles(&mut self, max_particles: u32) {}
+    pub fn set_seed(&mut self, seed: u64) {}
+    pub fn set_seed_mode(&mut self, seed_mode: ParticleSeedMode) {}
+    pub fn set_simulation_speed(&mut self, simulation_speed: f32) {}
+    pub fn set_sorting_order(&mut self, sorting_order: i32) {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -145,11 +141,25 @@ impl GpuParticleSystem2D {
         position: Vec2,
         rotation: f32,
     ) {}
+    pub fn simulation_speed(&self) -> f32 {}
+    pub fn sorting_order(&self) -> i32 {}
     pub fn state(&self) -> ParticleSystemState {}
     pub fn stop(&mut self) {}
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
     pub fn sub_emitter_particle_count(&self) -> u32 {}
+    pub fn with_auto_play(mut self, auto_play: bool) -> Self {}
+    pub fn with_effect(mut self, effect: AssetRef<ParticleEffect>) -> Self {}
+    pub fn with_finished_action(
+        mut self,
+        finished_action: ParticleFinishedAction,
+    ) -> Self {}
+    pub fn with_max_particles(mut self, max_particles: u32) -> Self {}
+    pub fn with_seed(mut self, seed: u64) -> Self {}
+    pub fn with_seed_mode(mut self, seed_mode: ParticleSeedMode) -> Self {}
+    pub fn with_simulation_speed(mut self, simulation_speed: f32) -> Self {}
+    pub fn with_sorting_order(mut self, sorting_order: i32) -> Self {}
 }
+impl<'de> serde::Deserialize<'de> for GpuParticleSystem2D {}
 impl Default for GpuParticleSystem2D {}
 
 // ==== Particle2D ====
@@ -221,40 +231,20 @@ impl Event for ParticleSystemFinishedEvent2D {}
 // ==== crate acacia_particles3d ====
 
 // ==== CpuParticleSystem3D ====
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[derive(Debug, Clone, serde::Serialize, acacia_ecs::Component)]
 #[component(enableable)]
-#[serde(from = "CpuParticleSystem3DAuthored")]
 /// (has private fields)
-pub struct CpuParticleSystem3D {
-    pub effect: AssetRef<ParticleEffect>,
-    #[serde(default)]
-    pub seed: u64,
-    #[serde(default)]
-    pub seed_mode: ParticleSeedMode,
-    #[serde(default)]
-    pub max_particles: u32,
-    #[serde(default = "default_true")]
-    pub auto_play: bool,
-    #[serde(default = "default_speed")]
-    pub simulation_speed: f32,
-    #[serde(default)]
-    pub sorting_order: i32,
-    #[serde(default)]
-    pub finished_action: ParticleFinishedAction,
-    #[serde(
-        rename = "parameters",
-        default,
-        skip_serializing_if = "ParticleParameterOverrides::is_empty"
-    )]
-    pub parameter_overrides: ParticleParameterOverrides,
-}
+pub struct CpuParticleSystem3D {}
 impl CpuParticleSystem3D {
     pub const BACKEND: ParticleBackend = ParticleBackend::Cpu;
+    pub fn auto_play(&self) -> bool {}
     pub fn clear(&mut self) {}
     pub fn collision_events(&self) -> &[ParticleCollisionEvent3D] {}
     pub fn death_events(&self) -> &[ParticleDeathEvent3D] {}
+    pub fn effect(&self) -> AssetRef<ParticleEffect> {}
     pub fn emit(&mut self, count: u32) {}
     pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec3>) {}
+    pub fn finished_action(&self) -> ParticleFinishedAction {}
     pub fn from_authored(
         effect: AssetRef<ParticleEffect>,
         seed: u64,
@@ -269,6 +259,7 @@ impl CpuParticleSystem3D {
     pub fn is_playing(&self) -> bool {}
     pub fn is_stopped(&self) -> bool {}
     pub fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<Vec3>> + '_ {}
+    pub fn max_particles(&self) -> u32 {}
     pub fn new(effect: Handle<ParticleEffect>) -> Self {}
     pub fn parameters(&self) -> ParticleParameters<'_> {}
     pub fn parameters_mut(&mut self) -> ParticleParametersMut<'_> {}
@@ -278,12 +269,22 @@ impl CpuParticleSystem3D {
     pub fn play(&mut self) {}
     pub fn playback_time(&self) -> f32 {}
     pub fn restart(&mut self, keep_seed: bool) {}
+    pub fn seed(&self) -> u64 {}
+    pub fn seed_mode(&self) -> ParticleSeedMode {}
+    pub fn set_auto_play(&mut self, auto_play: bool) {}
+    pub fn set_effect(&mut self, effect: AssetRef<ParticleEffect>) {}
+    pub fn set_finished_action(&mut self, finished_action: ParticleFinishedAction) {}
+    pub fn set_max_particles(&mut self, max_particles: u32) {}
     pub fn set_particles(&mut self, particles: &[Particle<Vec3>]) -> u32 {}
     pub fn set_particles_from<I>(&mut self, particles: I) -> u32
     where
         I: IntoIterator<Item = Particle<Vec3>>,
         I::IntoIter: ExactSizeIterator,
     {}
+    pub fn set_seed(&mut self, seed: u64) {}
+    pub fn set_seed_mode(&mut self, seed_mode: ParticleSeedMode) {}
+    pub fn set_simulation_speed(&mut self, simulation_speed: f32) {}
+    pub fn set_sorting_order(&mut self, sorting_order: i32) {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -292,46 +293,40 @@ impl CpuParticleSystem3D {
         position: Vec3,
         rotation: Quat,
     ) {}
+    pub fn simulation_speed(&self) -> f32 {}
+    pub fn sorting_order(&self) -> i32 {}
     pub fn state(&self) -> ParticleSystemState {}
     pub fn stop(&mut self) {}
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
     pub fn sub_emitter_particle_count(&self) -> u32 {}
+    pub fn with_auto_play(mut self, auto_play: bool) -> Self {}
+    pub fn with_effect(mut self, effect: AssetRef<ParticleEffect>) -> Self {}
+    pub fn with_finished_action(
+        mut self,
+        finished_action: ParticleFinishedAction,
+    ) -> Self {}
+    pub fn with_max_particles(mut self, max_particles: u32) -> Self {}
+    pub fn with_seed(mut self, seed: u64) -> Self {}
+    pub fn with_seed_mode(mut self, seed_mode: ParticleSeedMode) -> Self {}
+    pub fn with_simulation_speed(mut self, simulation_speed: f32) -> Self {}
+    pub fn with_sorting_order(mut self, sorting_order: i32) -> Self {}
 }
+impl<'de> serde::Deserialize<'de> for CpuParticleSystem3D {}
 impl Default for CpuParticleSystem3D {}
 
 // ==== GpuParticleSystem3D ====
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[derive(Debug, Clone, serde::Serialize, acacia_ecs::Component)]
 #[component(enableable)]
-#[serde(from = "GpuParticleSystem3DAuthored")]
 /// (has private fields)
-pub struct GpuParticleSystem3D {
-    pub effect: AssetRef<ParticleEffect>,
-    #[serde(default)]
-    pub seed: u64,
-    #[serde(default)]
-    pub seed_mode: ParticleSeedMode,
-    #[serde(default)]
-    pub max_particles: u32,
-    #[serde(default = "default_true")]
-    pub auto_play: bool,
-    #[serde(default = "default_speed")]
-    pub simulation_speed: f32,
-    #[serde(default)]
-    pub sorting_order: i32,
-    #[serde(default)]
-    pub finished_action: ParticleFinishedAction,
-    #[serde(
-        rename = "parameters",
-        default,
-        skip_serializing_if = "ParticleParameterOverrides::is_empty"
-    )]
-    pub parameter_overrides: ParticleParameterOverrides,
-}
+pub struct GpuParticleSystem3D {}
 impl GpuParticleSystem3D {
     pub const BACKEND: ParticleBackend = ParticleBackend::Gpu;
+    pub fn auto_play(&self) -> bool {}
     pub fn clear(&mut self) {}
+    pub fn effect(&self) -> AssetRef<ParticleEffect> {}
     pub fn emit(&mut self, count: u32) {}
     pub fn emit_with(&mut self, count: u32, params: ParticleEmitParams<Vec3>) {}
+    pub fn finished_action(&self) -> ParticleFinishedAction {}
     pub fn from_authored(
         effect: AssetRef<ParticleEffect>,
         seed: u64,
@@ -344,6 +339,7 @@ impl GpuParticleSystem3D {
     pub fn is_paused(&self) -> bool {}
     pub fn is_playing(&self) -> bool {}
     pub fn is_stopped(&self) -> bool {}
+    pub fn max_particles(&self) -> u32 {}
     pub fn new(effect: Handle<ParticleEffect>) -> Self {}
     pub fn parameters(&self) -> ParticleParameters<'_> {}
     pub fn parameters_mut(&mut self) -> ParticleParametersMut<'_> {}
@@ -353,6 +349,16 @@ impl GpuParticleSystem3D {
     pub fn play(&mut self) {}
     pub fn playback_time(&self) -> f32 {}
     pub fn restart(&mut self, keep_seed: bool) {}
+    pub fn seed(&self) -> u64 {}
+    pub fn seed_mode(&self) -> ParticleSeedMode {}
+    pub fn set_auto_play(&mut self, auto_play: bool) {}
+    pub fn set_effect(&mut self, effect: AssetRef<ParticleEffect>) {}
+    pub fn set_finished_action(&mut self, finished_action: ParticleFinishedAction) {}
+    pub fn set_max_particles(&mut self, max_particles: u32) {}
+    pub fn set_seed(&mut self, seed: u64) {}
+    pub fn set_seed_mode(&mut self, seed_mode: ParticleSeedMode) {}
+    pub fn set_simulation_speed(&mut self, simulation_speed: f32) {}
+    pub fn set_sorting_order(&mut self, sorting_order: i32) {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -361,11 +367,25 @@ impl GpuParticleSystem3D {
         position: Vec3,
         rotation: Quat,
     ) {}
+    pub fn simulation_speed(&self) -> f32 {}
+    pub fn sorting_order(&self) -> i32 {}
     pub fn state(&self) -> ParticleSystemState {}
     pub fn stop(&mut self) {}
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
     pub fn sub_emitter_particle_count(&self) -> u32 {}
+    pub fn with_auto_play(mut self, auto_play: bool) -> Self {}
+    pub fn with_effect(mut self, effect: AssetRef<ParticleEffect>) -> Self {}
+    pub fn with_finished_action(
+        mut self,
+        finished_action: ParticleFinishedAction,
+    ) -> Self {}
+    pub fn with_max_particles(mut self, max_particles: u32) -> Self {}
+    pub fn with_seed(mut self, seed: u64) -> Self {}
+    pub fn with_seed_mode(mut self, seed_mode: ParticleSeedMode) -> Self {}
+    pub fn with_simulation_speed(mut self, simulation_speed: f32) -> Self {}
+    pub fn with_sorting_order(mut self, sorting_order: i32) -> Self {}
 }
+impl<'de> serde::Deserialize<'de> for GpuParticleSystem3D {}
 impl Default for GpuParticleSystem3D {}
 
 // ==== Particle3D ====
@@ -937,35 +957,16 @@ pub enum ParticleDimension {
 }
 
 // ==== ParticleEffect ====
-#[derive(Debug, Clone, PartialEq, Default, Deserialize)]
-#[serde(try_from = "acacia_binary::Value")]
+#[derive(Debug, Clone, PartialEq, Default)]
 #[non_exhaustive]
-pub struct ParticleEffect {
-    pub parameters: Vec<ParameterDecl>,
-    pub lifecycle: LifecycleConfig,
-    pub emission: EmissionConfig,
-    pub shape: EmitterShapeDesc,
-    pub shape_options: ShapeOptions,
-    pub initial: InitialValues,
-    pub modifiers: Vec<ModifierDesc>,
-    pub render: RenderConfig,
-    pub collision: CollisionConfig,
-    pub events: EventConfig,
-    pub lod: Option<LodConfig>,
-    pub culling: CullingConfig,
-    pub sub_emitters: Vec<SubEmitterDesc>,
-}
-impl ParticleEffect {
-    pub fn validate(&self) -> crate::validate::EffectReport {}
-}
+/// (has private fields)
+pub struct ParticleEffect {}
+impl<'de> Deserialize<'de> for ParticleEffect {}
 impl Asset for ParticleEffect {
     const TYPE_NAME: &'static str = "acacia.vfx.particleeffect";
 }
 impl Resource for ParticleEffect {}
 impl Serialize for ParticleEffect {}
-impl TryFrom<Value> for ParticleEffect {
-    type Error = EffectDecodeError;
-}
 
 // ==== ParticleEmitParams ====
 #[derive(Debug, Clone, Copy, PartialEq)]

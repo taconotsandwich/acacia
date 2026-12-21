@@ -182,10 +182,9 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
                 )
                 .unwrap()
         };
-        view.app.world.add_component(
-            zone,
-            Zone3D::default().with_profile(loaded(profile(1.0, 0.1))),
-        );
+        view.app
+            .world
+            .add_component(zone, Zone3D::default().with_profile(loaded(profile(1.0, 0.1))));
         view.app.world.add_component(zone, WorldTransform3D::default());
         view.frame(&gpu);
         view.move_cube(16.0);

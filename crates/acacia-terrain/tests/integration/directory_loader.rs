@@ -92,8 +92,7 @@ fn directory_round_trips_through_load_directory() {
         .to_string_lossy()
         .into_owned();
     assert_eq!(te::terrain_data_tile_path_prefix(&data), expected_prefix);
-    let key = te::terrain_data_tile_asset_key(&data, UVec2::new(1, 0))
-        .expect("non-empty prefix should yield a key");
+    let key = te::terrain_data_tile_asset_key(&data, UVec2::new(1, 0)).expect("non-empty prefix should yield a key");
     // The prefix is a path in the platform's own separators, so the key's tail
     // is compared by components.
     assert!(
@@ -216,7 +215,10 @@ fn directory_loader_produces_deterministic_layer_ids() {
 
     use acacia_terrain::engine::terrain3d::terrain_data_layers;
     assert_eq!(terrain_data_layers(&first).len(), terrain_data_layers(&second).len());
-    for (a, b) in terrain_data_layers(&first).iter().zip(terrain_data_layers(&second).iter()) {
+    for (a, b) in terrain_data_layers(&first)
+        .iter()
+        .zip(terrain_data_layers(&second).iter())
+    {
         assert_eq!(a.albedo.id(), b.albedo.id(), "albedo ids must be stable");
         assert_eq!(
             a.normal.as_ref().map(|h| h.id()),

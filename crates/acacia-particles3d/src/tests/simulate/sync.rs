@@ -6,7 +6,7 @@
 fn a_system_that_does_not_simulate_reads_its_effect_parameters() {
     let id = AssetId::new();
     let mut effect = point_effect(4.0, 1.0);
-    effect.parameters.push(acacia_vfx::ParameterDecl::new(
+    acacia_vfx::engine::effect::parameters_mut(&mut effect).push(acacia_vfx::ParameterDecl::new(
         "scale",
         acacia_value::Value::from_f32(2.0),
     ));
@@ -42,16 +42,14 @@ fn a_system_that_does_not_simulate_reads_its_effect_parameters() {
 fn moving_while_disabled_is_not_distance_travelled() {
     let id = AssetId::new();
     let mut effect = point_effect(0.0, 10.0);
-    effect.emission.rate_over_distance = ParticleValue::constant(1.0);
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_distance = ParticleValue::constant(1.0);
     let mut world = world_3d(id, &effect);
     let entity = spawn_emitter_3d(&mut world, id, Vec3::ZERO);
     run_simulate_3d(&mut world);
     assert_eq!(emitter_3d(&world, entity).particle_count(), 0);
 
     world.set_component_enabled::<CpuParticleSystem3D>(entity, false);
-    *world
-        .get_component_mut::<WorldTransform3D>(entity)
-        .expect("transform") = transform_3d(Vec3::new(50.0, 0.0, 0.0));
+    *world.get_component_mut::<WorldTransform3D>(entity).expect("transform") = transform_3d(Vec3::new(50.0, 0.0, 0.0));
     run_simulate_3d(&mut world);
     world.set_component_enabled::<CpuParticleSystem3D>(entity, true);
     run_simulate_3d(&mut world);

@@ -3,7 +3,7 @@ use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
-use acacia_vfx::unstable::component_kit::{
+use acacia_vfx::engine::component_kit::{
     EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor, register_particle_system_descriptor,
 };
 use acacia_vfx::{
@@ -30,7 +30,7 @@ pub(crate) fn node_pose_3d(world: &acacia_ecs::world::World, entity: acacia_ecs:
 }
 
 pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::world::World) {
-    acacia_vfx::unstable::component_kit::register_gpu_particle_system::<CpuParticleSystem3D, GpuParticleSystem3D>(
+    acacia_vfx::engine::component_kit::register_gpu_particle_system::<CpuParticleSystem3D, GpuParticleSystem3D>(
         world,
         node_pose_3d,
         view::camera_mask,
@@ -65,7 +65,6 @@ acacia_vfx::define_particle_system! {
     /// code can read and write its particles and receives its death and
     /// collision events.
     CpuParticleSystem3D, Vec3, Quat, "3D", Cpu,
-    shadow = CpuParticleSystem3DAuthored = "CpuParticleSystem3DAuthored",
     events = ParticleEvents3D, ParticleDeathEvent3D, ParticleCollisionEvent3D
 }
 
@@ -73,7 +72,6 @@ acacia_vfx::define_particle_system! {
     /// Simulates its particles on the GPU, in the 3D particle phases. Its
     /// particles stay on the device.
     GpuParticleSystem3D, Vec3, Quat, "3D", Gpu,
-    shadow = GpuParticleSystem3DAuthored = "GpuParticleSystem3DAuthored",
     events = ParticleEvents3D, ParticleDeathEvent3D, ParticleCollisionEvent3D
 }
 

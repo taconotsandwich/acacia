@@ -15,7 +15,7 @@ use acacia_scripting_core::{
     FfiParticleSystemStatus, StatusCode,
 };
 use acacia_value::{Value, ValueShape};
-use acacia_vfx::unstable::component_kit::ParticleSystemComponent;
+use acacia_vfx::engine::component_kit::ParticleSystemComponent;
 use acacia_vfx::{ParticleEffect, ParticleParameter};
 
 pub const CPU: u8 = 1;
@@ -163,7 +163,7 @@ fn effect_app(suite: &ParticleSystemTestSuite, max_particles: u32) -> (App, Asse
     app.world.insert_resource(Time::new());
     (suite.register_transform)(&mut app.world);
     let mut effect = ParticleEffect::default();
-    effect.lifecycle.max_particles = max_particles;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = max_particles;
     let value = acacia_binary::to_value(&effect).expect("the effect serializes");
     let id = AssetId::new();
     let encoded = acacia_binary::binary_value::encode(&value).unwrap();

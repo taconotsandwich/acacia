@@ -2,7 +2,7 @@
 //!
 //! A `MeshSurface` shape spawns particles on a mesh, area-weighted. The
 //! triangle list and its cumulative-area prefix sums are built once per mesh
-//! ([`MeshSampleData`]), cached per mesh id ([`MeshSampleDataCache`](acacia_vfx::unstable::component_kit::MeshSampleDataCache)) and
+//! ([`MeshSampleData`]), cached per mesh id ([`MeshSampleDataCache`](acacia_vfx::engine::component_kit::MeshSampleDataCache)) and
 //! uploaded once for the GPU spawn kernel ([`MeshTriangleGpu`]). Both
 //! backends pick the triangle and the barycentric point from the same hashed
 //! draws, so a particle lands on the same spot on either.
@@ -14,8 +14,8 @@ use acacia_mesh::Mesh;
 use glam::Vec3;
 
 #[cfg(test)]
-use acacia_vfx::unstable::component_kit::MESH_TRIANGLE_GPU_STRIDE;
-use acacia_vfx::unstable::component_kit::{MeshTriangleGpu, SurfaceSamples};
+use acacia_vfx::engine::component_kit::MESH_TRIANGLE_GPU_STRIDE;
+use acacia_vfx::engine::component_kit::{MeshTriangleGpu, SurfaceSamples};
 
 /// The axis an interpolated normal falls back to when it cancels out.
 const UP_3D: Vec3 = Vec3::Y;

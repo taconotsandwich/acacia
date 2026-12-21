@@ -95,13 +95,19 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
     let local = world.spawn();
     world.add_component(
         local,
-        Zone3D::default().with_shape(ZoneShape3D::Box { size: Vec3::splat(2.0) }).with_layers(1).with_profile(profile(&world, 10.0)),
+        Zone3D::default()
+            .with_shape(ZoneShape3D::Box { size: Vec3::splat(2.0) })
+            .with_layers(1)
+            .with_profile(profile(&world, 10.0)),
     );
     world.add_component(local, WorldTransform3D::identity());
     let local = world.spawn();
     world.add_component(
         local,
-        Zone2D::default().with_shape(ZoneShape2D::Circle { radius: 1.0 }).with_layers(2).with_profile(profile(&world, 20.0)),
+        Zone2D::default()
+            .with_shape(ZoneShape2D::Circle { radius: 1.0 })
+            .with_layers(2)
+            .with_profile(profile(&world, 20.0)),
     );
     world.add_component(local, WorldTransform2D::default());
     let global = world.spawn();

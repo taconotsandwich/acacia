@@ -1,6 +1,6 @@
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
 use acacia_physics3d::{PhysicsLayerMask, PhysicsWorld3D};
-use acacia_vfx::unstable::component_kit::{CollisionHit, CollisionProvider};
+use acacia_vfx::engine::component_kit::{CollisionHit, CollisionProvider};
 use glam::Vec3;
 
 pub(crate) struct PhysicsCollisionProvider3D<'a> {

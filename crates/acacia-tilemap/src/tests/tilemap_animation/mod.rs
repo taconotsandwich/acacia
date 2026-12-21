@@ -33,7 +33,8 @@ fn rejects_empty_and_invalid_frames() {
         TilemapAnimationClipError::InvalidDuration { frame: 0, .. }
     ));
     assert_eq!(
-        TilemapAnimationClip::build(vec![frame(AssetId::new())], Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
+        TilemapAnimationClip::build(vec![frame(AssetId::new())], Vec::new(), 0, PlaybackDirection::Forward,)
+            .unwrap_err(),
         TilemapAnimationClipError::DurationCountMismatch {
             frames: 1,
             durations: 0,
@@ -62,20 +63,26 @@ fn reverse_and_ping_pong_reverse_start_at_last_frame() {
 fn ping_pong_repeat_counts_are_directional_traversals() {
     let frames = (0..4).map(|_| frame(AssetId::new())).collect();
     let ping_pong = TilemapAnimationClip::build(frames, vec![1.0; 4], 1, PlaybackDirection::PingPong).unwrap();
-    let sequence = (0..4).map(|time| ping_pong.frame_index_at(time as f32)).collect::<Vec<_>>();
+    let sequence = (0..4)
+        .map(|time| ping_pong.frame_index_at(time as f32))
+        .collect::<Vec<_>>();
     assert_eq!(sequence, [0, 1, 2, 3]);
     assert_eq!(ping_pong.playback_secs(), Some(4.0));
     assert_eq!(ping_pong.frame_index_at(4.0), 3);
 
     let frames = (0..4).map(|_| frame(AssetId::new())).collect();
     let ping_pong = TilemapAnimationClip::build(frames, vec![1.0; 4], 2, PlaybackDirection::PingPong).unwrap();
-    let sequence = (0..7).map(|time| ping_pong.frame_index_at(time as f32)).collect::<Vec<_>>();
+    let sequence = (0..7)
+        .map(|time| ping_pong.frame_index_at(time as f32))
+        .collect::<Vec<_>>();
     assert_eq!(sequence, [0, 1, 2, 3, 2, 1, 0]);
     assert_eq!(ping_pong.playback_secs(), Some(7.0));
 
     let frames = (0..4).map(|_| frame(AssetId::new())).collect();
     let reverse = TilemapAnimationClip::build(frames, vec![1.0; 4], 3, PlaybackDirection::PingPongReverse).unwrap();
-    let sequence = (0..10).map(|time| reverse.frame_index_at(time as f32)).collect::<Vec<_>>();
+    let sequence = (0..10)
+        .map(|time| reverse.frame_index_at(time as f32))
+        .collect::<Vec<_>>();
     assert_eq!(sequence, [3, 2, 1, 0, 1, 2, 3, 2, 1, 0]);
     assert_eq!(reverse.playback_secs(), Some(10.0));
     assert_eq!(reverse.frame_index_at(10.0), 0);

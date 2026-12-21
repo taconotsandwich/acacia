@@ -4,7 +4,7 @@ use acacia_loader::AssetServer;
 use acacia_mesh::Mesh;
 use glam::Vec4;
 
-use acacia_vfx::unstable::component_kit::{SurfaceSamples, VfxGeometryVertex, VfxMeshSource};
+use acacia_vfx::engine::component_kit::{SurfaceSamples, VfxGeometryVertex, VfxMeshSource};
 
 pub(crate) const SOURCE: VfxMeshSource = VfxMeshSource {
     geometry: resolve_geometry,

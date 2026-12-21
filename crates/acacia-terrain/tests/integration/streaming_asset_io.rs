@@ -132,8 +132,8 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
     // Build the parent `TerrainData` asset and surface it as a
     // loaded handle so the streaming system can read
     // `tile_path_prefix` without a second async hop.
-    let terrain_data = acacia_terrain::engine::terrain3d::new_terrain_data(
-        acacia_terrain::engine::terrain3d::TerrainDataFields {
+    let terrain_data =
+        acacia_terrain::engine::terrain3d::new_terrain_data(acacia_terrain::engine::terrain3d::TerrainDataFields {
             grid_size: UVec2::new(2, 1),
             tile_world_size: 64.0,
             height_range: (0.0, 10.0),
@@ -147,8 +147,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
             collision_groups_membership: u32::MAX,
             collision_groups_filter: u32::MAX,
             tile_path_prefix: "world".to_string(),
-        },
-    );
+        });
     let terrain_data_handle = Handle::<TerrainData>::new(AssetId::new());
     terrain_data_handle.set_loading();
     terrain_data_handle.set_loaded(terrain_data);
@@ -249,8 +248,8 @@ fn streaming_handles_missing_tile_blob_gracefully() {
     server.add_catalog(DevelopmentCatalog::new());
     server.add_provider(DevelopmentProvider::new(std::env::temp_dir()));
 
-    let terrain_data = acacia_terrain::engine::terrain3d::new_terrain_data(
-        acacia_terrain::engine::terrain3d::TerrainDataFields {
+    let terrain_data =
+        acacia_terrain::engine::terrain3d::new_terrain_data(acacia_terrain::engine::terrain3d::TerrainDataFields {
             grid_size: UVec2::new(1, 1),
             tile_world_size: 64.0,
             height_range: (0.0, 10.0),
@@ -264,8 +263,7 @@ fn streaming_handles_missing_tile_blob_gracefully() {
             collision_groups_membership: u32::MAX,
             collision_groups_filter: u32::MAX,
             tile_path_prefix: "no-such-terrain".to_string(),
-        },
-    );
+        });
     let handle = Handle::<TerrainData>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(terrain_data);

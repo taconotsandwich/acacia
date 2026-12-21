@@ -103,100 +103,65 @@ impl Buoyancy {
         self.center
     }
 
-    pub fn set_center(&mut self, center: Vec3) -> Result<(), InvalidBuoyancy> {
-        if !center.is_finite() {
-            return Err(InvalidBuoyancy {
-                field: "center",
-                requirement: "finite",
-            });
-        }
+    pub fn set_center(&mut self, center: Vec3) {
         self.center = center;
-        Ok(())
     }
 
-    pub fn with_center(mut self, center: Vec3) -> Result<Self, InvalidBuoyancy> {
-        self.set_center(center)?;
-        Ok(self)
+    pub fn with_center(mut self, center: Vec3) -> Self {
+        self.center = center;
+        self
     }
 
     pub fn size(&self) -> Vec3 {
         self.size
     }
 
-    pub fn set_size(&mut self, size: Vec3) -> Result<(), InvalidBuoyancy> {
-        if !size.is_finite() || size.min_element() <= 0.0 {
-            return Err(InvalidBuoyancy {
-                field: "size",
-                requirement: "finite and greater than zero",
-            });
-        }
+    pub fn set_size(&mut self, size: Vec3) {
         self.size = size;
-        Ok(())
     }
 
-    pub fn with_size(mut self, size: Vec3) -> Result<Self, InvalidBuoyancy> {
-        self.set_size(size)?;
-        Ok(self)
+    pub fn with_size(mut self, size: Vec3) -> Self {
+        self.size = size;
+        self
     }
 
     pub fn resolution(&self) -> u32 {
         self.resolution
     }
 
-    pub fn set_resolution(&mut self, resolution: u32) -> Result<(), InvalidBuoyancy> {
-        if !(1..=MAX_BUOYANCY_RESOLUTION).contains(&resolution) {
-            return Err(InvalidBuoyancy {
-                field: "resolution",
-                requirement: "between 1 and 8",
-            });
-        }
+    pub fn set_resolution(&mut self, resolution: u32) {
         self.resolution = resolution;
-        Ok(())
     }
 
-    pub fn with_resolution(mut self, resolution: u32) -> Result<Self, InvalidBuoyancy> {
-        self.set_resolution(resolution)?;
-        Ok(self)
+    pub fn with_resolution(mut self, resolution: u32) -> Self {
+        self.resolution = resolution;
+        self
     }
 
     pub fn water_density(&self) -> f32 {
         self.water_density
     }
 
-    pub fn set_water_density(&mut self, water_density: f32) -> Result<(), InvalidBuoyancy> {
-        if !water_density.is_finite() || water_density < 0.0 {
-            return Err(InvalidBuoyancy {
-                field: "water_density",
-                requirement: "finite and non-negative",
-            });
-        }
+    pub fn set_water_density(&mut self, water_density: f32) {
         self.water_density = water_density;
-        Ok(())
     }
 
-    pub fn with_water_density(mut self, water_density: f32) -> Result<Self, InvalidBuoyancy> {
-        self.set_water_density(water_density)?;
-        Ok(self)
+    pub fn with_water_density(mut self, water_density: f32) -> Self {
+        self.water_density = water_density;
+        self
     }
 
     pub fn drag(&self) -> f32 {
         self.drag
     }
 
-    pub fn set_drag(&mut self, drag: f32) -> Result<(), InvalidBuoyancy> {
-        if !drag.is_finite() || drag < 0.0 {
-            return Err(InvalidBuoyancy {
-                field: "drag",
-                requirement: "finite and non-negative",
-            });
-        }
+    pub fn set_drag(&mut self, drag: f32) {
         self.drag = drag;
-        Ok(())
     }
 
-    pub fn with_drag(mut self, drag: f32) -> Result<Self, InvalidBuoyancy> {
-        self.set_drag(drag)?;
-        Ok(self)
+    pub fn with_drag(mut self, drag: f32) -> Self {
+        self.drag = drag;
+        self
     }
 
     /// Check every field against what the water accepts.
@@ -226,7 +191,13 @@ impl Buoyancy {
 
     /// What the water does to `body` over a step of `dt` s under `gravity`
     /// m/s^2: one push for each column with water over its lower end.
-    pub(crate) fn compute_pushes(&self, body: &FloatingBody, water: &WaterSurfaces, gravity: Vec3, dt: f32) -> Vec<WaterPush> {
+    pub(crate) fn compute_pushes(
+        &self,
+        body: &FloatingBody,
+        water: &WaterSurfaces,
+        gravity: Vec3,
+        dt: f32,
+    ) -> Vec<WaterPush> {
         let side = self.resolution.clamp(1, MAX_BUOYANCY_RESOLUTION);
         let columns = (side * side) as f32;
         let column_volume = self.volume() / columns;

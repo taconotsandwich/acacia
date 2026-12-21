@@ -24,7 +24,7 @@ const DT: f32 = 1.0 / 30.0;
 /// A mixed app that draws CPU particles over its 3D view.
 fn vfx_app(gpu: &GpuDevice) -> (App, FrameTarget) {
     let (mut app, target, _) =
-        bare_mixed_app_with(gpu, false, &[("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)]);
+        bare_mixed_app_with(gpu, false, &[("acacia-vfx", acacia_vfx::engine::SHADER_VARIANT_SETS)]);
     app.add_plugin(acacia_particles3d::ParticlePlugin3D);
     app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
     (app, target)
@@ -34,14 +34,14 @@ fn vfx_app(gpu: &GpuDevice) -> (App, FrameTarget) {
 /// at the emitter, and follow it when it moves.
 fn still_green_particles() -> ParticleEffect {
     let mut effect = ParticleEffect::default();
-    effect.lifecycle.max_particles = 8;
-    effect.lifecycle.looping = true;
-    effect.lifecycle.simulation_space = SimulationSpace::Local;
-    effect.emission.rate_over_time = ParticleValue::constant(60.0);
-    effect.initial.lifetime = ParticleValue::constant(1000.0);
-    effect.initial.speed = ParticleValue::constant(0.0);
-    effect.initial.size = ParticleValue::constant(2.0);
-    effect.initial.color = ParticleColor::constant(Vec4::new(0.0, 1.0, 0.0, 1.0));
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 8;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).looping = true;
+    acacia_vfx::engine::effect::lifecycle_mut(&mut effect).simulation_space = SimulationSpace::Local;
+    acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(60.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(1000.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).speed = ParticleValue::constant(0.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).size = ParticleValue::constant(2.0);
+    acacia_vfx::engine::effect::initial_mut(&mut effect).color = ParticleColor::constant(Vec4::new(0.0, 1.0, 0.0, 1.0));
     effect
 }
 
@@ -52,9 +52,9 @@ fn spawn_emitter(app: &mut App, x: f32, gpu_particles: bool) -> Entity {
     let id = AssetId::new();
     let mut effect = still_green_particles();
     if gpu_particles {
-        effect.lifecycle.max_particles = 128;
-        effect.collision.mode = CollisionMode::Depth;
-        effect.collision.response = true;
+        acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 128;
+        acacia_vfx::engine::effect::collision_mut(&mut effect).mode = CollisionMode::Depth;
+        acacia_vfx::engine::effect::collision_mut(&mut effect).response = true;
     }
     let value = acacia_binary::to_value(&effect).expect("the effect serializes");
     app.world
@@ -151,7 +151,7 @@ fn gpu_steps_collision_and_spawn_records_use_direct_writes() {
     }
     let camera_writes = frame_writes(&gpu, FRAMES, || step(&mut camera_app, DT));
     let (mut app, _) = vfx_app(&gpu);
-    acacia_vfx::unstable::set_gpu_particle_readback(&mut app.world, false);
+    acacia_vfx::engine::set_gpu_particle_readback(&mut app.world, false);
     let emitter = spawn_emitter(&mut app, 0.0, true);
     for _ in 0..4 {
         step(&mut app, DT);
@@ -162,7 +162,7 @@ fn gpu_steps_collision_and_spawn_records_use_direct_writes() {
         index += 1;
         step(&mut app, if index % 2 == 0 { DT } else { DT / 2.0 });
     });
-    let particles = acacia_particles3d::unstable::read_gpu_particles(&app.world, emitter).expect("the GPU emitter ran");
+    let particles = acacia_particles3d::engine::read_gpu_particles(&app.world, emitter).expect("the GPU emitter ran");
     assert!(!particles.is_empty(), "the upload regression must run live kernels");
     for (frame, camera) in written[STILL_FROM..].iter().zip(&camera_writes[STILL_FROM..]) {
         assert!(

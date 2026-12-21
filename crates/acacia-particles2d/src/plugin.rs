@@ -1,5 +1,5 @@
 use acacia_app::{App, Plugin};
-use acacia_vfx::unstable::component_kit::{build_particle_plugin, build_particle_render_plugin};
+use acacia_vfx::engine::component_kit::{build_particle_plugin, build_particle_render_plugin};
 
 use crate::simulate::particle_simulate_2d;
 use crate::{CpuParticleSystem2D, GpuParticleSystem2D};

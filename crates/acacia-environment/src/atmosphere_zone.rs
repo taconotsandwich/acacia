@@ -125,9 +125,9 @@ impl AtmosphereOverride {
 #[cfg(feature = "runtime-render")]
 pub(crate) fn at_point(world: &acacia_ecs::World, base: &Atmosphere, point: Vec3, layers: u32) -> Option<Atmosphere> {
     let base_override = AtmosphereOverride::from_base(base);
-    match acacia_zone::Zones::query_3d(world, point, acacia_zone::ZoneLayerMask::new(layers))
-        .and_then(|query| acacia_zone::engine::zone_query_resolve_override(&acacia_zone::ZoneQuery::Query3D(query), base_override))
-    {
+    match acacia_zone::Zones::query_3d(world, point, acacia_zone::ZoneLayerMask::new(layers)).and_then(|query| {
+        acacia_zone::engine::zone_query_resolve_override(&acacia_zone::ZoneQuery::Query3D(query), base_override)
+    }) {
         Ok(resolved) => resolved.apply(base),
         Err(error) => {
             tracing::warn!("atmosphere point zone evaluation failed: {error}");

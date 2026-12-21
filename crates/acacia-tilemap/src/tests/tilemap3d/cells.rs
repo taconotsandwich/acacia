@@ -209,7 +209,10 @@ fn chunk_revisions_mark_only_the_chunks_an_edit_touched() {
     data.set_tile(IVec3::ZERO, tile(1)).unwrap();
     data.set_tile(IVec3::new(16, 0, 0), tile(1)).unwrap();
     let (a, b) = (IVec3::ZERO, IVec3::X);
-    let before = (data.chunk_by_key(a).unwrap().revision(), data.chunk_by_key(b).unwrap().revision());
+    let before = (
+        data.chunk_by_key(a).unwrap().revision(),
+        data.chunk_by_key(b).unwrap().revision(),
+    );
 
     data.set_tile(IVec3::new(1, 0, 0), tile(2)).unwrap();
     assert!(data.chunk_by_key(a).unwrap().revision() > before.0);

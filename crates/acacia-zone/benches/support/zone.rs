@@ -214,7 +214,9 @@ pub fn crowded_world() -> World {
             .with_priority((index * 7 % 13) as i32 - 6)
             .with_blend_distance(4.0)
             .with_weight(0.5 + offset * 0.5)
-            .with_profile(loaded(ZoneProfile::new().with(&binding::<Fog>(&world), fog(offset)).unwrap()));
+            .with_profile(loaded(
+                ZoneProfile::new().with(&binding::<Fog>(&world), fog(offset)).unwrap(),
+            ));
         let entity = world.spawn();
         world.add_component(entity, zone);
         world.add_component(
@@ -244,7 +246,9 @@ pub fn crowded_world_2d() -> World {
             .with_priority((index * 7 % 13) as i32 - 6)
             .with_blend_distance(4.0)
             .with_weight(0.5 + offset * 0.5)
-            .with_profile(loaded(ZoneProfile::new().with(&binding::<Fog>(&world), fog(offset)).unwrap()));
+            .with_profile(loaded(
+                ZoneProfile::new().with(&binding::<Fog>(&world), fog(offset)).unwrap(),
+            ));
         let entity = world.spawn();
         world.add_component(entity, zone);
         world.add_component(

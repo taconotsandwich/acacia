@@ -57,7 +57,7 @@ fn the_executor_is_a_no_op_without_a_device() {
 
 #[test]
 fn the_test_runner_replays_the_executor_and_drops_stale_draws() {
-    // `unstable::run_gpu_particles` runs the executor as `PreRender` does: a
+    // `engine::run_gpu_particles` runs the executor as `PreRender` does: a
     // draw list left from an earlier frame never reaches this frame's pass.
     let mut world = World::new();
     world.insert_resource(GpuDrawList {
@@ -75,7 +75,7 @@ fn the_test_runner_replays_the_executor_and_drops_stale_draws() {
             sorting_order: 0,
         }],
     });
-    crate::unstable::run_gpu_particles(&mut world);
+    crate::engine::run_gpu_particles(&mut world);
     let draws = world.get_resource::<GpuDrawList>().expect("the draw list is published");
     assert!(draws.items.is_empty(), "no device draws nothing this frame");
 }
@@ -420,9 +420,9 @@ fn set_gpu_particle_readback_toggles_readback_off_resource() {
     use super::readback::GpuReadbackOff;
     let mut world = World::new();
     assert!(world.get_resource::<GpuReadbackOff>().is_none());
-    crate::unstable::set_gpu_particle_readback(&mut world, false);
+    crate::engine::set_gpu_particle_readback(&mut world, false);
     assert!(world.get_resource::<GpuReadbackOff>().is_some());
-    crate::unstable::set_gpu_particle_readback(&mut world, true);
+    crate::engine::set_gpu_particle_readback(&mut world, true);
     assert!(world.get_resource::<GpuReadbackOff>().is_none());
 }
 
@@ -433,7 +433,7 @@ fn read_gpu_pool_returns_none_without_device() {
     world.register_component::<TestGpuSystem>("TestGpuSystem");
     let entity = world.spawn();
     world.add_component(entity, TestGpuSystem::default());
-    assert!(crate::unstable::component_kit::read_gpu_pool::<TestGpuSystem>(&world, entity).is_none());
+    assert!(crate::engine::component_kit::read_gpu_pool::<TestGpuSystem>(&world, entity).is_none());
 }
 
 #[test]

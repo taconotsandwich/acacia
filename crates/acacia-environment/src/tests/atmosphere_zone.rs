@@ -24,10 +24,7 @@ fn world(value: AtmosphereOverride, weight: f32) -> World {
         )
     );
     let zone = world.spawn();
-    world.insert(
-        zone,
-        Zone3D::default().with_profile(profile).with_weight(weight),
-    );
+    world.insert(zone, Zone3D::default().with_profile(profile).with_weight(weight));
     world.insert(zone, WorldTransform3D::default());
     acacia_zone::Zones::prepare(&mut world);
     world

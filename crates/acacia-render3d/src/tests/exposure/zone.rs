@@ -43,9 +43,13 @@ fn spawn_zone(world: &mut World, exposure: ExposureOverride, weight: f32) {
     let zone = world.spawn();
     world.add_component(
         zone,
-        Zone3D::default().with_shape(ZoneShape3D::Box {
+        Zone3D::default()
+            .with_shape(ZoneShape3D::Box {
                 size: Vec3::splat(10.0),
-            }).with_weight(weight).with_layers(1).with_profile(profile),
+            })
+            .with_weight(weight)
+            .with_layers(1)
+            .with_profile(profile),
     );
     world.add_component(zone, placed(Vec3::ZERO));
 }

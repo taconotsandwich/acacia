@@ -66,10 +66,10 @@ fn plugin_emitter_node_round_trip_preserves_authored_fields() {
     app.world.assign_id(entity);
     app.world.add_component(entity, NodeDimension::D2);
     app.world.add_component(entity, Transform2D::identity());
-    let mut emitter = GpuParticleSystem2D::from_ref(AssetRef::new(effect));
-    emitter.seed = 1234;
-    emitter.max_particles = 777;
-    emitter.auto_play = false;
+    let emitter = GpuParticleSystem2D::from_ref(AssetRef::new(effect))
+        .with_seed(1234)
+        .with_max_particles(777)
+        .with_auto_play(false);
     app.world.add_component(entity, emitter);
 
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
@@ -88,10 +88,10 @@ fn plugin_emitter_node_round_trip_preserves_authored_fields() {
         .world
         .get_component::<GpuParticleSystem2D>(loaded)
         .expect("emitter should load");
-    assert_eq!(parsed.effect.id(), effect);
-    assert_eq!(parsed.seed, 1234);
-    assert_eq!(parsed.max_particles, 777);
-    assert!(!parsed.auto_play);
+    assert_eq!(parsed.effect().id(), effect);
+    assert_eq!(parsed.seed(), 1234);
+    assert_eq!(parsed.max_particles(), 777);
+    assert!(!parsed.auto_play());
     // auto_play = false -> runtime state rebuilt as Stopped, not Playing.
     assert!(!parsed.is_playing());
     assert_eq!(parsed.state(), ParticleSystemState::Stopped);
