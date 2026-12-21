@@ -6886,6 +6886,7 @@ acacia-ui	Acacia.Engine	const	UIPointerButtons	EMPTY		script
 acacia-ui	Acacia.Engine	const	UIPointerButtons	FORWARD		script
 acacia-ui	Acacia.Engine	const	UIPointerButtons	PRIMARY		script
 acacia-ui	Acacia.Engine	const	UIPointerButtons	SECONDARY		script
+acacia-ui	Acacia.Engine	const	UIPointerId	NONE		script
 acacia-ui	Acacia.Engine	const	UIPointerType	ALL		script
 acacia-ui	Acacia.Engine	const	UIPopupReason	ALL		script
 acacia-ui	Acacia.Engine	const	UIPosition2	ZERO		script
@@ -6969,24 +6970,6 @@ acacia-ui	Acacia.Engine	field	ToggleEvent	popup		script
 acacia-ui	Acacia.Engine	field	ToggleEvent	reason		script
 acacia-ui	Acacia.Engine	field	UIBindingWrite	binding		script
 acacia-ui	Acacia.Engine	field	UIBindingWrite	value		script
-acacia-ui	Acacia.Engine	field	UICanvas	clock		script
-acacia-ui	Acacia.Engine	field	UICanvas	depth_test		script
-acacia-ui	Acacia.Engine	field	UICanvas	document_id		script
-acacia-ui	Acacia.Engine	field	UICanvas	face_camera		script
-acacia-ui	Acacia.Engine	field	UICanvas	match_width_or_height		script
-acacia-ui	Acacia.Engine	field	UICanvas	mode		script
-acacia-ui	Acacia.Engine	field	UICanvas	pixels_per_unit		script
-acacia-ui	Acacia.Engine	field	UICanvas	reference_resolution		script
-acacia-ui	Acacia.Engine	field	UICanvas	scale_mode		script
-acacia-ui	Acacia.Engine	field	UICanvas	screen_match_mode		script
-acacia-ui	Acacia.Engine	field	UICanvas	sort_layer		script
-acacia-ui	Acacia.Engine	field	UICanvas	sort_order		script
-acacia-ui	Acacia.Engine	field	UICanvas	target_camera		script
-acacia-ui	Acacia.Engine	field	UICanvas	target_window		script
-acacia-ui	Acacia.Engine	field	UICanvas	world_placement		script
-acacia-ui	Acacia.Engine	field	UICanvas	world_size		script
-acacia-ui	Acacia.Engine	field	UICanvasMount	element		script
-acacia-ui	Acacia.Engine	field	UICanvasMount	host		script
 acacia-ui	Acacia.Engine	field	UICollectionField	field		script
 acacia-ui	Acacia.Engine	field	UICollectionField	value		script
 acacia-ui	Acacia.Engine	field	UICollectionRecord	fields		script
@@ -7138,7 +7121,58 @@ acacia-ui	Acacia.Engine	method	UIBindingId	is_none	self	script
 acacia-ui	Acacia.Engine	method	UIBindingId	new	assoc	script
 acacia-ui	Acacia.Engine	method	UIBindingId	value	self	script
 acacia-ui	Acacia.Engine	method	UIBindingWrite	new	assoc	script
+acacia-ui	Acacia.Engine	method	UICanvas	clock	self|fallible	script
+acacia-ui	Acacia.Engine	method	UICanvas	depth_test	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	document_id	self	script
 acacia-ui	Acacia.Engine	method	UICanvas	effective_clock	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	face_camera	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	match_width_or_height	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	mode	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	pixels_per_unit	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	reference_resolution	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	scale_mode	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	screen_match_mode	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_clock	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_depth_test	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_document_id	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_face_camera	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_match_width_or_height	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_mode	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_pixels_per_unit	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_reference_resolution	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_scale_mode	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_screen_match_mode	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_sort_layer	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_sort_order	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_target_camera	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_target_window	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_world_placement	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	set_world_size	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	sort_layer	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	sort_order	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	target_camera	self|fallible	script
+acacia-ui	Acacia.Engine	method	UICanvas	target_window	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_clock	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_depth_test	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_document_id	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_face_camera	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_match_width_or_height	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_mode	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_pixels_per_unit	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_reference_resolution	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_scale_mode	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_screen_match_mode	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_sort_layer	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_sort_order	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_target_camera	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_target_window	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_world_placement	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	with_world_size	self	script
+acacia-ui	Acacia.Engine	method	UICanvas	world_placement	self|fallible	script
+acacia-ui	Acacia.Engine	method	UICanvas	world_size	self	script
+acacia-ui	Acacia.Engine	method	UICanvasMount	element	self	script
+acacia-ui	Acacia.Engine	method	UICanvasMount	host	self	script
+acacia-ui	Acacia.Engine	method	UICanvasMount	new	assoc	script
 acacia-ui	Acacia.Engine	method	UICollectionField	new	assoc	script
 acacia-ui	Acacia.Engine	method	UICollectionFieldId	from_name	assoc	script
 acacia-ui	Acacia.Engine	method	UICollectionFieldId	is_none	self	script
@@ -7211,6 +7245,9 @@ acacia-ui	Acacia.Engine	method	UIPointerButtons	bits	self	script
 acacia-ui	Acacia.Engine	method	UIPointerButtons	contains	self	script
 acacia-ui	Acacia.Engine	method	UIPointerButtons	from_bits	assoc|fallible	script
 acacia-ui	Acacia.Engine	method	UIPointerButtons	is_empty	self	script
+acacia-ui	Acacia.Engine	method	UIPointerId	is_none	self	script
+acacia-ui	Acacia.Engine	method	UIPointerId	new	assoc	script
+acacia-ui	Acacia.Engine	method	UIPointerId	value	self	script
 acacia-ui	Acacia.Engine	method	UIPointerType	from_u32	assoc|fallible	script
 acacia-ui	Acacia.Engine	method	UIPointerType	to_u32	self	script
 acacia-ui	Acacia.Engine	method	UIPopupReason	from_u32	assoc|fallible	script
@@ -7232,7 +7269,7 @@ acacia-ui	Acacia.Engine	method	UIValueKind	to_u32	self	script
 acacia-ui	Acacia.Engine	method	UIValueKind	value_shape	self|fallible	script
 acacia-ui	Acacia.Engine	method	UIWheelDeltaMode	from_u32	assoc|fallible	script
 acacia-ui	Acacia.Engine	method	UIWheelDeltaMode	to_u32	self	script
-acacia-ui	Acacia.Engine	struct	CascadingStyleSheets		pub_fields=stylesheet	script
+acacia-ui	Acacia.Engine	struct	CascadingStyleSheets			script
 acacia-ui	Acacia.Engine	struct	CommandEvent		pub_fields=command,argument	script
 acacia-ui	Acacia.Engine	struct	CssStyleDeclaration			script
 acacia-ui	Acacia.Engine	struct	Document			script
@@ -7249,8 +7286,8 @@ acacia-ui	Acacia.Engine	struct	UIActionId			script
 acacia-ui	Acacia.Engine	struct	UIActionModifiers			script
 acacia-ui	Acacia.Engine	struct	UIBindingId			script
 acacia-ui	Acacia.Engine	struct	UIBindingWrite		pub_fields=binding,value	script
-acacia-ui	Acacia.Engine	struct	UICanvas		pub_fields=document_id,mode,scale_mode,target_window,sort_layer,sort_order,target_camera,world_placement,reference_resolution,screen_match_mode,match_width_or_height,pixels_per_unit,world_size,depth_test,face_camera,clock	script
-acacia-ui	Acacia.Engine	struct	UICanvasMount		pub_fields=host,element	script
+acacia-ui	Acacia.Engine	struct	UICanvas			script
+acacia-ui	Acacia.Engine	struct	UICanvasMount			script
 acacia-ui	Acacia.Engine	struct	UICollectionField		pub_fields=field,value	script
 acacia-ui	Acacia.Engine	struct	UICollectionFieldId			script
 acacia-ui	Acacia.Engine	struct	UICollectionId			script
@@ -7264,6 +7301,7 @@ acacia-ui	Acacia.Engine	struct	UIListenerId			script
 acacia-ui	Acacia.Engine	struct	UIListenerOptions		pub_fields=capture,passive,once	script
 acacia-ui	Acacia.Engine	struct	UIPointerButtons			script
 acacia-ui	Acacia.Engine	struct	UIPointerFacts		pub_fields=pointer,pointer_type,button,buttons,window_x,window_y,delta_x,delta_y,pressure,click_count	script
+acacia-ui	Acacia.Engine	struct	UIPointerId			script
 acacia-ui	Acacia.Engine	struct	UIPosition2		pub_fields=x,y	script
 acacia-ui	Acacia.Engine	struct	UIPropertyId			script
 acacia-ui	Acacia.Engine	struct	UIStateId			script
@@ -7401,6 +7439,7 @@ acacia-ui-api	Acacia.Engine	const	UIPointerButtons	EMPTY		script
 acacia-ui-api	Acacia.Engine	const	UIPointerButtons	FORWARD		script
 acacia-ui-api	Acacia.Engine	const	UIPointerButtons	PRIMARY		script
 acacia-ui-api	Acacia.Engine	const	UIPointerButtons	SECONDARY		script
+acacia-ui-api	Acacia.Engine	const	UIPointerId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UIPointerType	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIPopupReason	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIPosition2	ZERO		script
@@ -7600,6 +7639,9 @@ acacia-ui-api	Acacia.Engine	method	UIPointerButtons	bits	self	script
 acacia-ui-api	Acacia.Engine	method	UIPointerButtons	contains	self	script
 acacia-ui-api	Acacia.Engine	method	UIPointerButtons	from_bits	assoc|fallible	script
 acacia-ui-api	Acacia.Engine	method	UIPointerButtons	is_empty	self	script
+acacia-ui-api	Acacia.Engine	method	UIPointerId	is_none	self	script
+acacia-ui-api	Acacia.Engine	method	UIPointerId	new	assoc	script
+acacia-ui-api	Acacia.Engine	method	UIPointerId	value	self	script
 acacia-ui-api	Acacia.Engine	method	UIPointerType	from_u32	assoc|fallible	script
 acacia-ui-api	Acacia.Engine	method	UIPointerType	to_u32	self	script
 acacia-ui-api	Acacia.Engine	method	UIPopupReason	from_u32	assoc|fallible	script
@@ -7645,6 +7687,7 @@ acacia-ui-api	Acacia.Engine	struct	UIListenerId			script
 acacia-ui-api	Acacia.Engine	struct	UIListenerOptions		pub_fields=capture,passive,once	script
 acacia-ui-api	Acacia.Engine	struct	UIPointerButtons			script
 acacia-ui-api	Acacia.Engine	struct	UIPointerFacts		pub_fields=pointer,pointer_type,button,buttons,window_x,window_y,delta_x,delta_y,pressure,click_count	script
+acacia-ui-api	Acacia.Engine	struct	UIPointerId			script
 acacia-ui-api	Acacia.Engine	struct	UIPosition2		pub_fields=x,y	script
 acacia-ui-api	Acacia.Engine	struct	UIPropertyId			script
 acacia-ui-api	Acacia.Engine	struct	UIStateId			script
@@ -7748,28 +7791,10 @@ acacia-ui-api	Acacia.Engine	variant_field	UICollectionChange::Move	after		script
 acacia-ui-api	Acacia.Engine	variant_field	UICollectionChange::Move	key		script
 acacia-ui-api	Acacia.Engine	variant_field	UICollectionChange::Update	fields		script
 acacia-ui-api	Acacia.Engine	variant_field	UICollectionChange::Update	key		script
-acacia-ui-core	Acacia.Engine	struct	CascadingStyleSheets		pub_fields=stylesheet	script
+acacia-ui-core	Acacia.Engine	struct	CascadingStyleSheets			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScaleMode			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScreenMatchMode			script
 acacia-ui-mount	Acacia.Engine	enum	RenderMode			script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	clock		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	depth_test		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	document_id		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	face_camera		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	match_width_or_height		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	mode		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	pixels_per_unit		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	reference_resolution		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	scale_mode		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	screen_match_mode		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	sort_layer		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	sort_order		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	target_camera		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	target_window		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	world_placement		script
-acacia-ui-mount	Acacia.Engine	field	UICanvas	world_size		script
-acacia-ui-mount	Acacia.Engine	field	UICanvasMount	element		script
-acacia-ui-mount	Acacia.Engine	field	UICanvasMount	host		script
 acacia-ui-mount	Acacia.Engine	field	UIDrawItem	bounds		script
 acacia-ui-mount	Acacia.Engine	field	UIDrawItem	data		script
 acacia-ui-mount	Acacia.Engine	field	UIDrawItem	fill		script
@@ -7874,7 +7899,58 @@ acacia-ui-mount	Acacia.Engine	method	Element	text_selection	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	toggle_popover	self|fallible	script
 acacia-ui-mount	Acacia.Engine	method	Element	value	self	script
 acacia-ui-mount	Acacia.Engine	method	Element	value_as_number	self|fallible	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	clock	self|fallible	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	depth_test	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	document_id	self	script
 acacia-ui-mount	Acacia.Engine	method	UICanvas	effective_clock	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	face_camera	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	match_width_or_height	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	mode	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	pixels_per_unit	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	reference_resolution	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	scale_mode	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	screen_match_mode	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_clock	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_depth_test	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_document_id	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_face_camera	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_match_width_or_height	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_mode	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_pixels_per_unit	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_reference_resolution	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_scale_mode	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_screen_match_mode	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_sort_layer	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_sort_order	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_target_camera	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_target_window	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_world_placement	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	set_world_size	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	sort_layer	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	sort_order	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	target_camera	self|fallible	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	target_window	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_clock	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_depth_test	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_document_id	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_face_camera	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_match_width_or_height	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_mode	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_pixels_per_unit	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_reference_resolution	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_scale_mode	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_screen_match_mode	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_sort_layer	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_sort_order	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_target_camera	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_target_window	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_world_placement	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	with_world_size	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	world_placement	self|fallible	script
+acacia-ui-mount	Acacia.Engine	method	UICanvas	world_size	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvasMount	element	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvasMount	host	self	script
+acacia-ui-mount	Acacia.Engine	method	UICanvasMount	new	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	path	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	rect	assoc	script
 acacia-ui-mount	Acacia.Engine	method	UIDrawItem	text	assoc	script
@@ -7882,8 +7958,8 @@ acacia-ui-mount	Acacia.Engine	struct	CssStyleDeclaration			script
 acacia-ui-mount	Acacia.Engine	struct	Document			script
 acacia-ui-mount	Acacia.Engine	struct	DomTokenList			script
 acacia-ui-mount	Acacia.Engine	struct	Element			script
-acacia-ui-mount	Acacia.Engine	struct	UICanvas		pub_fields=document_id,mode,scale_mode,target_window,sort_layer,sort_order,target_camera,world_placement,reference_resolution,screen_match_mode,match_width_or_height,pixels_per_unit,world_size,depth_test,face_camera,clock	script
-acacia-ui-mount	Acacia.Engine	struct	UICanvasMount		pub_fields=host,element	script
+acacia-ui-mount	Acacia.Engine	struct	UICanvas			script
+acacia-ui-mount	Acacia.Engine	struct	UICanvasMount			script
 acacia-ui-mount	Acacia.Engine	struct	UIDrawItem		pub_fields=kind,fill_rule,bounds,fill,stroke,stroke_width,font_size,data	script
 acacia-ui-mount	Acacia.Engine	variant	CanvasScaleMode	ConstantPhysicalSize	unit	script
 acacia-ui-mount	Acacia.Engine	variant	CanvasScaleMode	ConstantPixelSize	unit	script
