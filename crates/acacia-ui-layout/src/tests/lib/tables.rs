@@ -580,3 +580,109 @@ fn out_of_flow_child_inside_a_row_group_creates_no_anonymous_row() {
     assert_eq!(t.tree.layout(table).height, 40.0);
     assert_eq!(t.tree.layout(abs).width, 10.0);
 }
+
+#[test]
+fn fixed_layout_excess_width_goes_only_to_fixed_columns_when_no_auto_columns_exist() {
+    let mut t = Table::new();
+    let mut style = table_style(0.0);
+    style.width = LengthPercentageAuto::Px(300.0);
+    style.table_layout = TableLayout::Fixed;
+    style.border_collapse = BorderCollapse::Collapse;
+    let table = t.part(None, style, TableSpans::default());
+    let row = t.display(table, Display::TableRow);
+    let cell_w = |w| ComputedStyle {
+        display: Display::TableCell,
+        width: w,
+        ..Default::default()
+    };
+    let c1 = t.part(Some(row), cell_w(LengthPercentageAuto::Px(20.0)), TableSpans::default());
+    let c2 = t.part(Some(row), cell_w(LengthPercentageAuto::Px(10.0)), TableSpans::default());
+    let c3 = t.part(
+        Some(row),
+        cell_w(LengthPercentageAuto::Percent(10.0)),
+        TableSpans::default(),
+    );
+    t.compute();
+
+    assert!((t.tree.layout(c1).width - 180.0).abs() < 0.01);
+    assert!((t.tree.layout(c2).width - 90.0).abs() < 0.01);
+    assert!((t.tree.layout(c3).width - 30.0).abs() < 0.01);
+}
+
+#[test]
+fn colspan_min_content_grows_fixed_column_before_auto_column() {
+    let mut t = Table::new();
+    let mut style = table_style(0.0);
+    style.width = LengthPercentageAuto::Px(1.0);
+    let table = t.part(None, style, TableSpans::default());
+    let row1 = t.display(table, Display::TableRow);
+    t.cell(row1, 90.0, 20.0, spans(2, 1));
+    let row2 = t.display(table, Display::TableRow);
+    let auto_cell = t.cell(row2, 10.0, 20.0, TableSpans::default());
+    let fixed_cell = t.part(
+        Some(row2),
+        ComputedStyle {
+            display: Display::TableCell,
+            width: LengthPercentageAuto::Px(100.0),
+            ..Default::default()
+        },
+        TableSpans::default(),
+    );
+    t.block(fixed_cell, 10.0, 20.0);
+    t.compute();
+
+    assert!((t.tree.layout(table).width - 90.0).abs() < 0.01);
+    assert!((t.tree.layout(auto_cell).width - 10.0).abs() < 0.01);
+    assert!((t.tree.layout(fixed_cell).width - 80.0).abs() < 0.01);
+}
+
+#[test]
+fn table_aspect_ratio_sets_height_and_transfers_min_height_to_width() {
+    let mut t = Table::new();
+    let mut s1 = table_style(0.0);
+    s1.box_sizing = BoxSizing::BorderBox;
+    s1.width = LengthPercentageAuto::Px(200.0);
+    s1.aspect_ratio = Some(2.0);
+    let t1 = t.part(None, s1, TableSpans::default());
+    let r1 = t.display(t1, Display::TableRow);
+    t.cell(r1, 10.0, 10.0, TableSpans::default());
+    t.compute();
+    assert!((t.tree.layout(t1).width - 200.0).abs() < 0.01);
+    assert!((t.tree.layout(t1).height - 100.0).abs() < 0.01);
+
+    let mut t2 = Table::new();
+    let mut s2 = table_style(0.0);
+    s2.box_sizing = BoxSizing::BorderBox;
+    s2.min_height = LengthPercentageAuto::Px(200.0);
+    s2.aspect_ratio = Some(1.0);
+    let tab2 = t2.part(None, s2, TableSpans::default());
+    let r2 = t2.display(tab2, Display::TableRow);
+    t2.cell(r2, 10.0, 10.0, TableSpans::default());
+    t2.compute();
+    assert!((t2.tree.layout(tab2).width - 200.0).abs() < 0.01);
+    assert!((t2.tree.layout(tab2).height - 200.0).abs() < 0.01);
+}
+
+#[test]
+fn table_cell_percent_padding_resolves_against_row_width_excluding_border_spacing() {
+    let mut t = Table::new();
+    let mut style = table_style(10.0);
+    style.width = LengthPercentageAuto::Px(120.0);
+    style.box_sizing = BoxSizing::BorderBox;
+    let table = t.part(None, style, TableSpans::default());
+    let row = t.display(table, Display::TableRow);
+    let td = t.part(
+        Some(row),
+        ComputedStyle {
+            display: Display::TableCell,
+            padding: Sides::all(LengthPercentage::Percent(30.0)),
+            ..Default::default()
+        },
+        TableSpans::default(),
+    );
+    let content = t.block(td, 10.0, 10.0);
+    t.compute();
+
+    assert!((t.tree.layout(td).width - 100.0).abs() < 0.01);
+    assert!((t.tree.layout(content).x - 30.0).abs() < 0.01);
+}
