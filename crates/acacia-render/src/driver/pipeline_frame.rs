@@ -9,6 +9,7 @@ use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
 
 use crate::camera_source::CameraSourceKind;
+use crate::culling::{CullingParams, CullingResults, KindCuller, culling_results_from_visible};
 use crate::error::RenderGraphError;
 use crate::frame_target::FrameTargetKind;
 use crate::render_graph::{RenderGraph, RenderGraphContext};
@@ -107,6 +108,24 @@ impl<'a> AcaciaRenderPipelineFrame<'a> {
         };
         self.ensure_before_cameras_ran();
         self.render_planned_index(index)
+    }
+
+    /// Perform frustum and layer-mask visibility culling against the current
+    /// world using `params`.
+    pub fn cull(&mut self, params: CullingParams) -> CullingResults {
+        if !params.view_matrix().is_finite() || !params.projection_matrix().is_finite() {
+            return culling_results_from_visible(Vec::new(), &params);
+        }
+        let cullers: Vec<KindCuller> = self
+            .world
+            .get_resource::<crate::pipeline::CameraRenderers>()
+            .map(|renderers| renderers.cullers_for(params.kind()))
+            .unwrap_or_default();
+        let mut visible = Vec::new();
+        for culler in cullers {
+            visible.extend(culler(self.world, &params));
+        }
+        culling_results_from_visible(visible, &params)
     }
 
     /// Build and execute passes natively on this frame's render graph.

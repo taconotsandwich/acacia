@@ -93,10 +93,10 @@ pub use acacia_cloth_runtime::script as cloth;
 #[cfg(feature = "acacia-collections")]
 pub use acacia_collections::script as collections;
 
-/// `Acacia.Engine.Compute`: compute buffers.
+/// `Acacia.Engine.Compute`: compute buffers and asynchronous GPU readback.
 #[cfg(feature = "acacia-compute")]
 pub mod compute {
-    pub use acacia_gpu::script::ComputeBufferType;
+    pub use acacia_gpu::script::{AsyncGpuReadback, ComputeBufferType, GpuReadbackRequest};
 }
 
 /// `Acacia.Editor`: the API of editor plugins, with `editor`, and of importer
@@ -253,10 +253,11 @@ pub mod rendering {
     pub use acacia_render::script::{
         AcaciaRenderCamera, AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderPipelineFrame, BlitDesc, BlurDesc,
         CameraClearMode, CameraRenderOverrides, CameraSourceKind, CameraViewport, ClearDesc, ComputeDispatchDesc,
-        ComputePassBuilder, DrawMeshDesc, GraphBufferDesc, GraphBufferUsage, GraphTextureDesc, GraphTextureSize,
-        MaterialPassTag, PrimitiveTopology, RasterPassBuilder, RenderBufferHandle, RenderGraph, RenderGraphContext,
-        RenderGraphError, RenderPassEvent, RenderSortCriteria, RenderStateBlock, RenderTextureHandle, RendererListDesc,
-        RenderingPaths, ScreenSize, SortLayerSettings, TextRenderer,
+        ComputePassBuilder, CullingParams, CullingResults, DrawMeshDesc, GraphBufferDesc, GraphBufferUsage,
+        GraphTextureDesc, GraphTextureSize, MaterialPassTag, PrimitiveTopology, RasterPassBuilder, RenderBufferHandle,
+        RenderGraph, RenderGraphContext, RenderGraphError, RenderPassEvent, RenderPipelineEvent,
+        RenderPipelineEventKind, RenderPipelineEvents, RenderSortCriteria, RenderStateBlock, RenderTextureHandle,
+        RendererListDesc, RenderingPaths, ScreenSize, SortLayerSettings, TextRenderer,
     };
     pub use acacia_text::script::Font;
 }

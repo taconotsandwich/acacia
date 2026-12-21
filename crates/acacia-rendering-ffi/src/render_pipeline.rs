@@ -1,10 +1,14 @@
 mod apply;
+mod events;
 mod features;
 mod frame;
 mod quality;
 mod render_graph;
 
 pub use apply::acacia_render_pipeline_apply_config;
+pub use events::{
+    RenderPipelineEventFfiFn, acacia_render_pipeline_event_get_camera, acacia_render_pipeline_events_set_callback,
+};
 pub use features::{
     acacia_renderer_get_feature_count, acacia_renderer_get_feature_enabled, acacia_renderer_get_feature_id,
     acacia_renderer_get_feature_name, acacia_renderer_get_setting_info, acacia_renderer_insert_feature,
@@ -13,8 +17,9 @@ pub use features::{
 };
 pub use frame::{
     acacia_render_pipeline_frame_abort_graph, acacia_render_pipeline_frame_begin_graph,
-    acacia_render_pipeline_frame_execute_graph, acacia_render_pipeline_frame_render_camera,
-    acacia_render_pipeline_frame_render_cameras, enter_render_pipeline_frame,
+    acacia_render_pipeline_frame_cull, acacia_render_pipeline_frame_execute_graph,
+    acacia_render_pipeline_frame_render_camera, acacia_render_pipeline_frame_render_cameras,
+    enter_render_pipeline_frame,
 };
 pub use quality::{acacia_render_pipeline_get_quality_level, acacia_render_pipeline_set_quality_level};
 pub use render_graph::{

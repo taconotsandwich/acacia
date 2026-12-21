@@ -474,7 +474,14 @@ impl RenderFrame<'_> {
             .with_is_capture(output.capture)
             .with_clear_mode(output.clear_mode)
             .with_renderer(output.renderer);
-        world.insert_resource(crate::script_feature::CurrentScriptRenderCamera(script_camera));
+        world.insert_resource(crate::script_feature::CurrentScriptRenderCamera(script_camera.clone()));
+        crate::pipeline_events::emit_render_pipeline_event(
+            world,
+            &crate::pipeline_events::RenderPipelineEvent::camera_event(
+                crate::pipeline_events::RenderPipelineEventKind::BeginCameraRendering,
+                script_camera.clone(),
+            ),
+        );
         let graph = &mut *self.graph;
         let world_ref: &World = world;
         let mut warm_plans = Vec::new();
@@ -525,6 +532,13 @@ impl RenderFrame<'_> {
             kept
         };
         keep_view_history(world, view, kept, output.capture);
+        crate::pipeline_events::emit_render_pipeline_event(
+            world,
+            &crate::pipeline_events::RenderPipelineEvent::camera_event(
+                crate::pipeline_events::RenderPipelineEventKind::EndCameraRendering,
+                script_camera,
+            ),
+        );
         self.last_output_succeeded = succeeded;
         succeeded
     }
@@ -768,7 +782,19 @@ fn render_admitted_frame_owned<P>(
     let mut graph = world.remove_resource::<RhiRenderGraph>().unwrap();
     {
         let frame = RenderFrame::begin(world, &mut graph, frame_target, target_settings);
+        crate::pipeline_events::emit_render_pipeline_event(
+            world,
+            &crate::pipeline_events::RenderPipelineEvent::frame(
+                crate::pipeline_events::RenderPipelineEventKind::BeginFrameRendering,
+            ),
+        );
         render(world, frame, plan);
+        crate::pipeline_events::emit_render_pipeline_event(
+            world,
+            &crate::pipeline_events::RenderPipelineEvent::frame(
+                crate::pipeline_events::RenderPipelineEventKind::EndFrameRendering,
+            ),
+        );
     }
     world.insert_resource(graph);
     // After every output, so a capture copies the frame as finally composed.

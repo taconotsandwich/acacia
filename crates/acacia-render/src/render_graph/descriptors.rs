@@ -4,6 +4,7 @@ use acacia_core::{AssetId, Color};
 use acacia_gpu::TextureFormat;
 use glam::Mat4;
 
+use crate::culling::CullingResults;
 use crate::material::MaterialPassTag;
 
 use super::handles::RenderTextureHandle;
@@ -528,6 +529,7 @@ pub struct RendererListDesc {
     override_state: Option<RenderStateBlock>,
     view_matrix: Option<Mat4>,
     projection_matrix: Option<Mat4>,
+    culling_results: Option<Box<CullingResults>>,
 }
 
 impl RendererListDesc {
@@ -542,6 +544,7 @@ impl RendererListDesc {
             override_state: None,
             view_matrix: None,
             projection_matrix: None,
+            culling_results: None,
         }
     }
 
@@ -594,6 +597,13 @@ impl RendererListDesc {
         self
     }
 
+    /// Filter draws in this list to the visible entity set in `culling_results`.
+    #[must_use]
+    pub fn with_culling_results(mut self, culling_results: CullingResults) -> Self {
+        self.culling_results = Some(Box::new(culling_results));
+        self
+    }
+
     pub fn pass_tag(&self) -> &MaterialPassTag {
         &self.pass_tag
     }
@@ -624,6 +634,10 @@ impl RendererListDesc {
 
     pub fn projection_matrix(&self) -> Option<Mat4> {
         self.projection_matrix
+    }
+
+    pub fn culling_results(&self) -> Option<&CullingResults> {
+        self.culling_results.as_deref()
     }
 }
 

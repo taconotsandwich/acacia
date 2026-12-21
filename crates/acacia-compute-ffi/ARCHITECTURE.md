@@ -25,7 +25,7 @@ Package: `acacia-compute`. Zone: runtime.
 
 ## Key types
 
-- `DOMAIN_FFI_EXPORTS`: the `acacia-compute-ffi` table, nineteen exports.
+- `DOMAIN_FFI_EXPORTS`: the `acacia-compute-ffi` table, twenty exports (including `acacia_readback_request_texture`).
 
 ## Invariants and decisions
 
@@ -34,9 +34,9 @@ Package: `acacia-compute`. Zone: runtime.
    queue in `PreRender` before `FrustumCull`.
 3. A buffer read syncs from the GPU first when a device is present;
    buffer and readback reads copy as much as fits.
-4. A readback request without `GpuDevice` and `BufferStore`, or any call
-   with no world bound, returns `InternalError`; non-finite parameters
-   return `InvalidArgument`.
+4. A readback request without `GpuDevice` and `BufferStore`/`TextureStore`,
+   or any call with no world bound, returns `InternalError`; non-finite
+   parameters or multisampled render textures return `InvalidArgument`.
 
 ## Dependencies
 
@@ -48,8 +48,8 @@ Package: `acacia-compute`. Zone: runtime.
 
 - `src/tests/compute/mod.rs`: argument errors, non-finite parameters,
   truncating reads, readback without GPU resources.
-- `tests/integration/readback.rs`: round trips an unaligned buffer through
-  GPU readback.
+- `tests/integration/readback.rs`: round trips an unaligned buffer and
+  `RenderTexture`s (`Rgba8UnormSrgb`, `Rgba16Float`) through GPU readback.
 - Steps: `breadth.acacia-compute-ffi`, `gpu.compute-ffi-readback`,
   `fast.bindgen-consistency`.
 

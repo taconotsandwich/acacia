@@ -2,9 +2,13 @@ use super::*;
 
 #[test]
 fn padded_rows_round_up_to_the_copy_alignment() {
-    assert_eq!(padded_row_bytes(1), COPY_BYTES_PER_ROW_ALIGNMENT);
-    assert_eq!(padded_row_bytes(64), 256);
-    assert_eq!(padded_row_bytes(65), 512);
+    assert_eq!(
+        padded_plane_row_bytes(BYTES_PER_PIXEL),
+        Some(COPY_BYTES_PER_ROW_ALIGNMENT)
+    );
+    assert_eq!(padded_plane_row_bytes(64 * BYTES_PER_PIXEL), Some(256));
+    assert_eq!(padded_plane_row_bytes(65 * BYTES_PER_PIXEL), Some(512));
+    assert_eq!(padded_plane_row_bytes(u32::MAX), None);
 }
 
 #[test]

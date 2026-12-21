@@ -29,9 +29,16 @@ pub use crate::camera_overrides::{
 };
 pub use crate::compile::{CompiledGraph, ResourceLifetime};
 pub use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
+pub use crate::culling::{
+    KindCuller, culling_results_contains_index, culling_results_from_raw, culling_results_from_visible,
+};
 pub use crate::feature::NativeRenderFeature;
 pub use crate::graph::RhiRenderGraph;
 pub use crate::pass::{MultiviewConfig, PassDescriptor, PassId, PassKind, StencilPassConfig};
+pub use crate::pipeline_events::{
+    RenderPipelineEventCallback, clear_render_pipeline_event_host, emit_render_pipeline_event,
+    install_render_pipeline_event_host, render_pipeline_event_kind_from_u8,
+};
 pub use crate::render_graph::{
     PassGlobals, PassKeywords, RenderGraphBlitInvocation, RenderGraphCompositeBlitBackend,
     RenderGraphCompositeBlitHook, RenderGraphComputeBackend, RenderGraphComputeBridge, RenderGraphComputeInvocation,

@@ -165,6 +165,16 @@ params = [
 doc = "Request an async readback from a compute buffer."
 
 [[functions]]
+name = "acacia_readback_request_texture"
+returns = "StatusCode"
+params = [
+    { name = "render_texture_handle", type = "u64" },
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
+    { name = "out_byte_length", type = "*mut i32", web_single_value = true },
+]
+doc = "Request an async GPU-to-CPU readback from a RenderTexture. Writes the readback handle and tightly packed byte length."
+
+[[functions]]
 name = "acacia_readback_poll"
 returns = "StatusCode"
 params = [

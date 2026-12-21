@@ -1,4 +1,5 @@
 #nullable enable
+using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering3D;
@@ -169,6 +170,114 @@ public sealed class RenderPipelineFrameTests
         Assert.Throws<InvalidOperationException>(() => frame.RenderCameras());
         Assert.Throws<InvalidOperationException>(() => frame.RenderCamera(camera));
         Assert.Throws<InvalidOperationException>(() => frame.ExecuteGraph((_, _) => { }));
+        Assert.Throws<InvalidOperationException>(() =>
+            frame.Cull(new CullingParams(Matrix4x4.Identity, Matrix4x4.Identity))
+        );
+    }
+
+    [Fact]
+    public void FrameCull_AndRendererListDesc_RoundTripVisibleEntitiesAndValidateArgs()
+    {
+        var visible = new Entity((1ul << 32) | 10u);
+        var hidden = new Entity((1ul << 32) | 20u);
+        var camera = new AcaciaRenderCamera(1280, 720) { Kind = CameraSourceKind.Camera3D, FrameIndex = 0 };
+        CullingParams? observedParams = null;
+
+        var frame = new AcaciaRenderPipelineFrame(
+            [camera],
+            () => { },
+            _ => true,
+            _ => { },
+            parameters =>
+            {
+                observedParams = parameters;
+                return new CullingResults(
+                    [visible],
+                    parameters.CullingMask,
+                    parameters.ViewMatrix,
+                    parameters.ProjectionMatrix
+                );
+            }
+        );
+
+        Assert.Throws<ArgumentNullException>(() => frame.Cull(null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            frame.Cull(new CullingParams(Matrix4x4.Identity, Matrix4x4.Identity) { Kind = (CameraSourceKind)99 })
+        );
+
+        var cullingParams = new CullingParams(Matrix4x4.Identity, Matrix4x4.Identity)
+        {
+            CullingMask = 0b0101u,
+            Kind = CameraSourceKind.Camera3D,
+            CameraEntity = new Entity((1ul << 32) | 1u),
+        };
+        CullingResults results = frame.Cull(cullingParams);
+
+        Assert.Same(cullingParams, observedParams);
+        Assert.Equal(1, results.VisibleCount);
+        Assert.Equal([visible], results.VisibleEntities);
+        Assert.True(results.IsVisible(visible));
+        Assert.False(results.IsVisible(hidden));
+        Assert.Equal(0b0101u, results.CullingMask);
+        Assert.Equal(Matrix4x4.Identity, results.ViewMatrix);
+        Assert.Equal(Matrix4x4.Identity, results.ProjectionMatrix);
+
+        var desc = new RendererListDesc(MaterialPassTag.Opaque) { CullingResults = results };
+        Assert.Same(results, desc.CullingResults);
+        var graph = RenderGraph.CreateRecording();
+        graph.AddRasterPass("culled_list", pass => pass.DrawRendererList(desc));
+        Assert.Single(graph.RecordedPasses);
+    }
+
+    [Fact]
+    public void RenderPipelineEvents_DispatchesInOrderIsolatesExceptionsAndUnsubscribes()
+    {
+        RenderPipelineEvents.ResetForTesting();
+        try
+        {
+            var observed = new List<(RenderPipelineEventKind Kind, uint? Width)>();
+            Action<RenderPipelineEvent> onBeginFrame = evt => observed.Add((evt.Kind, evt.Camera?.PixelWidth));
+            Action<RenderPipelineEvent> throwingHandler = _ => throw new InvalidOperationException("boom");
+            Action<RenderPipelineEvent> onBeginCamera = evt => observed.Add((evt.Kind, evt.Camera?.PixelWidth));
+            Action<RenderPipelineEvent> onEndCamera = evt => observed.Add((evt.Kind, evt.Camera?.PixelWidth));
+            Action<RenderPipelineEvent> onEndFrame = evt => observed.Add((evt.Kind, evt.Camera?.PixelWidth));
+
+            RenderPipelineEvents.BeginFrameRendering += onBeginFrame;
+            RenderPipelineEvents.BeginCameraRendering += throwingHandler;
+            RenderPipelineEvents.BeginCameraRendering += onBeginCamera;
+            RenderPipelineEvents.EndCameraRendering += onEndCamera;
+            RenderPipelineEvents.EndFrameRendering += onEndFrame;
+
+            var camera = new AcaciaRenderCamera(800, 600) { Kind = CameraSourceKind.Camera3D };
+            RenderPipelineEvents.Raise(new RenderPipelineEvent(RenderPipelineEventKind.BeginFrameRendering, null));
+            RenderPipelineEvents.Raise(new RenderPipelineEvent(RenderPipelineEventKind.BeginCameraRendering, camera));
+            RenderPipelineEvents.Raise(new RenderPipelineEvent(RenderPipelineEventKind.EndCameraRendering, camera));
+            RenderPipelineEvents.Raise(new RenderPipelineEvent(RenderPipelineEventKind.EndFrameRendering, null));
+
+            Assert.Equal(
+                [
+                    (RenderPipelineEventKind.BeginFrameRendering, (uint?)null),
+                    (RenderPipelineEventKind.BeginCameraRendering, 800u),
+                    (RenderPipelineEventKind.EndCameraRendering, 800u),
+                    (RenderPipelineEventKind.EndFrameRendering, (uint?)null),
+                ],
+                observed
+            );
+
+            observed.Clear();
+            RenderPipelineEvents.BeginFrameRendering -= onBeginFrame;
+            RenderPipelineEvents.BeginCameraRendering -= throwingHandler;
+            RenderPipelineEvents.BeginCameraRendering -= onBeginCamera;
+            RenderPipelineEvents.EndCameraRendering -= onEndCamera;
+            RenderPipelineEvents.EndFrameRendering -= onEndFrame;
+
+            RenderPipelineEvents.Raise(new RenderPipelineEvent(RenderPipelineEventKind.BeginFrameRendering, null));
+            Assert.Empty(observed);
+        }
+        finally
+        {
+            RenderPipelineEvents.ResetForTesting();
+        }
     }
 
     [Fact]

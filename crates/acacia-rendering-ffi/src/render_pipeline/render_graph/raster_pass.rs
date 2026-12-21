@@ -1,7 +1,9 @@
-use acacia_ffi_abi::utf8;
+use acacia_core::Entity;
+use acacia_ffi_abi::{ArgError, utf8};
 use acacia_render::engine::{
-    buffer_handle_from_raw, primitive_topology_from_u8, render_sort_criteria_from_u8, texture_handle_from_raw,
-    validate_buffer_handle, validate_color_texture_handle, validate_depth_texture_handle, validate_texture_handle,
+    buffer_handle_from_raw, culling_results_from_raw, primitive_topology_from_u8, render_sort_criteria_from_u8,
+    texture_handle_from_raw, validate_buffer_handle, validate_color_texture_handle, validate_depth_texture_handle,
+    validate_texture_handle,
 };
 use acacia_render::material::MaterialPassTag;
 use acacia_render::{
@@ -9,7 +11,7 @@ use acacia_render::{
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
-use glam::Vec4;
+use glam::{Mat4, Vec4};
 
 use super::{
     PendingPass, STATE_COLOR_WRITE, STATE_DEPTH_BIAS, STATE_DEPTH_BIAS_SLOPE, STATE_DEPTH_TEST, STATE_DEPTH_WRITE,
@@ -521,6 +523,8 @@ pub extern "C" fn acacia_raster_pass_blur(source: u64, destination: u64, sigma: 
 /// `pass_tag_ptr` points to `pass_tag_len` readable UTF-8 bytes.
 /// `override_material_id_ptr` is null or 16 readable bytes.
 /// `view_matrix_ptr` and `projection_matrix_ptr` are null or 16 readable floats each.
+/// When `has_culling_results == 1` and `culling_entities_len > 0`, `culling_entities_ptr`
+/// points to `culling_entities_len` readable `u64` packed entity handles.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_raster_pass_draw_renderer_list(
@@ -538,6 +542,10 @@ pub unsafe extern "C" fn acacia_raster_pass_draw_renderer_list(
     stencil_reference: u32,
     view_matrix_ptr: *const f32,
     projection_matrix_ptr: *const f32,
+    has_culling_results: u8,
+    culling_entities_ptr: *const u64,
+    culling_entities_len: i32,
+    culling_results_mask: u32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         clear_last_graph_error();
@@ -595,15 +603,58 @@ pub unsafe extern "C" fn acacia_raster_pass_draw_renderer_list(
             desc = desc.with_override_state(block);
         }
         // SAFETY: caller guarantees null or 16 readable floats.
-        match unsafe { parse_optional_mat4(view_matrix_ptr, "view_matrix") } {
-            Ok(Some(mat)) => desc = desc.with_view_matrix(mat),
-            Ok(None) => {}
+        let view_mat = match unsafe { parse_optional_mat4(view_matrix_ptr, "view_matrix") } {
+            Ok(mat) => mat,
             Err(status) => return status,
+        };
+        if let Some(mat) = view_mat {
+            desc = desc.with_view_matrix(mat);
         }
         // SAFETY: caller guarantees null or 16 readable floats.
-        match unsafe { parse_optional_mat4(projection_matrix_ptr, "projection_matrix") } {
-            Ok(Some(mat)) => desc = desc.with_projection_matrix(mat),
-            Ok(None) => {}
+        let proj_mat = match unsafe { parse_optional_mat4(projection_matrix_ptr, "projection_matrix") } {
+            Ok(mat) => mat,
+            Err(status) => return status,
+        };
+        if let Some(mat) = proj_mat {
+            desc = desc.with_projection_matrix(mat);
+        }
+        match parse_bool_u8(has_culling_results, "has_culling_results") {
+            Ok(true) => {
+                if culling_entities_len < 0 {
+                    return report(
+                        "culling_entities_ptr",
+                        ArgError::NegativeLength {
+                            len: i64::from(culling_entities_len),
+                        },
+                    );
+                }
+                if culling_entities_len > 0 && culling_entities_ptr.is_null() {
+                    return report(
+                        "culling_entities_ptr",
+                        ArgError::Null {
+                            len: Some(culling_entities_len as usize),
+                        },
+                    );
+                }
+                let entities = if culling_entities_len == 0 {
+                    Vec::new()
+                } else {
+                    // SAFETY: `culling_entities_len > 0` checked non-null and caller guarantees readable `u64`s.
+                    let raw =
+                        unsafe { std::slice::from_raw_parts(culling_entities_ptr, culling_entities_len as usize) };
+                    raw.iter()
+                        .map(|&bits| Entity::new(bits as u32, (bits >> 32) as u32))
+                        .collect()
+                };
+                let results = culling_results_from_raw(
+                    entities,
+                    culling_results_mask,
+                    view_mat.unwrap_or(Mat4::IDENTITY),
+                    proj_mat.unwrap_or(Mat4::IDENTITY),
+                );
+                desc = desc.with_culling_results(results);
+            }
+            Ok(false) => {}
             Err(status) => return status,
         }
         with_raster_pass(|_, steps| {

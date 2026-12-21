@@ -190,3 +190,65 @@ fn readback_ffi_rejects_invalid_arguments() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn readback_request_texture_validates_arguments_and_requires_gpu_resources() {
+    use acacia_gpu::TextureFormat;
+    use acacia_gpu::render_texture::RenderTextureRegistry;
+
+    let mut world = setup_world();
+    let _lock = WORLD_PTR_LOCK.lock().unwrap();
+    enter_world(&mut world, |scope| {
+        let mut handle = 0_u64;
+        let mut byte_len = 0_i32;
+        assert_eq!(
+            acacia_readback_request_texture(123, Out::null(), Out::from(&mut byte_len)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out_handle: null pointer");
+        assert_eq!(
+            acacia_readback_request_texture(123, Out::from(&mut handle), Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out_byte_length: null pointer");
+
+        // Missing RenderTextureRegistry yields InternalError.
+        assert_eq!(
+            acacia_readback_request_texture(123, Out::from(&mut handle), Out::from(&mut byte_len)),
+            StatusCode::InternalError
+        );
+
+        let rt_handle = scope.with_mut(|world| {
+            let mut reg = RenderTextureRegistry::new();
+            let h = reg.create(4, 2, TextureFormat::Rgba8UnormSrgb).unwrap();
+            world.insert_resource(reg);
+            h.value()
+        });
+
+        // Unknown handle yields InvalidArgument.
+        assert_eq!(
+            acacia_readback_request_texture(999_999, Out::from(&mut handle), Out::from(&mut byte_len)),
+            StatusCode::InvalidArgument
+        );
+
+        // Valid handle without GpuDevice / TextureStore yields InternalError.
+        assert_eq!(
+            acacia_readback_request_texture(rt_handle, Out::from(&mut handle), Out::from(&mut byte_len)),
+            StatusCode::InternalError
+        );
+        assert_eq!(handle, 0);
+        assert_eq!(byte_len, 0);
+
+        // Multisampled RenderTexture is rejected with InvalidArgument.
+        scope.with_mut(|world| {
+            let h = acacia_rhi::Handle::from_bits(rt_handle).unwrap();
+            let rt = world.resource_mut::<RenderTextureRegistry>().get_mut(h).unwrap();
+            acacia_gpu::engine::RenderTextureState::of_mut(rt).sample_count = 4;
+        });
+        assert_eq!(
+            acacia_readback_request_texture(rt_handle, Out::from(&mut handle), Out::from(&mut byte_len)),
+            StatusCode::InvalidArgument
+        );
+    })
+    .expect("no world is bound");
+}

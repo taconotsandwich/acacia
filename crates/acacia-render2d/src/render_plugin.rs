@@ -130,6 +130,9 @@ fn register_sprite_render_prep(app: &mut App) {
     app.world
         .resource_mut::<CameraRenderers>()
         .register_kind_settings(CameraSourceKind::Camera2D, crate::sort::apply_sort_settings);
+    app.world
+        .resource_mut::<CameraRenderers>()
+        .register_kind_culler(CameraSourceKind::Camera2D, crate::render_feature::cull_2d_entities);
 }
 
 #[cfg(feature = "lighting-2d")]

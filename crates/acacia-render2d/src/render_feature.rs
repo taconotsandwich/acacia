@@ -16,13 +16,14 @@ pub(crate) mod world_lighting;
 
 use std::collections::{HashMap, HashSet};
 
-use acacia_core::{Aabb2D, AssetId, Entity};
+use acacia_core::{Aabb2D, Aabb3D, AssetId, Entity, Frustum};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, RenderLayers};
 use acacia_gpu::GpuTextureId;
+use acacia_render::CullingParams;
 use acacia_render::sort_key::MAX_ATLAS_INDEX;
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 
 use crate::atlas_index::SpriteAtlasIndex;
 use crate::atlas_upload::SpriteAtlasTextures;
@@ -75,6 +76,69 @@ pub struct CollectedFrame {
 pub fn collect_sprites(world: &World) -> CollectedFrame {
     let view = active_render_camera_2d(world).map(Render2DView::Camera2D);
     collect_sprites_for_view(world, view.as_ref())
+}
+
+/// Perform 2D frustum and render-layer visibility culling against `world` for
+/// script [`CullingParams`].
+pub fn cull_2d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
+    let culling_mask = params.culling_mask();
+    if culling_mask == 0 || !params.view_matrix().is_finite() || !params.projection_matrix().is_finite() {
+        return Vec::new();
+    }
+    let frustum = Frustum::from_view_proj(params.projection_matrix() * params.view_matrix());
+    let mut sprite_overrides = Vec::new();
+    snapshot_into(world, &mut sprite_overrides);
+    let asset_server = world.get_resource::<acacia_loader::AssetServer>();
+    let resolve_sprite = |sprite_handle: &acacia_loader::Handle<Sprite>| -> Option<std::sync::Arc<Sprite>> {
+        if let Some(sprite) = sprite_handle.get() {
+            return Some(sprite);
+        }
+        let server = asset_server.as_ref()?;
+        let canonical = server.get_handle::<Sprite>(sprite_handle.id()).or_else(|| {
+            server
+                .has_catalog_entry(sprite_handle.id())
+                .then(|| server.load::<Sprite>(sprite_handle.id()))
+        })?;
+        canonical.get()
+    };
+
+    let mut visible = Vec::new();
+    world.query_each::<(
+        Entity,
+        &SpriteRenderer,
+        &WorldTransform2D,
+        Option<&ParallaxOffset>,
+        Option<&RenderLayers>,
+    ), Active, ()>(|(entity, renderer, transform, parallax, layers)| {
+        if !renderer.is_visible() {
+            return;
+        }
+        let entity_layers = layers.copied().unwrap_or_default();
+        if !entity_layers.intersects(culling_mask) {
+            return;
+        }
+        let sprite_handle =
+            resolve_effective_sprite(&sprite_overrides, world, entity).unwrap_or_else(|| renderer.sprite.clone());
+        let Some(sprite) = resolve_sprite(&sprite_handle) else {
+            return;
+        };
+        let effective_position = transform.position() + parallax.map_or(Vec2::ZERO, |offset| offset.0);
+        let affine = compose_affine(
+            effective_position,
+            transform.rotation(),
+            transform.scale(),
+            sprite_size_world(&sprite),
+        );
+        let bounds = quad_bounds(affine, effective_pivot(renderer, &sprite));
+        let aabb = Aabb3D::new(
+            Vec3::new(bounds.min.x, bounds.min.y, 0.0),
+            Vec3::new(bounds.max.x, bounds.max.y, 0.0),
+        );
+        if frustum.intersects_aabb(&aabb) {
+            visible.push(entity);
+        }
+    });
+    visible
 }
 
 pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView>) -> CollectedFrame {

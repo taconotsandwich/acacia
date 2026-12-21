@@ -4020,6 +4020,7 @@ acacia_status_code acacia_compute_buffer_get_count(uint64_t handle, int32_t* out
 acacia_status_code acacia_compute_buffer_get_stride(uint64_t handle, int32_t* out_stride);
 acacia_status_code acacia_compute_buffer_destroy(uint64_t handle);
 acacia_status_code acacia_readback_request_buffer(uint64_t buffer_handle, uint64_t* out_handle);
+acacia_status_code acacia_readback_request_texture(uint64_t render_texture_handle, uint64_t* out_handle, int32_t* out_byte_length);
 acacia_status_code acacia_readback_poll(uint64_t handle, uint8_t* out_status);
 acacia_status_code acacia_readback_get_data(uint64_t handle, uint8_t* out_ptr, int32_t buf_len);
 acacia_status_code acacia_readback_release(uint64_t handle);
@@ -4643,6 +4644,9 @@ acacia_status_code acacia_render_pipeline_frame_render_camera(int32_t camera_ind
 acacia_status_code acacia_render_pipeline_frame_begin_graph(void);
 acacia_status_code acacia_render_pipeline_frame_execute_graph(void);
 void acacia_render_pipeline_frame_abort_graph(void);
+acacia_status_code acacia_render_pipeline_frame_cull(const float* view_matrix_ptr, const float* projection_matrix_ptr, uint32_t culling_mask, uint8_t has_kind, uint32_t kind, uint64_t camera_entity, uint64_t* out_entities_ptr, int32_t capacity, int32_t* out_count);
+acacia_status_code acacia_render_pipeline_events_set_callback(const void* callback);
+acacia_status_code acacia_render_pipeline_event_get_camera(uint64_t* out_entity, int32_t* out_kind, uint32_t* out_pixel_width, uint32_t* out_pixel_height, uint32_t* out_culling_mask, uint8_t* out_clear_mode, uint8_t* out_flags, float* out_viewport, uint8_t* out_renderer_id);
 int32_t acacia_render_graph_last_error_code(void);
 acacia_status_code acacia_render_graph_camera_color(uint64_t* out_handle);
 acacia_status_code acacia_render_graph_camera_depth(uint64_t* out_handle);
@@ -4679,7 +4683,7 @@ acacia_status_code acacia_raster_pass_allow_pass_culling(uint8_t allow);
 acacia_status_code acacia_raster_pass_clear(uint8_t has_color, float r, float g, float b, float a, uint8_t has_depth, float depth);
 acacia_status_code acacia_raster_pass_blit(uint64_t source, uint64_t destination, float tint_r, float tint_g, float tint_b, float tint_a, const uint8_t* material_id_ptr, uint32_t pass_index);
 acacia_status_code acacia_raster_pass_blur(uint64_t source, uint64_t destination, float sigma);
-acacia_status_code acacia_raster_pass_draw_renderer_list(const uint8_t* pass_tag_ptr, int32_t pass_tag_len, uint8_t sort_criteria, uint8_t has_culling_mask, uint32_t culling_mask, const uint8_t* override_material_id_ptr, uint32_t override_material_pass_index, uint32_t state_present_mask, uint32_t state_bool_mask, int32_t depth_bias, float depth_bias_slope_scale, uint32_t stencil_reference, const float* view_matrix_ptr, const float* projection_matrix_ptr);
+acacia_status_code acacia_raster_pass_draw_renderer_list(const uint8_t* pass_tag_ptr, int32_t pass_tag_len, uint8_t sort_criteria, uint8_t has_culling_mask, uint32_t culling_mask, const uint8_t* override_material_id_ptr, uint32_t override_material_pass_index, uint32_t state_present_mask, uint32_t state_bool_mask, int32_t depth_bias, float depth_bias_slope_scale, uint32_t stencil_reference, const float* view_matrix_ptr, const float* projection_matrix_ptr, uint8_t has_culling_results, const uint64_t* culling_entities_ptr, int32_t culling_entities_len, uint32_t culling_results_mask);
 acacia_status_code acacia_raster_pass_draw_mesh(const uint8_t* mesh_id_ptr, const uint8_t* material_id_ptr, const float* transform_ptr, uint32_t submesh_index, uint32_t pass_index, uint32_t instance_count, uint8_t topology);
 acacia_status_code acacia_compute_pass_begin(const uint8_t* name_ptr, int32_t name_len);
 acacia_status_code acacia_compute_pass_end(void);

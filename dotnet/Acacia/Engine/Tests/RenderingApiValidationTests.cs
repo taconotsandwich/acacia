@@ -192,6 +192,11 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentException>(() => request.GetData<int>(1));
         Assert.Throws<ArgumentException>(() => request.GetData<int>(new int[1]));
         Assert.Throws<ArgumentException>(() => request.GetData<byte>(new byte[7]));
+
+        Assert.Throws<ArgumentNullException>(() => AsyncGpuReadback.Request((RenderTexture)null!));
+        var rt = RenderTexture.WrapBorrowed(456);
+        rt.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => AsyncGpuReadback.Request(rt));
     }
 
     [Fact]

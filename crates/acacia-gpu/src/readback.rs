@@ -1,5 +1,7 @@
+mod async_api;
 mod registry;
-pub use registry::{GpuReadbackRequest, ReadbackHandle, ReadbackRegistry, ReadbackStatus};
+pub use async_api::{AsyncGpuReadback, GpuReadbackRequest};
+pub use registry::{ReadbackEntry, ReadbackHandle, ReadbackRegistry, ReadbackStatus};
 
 use acacia_rhi::{
     BufferDataLayout, BufferDescriptor, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Origin3d, SubmissionId,
@@ -45,30 +47,64 @@ pub async fn read_texture_rgba8_into(
         .await
 }
 
-/// A copy of a texture of four bytes per pixel in a mappable staging buffer,
-/// its rows padded to [`COPY_BYTES_PER_ROW_ALIGNMENT`]. The copy is encoded
-/// and submitted when this is made, so whatever the caller does with the
-/// texture next, such as presenting it, comes after the copy; reading waits
-/// for that submission.
+/// A copy of a texture in a mappable staging buffer, its rows padded to
+/// [`COPY_BYTES_PER_ROW_ALIGNMENT`]. The copy is encoded and submitted when
+/// this is made, so whatever the caller does with the texture next, such as
+/// presenting it, comes after the copy; reading waits for that submission.
 pub(crate) struct TextureCopy {
     staging: Buffer,
     submission: SubmissionId,
     width: u32,
     height: u32,
+    bytes_per_pixel: u32,
 }
 
 impl TextureCopy {
-    /// Encode and submit a copy of `width` x `height` pixels from the origin
-    /// of the first mip of `texture`.
+    /// Encode and submit a copy of `width` x `height` pixels (four bytes per
+    /// pixel) from the origin of the first mip of `texture`.
     pub(crate) fn submit(gpu: &GpuDevice, texture: &Texture, width: u32, height: u32) -> Result<Self, GpuError> {
-        let padded_row_bytes = padded_row_bytes(width);
+        Self::submit_with_bpp(gpu, texture, width, height, BYTES_PER_PIXEL)
+    }
+
+    /// Encode and submit a copy of `width` x `height` pixels at
+    /// `bytes_per_pixel` bytes per pixel from the origin of the first mip of
+    /// `texture`.
+    pub(crate) fn submit_with_bpp(
+        gpu: &GpuDevice,
+        texture: &Texture,
+        width: u32,
+        height: u32,
+        bytes_per_pixel: u32,
+    ) -> Result<Self, GpuError> {
+        if width == 0 || height == 0 || bytes_per_pixel == 0 {
+            return Err(GpuError::Command(format!(
+                "invalid texture readback dimensions {width}x{height} ({bytes_per_pixel} Bpp)"
+            )));
+        }
+        let row_bytes = width.checked_mul(bytes_per_pixel).ok_or_else(|| {
+            GpuError::Command(format!(
+                "texture readback row size overflow for {width}x{height} ({bytes_per_pixel} Bpp)"
+            ))
+        })?;
+        let padded_row_bytes = padded_plane_row_bytes(row_bytes).ok_or_else(|| {
+            GpuError::Command(format!(
+                "texture readback padded row size overflow for {width}x{height} ({bytes_per_pixel} Bpp)"
+            ))
+        })?;
+        let staging_size = u64::from(padded_row_bytes)
+            .checked_mul(u64::from(height))
+            .ok_or_else(|| {
+                GpuError::Command(format!(
+                    "texture readback buffer size overflow for {width}x{height} ({bytes_per_pixel} Bpp)"
+                ))
+            })?;
         let staging = gpu.create_buffer(&BufferDescriptor::labeled(
-            "read texture rgba8",
-            u64::from(padded_row_bytes) * u64::from(height),
+            "read texture",
+            staging_size,
             BufferUsages::MAP_READ | BufferUsages::COPY_DST,
         ))?;
         let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
-            label: Some("read texture rgba8"),
+            label: Some("read texture"),
         });
         encoder.copy_texture_to_buffer(
             TexelCopyTextureInfo {
@@ -97,6 +133,7 @@ impl TextureCopy {
             submission,
             width,
             height,
+            bytes_per_pixel,
         })
     }
 
@@ -108,9 +145,13 @@ impl TextureCopy {
         self.height
     }
 
+    pub(crate) fn bytes_per_pixel(&self) -> u32 {
+        self.bytes_per_pixel
+    }
+
     /// Wait for the copy, then write its row `n` at byte `n * row_stride` of
     /// `out`, which holds at least `height` such rows. `swap_red_blue` swaps
-    /// the first and third byte of every pixel, which turns BGRA8 into RGBA8.
+    /// the first and third byte of every 4-byte pixel, turning BGRA8 into RGBA8.
     pub(crate) async fn read_into(
         &self,
         gpu: &GpuDevice,
@@ -118,14 +159,16 @@ impl TextureCopy {
         row_stride: usize,
         swap_red_blue: bool,
     ) -> Result<(), GpuError> {
-        let row_bytes = (self.width * BYTES_PER_PIXEL) as usize;
-        let padded_row_bytes = padded_row_bytes(self.width) as usize;
+        let row_bytes = (self.width as usize) * (self.bytes_per_pixel as usize);
+        let padded_row_bytes = padded_plane_row_bytes(self.width * self.bytes_per_pixel)
+            .expect("texture readback row bytes fit u32") as usize;
+        let swap_rb = swap_red_blue && self.bytes_per_pixel == BYTES_PER_PIXEL;
         gpu.map_buffer(
             &self.staging,
             0..self.staging.size(),
             Some(self.submission),
             |rows: &[u8]| {
-                unpad_rows(rows, padded_row_bytes, row_bytes, out, row_stride, swap_red_blue);
+                unpad_rows(rows, padded_row_bytes, row_bytes, out, row_stride, swap_rb);
             },
         )
         .await
@@ -301,11 +344,6 @@ fn unpack_nv12_planes(layout: Nv12ReadbackLayout, bytes: &[u8]) -> (Vec<u8>, Vec
         false,
     );
     (y, uv)
-}
-
-/// The bytes a copied row of `width` pixels takes in a staging buffer.
-fn padded_row_bytes(width: u32) -> u32 {
-    padded_plane_row_bytes(width * BYTES_PER_PIXEL).expect("RGBA8 row bytes fit u32")
 }
 
 /// Copy the first `row_bytes` of each `padded_row_bytes`-long row of `rows`

@@ -2,10 +2,12 @@ use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
 use acacia_core::Entity;
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_render::engine::{begin_frame_script_graph, finish_frame_script_graph};
-use acacia_render::{AcaciaRenderPipelineFrame, frame_render_camera_by_address};
-use acacia_scripting_core::StatusCode;
+use acacia_render::{AcaciaRenderPipelineFrame, CullingParams, frame_render_camera_by_address};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{StatusCode, report};
+use glam::Mat4;
 
 use super::features::parse_kind;
 use super::render_graph::{
@@ -226,6 +228,112 @@ pub extern "C" fn acacia_render_pipeline_frame_execute_graph() -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_pipeline_frame_abort_graph() {
     acacia_ffi_abi::guard(abort_owned_render_graph);
+}
+
+/// Perform frustum and layer-mask culling on the active [`AcaciaRenderPipelineFrame`].
+///
+/// Writes total visible entity count to `out_count` and copies up to `capacity`
+/// packed `u64` entity handles into `out_entities_ptr`.
+///
+/// # Safety
+///
+/// `view_matrix_ptr` and `projection_matrix_ptr` each point to 16 readable `f32`
+/// values. When `capacity > 0`, `out_entities_ptr` points to `capacity` writable
+/// `u64` elements.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_render_pipeline_frame_cull(
+    view_matrix_ptr: *const f32,
+    projection_matrix_ptr: *const f32,
+    culling_mask: u32,
+    has_kind: u8,
+    kind: u32,
+    camera_entity: u64,
+    out_entities_ptr: *mut u64,
+    capacity: i32,
+    out_count: Out<'_, i32>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if view_matrix_ptr.is_null() {
+            return report("view_matrix_ptr", ArgError::Null { len: Some(16) });
+        }
+        if projection_matrix_ptr.is_null() {
+            return report("projection_matrix_ptr", ArgError::Null { len: Some(16) });
+        }
+        if out_count.is_null() {
+            return report("out_count", ArgError::Null { len: None });
+        }
+        if capacity < 0 {
+            return report(
+                "out_entities_ptr",
+                ArgError::NegativeLength {
+                    len: i64::from(capacity),
+                },
+            );
+        }
+        if capacity > 0 && out_entities_ptr.is_null() {
+            return report(
+                "out_entities_ptr",
+                ArgError::Null {
+                    len: Some(capacity as usize),
+                },
+            );
+        }
+        let parsed_kind = match has_kind {
+            0 => None,
+            1 => match parse_kind(kind) {
+                Ok(kind) => Some(kind),
+                Err(status) => return status,
+            },
+            _ => {
+                set_last_error("has_kind must be 0 or 1");
+                return StatusCode::InvalidArgument;
+            }
+        };
+        // SAFETY: caller guarantees `view_matrix_ptr` points to 16 readable floats.
+        let view = Mat4::from_cols_slice(unsafe { std::slice::from_raw_parts(view_matrix_ptr, 16) });
+        // SAFETY: caller guarantees `projection_matrix_ptr` points to 16 readable floats.
+        let projection = Mat4::from_cols_slice(unsafe { std::slice::from_raw_parts(projection_matrix_ptr, 16) });
+        if !view.is_finite() {
+            set_last_error("view_matrix contains non-finite values");
+            return StatusCode::InvalidArgument;
+        }
+        if !projection.is_finite() {
+            set_last_error("projection_matrix contains non-finite values");
+            return StatusCode::InvalidArgument;
+        }
+
+        let mut params = CullingParams::new(view, projection).with_culling_mask(culling_mask);
+        if let Some(kind) = parsed_kind {
+            params = params.with_kind(kind);
+        }
+        if camera_entity != 0 {
+            params = params.with_camera_entity(Entity::new(camera_entity as u32, (camera_entity >> 32) as u32));
+        }
+
+        with_active_frame_mut(|frame| {
+            let results = frame.cull(params);
+            let entities = results.visible_entities();
+            let Ok(total_i32) = i32::try_from(entities.len()) else {
+                set_last_error("visible entity count exceeds i32::MAX");
+                return StatusCode::InternalError;
+            };
+            out_count.write(total_i32);
+            let to_copy = (capacity as usize).min(entities.len());
+            if to_copy > 0 {
+                // SAFETY: `capacity > 0` checked non-null and caller guarantees `capacity` writable `u64`s.
+                let out_slice = unsafe { std::slice::from_raw_parts_mut(out_entities_ptr, to_copy) };
+                for (dst, entity) in out_slice.iter_mut().zip(entities.iter().take(to_copy)) {
+                    *dst = u64::from(entity.index()) | (u64::from(entity.generation()) << 32);
+                }
+            }
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no active render pipeline frame on this thread");
+            StatusCode::NotReady
+        })
+    })
 }
 
 #[cfg(test)]

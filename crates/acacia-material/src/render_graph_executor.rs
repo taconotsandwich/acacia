@@ -22,7 +22,9 @@ use acacia_render::filters::{
     record_color_matrix,
 };
 use acacia_render::material::{MaterialPass, MaterialPassTag, MaterialPropertyKind};
-use acacia_render::{PrimitiveTopology, RenderSortCriteria, RenderStateBlock, RenderTargetSettings, RendererListDesc};
+use acacia_render::{
+    CullingResults, PrimitiveTopology, RenderSortCriteria, RenderStateBlock, RenderTargetSettings, RendererListDesc,
+};
 use acacia_render3d::{InstanceData, InstanceTable, MaterialId, MeshGpuStore};
 use acacia_rhi::{
     BlendState, BufferUsages, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, Face, IndexFormat,
@@ -214,6 +216,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
         }
 
         let culling_mask = invocation.desc.culling_mask();
+        let culling_results = invocation.desc.culling_results();
         let sort_criteria = invocation.desc.sort_criteria();
         let override_state = invocation.desc.override_state();
         let pass_tag = invocation.desc.pass_tag();
@@ -225,6 +228,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
                 pass_tag,
                 instance_table.as_deref(),
                 culling_mask,
+                culling_results,
                 &mut geometries,
             );
             sort_geometry_candidates(&mut geometries, sort_criteria, camera_pos);
@@ -256,6 +260,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
                 &draw_lists.unlit,
                 instance_table.as_deref(),
                 culling_mask,
+                culling_results,
                 sort_criteria,
                 camera_pos,
                 target,
@@ -272,6 +277,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
                 &draw_lists.lit,
                 instance_table.as_deref(),
                 culling_mask,
+                culling_results,
                 sort_criteria,
                 camera_pos,
                 target,
@@ -288,6 +294,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
                 &draw_lists.stylized,
                 instance_table.as_deref(),
                 culling_mask,
+                culling_results,
                 sort_criteria,
                 camera_pos,
                 target,
@@ -305,6 +312,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
                 pass_tag,
                 instance_table.as_deref(),
                 culling_mask,
+                culling_results,
                 sort_criteria,
                 camera_pos,
                 target,
@@ -322,6 +330,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
                 &draw_lists.transparent,
                 instance_table.as_deref(),
                 culling_mask,
+                culling_results,
                 sort_criteria,
                 camera_pos,
                 target,
@@ -339,6 +348,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
                 pass_tag,
                 instance_table.as_deref(),
                 culling_mask,
+                culling_results,
                 sort_criteria,
                 camera_pos,
                 target,
@@ -357,6 +367,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
                 pass_tag,
                 instance_table.as_deref(),
                 culling_mask,
+                culling_results,
                 sort_criteria,
                 camera_pos,
                 target,

@@ -89,6 +89,50 @@ fn collect_is_empty_without_camera() {
 }
 
 #[test]
+fn script_cull_2d_entities_filters_by_frustum_visibility_and_layers() {
+    let mut world = world_with_camera((200, 200));
+    world.register_component::<RenderLayers>("RenderLayers");
+
+    let atlas = loaded_atlas();
+    let sprite = loaded_sprite(atlas);
+
+    let inside = world.spawn();
+    world.add_component(inside, SpriteRenderer::new(sprite.clone()));
+    world.add_component(inside, make_global(Vec2::ZERO));
+    world.add_component(inside, RenderLayers(0b0001));
+
+    let outside = world.spawn();
+    world.add_component(outside, SpriteRenderer::new(sprite.clone()));
+    world.add_component(outside, make_global(Vec2::new(50.0, 0.0)));
+
+    let hidden = world.spawn();
+    world.add_component(hidden, SpriteRenderer::new(sprite.clone()).with_visible(false));
+    world.add_component(hidden, make_global(Vec2::ZERO));
+
+    let other_layer = world.spawn();
+    world.add_component(other_layer, SpriteRenderer::new(sprite));
+    world.add_component(other_layer, make_global(Vec2::ZERO));
+    world.add_component(other_layer, RenderLayers(0b0010));
+
+    let vp = crate::view_uniform::build_view_projection(
+        &Camera2D::default(),
+        Vec2::ZERO,
+        &ScreenSize::new(200, 200),
+        &PixelsPerUnit::default(),
+    );
+    let params = acacia_render::CullingParams::new(glam::Mat4::IDENTITY, vp).with_culling_mask(0b0001);
+    let visible = cull_2d_entities(&world, &params);
+    assert_eq!(visible, vec![inside]);
+
+    let all_layers = acacia_render::CullingParams::new(glam::Mat4::IDENTITY, vp);
+    let visible_all = cull_2d_entities(&world, &all_layers);
+    assert!(visible_all.contains(&inside));
+    assert!(visible_all.contains(&other_layer));
+    assert!(!visible_all.contains(&outside));
+    assert!(!visible_all.contains(&hidden));
+}
+
+#[test]
 fn lit_batching_splits_same_atlas_by_normal_index() {
     let instance = SpriteInstance {
         affine2_row0: [0.0; 3],

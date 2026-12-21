@@ -1776,6 +1776,8 @@
     <Compile Include="Rendering/ClearDesc.cs" />
     <Compile Include="Rendering/ComputeDispatchDesc.cs" />
     <Compile Include="Rendering/ComputePassBuilder.cs" />
+    <Compile Include="Rendering/CullingParams.cs" />
+    <Compile Include="Rendering/CullingResults.cs" />
     <Compile Include="Rendering/DrawMeshDesc.cs" />
     <Compile Include="Rendering/GraphBufferDesc.cs" />
     <Compile Include="Rendering/GraphBufferUsage.cs" />
@@ -1790,6 +1792,9 @@
     <Compile Include="Rendering/RenderGraphError.cs" />
     <Compile Include="Rendering/RenderGraphException.cs" />
     <Compile Include="Rendering/RenderPassEvent.cs" />
+    <Compile Include="Rendering/RenderPipelineEvent.cs" />
+    <Compile Include="Rendering/RenderPipelineEventKind.cs" />
+    <Compile Include="Rendering/RenderPipelineEvents.cs" />
     <Compile Include="Rendering/RenderSortCriteria.cs" />
     <Compile Include="Rendering/RenderStateBlock.cs" />
     <Compile Include="Rendering/RenderTextureHandle.cs" />

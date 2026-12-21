@@ -264,8 +264,59 @@ fn render_graph_context_and_resource_exports_round_trip() {
                     0,
                     std::ptr::null(),
                     std::ptr::null(),
+                    0,
+                    std::ptr::null(),
+                    0,
+                    u32::MAX,
                 ),
                 StatusCode::Ok
+            );
+            let culled_entities = [u64::from(42_u32) | (u64::from(1_u32) << 32)];
+            assert_eq!(
+                acacia_raster_pass_draw_renderer_list(
+                    b"opaque".as_ptr(),
+                    6,
+                    1,
+                    0,
+                    0,
+                    std::ptr::null(),
+                    0,
+                    0,
+                    0,
+                    0,
+                    0.0,
+                    0,
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    1,
+                    culled_entities.as_ptr(),
+                    culled_entities.len() as i32,
+                    0x0F,
+                ),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_raster_pass_draw_renderer_list(
+                    b"opaque".as_ptr(),
+                    6,
+                    1,
+                    0,
+                    0,
+                    std::ptr::null(),
+                    0,
+                    0,
+                    0,
+                    0,
+                    0.0,
+                    0,
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    1,
+                    std::ptr::null(),
+                    1,
+                    0x0F,
+                ),
+                StatusCode::InvalidArgument
             );
             let mesh_id = AssetId::new();
             let mat_id = AssetId::new();

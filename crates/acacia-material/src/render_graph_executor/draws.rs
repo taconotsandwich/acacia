@@ -13,6 +13,7 @@ impl MaterialRenderGraphExecutor {
         commands: &[DrawCommand],
         instance_table: Option<&InstanceTable>,
         culling_mask: Option<u32>,
+        culling_results: Option<&CullingResults>,
         sort_criteria: RenderSortCriteria,
         camera_pos: Vec3,
         target: TargetFormats,
@@ -25,7 +26,15 @@ impl MaterialRenderGraphExecutor {
         let mut indices: Vec<usize> = commands
             .iter()
             .enumerate()
-            .filter(|(_, cmd)| matches_culling_mask(instance_table, cmd.slot, culling_mask))
+            .filter(|(_, cmd)| {
+                matches_culling_filter(
+                    instance_table,
+                    cmd.slot,
+                    cmd.entity_index,
+                    culling_mask,
+                    culling_results,
+                )
+            })
             .map(|(idx, _)| idx)
             .collect();
         if indices.is_empty() {
@@ -97,6 +106,7 @@ impl MaterialRenderGraphExecutor {
         pass_tag: &MaterialPassTag,
         instance_table: Option<&InstanceTable>,
         culling_mask: Option<u32>,
+        culling_results: Option<&CullingResults>,
         sort_criteria: RenderSortCriteria,
         camera_pos: Vec3,
         target: TargetFormats,
@@ -119,7 +129,16 @@ impl MaterialRenderGraphExecutor {
         let mut indices: Vec<usize> = commands
             .iter()
             .enumerate()
-            .filter(|(_, cmd)| cmd.tag == *pass_tag && matches_culling_mask(instance_table, cmd.slot, culling_mask))
+            .filter(|(_, cmd)| {
+                cmd.tag == *pass_tag
+                    && matches_culling_filter(
+                        instance_table,
+                        cmd.slot,
+                        cmd.entity_index,
+                        culling_mask,
+                        culling_results,
+                    )
+            })
             .map(|(idx, _)| idx)
             .collect();
         if indices.is_empty() {

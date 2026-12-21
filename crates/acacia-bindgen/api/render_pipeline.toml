@@ -205,6 +205,49 @@ params = []
 doc = "Abort and discard an uncommitted frame-level RenderGraph on the current thread."
 
 [[functions]]
+name = "acacia_render_pipeline_frame_cull"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "view_matrix_ptr", type = "*const f32", web_fixed_elements = 16 },
+    { name = "projection_matrix_ptr", type = "*const f32", web_fixed_elements = 16 },
+    { name = "culling_mask", type = "u32" },
+    { name = "has_kind", type = "u8" },
+    { name = "kind", type = "u32" },
+    { name = "camera_entity", type = "u64" },
+    { name = "out_entities_ptr", type = "*mut u64" },
+    { name = "capacity", type = "i32" },
+    { name = "out_count", type = "*mut i32", web_single_value = true },
+]
+doc = "Perform frustum and layer-mask culling on the active AcaciaRenderPipelineFrame. Writes total visible entity count to out_count and copies up to capacity entity handles into out_entities_ptr."
+
+[[functions]]
+name = "acacia_render_pipeline_events_set_callback"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "callback", type = "*const void" },
+]
+doc = "Install or clear (when null) the native-to-managed callback invoked for RenderPipelineEvents."
+
+[[functions]]
+name = "acacia_render_pipeline_event_get_camera"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "out_entity", type = "*mut u64", web_single_value = true },
+    { name = "out_kind", type = "*mut i32", web_single_value = true },
+    { name = "out_pixel_width", type = "*mut u32", web_single_value = true },
+    { name = "out_pixel_height", type = "*mut u32", web_single_value = true },
+    { name = "out_culling_mask", type = "*mut u32", web_single_value = true },
+    { name = "out_clear_mode", type = "*mut u8", web_single_value = true },
+    { name = "out_flags", type = "*mut u8", web_single_value = true },
+    { name = "out_viewport", type = "*mut f32", web_fixed_elements = 4 },
+    { name = "out_renderer_id", type = "*mut u8", web_fixed_elements = 16 },
+]
+doc = "Read the camera snapshot for the active RenderPipelineEvent callback on this thread."
+
+[[functions]]
 name = "acacia_render_graph_last_error_code"
 package = "acacia-rendering"
 returns = "i32"
@@ -619,6 +662,10 @@ params = [
     { name = "stencil_reference", type = "u32" },
     { name = "view_matrix_ptr", type = "*const f32", web_fixed_elements = 16 },
     { name = "projection_matrix_ptr", type = "*const f32", web_fixed_elements = 16 },
+    { name = "has_culling_results", type = "u8" },
+    { name = "culling_entities_ptr", type = "*const u64" },
+    { name = "culling_entities_len", type = "i32" },
+    { name = "culling_results_mask", type = "u32" },
 ]
 doc = "Record a scene renderer list draw command on the active RasterPassBuilder."
 

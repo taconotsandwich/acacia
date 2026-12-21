@@ -196,6 +196,9 @@ pub(crate) fn register_camera2d_jobs(world: &mut World) {
         CameraSourceKind::Camera2D,
         KindCameras::new(camera2d_cameras, render_camera2d),
     );
+    world
+        .resource_mut::<CameraRenderers>()
+        .register_kind_culler(CameraSourceKind::Camera2D, crate::render_feature::cull_2d_entities);
 }
 
 /// Each `Camera2D` job's output and priority, in render order; the last is

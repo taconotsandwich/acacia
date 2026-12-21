@@ -22083,6 +22083,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
+    /// <summary>Request an async GPU-to-CPU readback from a RenderTexture. Writes the readback handle and tightly packed byte length.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_request_texture")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_readback_request_texture_native(ulong render_texture_handle, IntPtr out_handle, IntPtr out_byte_length);
+
+    internal static StatusCode acacia_readback_request_texture(ulong render_texture_handle, IntPtr out_handle, IntPtr out_byte_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_readback_request_texture_native(render_texture_handle, out_handle, out_byte_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_readback_request_texture_native(render_texture_handle, out_handle, out_byte_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_readback_request_texture", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
     /// <summary>Poll the status of a readback request (0=Pending, 1=Done, 2=Error).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_poll")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -36517,6 +36541,78 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Perform frustum and layer-mask culling on the active AcaciaRenderPipelineFrame. Writes total visible entity count to out_count and copies up to capacity entity handles into out_entities_ptr.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_frame_cull")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_pipeline_frame_cull_native(IntPtr view_matrix_ptr, IntPtr projection_matrix_ptr, uint culling_mask, byte has_kind, uint kind, ulong camera_entity, IntPtr out_entities_ptr, int capacity, IntPtr out_count);
+
+    internal static StatusCode acacia_render_pipeline_frame_cull(IntPtr view_matrix_ptr, IntPtr projection_matrix_ptr, uint culling_mask, byte has_kind, uint kind, ulong camera_entity, IntPtr out_entities_ptr, int capacity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_frame_cull_native(view_matrix_ptr, projection_matrix_ptr, culling_mask, has_kind, kind, camera_entity, out_entities_ptr, capacity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_frame_cull_native(view_matrix_ptr, projection_matrix_ptr, culling_mask, has_kind, kind, camera_entity, out_entities_ptr, capacity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_frame_cull", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Install or clear (when null) the native-to-managed callback invoked for RenderPipelineEvents.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_events_set_callback")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_pipeline_events_set_callback_native(IntPtr callback);
+
+    internal static StatusCode acacia_render_pipeline_events_set_callback(IntPtr callback)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_events_set_callback_native(callback);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_events_set_callback_native(callback);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_events_set_callback", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the camera snapshot for the active RenderPipelineEvent callback on this thread.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_event_get_camera")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_render_pipeline_event_get_camera_native(IntPtr out_entity, IntPtr out_kind, IntPtr out_pixel_width, IntPtr out_pixel_height, IntPtr out_culling_mask, IntPtr out_clear_mode, IntPtr out_flags, IntPtr out_viewport, IntPtr out_renderer_id);
+
+    internal static StatusCode acacia_render_pipeline_event_get_camera(IntPtr out_entity, IntPtr out_kind, IntPtr out_pixel_width, IntPtr out_pixel_height, IntPtr out_culling_mask, IntPtr out_clear_mode, IntPtr out_flags, IntPtr out_viewport, IntPtr out_renderer_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_event_get_camera_native(out_entity, out_kind, out_pixel_width, out_pixel_height, out_culling_mask, out_clear_mode, out_flags, out_viewport, out_renderer_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_event_get_camera_native(out_entity, out_kind, out_pixel_width, out_pixel_height, out_culling_mask, out_clear_mode, out_flags, out_viewport, out_renderer_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render_pipeline_event_get_camera", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Return the RenderGraphError code from the most recent failed render graph FFI call on this thread, or -1 if none.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_graph_last_error_code")]
@@ -37386,18 +37482,18 @@ internal static partial class NativeMethods
     /// <summary>Record a scene renderer list draw command on the active RasterPassBuilder.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_raster_pass_draw_renderer_list")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_raster_pass_draw_renderer_list_native(IntPtr pass_tag_ptr, int pass_tag_len, byte sort_criteria, byte has_culling_mask, uint culling_mask, IntPtr override_material_id_ptr, uint override_material_pass_index, uint state_present_mask, uint state_bool_mask, int depth_bias, float depth_bias_slope_scale, uint stencil_reference, IntPtr view_matrix_ptr, IntPtr projection_matrix_ptr);
+    private static partial StatusCode acacia_raster_pass_draw_renderer_list_native(IntPtr pass_tag_ptr, int pass_tag_len, byte sort_criteria, byte has_culling_mask, uint culling_mask, IntPtr override_material_id_ptr, uint override_material_pass_index, uint state_present_mask, uint state_bool_mask, int depth_bias, float depth_bias_slope_scale, uint stencil_reference, IntPtr view_matrix_ptr, IntPtr projection_matrix_ptr, byte has_culling_results, IntPtr culling_entities_ptr, int culling_entities_len, uint culling_results_mask);
 
-    internal static StatusCode acacia_raster_pass_draw_renderer_list(IntPtr pass_tag_ptr, int pass_tag_len, byte sort_criteria, byte has_culling_mask, uint culling_mask, IntPtr override_material_id_ptr, uint override_material_pass_index, uint state_present_mask, uint state_bool_mask, int depth_bias, float depth_bias_slope_scale, uint stencil_reference, IntPtr view_matrix_ptr, IntPtr projection_matrix_ptr)
+    internal static StatusCode acacia_raster_pass_draw_renderer_list(IntPtr pass_tag_ptr, int pass_tag_len, byte sort_criteria, byte has_culling_mask, uint culling_mask, IntPtr override_material_id_ptr, uint override_material_pass_index, uint state_present_mask, uint state_bool_mask, int depth_bias, float depth_bias_slope_scale, uint stencil_reference, IntPtr view_matrix_ptr, IntPtr projection_matrix_ptr, byte has_culling_results, IntPtr culling_entities_ptr, int culling_entities_len, uint culling_results_mask)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_raster_pass_draw_renderer_list_native(pass_tag_ptr, pass_tag_len, sort_criteria, has_culling_mask, culling_mask, override_material_id_ptr, override_material_pass_index, state_present_mask, state_bool_mask, depth_bias, depth_bias_slope_scale, stencil_reference, view_matrix_ptr, projection_matrix_ptr);
+            return acacia_raster_pass_draw_renderer_list_native(pass_tag_ptr, pass_tag_len, sort_criteria, has_culling_mask, culling_mask, override_material_id_ptr, override_material_pass_index, state_present_mask, state_bool_mask, depth_bias, depth_bias_slope_scale, stencil_reference, view_matrix_ptr, projection_matrix_ptr, has_culling_results, culling_entities_ptr, culling_entities_len, culling_results_mask);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_raster_pass_draw_renderer_list_native(pass_tag_ptr, pass_tag_len, sort_criteria, has_culling_mask, culling_mask, override_material_id_ptr, override_material_pass_index, state_present_mask, state_bool_mask, depth_bias, depth_bias_slope_scale, stencil_reference, view_matrix_ptr, projection_matrix_ptr);
+            return acacia_raster_pass_draw_renderer_list_native(pass_tag_ptr, pass_tag_len, sort_criteria, has_culling_mask, culling_mask, override_material_id_ptr, override_material_pass_index, state_present_mask, state_bool_mask, depth_bias, depth_bias_slope_scale, stencil_reference, view_matrix_ptr, projection_matrix_ptr, has_culling_results, culling_entities_ptr, culling_entities_len, culling_results_mask);
         }
         finally
         {

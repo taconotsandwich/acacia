@@ -77,6 +77,9 @@ impl Plugin for RenderCorePlugin {
         if app.world.get_resource::<crate::RegisteredScriptFeatures>().is_none() {
             app.add_resource(crate::RegisteredScriptFeatures::default());
         }
+        if app.world.get_resource::<crate::RenderPipelineEvents>().is_none() {
+            app.add_resource(crate::RenderPipelineEvents::default());
+        }
         install_screen_capture(&mut app.world);
         app.world
             .register_component::<crate::world_text::TextRenderer>("TextRenderer");

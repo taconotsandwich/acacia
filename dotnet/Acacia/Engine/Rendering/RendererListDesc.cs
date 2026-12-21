@@ -26,4 +26,6 @@ public sealed class RendererListDesc
     public Matrix4x4? ViewMatrix { get; init; }
 
     public Matrix4x4? ProjectionMatrix { get; init; }
+
+    public CullingResults? CullingResults { get; init; }
 }

@@ -114,7 +114,9 @@ public sealed partial class CameraRenderOverrides : Component
         return removed != 0;
     }
 
-    /// <summary>Return the camera's setting override for (<paramref name="featureId"/>, <paramref name="key"/>), if set.</summary>
+    /// <summary>
+    /// Return the camera's setting override for (<paramref name="featureId"/>, <paramref name="key"/>), if set.
+    /// </summary>
     public unsafe SettingValue? FeatureSetting(string featureId, string key)
     {
         byte[] featureBytes = RequireNonEmptyUtf8(featureId, nameof(featureId));

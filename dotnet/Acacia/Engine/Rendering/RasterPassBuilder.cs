@@ -410,12 +410,17 @@ public sealed class RasterPassBuilder
         if (hasProj)
             RenderGraph.WriteMatrix(desc.ProjectionMatrix!.Value, projMat);
 
+        bool hasCullingResults = desc.CullingResults is not null;
+        ulong[] cullingEntities = hasCullingResults ? desc.CullingResults!.CopyEntityBits() : Array.Empty<ulong>();
+        uint cullingResultsMask = hasCullingResults ? desc.CullingResults!.CullingMask : uint.MaxValue;
+
         unsafe
         {
             fixed (byte* tagPtr = tagBytes)
             fixed (byte* matPtr = overrideMatBytes)
             fixed (float* viewPtr = viewMat)
             fixed (float* projPtr = projMat)
+            fixed (ulong* cullingPtr = cullingEntities)
             {
                 RenderGraph.ThrowIfFailed(
                     NativeMethods.acacia_raster_pass_draw_renderer_list(
@@ -432,7 +437,11 @@ public sealed class RasterPassBuilder
                         slopeScale,
                         stencilRef,
                         hasView ? (nint)viewPtr : IntPtr.Zero,
-                        hasProj ? (nint)projPtr : IntPtr.Zero
+                        hasProj ? (nint)projPtr : IntPtr.Zero,
+                        hasCullingResults ? (byte)1 : (byte)0,
+                        cullingEntities.Length > 0 ? (nint)cullingPtr : IntPtr.Zero,
+                        cullingEntities.Length,
+                        cullingResultsMask
                     ),
                     "Failed to record renderer list draw"
                 );
