@@ -17,8 +17,8 @@ const RIGHT: Vec3 = Vec3::new(3.0, 0.0, 0.0);
 
 fn settings() -> AudioSourceSettings {
     let sound = Handle::new(AssetId::new());
-    assert!(sound.set_loading());
-    assert!(sound.set_loaded(constant_clip(0.5)));
+    assert!(acacia_loader::engine::handle_set_loading(&sound));
+    assert!(acacia_loader::engine::handle_set_loaded(&sound, constant_clip(0.5)));
     AudioSourceSettings {
         sound: Some(sound),
         play_on_start: true,
@@ -36,11 +36,10 @@ fn source_at(app: &mut App, position: Vec3, rotation: Quat) -> Entity {
     let entity = spawn(app, AudioSource3D { settings });
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            rotation,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .with_local_rotation(rotation)
+            .to_world(),
     );
     entity
 }
@@ -114,11 +113,10 @@ fn a_two_dimensional_source_turns_its_positions_in_the_plane() {
     let entity = spawn(&mut app, AudioSource2D { settings });
     app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: glam::Vec2::new(5.0, 0.0),
-            rotation: std::f32::consts::FRAC_PI_2,
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(glam::Vec2::new(5.0, 0.0))
+            .with_local_rotation(std::f32::consts::FRAC_PI_2)
+            .to_world(),
     );
     app.world
         .add_component(entity, emitter(&[LEFT, RIGHT], MultiPositionMode::SingleSource));

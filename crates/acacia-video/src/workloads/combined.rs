@@ -104,8 +104,11 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
         let mut sessions: Vec<_> = (0..surfaces)
             .map(|index| {
                 let handle = Handle::new(AssetId::new());
-                assert!(handle.set_loading());
-                assert!(handle.set_loaded(clips[(cycle + index) % clips.len()].clone()));
+                assert!(acacia_loader::engine::handle_set_loading(&handle));
+                assert!(acacia_loader::engine::handle_set_loaded(
+                    &handle,
+                    clips[(cycle + index) % clips.len()].clone()
+                ));
                 let mut session = PlaybackSession::new(handle, format!("cycle-{cycle}-{index}"), Arc::clone(&budget));
                 session.set_looping(true);
                 session.play();

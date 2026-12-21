@@ -45,14 +45,17 @@ fn hit_event(h: &mut Harness, frames: usize) -> AudioEvent {
 /// Music that plays silence, so only stingers reach the output.
 fn quiet(h: &mut Harness, name: &str, frames: usize) -> AudioEvent {
     let clip = Handle::new(AssetId::new());
-    clip.set_loading();
-    clip.set_loaded(AudioClip::buffered(
-        vec![0.0; frames].into(),
-        48_000,
-        1,
-        frames as u64,
-        frames as f64 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loading(&clip);
+    acacia_loader::engine::handle_set_loaded(
+        &clip,
+        AudioClip::buffered(
+            vec![0.0; frames].into(),
+            48_000,
+            1,
+            frames as u64,
+            frames as f64 / 48_000.0,
+        ),
+    );
     let path = format!("{name}.clip");
     h.clips.insert(path.clone(), clip);
     let mut data = definition(Instrument::Single { clip: path });
@@ -356,7 +359,7 @@ fn a_stinger_still_loading_plays_on_the_boundary_after_it_arrives() {
     let mut h = Harness::new(1024);
     let data = hit_event(&mut h, 480);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
     h.definitions.insert("hit".into(), handle.clone());
     let mut music = quiet(&mut h, "music", 3 * 48_000);
     music.timeline.stingers = table(stinger(MusicSync::NextBeat, 0.0));
@@ -364,7 +367,7 @@ fn a_stinger_still_loading_plays_on_the_boundary_after_it_arrives() {
     let mut output = post_at(&mut h, id, &[480], 30_000, 480);
     assert!(h.events.trigger_status(id, "hit").unwrap().pending);
 
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     output.extend(render_for(&mut h, BEAT, 480));
     assert_eq!(onsets(&output), [2 * BEAT]);
     assert!(!h.events.trigger_status(id, "hit").unwrap().pending);
@@ -374,14 +377,14 @@ fn a_stinger_still_loading_plays_on_the_boundary_after_it_arrives() {
 fn a_stinger_that_fails_to_load_reports() {
     let mut h = Harness::new(1024);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
     h.definitions.insert("hit".into(), handle.clone());
     let mut music = quiet(&mut h, "music", 48_000);
     music.timeline.stingers = table(stinger(MusicSync::NextBeat, 0.0));
     let id = begin(&mut h, music);
     h.events.post_trigger(id, "hit").unwrap();
     h.tick();
-    handle.set_missing();
+    acacia_loader::engine::handle_set_missing(&handle);
     h.tick();
     let status = h.events.trigger_status(id, "hit").unwrap();
     assert!(!status.pending);
@@ -497,7 +500,7 @@ fn an_idle_table_ticks_without_allocating() {
     let mut h = Harness::new(1024);
     hit_event(&mut h, 480);
     let late = Handle::new(AssetId::new());
-    late.set_loading();
+    acacia_loader::engine::handle_set_loading(&late);
     h.definitions.insert("late".into(), late);
     let mut music = quiet(&mut h, "music", 8 * 48_000);
     music.timeline.stingers = StingerTable {
@@ -532,16 +535,19 @@ fn a_bank_keeps_a_stinger_resident_for_the_music_that_may_play_it() {
     let banks = h.audio.banks().clone();
     let bank = banks.create("music").unwrap();
     let clip = Handle::new(AssetId::new());
-    clip.set_loading();
-    clip.set_loaded(AudioClip::buffered(vec![0.5; 480].into(), 48_000, 1, 480, 0.01));
+    acacia_loader::engine::handle_set_loading(&clip);
+    acacia_loader::engine::handle_set_loaded(&clip, AudioClip::buffered(vec![0.5; 480].into(), 48_000, 1, 480, 0.01));
     banks
         .insert(bank, "hit.clip", AudioBankAsset::try_from(&clip).unwrap())
         .unwrap();
     let event = Handle::new(AssetId::new());
-    event.set_loading();
-    event.set_loaded(definition(Instrument::Single {
-        clip: clip.id().to_string(),
-    }));
+    acacia_loader::engine::handle_set_loading(&event);
+    acacia_loader::engine::handle_set_loaded(
+        &event,
+        definition(Instrument::Single {
+            clip: clip.id().to_string(),
+        }),
+    );
     banks
         .insert(bank, "hit", AudioBankAsset::try_from(&event).unwrap())
         .unwrap();
@@ -550,8 +556,8 @@ fn a_bank_keeps_a_stinger_resident_for_the_music_that_may_play_it() {
     let mut music = quiet(&mut h, "music", 3 * 48_000);
     music.timeline.stingers = table(rule);
     let id = h.events.create(Arc::new(music)).unwrap();
-    clip.set_missing();
-    event.set_missing();
+    acacia_loader::engine::handle_set_missing(&clip);
+    acacia_loader::engine::handle_set_missing(&event);
     h.events.start(id, Quantization::Immediate).unwrap();
     assert_eq!(banks.info(bank).unwrap().residency_leases, 1);
     banks.unload(bank).unwrap();

@@ -29,8 +29,8 @@ fn loaded_graph() -> (Handle<AnimationGraph>, u64) {
     .unwrap();
     let revision = graph.revision().unwrap();
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(graph));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, graph));
     (handle, revision)
 }
 

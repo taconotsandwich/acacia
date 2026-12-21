@@ -544,8 +544,11 @@ fn non_block_aligned_tileset_falls_back_to_rgba8_under_bc7() {
     let image = acacia_image::ImageLoader
         .load(&tex_bytes, &mut load_ctx)
         .expect("ATEX loads");
-    assert_eq!(image.format, acacia_image::ImageFormat::Rgba8);
-    assert_eq!(image.mip_count(), 1);
+    assert_eq!(
+        acacia_image::engine::texture_format(&image),
+        acacia_image::ImageFormat::Rgba8
+    );
+    assert_eq!(image.mip_level_count(), 1);
 
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();

@@ -1,17 +1,18 @@
 use crate::outcomes::reported_outcome;
 use acacia_ecs::World;
-use acacia_tween::{Tween, TweenClip, TweenError, TweenOutcome, TweenPlugin, TweenSettings, runtime};
+use acacia_tween::engine::Tween;
+use acacia_tween::{TweenClip, TweenError, TweenOutcome, TweenPlugin, TweenSettings, runtime};
 
 #[test]
 fn capacity_exhaustion_does_not_replace_unrelated_playback() {
     let mut world = World::new();
     TweenPlugin::initialize(&mut world, 1).unwrap();
-    let first = TweenClip::delay(1.0).unwrap().play(&mut world).unwrap();
+    let first = acacia_tween::engine::clip_play(&TweenClip::delay(1.0).unwrap(), &mut world).unwrap();
     assert_eq!(
-        TweenClip::delay(2.0).unwrap().play(&mut world).unwrap_err(),
+        acacia_tween::engine::clip_play(&TweenClip::delay(2.0).unwrap(), &mut world).unwrap_err(),
         TweenError::CapacityExceeded
     );
-    assert!(first.is_active(&world));
+    assert!(acacia_tween::engine::handle_is_active(&first, &world));
     assert_eq!(Tween::active_count(&world), 1);
 }
 
@@ -20,14 +21,14 @@ fn repeated_slot_reuse_keeps_every_retired_identity_stale() {
     let mut world = World::new();
     TweenPlugin::initialize(&mut world, 1).unwrap();
     let clip = TweenClip::delay(1.0).unwrap();
-    let original = clip.play(&mut world).unwrap();
-    original.kill(&mut world).unwrap();
+    let original = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
+    acacia_tween::engine::handle_kill(&original, &mut world).unwrap();
     for _ in 0..1024 {
-        let current = clip.play(&mut world).unwrap();
+        let current = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
         assert_ne!(current, original);
-        original.kill(&mut world).unwrap();
-        assert!(current.is_active(&world));
-        current.kill(&mut world).unwrap();
+        acacia_tween::engine::handle_kill(&original, &mut world).unwrap();
+        assert!(acacia_tween::engine::handle_is_active(&current, &world));
+        acacia_tween::engine::handle_kill(&current, &mut world).unwrap();
         assert!(runtime::dispatch(&mut world).is_empty());
     }
     assert_eq!(reported_outcome(&mut world, &original), TweenOutcome::Killed);

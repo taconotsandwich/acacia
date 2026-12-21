@@ -29,15 +29,17 @@ fn indexed_replacement_burst_deduplicates_writers_without_allocations() {
         },
     )
     .unwrap();
-    let handles: Vec<_> = (0..512).map(|_| clip.play(&mut world).unwrap()).collect();
+    let handles: Vec<_> = (0..512)
+        .map(|_| acacia_tween::engine::clip_play(&clip, &mut world).unwrap())
+        .collect();
     runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
-    let incoming = clip.with(Default::default()).unwrap().play(&mut world).unwrap();
+    let incoming = acacia_tween::engine::clip_play(&clip.with(Default::default()).unwrap(), &mut world).unwrap();
     let (_, allocations) = allocations_during(|| {
         runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
     });
     assert_eq!(allocations, 0);
-    assert!(incoming.is_active(&world));
+    assert!(acacia_tween::engine::handle_is_active(&incoming, &world));
     for handle in handles {
         assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Replaced);
     }
@@ -47,7 +49,8 @@ fn indexed_replacement_burst_deduplicates_writers_without_allocations() {
 #[test]
 fn a_one_shot_sequence_starts_on_the_storage_of_the_last_one() {
     use acacia_ecs::transform3d::Transform3D;
-    use acacia_tween::{Tween, TweenHandle, TweenTarget};
+    use acacia_tween::engine::Tween;
+    use acacia_tween::{TweenHandle, TweenTarget};
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform");
     TweenPlugin::initialize(&mut world, 16).unwrap();
@@ -73,28 +76,29 @@ fn a_one_shot_sequence_starts_on_the_storage_of_the_last_one() {
             .play()
             .unwrap()
     };
-    start(&mut world).kill(&mut world).unwrap();
+    acacia_tween::engine::handle_kill(&start(&mut world), &mut world).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
     let (handle, allocations) = allocations_during(|| start(&mut world));
     assert_eq!(allocations, 0);
-    assert!(handle.is_active(&world));
+    assert!(acacia_tween::engine::handle_is_active(&handle, &world));
 }
 
 #[cfg(feature = "audio")]
 #[test]
 fn audio_target_updates_and_completion_allocate_nothing() {
-    use acacia_audio::{Audio, AudioClip, AudioMixerSettings, AudioPlayOptions, engine::AudioState};
+    use acacia_audio::{AudioClip, AudioMixerSettings, AudioPlayOptions, engine::AudioState};
     use acacia_tween::{TweenClip, TweenTarget};
     let mut world = World::new();
     let (sender, receiver) = crossbeam_channel::bounded(4096);
     let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let clip = AudioClip::buffered(vec![0.; 64].into(), 48_000, 1, 64, 64. / 48_000.);
     let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
-    world.insert_resource(audio);
-    let handle = TweenClip::to(TweenTarget::audio_volume(voice), 0., 1., Default::default())
-        .unwrap()
-        .play(&mut world)
-        .unwrap();
+    world.insert_resource(audio.into_audio());
+    let handle = acacia_tween::engine::clip_play(
+        &TweenClip::to(TweenTarget::audio_volume(voice), 0., 1., Default::default()).unwrap(),
+        &mut world,
+    )
+    .unwrap();
     receiver.try_iter().for_each(drop);
     let (_, allocations) = allocations_during(|| {
         for _ in 0..128 {
@@ -103,7 +107,7 @@ fn audio_target_updates_and_completion_allocate_nothing() {
             receiver.try_iter().for_each(drop);
         }
     });
-    assert!(!handle.is_active(&world));
+    assert!(!acacia_tween::engine::handle_is_active(&handle, &world));
     assert_eq!(allocations, 0);
 }
 
@@ -124,7 +128,7 @@ fn bounded_repeat_delivery_and_overflow_preflight_allocate_nothing() {
     .unwrap();
     let clip = TweenClip::delay(1.)
         .unwrap()
-        .append(TweenClip::callback(|_| {}))
+        .append(acacia_tween::engine::clip_callback(|_| {}))
         .unwrap()
         .with(TweenSettings {
             clock: TweenClock::Manual,
@@ -132,7 +136,7 @@ fn bounded_repeat_delivery_and_overflow_preflight_allocate_nothing() {
             ..Default::default()
         })
         .unwrap();
-    clip.play(&mut world).unwrap();
+    acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     let (_, allocations) = allocations_during(|| {
         TweenPlugin::advance_manual(&mut world, 256.).unwrap();
         let report = TweenPlugin::drain_callbacks(&mut world);
@@ -146,14 +150,17 @@ fn bounded_repeat_delivery_and_overflow_preflight_allocate_nothing() {
             ..Default::default()
         })
         .unwrap();
-    let handle = clip.play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     let (_, allocations) = allocations_during(|| {
         assert_eq!(
             TweenPlugin::advance_manual(&mut world, 1e9),
             Err(TweenError::CapacityExceeded)
         );
-        assert_eq!(handle.complete(&mut world), Err(TweenError::CapacityExceeded));
-        handle.kill(&mut world).unwrap();
+        assert_eq!(
+            acacia_tween::engine::handle_complete(&handle, &mut world),
+            Err(TweenError::CapacityExceeded)
+        );
+        acacia_tween::engine::handle_kill(&handle, &mut world).unwrap();
         assert_eq!(TweenPlugin::drain_callbacks(&mut world).released, 1);
     });
     assert_eq!(allocations, 0);
@@ -189,18 +196,21 @@ fn eased_sequence_capture_and_callback_mapping_allocate_nothing_during_ticks() {
         clip = clip
             .insert(
                 time,
-                TweenClip::callback(move |_| {
+                acacia_tween::engine::clip_callback(move |_| {
                     calls.fetch_add(1, Ordering::Relaxed);
                 }),
             )
             .unwrap();
     }
-    clip.with(TweenSettings {
-        ease: Ease::InQuad,
-        ..Default::default()
-    })
-    .unwrap()
-    .play(&mut world)
+    acacia_tween::engine::clip_play(
+        &clip
+            .with(TweenSettings {
+                ease: Ease::InQuad,
+                ..Default::default()
+            })
+            .unwrap(),
+        &mut world,
+    )
     .unwrap();
     let (_, allocations) = allocations_during(|| {
         for _ in 0..16 {
@@ -210,7 +220,10 @@ fn eased_sequence_capture_and_callback_mapping_allocate_nothing_during_ticks() {
     });
     assert_eq!(allocations, 0);
     assert_eq!(calls.load(Ordering::Relaxed), 5);
-    assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, 10.);
+    assert_eq!(
+        world.get_component::<Transform3D>(entity).unwrap().local_position().x,
+        10.
+    );
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -253,7 +266,7 @@ fn nested_incremental_group_sampling_uses_provisioned_write_storage() {
             })
             .unwrap();
     }
-    let handle = clip.play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     let (_, allocations) = allocations_during(|| {
         for _ in 0..32 {
             runtime::advance(&mut world, 0.25, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
@@ -261,16 +274,23 @@ fn nested_incremental_group_sampling_uses_provisioned_write_storage() {
         runtime::dispatch(&mut world);
     });
     assert_eq!(allocations, 0);
-    assert!(!handle.is_active(&world));
-    assert_eq!(world.get_component::<Transform3D>(parent).unwrap().position.x, 8.);
-    assert_eq!(world.get_component::<Transform3D>(child).unwrap().position.x, 8.);
+    assert!(!acacia_tween::engine::handle_is_active(&handle, &world));
+    assert_eq!(
+        world.get_component::<Transform3D>(parent).unwrap().local_position().x,
+        8.
+    );
+    assert_eq!(
+        world.get_component::<Transform3D>(child).unwrap().local_position().x,
+        8.
+    );
 }
 
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
     use acacia_ecs::transform3d::Transform3D;
-    use acacia_tween::{Tween, TweenClip, TweenConflictPolicy, TweenSettings, TweenTarget};
+    use acacia_tween::engine::Tween;
+    use acacia_tween::{TweenClip, TweenConflictPolicy, TweenSettings, TweenTarget};
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -291,7 +311,7 @@ fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
             TweenSettings::default(),
         )
         .unwrap()
-        .append(TweenClip::callback(move |_| {
+        .append(acacia_tween::engine::clip_callback(move |_| {
             marker.fetch_add(1, Ordering::Relaxed);
         }))
         .unwrap()
@@ -303,12 +323,11 @@ fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
         for wave in 1..=2 {
             for _ in 0..1024 {
                 let ended = terminations.clone();
-                clip.play(&mut world)
-                    .unwrap()
-                    .on_terminated(&mut world, move |_, _| {
-                        ended.fetch_add(1, Ordering::Relaxed);
-                    })
-                    .unwrap();
+                let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
+                acacia_tween::engine::handle_on_terminated(&handle, &mut world, move |_, _| {
+                    ended.fetch_add(1, Ordering::Relaxed);
+                })
+                .unwrap();
             }
             let (_, allocations) = allocations_during(|| {
                 if kill {
@@ -358,14 +377,16 @@ fn native_timeline_steady_updates_allocate_nothing_at_sparse_and_dense_occupancy
             for _ in 0..live {
                 let entity = world.spawn();
                 world.add_component(entity, Transform3D::identity());
-                TweenClip::to(
-                    TweenTarget::local_position_3d(entity).unwrap(),
-                    Vec3::ONE,
-                    1000.0,
-                    TweenSettings::default(),
+                acacia_tween::engine::clip_play(
+                    &TweenClip::to(
+                        TweenTarget::local_position_3d(entity).unwrap(),
+                        Vec3::ONE,
+                        1000.0,
+                        TweenSettings::default(),
+                    )
+                    .unwrap(),
+                    &mut world,
                 )
-                .unwrap()
-                .play(&mut world)
                 .unwrap();
             }
             // Includes first activation/start capture, rather than warming it away.
@@ -385,7 +406,7 @@ fn snapshots_copy_into_caller_storage_without_allocating() {
     use acacia_tween::{TweenClip, TweenSnapshot};
     let mut world = World::new();
     for _ in 0..130 {
-        TweenClip::delay(1.).unwrap().play(&mut world).unwrap();
+        acacia_tween::engine::clip_play(&TweenClip::delay(1.).unwrap(), &mut world).unwrap();
     }
     let mut output = [TweenSnapshot::default(); 130];
     let (written, allocations) = allocations_during(|| TweenPlugin::copy_snapshots(&world, &mut output));
@@ -395,13 +416,12 @@ fn snapshots_copy_into_caller_storage_without_allocating() {
 
 #[test]
 fn successful_dispatch_reports_need_no_report_allocations() {
-    use acacia_tween::TweenClip;
     let mut world = World::new();
     for _ in 0..64 {
-        let handle = TweenClip::callback(|_| {}).play(&mut world).unwrap();
-        handle.on_complete(&mut world, |_| {}).unwrap();
-        handle.on_terminated(&mut world, |_, _| {}).unwrap();
-        handle.complete(&mut world).unwrap();
+        let handle = acacia_tween::engine::clip_play(&acacia_tween::engine::clip_callback(|_| {}), &mut world).unwrap();
+        acacia_tween::engine::handle_on_complete(&handle, &mut world, |_| {}).unwrap();
+        acacia_tween::engine::handle_on_terminated(&handle, &mut world, |_, _| {}).unwrap();
+        acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
     }
     let (report, allocations) = allocations_during(|| TweenPlugin::drain_callbacks(&mut world));
     assert_eq!((report.invoked, report.released), (192, 192));
@@ -415,14 +435,14 @@ fn retired_callback_box_is_reused_without_allocating() {
     let mut world = World::new();
     TweenPlugin::initialize(&mut world, 4).unwrap();
     let clip = TweenClip::delay(1.).unwrap();
-    let first = clip.play(&mut world).unwrap();
-    first.on_terminated(&mut world, |_, _| {}).unwrap();
-    first.complete(&mut world).unwrap();
+    let first = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
+    acacia_tween::engine::handle_on_terminated(&first, &mut world, |_, _| {}).unwrap();
+    acacia_tween::engine::handle_complete(&first, &mut world).unwrap();
     assert_eq!(TweenPlugin::drain_callbacks(&mut world).released, 1);
     let (_, allocations) = allocations_during(|| {
-        let second = clip.play(&mut world).unwrap();
-        second.on_terminated(&mut world, |_, _| {}).unwrap();
-        second.complete(&mut world).unwrap();
+        let second = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
+        acacia_tween::engine::handle_on_terminated(&second, &mut world, |_, _| {}).unwrap();
+        acacia_tween::engine::handle_complete(&second, &mut world).unwrap();
     });
     assert_eq!(allocations, 0);
     assert_eq!(TweenPlugin::drain_callbacks(&mut world).released, 1);

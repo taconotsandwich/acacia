@@ -8,8 +8,8 @@ use acacia_render3d::{Camera3D, MeshFilter, SkinnedMeshRenderer, VisibilityBitse
 
 fn loaded<T: acacia_core::Asset + acacia_core::Resource>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(value));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, value));
     handle
 }
 
@@ -56,10 +56,9 @@ fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_firs
     );
     app.world.insert(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(100.0, 0.0, 5.0),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(100.0, 0.0, 5.0))
+            .to_world(),
     );
     app.schedule.run_frame(&mut app.world, FrameExecution::RenderOnly);
     assert!(app.world.resource::<VisibilityBitset3D>().test(entity.index()));

@@ -13,7 +13,7 @@ pub(super) fn segment(server: &mut AssetServer, source: AssetId, owner: AssetId,
     let handle = server.get_handle::<AnimationClip>(source).unwrap();
     let baked = handle.get().unwrap().segmented(owner, "", seconds).unwrap();
     if owner == source {
-        assert!(handle.reload_with(baked.clip.clone()));
+        assert!(acacia_loader::engine::handle_reload_with(&handle, baked.clip.clone()));
     } else {
         crate::test_assets::load(server, owner, &baked.clip);
     }
@@ -55,7 +55,7 @@ pub(super) fn set_loop_mode(server: &AssetServer, clip: AssetId, mode: LoopMode)
     let handle = server.get_handle::<AnimationClip>(clip).unwrap();
     let mut value = handle.get().unwrap().as_ref().clone();
     value.loop_mode = mode;
-    assert!(handle.reload_with(value));
+    assert!(acacia_loader::engine::handle_reload_with(&handle, value));
 }
 
 pub(super) fn set_graph(app: &mut App, entity: Entity, ids: SceneIds, graph: AnimationGraph) {
@@ -154,7 +154,7 @@ pub(super) fn segment_handle(app: &App, id: AssetId) -> Option<Handle<ClipSegmen
 
 /// Whether anything besides the asset server holds segment `id`.
 pub(super) fn referenced(app: &App, id: AssetId) -> bool {
-    segment_handle(app, id).is_some_and(|handle| handle.ref_count() > 1)
+    segment_handle(app, id).is_some_and(|handle| acacia_loader::engine::handle_ref_count(&handle) > 1)
 }
 
 /// Segments `entity`'s own stream cache holds: those it sampled and those its

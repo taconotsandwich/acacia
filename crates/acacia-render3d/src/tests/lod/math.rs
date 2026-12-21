@@ -210,8 +210,8 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
             ..Default::default()
         });
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(mesh);
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(&handle, mesh);
         handle
     }
 

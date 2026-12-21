@@ -115,7 +115,7 @@ pub(crate) fn plan_probe_face(
         renderer: None,
         culling_mask,
     };
-    let zone_query = acacia_zone::Zones::query_3d(world, position, acacia_zone::ZoneLayerMask::ALL)
+    let zone_query = acacia_zone::engine::Zones::query_3d(world, position, acacia_zone::ZoneLayerMask::ALL)
         .ok()
         .map(acacia_zone::ZoneQuery::Query3D);
     let job = CameraRenderJob {

@@ -169,7 +169,12 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
             server.process_dependencies();
             std::thread::yield_now();
         }
-        assert_eq!(profile.state(), AssetState::Loaded, "{:?}", profile.error());
+        assert_eq!(
+            profile.state(),
+            AssetState::Loaded,
+            "{:?}",
+            acacia_loader::engine::handle_error(&profile)
+        );
         let profile = server.get_handle::<ShapeProfile>(profile_id).unwrap();
         let profile = profile.get().expect("canonical profile must be loaded");
         assert_eq!(

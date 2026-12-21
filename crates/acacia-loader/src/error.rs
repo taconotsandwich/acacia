@@ -1,4 +1,6 @@
-use alloc::string::{String, ToString};
+use alloc::string::String;
+#[cfg(feature = "std")]
+use alloc::string::ToString;
 
 /// Errors that can occur during asset loading.
 #[derive(Debug, thiserror::Error)]

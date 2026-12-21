@@ -29,13 +29,13 @@ fn setup(app: &mut App, enabled: bool, distance: f32) {
             }
         })
         .collect();
-    let normal = loaded(Texture {
-        width: 64,
-        height: 1,
-        format: ImageFormat::Rgba8,
-        data: pixels,
-        mips: Vec::new(),
-    });
+    let normal = loaded(acacia_image::engine::texture_new(
+        64,
+        1,
+        ImageFormat::Rgba8,
+        pixels,
+        Vec::new(),
+    ));
     let ids: Vec<_> = app.world.resource::<MaterialStore>().iter().map(|(id, _)| id).collect();
     for id in ids {
         if let Some(material) = app.world.resource_mut::<MaterialStore>().get_mut::<PbrMaterial>(id) {

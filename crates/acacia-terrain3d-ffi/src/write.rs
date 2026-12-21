@@ -219,8 +219,8 @@ fn write_tile_content(
                     }
                 };
                 let handle = acacia_loader::Handle::<TerrainTileData>::new(acacia_core::AssetId::new());
-                handle.set_loading();
-                handle.set_loaded(tile_data);
+                acacia_loader::engine::handle_set_loading(&handle);
+                acacia_loader::engine::handle_set_loaded(&handle, tile_data);
                 let Some(mut tile) = world.get_component::<TerrainTile>(child).map(|tile| tile.clone()) else {
                     set_last_error("terrain tile vanished during create");
                     return StatusCode::InternalError;
@@ -240,7 +240,7 @@ fn write_tile_content(
                     set_last_error("terrain update_tile target tile is not resident");
                     return StatusCode::InvalidHandle;
                 };
-                if !handle.reload_with(tile_data) {
+                if !acacia_loader::engine::handle_reload_with(&handle, tile_data) {
                     set_last_error("terrain update_tile reload raced a concurrent loader");
                     return StatusCode::InternalError;
                 }

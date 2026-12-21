@@ -13,13 +13,16 @@ fn loaded_skeleton_distinguishes_root_from_a_missing_bone() {
     let mut world = World::new();
     let entity = world.spawn();
     let skeleton = Handle::new(AssetId::new());
-    skeleton.set_loading();
-    assert!(skeleton.set_loaded(engine::skeleton_new(
-        vec!["root".into(), "head".into()],
-        vec![-1, 0],
-        vec![BoneTransform::IDENTITY; 2],
-        vec![Mat4::IDENTITY; 2],
-    )));
+    acacia_loader::engine::handle_set_loading(&skeleton);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &skeleton,
+        engine::skeleton_new(
+            vec!["root".into(), "head".into()],
+            vec![-1, 0],
+            vec![BoneTransform::IDENTITY; 2],
+            vec![Mat4::IDENTITY; 2],
+        )
+    ));
     world.insert(entity, SkeletonRef { skeleton });
     enter_world(&mut world, |_| {
         for (name, expected) in [("root", 0), ("head", 1), ("missing", -1)] {
@@ -57,7 +60,7 @@ fn unavailable_skeleton_is_an_error_not_a_missing_bone() {
     };
     assert_ne!(lookup(&mut world, &mut index), StatusCode::Ok);
     let skeleton = Handle::<Skeleton>::new(AssetId::new());
-    skeleton.set_loading();
+    acacia_loader::engine::handle_set_loading(&skeleton);
     world.insert(entity, SkeletonRef { skeleton });
     assert_eq!(lookup(&mut world, &mut index), StatusCode::InvalidArgument);
     assert_eq!(index, 99);

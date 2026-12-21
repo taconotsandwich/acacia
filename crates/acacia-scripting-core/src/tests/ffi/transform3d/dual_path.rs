@@ -28,11 +28,10 @@ mod dual_path_tests {
         let e = world.spawn();
         world.add_component(
             e,
-            Transform3D {
-                position: Vec3::ZERO,
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            Transform3D::identity()
+                .with_local_position(Vec3::ZERO)
+                .with_local_rotation(Quat::IDENTITY)
+                .with_local_scale(Vec3::ONE),
         );
         FfiEntity::from(e)
     }

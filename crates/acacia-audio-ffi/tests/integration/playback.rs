@@ -105,16 +105,19 @@ fn play_rejects_clip_with_mismatched_load_type() {
     let (mut world, _rx) = audio_world();
     enter_world(&mut world, |_| {
         let handle = Handle::<AudioClip>::new(AssetId::new());
-        handle.set_loading();
-        assert!(handle.set_loaded(AudioClip {
-            metadata: Default::default(),
-            load_type: AudioClipLoadType::Streaming,
-            data: AudioClipData::Buffer(Arc::from([0.0f32, 0.0].as_slice())),
-            sample_rate: 48_000,
-            channels: 1,
-            frames: 2,
-            duration: 2.0 / 48_000.0,
-        }));
+        acacia_loader::engine::handle_set_loading(&handle);
+        assert!(acacia_loader::engine::handle_set_loaded(
+            &handle,
+            AudioClip {
+                metadata: Default::default(),
+                load_type: AudioClipLoadType::Streaming,
+                data: AudioClipData::Buffer(Arc::from([0.0f32, 0.0].as_slice())),
+                sample_rate: 48_000,
+                channels: 1,
+                frames: 2,
+                duration: 2.0 / 48_000.0,
+            }
+        ));
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&handle));
         assert_eq!(play(raw, None), Err(StatusCode::InvalidArgument));
     })
@@ -176,16 +179,19 @@ fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
     let (mut world, rx) = audio_world();
     enter_world(&mut world, |_| {
         let handle = Handle::<AudioClip>::new(AssetId::new());
-        handle.set_loading();
-        assert!(handle.set_loaded(AudioClip::streaming_encoded(
-            std::path::PathBuf::from("missing-source.wav"),
-            AudioCodec::Wav,
-            Arc::from(generate_pcm16_wav_bytes(48_000, 2, 4).into_boxed_slice()),
-            48_000,
-            2,
-            4,
-            4.0 / 48_000.0,
-        )));
+        acacia_loader::engine::handle_set_loading(&handle);
+        assert!(acacia_loader::engine::handle_set_loaded(
+            &handle,
+            AudioClip::streaming_encoded(
+                std::path::PathBuf::from("missing-source.wav"),
+                AudioCodec::Wav,
+                Arc::from(generate_pcm16_wav_bytes(48_000, 2, 4).into_boxed_slice()),
+                48_000,
+                2,
+                4,
+                4.0 / 48_000.0,
+            )
+        ));
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&handle));
         if !cfg!(feature = "wav") {
             let mut voice_id = 0u32;

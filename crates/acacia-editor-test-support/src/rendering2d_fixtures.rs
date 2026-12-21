@@ -12,8 +12,8 @@ pub fn loaded_atlas_2d() -> Handle<acacia_render2d::TextureAtlas> {
         ..Default::default()
     });
     let h = Handle::<acacia_render2d::TextureAtlas>::new(AssetId::new());
-    h.set_loading();
-    h.set_loaded(atlas);
+    acacia_loader::engine::handle_set_loading(&h);
+    acacia_loader::engine::handle_set_loaded(&h, atlas);
     h
 }
 
@@ -28,8 +28,8 @@ pub fn loaded_sprite_2d(size_px: f32, ppu: f32, pivot: Vec2) -> Handle<acacia_re
         ppu,
     );
     let h = Handle::<acacia_render2d::Sprite>::new(AssetId::new());
-    h.set_loading();
-    h.set_loaded(sprite);
+    acacia_loader::engine::handle_set_loading(&h);
+    acacia_loader::engine::handle_set_loaded(&h, sprite);
     h
 }
 
@@ -44,7 +44,7 @@ pub fn unloaded_sprite_2d() -> Handle<acacia_render2d::Sprite> {
 pub fn loaded_tileset_2d(tile_size: glam::UVec2) -> Handle<acacia_tilemap::Tileset2D> {
     let tileset = acacia_tilemap::engine::tilemap2d::new_tileset_2d(loaded_atlas_2d(), tile_size, Vec::new());
     let h = Handle::<acacia_tilemap::Tileset2D>::new(AssetId::new());
-    h.set_loading();
-    h.set_loaded(tileset);
+    acacia_loader::engine::handle_set_loading(&h);
+    acacia_loader::engine::handle_set_loaded(&h, tileset);
     h
 }

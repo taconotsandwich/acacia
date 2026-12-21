@@ -232,7 +232,7 @@ impl MaterialBindGroupStore {
     /// array with the exact same texture the legacy group-3 bind group samples.
     pub fn cached_base_texture(&self, albedo: &Handle<Texture>) -> Option<GpuTextureId> {
         let image = albedo.get()?;
-        if !image.is_data_complete() {
+        if !acacia_image::engine::texture_is_data_complete(&image) {
             return None;
         }
         let key = MaterialTextureKey::new(albedo.id(), TextureColorSpace::Srgb, &image);

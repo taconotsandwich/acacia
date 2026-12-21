@@ -1,8 +1,8 @@
 use std::cell::Cell;
 
 use acacia_audio::{
-    AudioClip, Audio, engine::AudioState, AudioEffectConfig, AudioEffect, Fade, AudioPlayOptions, AudioTimeStretchOptions,
-    TimeStretchQuality, AudioVoiceId,
+    Audio, AudioClip, AudioEffect, AudioEffectConfig, AudioPlayOptions, AudioTimeStretchOptions, AudioVoiceId, Fade,
+    TimeStretchQuality, engine::AudioState,
 };
 use wasm_bindgen::prelude::*;
 

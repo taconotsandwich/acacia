@@ -199,8 +199,8 @@ scale = [1.0, 1.0]
         .get_component::<WorldTransform2D>(child_entity)
         .map(|transform| *transform)
         .expect("child has WorldTransform2D after propagation");
-    assert!((child_global.position.x - 15.0).abs() < 1e-4);
-    assert!((child_global.position.y - 20.0).abs() < 1e-4);
+    assert!((child_global.position().x - 15.0).abs() < 1e-4);
+    assert!((child_global.position().y - 20.0).abs() < 1e-4);
 }
 
 #[test]
@@ -233,7 +233,7 @@ scale = [1.0, 1.0, 1.0]
     let lt = world
         .get_component::<Transform3D>(entity)
         .expect("3D entity has Transform3D");
-    assert_eq!(lt.position.x, 1.0);
-    assert_eq!(lt.position.y, 2.0);
-    assert_eq!(lt.position.z, 3.0);
+    assert_eq!(lt.local_position().x, 1.0);
+    assert_eq!(lt.local_position().y, 2.0);
+    assert_eq!(lt.local_position().z, 3.0);
 }

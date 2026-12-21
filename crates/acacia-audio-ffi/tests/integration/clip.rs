@@ -24,8 +24,8 @@ fn clip_layout_assignments_share_pcm_and_outlive_the_original_handle() {
     use acacia_scripting_core::assets::alloc_asset_handle;
     let clip = AudioClip::buffered(vec![0.25; 96].into(), 48_000, 6, 16, 16.0 / 48_000.0);
     let typed = Handle::new(acacia_core::AssetId::new());
-    typed.set_loading();
-    assert!(typed.set_loaded(clip));
+    acacia_loader::engine::handle_set_loading(&typed);
+    assert!(acacia_loader::engine::handle_set_loaded(&typed, clip));
     let original = alloc_asset_handle(UntypedHandle::from_typed(&typed));
     let layout = IntoFfi::into_ffi(&AudioSpeakerLayout::surround_5_1());
     let mut output = IntoFfi::into_ffi(&AudioSpeakerLayout::stereo());
@@ -113,8 +113,8 @@ fn clip_metadata_roundtrips_and_rejects_invalid_reads_without_overwriting_output
         }],
     });
     let handle = Handle::<AudioClip>::new(acacia_core::AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(clip));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, clip));
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&handle));
     assert_eq!(acacia_audio_clip_get_cue_count(handle), 1);
     assert_eq!(acacia_audio_clip_get_loop_count(handle), 1);

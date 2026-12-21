@@ -21,7 +21,7 @@ use glam::Vec2;
 #[cfg(feature = "dimension-3d")]
 use glam::Vec3;
 
-use crate::Zones;
+use crate::engine::Zones;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::query::{BoundedZoneRow, GlobalZoneRow, SnapshotData};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

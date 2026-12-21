@@ -1,10 +1,11 @@
 use super::*;
 use acacia_core::SettingOverride;
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{World, WorldTransform3D};
+use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_render::CurrentRenderZones;
-use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, Zones};
+use acacia_zone::engine::Zones;
+use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::Vec3;
 
 use crate::VolumetricClouds;
@@ -12,7 +13,7 @@ use crate::cloud_zone::CloudCoverageOverride;
 
 fn world(coverage: f32) -> (World, Entity) {
     let mut world = World::new();
-    acacia_zone::Zones::install(&mut world);
+    acacia_zone::engine::Zones::install(&mut world);
     world.register_component::<VolumetricClouds>("VolumetricClouds");
     crate::zone_overrides::ZoneOverrides::register(&mut world);
     let cloud = world.spawn();
@@ -28,29 +29,27 @@ fn world(coverage: f32) -> (World, Entity) {
 
 fn zone(world: &mut World, value: CloudCoverageOverride, mut zone: Zone3D, center: Vec3) {
     let profile = Handle::new(AssetId::new());
-    assert!(profile.set_loading());
-    assert!(
-        profile.set_loaded(
-            ZoneProfile::new()
-                .with(
-                    &world
-                        .resource::<acacia_zone::ZoneOverrideRegistry>()
-                        .register()
-                        .unwrap(),
-                    value
-                )
-                .unwrap()
-        )
-    );
+    assert!(acacia_loader::engine::handle_set_loading(&profile));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &profile,
+        ZoneProfile::new()
+            .with(
+                &world
+                    .resource::<acacia_zone::ZoneOverrideRegistry>()
+                    .register()
+                    .unwrap(),
+                value
+            )
+            .unwrap()
+    ));
     zone.set_profile(profile);
     let entity = world.spawn();
     world.insert(entity, zone);
     world.insert(
         entity,
-        WorldTransform3D {
-            position: center,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(center)
+            .to_world(),
     );
 }
 

@@ -12,19 +12,18 @@ use glam::Vec2;
 fn insert_transform(world: &mut World, entity: Entity, position: Vec2) {
     world.add_component(
         entity,
-        Transform2D {
-            position,
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        Transform2D::identity()
+            .with_local_position(position)
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::ONE),
     );
     world.add_component(
         entity,
-        WorldTransform2D {
-            position,
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(position)
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::ONE)
+            .to_world(),
     );
 }
 

@@ -25,7 +25,7 @@ fn prepared(live: u32, mode: u8, offset: f32) -> World {
         )
         .unwrap();
         if mode == 1 {
-            clip.play(&mut world).unwrap();
+            acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
         }
         clips.push(clip);
     }
@@ -38,7 +38,7 @@ fn prepared(live: u32, mode: u8, offset: f32) -> World {
         } else {
             clip
         };
-        clip.play(&mut world).unwrap();
+        acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     }
     if mode == 2 {
         advance(&mut world, 0.5);
@@ -72,12 +72,16 @@ fn suite(c: &mut Criterion<Instructions>) {
                     Default::default(),
                 )
                 .unwrap();
-                clip.play(&mut world).unwrap().kill(&mut world).unwrap();
+                acacia_tween::engine::handle_kill(
+                    &acacia_tween::engine::clip_play(&clip, &mut world).unwrap(),
+                    &mut world,
+                )
+                .unwrap();
                 TweenPlugin::drain_callbacks(&mut world);
                 (world, clip)
             },
             |(world, clip)| {
-                black_box(clip.play(world).unwrap());
+                black_box(acacia_tween::engine::clip_play(clip, world).unwrap());
             },
             BatchSize::PerIteration,
         );

@@ -278,8 +278,11 @@ fn an_unavailable_event_keeps_the_current_child() {
     level(&h.render(64), 0.5);
 
     let failed: Handle<AudioEvent> = Handle::new(AssetId::new());
-    failed.set_loading();
-    failed.set_failed(Arc::new(acacia_loader::AssetError::Deserialize("broken asset".into())));
+    acacia_loader::engine::handle_set_loading(&failed);
+    acacia_loader::engine::handle_set_failed(
+        &failed,
+        Arc::new(acacia_loader::AssetError::Deserialize("broken asset".into())),
+    );
     h.definitions.insert("absent".into(), failed);
     h.tick();
     assert_eq!(h.events.child(root).unwrap(), Some(child));
@@ -338,7 +341,7 @@ fn a_cycle_found_on_reselect_keeps_the_current_child() {
 fn the_label_moving_during_a_load_replaces_the_load() {
     let mut h = harness();
     let slow: Handle<AudioEvent> = Handle::new(AssetId::new());
-    slow.set_loading();
+    acacia_loader::engine::handle_set_loading(&slow);
     h.definitions.insert("stone".into(), slow.clone());
     leaf(&mut h, "water", 0.125);
     let mut switch = container();
@@ -364,7 +367,7 @@ fn the_label_moving_during_a_load_replaces_the_load() {
     assert_eq!(retiring(&h, root), [child]);
 
     // The abandoned load finishing changes nothing.
-    slow.set_loaded(definition(Instrument::Single { clip: "stone".into() }));
+    acacia_loader::engine::handle_set_loaded(&slow, definition(Instrument::Single { clip: "stone".into() }));
     h.tick();
     assert_eq!(reference_of(&h, root), "water");
     assert_eq!(retiring(&h, root), [child]);
@@ -374,14 +377,14 @@ fn the_label_moving_during_a_load_replaces_the_load() {
 fn the_label_returning_during_a_load_keeps_the_child() {
     let mut h = harness();
     let slow: Handle<AudioEvent> = Handle::new(AssetId::new());
-    slow.set_loading();
+    acacia_loader::engine::handle_set_loading(&slow);
     h.definitions.insert("stone".into(), slow.clone());
     let (root, child) = playing(&mut h);
     select(&mut h, root, "stone");
     h.tick();
     select(&mut h, root, "grass");
     h.tick();
-    slow.set_loaded(definition(Instrument::Single { clip: "stone".into() }));
+    acacia_loader::engine::handle_set_loaded(&slow, definition(Instrument::Single { clip: "stone".into() }));
     h.tick();
     assert_eq!(h.events.child(root).unwrap(), Some(child));
     assert!(retiring(&h, root).is_empty());

@@ -87,8 +87,8 @@ fn configured_asset(configure: impl FnOnce(&mut AudioEvent)) -> u64 {
     };
     configure(&mut definition);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(definition));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, definition));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }
 

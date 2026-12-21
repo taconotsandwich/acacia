@@ -2,7 +2,7 @@ pub fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
     let first_id = acacia_core::AssetId::new();
     let second_id = acacia_core::AssetId::new();
     let first_handle = acacia_loader::Handle::<CascadingStyleSheets>::new(first_id);
-    assert!(first_handle.set_loading());
+    assert!(acacia_loader::engine::handle_set_loading(&first_handle));
 
     let mut server = AssetServer::new();
     server.register_loader(crate::css_loader::CssLoader);
@@ -35,7 +35,7 @@ pub fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
         "the later sheet may render progressively while the first is loading"
     );
 
-    assert!(first_handle.set_loaded(CascadingStyleSheets {
+    assert!(acacia_loader::engine::handle_set_loaded(&first_handle, CascadingStyleSheets {
         stylesheet: first_sheet.clone(),
     }));
     ui_css_restyle_system(&mut world);

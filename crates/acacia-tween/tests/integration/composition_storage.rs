@@ -10,13 +10,12 @@ fn retained_prefixes_and_builder_snapshots_keep_authored_order() {
     let mut bindings = TweenBindings::new();
     for index in 0..129 {
         let name = format!("marker{index}");
-        let child = TweenClip::named_callback(name.clone()).unwrap();
+        let child = TweenClip::callback(name.clone()).unwrap();
         let at = f64::from(index % 2);
         clip = clip.insert(at, child.clone()).unwrap();
         builder.insert(at, child).unwrap();
         let calls = calls.clone();
-        bindings
-            .bind_callback(name, move |_| calls.lock().unwrap().push(index))
+        acacia_tween::engine::bindings_bind_callback(&mut bindings, name, move |_| calls.lock().unwrap().push(index))
             .unwrap();
         if [30, 31, 32, 63, 64].contains(&index) {
             prefixes.push((clip.clone(), clip.serialize().unwrap()));
@@ -34,10 +33,11 @@ fn retained_prefixes_and_builder_snapshots_keep_authored_order() {
     let mut world = acacia_ecs::World::new();
     for clip in [clip, decoded, builder.to_clip().unwrap()] {
         calls.lock().unwrap().clear();
-        clip.play_with(&mut world, &bindings)
-            .unwrap()
-            .complete(&mut world)
-            .unwrap();
+        acacia_tween::engine::handle_complete(
+            &acacia_tween::engine::clip_play_with(&clip, &mut world, &bindings).unwrap(),
+            &mut world,
+        )
+        .unwrap();
         assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
         let expected: Vec<_> = (0..129).step_by(2).chain((1..129).step_by(2)).collect();
         assert_eq!(*calls.lock().unwrap(), expected);

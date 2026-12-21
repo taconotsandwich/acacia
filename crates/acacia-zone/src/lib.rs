@@ -67,28 +67,6 @@ pub use zone2d::Zone2D;
 #[cfg(feature = "dimension-3d")]
 pub use zone3d::Zone3D;
 
-use acacia_ecs::World;
-use acacia_loader::AssetServer;
-
-pub struct Zones;
-
-impl Zones {
-    pub fn install(world: &mut World) {
-        if world.get_resource::<ZoneOverrideRegistry>().is_none() {
-            world.insert_resource(ZoneOverrideRegistry::default());
-        }
-        #[cfg(feature = "dimension-2d")]
-        zone2d::install(world);
-        #[cfg(feature = "dimension-3d")]
-        zone3d::install(world);
-        snapshot::ZonesState::install(world);
-        let registry = world.resource::<ZoneOverrideRegistry>().clone();
-        if let Some(server) = world.get_resource_mut::<AssetServer>() {
-            server.register_loader(loader::ZoneProfileLoader::new(registry));
-        }
-    }
-}
-
 #[cfg(all(test, feature = "dimension-2d"))]
 #[path = "tests/geometry2d.rs"]
 mod geometry2d_tests;

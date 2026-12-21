@@ -3,7 +3,8 @@ use acacia_audio::{
 };
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
-use acacia_tween::{Tween, TweenClip, TweenError, TweenTarget};
+use acacia_tween::engine::Tween;
+use acacia_tween::{TweenClip, TweenError, TweenTarget};
 
 fn install(world: &mut World) -> (AudioVoiceId, crossbeam_channel::Receiver<AudioCommand>) {
     let (tx, rx) = crossbeam_channel::bounded(4096);

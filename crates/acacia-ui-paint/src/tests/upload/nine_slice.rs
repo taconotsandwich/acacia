@@ -21,13 +21,7 @@ fn uniform_slices(value: f32, percent: bool) -> NineSliceSource {
 
 #[test]
 fn ordinary_image_resolution_carries_full_uv_and_natural_size() {
-    let image = acacia_image::Texture {
-        width: 96,
-        height: 48,
-        format: acacia_image::ImageFormat::Rgba8,
-        data: Vec::new(),
-        mips: Vec::new(),
-    };
+    let image = acacia_image::engine::texture_new(96, 48, acacia_image::ImageFormat::Rgba8, Vec::new(), Vec::new());
 
     assert_eq!(
         ordinary_image_resolution(&image),

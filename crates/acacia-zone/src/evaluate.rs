@@ -7,7 +7,9 @@ use glam::Vec3;
 use acacia_ecs::World;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::{ZoneError, ZoneLayerMask, ZoneType, Zones};
+use crate::engine::Zones;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use crate::{ZoneError, ZoneLayerMask, ZoneType};
 #[cfg(feature = "dimension-2d")]
 use crate::{ZoneQuery2D, ZoneSnapshot2D};
 #[cfg(feature = "dimension-3d")]

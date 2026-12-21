@@ -69,7 +69,7 @@ impl Scene {
 /// A loaded graph asset outside the server.
 pub(super) fn loaded_graph(graph: AnimationGraph) -> Handle<AnimationGraph> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(graph));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, graph));
     handle
 }

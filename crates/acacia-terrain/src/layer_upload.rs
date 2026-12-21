@@ -176,20 +176,21 @@ fn collect_layer_upload(
         // Asset not yet loaded; retry next tick.
         return;
     };
-    if image.format != ImageFormat::Rgba8 {
+    let format = acacia_image::engine::texture_format(&image);
+    if format != ImageFormat::Rgba8 {
         tracing::warn!(
             "terrain layer slot={slot} channel={channel} skipped: image format {:?} is not Rgba8 \
              (compressed formats not yet supported by terrain layer arrays)",
-            image.format,
+            format,
         );
         return;
     }
-    if image.width != expected_resolution || image.height != expected_resolution {
+    if image.width() != expected_resolution || image.height() != expected_resolution {
         tracing::warn!(
             "terrain layer slot={slot} channel={channel} skipped: image size {}x{} != \
              layer_resolution {}",
-            image.width,
-            image.height,
+            image.width(),
+            image.height(),
             expected_resolution,
         );
         return;
@@ -199,7 +200,7 @@ fn collect_layer_upload(
         slot,
         channel,
         uuid,
-        pixels: image.data.clone(),
+        pixels: acacia_image::engine::texture_data(&image).to_vec(),
     });
 }
 

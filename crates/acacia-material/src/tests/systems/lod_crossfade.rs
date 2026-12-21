@@ -208,7 +208,7 @@ fn lod_world() -> Option<LodScene> {
     let deformed = spawn(lit, 0, CROSSFADE, levels());
     let coarsest = spawn(lit, 1, CROSSFADE, levels());
     let pending = acacia_loader::Handle::new(AssetId::new());
-    pending.set_loading();
+    acacia_loader::engine::handle_set_loading(&pending);
     let loading = spawn(lit, 0, CROSSFADE, vec![loaded_mesh_handle(30), pending]);
 
     let camera = world.spawn();

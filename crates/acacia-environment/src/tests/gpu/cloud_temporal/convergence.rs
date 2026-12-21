@@ -22,13 +22,13 @@ fn patterned(gpu: &GpuDevice) -> (Fixture, View) {
             [red, 255, 255, 255]
         })
         .collect();
-    fixture.weather(acacia_image::Texture {
-        width: 31,
-        height: 1,
-        format: acacia_image::ImageFormat::Rgba8,
+    fixture.weather(acacia_image::engine::texture_new(
+        31,
+        1,
+        acacia_image::ImageFormat::Rgba8,
         data,
-        mips: Vec::new(),
-    });
+        Vec::new(),
+    ));
     let view = View {
         position: Vec3::new(21_000.0, 0.0, 0.0),
         span: 80_000.0,

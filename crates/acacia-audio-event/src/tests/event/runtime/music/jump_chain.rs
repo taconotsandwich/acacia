@@ -117,18 +117,15 @@ fn bank_closure_over_a_cycle_terminates_and_retains_both_events() {
     let clips = banks.create("clips").unwrap();
     let definitions = banks.create("definitions").unwrap();
     let tone = Handle::new(AssetId::new());
-    tone.set_loading();
-    tone.set_loaded(AudioClip::buffered(
-        vec![0.5; 8 * SECOND].into(),
-        48_000,
-        1,
-        8 * SECOND as u64,
-        8.0,
-    ));
+    acacia_loader::engine::handle_set_loading(&tone);
+    acacia_loader::engine::handle_set_loaded(
+        &tone,
+        AudioClip::buffered(vec![0.5; 8 * SECOND].into(), 48_000, 1, 8 * SECOND as u64, 8.0),
+    );
     let first = Handle::new(AssetId::new());
     let second = Handle::new(AssetId::new());
-    first.set_loading();
-    second.set_loading();
+    acacia_loader::engine::handle_set_loading(&first);
+    acacia_loader::engine::handle_set_loading(&second);
     let cycle = |next: &Handle<AudioEvent>| {
         let mut data = definition(Instrument::Single {
             clip: tone.id().to_string(),
@@ -140,8 +137,8 @@ fn bank_closure_over_a_cycle_terminates_and_retains_both_events() {
         )];
         data
     };
-    first.set_loaded(cycle(&second));
-    second.set_loaded(cycle(&first));
+    acacia_loader::engine::handle_set_loaded(&first, cycle(&second));
+    acacia_loader::engine::handle_set_loaded(&second, cycle(&first));
     banks
         .insert(clips, "tone", AudioBankAsset::try_from(&tone).unwrap())
         .unwrap();
@@ -158,9 +155,9 @@ fn bank_closure_over_a_cycle_terminates_and_retains_both_events() {
         banks.unload(bank).unwrap();
     }
     // Unloading leaves the leased closure: both ends of the cycle still resolve.
-    tone.set_missing();
-    first.set_missing();
-    second.set_missing();
+    acacia_loader::engine::handle_set_missing(&tone);
+    acacia_loader::engine::handle_set_missing(&first);
+    acacia_loader::engine::handle_set_missing(&second);
     h.tick();
     for _ in 0..3 {
         hop(&mut h, root, 480);

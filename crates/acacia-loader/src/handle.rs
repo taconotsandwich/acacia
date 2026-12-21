@@ -106,18 +106,18 @@ impl<T: Asset> Handle<T> {
     }
 
     /// Returns the error if the load failed, or `None` otherwise.
-    pub fn error(&self) -> Option<Arc<AssetError>> {
+    pub(crate) fn error(&self) -> Option<Arc<AssetError>> {
         self.inner.error.lock().clone()
     }
 
     /// The current logical reference count.
-    pub fn ref_count(&self) -> u32 {
+    pub(crate) fn ref_count(&self) -> u32 {
         self.inner.ref_count.load(Ordering::Acquire)
     }
 
     /// Transition from `NotLoaded` to `Loading`.
     /// Returns `true` if the transition succeeded.
-    pub fn set_loading(&self) -> bool {
+    pub(crate) fn set_loading(&self) -> bool {
         self.inner.transition_loading()
     }
 
@@ -138,7 +138,7 @@ impl<T: Asset> Handle<T> {
 
     /// Transition from `Loading` to `Loaded` with the given data.
     /// Returns `true` if the transition succeeded.
-    pub fn set_loaded(&self, data: T) -> bool {
+    pub(crate) fn set_loaded(&self, data: T) -> bool {
         self.set_loaded_with_footprint(data, crate::ResidentFootprint::Unknown)
     }
 
@@ -148,7 +148,7 @@ impl<T: Asset> Handle<T> {
 
     /// Transition from `Loading` to `Failed` with the given error.
     /// Returns `true` if the transition succeeded.
-    pub fn set_failed(&self, error: Arc<AssetError>) -> bool {
+    pub(crate) fn set_failed(&self, error: Arc<AssetError>) -> bool {
         self.inner.transition_failed(error)
     }
 
@@ -157,7 +157,7 @@ impl<T: Asset> Handle<T> {
     /// Used when an asset's source file is deleted or cannot be found.
     /// When transitioning from `Loaded`, the data is cleared so readers
     /// see `None`. Returns `true` always (unconditional transition).
-    pub fn set_missing(&self) -> bool {
+    pub(crate) fn set_missing(&self) -> bool {
         self.inner.transition_missing();
         true
     }
@@ -168,13 +168,13 @@ impl<T: Asset> Handle<T> {
     /// was in the `Loaded` state and the swap succeeded. The caller is
     /// responsible for calling this only from a single reloader thread; the
     /// swap itself is atomic so readers always see either the old or new data.
-    pub fn reload_with(&self, data: T) -> bool {
+    pub(crate) fn reload_with(&self, data: T) -> bool {
         self.inner.transition_reload(data, crate::ResidentFootprint::Unknown)
     }
 
     /// Register a waker to be notified when the handle transitions to
     /// `Loaded` or `Failed`.
-    pub fn add_waker(&self, waker: Waker) {
+    pub(crate) fn add_waker(&self, waker: Waker) {
         let state = self.state();
         if state == AssetState::Loaded || state == AssetState::Failed {
             waker.wake();
@@ -185,7 +185,7 @@ impl<T: Asset> Handle<T> {
     }
 
     /// Increment the logical reference count.
-    pub fn add_ref(&self) {
+    pub(crate) fn add_ref(&self) {
         let _ = self
             .inner
             .ref_count
@@ -193,7 +193,7 @@ impl<T: Asset> Handle<T> {
     }
 
     /// Decrement the logical reference count.
-    pub fn remove_ref(&self) {
+    pub(crate) fn remove_ref(&self) {
         decrement_ref_count(&self.inner.ref_count);
     }
 }

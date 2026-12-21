@@ -45,18 +45,16 @@ fn raft(app: &mut App, mass: f32, position: Vec3) -> Entity {
     app.world.insert(body, Collider3D::cuboid(size * 0.5));
     app.world.insert(
         body,
-        Transform3D {
-            position,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity()
+            .with_local_position(position)
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE),
     );
     app.world.insert(
         body,
-        WorldTransform3D {
-            position,
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .to_world(),
     );
     app.world
         .insert(body, Buoyancy::default().with_size(size).with_drag(4.0));

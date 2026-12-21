@@ -414,7 +414,7 @@ fn releasing_an_owner_stops_its_playbacks_its_way_and_reclaims_its_results() {
     let fading = montage_on("fading", 0.0, 0.5);
     let cut = montage_on("cut", 0.0, 0.5);
     let other = montage_on("other", 0.0, 0.5);
-    let owner = PlaybackOwner::from_raw(9);
+    let owner = acacia_core::engine::playback_owner_from_raw(9);
     let mut animator = animator();
     let options = MontagePlayOptions {
         owner,

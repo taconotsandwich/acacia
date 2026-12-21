@@ -7,7 +7,8 @@ use tracing_subscriber::Layer;
 use tracing_subscriber::layer::SubscriberExt;
 
 use super::*;
-use crate::{ZoneDimension, ZoneErrorCode, ZoneQuery, ZoneQueryBuffer, Zones};
+use crate::engine::Zones;
+use crate::{ZoneDimension, ZoneErrorCode, ZoneQuery, ZoneQueryBuffer};
 use acacia_core::{SettingOverride, SettingValue};
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
@@ -60,26 +61,29 @@ fn zone_layer_mask_names_and_masks_follow_domain_2() {
     assert_eq!(ZoneLayerMask::NONE.value(), 0);
     assert_eq!(ZoneLayerMask::ALL.value(), u32::MAX);
     assert_eq!(ZoneLayerMask::DEFAULT.value(), 1);
-    assert_eq!(ZoneLayerMask::name_to_layer(&world, "Default").unwrap(), 0);
-    assert_eq!(ZoneLayerMask::name_to_layer(&world, "Environment").unwrap(), 1);
-    assert_eq!(ZoneLayerMask::name_to_layer(&world, "Missing").unwrap(), -1);
-    assert!(ZoneLayerMask::name_to_layer(&world, " ").is_err());
+    assert_eq!(crate::engine::zone_layer_name_to_layer(&world, "Default").unwrap(), 0);
+    assert_eq!(
+        crate::engine::zone_layer_name_to_layer(&world, "Environment").unwrap(),
+        1
+    );
+    assert_eq!(crate::engine::zone_layer_name_to_layer(&world, "Missing").unwrap(), -1);
+    assert!(crate::engine::zone_layer_name_to_layer(&world, " ").is_err());
 
     assert_eq!(
-        ZoneLayerMask::layer_to_name(&world, 4).unwrap().as_deref(),
+        crate::engine::zone_layer_to_name(&world, 4).unwrap().as_deref(),
         Some("Audio")
     );
-    assert_eq!(ZoneLayerMask::layer_to_name(&world, 9).unwrap(), None);
-    assert!(ZoneLayerMask::layer_to_name(&world, -1).is_err());
-    assert!(ZoneLayerMask::layer_to_name(&world, 32).is_err());
+    assert_eq!(crate::engine::zone_layer_to_name(&world, 9).unwrap(), None);
+    assert!(crate::engine::zone_layer_to_name(&world, -1).is_err());
+    assert!(crate::engine::zone_layer_to_name(&world, 32).is_err());
 
     assert_eq!(ZoneLayerMask::get_mask(3).unwrap().value(), 8);
     assert!(ZoneLayerMask::get_mask(-1).is_err());
     assert!(ZoneLayerMask::get_mask(32).is_err());
 
-    let mask = ZoneLayerMask::names_to_mask(&world, &["Default", "Audio"]).unwrap();
+    let mask = crate::engine::zone_layer_names_to_mask(&world, &["Default", "Audio"]).unwrap();
     assert_eq!(u32::from(mask), 0b10001);
-    assert!(ZoneLayerMask::names_to_mask(&world, &["Unknown"]).is_err());
+    assert!(crate::engine::zone_layer_names_to_mask(&world, &["Unknown"]).is_err());
 }
 
 #[test]
@@ -213,7 +217,7 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     );
 
     // Profile unload/missing keeps geometry in snapshot with 0 override blocks.
-    assert!(handle.set_missing());
+    assert!(acacia_loader::engine::handle_set_missing(&handle));
     Zones::prepare(&mut world);
     let snap4 = crate::engine::snapshot_3d(&world);
     assert!(snap4.revision() > snap3.revision());

@@ -30,8 +30,7 @@ pub fn loaded_node_asset(handle: u64) -> Result<(AssetId, NodeFile), StatusCode>
         AssetState::Failed => {
             return Err(failure(
                 StatusCode::InvalidHandle,
-                &typed
-                    .error()
+                &acacia_loader::engine::handle_error(&typed)
                     .map(|e| e.to_string())
                     .unwrap_or_else(|| "node asset load failed".into()),
             ));

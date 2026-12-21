@@ -109,8 +109,8 @@ impl Fixture {
         NativeScriptHost::wire(&mut app).unwrap();
         PendingScriptFields::register(&mut app.world);
         let handle = Handle::new(acacia_core::AssetId::new());
-        assert!(handle.set_loading());
-        assert!(handle.set_loaded(Self::document()));
+        assert!(acacia_loader::engine::handle_set_loading(&handle));
+        assert!(acacia_loader::engine::handle_set_loaded(&handle, Self::document()));
         let canvas = app.world.spawn();
         app.world.add_component(
             canvas,
@@ -186,7 +186,7 @@ impl Fixture {
             .unwrap()
             .document_id
             .clone();
-        assert!(handle.reload_with(Self::document()));
+        assert!(acacia_loader::engine::handle_reload_with(&handle, Self::document()));
         self.app
             .world
             .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

@@ -27,11 +27,11 @@ fn spawn_root(world: &mut World, local: Transform3D) -> FfiEntity {
     world.add_component(e, local);
     world.add_component(
         e,
-        WorldTransform3D {
-            position: local.position,
-            rotation: local.rotation,
-            scale: local.scale,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(local.position)
+            .with_local_rotation(local.rotation)
+            .with_local_scale(local.scale)
+            .to_world(),
     );
     FfiEntity::from(e)
 }

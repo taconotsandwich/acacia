@@ -11,11 +11,11 @@ fn pick_2d_world_space_canvas_returns_node_without_camera2d() {
     let placement = r.app.world.spawn();
     r.app.world.add_component(
         placement,
-        WorldTransform2D {
-            position: Vec2::ZERO,
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::ZERO)
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::ONE)
+            .to_world(),
     );
     let entity = r.app.world.spawn();
     r.app

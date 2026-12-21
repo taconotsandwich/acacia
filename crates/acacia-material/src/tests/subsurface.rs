@@ -81,14 +81,11 @@ fn mapped_metal_participates_only_in_its_scheduled_output() {
     assert!(profile_usage(&world).packed);
     assert!(!profile_usage(&world).diffuse);
     let map = Handle::new(AssetId::new());
-    assert!(map.set_loading());
-    assert!(map.set_loaded(acacia_image::Texture {
-        width: 1,
-        height: 1,
-        format: acacia_image::ImageFormat::Rgba8,
-        data: vec![0, 255, 0, 255],
-        mips: Vec::new(),
-    }));
+    assert!(acacia_loader::engine::handle_set_loading(&map));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &map,
+        acacia_image::engine::texture_new(1, 1, acacia_image::ImageFormat::Rgba8, vec![0, 255, 0, 255], Vec::new(),)
+    ));
     world
         .resource_mut::<MaterialStore>()
         .get_mut::<PbrMaterial>(material_id)

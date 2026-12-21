@@ -145,8 +145,8 @@ fn setup_app() -> (acacia_app::App, AssetId, AssetId) {
 fn spawn_canvas(app: &mut acacia_app::App, markup: &str) -> Entity {
     let doc = Arc::new(acacia_ui_mount::test_support::document(markup));
     let handle = acacia_loader::Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded((*doc).clone());
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, (*doc).clone());
     let entity = app.world.spawn();
     app.world.insert(
         entity,

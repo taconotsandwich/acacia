@@ -55,8 +55,8 @@ fn nested_children_inherit_owner_before_admission_and_rejection_cleans_up() {
         )
         .unwrap();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(event("child", &["shared"]));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, event("child", &["shared"]));
     h.definitions.insert("child".into(), handle);
     let mut parents = Vec::new();
     for owner in [10, 20, 10] {
@@ -97,8 +97,8 @@ fn a_command_in_flight_retains_its_reservation_until_execution_finishes() {
         let mut h = Harness::new(8);
         h.audio.configure_concurrency("shared", settings(rule)).unwrap();
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(event("launched", &["shared"]));
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(&handle, event("launched", &["shared"]));
         h.definitions.insert("launched".into(), handle);
         let mut command = event("command", &["shared"]);
         command.instrument = Instrument::Command {
@@ -132,8 +132,8 @@ fn stopping_a_parent_stolen_by_its_child_does_not_leave_orphaned_reservations() 
         .configure_concurrency("shared", settings(ConcurrencyRule::StopOldest))
         .unwrap();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(event("child", &["shared"]));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, event("child", &["shared"]));
     h.definitions.insert("child".into(), handle);
     let mut parent = event("parent", &["shared"]);
     parent.instrument = Instrument::Nested {
@@ -165,8 +165,8 @@ fn a_nested_child_uses_inherited_position_for_its_initial_admission() {
         .unwrap();
     start(&mut h, current);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(event("child", &["shared"]));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, event("child", &["shared"]));
     h.definitions.insert("child".into(), handle);
     let mut parent = event("parent", &[]);
     parent.instrument = Instrument::Nested {

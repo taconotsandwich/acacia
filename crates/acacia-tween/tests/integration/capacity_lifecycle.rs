@@ -30,18 +30,22 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
             clock: TweenClock::Manual,
             ..Default::default()
         };
-        let blocker = TweenClip::delay(0.125)
-            .unwrap()
-            .append(TweenClip::callback(|_| panic!("rejected step ran a marker")))
-            .unwrap()
-            .with(TweenSettings {
-                repeat: TweenRepeat::restart(16).unwrap(),
-                ..settings.clone()
-            })
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
-        let before = blocker.get_snapshot(&world).unwrap();
+        let blocker = acacia_tween::engine::clip_play(
+            &TweenClip::delay(0.125)
+                .unwrap()
+                .append(acacia_tween::engine::clip_callback(|_| {
+                    panic!("rejected step ran a marker")
+                }))
+                .unwrap()
+                .with(TweenSettings {
+                    repeat: TweenRepeat::restart(16).unwrap(),
+                    ..settings.clone()
+                })
+                .unwrap(),
+            &mut world,
+        )
+        .unwrap();
+        let before = acacia_tween::engine::handle_get_snapshot(&blocker, &world).unwrap();
         let delivered = Arc::new(Mutex::new(Vec::new()));
         let mut handles = Vec::new();
         let mut waits = Vec::new();
@@ -52,38 +56,43 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
         ] {
             let entity = world.spawn();
             world.add_component(entity, Transform3D::identity());
-            let handle = TweenClip::to(
-                TweenTarget::local_position_3d(entity).unwrap(),
-                glam::Vec3::X,
-                1.,
-                TweenSettings {
-                    delay: 10.,
-                    ..settings.clone()
-                },
+            let handle = acacia_tween::engine::clip_play(
+                &TweenClip::to(
+                    TweenTarget::local_position_3d(entity).unwrap(),
+                    glam::Vec3::X,
+                    1.,
+                    TweenSettings {
+                        delay: 10.,
+                        ..settings.clone()
+                    },
+                )
+                .unwrap()
+                .append(acacia_tween::engine::clip_callback(|_| {
+                    panic!("invalid root ran a marker")
+                }))
+                .unwrap()
+                .with(settings.clone())
+                .unwrap(),
+                &mut world,
             )
-            .unwrap()
-            .append(TweenClip::callback(|_| panic!("invalid root ran a marker")))
-            .unwrap()
-            .with(settings.clone())
-            .unwrap()
-            .play(&mut world)
             .unwrap();
             let delivered = delivered.clone();
-            waits.push(Box::pin(handle.wait_async(&mut world, None).unwrap()));
-            handle
-                .on_terminated(&mut world, move |_, result| {
-                    assert_eq!(result.outcome, outcome);
-                    delivered.lock().unwrap().push(outcome);
-                })
-                .unwrap();
+            waits.push(Box::pin(
+                acacia_tween::engine::handle_wait_async(&handle, &mut world, None).unwrap(),
+            ));
+            acacia_tween::engine::handle_on_terminated(&handle, &mut world, move |_, result| {
+                assert_eq!(result.outcome, outcome);
+                delivered.lock().unwrap().push(outcome);
+            })
+            .unwrap();
             if outcome != TweenOutcome::BindingInvalidated {
-                handle.pause(&mut world).unwrap();
+                acacia_tween::engine::handle_pause(&handle, &mut world).unwrap();
             }
             match outcome {
                 TweenOutcome::Canceled => {
                     let token = acacia_tween::TweenCancellationToken::new();
                     token.cancel();
-                    drop(handle.wait_async(&mut world, Some(&token)).unwrap());
+                    drop(acacia_tween::engine::handle_wait_async(&handle, &mut world, Some(&token)).unwrap());
                 }
                 TweenOutcome::TargetDestroyed => {
                     world.despawn(entity);
@@ -102,7 +111,10 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
                 acacia_tween::runtime::advance(&mut world, 2., TweenClock::Manual, TweenUpdatePhase::Update)
             };
             assert_eq!(result, Err(TweenError::CapacityExceeded));
-            assert_eq!(blocker.get_snapshot(&world).unwrap(), before);
+            assert_eq!(
+                acacia_tween::engine::handle_get_snapshot(&blocker, &world).unwrap(),
+                before
+            );
             for (handle, outcome) in &handles {
                 assert_eq!(reported_outcome(&mut world, handle), *outcome);
             }
@@ -121,7 +133,7 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
             assert_eq!(report.released, if attempt == 0 { 6 } else { 0 });
             assert_eq!(delivered.lock().unwrap().len(), 3);
         }
-        blocker.kill(&mut world).unwrap();
+        acacia_tween::engine::handle_kill(&blocker, &mut world).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
         assert_eq!(TweenPlugin::get_statistics(&world), TweenStatistics::default());
     }

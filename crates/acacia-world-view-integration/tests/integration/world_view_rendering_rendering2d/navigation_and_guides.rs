@@ -205,11 +205,11 @@ fn frame_selected_uses_2d_transform_when_no_3d_transform_exists() {
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::new(12.0, -8.0),
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(12.0, -8.0))
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::ONE)
+            .to_world(),
     );
     renderer.entity_to_node.insert(entity, "selected-2d-node".to_string());
     renderer.set_selection(&["selected-2d-node".to_string()]);

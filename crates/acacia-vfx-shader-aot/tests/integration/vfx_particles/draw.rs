@@ -307,11 +307,11 @@ fn cpu_and_gpu_sorted_and_local_emitters_draw_the_same_pixels() {
     acacia_vfx::engine::effect::emission_mut(&mut effect).rate_over_time = ParticleValue::constant(0.0);
     acacia_vfx::engine::effect::initial_mut(&mut effect).lifetime = ParticleValue::constant(10.0);
     acacia_vfx::engine::effect::render_mut(&mut effect).sort = SortMode::ByDistance;
-    let transform = WorldTransform3D {
-        position: Vec3::new(0.25, -0.25, 5.0),
-        rotation: Quat::from_rotation_y(0.35),
-        scale: Vec3::ONE,
-    };
+    let transform = acacia_ecs::Transform3D::identity()
+        .with_local_position(Vec3::new(0.25, -0.25, 5.0))
+        .with_local_rotation(Quat::from_rotation_y(0.35))
+        .with_local_scale(Vec3::ONE)
+        .to_world();
 
     let render_backend = |backend| {
         let (mut app, target, emitter, _) = spawn_draw_app(&gpu, &effect, backend, transform, false);

@@ -161,7 +161,7 @@ fn loading_waits_for_all_layers_and_keeps_the_quantized_start() {
     let mut h = Harness::new(1);
     h.clip("short", 1000);
     let pending = Handle::new(AssetId::new());
-    pending.set_loading();
+    acacia_loader::engine::handle_set_loading(&pending);
     h.clips.insert("long".into(), pending.clone());
     let id = h.events.create(Arc::new(layered())).unwrap();
     h.events.start(id, Quantization::NextBeat).unwrap();
@@ -169,13 +169,10 @@ fn loading_waits_for_all_layers_and_keeps_the_quantized_start() {
     assert!(h.receiver.is_empty());
     assert_eq!(h.audio.voice_pool.virtual_count(), 0);
     h.render(100);
-    pending.set_loaded(AudioClip::buffered(
-        vec![0.5; 2000].into(),
-        48_000,
-        1,
-        2000,
-        2000.0 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loaded(
+        &pending,
+        AudioClip::buffered(vec![0.5; 2000].into(), 48_000, 1, 2000, 2000.0 / 48_000.0),
+    );
     h.tick();
     let start = h.beat.quantize(Quantization::NextBeat);
     assert!(start > 100);
@@ -443,8 +440,8 @@ fn invalid_later_clip_does_not_submit_the_valid_first_layer() {
     let mut h = Harness::new(1);
     h.clip("short", 1000);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(vec![0.5; 8].into(), 0, 1, 8, 0.0));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, AudioClip::buffered(vec![0.5; 8].into(), 0, 1, 8, 0.0));
     h.clips.insert("long".into(), handle);
     let id = start(&mut h, layered());
     h.tick();

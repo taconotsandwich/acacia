@@ -46,10 +46,9 @@ fn spawn_agent_2d(app: &mut App, position: Vec2) -> Entity {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        WorldTransform2D {
-            position,
-            ..WorldTransform2D::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(position)
+            .to_world(),
     );
     app.world.insert(entity, NavMeshAgent2D::default());
     entity
@@ -57,19 +56,13 @@ fn spawn_agent_2d(app: &mut App, position: Vec2) -> Entity {
 
 fn spawn_agent_3d(app: &mut App, position: Vec3) -> Entity {
     let entity = app.world.spawn();
+    app.world
+        .insert(entity, Transform3D::identity().with_local_position(position));
     app.world.insert(
         entity,
-        Transform3D {
-            position,
-            ..Transform3D::default()
-        },
-    );
-    app.world.insert(
-        entity,
-        WorldTransform3D {
-            position,
-            ..WorldTransform3D::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .to_world(),
     );
     app.world.insert(entity, NavMeshAgent3D::default());
     entity

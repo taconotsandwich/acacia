@@ -96,7 +96,7 @@ fn stop_after_a_playback_ended_keeps_its_result() {
 #[test]
 fn releasing_an_owner_ends_what_it_played_and_a_later_play_works() {
     let mut scene = Scene::new();
-    let owner = PlaybackOwner::from_raw(5);
+    let owner = acacia_core::engine::playback_owner_from_raw(5);
     let jump = scene.animator.play_state(
         JUMP,
         PlayStateOptions {
@@ -123,7 +123,7 @@ fn releasing_an_owner_ends_what_it_played_and_a_later_play_works() {
 #[test]
 fn releasing_an_owner_drops_its_queued_requests() {
     let mut scene = Scene::new();
-    let owner = PlaybackOwner::from_raw(5);
+    let owner = acacia_core::engine::playback_owner_from_raw(5);
     let jump = scene.animator.play_state(
         JUMP,
         PlayStateOptions {

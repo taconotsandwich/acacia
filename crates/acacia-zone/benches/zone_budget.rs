@@ -2,7 +2,8 @@ use std::cell::RefCell;
 use std::hint::black_box;
 
 use acacia_benchmark_support::{Instructions, criterion_case};
-use acacia_zone::{self as zone_api, ZoneLayerMask, ZoneQueryBuffer, Zones};
+use acacia_zone::engine::Zones;
+use acacia_zone::{self as zone_api, ZoneLayerMask, ZoneQueryBuffer};
 use criterion::{BatchSize, Criterion};
 
 #[path = "support/zone.rs"]

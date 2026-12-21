@@ -566,11 +566,9 @@ fn a_local_key_is_placed_and_edited_in_its_parents_frame() {
     let mut world = world();
     let parent = node(
         &mut world,
-        Transform3D {
-            position: Vec3::new(5.0, 0.0, 0.0),
-            scale: Vec3::splat(2.0),
-            ..Default::default()
-        },
+        Transform3D::identity()
+            .with_local_position(Vec3::new(5.0, 0.0, 0.0))
+            .with_local_scale(Vec3::splat(2.0)),
     );
     let child = node(&mut world, Transform3D::default());
     world.add_component(child, Parent(parent));

@@ -79,8 +79,11 @@ fn cpu_visibility_follows_skin_motion_outside_bind_pose() {
         acacia_ecs::engine::world_transform_3d(Vec3::new(100.0, 0.0, 5.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
     let mesh = acacia_loader::Handle::new(acacia_core::AssetId::new());
-    mesh.set_loading();
-    assert!(mesh.set_loaded(triangle_mesh(MeshVertexAttributes::Position)));
+    acacia_loader::engine::handle_set_loading(&mesh);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &mesh,
+        triangle_mesh(MeshVertexAttributes::Position)
+    ));
     world.insert(
         entity,
         MeshFilter {

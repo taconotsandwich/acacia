@@ -28,8 +28,8 @@ fn clip() -> AudioClip {
 
 fn loaded() -> Handle<AudioClip> {
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(clip()));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, clip()));
     handle
 }
 
@@ -42,8 +42,9 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
         app.world
             .register_component::<acacia_ecs::WorldTransform2D>("WorldTransform2D");
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(
+            &handle,
             AudioClip::buffered(vec![0.25; 128].into(), 48_000, 4, 32, 0.0)
                 .with_ambisonic_format(Some(acacia_audio_core::AmbisonicFormat::Ambix))
                 .unwrap(),
@@ -65,21 +66,19 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
             app.world.add_component(entity, AudioSource3D { settings });
             app.world.add_component(
                 entity,
-                acacia_ecs::WorldTransform3D {
-                    position,
-                    rotation,
-                    ..Default::default()
-                },
+                acacia_ecs::Transform3D::identity()
+                    .with_local_position(position)
+                    .with_local_rotation(rotation)
+                    .to_world(),
             );
         } else {
             app.world.add_component(entity, AudioSource2D { settings });
             app.world.add_component(
                 entity,
-                acacia_ecs::WorldTransform2D {
-                    position: position.truncate(),
-                    rotation: 0.5,
-                    ..Default::default()
-                },
+                acacia_ecs::Transform2D::identity()
+                    .with_local_position(position.truncate())
+                    .with_local_rotation(0.5)
+                    .to_world(),
             );
         }
         app.run_once();
@@ -98,7 +97,7 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
 fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
     let (mut app, rx) = setup(8);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
@@ -129,7 +128,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
     app.run_once();
     app.run_once();
     assert!(rx.is_empty());
-    handle.set_loaded(clip());
+    acacia_loader::engine::handle_set_loaded(&handle, clip());
     app.run_once();
     let AudioCommand::PlayVoice { voice_id, start, .. } = rx.try_recv().unwrap() else {
         panic!("play command")

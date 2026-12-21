@@ -71,7 +71,7 @@ impl ClipStreamCache {
         let result = entry
             .sample
             .get_or_insert_with(|| {
-                if let Some(error) = entry.handle.error() {
+                if let Some(error) = acacia_loader::engine::handle_error(&entry.handle) {
                     Err(ClipSampleError::LoadFailed {
                         asset: id,
                         reason: error.to_string(),

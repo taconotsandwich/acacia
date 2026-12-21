@@ -1,5 +1,5 @@
 use acacia_core::ComponentTypeId;
-use acacia_ecs::{FixedTimestep, WorldTransform3D};
+use acacia_ecs::FixedTimestep;
 use glam::{Vec2, Vec3};
 
 use super::*;
@@ -23,10 +23,7 @@ fn water_at(app: &mut App, surface: WaterSurface, origin: Vec3) -> acacia_core::
     app.world.insert(entity, surface);
     app.world.insert(
         entity,
-        WorldTransform3D {
-            position: origin,
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::engine::world_transform_3d(origin, glam::Quat::IDENTITY, Vec3::ONE),
     );
     entity
 }

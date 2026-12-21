@@ -169,10 +169,9 @@ fn gpu_cull_sort_and_pack_matches_cpu_reference_order_on_readback() {
         app.world.add_component(entity, renderer);
         app.world.add_component(
             entity,
-            WorldTransform2D {
-                position: item.pos,
-                ..Default::default()
-            },
+            acacia_ecs::Transform2D::identity()
+                .with_local_position(item.pos)
+                .to_world(),
         );
         if item.ysort {
             app.world.add_component(entity, YSort);
@@ -260,10 +259,9 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
     app.world.add_component(tile_entity, tilemap);
     app.world.add_component(
         tile_entity,
-        WorldTransform2D {
-            position: Vec2::splat(-32.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::splat(-32.0))
+            .to_world(),
     );
 
     let red = sprite_of(atlas(&mut app, &gpu, [255, 0, 0, 255]), 16.0);
@@ -276,10 +274,9 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
         .add_component(behind, SpriteRenderer::new(red).with_sort_layer(0).with_order(0));
     app.world.add_component(
         behind,
-        WorldTransform2D {
-            position: Vec2::new(-20.0, 0.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(-20.0, 0.0))
+            .to_world(),
     );
     // Tied with tilemap (layer 1, order 0): contributor draws before sprites on tie,
     // so green paints ON TOP of the white tilemap.
@@ -288,10 +285,9 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
         .add_component(tied, SpriteRenderer::new(green).with_sort_layer(1).with_order(0));
     app.world.add_component(
         tied,
-        WorldTransform2D {
-            position: Vec2::new(0.0, 0.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(0.0, 0.0))
+            .to_world(),
     );
     // In front of tilemap (layer 2): paints ON TOP of the white tilemap.
     let front = app.world.spawn();
@@ -299,10 +295,9 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
         .add_component(front, SpriteRenderer::new(blue).with_sort_layer(2).with_order(0));
     app.world.add_component(
         front,
-        WorldTransform2D {
-            position: Vec2::new(20.0, 0.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(20.0, 0.0))
+            .to_world(),
     );
 
     let output = texture(
@@ -345,10 +340,9 @@ fn panning_and_moving_subset_updates_gpu_table_incrementally() {
     app.world.add_component(distant, SpriteRenderer::new(blue));
     app.world.add_component(
         distant,
-        WorldTransform2D {
-            position: Vec2::new(200.0, 0.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(200.0, 0.0))
+            .to_world(),
     );
 
     let output = texture(

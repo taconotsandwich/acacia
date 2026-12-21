@@ -67,8 +67,7 @@ impl WatchedSource {
             let bytes = std::fs::read(&self.path).map_err(|error| format!("hot reload '{src}' failed: {error}"))?;
             let replacement = VideoClip::from_bytes_internal(&bytes)
                 .map_err(|error| format!("hot reload '{src}' failed: {error}"))?;
-            handle
-                .reload_with(replacement)
+            acacia_loader::engine::handle_reload_with(&handle, replacement)
                 .then_some(())
                 .ok_or_else(|| format!("hot reload '{src}' lost the loaded asset handle"))
         };
@@ -173,8 +172,7 @@ pub(super) fn load_clip(
     let id = AssetId::from_uuid(Uuid::new_v5(&namespace, path.as_os_str().as_encoded_bytes()));
     let handle = server.load_from_bytes::<VideoClip>(id, &bytes);
     if handle.state() == AssetState::Failed {
-        let detail = handle
-            .error()
+        let detail = acacia_loader::engine::handle_error(&handle)
             .map(|error| error.to_string())
             .unwrap_or_else(|| "unknown loader error".to_string());
         drop(handle);

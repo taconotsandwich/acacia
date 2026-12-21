@@ -24,8 +24,8 @@ const COLORS: [[f32; 4]; 6] = [
 /// Spawn one cube per marker, each coloured from [`COLORS`].
 pub(super) fn spawn(world: &mut World, markers: &PreviewMarkers) -> Vec<Entity> {
     let mesh = Handle::<Mesh>::new(AssetId::new());
-    mesh.set_loading();
-    mesh.set_loaded(cube_mesh());
+    acacia_loader::engine::handle_set_loading(&mesh);
+    acacia_loader::engine::handle_set_loaded(&mesh, cube_mesh());
     let materials: [MaterialId; 6] = std::array::from_fn(|index| {
         MaterialId(AssetId::from_stable_name(&format!(
             "acacia://editor/skeleton-preview/color/{index}"

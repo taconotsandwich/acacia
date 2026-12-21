@@ -17,24 +17,30 @@ fn scene() -> (App, Entity, Handle<Skeleton>) {
     app.add_plugin(AnimationRuntimePlugin);
     install(&mut app);
     let skeleton = Handle::new(AssetId::new());
-    skeleton.set_loading();
-    assert!(skeleton.set_loaded(engine::skeleton_new(
-        vec!["root".into()],
-        vec![-1],
-        vec![BoneTransform::IDENTITY],
-        vec![glam::Mat4::IDENTITY]
-    )));
+    acacia_loader::engine::handle_set_loading(&skeleton);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &skeleton,
+        engine::skeleton_new(
+            vec!["root".into()],
+            vec![-1],
+            vec![BoneTransform::IDENTITY],
+            vec![glam::Mat4::IDENTITY]
+        )
+    ));
     let graph = Handle::new(AssetId::new());
-    graph.set_loading();
-    assert!(graph.set_loaded(engine::graph_new(
-        skeleton.id(),
-        vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }],
-        ParameterLayout::default(),
-        vec![],
-        1,
-        0,
-        vec![],
-    )));
+    acacia_loader::engine::handle_set_loading(&graph);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &graph,
+        engine::graph_new(
+            skeleton.id(),
+            vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }],
+            ParameterLayout::default(),
+            vec![],
+            1,
+            0,
+            vec![],
+        )
+    ));
     let entity = app.world.spawn();
     app.world.insert(entity, engine::animator_from_graph_handle(graph));
     app.world.insert(
@@ -94,7 +100,7 @@ fn capture_and_restore_run_at_update_boundaries_and_keep_primary_assets_pinned()
         script(&mut app.world, || acacia_animation_checkpoint_status(id)),
         StatusCode::Ok
     );
-    assert_eq!(skeleton.ref_count(), 3);
+    assert_eq!(acacia_loader::engine::handle_ref_count(&skeleton), 3);
     let saved = AnimationCheckpoint::capture(&app.world, entity)
         .unwrap()
         .to_bytes()
@@ -129,9 +135,9 @@ fn capture_and_restore_run_at_update_boundaries_and_keep_primary_assets_pinned()
         saved
     );
     app.world.despawn(entity);
-    assert_eq!(skeleton.ref_count(), 2);
+    assert_eq!(acacia_loader::engine::handle_ref_count(&skeleton), 2);
     assert_eq!(acacia_animation_checkpoint_release(id), StatusCode::Ok);
-    assert_eq!(skeleton.ref_count(), 1);
+    assert_eq!(acacia_loader::engine::handle_ref_count(&skeleton), 1);
     assert_eq!(acacia_animation_checkpoint_release(id), StatusCode::Ok);
 }
 
@@ -146,8 +152,8 @@ fn checkpoint_rejects_changed_skeleton_and_dead_entity_without_partial_restore()
         StatusCode::Ok
     );
     let replacement = Handle::new(AssetId::new());
-    replacement.set_loading();
-    replacement.set_loaded(skeleton.get().unwrap().as_ref().clone());
+    acacia_loader::engine::handle_set_loading(&replacement);
+    acacia_loader::engine::handle_set_loaded(&replacement, skeleton.get().unwrap().as_ref().clone());
     app.world.insert(entity, SkeletonRef { skeleton: replacement });
     app.world
         .get_component_mut::<Animator3D>(entity)
@@ -187,7 +193,7 @@ fn pending_disposal_failed_capture_and_engine_teardown_do_not_leak_tokens() {
         script(&mut app.world, || acacia_animation_checkpoint_status(cancelled)),
         StatusCode::InvalidArgument
     );
-    assert_eq!(skeleton.ref_count(), 2);
+    assert_eq!(acacia_loader::engine::handle_ref_count(&skeleton), 2);
     let failed = request(&mut app.world, entity);
     app.world.remove::<PoseOutput>(entity);
     capture_pending(&mut app.world);
@@ -202,9 +208,9 @@ fn pending_disposal_failed_capture_and_engine_teardown_do_not_leak_tokens() {
     app.world.insert(entity, PoseOutput::new(1));
     let live = request(&mut app.world, entity);
     capture_pending(&mut app.world);
-    assert_eq!(skeleton.ref_count(), 3);
+    assert_eq!(acacia_loader::engine::handle_ref_count(&skeleton), 3);
     drop(app);
-    assert_eq!(skeleton.ref_count(), 1);
+    assert_eq!(acacia_loader::engine::handle_ref_count(&skeleton), 1);
     assert!(OWNERS.with(live, |_| ()).is_none());
     assert!(OWNERS.with(failed, |_| ()).is_none());
     acacia_animation_checkpoint_release(live);

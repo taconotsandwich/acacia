@@ -111,20 +111,23 @@ fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files(
     let (mut world, rx) = super::support::audio_world_with_config(config.clone());
     rx.try_iter().for_each(drop);
     let asset = Handle::<AudioClip>::new(AssetId::new());
-    asset.set_loading();
+    acacia_loader::engine::handle_set_loading(&asset);
     let mut encoded = super::support::generate_pcm16_wav_bytes(48_000, 1, 100_000);
     for sample in encoded[44..].as_chunks_mut::<2>().0 {
         sample.copy_from_slice(&8192i16.to_le_bytes());
     }
-    asset.set_loaded(AudioClip::streaming_encoded(
-        "missing-graph-source.wav".into(),
-        AudioCodec::Wav,
-        encoded.into(),
-        48_000,
-        1,
-        100_000,
-        100_000.0 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loaded(
+        &asset,
+        AudioClip::streaming_encoded(
+            "missing-graph-source.wav".into(),
+            AudioCodec::Wav,
+            encoded.into(),
+            48_000,
+            1,
+            100_000,
+            100_000.0 / 48_000.0,
+        ),
+    );
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&asset));
     drop(asset);
     let mut definition = AudioSourceGraphDefinition::default();

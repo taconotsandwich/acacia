@@ -17,13 +17,16 @@ const DT: f32 = 0.125;
 /// A clip of two quarter-second frames, played `repeat_count` times.
 fn clip(repeat_count: u32) -> Handle<SpriteAnimationClip> {
     let handle = Handle::<SpriteAnimationClip>::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(SpriteAnimationClip {
-        frames: (0..2).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
-        frame_offsets: vec![0.0, 0.25, 0.5],
-        repeat_count,
-        direction: PlaybackDirection::Forward,
-    }));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        SpriteAnimationClip {
+            frames: (0..2).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
+            frame_offsets: vec![0.0, 0.25, 0.5],
+            repeat_count,
+            direction: PlaybackDirection::Forward,
+        }
+    ));
     handle
 }
 

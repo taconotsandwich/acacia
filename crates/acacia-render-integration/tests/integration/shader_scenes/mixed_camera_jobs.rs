@@ -303,10 +303,9 @@ fn a_camera2d_with_no_job_of_its_own_draws_its_layer_over_the_camera3d() {
     );
     app.world.add_component(
         camera2d,
-        WorldTransform2D {
-            position: Vec2::new(32.0, 0.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(32.0, 0.0))
+            .to_world(),
     );
     let pixels = render(&mut app, &target, &gpu);
     // Sees world x in [0, 64]: the tile covers the left half.
@@ -358,11 +357,11 @@ pub(super) fn world_space_app(
         .add_component(blue_box, MeshRenderer::default().with_material(material));
     app.world.add_component(
         blue_box,
-        WorldTransform3D {
-            position: Vec3::new(-16.0, 0.0, 10.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(32.0, 32.0, 1.0),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(-16.0, 0.0, 10.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::new(32.0, 32.0, 1.0))
+            .to_world(),
     );
     (extra.setup)(&mut app);
     (app, target, camera3d, sprite)
@@ -385,11 +384,11 @@ pub(super) fn look_at_z0_from_z111(app: &mut App, camera3d: Entity) {
             near: 0.1,
             far: 1000.0,
         });
-    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 111.0),
-        rotation: Quat::from_rotation_y(PI),
-        scale: Vec3::ONE,
-    };
+    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = acacia_ecs::Transform3D::identity()
+        .with_local_position(Vec3::new(0.0, 0.0, 111.0))
+        .with_local_rotation(Quat::from_rotation_y(PI))
+        .with_local_scale(Vec3::ONE)
+        .to_world();
 }
 
 #[test]
@@ -438,10 +437,9 @@ fn a_camera3d_draws_the_sprites_it_sees_in_world_space_behind_nearer_meshes() {
     );
     app.world.add_component(
         camera2d,
-        WorldTransform2D {
-            position: Vec2::new(1000.0, 0.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(1000.0, 0.0))
+            .to_world(),
     );
     check(
         &mut app,

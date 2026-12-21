@@ -3,13 +3,13 @@ use acacia_core::AssetId;
 use acacia_image::ImageFormat;
 
 fn rgba_face(width: u32, height: u32) -> Texture {
-    Texture {
+    acacia_image::engine::texture_new(
         width,
         height,
-        format: ImageFormat::Rgba8,
-        data: vec![0u8; (width * height * 4) as usize],
-        mips: Vec::new(),
-    }
+        ImageFormat::Rgba8,
+        vec![0u8; (width * height * 4) as usize],
+        Vec::new(),
+    )
 }
 
 #[test]
@@ -40,8 +40,7 @@ fn validate_rejects_size_mismatch() {
 #[test]
 fn validate_rejects_format_mismatch() {
     let mut faces: Vec<_> = (0..6).map(|_| rgba_face(4, 4)).collect();
-    faces[1].format = ImageFormat::Bc7;
-    faces[1].data = vec![0u8; 16];
+    faces[1] = acacia_image::engine::texture_new(4, 4, ImageFormat::Bc7, vec![0u8; 16], Vec::new());
     let refs: Vec<&Texture> = faces.iter().collect();
     let err = validate_cubemap_faces(&refs).unwrap_err();
     assert!(err.contains("format"), "{err}");
@@ -50,12 +49,12 @@ fn validate_rejects_format_mismatch() {
 #[test]
 fn validate_rejects_complete_images_with_too_many_mips() {
     let mut face = rgba_face(1, 1);
-    face.mips.push(acacia_image::ImageMip {
+    acacia_image::engine::texture_mips_mut(&mut face).push(acacia_image::ImageMip {
         width: 1,
         height: 1,
         data: vec![0; 4],
     });
-    assert!(face.is_data_complete());
+    assert!(acacia_image::engine::texture_is_data_complete(&face));
     let error = validate_cubemap_faces(&[&face; 6]).unwrap_err();
     assert!(error.contains("more mips"), "{error}");
 }
@@ -124,8 +123,11 @@ fn a_sky_whose_faces_have_not_loaded_draws_nothing() {
 fn loaded_faces(sky: SkyCubemapSource, width: u32, height: u32) -> [Handle<Texture>; 6] {
     sky.faces.map(|id| {
         let handle = Handle::new(id);
-        assert!(handle.set_loading());
-        assert!(handle.set_loaded(rgba_face(width, height)));
+        assert!(acacia_loader::engine::handle_set_loading(&handle));
+        assert!(acacia_loader::engine::handle_set_loaded(
+            &handle,
+            rgba_face(width, height)
+        ));
         handle
     })
 }
@@ -171,12 +173,11 @@ fn selecting_a_sky_without_loaded_faces_clears_the_previous_sky() {
 fn a_failed_face_does_not_keep_the_previous_sky_draw() {
     let selected = sky(1.0);
     let handles = selected.faces.map(Handle::<Texture>::new);
-    assert!(handles[0].set_loading());
-    assert!(
-        handles[0].set_failed(std::sync::Arc::new(acacia_loader::AssetError::NotFound(
-            "missing sky face".to_string()
-        ),))
-    );
+    assert!(acacia_loader::engine::handle_set_loading(&handles[0]));
+    assert!(acacia_loader::engine::handle_set_failed(
+        &handles[0],
+        std::sync::Arc::new(acacia_loader::AssetError::NotFound("missing sky face".to_string()),)
+    ));
     let mut world = World::new();
     stale_owned_sky(&mut world, selected);
     world.resource_mut::<SkyboxLoadState>().pending = Some((selected, handles));
@@ -191,7 +192,7 @@ fn a_failed_face_does_not_keep_the_previous_sky_draw() {
 fn a_rejected_face_can_recover_under_the_same_asset_id() {
     let selected = sky(1.0);
     let handles = loaded_faces(selected, 4, 4);
-    assert!(handles[0].reload_with(rgba_face(4, 8)));
+    assert!(acacia_loader::engine::handle_reload_with(&handles[0], rgba_face(4, 8)));
     let repaired = handles[0].clone();
     let mut world = World::new();
     world.insert_resource(AuthoredSkyCubemap(Some(selected)));
@@ -203,7 +204,7 @@ fn a_rejected_face_can_recover_under_the_same_asset_id() {
     load_skybox_cubemap(&mut world);
     assert_eq!(world.resource::<SkyboxLoadState>().applied_for, Some(selected));
 
-    assert!(repaired.reload_with(rgba_face(4, 4)));
+    assert!(acacia_loader::engine::handle_reload_with(&repaired, rgba_face(4, 4)));
     load_skybox_cubemap(&mut world);
 
     // The repaired images pass validation and wait for GPU prerequisites.
@@ -234,9 +235,12 @@ fn unchanged_rejected_payloads_are_reused_but_equal_bytes_in_a_new_arc_are_reche
         "unchanged rejected images must not repeat invalidation",
     );
 
-    assert!(reloaded.reload_with(rgba_face(4, 8)));
+    assert!(acacia_loader::engine::handle_reload_with(&reloaded, rgba_face(4, 8)));
     let replacement = reloaded.get().unwrap();
-    assert_eq!(replacement.data, original.data);
+    assert_eq!(
+        acacia_image::engine::texture_data(&replacement),
+        acacia_image::engine::texture_data(&original)
+    );
     assert!(!std::sync::Arc::ptr_eq(&original, &replacement));
     load_skybox_cubemap(&mut world);
 

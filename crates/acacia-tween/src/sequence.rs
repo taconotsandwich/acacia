@@ -46,18 +46,18 @@ impl TweenSequence {
     pub fn append_interval(&mut self, seconds: f64) -> Result<&mut Self, TweenError> {
         self.append(TweenClip::delay(seconds)?)
     }
-    pub fn append_callback(
+    pub(crate) fn append_callback(
         &mut self,
         callback: impl Fn(&mut World) + Send + Sync + 'static,
     ) -> Result<&mut Self, TweenError> {
-        self.append(TweenClip::callback(callback))
+        self.append(TweenClip::native_callback(callback))
     }
-    pub fn insert_callback(
+    pub(crate) fn insert_callback(
         &mut self,
         at_seconds: f64,
         callback: impl Fn(&mut World) + Send + Sync + 'static,
     ) -> Result<&mut Self, TweenError> {
-        self.insert(at_seconds, TweenClip::callback(callback))
+        self.insert(at_seconds, TweenClip::native_callback(callback))
     }
     pub fn with(&mut self, settings: TweenSettings) -> Result<&mut Self, TweenError> {
         self.require_editable()?;
@@ -70,10 +70,10 @@ impl TweenSequence {
         }
         Ok(self.clip.clone())
     }
-    pub fn play(&mut self, world: &mut World) -> Result<TweenHandle, TweenError> {
+    pub(crate) fn play(&mut self, world: &mut World) -> Result<TweenHandle, TweenError> {
         self.play_with(world, &TweenBindings::new())
     }
-    pub fn play_with(&mut self, world: &mut World, bindings: &TweenBindings) -> Result<TweenHandle, TweenError> {
+    pub(crate) fn play_with(&mut self, world: &mut World, bindings: &TweenBindings) -> Result<TweenHandle, TweenError> {
         if self.disposed || self.playback.as_ref().is_some_and(|handle| handle.is_active(world)) {
             return Err(TweenError::InvalidComposition);
         }
@@ -82,14 +82,14 @@ impl TweenSequence {
         self.started = true;
         Ok(handle)
     }
-    pub fn play_async(
+    pub(crate) fn play_async(
         &mut self,
         world: &mut World,
         cancellation: Option<&TweenCancellationToken>,
     ) -> Result<TweenWait, TweenError> {
         self.play(world)?.wait_async(world, cancellation)
     }
-    pub fn play_async_with(
+    pub(crate) fn play_async_with(
         &mut self,
         world: &mut World,
         bindings: &TweenBindings,
@@ -97,13 +97,13 @@ impl TweenSequence {
     ) -> Result<TweenWait, TweenError> {
         self.play_with(world, bindings)?.wait_async(world, cancellation)
     }
-    pub fn kill(&self, world: &mut World) -> Result<(), TweenError> {
+    pub(crate) fn kill(&self, world: &mut World) -> Result<(), TweenError> {
         if let Some(handle) = &self.playback {
             handle.kill(world)?;
         }
         Ok(())
     }
-    pub fn dispose(&mut self, world: &mut World) -> Result<(), TweenError> {
+    pub(crate) fn dispose(&mut self, world: &mut World) -> Result<(), TweenError> {
         if !self.disposed {
             self.kill(world)?;
             self.disposed = true;

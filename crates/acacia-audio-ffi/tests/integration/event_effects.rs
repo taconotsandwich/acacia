@@ -7,14 +7,11 @@ fn event_effect_ffi_validates_ownership_and_updates_the_initial_voice_preset() {
     world.insert_resource(events);
     let asset = asset_with_effects(vec![AudioEffectConfig::Gain { gain_db: -6.0 }.into()]);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(
-        std::sync::Arc::from([0.5; 128]),
-        48_000,
-        1,
-        128,
-        128.0 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(std::sync::Arc::from([0.5; 128]), 48_000, 1, 128, 128.0 / 48_000.0),
+    );
     let clip = alloc_asset_handle(UntypedHandle::from_typed(&handle));
     let id = enter_world(&mut world, |scope| {
         let id = create(asset);

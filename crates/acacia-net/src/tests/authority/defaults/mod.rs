@@ -19,11 +19,10 @@ fn ctx(world: &World) -> ValidationCtx<'_> {
 fn local_transform_2d_validator_accepts_within_speed() {
     let world = World::new();
     let prev = Transform2D::identity();
-    let curr = Transform2D {
-        position: Vec2::new(1.0, 0.0),
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    };
+    let curr = Transform2D::identity()
+        .with_local_position(Vec2::new(1.0, 0.0))
+        .with_local_rotation(0.0)
+        .with_local_scale(Vec2::ONE);
     assert!(curr.validate(&prev, 1.0, &ctx(&world)).is_ok());
 }
 
@@ -34,11 +33,10 @@ fn local_transform_2d_validator_rejects_speed_hack() {
     let mut c = ValidationCtx::defaults(&world);
     c.max_speed = 50.0;
     let prev = Transform2D::identity();
-    let curr = Transform2D {
-        position: Vec2::new(100.0, 0.0),
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    };
+    let curr = Transform2D::identity()
+        .with_local_position(Vec2::new(100.0, 0.0))
+        .with_local_rotation(0.0)
+        .with_local_scale(Vec2::ONE);
     let result = curr.validate(&prev, 0.001, &c);
     assert_eq!(result, Err(ViolationKind::SpeedHack));
 }
@@ -48,11 +46,10 @@ fn local_transform_2d_validator_rejects_speed_hack() {
 fn local_transform_validator_accepts_within_speed() {
     let world = World::new();
     let prev = Transform3D::identity();
-    let curr = Transform3D {
-        position: Vec3::new(1.0, 0.0, 0.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let curr = Transform3D::identity()
+        .with_local_position(Vec3::new(1.0, 0.0, 0.0))
+        .with_local_rotation(Quat::IDENTITY)
+        .with_local_scale(Vec3::ONE);
     // 1m at dt=1.0 means 1 m/s, well under the default 50 m/s cap.
     assert!(curr.validate(&prev, 1.0, &ctx(&world)).is_ok());
 }
@@ -66,11 +63,10 @@ fn local_transform_validator_rejects_speed_hack() {
     let mut c = ValidationCtx::defaults(&world);
     c.max_speed = 50.0;
     let prev = Transform3D::identity();
-    let curr = Transform3D {
-        position: Vec3::new(100.0, 0.0, 0.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let curr = Transform3D::identity()
+        .with_local_position(Vec3::new(100.0, 0.0, 0.0))
+        .with_local_rotation(Quat::IDENTITY)
+        .with_local_scale(Vec3::ONE);
     // dt = 1ms = 0.001s. 50 m/s * 0.001 = 0.05m max -- 100m is a hack.
     let dt = 0.001_f32;
     let result = curr.validate(&prev, dt, &c);

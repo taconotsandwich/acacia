@@ -18,7 +18,10 @@ pub(super) fn with_bound_world<R>(world: &mut World, test: impl FnOnce() -> R) -
 
 pub(super) fn make_loaded_text_handle(text: &str) -> u64 {
     let handle = Handle::<Text>::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(Text::new(text.to_string())));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        Text::new(text.to_string())
+    ));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }

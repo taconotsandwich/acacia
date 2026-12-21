@@ -193,8 +193,11 @@ fn a_failed_clip_loses_the_playback() {
         "a clip that has not loaded yet only holds",
     );
 
-    assert!(failed.set_loading());
-    assert!(failed.set_failed(Arc::new(AssetError::NotFound("clip".into()))));
+    assert!(acacia_loader::engine::handle_set_loading(&failed));
+    assert!(acacia_loader::engine::handle_set_failed(
+        &failed,
+        Arc::new(AssetError::NotFound("clip".into()))
+    ));
     player.tick(0.1);
 
     assert_eq!(player.playback_status(playback), PlaybackStatus::TARGET_LOST);
@@ -207,7 +210,7 @@ fn a_missing_clip_loses_the_playback() {
     let mut player = Animator2D::new(missing.clone());
     let playback = player.play_owned(missing.clone(), owned());
 
-    assert!(missing.set_missing());
+    assert!(acacia_loader::engine::handle_set_missing(&missing));
     player.tick(0.1);
 
     assert_eq!(player.playback_status(playback), PlaybackStatus::TARGET_LOST);
@@ -230,8 +233,11 @@ fn a_direct_play_on_a_failed_clip_keeps_its_state() {
     let mut player = Animator2D::new(failed.clone());
     player.play(failed.clone());
 
-    assert!(failed.set_loading());
-    assert!(failed.set_failed(Arc::new(AssetError::NotFound("clip".into()))));
+    assert!(acacia_loader::engine::handle_set_loading(&failed));
+    assert!(acacia_loader::engine::handle_set_failed(
+        &failed,
+        Arc::new(AssetError::NotFound("clip".into()))
+    ));
     player.tick(0.1);
 
     assert!(player.is_playing());

@@ -133,10 +133,9 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
     app.world.add_component(entity, terrain);
     app.world.add_component(
         entity,
-        WorldTransform2D {
-            scale: if reflected { Vec2::new(-1.0, 1.0) } else { Vec2::ONE },
-            ..WorldTransform2D::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_scale(if reflected { Vec2::new(-1.0, 1.0) } else { Vec2::ONE })
+            .to_world(),
     );
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());

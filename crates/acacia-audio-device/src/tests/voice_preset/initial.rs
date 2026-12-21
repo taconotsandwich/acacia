@@ -51,8 +51,11 @@ fn options(names: &[&str]) -> AudioPlayOptions {
 
 fn impulse(gain: f32) -> Handle<AudioClip> {
     let handle = Handle::new(acacia_core::AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(std::sync::Arc::from([gain]), 1_000, 1, 1, 0.001));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(std::sync::Arc::from([gain]), 1_000, 1, 1, 0.001),
+    );
     handle
 }
 
@@ -76,11 +79,14 @@ fn initial_presets_hold_source_time_and_install_all_assets_before_rendering() {
     assert_eq!(monitor.read().state, AudioRenderState::Scheduled);
     let first = impulse(0.25);
     let second = Handle::new(acacia_core::AssetId::new());
-    second.set_loading();
+    acacia_loader::engine::handle_set_loading(&second);
     audio.update_impulse_responses(|name| Ok(if name == "first" { first.clone() } else { second.clone() }));
     assert!(commands.is_empty());
     silence(&mut engine, &monitor);
-    second.set_loaded(AudioClip::buffered(std::sync::Arc::from([0.5]), 1_000, 1, 1, 0.001));
+    acacia_loader::engine::handle_set_loaded(
+        &second,
+        AudioClip::buffered(std::sync::Arc::from([0.5]), 1_000, 1, 1, 0.001),
+    );
     audio.update_impulse_responses(|_| panic!("resolved handles remain owned"));
     assert_eq!(audio.preset_load_state(voice), Some(&EffectLoadState::Ready));
     let command = commands.recv().unwrap();
@@ -179,7 +185,7 @@ fn failed_initial_presets_cancel_every_member_of_a_waiting_group() {
         .unwrap();
     engine.apply_command(commands.recv().unwrap()).unwrap();
     let waiting = Handle::new(acacia_core::AssetId::new());
-    waiting.set_loading();
+    acacia_loader::engine::handle_set_loading(&waiting);
     audio.update_impulse_responses(|name| {
         if name == "missing" {
             Err(AudioError::Decode("missing impulse".into()))
@@ -218,13 +224,16 @@ fn grouped_layers_start_together_after_every_initial_preset_is_installed() {
     let second_monitor = audio.voice_monitor(voices[1]).unwrap();
     let first = impulse(0.25);
     let second = Handle::new(acacia_core::AssetId::new());
-    second.set_loading();
+    acacia_loader::engine::handle_set_loading(&second);
     audio.update_impulse_responses(|name| Ok(if name == "first" { first.clone() } else { second.clone() }));
     engine.apply_command(commands.recv().unwrap()).unwrap();
     silence(&mut engine, &first_monitor);
     assert_eq!(second_monitor.played_seconds(), 0.0);
     assert!(gate.sample().is_none());
-    second.set_loaded(AudioClip::buffered(std::sync::Arc::from([0.5]), 1_000, 1, 1, 0.001));
+    acacia_loader::engine::handle_set_loaded(
+        &second,
+        AudioClip::buffered(std::sync::Arc::from([0.5]), 1_000, 1, 1, 0.001),
+    );
     audio.update_impulse_responses(|_| panic!("already resolved"));
     engine.apply_command(commands.recv().unwrap()).unwrap();
     let mut output = [0.0; 64];

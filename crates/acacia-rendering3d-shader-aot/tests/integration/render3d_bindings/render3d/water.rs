@@ -178,10 +178,9 @@ impl Scene {
         app.world.add_component(sun, DirectionalLight3D::default());
         app.world.add_component(
             sun,
-            WorldTransform3D {
-                rotation: Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.0, -0.8, 0.6)),
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.0, -0.8, 0.6)))
+                .to_world(),
         );
         let sunk = spawn_box(&mut app.world, Vec3::new(0.0, -40.0, 77.0), Vec3::splat(20.0));
         let water = app.world.spawn();
@@ -382,11 +381,11 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
     );
     world.add_component(
         camera,
-        WorldTransform3D {
-            position,
-            rotation: Quat::from_rotation_x(20f32.to_radians()),
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .with_local_rotation(Quat::from_rotation_x(20f32.to_radians()))
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     );
     camera
 }
@@ -403,11 +402,11 @@ fn spawn_box(world: &mut World, position: Vec3, scale: Vec3) -> Entity {
     world.add_component(cube, MeshRenderer::default().with_material(material));
     world.add_component(
         cube,
-        WorldTransform3D {
-            position,
-            rotation: Quat::IDENTITY,
-            scale,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(scale)
+            .to_world(),
     );
     cube
 }

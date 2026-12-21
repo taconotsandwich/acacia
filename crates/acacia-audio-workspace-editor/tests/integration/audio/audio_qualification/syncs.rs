@@ -123,8 +123,11 @@ pub(super) fn music(flow: &mut Flow) {
 fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 {
     let (mut stage, _) = flow.stage();
     let sound = Handle::new(AssetId::new());
-    assert!(sound.set_loading());
-    assert!(sound.set_loaded((*clip(&stage, "tone")).clone()));
+    assert!(acacia_loader::engine::handle_set_loading(&sound));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &sound,
+        (*clip(&stage, "tone")).clone()
+    ));
     let settings = AudioSourceSettings {
         sound: Some(sound),
         bus: bus(&stage, "Music"),

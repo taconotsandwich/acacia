@@ -31,7 +31,6 @@ fn write_samplers(samplers: &[acacia_render::material::TextureSampler; 10], word
 }
 
 fn read_samplers(words: &[u32]) -> Option<[acacia_render::material::TextureSampler; 10]> {
-    use acacia_core::{FilterMode, TextureWrapMode};
     use acacia_render::material::TextureSampler;
     let wrap = |value: u32| {
         u8::try_from(value)

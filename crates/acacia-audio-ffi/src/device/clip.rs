@@ -112,8 +112,8 @@ pub(super) fn resolve_waveform(waveform: u8) -> Result<Waveform, StatusCode> {
 pub(super) fn publish_audio_clip(clip: AudioClip, out_id: IdOut<'_>, out_handle: Out<'_, u64>) -> StatusCode {
     let id = AssetId::new();
     let handle = Handle::new(id);
-    handle.set_loading();
-    if !handle.set_loaded(clip) {
+    acacia_loader::engine::handle_set_loading(&handle);
+    if !acacia_loader::engine::handle_set_loaded(&handle, clip) {
         set_last_error("audio clip could not be published");
         return StatusCode::InternalError;
     }

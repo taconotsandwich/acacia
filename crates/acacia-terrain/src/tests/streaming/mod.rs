@@ -77,8 +77,8 @@ fn terrain_with_loaded_data(
     let id = AssetId::new();
     let handle = Handle::<TerrainData>::new(id);
     // set_loaded requires Loading -> Loaded; transition explicitly.
-    handle.set_loading();
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     Terrain3D {
         terrain_data: handle,
         grid_size: grid,
@@ -122,8 +122,8 @@ fn force_all_active(world: &mut World, terrain_entity: Entity) {
         tile.state = TileState::Active;
         let handle = Handle::<TerrainTileData>::new(AssetId::new());
         // set_loaded requires Loading -> Loaded.
-        handle.set_loading();
-        handle.set_loaded(stub_tile_data(tile.coord));
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(&handle, stub_tile_data(tile.coord));
         tile.tile_data = Some(handle);
         world.add_component(child, tile);
     }

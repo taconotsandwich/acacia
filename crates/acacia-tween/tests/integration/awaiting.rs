@@ -27,9 +27,9 @@ impl Wake for WakeCount {
 #[test]
 fn dropping_a_future_releases_its_waker_but_keeps_requested_playback_cancellation() {
     let mut world = World::new();
-    let handle = TweenClip::delay(10.0).unwrap().play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&TweenClip::delay(10.0).unwrap(), &mut world).unwrap();
     let token = TweenCancellationToken::new();
-    let mut wait = Box::pin(handle.wait_async(&mut world, Some(&token)).unwrap());
+    let mut wait = Box::pin(acacia_tween::engine::handle_wait_async(&handle, &mut world, Some(&token)).unwrap());
     let counter = Arc::new(WakeCount {
         calls: AtomicUsize::new(0),
         panics: false,
@@ -39,7 +39,7 @@ fn dropping_a_future_releases_its_waker_but_keeps_requested_playback_cancellatio
     assert_eq!(Arc::strong_count(&counter), 3);
     drop(wait);
     assert_eq!(Arc::strong_count(&counter), 2);
-    handle.pause(&mut world).unwrap();
+    acacia_tween::engine::handle_pause(&handle, &mut world).unwrap();
     token.cancel();
     runtime::advance(&mut world, 0.0, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Canceled);
@@ -49,7 +49,7 @@ fn dropping_a_future_releases_its_waker_but_keeps_requested_playback_cancellatio
 #[test]
 fn a_panicking_waker_cannot_strand_another_waiter_or_termination_delivery() {
     let mut world = World::new();
-    let handle = TweenClip::delay(1.0).unwrap().play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&TweenClip::delay(1.0).unwrap(), &mut world).unwrap();
     let first = Arc::new(WakeCount {
         calls: AtomicUsize::new(0),
         panics: true,
@@ -60,17 +60,16 @@ fn a_panicking_waker_cannot_strand_another_waiter_or_termination_delivery() {
     });
     let first_waker = Waker::from(first.clone());
     let second_waker = Waker::from(second.clone());
-    let mut a = Box::pin(handle.wait_async(&mut world, None).unwrap());
-    let mut b = Box::pin(handle.wait_async(&mut world, None).unwrap());
+    let mut a = Box::pin(acacia_tween::engine::handle_wait_async(&handle, &mut world, None).unwrap());
+    let mut b = Box::pin(acacia_tween::engine::handle_wait_async(&handle, &mut world, None).unwrap());
     assert!(a.as_mut().poll(&mut Context::from_waker(&first_waker)).is_pending());
     assert!(b.as_mut().poll(&mut Context::from_waker(&second_waker)).is_pending());
     let called = Arc::new(AtomicUsize::new(0));
     let observed = called.clone();
-    handle
-        .on_terminated(&mut world, move |_, _| {
-            observed.fetch_add(1, Ordering::Relaxed);
-        })
-        .unwrap();
+    acacia_tween::engine::handle_on_terminated(&handle, &mut world, move |_, _| {
+        observed.fetch_add(1, Ordering::Relaxed);
+    })
+    .unwrap();
     runtime::advance(&mut world, 1.0, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert_eq!(second.calls.load(Ordering::Relaxed), 1);
     assert_eq!(called.load(Ordering::Relaxed), 0);
@@ -85,10 +84,10 @@ fn a_panicking_waker_cannot_strand_another_waiter_or_termination_delivery() {
 #[test]
 fn an_already_canceled_token_retires_an_unstarted_playback() {
     let mut world = World::new();
-    let handle = TweenClip::delay(10.0).unwrap().play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&TweenClip::delay(10.0).unwrap(), &mut world).unwrap();
     let token = TweenCancellationToken::new();
     token.cancel();
-    let mut wait = Box::pin(handle.wait_async(&mut world, Some(&token)).unwrap());
+    let mut wait = Box::pin(acacia_tween::engine::handle_wait_async(&handle, &mut world, Some(&token)).unwrap());
     runtime::advance(&mut world, 0.0, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(
         matches!(wait.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(Some(result)) if result.outcome == TweenOutcome::Canceled)
@@ -127,30 +126,31 @@ fn every_outcome_readies_waiters_before_user_callback_dispatch() {
         )
         .unwrap();
         if outcome == TweenOutcome::ConflictRejected {
-            clip.play(&mut world).unwrap();
+            acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
             TweenPlugin::advance_manual(&mut world, 0.).unwrap();
         }
-        let handle = clip
-            .with(TweenSettings {
-                conflict: if outcome == TweenOutcome::ConflictRejected {
-                    TweenConflictPolicy::Reject
-                } else {
-                    TweenConflictPolicy::Replace
-                },
-                ..settings
-            })
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
+        let handle = acacia_tween::engine::clip_play(
+            &clip
+                .with(TweenSettings {
+                    conflict: if outcome == TweenOutcome::ConflictRejected {
+                        TweenConflictPolicy::Reject
+                    } else {
+                        TweenConflictPolicy::Replace
+                    },
+                    ..settings
+                })
+                .unwrap(),
+            &mut world,
+        )
+        .unwrap();
         let calls = Arc::new(AtomicUsize::new(0));
         let observed = calls.clone();
-        handle
-            .on_terminated(&mut world, move |_, _| {
-                observed.fetch_add(1, Ordering::Relaxed);
-            })
-            .unwrap();
+        acacia_tween::engine::handle_on_terminated(&handle, &mut world, move |_, _| {
+            observed.fetch_add(1, Ordering::Relaxed);
+        })
+        .unwrap();
         let token = TweenCancellationToken::new();
-        let mut wait = Box::pin(handle.wait_async(&mut world, Some(&token)).unwrap());
+        let mut wait = Box::pin(acacia_tween::engine::handle_wait_async(&handle, &mut world, Some(&token)).unwrap());
         let wakes = Arc::new(WakeCount {
             calls: AtomicUsize::new(0),
             panics: false,
@@ -160,25 +160,25 @@ fn every_outcome_readies_waiters_before_user_callback_dispatch() {
         let mut world = Some(world);
         let active = world.as_mut().unwrap();
         match outcome {
-            TweenOutcome::Completed => handle.complete(active).unwrap(),
-            TweenOutcome::Killed => handle.kill(active).unwrap(),
+            TweenOutcome::Completed => acacia_tween::engine::handle_complete(&handle, active).unwrap(),
+            TweenOutcome::Killed => acacia_tween::engine::handle_kill(&handle, active).unwrap(),
             TweenOutcome::Canceled => {
-                handle.pause(active).unwrap();
+                acacia_tween::engine::handle_pause(&handle, active).unwrap();
                 token.cancel();
                 TweenPlugin::advance_manual(active, 0.).unwrap();
             }
             TweenOutcome::Replaced => {
                 TweenPlugin::advance_manual(active, 0.).unwrap();
-                clip.play(active).unwrap();
+                acacia_tween::engine::clip_play(&clip, active).unwrap();
                 TweenPlugin::advance_manual(active, 0.).unwrap();
             }
             TweenOutcome::TargetDestroyed => {
-                handle.pause(active).unwrap();
+                acacia_tween::engine::handle_pause(&handle, active).unwrap();
                 active.despawn(entity);
                 TweenPlugin::advance_manual(active, 0.).unwrap();
             }
             TweenOutcome::BindingInvalidated => {
-                handle.pause(active).unwrap();
+                acacia_tween::engine::handle_pause(&handle, active).unwrap();
                 active.remove_component::<Transform3D>(entity);
                 TweenPlugin::advance_manual(active, 0.).unwrap();
             }

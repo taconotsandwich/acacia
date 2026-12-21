@@ -112,13 +112,13 @@ impl Case {
 }
 
 pub(super) fn texture(pixel: [u8; 4]) -> acacia_loader::Handle<Texture> {
-    loaded(Texture {
-        width: 1,
-        height: 1,
-        format: ImageFormat::Rgba8,
-        data: pixel.to_vec(),
-        mips: Vec::new(),
-    })
+    loaded(acacia_image::engine::texture_new(
+        1,
+        1,
+        ImageFormat::Rgba8,
+        pixel.to_vec(),
+        Vec::new(),
+    ))
 }
 
 pub(super) fn setup(app: &mut App, state: State, case: Case) {
@@ -186,11 +186,10 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
     };
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position: case.position(state).as_vec3(),
-            rotation,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(case.position(state).as_vec3())
+            .with_local_rotation(rotation)
+            .to_world(),
     );
     match case.light {
         Light::Directional => {

@@ -324,11 +324,11 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
     );
     app.world.add_component(
         project_box,
-        WorldTransform3D {
-            position: Vec3::new(16.0, 0.0, 10.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(32.0, 32.0, 1.0),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(16.0, 0.0, 10.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::new(32.0, 32.0, 1.0))
+            .to_world(),
     );
     project_box
 }

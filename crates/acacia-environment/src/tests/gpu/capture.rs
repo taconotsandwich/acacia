@@ -248,10 +248,15 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
     check_sky(&app, gpu, &view);
 
     // The sun moves: the sky changes, but not the medium the tables hold.
-    app.world
+    let sun_wt = app
+        .world
         .get_component_mut::<WorldTransform3D>(primary)
-        .expect("the sun's transform")
-        .rotation = Quat::from_rotation_arc(Vec3::Z, -towards(40.0, 120.0));
+        .expect("the sun's transform");
+    *sun_wt = acacia_ecs::engine::world_transform_3d(
+        sun_wt.position(),
+        Quat::from_rotation_arc(Vec3::Z, -towards(40.0, 120.0)),
+        sun_wt.scale(),
+    );
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
     assert!(render(&mut app, gpu).is_empty());
 

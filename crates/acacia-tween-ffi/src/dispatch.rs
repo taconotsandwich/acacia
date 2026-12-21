@@ -95,12 +95,15 @@ pub extern "C" fn acacia_tween_callback_failure(
             return report("output", ArgError::Null { len: None });
         }
         match FAILURES.with_checked(failures, "tween callback failures", |entries| {
-            entries.get(index as usize).map(|failure| TweenCallbackFailureFfi {
-                session: failure.playback.session,
-                index: failure.playback.slot.index,
-                generation: failure.playback.slot.generation,
-                message: failure.message.as_ptr(),
-                message_length: failure.message.len() as u32,
+            entries.get(index as usize).map(|failure| {
+                let slot = acacia_tween::engine::tween_id_slot(failure.playback);
+                TweenCallbackFailureFfi {
+                    session: acacia_tween::engine::tween_id_session(failure.playback),
+                    index: slot.index,
+                    generation: slot.generation,
+                    message: failure.message.as_ptr(),
+                    message_length: failure.message.len() as u32,
+                }
             })
         }) {
             Ok(Some(entry)) => {

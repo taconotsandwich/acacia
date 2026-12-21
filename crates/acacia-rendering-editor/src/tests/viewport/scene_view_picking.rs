@@ -16,8 +16,8 @@ pub fn sprite_064() -> acacia_render2d::SpriteRenderer {
 #[cfg(feature = "rendering3d-test-support")]
 pub fn spawn_cube_node(r: &mut ViewportRenderer, id: &str, position: Vec3, size: f32) -> Entity {
     let mesh = Handle::<Mesh>::new(AssetId::new());
-    mesh.set_loading();
-    mesh.set_loaded(cube_mesh());
+    acacia_loader::engine::handle_set_loading(&mesh);
+    acacia_loader::engine::handle_set_loaded(&mesh, cube_mesh());
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, MeshFilter::new(mesh));
     r.app.world.add_component(

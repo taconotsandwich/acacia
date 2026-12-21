@@ -1,4 +1,3 @@
-use acacia_ecs::transform3d::WorldTransform3D;
 use glam::{IVec3, Quat, Vec3};
 use proptest::prelude::*;
 
@@ -65,11 +64,11 @@ fn tilemap_ray_walks_in_world_space_and_measures_world_distance() {
     let mut tilemap = Tilemap3D::new();
     tilemap.set_cell_size(Vec3::new(1.0, 0.5, 1.0)).unwrap();
     tilemap.set_tile(IVec3::new(3, 0, 0), tile(4)).unwrap();
-    let transform = WorldTransform3D {
-        position: Vec3::new(10.0, 0.0, 0.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::splat(2.0),
-    };
+    let transform = acacia_ecs::Transform3D::identity()
+        .with_local_position(Vec3::new(10.0, 0.0, 0.0))
+        .with_local_rotation(Quat::IDENTITY)
+        .with_local_scale(Vec3::splat(2.0))
+        .to_world();
     // Cell 3 starts at local x 3, world x 16.
     let found = tilemap.raycast_world(Vec3::new(0.0, 0.5, 1.0), Vec3::X, 100.0, &transform);
     assert_eq!(found, hit(IVec3::new(3, 0, 0), IVec3::NEG_X, 16.0, 4));
@@ -80,20 +79,19 @@ fn tilemap_ray_walks_in_world_space_and_measures_world_distance() {
 
     // Turned a quarter about y, local +x points along world -z, so the
     // tile spans world z -8 to -6. The normal stays in cell coordinates.
-    let turned = WorldTransform3D {
-        rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-        ..transform
-    };
+    let turned = acacia_ecs::engine::world_transform_3d(
+        transform.position(),
+        Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+        transform.scale(),
+    );
     let found = tilemap
         .raycast_world(Vec3::new(11.0, 0.5, 20.0), Vec3::NEG_Z, 100.0, &turned)
         .expect("the turned tile is hit");
     assert_eq!((found.cell, found.normal), (IVec3::new(3, 0, 0), IVec3::NEG_X));
     assert!((found.distance - 26.0).abs() < 1e-4, "{found:?}");
 
-    let flat = WorldTransform3D {
-        scale: Vec3::new(1.0, 0.0, 1.0),
-        ..transform
-    };
+    let flat =
+        acacia_ecs::engine::world_transform_3d(transform.position(), transform.rotation(), Vec3::new(1.0, 0.0, 1.0));
     assert_eq!(tilemap.raycast_world(Vec3::ZERO, Vec3::X, 100.0, &flat), None);
 }
 

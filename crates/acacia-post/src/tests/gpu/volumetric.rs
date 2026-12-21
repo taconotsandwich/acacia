@@ -309,11 +309,10 @@ fn scatter_inscatter_r(
     );
     world.add_component(
         cam_entity,
-        WorldTransform3D {
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::ZERO)
+            .with_local_rotation(Quat::IDENTITY)
+            .to_world(),
     );
     world.insert_resource(SceneLightBuffer(light_handle));
     world.insert_resource(ShadowUniformBuffer { buffer: shadow_handle });

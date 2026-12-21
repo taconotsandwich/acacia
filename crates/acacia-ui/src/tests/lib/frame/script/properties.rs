@@ -355,7 +355,7 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
         std::thread::yield_now();
         std::thread::sleep(std::time::Duration::from_micros(200));
     }
-    assert!(inst_handle.get().is_some(), "instance error: {:?}", inst_handle.error());
+    assert!(inst_handle.get().is_some(), "instance error: {:?}", acacia_loader::engine::handle_error(&inst_handle));
 
     let html = format!(
         concat!(

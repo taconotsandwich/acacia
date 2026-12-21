@@ -397,7 +397,7 @@ impl AudioEvents {
         }
         let handle = jump.pending.as_ref().expect("resolved destination");
         if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
-            return Err(unavailable(handle.error().map_or_else(
+            return Err(unavailable(acacia_loader::engine::handle_error(&handle).map_or_else(
                 || "the event asset is missing".into(),
                 |error| error.to_string(),
             )));

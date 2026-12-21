@@ -1,8 +1,8 @@
 /// Build a loaded `Skin` handle so `sync_skinned_mesh_renderers` sees an asset.
 fn loaded_skin(skeleton_id: AssetId, bind_correction: Vec<Mat4>) -> Handle<Skin> {
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(Skin {
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, Skin {
         skeleton_id,
         influences: vec![acacia_core::SkinInfluence::default()],
         bind_correction,

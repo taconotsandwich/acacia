@@ -205,11 +205,10 @@ fn two_dimensional_world_placement_survives_parenting() {
     let parent = acacia_node::create_node(&mut world, NodeDimension::D2);
     world.add_component(
         parent,
-        Transform2D {
-            position: glam::Vec2::new(100.0, 50.0),
-            rotation: 0.0,
-            scale: glam::Vec2::splat(2.0),
-        },
+        Transform2D::identity()
+            .with_local_position(glam::Vec2::new(100.0, 50.0))
+            .with_local_rotation(0.0)
+            .with_local_scale(glam::Vec2::splat(2.0)),
     );
     let mut file = file();
     for node in &mut file.nodes {
@@ -264,11 +263,10 @@ fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
         let parent = acacia_node::create_node(&mut world, NodeDimension::D2);
         world.add_component(
             parent,
-            Transform2D {
-                position: Vec2::new(100.0, 50.0),
-                rotation: 0.0,
-                scale: Vec2::new(2.0, -2.0),
-            },
+            Transform2D::identity()
+                .with_local_position(Vec2::new(100.0, 50.0))
+                .with_local_rotation(0.0)
+                .with_local_scale(Vec2::new(2.0, -2.0)),
         );
         let mut file = file();
         for node in &mut file.nodes {
@@ -414,11 +412,10 @@ fn three_dimensional_world_placement_survives_parenting() {
     let parent = acacia_node::create_node(&mut world, NodeDimension::D3);
     world.add_component(
         parent,
-        Transform3D {
-            position: glam::Vec3::splat(10.0),
-            rotation: glam::Quat::IDENTITY,
-            scale: glam::Vec3::splat(2.0),
-        },
+        Transform3D::identity()
+            .with_local_position(glam::Vec3::splat(10.0))
+            .with_local_rotation(glam::Quat::IDENTITY)
+            .with_local_scale(glam::Vec3::splat(2.0)),
     );
     let mut file = file();
     for node in &mut file.nodes {

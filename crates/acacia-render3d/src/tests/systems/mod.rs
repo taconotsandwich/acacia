@@ -27,8 +27,8 @@ fn make_unit_mesh_handle() -> Handle<Mesh> {
         ..Default::default()
     });
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(mesh);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, mesh);
     handle
 }
 
@@ -45,7 +45,7 @@ fn sync_mesh_handle_replaces_node_handle_with_server_handle() {
     sync_mesh_handle(&server, &mut node_handle);
 
     assert_eq!(node_handle.state(), AssetState::Failed);
-    assert!(node_handle.error().is_some());
+    assert!(acacia_loader::engine::handle_error(&node_handle).is_some());
 }
 
 #[test]

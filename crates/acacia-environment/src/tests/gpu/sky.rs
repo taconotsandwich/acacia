@@ -67,10 +67,9 @@ pub(super) fn add_view(app: &mut App, gpu: &GpuDevice) {
 fn aim(app: &mut App, gpu: &GpuDevice, camera: Entity, position: Vec3, forward: Vec3) -> DMat4 {
     app.world.insert(
         camera,
-        WorldTransform3D {
-            position,
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .to_world(),
     );
     let (near, far) = (0.1, 1000.0);
     let view = look_to_mat4(position, forward, Vec3::Y);
@@ -385,10 +384,15 @@ pub(super) fn check_physical_sky(gpu: &GpuDevice) {
 
     // From 20 km at sunset, a moon beside the table's longitude seam at -x.
     let sun_towards = towards(-3.0, 30.0);
-    app.world
+    let sun_wt = app
+        .world
         .get_component_mut::<WorldTransform3D>(primary)
-        .expect("the sun's transform")
-        .rotation = Quat::from_rotation_arc(Vec3::Z, -sun_towards);
+        .expect("the sun's transform");
+    *sun_wt = acacia_ecs::engine::world_transform_3d(
+        sun_wt.position(),
+        Quat::from_rotation_arc(Vec3::Z, -sun_towards),
+        sun_wt.scale(),
+    );
     spawn_light(
         &mut app,
         sun_with_disc(AtmosphereLight::Secondary, Vec3::new(0.8, 0.85, 1.0), 50.0, 4.0),

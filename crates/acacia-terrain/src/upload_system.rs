@@ -200,7 +200,7 @@ fn schedule_upload(
             );
             return;
         }
-        if !tile_data_handle.reload_with(refreshed.clone()) {
+        if !acacia_loader::engine::handle_reload_with(&tile_data_handle, refreshed.clone()) {
             tracing::warn!(
                 "upload_active_tiles_system: could not publish derived data for tile {:?}",
                 tile.coord,

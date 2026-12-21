@@ -49,10 +49,9 @@ fn collider(app: &mut App, shape: Collider2D, position: Vec2) -> Entity {
     app.world.add_component(entity, shape);
     app.world.add_component(
         entity,
-        WorldTransform2D {
-            position,
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(position)
+            .to_world(),
     );
     entity
 }
@@ -101,11 +100,11 @@ fn closed_shapes_keep_their_outlines_offsets_and_world_transforms() {
         let mut app = app();
         surface(&mut app);
         let entity = collider(&mut app, shape, Vec2::ZERO);
-        let transform = WorldTransform2D {
-            position: Vec2::new(3.0, 4.0),
-            rotation: std::f32::consts::FRAC_PI_2,
-            scale: Vec2::new(-2.0, 1.5),
-        };
+        let transform = acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(3.0, 4.0))
+            .with_local_rotation(std::f32::consts::FRAC_PI_2)
+            .with_local_scale(Vec2::new(-2.0, 1.5))
+            .to_world();
         app.world.add_component(entity, transform);
         let offset = Vec2::new(0.75, -0.5);
         app.world.add_component(

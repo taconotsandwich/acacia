@@ -25,7 +25,7 @@ fn live_destinations_and_delegates_are_not_serialized() {
         Err(TweenError::InvalidComposition)
     );
     assert_eq!(
-        TweenClip::callback(|_| {}).serialize(),
+        acacia_tween::engine::clip_callback(|_| {}).serialize(),
         Err(TweenError::InvalidComposition)
     );
     let mut fixture: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();
@@ -76,29 +76,43 @@ fn restored_graph_drives_real_values_curves_effects_and_symbolic_callbacks() {
     let count = Arc::new(AtomicUsize::new(0));
     let called = count.clone();
     let mut bindings = TweenBindings::new();
-    bindings
-        .bind_target("position", TweenTarget::local_position_3d(entity).unwrap())
-        .unwrap()
-        .bind_callback("arrived", move |_| {
+    acacia_tween::engine::bindings_bind_callback(
+        bindings
+            .bind_target("position", TweenTarget::local_position_3d(entity).unwrap())
+            .unwrap(),
+        "arrived",
+        move |_| {
             called.fetch_add(1, Ordering::Relaxed);
-        })
-        .unwrap();
+        },
+    )
+    .unwrap();
     let clip = TweenClip::deserialize(FIXTURE).unwrap();
-    let handle = clip.play_with(&mut world, &bindings).unwrap();
+    let handle = acacia_tween::engine::clip_play_with(&clip, &mut world, &bindings).unwrap();
     for (delta, x) in [(0.5, 2.5), (1.25, 11.5), (0.75, 10.)] {
         runtime::advance(&mut world, delta, TweenClock::Manual, TweenUpdatePhase::Update).unwrap();
         assert!(runtime::dispatch(&mut world).is_empty());
-        assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, x);
+        assert_eq!(
+            world.get_component::<Transform3D>(entity).unwrap().local_position().x,
+            x
+        );
     }
     assert_eq!(count.load(Ordering::Relaxed), 1);
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
     // Another play captures the current pose independently.
-    world.get_component_mut::<Transform3D>(entity).unwrap().position.x = 4.;
-    clip.play_with(&mut world, &bindings)
-        .unwrap()
-        .seek(&mut world, 0.5)
-        .unwrap();
-    assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, 5.5);
+    let transform = world.get_component_mut::<Transform3D>(entity).unwrap();
+    let mut pos = transform.local_position();
+    pos.x = 4.;
+    transform.set_local_position(pos);
+    acacia_tween::engine::handle_seek(
+        &acacia_tween::engine::clip_play_with(&clip, &mut world, &bindings).unwrap(),
+        &mut world,
+        0.5,
+    )
+    .unwrap();
+    assert_eq!(
+        world.get_component::<Transform3D>(entity).unwrap().local_position().x,
+        5.5
+    );
 }
 
 #[test]

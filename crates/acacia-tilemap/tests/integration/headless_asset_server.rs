@@ -143,7 +143,12 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         app.world.resource::<AssetServer>().process_dependencies();
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert_eq!(tileset.state(), AssetState::Loaded, "{:?}", tileset.error());
+    assert_eq!(
+        tileset.state(),
+        AssetState::Loaded,
+        "{:?}",
+        acacia_loader::engine::handle_error(&tileset)
+    );
 
     {
         let server = app.world.resource::<AssetServer>();
@@ -165,9 +170,9 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     }
 
     let tile_data = Handle::<TileData2D>::new(AssetId::new());
-    tile_data.set_loading();
+    acacia_loader::engine::handle_set_loading(&tile_data);
     let one_cell = RectInt::new(IVec2::ZERO, IVec2::ONE);
-    tile_data.set_loaded(TileData2D::new(one_cell, vec![TileCell2D::new(0)]).unwrap());
+    acacia_loader::engine::handle_set_loaded(&tile_data, TileData2D::new(one_cell, vec![TileCell2D::new(0)]).unwrap());
     let entity = app.world.spawn();
     app.world
         .add_component(entity, Tilemap2D::empty(tileset, tile_data, one_cell, 0, 0));

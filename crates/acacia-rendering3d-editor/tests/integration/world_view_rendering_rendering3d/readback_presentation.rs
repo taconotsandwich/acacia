@@ -7,11 +7,11 @@ use acacia_rendering_editor::viewport::{ViewportRenderer, gpu_ready_or_skip};
 use glam::{Quat, Vec3};
 
 fn at_origin() -> WorldTransform3D {
-    WorldTransform3D {
-        position: Vec3::ZERO,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    }
+    acacia_ecs::Transform3D::identity()
+        .with_local_position(Vec3::ZERO)
+        .with_local_rotation(Quat::IDENTITY)
+        .with_local_scale(Vec3::ONE)
+        .to_world()
 }
 
 #[test]

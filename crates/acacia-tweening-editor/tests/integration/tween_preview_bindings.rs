@@ -22,13 +22,8 @@ fn transform_bindings_resolve_frame_preview_and_restore_original_values() {
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let node = app.world.spawn();
     let initial = Vec3::new(1., 2., 3.);
-    app.world.add_component(
-        node,
-        Transform3D {
-            position: initial,
-            ..Default::default()
-        },
-    );
+    app.world
+        .add_component(node, Transform3D::identity().with_local_position(initial));
     app.world.add_component(node, WorldTransform3D::default());
     app.update();
 

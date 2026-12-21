@@ -45,8 +45,14 @@ fn loaded_file_player(path: &Path, metadata: &VideoMetadata, budget: &Arc<Decode
     let source: Arc<dyn VideoSource> = FileSource::open(path).expect("open player fixture");
     let clip = VideoClip::from_test_source(source, metadata.clone());
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading(), "new handle enters loading");
-    assert!(handle.set_loaded(clip), "loaded clip installs");
+    assert!(
+        acacia_loader::engine::handle_set_loading(&handle),
+        "new handle enters loading"
+    );
+    assert!(
+        acacia_loader::engine::handle_set_loaded(&handle, clip),
+        "loaded clip installs"
+    );
     PlaybackSession::new(handle, path.display().to_string(), Arc::clone(budget))
 }
 

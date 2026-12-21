@@ -22,7 +22,7 @@ use acacia_curve::EaseWire;
 
 use acacia_tween::{
     TweenError, TweenSettings,
-    handle::{PlaybackLease, TweenHandle},
+    handle::PlaybackLease,
     id::{SlotId, TweenId},
     lifecycle::TweenOutcome,
     runtime::direct::TweenStart,
@@ -110,7 +110,7 @@ impl TweenStartFfi {
         let settings = TweenSettings {
             ease,
             curve: None,
-            repeat: acacia_tween::TweenRepeat::from_legs(self.cycles, wire::cycle_mode(self.cycle_mode)?)?,
+            repeat: acacia_tween::engine::repeat_from_legs(self.cycles, wire::cycle_mode(self.cycle_mode)?)?,
             delay: self.delay,
             time_scale: self.time_scale,
             clock: self.decode_clock()?,
@@ -118,7 +118,7 @@ impl TweenStartFfi {
             conflict: wire::conflict_policy(self.conflict)?,
         };
         acacia_tween::error::validate_time(self.duration)?;
-        settings.validate(self.duration)?;
+        acacia_tween::engine::settings_validate(&settings, self.duration)?;
         let start = match (self.target, destination) {
             (0, Some((entity, to))) => {
                 let property = wire::transform_property(self.property)?;
@@ -169,16 +169,17 @@ pub extern "C" fn acacia_tween_start(request: In<'_, TweenStartFfi>, mut output:
 
 impl From<TweenId> for TweenIdFfi {
     fn from(id: TweenId) -> Self {
+        let slot = acacia_tween::engine::tween_id_slot(id);
         Self {
-            session: id.session,
-            index: id.slot.index,
-            generation: id.slot.generation,
+            session: acacia_tween::engine::tween_id_session(id),
+            index: slot.index,
+            generation: slot.generation,
         }
     }
 }
 
 fn identity(session: u64, index: u32, generation: u32) -> TweenId {
-    TweenId::new(session, SlotId { index, generation })
+    acacia_tween::engine::tween_id_new(session, SlotId { index, generation })
 }
 
 #[repr(C)]
@@ -201,6 +202,7 @@ pub struct TweenSnapshotFfi {
 
 impl From<acacia_tween::TweenSnapshot> for TweenSnapshotFfi {
     fn from(snapshot: acacia_tween::TweenSnapshot) -> Self {
+        let slot = acacia_tween::engine::tween_id_slot(snapshot.id);
         Self {
             elapsed: snapshot.elapsed,
             duration: snapshot.duration,
@@ -208,9 +210,9 @@ impl From<acacia_tween::TweenSnapshot> for TweenSnapshotFfi {
             cycle_progress: snapshot.cycle_progress,
             time_scale: snapshot.time_scale,
             completed_cycles: snapshot.completed_cycles,
-            session: snapshot.id.session,
-            index: snapshot.id.slot.index,
-            generation: snapshot.id.slot.generation,
+            session: acacia_tween::engine::tween_id_session(snapshot.id),
+            index: slot.index,
+            generation: slot.generation,
             state: snapshot.state as u8,
             outcome: snapshot.result.map_or(255, |r| r.outcome as u8),
             is_reversing: u8::from(snapshot.is_reversing),
@@ -269,7 +271,7 @@ pub unsafe extern "C" fn acacia_tween_clip_play(
             Ok(clip) => clip,
             Err(error) => return status(error),
         };
-        write_world(|world| match clip.play(world) {
+        write_world(|world| match acacia_tween::engine::clip_play(&clip, world) {
             Ok(handle) => {
                 out_id.write(handle.id().into());
                 StatusCode::Ok
@@ -345,7 +347,7 @@ pub extern "C" fn acacia_tween_playback_control(
             }
             _ => return StatusCode::InvalidArgument,
         };
-        let handle = TweenHandle::new(identity(session, index, generation));
+        let handle = acacia_tween::engine::handle_new(identity(session, index, generation));
         write_world(|world| runtime::control(world, &handle, control).map_or_else(status, |()| StatusCode::Ok))
             .unwrap_or(StatusCode::InternalError)
     })

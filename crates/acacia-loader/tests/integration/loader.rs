@@ -42,7 +42,7 @@ fn wait_for_handle_loaded<T: acacia_core::Asset>(handle: &acacia_loader::Handle<
         if state == AssetState::Failed {
             panic!(
                 "handle entered Failed state: {:?}",
-                handle.error().map(|e| e.to_string())
+                acacia_loader::engine::handle_error(handle).map(|e| e.to_string())
             );
         }
         if start.elapsed() > core::time::Duration::from_secs(10) {

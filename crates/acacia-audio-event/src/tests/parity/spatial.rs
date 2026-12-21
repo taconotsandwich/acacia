@@ -49,10 +49,9 @@ fn spawn_with_sphere<T: acacia_ecs::Component>(app: &mut App, component: T, cent
     app.world.add_component(entity, component);
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position: center,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(center)
+            .to_world(),
     );
     app.world
         .add_component(entity, Zone3D::default().with_shape(ZoneShape3D::Sphere { radius }));
@@ -83,12 +82,15 @@ fn brick_in_a_bank(app: &App) -> String {
     let banks = AudioState::of(&app.world.resource::<Audio>()).banks().clone();
     let bank = banks.create("walls").unwrap();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioSurfaceMaterial {
-        name: "Brick".into(),
-        transmission: BRICK,
-        absorption: [0.0; 3],
-    });
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioSurfaceMaterial {
+            name: "Brick".into(),
+            transmission: BRICK,
+            absorption: [0.0; 3],
+        },
+    );
     banks
         .insert(bank, "brick", AudioBankAsset::try_from(&handle).unwrap())
         .unwrap();

@@ -36,8 +36,8 @@ fn editor_play_consumes_runtime_animator_provider_through_transport_port() {
     .unwrap();
     let revision = acacia_animation3d::engine::graph_revision(&graph).unwrap();
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(graph));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, graph));
 
     let project = acacia_editor_runtime::test_support::TestProjectDir::new();
     let mut backend = RuntimePlayBackend::new(&[])

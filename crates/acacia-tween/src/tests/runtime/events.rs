@@ -43,12 +43,12 @@ fn a_retirement_notification_does_not_join_an_in_flight_world_write() {
                 Poll::Ready(terminal.result)
             );
             assert_eq!(
-                world.get_component::<Transform3D>(entity).unwrap().position,
+                world.get_component::<Transform3D>(entity).unwrap().local_position(),
                 glam::Vec3::ZERO
             );
             assert!(playback.evaluate(world, &mut runtime.outputs, 1., false).unwrap());
             assert_eq!(
-                world.get_component::<Transform3D>(entity).unwrap().position,
+                world.get_component::<Transform3D>(entity).unwrap().local_position(),
                 glam::Vec3::ONE
             );
             assert_eq!(lease.snapshot(), terminal);

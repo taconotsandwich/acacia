@@ -5,9 +5,9 @@ use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use glam::{Vec2, Vec3};
 
 use crate as zone_api;
+use crate::engine::Zones;
 use crate::{
     Zone2D, Zone3D, ZoneGeometry2D, ZoneGeometry3D, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneQueryBuffer,
-    Zones,
 };
 use acacia_core::SettingBlock;
 

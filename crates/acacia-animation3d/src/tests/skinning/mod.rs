@@ -155,7 +155,10 @@ fn test_dual_quat_identity() {
 fn skin_codec_round_trips_bind_correction() {
     let skin = Skin {
         skeleton_id: AssetId::new(),
-        influences: vec![SkinInfluence::from_arrays([0, 1, 2, 3], [0.4, 0.3, 0.2, 0.1])],
+        influences: vec![acacia_core::engine::skin_influence_from_arrays(
+            [0, 1, 2, 3],
+            [0.4, 0.3, 0.2, 0.1],
+        )],
         bind_correction: vec![Mat4::from_rotation_z(0.25)],
     };
 

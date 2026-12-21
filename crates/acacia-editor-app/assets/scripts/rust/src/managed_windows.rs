@@ -345,8 +345,8 @@ impl<K: CanvasOwner> Mounted<K> {
 /// The canvas is drawn where it is mounted.
 fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, document: NodeAsset) -> Entity {
     let handle = Handle::new(asset);
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(document));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, document));
     if let Some(canvas) = canvas {
         let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
         let revision = component.document_id.id() == asset;

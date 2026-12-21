@@ -140,8 +140,8 @@ pub fn open_for_field(
         world.insert_resource(UIDocumentStore::new());
     }
     let handle = Handle::new(doc_id);
-    let _ = handle.set_loading();
-    let _ = handle.set_loaded(doc.clone());
+    let _ = acacia_loader::engine::handle_set_loading(&handle);
+    let _ = acacia_loader::engine::handle_set_loaded(&handle, doc.clone());
     world.resource_mut::<UIDocumentAssets>().insert(doc_id, doc.clone());
 
     if !world.resources().contains::<UIOnScreenKeyboard>() {

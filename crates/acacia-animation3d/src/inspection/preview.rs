@@ -216,7 +216,7 @@ fn load<T: Asset>(server: &AssetServer, asset: AssetId) -> Result<Handle<T>, Ani
         match handle.state() {
             AssetState::Loaded => return Ok(handle),
             AssetState::Failed | AssetState::Missing => {
-                return Err(match handle.error() {
+                return Err(match acacia_loader::engine::handle_error(&handle) {
                     Some(error) if matches!(*error, AssetError::Deserialize(_)) => AnimationPreviewError::Undecodable {
                         asset,
                         detail: error.to_string(),

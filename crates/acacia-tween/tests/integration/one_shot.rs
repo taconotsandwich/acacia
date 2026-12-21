@@ -1,8 +1,9 @@
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::Transform3D};
+use acacia_tween::engine::Tween;
 use acacia_tween::{
-    Ease, Tween, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenSettings, TweenTarget,
-    TweenUpdatePhase, runtime,
+    Ease, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase,
+    runtime,
 };
 use glam::{Quat, Vec3};
 use std::sync::{Arc, Mutex};
@@ -40,18 +41,20 @@ fn a_one_shot_sequence_matches_the_clip_built_the_same_way() {
         world.register_component::<Transform3D>("Transform");
         let (shot, clip) = (entity(&mut world), entity(&mut world));
         let spin = Quat::from_rotation_z(1.);
-        let played = TweenClip::to(position(clip), Vec3::X, 1., Default::default())
-            .unwrap()
-            .join(TweenClip::to(scale(clip), Vec3::splat(2.), 2., Default::default()).unwrap())
-            .unwrap()
-            .append(TweenClip::delay(0.5).unwrap())
-            .unwrap()
-            .append(TweenClip::to(rotation(clip), spin, 1., Default::default()).unwrap())
-            .unwrap()
-            .with(root.clone())
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
+        let played = acacia_tween::engine::clip_play(
+            &TweenClip::to(position(clip), Vec3::X, 1., Default::default())
+                .unwrap()
+                .join(TweenClip::to(scale(clip), Vec3::splat(2.), 2., Default::default()).unwrap())
+                .unwrap()
+                .append(TweenClip::delay(0.5).unwrap())
+                .unwrap()
+                .append(TweenClip::to(rotation(clip), spin, 1., Default::default()).unwrap())
+                .unwrap()
+                .with(root.clone())
+                .unwrap(),
+            &mut world,
+        )
+        .unwrap();
         let one_shot = Tween::sequence(&mut world)
             .unwrap()
             .append(position(shot), Vec3::X, 1., Default::default())
@@ -67,15 +70,22 @@ fn a_one_shot_sequence_matches_the_clip_built_the_same_way() {
             .play()
             .unwrap();
         assert_eq!(
-            one_shot.get_snapshot(&world).unwrap().duration,
-            played.get_snapshot(&world).unwrap().duration
+            acacia_tween::engine::handle_get_snapshot(&one_shot, &world)
+                .unwrap()
+                .duration,
+            acacia_tween::engine::handle_get_snapshot(&played, &world)
+                .unwrap()
+                .duration
         );
         for _ in 0..240 {
             runtime::advance(&mut world, 1. / 60., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
             assert_eq!(pose(&world, shot), pose(&world, clip));
-            assert_eq!(one_shot.is_active(&world), played.is_active(&world));
+            assert_eq!(
+                acacia_tween::engine::handle_is_active(&one_shot, &world),
+                acacia_tween::engine::handle_is_active(&played, &world)
+            );
         }
-        assert!(!one_shot.is_active(&world));
+        assert!(!acacia_tween::engine::handle_is_active(&one_shot, &world));
         assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
     }
 }
@@ -93,12 +103,11 @@ fn a_one_shot_sequence_reports_termination_and_releases_its_targets() {
         .unwrap();
     let outcomes = Arc::new(Mutex::new(Vec::new()));
     let reported = outcomes.clone();
-    handle
-        .on_terminated(&mut world, move |_, result| {
-            reported.lock().unwrap().push(result.outcome);
-        })
-        .unwrap();
-    handle.kill(&mut world).unwrap();
+    acacia_tween::engine::handle_on_terminated(&handle, &mut world, move |_, result| {
+        reported.lock().unwrap().push(result.outcome);
+    })
+    .unwrap();
+    acacia_tween::engine::handle_kill(&handle, &mut world).unwrap();
     assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
     assert_eq!(*outcomes.lock().unwrap(), [TweenOutcome::Killed]);
     let statistics = TweenPlugin::get_statistics(&world);
@@ -150,7 +159,7 @@ fn a_dropped_one_shot_sequence_leaves_later_ones_working() {
         .unwrap()
         .play()
         .unwrap();
-    finished.kill(&mut world).unwrap();
+    acacia_tween::engine::handle_kill(&finished, &mut world).unwrap();
     drop(
         Tween::sequence(&mut world)
             .unwrap()
@@ -166,7 +175,7 @@ fn a_dropped_one_shot_sequence_leaves_later_ones_working() {
         .play()
         .unwrap();
     runtime::advance(&mut world, 1., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
-    assert_eq!(pose(&world, target).position, Vec3::Z);
-    assert!(handle.is_active(&world));
+    assert_eq!(pose(&world, target).local_position(), Vec3::Z);
+    assert!(acacia_tween::engine::handle_is_active(&handle, &world));
     assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
 }

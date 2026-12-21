@@ -46,8 +46,8 @@ fn workload_rejects_a_decoder_failure_after_successful_playback() {
     let first = decoder.next_frame().unwrap().unwrap();
     drop(decoder);
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(clip));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, clip));
     let clip = handle.get().unwrap();
     let mut session = PlaybackSession::new(handle, "late-failure".into(), Arc::clone(&budget));
     session.stream = Some(crate::stream::tests::stream_over_decoder(

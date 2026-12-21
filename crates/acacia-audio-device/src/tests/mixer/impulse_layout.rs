@@ -134,8 +134,8 @@ fn bus_and_voice_impulses_use_the_installed_layout_for_direct_and_asset_loading(
             let clip = impulse(&source);
             if asset {
                 let handle = Handle::new(AssetId::new());
-                handle.set_loading();
-                handle.set_loaded(clip);
+                acacia_loader::engine::handle_set_loading(&handle);
+                acacia_loader::engine::handle_set_loaded(&handle, clip);
                 if bus {
                     mixer.update_impulse_responses(|_| Ok(handle.clone()));
                 } else {

@@ -31,7 +31,8 @@ fn capture_audio_commands_with_capacity(
     app.world.insert_resource(TestAudioRenderer(std::sync::Mutex::new(
         acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config),
     )));
-    *acacia_audio::engine::AudioState::of_mut(app.world.resource_mut::<acacia_audio::Audio>()) = acacia_audio::engine::AudioState::new(command_tx, &config);
+    *acacia_audio::engine::AudioState::of_mut(app.world.resource_mut::<acacia_audio::Audio>()) =
+        acacia_audio::engine::AudioState::new(command_tx, &config);
     command_rx
 }
 

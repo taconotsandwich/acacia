@@ -22,4 +22,3 @@ pub use crate::ZoneShape2D;
 #[cfg(feature = "dimension-3d")]
 pub use crate::ZoneShape3D;
 pub use crate::ZoneType;
-pub use crate::Zones;

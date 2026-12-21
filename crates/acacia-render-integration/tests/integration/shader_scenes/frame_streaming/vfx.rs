@@ -73,10 +73,9 @@ fn spawn_emitter(app: &mut App, x: f32, gpu_particles: bool) -> Entity {
 }
 
 fn at(x: f32) -> WorldTransform3D {
-    WorldTransform3D {
-        position: Vec3::new(x, 0.0, 10.0),
-        ..Default::default()
-    }
+    acacia_ecs::Transform3D::identity()
+        .with_local_position(Vec3::new(x, 0.0, 10.0))
+        .to_world()
 }
 
 /// Runs a frame `dt` seconds after the one before.

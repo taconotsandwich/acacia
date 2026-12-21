@@ -17,8 +17,8 @@ fn sorted_asset_ids<const N: usize>() -> [AssetId; N] {
 
 fn loaded<T: Asset>(id: AssetId, value: T) -> Handle<T> {
     let handle = Handle::new(id);
-    handle.set_loading();
-    handle.set_loaded(value);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, value);
     handle
 }
 

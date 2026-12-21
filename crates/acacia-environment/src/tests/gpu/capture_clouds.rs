@@ -148,13 +148,22 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     );
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
     assert_eq!(read_capture(&app, gpu), absorbing);
-    assert!(map.reload_with(super::clouds::weather(&[0, 255, 255, 255])));
+    assert!(acacia_loader::engine::handle_reload_with(
+        &map,
+        super::clouds::weather(&[0, 255, 255, 255])
+    ));
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
     assert_eq!(read_capture(&app, gpu), clear, "weather reload changes capture");
-    assert!(map.reload_with(super::clouds::weather(&[])));
+    assert!(acacia_loader::engine::handle_reload_with(
+        &map,
+        super::clouds::weather(&[])
+    ));
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
     assert_eq!(read_capture(&app, gpu), clear, "invalid weather cannot retain clouds");
-    assert!(map.reload_with(super::clouds::weather(&[255; 4])));
+    assert!(acacia_loader::engine::handle_reload_with(
+        &map,
+        super::clouds::weather(&[255; 4])
+    ));
     assert_eq!(render(&mut app, gpu), [CAPTURE]);
     assert_eq!(read_capture(&app, gpu), absorbing);
 

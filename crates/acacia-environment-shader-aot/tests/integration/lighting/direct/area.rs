@@ -98,13 +98,13 @@ fn iris_material(model: acacia_material::ShadingModel, tilted: bool, black: bool
         .with_shading_model(model)
         .with_clearcoat(acacia_material::Clearcoat {
             normal_texture_asset: tilted.then(|| {
-                loaded(Texture {
-                    width: 1,
-                    height: 1,
-                    format: ImageFormat::Rgba8,
-                    data: vec![238, 128, 191, 255],
-                    mips: Vec::new(),
-                })
+                loaded(acacia_image::engine::texture_new(
+                    1,
+                    1,
+                    ImageFormat::Rgba8,
+                    vec![238, 128, 191, 255],
+                    Vec::new(),
+                ))
             }),
             ..Default::default()
         })

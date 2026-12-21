@@ -99,10 +99,9 @@ fn spawn_room_at(
     let entity = spawn(app, component);
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position: center,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(center)
+            .to_world(),
     );
     app.world.add_component(
         entity,
@@ -130,10 +129,9 @@ fn spawn_room_2d(
     let entity = spawn(app, component);
     app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: center,
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(center)
+            .to_world(),
     );
     app.world.add_component(
         entity,
@@ -150,10 +148,9 @@ fn spawn_portal_at(app: &mut App, component: AudioPortal, center: Vec3, shape: Z
     let entity = spawn(app, component);
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position: center,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(center)
+            .to_world(),
     );
     app.world.add_component(entity, Zone3D::default().with_shape(shape));
     entity
@@ -170,8 +167,8 @@ fn spawn_door(app: &mut App, openness: f32) -> Entity {
 
 fn loaded<T: acacia_core::Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(value);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, value);
     handle
 }
 
@@ -907,10 +904,9 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
     let listener = app.world.spawn();
     app.world.add_component(
         listener,
-        WorldTransform2D {
-            position: Vec2::ZERO,
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::ZERO)
+            .to_world(),
     );
     app.world.add_component(
         listener,

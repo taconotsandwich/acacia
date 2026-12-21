@@ -150,11 +150,10 @@ fn flush_set_position() {
     world.register_component::<Transform3D>("Transform3D");
     let entity = world.spawn();
 
-    let original = Transform3D {
-        position: glam::Vec3::ZERO,
-        rotation: glam::Quat::from_rotation_y(1.0),
-        scale: glam::Vec3::new(2.0, 2.0, 2.0),
-    };
+    let original = Transform3D::identity()
+        .with_local_position(glam::Vec3::ZERO)
+        .with_local_rotation(glam::Quat::from_rotation_y(1.0))
+        .with_local_scale(glam::Vec3::new(2.0, 2.0, 2.0));
     world.add_component(entity, original);
 
     push_command(CoreCommand::SetPosition {

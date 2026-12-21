@@ -195,8 +195,8 @@ name = "speech"
     )
     .unwrap();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(definition);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, definition);
     let event = enter_world(&mut app.world, |_| {
         let asset = alloc_asset_handle(UntypedHandle::from_typed(&handle));
         let event = written(|out| acacia_audio_event_create(asset, out)).unwrap();

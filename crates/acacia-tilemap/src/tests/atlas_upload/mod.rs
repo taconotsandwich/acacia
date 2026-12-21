@@ -19,35 +19,36 @@ fn uploads_tilemap_tileset_atlas_texture_into_sprite_cache() {
     };
 
     let tex_handle = Handle::<Texture>::new(AssetId::new());
-    tex_handle.set_loading();
-    tex_handle.set_loaded(Texture {
-        width: 2,
-        height: 2,
-        format: ImageFormat::Rgba8,
-        data: vec![255; 16],
-        mips: Vec::new(),
-    });
+    acacia_loader::engine::handle_set_loading(&tex_handle);
+    acacia_loader::engine::handle_set_loaded(
+        &tex_handle,
+        acacia_image::engine::texture_new(2, 2, ImageFormat::Rgba8, vec![255; 16], Vec::new()),
+    );
 
     let atlas_id = AssetId::new();
     let atlas_handle = Handle::<TextureAtlas>::new(atlas_id);
-    atlas_handle.set_loading();
-    atlas_handle.set_loaded(acacia_render2d::engine::texture_atlas_from_data(
-        acacia_render2d::engine::TextureAtlasData {
+    acacia_loader::engine::handle_set_loading(&atlas_handle);
+    acacia_loader::engine::handle_set_loaded(
+        &atlas_handle,
+        acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
             texture: Some(tex_handle),
             gpu_texture: None,
             width: 2,
             height: 2,
             ..Default::default()
-        },
-    ));
+        }),
+    );
 
     let tileset_handle = Handle::<Tileset2D>::new(AssetId::new());
-    tileset_handle.set_loading();
-    tileset_handle.set_loaded(Tileset2D {
-        atlas: atlas_handle,
-        tile_size: UVec2::splat(2),
-        tiles: Vec::new(),
-    });
+    acacia_loader::engine::handle_set_loading(&tileset_handle);
+    acacia_loader::engine::handle_set_loaded(
+        &tileset_handle,
+        Tileset2D {
+            atlas: atlas_handle,
+            tile_size: UVec2::splat(2),
+            tiles: Vec::new(),
+        },
+    );
 
     let mut world = World::new();
     world.register_component::<Tilemap2D>("Tilemap2D");

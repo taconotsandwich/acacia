@@ -15,13 +15,16 @@ const DT: f32 = 0.125;
 /// A clip of two quarter-second frames, played `repeat_count` times.
 fn clip(repeat_count: u32) -> Handle<SpriteAnimationClip> {
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(SpriteAnimationClip {
-        frames: (0..2).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
-        frame_offsets: vec![0.0, 0.25, 0.5],
-        repeat_count,
-        direction: PlaybackDirection::Forward,
-    }));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        SpriteAnimationClip {
+            frames: (0..2).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
+            frame_offsets: vec![0.0, 0.25, 0.5],
+            repeat_count,
+            direction: PlaybackDirection::Forward,
+        }
+    ));
     handle
 }
 
@@ -127,7 +130,7 @@ fn a_finite_clip_completes_through_the_tick_and_a_lost_one_reads_lost() {
     let lost = clip(0);
     let mut preview = playing(&lost);
     preview.step(DT);
-    lost.set_missing();
+    acacia_loader::engine::handle_set_missing(&lost);
     preview.step(0.0);
     assert_eq!(preview.rows()[0].result, PlaybackResult::TargetLost);
     assert!(!preview.animator().is_playing());

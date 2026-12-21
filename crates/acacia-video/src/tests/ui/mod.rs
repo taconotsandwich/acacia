@@ -285,7 +285,10 @@ fn creates_streaming_playback_and_marks_node() {
     assert!(canvas.dynamic_image_at(&world, video_index(&world, canvas)).is_some());
     drop(store);
 
-    assert!(handle.reload_with(VideoClip::from_bytes_internal(WEBM).expect("replacement clip")));
+    assert!(acacia_loader::engine::handle_reload_with(
+        &handle,
+        VideoClip::from_bytes_internal(WEBM).expect("replacement clip")
+    ));
     let replacement = handle.get().expect("replacement loaded");
     update_until(&mut world, |world| {
         world

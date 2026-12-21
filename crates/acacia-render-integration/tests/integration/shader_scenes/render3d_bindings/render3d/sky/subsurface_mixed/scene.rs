@@ -59,11 +59,11 @@ fn spawn(app: &mut App, material: MaterialId, position: Vec3, scale: Vec3, angle
         .add_component(entity, MeshRenderer::default().with_material(material));
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            scale,
-            rotation: Quat::from_rotation_z(angle),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .with_local_rotation(Quat::from_rotation_z(angle))
+            .with_local_scale(scale)
+            .to_world(),
     );
 }
 
@@ -97,13 +97,13 @@ fn setup(app: &mut App, row: Row, state: u32) {
         // Eye reads the existing coat map as iris mask/depth. Without a
         // map its iris defaults to1, which is not eligible sclera.
         linked.set_clearcoat(Clearcoat {
-            texture_asset: Some(loaded(Texture {
-                width: 1,
-                height: 1,
-                format: ImageFormat::Rgba8,
-                data: vec![0, 128, 255, 255],
-                mips: Vec::new(),
-            })),
+            texture_asset: Some(loaded(acacia_image::engine::texture_new(
+                1,
+                1,
+                ImageFormat::Rgba8,
+                vec![0, 128, 255, 255],
+                Vec::new(),
+            ))),
             ..linked.clearcoat()
         });
         linked.set_eye(Eye {

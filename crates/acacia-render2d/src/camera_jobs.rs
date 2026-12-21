@@ -96,7 +96,7 @@ fn resolve_camera2d_zone_query(
     if let Some(anchor) = camera.camera.zone_anchor {
         if let Some(anchor_tx) = world.query_one::<&WorldTransform2D, Active, ()>(anchor) {
             let pos = anchor_tx.get().position();
-            match acacia_zone::Zones::query_2d(world, pos, layers) {
+            match acacia_zone::engine::Zones::query_2d(world, pos, layers) {
                 Ok(query) => return (Some(acacia_zone::ZoneQuery::Query2D(query)), Some(anchor)),
                 Err(error) => {
                     tracing::warn!(
@@ -118,7 +118,7 @@ fn resolve_camera2d_zone_query(
             );
         }
     }
-    match acacia_zone::Zones::query_2d(world, camera.transform.position(), layers) {
+    match acacia_zone::engine::Zones::query_2d(world, camera.transform.position(), layers) {
         Ok(query) => (Some(acacia_zone::ZoneQuery::Query2D(query)), None),
         Err(error) => {
             tracing::warn!(

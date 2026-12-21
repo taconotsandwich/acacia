@@ -45,12 +45,15 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     let mut wall = floor.clone();
     wall.collision = Some(TileCollision2D::Full);
     let tileset = Handle::<Tileset2D>::new(AssetId::new());
-    tileset.set_loading();
-    tileset.set_loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
-        Handle::<TextureAtlas>::new(AssetId::new()),
-        UVec2::splat(16),
-        vec![floor, wall],
-    ));
+    acacia_loader::engine::handle_set_loading(&tileset);
+    acacia_loader::engine::handle_set_loaded(
+        &tileset,
+        acacia_tilemap::engine::tilemap2d::new_tileset_2d(
+            Handle::<TextureAtlas>::new(AssetId::new()),
+            UVec2::splat(16),
+            vec![floor, wall],
+        ),
+    );
     let map = Tilemap2D::with_tiles(
         tileset,
         Handle::<TileData2D>::new(AssetId::new()),
@@ -64,11 +67,10 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     app.world.add_component(entity, map);
     app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::new(10.0, 20.0),
-            scale: Vec2::splat(2.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(10.0, 20.0))
+            .with_local_scale(Vec2::splat(2.0))
+            .to_world(),
     );
     tick(&mut app);
     assert_eq!(

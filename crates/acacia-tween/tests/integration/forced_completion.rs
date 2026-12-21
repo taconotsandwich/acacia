@@ -27,27 +27,32 @@ fn infinite_completion_finishes_the_current_directional_leg() {
         (TweenCycleMode::Incremental, 20.0),
     ] {
         let (mut world, entity) = world();
-        let handle = TweenClip::to(
-            TweenTarget::local_position_3d(entity).unwrap(),
-            Vec3::X * 10.0,
-            1.0,
-            TweenSettings {
-                repeat: acacia_tween::TweenRepeat::forever(cycle_mode),
-                ..Default::default()
-            },
+        let handle = acacia_tween::engine::clip_play(
+            &TweenClip::to(
+                TweenTarget::local_position_3d(entity).unwrap(),
+                Vec3::X * 10.0,
+                1.0,
+                TweenSettings {
+                    repeat: acacia_tween::TweenRepeat::forever(cycle_mode),
+                    ..Default::default()
+                },
+            )
+            .unwrap(),
+            &mut world,
         )
-        .unwrap()
-        .play(&mut world)
         .unwrap();
         runtime::advance(&mut world, 1.25, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
-        handle.pause(&mut world).unwrap();
-        let mut wait = handle.wait_async(&mut world, None).unwrap();
-        handle.complete(&mut world).unwrap();
+        acacia_tween::engine::handle_pause(&handle, &mut world).unwrap();
+        let mut wait = acacia_tween::engine::handle_wait_async(&handle, &mut world, None).unwrap();
+        acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
         let result = settled(&mut wait);
         assert_eq!(result.outcome, TweenOutcome::Completed);
         assert_eq!(result.completed_cycles, 2);
         assert_eq!(result.elapsed, 2.0);
-        assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, expected);
+        assert_eq!(
+            world.get_component::<Transform3D>(entity).unwrap().local_position().x,
+            expected
+        );
     }
 }
 
@@ -74,18 +79,21 @@ fn forced_completion_activates_frozen_children_and_delivers_crossed_markers_once
         .unwrap()
         .insert(
             0.5,
-            TweenClip::callback(move |_| {
+            acacia_tween::engine::clip_callback(move |_| {
                 observed.fetch_add(1, Ordering::Relaxed);
             }),
         )
         .unwrap();
-    let handle = clip.play(&mut world).unwrap();
-    handle.complete(&mut world).unwrap();
-    assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, 20.0);
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
+    acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
+    assert_eq!(
+        world.get_component::<Transform3D>(entity).unwrap().local_position().x,
+        20.0
+    );
     assert_eq!(calls.load(Ordering::Relaxed), 0);
     assert!(runtime::dispatch(&mut world).is_empty());
     assert_eq!(calls.load(Ordering::Relaxed), 1);
-    handle.complete(&mut world).unwrap();
+    acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
     assert!(runtime::dispatch(&mut world).is_empty());
     assert_eq!(calls.load(Ordering::Relaxed), 1);
 }
@@ -127,22 +135,26 @@ fn turning_around_does_not_deliver_an_endpoint_marker_twice() {
             let calls = Arc::new(Mutex::new(Vec::new()));
             let first = calls.clone();
             let last = calls.clone();
-            TweenClip::callback(move |_| first.lock().unwrap().push(0))
-                .append(TweenClip::delay(1.0).unwrap())
-                .unwrap()
-                .append(TweenClip::callback(move |_| last.lock().unwrap().push(1)))
-                .unwrap()
-                .with(TweenSettings {
-                    repeat: match mode {
-                        TweenCycleMode::Yoyo => acacia_tween::TweenRepeat::yoyo(1).unwrap(),
-                        TweenCycleMode::Rewind => acacia_tween::TweenRepeat::rewind(1).unwrap(),
-                        _ => acacia_tween::TweenRepeat::restart(2).unwrap(),
-                    },
-                    ..Default::default()
-                })
-                .unwrap()
-                .play(&mut world)
-                .unwrap();
+            acacia_tween::engine::clip_play(
+                &acacia_tween::engine::clip_callback(move |_| first.lock().unwrap().push(0))
+                    .append(TweenClip::delay(1.0).unwrap())
+                    .unwrap()
+                    .append(acacia_tween::engine::clip_callback(move |_| {
+                        last.lock().unwrap().push(1)
+                    }))
+                    .unwrap()
+                    .with(TweenSettings {
+                        repeat: match mode {
+                            TweenCycleMode::Yoyo => acacia_tween::TweenRepeat::yoyo(1).unwrap(),
+                            TweenCycleMode::Rewind => acacia_tween::TweenRepeat::rewind(1).unwrap(),
+                            _ => acacia_tween::TweenRepeat::restart(2).unwrap(),
+                        },
+                        ..Default::default()
+                    })
+                    .unwrap(),
+                &mut world,
+            )
+            .unwrap();
             for step in steps {
                 runtime::advance(&mut world, step, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
                 assert!(runtime::dispatch(&mut world).is_empty());

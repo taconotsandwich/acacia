@@ -68,7 +68,7 @@ fn history_tells_how_each_playback_went() {
 #[test]
 fn a_playback_its_owner_ended_between_two_readings_tells_how_it_ended() {
     let mut scene = scene(true);
-    let owner = PlaybackOwner::from_raw(7);
+    let owner = acacia_core::engine::playback_owner_from_raw(7);
     let fall = scene.play_as(FALL, 0.0, owner);
     scene.tick(1);
     scene.animator().release_owner(owner);

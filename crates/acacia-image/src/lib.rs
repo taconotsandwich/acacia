@@ -6,7 +6,9 @@ use acacia_loader::server::AssetServer;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
 mod decode;
+pub mod engine;
 mod pixel_format;
+pub mod script;
 
 pub use decode::{ImageDecodeError, decode_image};
 pub use pixel_format::ImageFormat;
@@ -36,12 +38,12 @@ pub struct ImageMipView<'a> {
 /// CPU-side image data. GPU upload is deferred to the render graph phase.
 #[derive(Clone, Debug)]
 pub struct Texture {
-    pub width: u32,
-    pub height: u32,
-    pub format: ImageFormat,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) format: ImageFormat,
     /// Base mip data. Additional mips are stored in `mips`.
-    pub data: Vec<u8>,
-    pub mips: Vec<ImageMip>,
+    pub(crate) data: Vec<u8>,
+    pub(crate) mips: Vec<ImageMip>,
 }
 
 impl Resource for Texture {}
@@ -50,26 +52,34 @@ impl Asset for Texture {
 }
 
 impl Texture {
-    pub fn pixel_count(&self) -> usize {
-        (self.width as usize) * (self.height as usize)
+    pub fn width(&self) -> u32 {
+        self.width
     }
 
-    pub fn expected_data_len(&self) -> usize {
-        self.format.data_len_for_extent(self.width, self.height)
+    pub fn height(&self) -> u32 {
+        self.height
     }
 
-    pub fn mip_count(&self) -> u32 {
+    pub fn mip_level_count(&self) -> u32 {
         1 + self.mips.len() as u32
     }
 
-    pub fn mip_extent(&self, level: u32) -> Option<(u32, u32)> {
-        if level >= self.mip_count() {
+    pub(crate) fn pixel_count(&self) -> usize {
+        (self.width as usize) * (self.height as usize)
+    }
+
+    pub(crate) fn expected_data_len(&self) -> usize {
+        self.format.data_len_for_extent(self.width, self.height)
+    }
+
+    pub(crate) fn mip_extent(&self, level: u32) -> Option<(u32, u32)> {
+        if level >= self.mip_level_count() {
             return None;
         }
         Some(mip_extent(self.width, self.height, level))
     }
 
-    pub fn mip_level(&self, level: u32) -> Option<ImageMipView<'_>> {
+    pub(crate) fn mip_level(&self, level: u32) -> Option<ImageMipView<'_>> {
         if level == 0 {
             return Some(ImageMipView {
                 width: self.width,
@@ -85,7 +95,7 @@ impl Texture {
         })
     }
 
-    pub fn is_data_complete(&self) -> bool {
+    pub(crate) fn is_data_complete(&self) -> bool {
         if self.width == 0 || self.height == 0 || self.data.len() != self.expected_data_len() {
             return false;
         }

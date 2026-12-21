@@ -146,7 +146,7 @@ mod wiring {
             if user_schemas.is_empty() {
                 return Ok(());
             }
-            acacia_zone::Zones::install(&mut app.world);
+            acacia_zone::engine::Zones::install(&mut app.world);
             let registry = app.world.resource::<acacia_zone::ZoneOverrideRegistry>().clone();
             registry
                 .register_schema_records("native:rust", &user_schemas)

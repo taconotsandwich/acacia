@@ -50,8 +50,8 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
             .unwrap();
             while receiver.try_recv().is_ok() {}
             let asset = Handle::new(AssetId::new());
-            asset.set_loading();
-            assert!(asset.set_loaded(clip));
+            acacia_loader::engine::handle_set_loading(&asset);
+            assert!(acacia_loader::engine::handle_set_loaded(&asset, clip));
             let asset = alloc_asset_handle(UntypedHandle::from_typed(&asset));
             enter_world(&mut world, |_| {
                 assert_eq!(

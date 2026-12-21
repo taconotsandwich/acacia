@@ -180,8 +180,8 @@ fn canvas(app: &mut App, target_window: WindowId) -> Entity {
     let id = acacia_core::AssetId::new();
     let document = NodeAssetLoader.load(&bytes, &mut LoadContext::new(id)).unwrap();
     let handle = Handle::new(id);
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(document));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, document));
     let entity = app.world.spawn();
     app.world.add_component(
         entity,

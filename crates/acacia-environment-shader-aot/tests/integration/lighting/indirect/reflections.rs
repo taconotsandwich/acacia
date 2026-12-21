@@ -50,7 +50,10 @@ fn check_reflections(gpu: &GpuDevice) {
         near(center(&mut scene), Vec3::ZERO, "disabled probes are absent");
         assert!(scene.world_mut().set_component_enabled::<ReflectionProbe>(probe, true));
         near(center(&mut scene), got, "enabled probes return");
-        assert!(probes[0].handle.reload_with(solid(Vec3::new(4.0, 0.0, 0.0))));
+        assert!(acacia_loader::engine::handle_reload_with(
+            &probes[0].handle,
+            solid(Vec3::new(4.0, 0.0, 0.0))
+        ));
         let reloaded = center(&mut scene);
         near(
             reloaded,
@@ -203,11 +206,10 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
         );
         let global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
         *global = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, global.rotation(), global.scale());
-        assert!(
-            probes[0]
-                .handle
-                .reload_with(cube(4, &[[blue; 6], [Vec3::new(0.0, 4.0, 0.0); 6], [red; 6]]))
-        );
+        assert!(acacia_loader::engine::handle_reload_with(
+            &probes[0].handle,
+            cube(4, &[[blue; 6], [Vec3::new(0.0, 4.0, 0.0); 6], [red; 6]])
+        ));
         let smooth = center(&mut scene);
         assert!(
             smooth.z > smooth.x * 3.0,

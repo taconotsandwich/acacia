@@ -79,13 +79,13 @@ fn a_wall_filters_by_its_material() {
 fn a_wall_stays_opaque_until_its_material_loads() {
     let mut app = offline_app();
     let pending: Handle<AudioSurfaceMaterial> = Handle::new(AssetId::new());
-    pending.set_loading();
+    acacia_loader::engine::handle_set_loading(&pending);
     offer(&mut app, "wall", pending.clone());
     behind_a_wall(&mut app, "wall");
     assert_eq!(level(&mut app), 0.0);
     assert!(AudioState::of(&app.world.resource::<Audio>()).room_issues().is_empty());
 
-    pending.set_loaded(material(0.2, 0.0));
+    acacia_loader::engine::handle_set_loaded(&pending, material(0.2, 0.0));
     assert!(level(&mut app) > 0.0);
 }
 
@@ -115,7 +115,7 @@ fn a_material_with_no_asset_server_is_an_issue() {
 fn a_material_that_fails_to_load_is_an_issue() {
     let mut app = offline_app();
     let failed: Handle<AudioSurfaceMaterial> = Handle::new(AssetId::new());
-    failed.set_missing();
+    acacia_loader::engine::handle_set_missing(&failed);
     offer(&mut app, "wall", failed);
     behind_a_wall(&mut app, "wall");
     assert_eq!(level(&mut app), 0.0);
@@ -245,8 +245,8 @@ fn a_bank_wins_over_the_asset_server_while_it_holds_the_material() {
     let mut app = offline_app();
     let thin = material(0.2, 0.0);
     let served: Handle<AudioSurfaceMaterial> = Handle::new(AssetId::new());
-    served.set_loading();
-    served.set_loaded(material(0.9, 0.1));
+    acacia_loader::engine::handle_set_loading(&served);
+    acacia_loader::engine::handle_set_loaded(&served, material(0.9, 0.1));
     let reference = served.id().to_string();
     offer(&mut app, &reference, served.clone());
     let banks = AudioState::of(&app.world.resource::<Audio>()).banks().clone();

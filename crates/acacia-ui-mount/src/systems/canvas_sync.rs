@@ -260,8 +260,8 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             if let Some(doc) = cached_document.as_ref()
                 && canvas.document_id.state() == AssetState::NotLoaded
             {
-                canvas.document_id.set_loading();
-                canvas.document_id.set_loaded(doc.as_ref().clone());
+                acacia_loader::engine::handle_set_loading(&canvas.document_id);
+                acacia_loader::engine::handle_set_loaded(&canvas.document_id, doc.as_ref().clone());
             }
 
             let document = canvas.document_id.get().or(cached_document);

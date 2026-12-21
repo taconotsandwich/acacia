@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_tween::target::TransformProperty;
-use acacia_tween::{TweenBinding, TweenBindings, TweenError, TweenTarget, TweenType};
+use acacia_tween::{TweenBindings, TweenError, TweenTarget, TweenType};
 use acacia_value::ValueShape;
 use glam::{Quat, Vec2, Vec3, Vec4};
 
@@ -116,7 +116,7 @@ fn bind(
                 id: acacia_core::ComponentTypeId,
                 field: &str,
             ) -> Result<TweenTarget<T>, TweenError> {
-                TweenTarget::component(entity, TweenBinding::<T>::resolve(world, id, field)?)
+                TweenTarget::component(entity, acacia_tween::engine::binding_resolve::<T>(world, id, field)?)
             }
             macro_rules! component {
                 ($ty:ty) => {

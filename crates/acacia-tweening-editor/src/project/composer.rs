@@ -63,7 +63,7 @@ fn compose(
             Default::default(),
         ),
         "Delay" => TweenClip::delay(1.),
-        "Callback" => TweenClip::named_callback("callback"),
+        "Callback" => TweenClip::callback("callback"),
         "Sequence" => Ok(TweenClip::sequence()),
         _ => return Err(invalid("unknown clip type")),
     }

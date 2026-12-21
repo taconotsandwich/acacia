@@ -30,7 +30,7 @@ Package: `acacia-water`. Zone: runtime.
 | `field` | `WaveField`, `WaveFrame`, `CPU_RESOLUTION`: amplitudes drawn once, evaluated at any time |
 | `sample` | `SurfaceWaves`, `WaterSample`: the CPU cascades at one moment and the bound on what they leave out |
 | `surface` | `WaterSurface`, `WaterKind` (`Ocean`, `Lake`), `InvalidWaterSurface` |
-| `engine` | Cross-crate engine helpers, validation and check/apply hooks for `WaterSurface`, `Buoyancy` and `WaterKind` |
+| `engine` | Cross-crate engine helpers, `Water` world queries, validation and check/apply hooks for `WaterSurface`, `Buoyancy` and `WaterKind` |
 | `surfaces` | `WaterSurfaces`, `WATER_SURFACES_SET`, `update_water_surfaces` |
 | `query` | `Water::try_sample`, `Water::sample_many` |
 | `buoyancy` | `Buoyancy`, `InvalidBuoyancy`, `MAX_BUOYANCY_RESOLUTION`, `FloatingBody`, `WaterPush` |
@@ -132,6 +132,6 @@ Package: `acacia-water`. Zone: runtime.
   `acacia-water` package and by `acacia-editor-manifest`.
 - `register_water_surface_descriptor` and `register_buoyancy_descriptor`,
   called by `acacia-build`.
-- `Water`, `WaterSurfaces` and `SurfaceWaves` for gameplay queries;
+- `engine::Water`, `WaterSurfaces` and `SurfaceWaves` for gameplay queries;
   `shader_registry::variant_sets` for `acacia-water-shader-aot`.
-- `script`: opt-in script surface re-exporting `Water`, `WaterSurface`, `WaterSample`, `WaterKind`, `Buoyancy`, `InvalidWaterSurface` and `InvalidBuoyancy`.
+- `script`: opt-in script surface re-exporting `WaterSurface`, `WaterSample`, `WaterKind` and `Buoyancy`.

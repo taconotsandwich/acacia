@@ -82,14 +82,13 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
             [1.0, 1.0, 0.0, 0.0]
         };
         let asset = Handle::<AudioClip>::new(AssetId::new());
-        asset.set_loading();
-        assert!(
-            asset.set_loaded(
-                AudioClip::buffered(frame.repeat(128).into(), 48_000, 4, 128, 0.0)
-                    .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
-                    .unwrap(),
-            )
-        );
+        acacia_loader::engine::handle_set_loading(&asset);
+        assert!(acacia_loader::engine::handle_set_loaded(
+            &asset,
+            AudioClip::buffered(frame.repeat(128).into(), 48_000, 4, 128, 0.0)
+                .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
+                .unwrap(),
+        ));
         let handle = alloc_asset_handle(UntypedHandle::from_typed(&asset));
         let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
         let mut render = |expected: [f32; 2]| {
@@ -213,8 +212,11 @@ fn ambisonic_ffi_copies_normalizes_and_rolls_back_rejected_controls() {
     let (mut world, rx) = audio_world_with_queue_capacity(1);
     rx.try_iter().for_each(drop);
     let asset = Handle::<AudioClip>::new(AssetId::new());
-    asset.set_loading();
-    assert!(asset.set_loaded(AudioClip::buffered(vec![0.0; 128].into(), 48_000, 4, 32, 0.0)));
+    acacia_loader::engine::handle_set_loading(&asset);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &asset,
+        AudioClip::buffered(vec![0.0; 128].into(), 48_000, 4, 32, 0.0)
+    ));
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&asset));
     let mut field = field();
     let mut voice = u32::MAX;
@@ -433,8 +435,11 @@ fn soundfield_playback_and_rotation_cross_the_c_abi() {
     let (mut world, rx) = audio_world();
     rx.try_iter().for_each(drop);
     let asset = Handle::<AudioClip>::new(AssetId::new());
-    asset.set_loading();
-    assert!(asset.set_loaded(AudioClip::buffered(vec![0.0; 128].into(), 48_000, 4, 32, 0.0)));
+    acacia_loader::engine::handle_set_loading(&asset);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &asset,
+        AudioClip::buffered(vec![0.0; 128].into(), 48_000, 4, 32, 0.0)
+    ));
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&asset));
 
     let play_sf = |clip: u64, order: u8, ambisonic: Option<&FfiAudioAmbisonicOptions>, out: Out<'_, u32>| {

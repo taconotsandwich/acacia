@@ -10,14 +10,7 @@ fn deferred_read_your_writes_position() {
         set_position(entity, 5.0, 6.0, 7.0);
         let pos = get_position(entity);
 
-        assert_eq!(
-            pos,
-            FfiVec3 {
-                x: 5.0,
-                y: 6.0,
-                z: 7.0
-            }
-        );
+        assert_eq!(pos, FfiVec3 { x: 5.0, y: 6.0, z: 7.0 });
 
         // The live world is still untouched (write was only deferred + overlaid).
         scope.with_mut(|world| {
@@ -81,11 +74,7 @@ fn deferred_position_write_merges_over_live_transform() {
 
         assert_eq!(
             t.position,
-            FfiVec3 {
-                x: 9.0,
-                y: 9.0,
-                z: 9.0
-            },
+            FfiVec3 { x: 9.0, y: 9.0, z: 9.0 },
             "pending position must read through"
         );
         assert_eq!(
@@ -125,11 +114,7 @@ fn deferred_cross_script_sees_snapshot_not_other_scripts_write() {
         let b_pos = get_position(entity);
         assert_eq!(
             b_pos,
-            FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0
-            },
+            FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
             "B must see the start-of-phase snapshot, not A's pending write"
         );
         end_script_overlay();
@@ -212,20 +197,18 @@ fn deferred_two_scripts_order_independent() {
         let a = world.spawn();
         world.add_component(
             a,
-            Transform3D {
-                position: Vec3::new(1.0, 0.0, 0.0),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            Transform3D::identity()
+                .with_local_position(Vec3::new(1.0, 0.0, 0.0))
+                .with_local_rotation(Quat::IDENTITY)
+                .with_local_scale(Vec3::ONE),
         );
         let b = world.spawn();
         world.add_component(
             b,
-            Transform3D {
-                position: Vec3::new(2.0, 0.0, 0.0),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            Transform3D::identity()
+                .with_local_position(Vec3::new(2.0, 0.0, 0.0))
+                .with_local_rotation(Quat::IDENTITY)
+                .with_local_scale(Vec3::ONE),
         );
         (world, FfiEntity::from(a), FfiEntity::from(b))
     }
@@ -279,16 +262,8 @@ fn deferred_two_scripts_order_independent() {
     exit_deferred();
     crate::script_commands::flush_core_commands(&mut world);
 
-    assert_eq!(
-        live_x(&world, a),
-        10.0,
-        "A's write must be live after flush"
-    );
-    assert_eq!(
-        live_x(&world, b),
-        20.0,
-        "B's write must be live after flush"
-    );
+    assert_eq!(live_x(&world, a), 10.0, "A's write must be live after flush");
+    assert_eq!(live_x(&world, b), 20.0, "B's write must be live after flush");
 
     // --- Ordering 2: B then A (symmetric) ---
     let (mut world2, a2, b2) = setup_two();
@@ -312,16 +287,8 @@ fn deferred_two_scripts_order_independent() {
     crate::script_commands::flush_core_commands(&mut world2);
 
     // Final state is identical to ordering 1: dispatch order does not matter.
-    assert_eq!(
-        live_x(&world2, a2),
-        10.0,
-        "final A state must be order-independent"
-    );
-    assert_eq!(
-        live_x(&world2, b2),
-        20.0,
-        "final B state must be order-independent"
-    );
+    assert_eq!(live_x(&world2, a2), 10.0, "final A state must be order-independent");
+    assert_eq!(live_x(&world2, b2), 20.0, "final B state must be order-independent");
 }
 
 /// Non-deferred (editor) path is unchanged: set writes the live world
@@ -334,14 +301,7 @@ fn non_deferred_writes_are_immediate() {
 
         set_position(entity, 3.0, 4.0, 5.0);
         let pos = get_position(entity);
-        assert_eq!(
-            pos,
-            FfiVec3 {
-                x: 3.0,
-                y: 4.0,
-                z: 5.0
-            }
-        );
+        assert_eq!(pos, FfiVec3 { x: 3.0, y: 4.0, z: 5.0 });
 
         // Live world reflects the write immediately.
         scope.with_mut(|world| {

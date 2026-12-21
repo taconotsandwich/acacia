@@ -44,7 +44,7 @@ fn server_with_loaded_effect(id: AssetId, effect: &ParticleEffect) -> AssetServe
         handle.state(),
         AssetState::Loaded,
         "test effect must load synchronously: {:?}",
-        handle.error()
+        acacia_loader::engine::handle_error(&handle)
     );
     server
 }

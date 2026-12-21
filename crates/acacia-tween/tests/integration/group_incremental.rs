@@ -29,7 +29,7 @@ fn tick(world: &mut World, dt: f64) {
     runtime::advance(world, dt, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 }
 fn x(world: &World, entity: Entity) -> f32 {
-    world.get_component::<Transform3D>(entity).unwrap().position.x
+    world.get_component::<Transform3D>(entity).unwrap().local_position().x
 }
 
 #[test]
@@ -41,17 +41,22 @@ fn sequential_absolute_values_repeat_by_the_groups_net_displacement() {
             .unwrap()
             .with(repeat(3))
             .unwrap();
-        let handle = clip.play(&mut world).unwrap();
+        let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
         for delta in deltas {
             tick(&mut world, delta);
         }
         assert_eq!(x(&world, entity), 45.);
-        assert_eq!(handle.get_snapshot(&world).unwrap().completed_cycles, 2);
-        handle.seek(&mut world, 0.5).unwrap();
+        assert_eq!(
+            acacia_tween::engine::handle_get_snapshot(&handle, &world)
+                .unwrap()
+                .completed_cycles,
+            2
+        );
+        acacia_tween::engine::handle_seek(&handle, &mut world, 0.5).unwrap();
         assert_eq!(x(&world, entity), 5.);
-        handle.seek(&mut world, 4.5).unwrap();
+        acacia_tween::engine::handle_seek(&handle, &mut world, 4.5).unwrap();
         assert_eq!(x(&world, entity), 45.);
-        handle.complete(&mut world).unwrap();
+        acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
         assert_eq!(x(&world, entity), 60.);
     }
 }
@@ -65,14 +70,14 @@ fn nested_incremental_groups_keep_their_distinct_displacements() {
         .with(repeat(2))
         .unwrap();
     let clip = TweenClip::sequence().append(inner).unwrap().with(repeat(3)).unwrap();
-    let handle = clip.play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     tick(&mut world, 3.5);
     assert_eq!(x(&world, entity), 35.);
     for (time, expected) in [(0.5, 5.), (5.5, 55.), (2.5, 25.), (1.5, 15.)] {
-        handle.seek(&mut world, time).unwrap();
+        acacia_tween::engine::handle_seek(&handle, &mut world, time).unwrap();
         assert_eq!(x(&world, entity), expected);
     }
-    handle.complete(&mut world).unwrap();
+    acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
     assert_eq!(x(&world, entity), 60.);
 }
 
@@ -89,14 +94,14 @@ fn delayed_children_hold_carried_values_and_joined_targets_keep_separate_offsets
         .unwrap()
         .with(repeat(2))
         .unwrap();
-    let handle = clip.play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     tick(&mut world, 2.5);
     assert_eq!((x(&world, entity), x(&world, other)), (10., 30.));
-    handle.seek(&mut world, 0.5).unwrap();
+    acacia_tween::engine::handle_seek(&handle, &mut world, 0.5).unwrap();
     assert_eq!((x(&world, entity), x(&world, other)), (0., 0.));
-    handle.seek(&mut world, 2.5).unwrap();
+    acacia_tween::engine::handle_seek(&handle, &mut world, 2.5).unwrap();
     assert_eq!((x(&world, entity), x(&world, other)), (10., 30.));
-    handle.complete(&mut world).unwrap();
+    acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
     assert_eq!((x(&world, entity), x(&world, other)), (20., 60.));
 }
 
@@ -117,14 +122,14 @@ fn incremental_group_uses_actual_final_pose_for_yoyo_and_quaternions() {
         })
         .unwrap();
     let clip = rotation.join(return_trip).unwrap().with(repeat(3)).unwrap();
-    let handle = clip.play(&mut world).unwrap();
-    handle.complete(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
+    acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
     assert_eq!(x(&world, entity), 0.);
     assert!(
         world
             .get_component::<Transform3D>(entity)
             .unwrap()
-            .rotation
+            .local_rotation()
             .abs_diff_eq(Quat::from_rotation_z(1.5), 1e-5)
     );
 }
@@ -146,10 +151,10 @@ fn zero_duration_group_repeats_finish_in_one_evaluation() {
         .unwrap()
         .with(repeat(3))
         .unwrap();
-    let handle = clip.play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     tick(&mut world, 0.);
     assert_eq!(x(&world, entity), 3.);
-    assert!(!handle.is_active(&world));
+    assert!(!acacia_tween::engine::handle_is_active(&handle, &world));
 }
 
 #[test]
@@ -157,16 +162,13 @@ fn world_and_local_targets_keep_independent_group_offsets() {
     use acacia_ecs::hierarchy::Parent;
     let (mut world, parent) = setup();
     world.register_component::<Parent>("Parent");
-    world.get_component_mut::<Transform3D>(parent).unwrap().position.x = 4.;
+    world
+        .get_component_mut::<Transform3D>(parent)
+        .unwrap()
+        .set_local_position(Vec3::new(4., 0., 0.));
     let child = world.spawn();
     world.add_component(child, Parent(parent));
-    world.add_component(
-        child,
-        Transform3D {
-            position: Vec3::X,
-            ..Default::default()
-        },
-    );
+    world.add_component(child, Transform3D::identity().with_local_position(Vec3::X));
     let clip = TweenClip::to(
         TweenTarget::world_position_3d(child).unwrap(),
         Vec3::X * 15.,
@@ -178,11 +180,11 @@ fn world_and_local_targets_keep_independent_group_offsets() {
     .unwrap()
     .with(repeat(3))
     .unwrap();
-    let handle = clip.play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     tick(&mut world, 1.5);
     assert_eq!((x(&world, parent), x(&world, child)), (19., 1.));
-    handle.seek(&mut world, 0.5).unwrap();
+    acacia_tween::engine::handle_seek(&handle, &mut world, 0.5).unwrap();
     assert_eq!((x(&world, parent), x(&world, child)), (9., 1.));
-    handle.complete(&mut world).unwrap();
+    acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
     assert_eq!((x(&world, parent), x(&world, child)), (34., 1.));
 }

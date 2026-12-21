@@ -58,7 +58,7 @@ fn picture_canvas(custom_images: bool, texture: Option<&[u8]>) -> World {
     server.add_catalog(catalog);
     if let Some(bytes) = texture {
         let handle = server.load_from_bytes::<acacia_image::Texture>(id, bytes);
-        assert!(handle.get().is_some(), "{:?}", handle.error());
+        assert!(handle.get().is_some(), "{:?}", acacia_loader::engine::handle_error(&handle));
     }
     world.insert_resource(server);
     world

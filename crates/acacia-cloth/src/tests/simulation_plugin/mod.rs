@@ -18,10 +18,9 @@ fn ticking_app() -> App {
 fn at(app: &mut App, entity: acacia_core::Entity, height: f32) {
     app.world.insert(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(0.0, height, 0.0),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, height, 0.0))
+            .to_world(),
     );
 }
 

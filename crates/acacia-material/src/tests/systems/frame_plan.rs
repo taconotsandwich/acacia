@@ -45,7 +45,7 @@ fn exclusive_camera_receiver_matches_the_retained_output_and_actual_scaled_exten
             world.insert_resource(ExclusiveCamera3D(entity));
         }
     }
-    acacia_zone::Zones::prepare(&mut world);
+    acacia_zone::engine::Zones::prepare(&mut world);
     let outputs: Vec<_> = camera_3d_cameras(&world)
         .into_iter()
         .map(|(_, output)| output)

@@ -27,22 +27,22 @@ use glam::{IVec2, UVec2, Vec2};
 fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef2D>) -> Handle<Tileset2D> {
     let atlas_id = AssetId::new();
     let atlas_handle = Handle::<TextureAtlas>::new(atlas_id);
-    atlas_handle.set_loading();
-    atlas_handle.set_loaded(acacia_render2d::engine::texture_atlas_from_data(
-        acacia_render2d::engine::TextureAtlasData {
+    acacia_loader::engine::handle_set_loading(&atlas_handle);
+    acacia_loader::engine::handle_set_loaded(
+        &atlas_handle,
+        acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
             width: 64,
             height: 64,
             ..Default::default()
-        },
-    ));
+        }),
+    );
 
     let handle = Handle::<Tileset2D>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
-        atlas_handle,
-        tile_size,
-        defs,
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        acacia_tilemap::engine::tilemap2d::new_tileset_2d(atlas_handle, tile_size, defs),
+    );
     handle
 }
 
@@ -53,8 +53,8 @@ fn grid(size: UVec2) -> RectInt {
 
 fn loaded_tile_data(bounds: RectInt, tiles: Vec<TileCell2D>) -> Handle<TileData2D> {
     let h = Handle::<TileData2D>::new(AssetId::new());
-    h.set_loading();
-    h.set_loaded(TileData2D::new(bounds, tiles).unwrap());
+    acacia_loader::engine::handle_set_loading(&h);
+    acacia_loader::engine::handle_set_loaded(&h, TileData2D::new(bounds, tiles).unwrap());
     h
 }
 
@@ -268,19 +268,13 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     app.world.add_component(ball, Rigidbody2D::default());
     app.world.add_component(ball, Collider2D::circle(0.05));
     let ball_start = Vec2::new(0.32, 2.0);
+    app.world
+        .add_component(ball, Transform2D::identity().with_local_position(ball_start));
     app.world.add_component(
         ball,
-        Transform2D {
-            position: ball_start,
-            ..Default::default()
-        },
-    );
-    app.world.add_component(
-        ball,
-        WorldTransform2D {
-            position: ball_start,
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(ball_start)
+            .to_world(),
     );
 
     // First frame: hydration + collision gen run in PreRender. Physics2D's

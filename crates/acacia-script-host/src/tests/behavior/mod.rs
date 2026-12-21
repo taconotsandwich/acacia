@@ -595,7 +595,7 @@ fn asset_handle_ready_waits_for_loading_and_resumes_immediately_when_done() {
         let id = AssetId::new();
         let loader = Handle::<Text>::new(id);
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&loader));
-        assert!(loader.set_loading());
+        assert!(acacia_loader::engine::handle_set_loading(&loader));
         let handle = crate::ctx::AssetHandle::<Text>::adopt(raw, id, crate::ctx::AssetSeam::local());
 
         let running = f.start(0, Mode::AssetReady(handle.clone()));
@@ -607,7 +607,7 @@ fn asset_handle_ready_waits_for_loading_and_resumes_immediately_when_done() {
         assert_eq!(f.tick(1, BehaviorPhase::Update).steps, 0);
         assert_eq!(running.status(), BehaviorStatus::Running);
 
-        assert!(loader.set_loaded(Text::new("arrived")));
+        assert!(acacia_loader::engine::handle_set_loaded(&loader, Text::new("arrived")));
         let r2 = f.tick(2, BehaviorPhase::Update);
         assert!(r2.failures.is_empty());
         assert_eq!(r2.steps, 1);

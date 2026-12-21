@@ -119,11 +119,11 @@ fn layered_markers_wait_for_a_rendered_boundary_and_pause_without_duplicates() {
 
 fn child(h: &mut Harness) {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
     let mut data = definition(Instrument::Programmer { name: "child".into() });
     data.name = "child".into();
     data.max_instances = 16;
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     h.definitions.insert("child".into(), handle);
 }
 

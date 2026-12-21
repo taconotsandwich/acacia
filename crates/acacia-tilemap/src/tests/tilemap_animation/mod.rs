@@ -93,8 +93,8 @@ fn finite_playback_stops_on_exact_final_frame() {
     let (clip, _) = clip(2, PlaybackDirection::PingPong);
     assert!((clip.playback_secs().unwrap() - 0.9).abs() < 1e-6);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(clip);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, clip);
     let mut animator = TilemapAnimator::new(handle);
     animator.resume();
     let loaded = animator.clip.get().unwrap();
@@ -108,8 +108,8 @@ fn finite_playback_stops_on_exact_final_frame() {
 fn selection_replaces_the_tile_data_and_clears_the_cells() {
     let (clip, ids) = clip(0, PlaybackDirection::Forward);
     let clip_handle = Handle::new(AssetId::new());
-    clip_handle.set_loading();
-    clip_handle.set_loaded(clip.clone());
+    acacia_loader::engine::handle_set_loading(&clip_handle);
+    acacia_loader::engine::handle_set_loaded(&clip_handle, clip.clone());
     let mut animator = TilemapAnimator::new(clip_handle);
     animator.seek(0.15);
     let mut tilemap = Tilemap2D::empty(

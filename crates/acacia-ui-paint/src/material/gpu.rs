@@ -591,7 +591,7 @@ impl UIMaterialGpuState {
                 .unwrap_or(AssetId::NIL);
             if asset_id != AssetId::NIL
                 && let Some(tex) = assets.load::<acacia_image::Texture>(asset_id).get()
-                && tex.is_data_complete()
+                && acacia_image::engine::texture_is_data_complete(&tex)
             {
                 let key = (asset_id, tex_binding.color_space);
                 let up_to_date = self

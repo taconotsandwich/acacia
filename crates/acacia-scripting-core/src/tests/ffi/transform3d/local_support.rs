@@ -1,8 +1,6 @@
 use super::*;
 use crate::ffi::world_ptr::enter_world;
-use crate::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
-};
+use crate::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands};
 use acacia_ecs::world::World;
 use glam::{Quat, Vec3};
 
@@ -18,11 +16,10 @@ fn setup() -> (World, FfiEntity) {
     let entity = world.spawn();
     world.add_component(
         entity,
-        Transform3D {
-            position: Vec3::new(0.0, 0.0, 0.0),
-            rotation: Quat::from_rotation_z(1.0),
-            scale: Vec3::new(2.0, 3.0, 4.0),
-        },
+        Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, 0.0, 0.0))
+            .with_local_rotation(Quat::from_rotation_z(1.0))
+            .with_local_scale(Vec3::new(2.0, 3.0, 4.0)),
     );
     (world, FfiEntity::from(entity))
 }
@@ -60,10 +57,6 @@ fn sample_transform(x: f32, y: f32, z: f32) -> FfiTransform3D {
             z: 0.0,
             w: 1.0,
         },
-        scale: FfiVec3 {
-            x: 3.0,
-            y: 4.0,
-            z: 5.0,
-        },
+        scale: FfiVec3 { x: 3.0, y: 4.0, z: 5.0 },
     }
 }

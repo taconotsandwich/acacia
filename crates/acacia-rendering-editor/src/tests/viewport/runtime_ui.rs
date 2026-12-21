@@ -13,11 +13,11 @@ pub fn spawn_sprite_node(
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        WorldTransform2D {
-            position,
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(position)
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::ONE)
+            .to_world(),
     );
     r.app.world.add_component(entity, renderer);
     r.entity_to_node.insert(entity, id.to_string());

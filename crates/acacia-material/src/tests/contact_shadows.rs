@@ -6,14 +6,15 @@ use acacia_core::SettingOverride;
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::AssetServer;
 use acacia_render::CurrentRenderZones;
-use acacia_zone::{Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D, Zones};
+use acacia_zone::engine::Zones;
+use acacia_zone::{Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneQuery, ZoneShape3D};
 use glam::Vec3;
 
 #[test]
 fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
     let mut app = App::new();
     app.add_plugin(crate::UnlitPlugin);
-    acacia_zone::Zones::install(&mut app.world);
+    acacia_zone::engine::Zones::install(&mut app.world);
     assert!(
         app.world
             .resource::<ZoneOverrideRegistry>()
@@ -97,7 +98,7 @@ fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
 fn inherited_contact_parameters_keep_the_renderer_value() {
     let mut app = App::new();
     app.add_plugin(crate::UnlitPlugin);
-    acacia_zone::Zones::install(&mut app.world);
+    acacia_zone::engine::Zones::install(&mut app.world);
     let profile = ZoneProfile::new()
         .with(
             &app.world

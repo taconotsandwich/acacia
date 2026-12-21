@@ -103,8 +103,8 @@ fn loaded<T: Asset + Resource>(value: T) -> Handle<T> {
 
 fn loaded_as<T: Asset + Resource>(id: AssetId, value: T) -> Handle<T> {
     let handle = Handle::new(id);
-    handle.set_loading();
-    assert!(handle.set_loaded(value));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, value));
     handle
 }
 
@@ -133,7 +133,12 @@ fn load_segment(
     } else {
         acacia_core::AssetState::Loaded
     };
-    assert_eq!(handle.state(), expected, "{:?}", handle.error());
+    assert_eq!(
+        handle.state(),
+        expected,
+        "{:?}",
+        acacia_loader::engine::handle_error(&handle)
+    );
     handle
 }
 
@@ -300,7 +305,7 @@ fn headless_update_advances_pose_tags_and_root_motion() {
             .x,
         0.25,
     );
-    close(app.world.get::<Transform3D>(entity).unwrap().position.x, 0.25);
+    close(app.world.get::<Transform3D>(entity).unwrap().local_position().x, 0.25);
     assert!(app.world.get::<Animator3D>(entity).unwrap().is_tag_active("active"));
     app.world.swap_events();
     assert_eq!(app.world.read_events::<AnimationTagEvent>().unwrap().len(), 1);
@@ -322,7 +327,7 @@ fn repeated_redraws_do_not_advance_or_reapply_simulation() {
         app.schedule.run_frame(&mut app.world, FrameExecution::RenderOnly);
     }
     assert_eq!(app.world.get::<Animator3D>(entity).unwrap().graph_instance.state, state);
-    close(app.world.get::<Transform3D>(entity).unwrap().position.x, 0.25);
+    close(app.world.get::<Transform3D>(entity).unwrap().local_position().x, 0.25);
     app.world.swap_events();
     assert!(app.world.read_events::<AnimationTagEvent>().unwrap().is_empty());
 }
@@ -332,7 +337,7 @@ fn fixed_clock_runs_exact_ticks_and_interpolates_without_mutating_pose() {
     let (mut app, entity) = scene(AnimationUpdateMode::Fixed);
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
     close(cursor(&app, entity), 0.2);
-    close(app.world.get::<Transform3D>(entity).unwrap().position.x, 0.2);
+    close(app.world.get::<Transform3D>(entity).unwrap().local_position().x, 0.2);
     let mut collect = collect_animation_controller_outputs.into_system();
     collect.initialize(&mut app.world);
     collect.run(&mut app.world);
@@ -433,7 +438,7 @@ fn repeated_runtime_plugin_registration_does_not_duplicate_ticks() {
     app.add_plugin(AnimationRuntimePlugin);
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
     close(cursor(&app, entity), 0.25);
-    close(app.world.get::<Transform3D>(entity).unwrap().position.x, 0.25);
+    close(app.world.get::<Transform3D>(entity).unwrap().local_position().x, 0.25);
 }
 
 #[test]

@@ -6,10 +6,11 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
     let (mut app, thread, _) = service_fixture();
     let handle = thread.handle();
     let document = acacia_loader::Handle::new(acacia_core::AssetId::new());
-    assert!(document.set_loading());
-    assert!(document.set_loaded(load_document(
-        "<!DOCTYPE html><html><body><label id=\"note\">authored</label></body></html>"
-    )));
+    assert!(acacia_loader::engine::handle_set_loading(&document));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &document,
+        load_document("<!DOCTYPE html><html><body><label id=\"note\">authored</label></body></html>")
+    ));
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,

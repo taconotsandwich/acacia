@@ -140,7 +140,7 @@ fn a_seek_held_while_loading_lands_on_the_first_ready_tick() {
     const WEBM: &[u8] = include_bytes!("../../decode/fixtures/contracts/tiny_av1_opus.webm");
 
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
     let mut session = PlaybackSession::new(
         handle.clone(),
         "clip.webm".into(),
@@ -154,7 +154,7 @@ fn a_seek_held_while_loading_lands_on_the_first_ready_tick() {
 
     let clip = VideoClip::from_bytes_internal(WEBM).expect("fixture loads");
     let duration = clip.duration;
-    assert!(handle.set_loaded(clip));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, clip));
 
     let ready = session.tick(0.0, no_audio!());
     assert_eq!(ready.readiness, VideoReadiness::Ready);
@@ -513,8 +513,8 @@ fn progress_tracks_normalized_position_over_positive_duration() {
     assert!(duration > 0.0);
 
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(clip));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, clip));
     let mut session = PlaybackSession::new(
         handle,
         "clip.webm".into(),

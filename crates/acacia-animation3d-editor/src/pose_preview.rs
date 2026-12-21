@@ -254,10 +254,12 @@ impl PoseRun {
         let handle = server.load::<AnimationGraph>(asset_id);
         settle(&server);
         report_load_failures(state, &server, &store, target);
-        let graph = handle.get().ok_or_else(|| match handle.error() {
-            Some(error) => format!("This graph's imported artifact does not load: {error}"),
-            None => "This graph's imported artifact does not load.".to_string(),
-        })?;
+        let graph = handle
+            .get()
+            .ok_or_else(|| match acacia_loader::engine::handle_error(&handle) {
+                Some(error) => format!("This graph's imported artifact does not load: {error}"),
+                None => "This graph's imported artifact does not load.".to_string(),
+            })?;
         let skeleton_id = acacia_animation3d::engine::graph_skeleton_id(&graph);
         if skeleton_id == AssetId::NIL {
             return Err("Set this graph's skeleton to preview it.".into());

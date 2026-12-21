@@ -206,7 +206,7 @@ pub(crate) fn load_imported<T: Asset, E: From<EditorProjectError>>(
         server.add_catalog(catalog);
         let handle = server.load_from_bytes::<T>(id, &bytes);
         server.process_dependencies();
-        if let Some(error) = handle.error()
+        if let Some(error) = acacia_loader::engine::handle_error(&handle)
             && matches!(*error, AssetError::Deserialize(_))
         {
             report_undecodable(state, store, target, id, &error.to_string());

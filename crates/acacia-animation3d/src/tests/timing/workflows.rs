@@ -165,7 +165,12 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
     );
     let graph = server.load_from_bytes::<AnimationGraph>(graph_id, &encode_animation_graph_descriptor(&descriptor));
     server.process_dependencies();
-    assert_eq!(graph.state(), AssetState::Loaded, "{:?}", graph.error());
+    assert_eq!(
+        graph.state(),
+        AssetState::Loaded,
+        "{:?}",
+        acacia_loader::engine::handle_error(&graph)
+    );
     let mut animator = Animator3D::from_graph_handle(graph);
     animator.update_mode = AnimationUpdateMode::Fixed;
     animator.root_motion_mode = RootMotionMode::None;

@@ -12,22 +12,25 @@ use acacia_audio_mixer::{config::AudioBusConfig, config::AudioMixerSettings};
 /// A clip that has not loaded yet, for the event `path` to wait on.
 fn loading(h: &mut Harness, path: &str) -> Handle<AudioClip> {
     let clip = Handle::new(AssetId::new());
-    clip.set_loading();
+    acacia_loader::engine::handle_set_loading(&clip);
     h.clips.insert(path.into(), clip.clone());
     clip
 }
 
 fn load_ramp(clip: &Handle<AudioClip>) {
-    clip.set_loaded(AudioClip::buffered(
-        (0..SECOND)
-            .map(|frame| frame as f32 / SECOND as f32)
-            .collect::<Vec<_>>()
-            .into(),
-        48_000,
-        1,
-        SECOND as u64,
-        1.0,
-    ));
+    acacia_loader::engine::handle_set_loaded(
+        &clip,
+        AudioClip::buffered(
+            (0..SECOND)
+                .map(|frame| frame as f32 / SECOND as f32)
+                .collect::<Vec<_>>()
+                .into(),
+            48_000,
+            1,
+            SECOND as u64,
+            1.0,
+        ),
+    );
 }
 
 fn assert_plays_on(output: &[f32], from: u64, to: u64, what: &str) {
@@ -131,7 +134,7 @@ fn a_missing_destination_keeps_the_segment_playing_and_reports() {
     };
     let missing = |h: &mut Harness| {
         let handle = Handle::new(AssetId::new());
-        handle.set_missing();
+        acacia_loader::engine::handle_set_missing(&handle);
         h.definitions.insert("stone".into(), handle);
     };
     let ways: [&dyn Fn(&mut Harness); 2] = [&absent, &missing];
@@ -241,7 +244,7 @@ fn a_destination_whose_clip_fails_keeps_the_segment_and_reports() {
         let mut output = render_to(&mut h, 9_600, block);
         select(&mut h, root, "stone");
         h.tick();
-        clip.set_missing();
+        acacia_loader::engine::handle_set_missing(&clip);
         h.tick();
         assert!(error_of(&h, root).is_some());
         assert_eq!(h.events.child(root).unwrap(), child);
@@ -373,7 +376,7 @@ fn a_destination_failing_behind_its_bridge_ends_the_switch_with_the_report() {
     select(&mut h, root, "stone");
     h.tick();
     render_to(&mut h, 30_000, 480);
-    clip.set_missing();
+    acacia_loader::engine::handle_set_missing(&clip);
     render_to(&mut h, 40_000, 480);
     settle(&mut h);
     assert_eq!(h.events.state(root), EventState::Stopped);

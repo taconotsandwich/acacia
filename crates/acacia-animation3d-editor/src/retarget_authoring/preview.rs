@@ -171,7 +171,7 @@ impl RetargetMotionPreview {
     ) -> Result<Self, RetargetAuthoringError> {
         for (id, bytes) in segments {
             let segment = self.server.load_from_bytes::<ClipSegment>(id, &bytes);
-            if let Some(error) = segment.error() {
+            if let Some(error) = acacia_loader::engine::handle_error(&segment) {
                 let message = format!("cannot decode clip segment {id}: {error}");
                 if matches!(*error, acacia_loader::AssetError::Deserialize(_)) {
                     undecodable(id, &message);

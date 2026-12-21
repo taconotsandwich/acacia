@@ -173,7 +173,7 @@ fn random_selection_reaches_clips_and_events() {
 fn stopping_while_a_chosen_event_loads_ends_the_event_and_selects_again() {
     let mut h = harness();
     let loading = Handle::new(AssetId::new());
-    loading.set_loading();
+    acacia_loader::engine::handle_set_loading(&loading);
     h.definitions.insert("slow".into(), loading);
     let root = begin(
         &mut h,
@@ -243,8 +243,8 @@ fn a_layer_naming_its_own_event_is_rejected_and_silences_the_event() {
 fn a_bank_closure_reaches_every_leaf_of_a_nested_container() {
     fn loaded<T: acacia_core::Asset>(value: T) -> Handle<T> {
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(value);
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(&handle, value);
         handle
     }
     fn clip(amplitude: f32) -> Handle<AudioClip> {
@@ -282,11 +282,11 @@ fn a_bank_closure_reaches_every_leaf_of_a_nested_container() {
             multi(SelectionMode::Random, &[], &[&sequence.id().to_string()]),
         )))
         .unwrap();
-    low.set_missing();
-    high.set_missing();
-    single.set_missing();
-    inner.set_missing();
-    sequence.set_missing();
+    acacia_loader::engine::handle_set_missing(&low);
+    acacia_loader::engine::handle_set_missing(&high);
+    acacia_loader::engine::handle_set_missing(&single);
+    acacia_loader::engine::handle_set_missing(&inner);
+    acacia_loader::engine::handle_set_missing(&sequence);
     h.events.start(root, Quantization::Immediate).unwrap();
     for bank in [clips, definitions] {
         assert_eq!(banks.info(bank).unwrap().residency_leases, 1);
@@ -329,7 +329,7 @@ fn clip_and_event_layers_start_on_the_same_sample() {
 fn a_layer_waits_for_every_asset() {
     let mut h = harness();
     let loading: Handle<AudioEvent> = Handle::new(AssetId::new());
-    loading.set_loading();
+    acacia_loader::engine::handle_set_loading(&loading);
     h.definitions.insert("slow".into(), loading.clone());
     let root = begin(
         &mut h,
@@ -338,7 +338,7 @@ fn a_layer_waits_for_every_asset() {
     h.tick();
     level(&h.render(64), 0.0);
     assert!(h.events.instance(root).unwrap().voices.is_empty());
-    loading.set_loaded(named("low", Instrument::Single { clip: "low".into() }));
+    acacia_loader::engine::handle_set_loaded(&loading, named("low", Instrument::Single { clip: "low".into() }));
     h.tick();
     level(&h.render(64), BLEND);
 }

@@ -18,11 +18,11 @@ use acacia_shader_test_support::loaded;
 const EDGE: usize = 256;
 
 fn emission_texture() -> Handle<Texture> {
-    loaded(Texture {
-        width: EDGE as u32,
-        height: 1,
-        format: ImageFormat::Rgba8,
-        data: (0..EDGE)
+    loaded(acacia_image::engine::texture_new(
+        EDGE as u32,
+        1,
+        ImageFormat::Rgba8,
+        (0..EDGE)
             .flat_map(|x| {
                 if x < EDGE / 2 {
                     [255, 0, 0, 255]
@@ -31,8 +31,8 @@ fn emission_texture() -> Handle<Texture> {
                 }
             })
             .collect(),
-        mips: Vec::new(),
-    })
+        Vec::new(),
+    ))
 }
 
 fn setup(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32) -> (LitScene, Vec<Handle<LightmapData>>) {

@@ -63,10 +63,9 @@ fn simulation_app() -> App {
 fn place_sphere(app: &mut App, body: Entity, center: Vec3) {
     app.world.insert(
         body,
-        WorldTransform3D {
-            position: center,
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(center)
+            .to_world(),
     );
 }
 

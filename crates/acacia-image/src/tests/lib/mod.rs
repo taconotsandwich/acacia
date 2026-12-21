@@ -72,7 +72,7 @@ fn image_loader_decodes_png() {
     assert_eq!(img.height, 2);
     assert_eq!(img.format, ImageFormat::Rgba8);
     assert_eq!(img.data.len(), 16); // 2*2*4
-    assert_eq!(img.mip_count(), 1);
+    assert_eq!(img.mip_level_count(), 1);
     assert!(img.is_data_complete());
 }
 
@@ -169,7 +169,7 @@ fn image_loader_decodes_extensionless_packed_atex() {
     assert_eq!(img.width, 2);
     assert_eq!(img.height, 2);
     assert_eq!(img.format, ImageFormat::Rgba8);
-    assert_eq!(img.mip_count(), 2);
+    assert_eq!(img.mip_level_count(), 2);
     assert_eq!(img.mip_level(1).unwrap().width, 1);
     assert!(img.is_data_complete());
 }
@@ -336,7 +336,7 @@ fn mip_extents_halve_each_level_and_end_after_the_last() {
         mips: vec![mip(4, 1), mip(2, 1), mip(1, 1)],
     };
     assert!(texture.is_data_complete());
-    assert_eq!(texture.mip_count(), 4);
+    assert_eq!(texture.mip_level_count(), 4);
     assert_eq!(
         (0..=4).map(|level| texture.mip_extent(level)).collect::<Vec<_>>(),
         vec![Some((8, 2)), Some((4, 1)), Some((2, 1)), Some((1, 1)), None]

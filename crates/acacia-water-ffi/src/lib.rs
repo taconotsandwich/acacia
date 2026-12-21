@@ -18,7 +18,8 @@ use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode, report};
-use acacia_water::{Buoyancy, Water, WaterSample, WaterSurface, engine};
+use acacia_water::engine::{self, Water};
+use acacia_water::{Buoyancy, WaterSample, WaterSurface};
 use glam::{Vec2, Vec3};
 
 mod component_probe;

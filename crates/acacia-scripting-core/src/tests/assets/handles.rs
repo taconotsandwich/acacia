@@ -10,15 +10,21 @@ use crate::assets::{
 
 fn loaded_text_handle(text: &str) -> u64 {
     let handle = Handle::<Text>::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(Text::new(text.to_string())));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        Text::new(text.to_string())
+    ));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }
 
 fn loaded_bytes_handle(bytes: &[u8]) -> u64 {
     let handle = Handle::<Bytes>::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(Bytes::new(bytes.to_vec())));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        Bytes::new(bytes.to_vec())
+    ));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }
 
@@ -77,7 +83,7 @@ fn a_loaded_asset_reports_full_progress_and_no_error() {
 #[test]
 fn a_pending_asset_reports_no_progress() {
     let pending = Handle::<Text>::new(AssetId::new());
-    pending.set_loading();
+    acacia_loader::engine::handle_set_loading(&pending);
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&pending));
 
     assert_eq!(handle_state(handle).unwrap(), AssetState::Loading);

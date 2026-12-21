@@ -39,7 +39,7 @@ Package: `acacia-core`. Zone: runtime.
 | `hot_reload` (`hot-reload`), `development` (`development`) | `HotReloadRequest`, `hot_reload_system`; `DevelopmentCatalog`, `DevelopmentProvider`, exact-target import snapshot mounts over `published_outputs` (`mount_project_imports`, rejecting absent manifests while accepting published empty ones) and the published objects of loads that did not decode (`decode_failures`) in `src/development/project_import.rs` |
 | `binary_manifest`, `content_image` | `RuntimeManifest`, `GraphicsManifest`, `RendererManifest` (baked renderers, defaults, `BakedQualityLevel`s); `ContentImage`, `ContentImageBuilder` |
 | `inspection`, `registry` | The `acacia.loader` inspection provider, which `AssetLoaderPlugin` registers under `std`; private maps and queues |
-| `engine`, `src/script.rs` | Cross-crate `asset_error_from_binary` helper; explicit opt-in script API re-exports |
+| `engine`, `src/script.rs` | Cross-crate `asset_error_from_binary` and `handle_*` loader-internal helpers; explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -144,4 +144,4 @@ runs `enforce_memory_budget` every 30 frames.
 ## Entry points
 
 - `AssetLoaderPlugin`; `AssetServer::{add_catalog,add_provider,register_loader,loader_type_names,load,load_key}`; `Handle::{get,state}`; `AssetEvent`.
-- `script`: opt-in script surface re-exporting `AssetError`, `Handle`, `Bytes` and `Text`.
+- `script`: opt-in script surface re-exporting `Handle`, `Bytes` and `Text`.

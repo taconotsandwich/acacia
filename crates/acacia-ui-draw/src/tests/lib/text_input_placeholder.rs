@@ -111,26 +111,28 @@ fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
         world.insert_resource(AssetServer::new());
         world.insert_resource(fonts);
         ui_font_asset_sync_system(&mut world);
-        assert!(handle.set_loading());
+        assert!(acacia_loader::engine::handle_set_loading(&handle));
         ui_font_asset_sync_system(&mut world);
         placeholder_frame(&mut world);
         assert!(canvas(&world, entity).shaped_text(&world, input).is_some());
         let faces = world.get_resource::<FontSystem>().unwrap().face_count();
 
         let settled = match terminal {
-            AssetState::Loaded => handle.set_loaded(acacia_text::engine::font_from_state(
-                acacia_text::engine::FontState {
+            AssetState::Loaded => acacia_loader::engine::handle_set_loaded(
+                &handle,
+                acacia_text::engine::font_from_state(acacia_text::engine::FontState {
                     bytes: Vec::new(),
                     family: String::new(),
                     weight: 400,
                     style: acacia_text::FontStyle::Normal,
                     stretch: Default::default(),
-                },
-            )),
-            AssetState::Failed => handle.set_failed(std::sync::Arc::new(AssetError::Deserialize(
-                "invalid font".into(),
-            ))),
-            AssetState::Missing => handle.set_missing(),
+                }),
+            ),
+            AssetState::Failed => acacia_loader::engine::handle_set_failed(
+                &handle,
+                std::sync::Arc::new(AssetError::Deserialize("invalid font".into())),
+            ),
+            AssetState::Missing => acacia_loader::engine::handle_set_missing(&handle),
             _ => unreachable!(),
         };
         assert!(settled);

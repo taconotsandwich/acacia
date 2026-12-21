@@ -110,9 +110,7 @@ impl PlaybackSession {
     fn tick_inner(&mut self, dt: f64, audio: AudioTick<'_>) -> SessionUpdate {
         match self.readiness() {
             VideoReadiness::Failed => {
-                let detail = self
-                    .clip
-                    .error()
+                let detail = acacia_loader::engine::handle_error(&self.clip)
                     .map(|error| error.to_string())
                     .unwrap_or_else(|| "video asset is missing".to_string());
                 let message = format!("load video asset '{}' failed: {detail}", self.src);

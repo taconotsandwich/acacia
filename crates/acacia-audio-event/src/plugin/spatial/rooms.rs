@@ -34,7 +34,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_ecs::{Active, Phase, Resource, World};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::NodeComponentRegistry;
-use acacia_zone::Zones;
+use acacia_zone::engine::Zones;
 #[cfg(feature = "dimension-2d")]
 use acacia_zone::{Zone2D, ZoneGeometry2D, ZoneShape2D};
 #[cfg(feature = "dimension-3d")]

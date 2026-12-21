@@ -225,7 +225,12 @@ keys = ["project://assets/child.acaciadata"]
         .resource_mut::<AssetServer>()
         .load_from_bytes::<ParticleEffect>(parent_id, &encode_binary_value(&value).unwrap());
     app.world.resource_mut::<AssetServer>().process_dependencies();
-    assert_eq!(handle.state(), AssetState::Loaded, "{:?}", handle.error());
+    assert_eq!(
+        handle.state(),
+        AssetState::Loaded,
+        "{:?}",
+        acacia_loader::engine::handle_error(&handle)
+    );
     app.world
         .get_component_mut::<GpuParticleSystem3D>(entity)
         .unwrap()

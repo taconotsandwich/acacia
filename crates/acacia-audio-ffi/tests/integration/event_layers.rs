@@ -37,18 +37,15 @@ volume = 0.25
     )
     .unwrap();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(definition);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, definition);
     let asset = alloc_asset_handle(UntypedHandle::from_typed(&handle));
     let clip = Handle::new(AssetId::new());
-    clip.set_loading();
-    clip.set_loaded(AudioClip::buffered(
-        vec![0.5; 512].into(),
-        48_000,
-        1,
-        512,
-        512.0 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loading(&clip);
+    acacia_loader::engine::handle_set_loaded(
+        &clip,
+        AudioClip::buffered(vec![0.5; 512].into(), 48_000, 1, 512, 512.0 / 48_000.0),
+    );
     let update = |world: &mut World| {
         let mut events = world.remove_resource::<AudioEvents>().unwrap();
         let mut audio = AudioState::from_audio(world.remove_resource::<Audio>().unwrap());

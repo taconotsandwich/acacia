@@ -66,11 +66,10 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
         .add_component(surface, MeshRenderer::default().with_material(material));
     app.world.add_component(
         surface,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, SURFACE_Z + 0.5),
-            scale: Vec3::new(10.0, 10.0, 1.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, 0.0, SURFACE_Z + 0.5))
+            .with_local_scale(Vec3::new(10.0, 10.0, 1.0))
+            .to_world(),
     );
 
     let mut effect = ParticleEffect::default();

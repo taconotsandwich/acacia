@@ -59,8 +59,8 @@ fn destination() -> AudioEvent {
 
 fn load(h: &mut Harness, path: &str, data: AudioEvent) {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     h.definitions.insert(path.into(), handle);
 }
 
@@ -182,8 +182,8 @@ fn begin_short(h: &mut Harness, data: AudioEvent) -> AudioEventId {
 #[test]
 fn missing_destination_reports_and_the_source_keeps_playing() {
     let missing = Handle::new(AssetId::new());
-    missing.set_loading();
-    missing.set_missing();
+    acacia_loader::engine::handle_set_loading(&missing);
+    acacia_loader::engine::handle_set_missing(&missing);
     for gone in [None, Some(missing)] {
         let mut h = Harness::new(256);
         if let Some(handle) = gone.clone() {
@@ -210,7 +210,7 @@ fn missing_destination_reports_and_the_source_keeps_playing() {
 fn pending_destination_waits_and_then_takes_the_next_boundary() {
     let mut h = Harness::new(256);
     let pending = Handle::new(AssetId::new());
-    pending.set_loading();
+    acacia_loader::engine::handle_set_loading(&pending);
     h.definitions.insert("destination".into(), pending.clone());
     let id = begin(
         &mut h,
@@ -227,7 +227,7 @@ fn pending_destination_waits_and_then_takes_the_next_boundary() {
     assert!(output.iter().all(|sample| *sample > 0.1));
     assert_eq!(status(&h, id).phase, TransitionPhase::WaitingForData);
 
-    pending.set_loaded(destination());
+    acacia_loader::engine::handle_set_loaded(&pending, destination());
     h.tick();
     assert_eq!(status(&h, id).start_sample, Some(48_000));
     let lead = h.beat.clock_sample() as usize;
@@ -392,7 +392,7 @@ fn an_unknown_cue_and_a_cue_outside_the_loop_reject() {
 fn late(policy: TransitionLatePolicy) -> (Harness, AudioEventId, Handle<AudioClip>) {
     let mut h = Harness::new(256);
     let clip = Handle::new(AssetId::new());
-    clip.set_loading();
+    acacia_loader::engine::handle_set_loading(&clip);
     h.clips.insert("destination".into(), clip.clone());
     load(&mut h, "destination", destination());
     let mut data = source_to("destination", MusicSync::NextBeat, Quantization::Immediate);
@@ -424,7 +424,7 @@ fn a_late_destination_moves_the_boundary_while_the_source_plays_on() {
     assert!(output.iter().all(|sample| *sample > 0.1));
     assert_ne!(status(&h, id).phase, TransitionPhase::Started);
 
-    clip.set_loaded(ramp_clip());
+    acacia_loader::engine::handle_set_loaded(&clip, ramp_clip());
     h.tick();
     assert_eq!(status(&h, id).phase, TransitionPhase::Scheduled);
     assert_eq!(status(&h, id).start_sample, Some(48_000));
@@ -444,7 +444,7 @@ fn a_kept_deadline_stops_the_source_and_starts_the_destination_when_it_can() {
     let gap = render_to(&mut h, 28_800, 480);
     assert!(gap.iter().all(|sample| *sample == 0.0));
 
-    clip.set_loaded(ramp_clip());
+    acacia_loader::engine::handle_set_loaded(&clip, ramp_clip());
     h.tick();
     let output = render_to(&mut h, 33_600, 480);
     assert!(output.iter().any(|sample| *sample > 0.0));

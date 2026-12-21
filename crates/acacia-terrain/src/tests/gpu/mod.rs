@@ -30,8 +30,8 @@ use crate::upload_system::upload_active_tiles_system;
 
 fn loaded<T: Asset>(id: AssetId, value: T) -> Handle<T> {
     let handle = Handle::new(id);
-    handle.set_loading();
-    handle.set_loaded(value);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, value);
     handle
 }
 
@@ -115,13 +115,13 @@ fn upload_terrain_layer_textures_writes_albedo_with_row_stride() {
     let albedo_id = AssetId::new();
     let albedo = loaded(
         albedo_id,
-        Texture {
-            width: res,
-            height: res,
-            format: ImageFormat::Rgba8,
-            data: vec![128u8; (res * res * 4) as usize],
-            mips: Vec::new(),
-        },
+        acacia_image::engine::texture_new(
+            res,
+            res,
+            ImageFormat::Rgba8,
+            vec![128u8; (res * res * 4) as usize],
+            Vec::new(),
+        ),
     );
     let layer = TerrainLayer::new("grass", albedo, Vec2::ONE);
     let data = loaded(AssetId::new(), sample_terrain_data(vec![layer]));

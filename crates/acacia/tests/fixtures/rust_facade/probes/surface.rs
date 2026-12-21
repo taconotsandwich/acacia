@@ -8,7 +8,7 @@ use acacia::{
     persistence::FilesystemBackend, physics::BodyType, physics2d::Rigidbody2D, physics3d::Rigidbody3D,
     plugin::PluginHost, post::AntiAliasingMode, rendering::CameraViewport, rendering2d::Camera2D,
     rendering3d::Camera3D, script::ScriptCtx, terrain2d::Terrain2D, terrain3d::TerrainData, tilemap2d::Tilemap2D,
-    tilemap3d::Tilemap3D, tree::RangeInt, tweening::Tween, ui::UICanvas, video::VideoClip, water::Water,
+    tilemap3d::Tilemap3D, tree::RangeInt, tweening::TweenClip, ui::UICanvas, video::VideoClip, water::WaterSurface,
     window::WindowId, zones::ZoneLayerMask,
 };
 
@@ -59,10 +59,10 @@ fn main() {
     existing_public_symbol::<Tilemap2D>();
     existing_public_symbol::<Tilemap3D>();
     existing_public_symbol::<RangeInt>();
-    existing_public_symbol::<Tween>();
+    existing_public_symbol::<TweenClip>();
     existing_public_symbol::<UICanvas>();
     existing_public_symbol::<VideoClip>();
-    existing_public_symbol::<Water>();
+    existing_public_symbol::<WaterSurface>();
     existing_public_symbol::<WindowId>();
     existing_public_symbol::<ZoneLayerMask>();
 }

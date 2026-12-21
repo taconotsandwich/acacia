@@ -150,15 +150,18 @@ fn effect_only_snapshot_consumes_its_boundary_when_the_polled_override_is_applie
         .set_effect(BusId(0), 0, Some(&AudioEffectConfig::Gain { gain_db: 0.0 }))
         .unwrap();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioSnapshot {
-        name: "duck".into(),
-        priority: 1,
-        bus_volumes: vec![],
-        effect_params: vec![("Master".into(), 0, 0, -12.0)],
-        fade_in_seconds: 0.0,
-        fade_out_seconds: 0.0,
-    });
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioSnapshot {
+            name: "duck".into(),
+            priority: 1,
+            bus_volumes: vec![],
+            effect_params: vec![("Master".into(), 0, 0, -12.0)],
+            fade_in_seconds: 0.0,
+            fade_out_seconds: 0.0,
+        },
+    );
     h.snapshots.insert("duck.acaciadata".into(), handle);
     tone(&mut h);
     let id = quantized(&mut h);

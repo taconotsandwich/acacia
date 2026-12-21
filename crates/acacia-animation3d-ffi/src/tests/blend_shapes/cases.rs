@@ -129,8 +129,8 @@
                 ],
             );
             let handle = Handle::<MorphTargetData>::new(morph_id);
-            assert!(handle.set_loading());
-            assert!(handle.set_loaded(morphs));
+            assert!(acacia_loader::engine::handle_set_loading(&handle));
+            assert!(acacia_loader::engine::handle_set_loaded(&handle, morphs));
             scope.with_mut(|world| {
                 world.add_component(native_entity, SkinnedMeshRenderer::default())
             });
@@ -252,7 +252,7 @@
             assert_eq!(state, AssetState::NotLoaded as u8);
 
             // The load is in flight: the state a first-frame Start() observes.
-            assert!(handle.set_loading());
+            assert!(acacia_loader::engine::handle_set_loading(&handle));
 
             let status =
                 acacia_skinned_mesh_renderer_get_blend_shape_count(entity, Out::from(&mut count));
@@ -273,7 +273,7 @@
             assert_eq!(state, AssetState::Loading as u8);
 
             // The asset lands later in the frame, in Phase::PreRender.
-            assert!(handle.set_loaded(engine::morph_target_data_new(
+            assert!(acacia_loader::engine::handle_set_loaded(&handle, engine::morph_target_data_new(
                 1,
                 vec![acacia_animation3d::MorphTarget {
                     name: "Smile".to_string(),
@@ -358,7 +358,7 @@
     fn spawn_loading_morph_entity(world: &mut World, entity: FfiEntity) -> Handle<MorphTargetData> {
         let native_entity = acacia_core::Entity::from(entity);
         let handle = Handle::<MorphTargetData>::new(AssetId::new());
-        assert!(handle.set_loading());
+        assert!(acacia_loader::engine::handle_set_loading(&handle));
         world.add_component(native_entity, SkinnedMeshRenderer::default());
         world.add_component(
             native_entity,
@@ -389,7 +389,7 @@
             };
             assert_eq!(status, StatusCode::Ok);
 
-            assert!(handle.set_loaded(blink_and_smile_morph_data()));
+            assert!(acacia_loader::engine::handle_set_loaded(&handle, blink_and_smile_morph_data()));
 
             // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
@@ -462,7 +462,7 @@
             assert_eq!(status, StatusCode::Ok);
             assert!((weight - 0.25).abs() < 1e-5);
 
-            assert!(handle.set_loaded(blink_and_smile_morph_data()));
+            assert!(acacia_loader::engine::handle_set_loaded(&handle, blink_and_smile_morph_data()));
 
             // SAFETY: the name is a live byte string of the length passed.
             let (status, weight) = out_value(|out| unsafe {
@@ -515,7 +515,7 @@
             };
             assert_eq!(status, StatusCode::Ok);
 
-            assert!(handle.set_loaded(blink_and_smile_morph_data()));
+            assert!(acacia_loader::engine::handle_set_loaded(&handle, blink_and_smile_morph_data()));
 
             // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {

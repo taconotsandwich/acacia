@@ -30,8 +30,8 @@ fn make_unit_mesh_handle() -> Handle<Mesh> {
         ..Default::default()
     });
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(mesh);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, mesh);
     handle
 }
 

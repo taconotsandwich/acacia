@@ -27,13 +27,13 @@ fn resolve(context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage> {
         "white.png" => [255; 4],
         _ => return None,
     };
-    assert!(context.upload_texture(&acacia_image::Texture {
-        width: 1,
-        height: 1,
-        format: acacia_image::ImageFormat::Rgba8,
-        data: color.to_vec(),
-        mips: Vec::new(),
-    }));
+    assert!(context.upload_texture(&acacia_image::engine::texture_new(
+        1,
+        1,
+        acacia_image::ImageFormat::Rgba8,
+        color.to_vec(),
+        Vec::new()
+    )));
     Some(ResolvedUIImage {
         uv_min: [0.0; 2],
         uv_max: [1.0; 2],

@@ -29,8 +29,8 @@ fn make_mesh_handle_with_bounds(min: [f32; 3], max: [f32; 3]) -> acacia_loader::
         ..Default::default()
     });
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(mesh);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, mesh);
     handle
 }
 
@@ -59,8 +59,8 @@ fn make_unit_mesh_handle_with_thresholds(thresholds: &[f32]) -> acacia_loader::H
         ..Default::default()
     });
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(mesh);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, mesh);
     handle
 }
 
@@ -249,7 +249,7 @@ fn lod_select_skips_entities_whose_mesh_is_not_yet_loaded() {
 
     // Construct a handle that's still loading (no asset attached).
     let loading_handle: Handle<Mesh> = Handle::new(AssetId::new());
-    loading_handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&loading_handle);
     let lods = (0..3).map(|_| loading_handle.clone()).collect();
 
     let entity = world.spawn();
@@ -300,8 +300,8 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
         ..Default::default()
     });
     let base_handle: Handle<Mesh> = Handle::new(base_id);
-    base_handle.set_loading();
-    base_handle.set_loaded(base_mesh);
+    acacia_loader::engine::handle_set_loading(&base_handle);
+    acacia_loader::engine::handle_set_loaded(&base_handle, base_mesh);
 
     let mut world = World::new();
     world.register_component::<MeshFilter>("MeshFilter");
@@ -366,7 +366,7 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
 
     // Entity A: base handle still loading (no asset attached).
     let loading: Handle<Mesh> = Handle::new(AssetId::new());
-    loading.set_loading();
+    acacia_loader::engine::handle_set_loading(&loading);
     let entity_loading = world.spawn();
     world.add_component(
         entity_loading,
@@ -383,8 +383,8 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
         ..Default::default()
     });
     let loaded: Handle<Mesh> = Handle::new(AssetId::new());
-    loaded.set_loading();
-    loaded.set_loaded(no_lods);
+    acacia_loader::engine::handle_set_loading(&loaded);
+    acacia_loader::engine::handle_set_loaded(&loaded, no_lods);
     let entity_no_lods = world.spawn();
     world.add_component(
         entity_no_lods,

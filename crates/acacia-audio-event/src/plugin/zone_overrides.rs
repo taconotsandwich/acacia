@@ -1,6 +1,7 @@
 use acacia_audio_spatial::{AudioReverbSend, AudioZoneBindings};
 use acacia_ecs::World;
-use acacia_zone::{ZoneOverrideRegistry, Zones};
+use acacia_zone::ZoneOverrideRegistry;
+use acacia_zone::engine::Zones;
 
 /// Registers the audio zone override schemas under the `acacia-audio-spatial`
 /// owner and keeps their typed binding in [`AudioZoneBindings`].

@@ -121,10 +121,9 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
             }
             app.world.add_component(
                 emitter,
-                WorldTransform2D {
-                    position: Vec2::new(x, 0.0),
-                    ..Default::default()
-                },
+                acacia_ecs::Transform2D::identity()
+                    .with_local_position(Vec2::new(x, 0.0))
+                    .to_world(),
             );
             app.world.add_component(emitter, RenderLayers(1 << index));
         }
@@ -231,10 +230,9 @@ fn assert_dimension_viewports(on_gpu: bool) {
             }
             app.world.add_component(
                 emitter,
-                WorldTransform2D {
-                    position: Vec2::new(64.0, 0.0),
-                    ..Default::default()
-                },
+                acacia_ecs::Transform2D::identity()
+                    .with_local_position(Vec2::new(64.0, 0.0))
+                    .to_world(),
             );
         } else {
             if on_gpu {
@@ -248,10 +246,9 @@ fn assert_dimension_viewports(on_gpu: bool) {
             }
             app.world.add_component(
                 emitter,
-                acacia_ecs::WorldTransform3D {
-                    position: glam::Vec3::new(-32.0, 0.0, 0.0),
-                    ..Default::default()
-                },
+                acacia_ecs::Transform3D::identity()
+                    .with_local_position(glam::Vec3::new(-32.0, 0.0, 0.0))
+                    .to_world(),
             );
         }
         app.world

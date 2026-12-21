@@ -606,12 +606,15 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
 
     let mesh_with_bounds = |min: Vec3, max: Vec3| -> Handle<Mesh> {
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
-            positions: vec![min.to_array(), max.to_array()],
-            bounds: Aabb3D::new(min, max),
-            ..Default::default()
-        }));
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(
+            &handle,
+            acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
+                positions: vec![min.to_array(), max.to_array()],
+                bounds: Aabb3D::new(min, max),
+                ..Default::default()
+            }),
+        );
         handle
     };
 

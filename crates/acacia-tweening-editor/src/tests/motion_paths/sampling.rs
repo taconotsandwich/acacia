@@ -81,11 +81,9 @@ fn a_local_frame_carries_a_value_into_the_world_through_the_parent_and_back() {
     let parent = app.world.spawn();
     app.world.add_component(
         parent,
-        Transform3D {
-            position: Vec3::new(5.0, 0.0, 0.0),
-            scale: Vec3::splat(2.0),
-            ..Default::default()
-        },
+        Transform3D::identity()
+            .with_local_position(Vec3::new(5.0, 0.0, 0.0))
+            .with_local_scale(Vec3::splat(2.0)),
     );
     app.world.add_component(parent, WorldTransform3D::default());
     app.world.add_component(child, Parent(parent));

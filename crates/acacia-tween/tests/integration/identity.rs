@@ -18,16 +18,19 @@ fn identities_survive_retirement_and_do_not_repeat_across_reuse_reset_or_worlds(
         let mut world = World::new();
         TweenPlugin::initialize(&mut world, 1).unwrap();
         for cycle in 0..3 {
-            let handle = TweenClip::delay(1.).unwrap().play(&mut world).unwrap();
+            let handle = acacia_tween::engine::clip_play(&TweenClip::delay(1.).unwrap(), &mut world).unwrap();
             let id = handle.id();
             assert!(id.is_valid());
             assert!(identities.insert(id));
-            assert_eq!(handle.get_snapshot(&world).unwrap().id, id);
-            let wait = handle.wait_async(&mut world, None).unwrap();
+            assert_eq!(
+                acacia_tween::engine::handle_get_snapshot(&handle, &world).unwrap().id,
+                id
+            );
+            let wait = acacia_tween::engine::handle_wait_async(&handle, &mut world, None).unwrap();
             if cycle == 1 {
                 TweenPlugin::reset(&mut world);
             } else {
-                handle.complete(&mut world).unwrap();
+                acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
             }
             assert_eq!(handle.id(), id);
             retained.push((handle, wait));
@@ -44,13 +47,14 @@ fn identities_survive_retirement_and_do_not_repeat_across_reuse_reset_or_worlds(
 #[test]
 fn completion_events_and_observers_report_the_same_public_identity() {
     let mut world = World::new();
-    let handle = TweenClip::delay(1.).unwrap().play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&TweenClip::delay(1.).unwrap(), &mut world).unwrap();
     let reported = Arc::new(Mutex::new(None));
     let observer = reported.clone();
-    handle
-        .on_terminated(&mut world, move |_, result| *observer.lock().unwrap() = Some(result.id))
-        .unwrap();
-    handle.complete(&mut world).unwrap();
+    acacia_tween::engine::handle_on_terminated(&handle, &mut world, move |_, result| {
+        *observer.lock().unwrap() = Some(result.id)
+    })
+    .unwrap();
+    acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
     assert!(runtime::dispatch(&mut world).is_empty());
     world.swap_events();
     assert_eq!(*reported.lock().unwrap(), Some(handle.id()));

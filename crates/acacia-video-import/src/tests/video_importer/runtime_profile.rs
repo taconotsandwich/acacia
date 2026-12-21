@@ -68,8 +68,8 @@ fn assert_streams(clip: VideoClip, has_audio: bool) {
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(AudioPlugin::without_output());
     let handle = acacia_loader::Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(clip));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, clip));
     let mut session = PlaybackSession::new(
         handle,
         "imported.webm".into(),

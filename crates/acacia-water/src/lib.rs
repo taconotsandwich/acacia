@@ -46,8 +46,6 @@ pub use float::{BUOYANCY_SET, float_bodies};
 pub use node_descriptor::{register_buoyancy_descriptor, register_water_surface_descriptor};
 #[cfg(feature = "runtime")]
 pub use plugin::WaterPlugin;
-#[cfg(feature = "runtime")]
-pub use query::Water;
 pub use sample::{SurfaceWaves, WaterSample};
 pub use spectrum::{GRAVITY, WaveSpectrum, deep_water_frequency};
 #[cfg(feature = "runtime")]

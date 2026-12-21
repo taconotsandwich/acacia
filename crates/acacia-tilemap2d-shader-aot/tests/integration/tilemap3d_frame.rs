@@ -82,7 +82,12 @@ fn load_cube(server: &mut AssetServer, id: AssetId) {
         server.process_dependencies();
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert_eq!(handle.state(), AssetState::Loaded, "{:?}", handle.error());
+    assert_eq!(
+        handle.state(),
+        AssetState::Loaded,
+        "{:?}",
+        acacia_loader::engine::handle_error(&handle)
+    );
 }
 
 fn tile(id: u32, mesh: AssetId, material: AssetId, transform: Affine3A) -> TileDef3D {
@@ -143,11 +148,11 @@ impl Scene {
         );
         app.world.add_component(
             camera,
-            WorldTransform3D {
-                position: Vec3::new(0.0, 0.0, 6.0),
-                rotation: Quat::from_rotation_y(std::f32::consts::PI),
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(Vec3::new(0.0, 0.0, 6.0))
+                .with_local_rotation(Quat::from_rotation_y(std::f32::consts::PI))
+                .with_local_scale(Vec3::ONE)
+                .to_world(),
         );
 
         let cube = AssetId::new();
@@ -166,8 +171,9 @@ impl Scene {
             Vec3::new(0.25, 0.0, 0.0),
         );
         let tileset = Handle::new(AssetId::new());
-        tileset.set_loading();
-        tileset.set_loaded(
+        acacia_loader::engine::handle_set_loading(&tileset);
+        acacia_loader::engine::handle_set_loaded(
+            &tileset,
             Tileset3D::new(vec![tile(0, cube, red, half), tile(1, cube, green, Affine3A::IDENTITY)]).unwrap(),
         );
 

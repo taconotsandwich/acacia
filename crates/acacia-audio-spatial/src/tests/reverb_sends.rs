@@ -14,7 +14,8 @@ use acacia_ecs::World;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_loader::Handle;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_zone::{ZoneProfile, Zones};
+use acacia_zone::ZoneProfile;
+use acacia_zone::engine::Zones;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use std::collections::HashMap;
 #[cfg(feature = "dimension-2d")]
@@ -106,8 +107,8 @@ fn register_zone_overrides(world: &mut World) {
 fn profile_handle(bindings: &AudioZoneBindings, send: AudioReverbSend) -> Handle<ZoneProfile> {
     let profile = ZoneProfile::new().with(&bindings.reverb_send, send).unwrap();
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(profile));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, profile));
     handle
 }
 
@@ -375,11 +376,11 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(4.0, 0.0, 0.0),
-            rotation: Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(4.0, 0.0, 0.0))
+            .with_local_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2))
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     );
     world.add_component(
         entity,
@@ -437,10 +438,9 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
         let e = world.spawn();
         world.add_component(
             e,
-            WorldTransform3D {
-                position: Vec3::new(i as f32 * 10.0, 0.0, 0.0),
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(Vec3::new(i as f32 * 10.0, 0.0, 0.0))
+                .to_world(),
         );
         world.add_component(
             e,

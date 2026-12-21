@@ -74,8 +74,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 fn loaded_ui_document(markup: &str) -> Handle<NodeAsset> {
     let handle = Handle::<NodeAsset>::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        acacia_ui_mount::test_support::document(markup)
+    ));
     handle
 }
 

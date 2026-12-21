@@ -218,7 +218,7 @@ fn a_compiled_play_child_says_what_its_animators_are_doing() {
 fn a_session_lists_a_playback_from_its_start_to_its_end() {
     crate::initialize_editor_registry();
     let project = project();
-    let owner = PlaybackOwner::from_raw(9);
+    let owner = acacia_core::engine::playback_owner_from_raw(9);
     let mut backend = RuntimePlayBackend::new(&["acacia-animation3d", "acacia-animation2d", "acacia-rendering2d"])
         .with_inspection_provider(Game {
             walker: project.walker,

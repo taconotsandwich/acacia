@@ -292,11 +292,11 @@ mod local_seam {
         let script = AssetHandle::<Text>::adopt(raw, id, AssetSeam::local());
         assert_eq!(script.asset_ref(), acacia_core::AssetRef::new(id));
         assert_eq!(script.asset(|_| ()), Err(AssetError::NotLoaded));
-        assert!(loader.set_loading());
-        assert!(loader.set_loaded(Text::new("before")));
+        assert!(acacia_loader::engine::handle_set_loading(&loader));
+        assert!(acacia_loader::engine::handle_set_loaded(&loader, Text::new("before")));
         script
             .asset(|old| {
-                assert!(loader.reload_with(Text::new("after")));
+                assert!(acacia_loader::engine::handle_reload_with(&loader, Text::new("after")));
                 assert_eq!(old.text(), "before");
                 assert_eq!(script.asset(|new| new.text().len()), Ok(5));
             })
@@ -309,7 +309,7 @@ mod local_seam {
         );
         drop(wrong);
         drop(script);
-        assert_eq!(loader.ref_count(), 1);
+        assert_eq!(acacia_loader::engine::handle_ref_count(&loader), 1);
     }
 
     /// Every failure a script can reach through these entries arrives as its
@@ -342,8 +342,8 @@ mod local_seam {
         assert_eq!(seam.error_message(unknown, &mut text), Err(AssetError::InvalidHandle));
 
         let loaded = tabled(|handle| {
-            assert!(handle.set_loading());
-            assert!(handle.set_loaded(Text::new("hello")));
+            assert!(acacia_loader::engine::handle_set_loading(&handle));
+            assert!(acacia_loader::engine::handle_set_loaded(&handle, Text::new("hello")));
         });
         assert_eq!(seam.binary_bytes(loaded, &mut bytes), Err(AssetError::NotLoaded));
     }
@@ -355,8 +355,8 @@ mod local_seam {
     fn a_loaded_handle_reads_back_through_the_seam() {
         let seam = AssetSeam::local();
         let handle = tabled(|handle| {
-            assert!(handle.set_loading());
-            assert!(handle.set_loaded(Text::new("hello")));
+            assert!(acacia_loader::engine::handle_set_loading(&handle));
+            assert!(acacia_loader::engine::handle_set_loaded(&handle, Text::new("hello")));
         });
         let mut text = String::from("a longer answer from the previous handle");
 
@@ -377,8 +377,11 @@ mod local_seam {
     fn a_failed_handle_replaces_the_buffer_with_its_message() {
         let seam = AssetSeam::local();
         let handle = tabled(|handle| {
-            assert!(handle.set_loading());
-            assert!(handle.set_failed(Arc::new(LoaderError::NotFound("note.txt".to_string()))));
+            assert!(acacia_loader::engine::handle_set_loading(&handle));
+            assert!(acacia_loader::engine::handle_set_failed(
+                &handle,
+                Arc::new(LoaderError::NotFound("note.txt".to_string()))
+            ));
         });
         let mut text = String::from("a much longer message from the previous handle");
 
@@ -399,13 +402,13 @@ mod local_seam {
         assert!(!handle.is_done());
         assert!(!handle.has_failed());
 
-        assert!(loader.set_loading());
+        assert!(acacia_loader::engine::handle_set_loading(&loader));
         assert_eq!(handle.state(), AssetState::Loading);
         assert!(!handle.is_loaded());
         assert!(!handle.is_done());
         assert!(!handle.has_failed());
 
-        assert!(loader.set_loaded(Text::new("ok")));
+        assert!(acacia_loader::engine::handle_set_loaded(&loader, Text::new("ok")));
         assert_eq!(handle.state(), AssetState::Loaded);
         assert!(handle.is_loaded());
         assert!(handle.is_done());
@@ -415,8 +418,11 @@ mod local_seam {
         let fail_loader = Handle::<Text>::new(fail_id);
         let fail_raw = alloc_asset_handle(UntypedHandle::from_typed(&fail_loader));
         let fail_handle = AssetHandle::<Text>::adopt(fail_raw, fail_id, AssetSeam::local());
-        assert!(fail_loader.set_loading());
-        assert!(fail_loader.set_failed(Arc::new(LoaderError::NotFound("gone.txt".into()))));
+        assert!(acacia_loader::engine::handle_set_loading(&fail_loader));
+        assert!(acacia_loader::engine::handle_set_failed(
+            &fail_loader,
+            Arc::new(LoaderError::NotFound("gone.txt".into()))
+        ));
         assert_eq!(fail_handle.state(), AssetState::Failed);
         assert!(!fail_handle.is_loaded());
         assert!(fail_handle.is_done());

@@ -259,8 +259,8 @@ fn stopping_during_the_bridge_leaves_nothing_behind() {
 #[test]
 fn a_missing_instrument_refuses_the_transition_with_the_source_playing() {
     let missing = Handle::new(AssetId::new());
-    missing.set_loading();
-    missing.set_missing();
+    acacia_loader::engine::handle_set_loading(&missing);
+    acacia_loader::engine::handle_set_missing(&missing);
     let mut h = Harness::new(256);
     h.clips.insert("sting".into(), missing);
     load(&mut h, "destination", destination());
@@ -283,7 +283,7 @@ fn a_missing_instrument_refuses_the_transition_with_the_source_playing() {
 fn a_loading_instrument_holds_the_transition_until_it_can_sound() {
     let mut h = Harness::new(256);
     let sting = Handle::new(AssetId::new());
-    sting.set_loading();
+    acacia_loader::engine::handle_set_loading(&sting);
     h.clips.insert("sting".into(), sting.clone());
     load(&mut h, "destination", destination());
     let id = begin(&mut h, through_instrument(Some(0.25)));
@@ -294,7 +294,7 @@ fn a_loading_instrument_holds_the_transition_until_it_can_sound() {
     render_to(&mut h, 9_600, 480);
     assert_eq!(status(&h, id).phase, TransitionPhase::WaitingForData);
 
-    sting.set_loaded(ramp_clip());
+    acacia_loader::engine::handle_set_loaded(&sting, ramp_clip());
     h.tick();
     assert_eq!(status(&h, id).phase, TransitionPhase::Scheduled);
     assert_eq!(status(&h, id).start_sample, Some(48_000));
@@ -308,7 +308,7 @@ fn a_loading_instrument_holds_the_transition_until_it_can_sound() {
     // Until then it can still be called off.
     let mut h = Harness::new(256);
     let sting = Handle::new(AssetId::new());
-    sting.set_loading();
+    acacia_loader::engine::handle_set_loading(&sting);
     h.clips.insert("sting".into(), sting);
     load(&mut h, "destination", destination());
     let id = begin(&mut h, through_instrument(Some(0.25)));
@@ -328,7 +328,7 @@ fn a_late_destination_moves_the_bridge_with_the_boundary() {
     assert!(output.iter().all(|sample| *sample > 0.1));
     assert_ne!(status(&h, id).phase, TransitionPhase::Scheduled);
 
-    clip.set_loaded(ramp_clip());
+    acacia_loader::engine::handle_set_loaded(&clip, ramp_clip());
     h.tick();
     assert_eq!(status(&h, id).phase, TransitionPhase::Scheduled);
     assert_eq!(status(&h, id).start_sample, Some(60_000));
@@ -348,7 +348,7 @@ fn a_kept_deadline_departs_on_time_and_the_destination_keeps_the_bridge() {
     let lead = h.beat.clock_sample();
     let mut output = render_to(&mut h, 26_400, 480);
     assert_eq!(status(&h, id).phase, TransitionPhase::Scheduled);
-    clip.set_loaded(ramp_clip());
+    acacia_loader::engine::handle_set_loaded(&clip, ramp_clip());
     h.tick();
     output.extend(render_to(&mut h, 37_000, 480));
     let frame = |sample: u64| output[(sample - lead) as usize * 2];
@@ -365,7 +365,7 @@ fn a_kept_deadline_departs_on_time_and_the_destination_keeps_the_bridge() {
 fn late_bridge(policy: TransitionLatePolicy) -> (Harness, AudioEventId, Handle<AudioClip>) {
     let mut h = Harness::new(256);
     let clip = Handle::new(AssetId::new());
-    clip.set_loading();
+    acacia_loader::engine::handle_set_loading(&clip);
     h.clips.insert("destination".into(), clip.clone());
     ramp(&mut h, "sting", SECOND);
     load(&mut h, "destination", destination());

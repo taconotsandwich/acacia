@@ -46,8 +46,8 @@ pub fn screen_space_canvas(document: Handle<acacia_node::NodeAsset>) -> acacia_u
 pub fn loaded_ui_document(source: &str) -> Handle<acacia_node::NodeAsset> {
     let document = crate::ui_documents::document(source);
     let handle = Handle::<acacia_node::NodeAsset>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(document);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, document);
     handle
 }
 

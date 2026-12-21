@@ -26,7 +26,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `Zones::install` |
+| `src/lib.rs` | Module wiring and crate-level re-exports |
 | `zone`, `zone2d`, `zone3d` | The components, their node descriptors and shape field groups |
 | `geometry2d`, `geometry3d` | Shapes, shape validation, `parry` geometry, `PlacedZone2D`, `PlacedZone3D` |
 | `registry`, `native_schemas` | Registry, bindings, batches; `register_schema_records` and the `__private` items the derive uses |
@@ -35,7 +35,7 @@ Package: `acacia-core`. Zone: runtime.
 | `snapshot` | Per-dimension change tracking and the committed snapshots |
 | `query`, `resolve`, `evaluate` | Hits and falloff; ordered and normalized resolution; `Zones::query_3d`, `Zones::evaluate_3d` and the 2D pair |
 | `layer_mask`, `error`, `validation` | `ZoneLayerMask`; `ZoneError`, `ZoneErrorCode`; shape and falloff checks |
-| `src/script.rs`, `src/engine.rs` | Script API re-exports; engine-internal descriptor registration, snapshot, profile decode and query helpers |
+| `src/script.rs`, `src/engine.rs` | Script API re-exports; engine-internal `Zones`, layer lookup, profile load/publish, descriptor registration, snapshot, profile decode and query helpers |
 
 ## Key types
 
@@ -145,6 +145,6 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
 
 ## Entry points
 
-- `Zones::{install,prepare,query_3d,evaluate_3d,query_2d,evaluate_2d}`, `ZoneSnapshot3D::query_into`, `ZoneProfile::{publish,load}`.
+- `engine::Zones::{install,prepare,query_3d,evaluate_3d,query_2d,evaluate_2d}`, `ZoneSnapshot3D::query_into`, `engine::{load_zone_profile,publish_zone_profile}`.
 - `#[derive(ZoneOverride)]` (`acacia-derive`) with `ZoneOverrideRegistry::register`.
 - `script`: opt-in script surface re-exporting zone components, shapes, profiles, queries and override traits.

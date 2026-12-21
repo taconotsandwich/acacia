@@ -66,8 +66,8 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
         tile_path_prefix: String::new(),
     });
     let handle = Handle::<TerrainData>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -107,7 +107,7 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         if tile.state == TileState::Loading
             && let Some(handle) = &tile.tile_data
         {
-            handle.set_loaded(flat_tile(65, tile.coord));
+            acacia_loader::engine::handle_set_loaded(&handle, flat_tile(65, tile.coord));
         }
     }
 }

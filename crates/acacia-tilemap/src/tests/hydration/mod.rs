@@ -17,8 +17,8 @@ fn tile_data(bounds: RectInt, tiles: Vec<TileCell2D>) -> TileData2D {
 
 fn make_loaded_tile_data_handle(bounds: RectInt, tiles: Vec<TileCell2D>) -> Handle<TileData2D> {
     let handle = Handle::<TileData2D>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(tile_data(bounds, tiles));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, tile_data(bounds, tiles));
     handle
 }
 

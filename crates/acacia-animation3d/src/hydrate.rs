@@ -61,7 +61,7 @@ fn sync_animation_assets(
     for (entity, id) in skeletons {
         let Some(skeleton) = decode_asset(id, &SkeletonLoader, artifacts) else {
             if let Some(reference) = world.get_component_mut::<SkeletonRef>(entity) {
-                reference.skeleton.set_missing();
+                acacia_loader::engine::handle_set_missing(&reference.skeleton);
             }
             if let Some(pose) = world.get_component_mut::<PoseOutput>(entity) {
                 pose.local_transforms.clear();
@@ -95,7 +95,7 @@ fn sync_animation_assets(
     for (entity, id) in skins {
         let Some(skin) = decode_asset(id, &SkinLoader, artifacts) else {
             if let Some(reference) = world.get_component_mut::<SkinRef>(entity) {
-                reference.skin.set_missing();
+                acacia_loader::engine::handle_set_missing(&reference.skin);
             }
             if let Some(skinning) = world.get_component_mut::<SkinningData>(entity) {
                 skinning.matrices.clear();
@@ -119,7 +119,7 @@ fn sync_animation_assets(
     for (entity, id) in morphs {
         let Some(morph) = decode_asset(id, &MorphTargetLoader, artifacts) else {
             if let Some(reference) = world.get_component_mut::<MorphTargetRef>(entity) {
-                reference.morphs.set_missing();
+                acacia_loader::engine::handle_set_missing(&reference.morphs);
             }
             if let Some(weights) = world.get_component_mut::<MorphWeights>(entity) {
                 weights.weights.clear();
@@ -145,7 +145,7 @@ fn sync_animation_assets(
     for (entity, id) in graphs {
         let Some(graph) = decode_asset(id, &AnimationGraphLoader, artifacts) else {
             if let Some(animator) = world.get_component_mut::<Animator3D>(entity) {
-                animator.graph_instance.graph.set_missing();
+                acacia_loader::engine::handle_set_missing(&animator.graph_instance.graph);
                 if affected.is_some() {
                     animator.graph_instance.state.clear();
                     animator.graph_instance.runtime.clear();
@@ -235,7 +235,7 @@ fn sync_animation_assets(
         };
         if handle.state() == AssetState::Loaded {
             loaded += 1;
-        } else if let Some(error) = handle.error() {
+        } else if let Some(error) = acacia_loader::engine::handle_error(&handle) {
             report_undecodable(artifacts, id, &error);
         }
     }
@@ -272,12 +272,12 @@ fn report_undecodable(artifacts: &dyn ArtifactReader, id: AssetId, error: &Asset
 }
 
 fn replace_asset_handle<T: Asset + Clone>(handle: &mut Handle<T>, id: AssetId, asset: T) -> bool {
-    if handle.id() == id && handle.reload_with(asset.clone()) {
+    if handle.id() == id && acacia_loader::engine::handle_reload_with(&handle, asset.clone()) {
         return true;
     }
     let replacement = Handle::new(id);
-    replacement.set_loading();
-    let loaded = replacement.set_loaded(asset);
+    acacia_loader::engine::handle_set_loading(&replacement);
+    let loaded = acacia_loader::engine::handle_set_loaded(&replacement, asset);
     *handle = replacement;
     loaded
 }

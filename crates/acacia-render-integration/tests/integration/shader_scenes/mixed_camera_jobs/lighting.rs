@@ -65,10 +65,9 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
     );
     app.world.add_component(
         camera,
-        WorldTransform2D {
-            position: Vec2::new(32.0, 0.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(32.0, 0.0))
+            .to_world(),
     );
     let light = app.world.spawn();
     app.world.add_component(
@@ -115,10 +114,9 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
                     );
                     app.world.add_component(
                         camera2d,
-                        WorldTransform2D {
-                            position: Vec2::splat(1000.0),
-                            ..Default::default()
-                        },
+                        acacia_ecs::Transform2D::identity()
+                            .with_local_position(Vec2::splat(1000.0))
+                            .to_world(),
                     );
                 }
                 let light = app.world.spawn();

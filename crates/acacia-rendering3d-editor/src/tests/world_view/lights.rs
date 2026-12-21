@@ -63,11 +63,11 @@ fn placed(world: &mut World, position: Vec3, rotation: Quat) -> Entity {
     let entity = world.spawn();
     world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            rotation,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .with_local_rotation(rotation)
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     );
     entity
 }

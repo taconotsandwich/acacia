@@ -13,8 +13,8 @@ fn bar(pivot: Vec2) -> Handle<Sprite> {
         100.0,
     );
     let handle = Handle::<Sprite>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(sprite);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, sprite);
     handle
 }
 

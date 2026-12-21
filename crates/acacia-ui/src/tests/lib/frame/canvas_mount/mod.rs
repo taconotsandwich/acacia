@@ -40,8 +40,11 @@ const OTHER_WINDOW: acacia_window::WindowId = acacia_window::WindowId(7);
 
 fn loaded(markup: &str) -> Handle<NodeAsset> {
     let handle = Handle::<NodeAsset>::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        acacia_ui_mount::test_support::document(markup)
+    ));
     handle
 }
 

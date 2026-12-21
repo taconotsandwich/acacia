@@ -59,12 +59,15 @@ fn faded(color: Color, position: [f32; 3], inner: f32, half: f32) -> Color {
 
 pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entity {
     let grid_mesh = Handle::<Mesh>::new(acacia_core::AssetId::new());
-    grid_mesh.set_loading();
-    grid_mesh.set_loaded(build_grid_mesh(
-        EDITOR_GRID_HALF_EXTENT,
-        EDITOR_GRID_LINE_COUNT,
-        EDITOR_GRID_LINE_THICKNESS,
-    ));
+    acacia_loader::engine::handle_set_loading(&grid_mesh);
+    acacia_loader::engine::handle_set_loaded(
+        &grid_mesh,
+        build_grid_mesh(
+            EDITOR_GRID_HALF_EXTENT,
+            EDITOR_GRID_LINE_COUNT,
+            EDITOR_GRID_LINE_THICKNESS,
+        ),
+    );
     let grid_material = MaterialId(acacia_core::AssetId::new());
     if let Some(store) = app.world.get_resource_mut::<MaterialStore>() {
         store.insert(grid_material, UnlitMaterial::default().with_base_color(Color::WHITE));

@@ -120,10 +120,9 @@ impl Scene {
         );
         app.world.add_component(
             light,
-            WorldTransform3D {
-                rotation: Quat::from_rotation_arc(Vec3::Z, -sun),
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -sun))
+                .to_world(),
         );
         let view_proj = spawn_camera(&mut app.world);
         spawn_box(&mut app.world);
@@ -278,11 +277,11 @@ fn spawn_camera(world: &mut World) -> Mat4 {
             compensation: 0.0,
             ..ExposureSettings::default()
         });
-    let transform = WorldTransform3D {
-        position: CAMERA,
-        rotation: Quat::from_rotation_x(PITCH.to_radians()),
-        scale: Vec3::ONE,
-    };
+    let transform = acacia_ecs::Transform3D::identity()
+        .with_local_position(CAMERA)
+        .with_local_rotation(Quat::from_rotation_x(PITCH.to_radians()))
+        .with_local_scale(Vec3::ONE)
+        .to_world();
     let view_proj = camera.projection_matrix() * camera.view_matrix(&transform);
     let entity = world.spawn();
     world.add_component(entity, camera);
@@ -302,10 +301,10 @@ fn spawn_box(world: &mut World) {
     world.add_component(entity, MeshRenderer::default().with_material(material));
     world.add_component(
         entity,
-        WorldTransform3D {
-            position: BOX,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::splat(BOX_SIZE),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(BOX)
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::splat(BOX_SIZE))
+            .to_world(),
     );
 }

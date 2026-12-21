@@ -22,7 +22,7 @@ fn streamed(ids: SceneIds, graph: Option<AnimationGraph>, pending: bool) -> (App
     let server = app.world.resource_mut::<AssetServer>();
     let clip = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let baked = clip.get().unwrap().segmented(ids.clip, "", 0.5).unwrap();
-    assert!(clip.reload_with(baked.clip.clone()));
+    assert!(acacia_loader::engine::handle_reload_with(&clip, baked.clip.clone()));
     load_segment(server, &baked.segments[0], None);
     let second = load_segment(server, &baked.segments[1], pending.then_some(ids.clip));
     (app, entity, second)
@@ -39,7 +39,7 @@ pub(super) fn simulation(app: &App, entity: Entity) -> (Vec3, Quat, Vec<u8>) {
     runtime.previous_previous_output_pose = None;
     runtime.channel_fade_poses.clear();
     let state = animator.capture_state().unwrap().to_bytes().unwrap();
-    (root.position, root.rotation, state)
+    (root.local_position(), root.local_rotation(), state)
 }
 
 pub(super) fn visible(app: &App, entity: Entity) -> (Vec<BoneTransform>, Vec<(String, f32)>) {
@@ -267,7 +267,7 @@ fn evicted_segments_are_counted_once_and_kept_by_every_census() {
     let header = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let baked = header.get().unwrap().segmented(ids.clip, "", 0.25).unwrap();
     serve_sized(server, &baked.segments);
-    assert!(header.reload_with(baked.clip));
+    assert!(acacia_loader::engine::handle_reload_with(&header, baked.clip));
     let evicted = |app: &App| app.world.resource::<ClipStreamingStats>().evicted_segments;
     for _ in 0..6 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);

@@ -93,8 +93,8 @@ fn app_with_two_mounts() -> (App, [Entity; 2]) {
     let id = AssetId::new();
     let document = NodeAssetLoader.load(&bytes, &mut LoadContext::new(id)).unwrap();
     let handle = Handle::new(id);
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(document));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, document));
 
     let mut app = App::new();
     app.add_plugin(InputPlugin);

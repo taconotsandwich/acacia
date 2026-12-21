@@ -54,11 +54,10 @@ fn box_at(app: &mut App, position: Vec3, size: Vec3, color: [f32; 4]) -> Entity 
         UnlitMaterial::default().with_base_color(acacia_core::Color::new(color[0], color[1], color[2], color[3])),
         Vec2::ZERO,
     );
-    *app.world.get_component_mut::<WorldTransform3D>(entity).unwrap() = WorldTransform3D {
-        position,
-        scale: size,
-        ..Default::default()
-    };
+    *app.world.get_component_mut::<WorldTransform3D>(entity).unwrap() = acacia_ecs::Transform3D::identity()
+        .with_local_position(position)
+        .with_local_scale(size)
+        .to_world();
     entity
 }
 
@@ -109,11 +108,10 @@ impl Scene {
             .resource_mut::<acacia_render::RenderTargetSettings>()
             .render_scale = scale;
         look_orthographically(&mut app, camera);
-        *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D {
-            position: Vec3::new(0.0, 40.0, 0.0),
-            rotation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-            ..Default::default()
-        };
+        *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, 40.0, 0.0))
+            .with_local_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2))
+            .to_world();
         let other = app.world.spawn();
         let mut other_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
         other_camera.set_priority(other_camera.priority() + 1);
@@ -136,10 +134,9 @@ impl Scene {
         app.world.add_component(sun, DirectionalLight3D::default());
         app.world.add_component(
             sun,
-            WorldTransform3D {
-                rotation: Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.0, -0.8, 0.6)),
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.0, -0.8, 0.6)))
+                .to_world(),
         );
         let water = app.world.spawn();
         app.world.add_component(
@@ -210,11 +207,10 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
                 .with_alpha_mode(acacia_material::AlphaMode::Blend),
             Vec2::ZERO,
         );
-        *app.world.get_component_mut::<WorldTransform3D>(depth_witness).unwrap() = WorldTransform3D {
-            position: Vec3::new(0.0, -2.0, 0.0),
-            scale: Vec3::new(8.0, 0.5, 8.0),
-            ..Default::default()
-        };
+        *app.world.get_component_mut::<WorldTransform3D>(depth_witness).unwrap() = acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, -2.0, 0.0))
+            .with_local_scale(Vec3::new(8.0, 0.5, 8.0))
+            .to_world();
         let centre = ((32 * SIZE + 32) * 4) as usize;
         app.world.set_active(water, false);
         let (uncovered, _) = render_probed(&mut app, &target, &gpu);

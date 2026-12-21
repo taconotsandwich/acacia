@@ -46,10 +46,9 @@ fn ambisonic_2d_source_rotation_updates_without_moving_the_entity() {
         .add_component(entity, acacia_audio_mixer::components::AudioSource2D::default());
     app.world.add_component(
         entity,
-        acacia_ecs::WorldTransform2D {
-            rotation: std::f32::consts::PI,
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_rotation(std::f32::consts::PI)
+            .to_world(),
     );
     app.run_once();
     let clip = AudioClip::buffered([1.0, 1.0, 0.0, 0.0].repeat(128).into(), 48_000, 4, 128, 0.0)

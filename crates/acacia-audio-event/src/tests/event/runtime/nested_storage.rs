@@ -85,8 +85,8 @@ fn referenced_storage_refusal_precedes_child_creation_and_inheritance_reuses_sto
 fn nested_retirement_uses_capacity_admitted_before_start() {
     let mut h = Harness::new(32);
     let child = Handle::new(AssetId::new());
-    child.set_loading();
-    child.set_loaded(definition(Instrument::Programmer { name: "pending".into() }));
+    acacia_loader::engine::handle_set_loading(&child);
+    acacia_loader::engine::handle_set_loaded(&child, definition(Instrument::Programmer { name: "pending".into() }));
     h.definitions.insert("child".into(), child);
     let parent = h
         .events
@@ -119,13 +119,13 @@ fn nested_retirement_uses_capacity_admitted_before_start() {
 fn full_marker_backlogs_retain_only_referenced_children_without_update_allocation() {
     let mut h = Harness::new(32);
     let child = Handle::new(AssetId::new());
-    child.set_loading();
+    acacia_loader::engine::handle_set_loading(&child);
     let mut data = definition(Instrument::Programmer { name: "pending".into() });
     data.timeline.markers.push(acacia_audio_event_model::Marker {
         name: "retained".into(),
         position_seconds: 0.0,
     });
-    child.set_loaded(data);
+    acacia_loader::engine::handle_set_loaded(&child, data);
     h.definitions.insert("child".into(), child);
     let parents: Vec<_> = (0..3)
         .map(|_| {

@@ -8,45 +8,53 @@ fn manual_phases_reap_targets_invalidated_by_earlier_writes() {
     for phase in [TweenUpdatePhase::EarlyUpdate, TweenUpdatePhase::LateUpdate] {
         let mut world = World::new();
         world.register_component::<Transform3D>("Transform");
-        let w = TweenBinding::register_native::<Transform3D>(
+        let w = acacia_tween::engine::binding_register_native::<_, Transform3D>(
             &mut world,
             "rotation.w",
-            (core::mem::offset_of!(Transform3D, rotation) + 12) as u32,
-            |value| value.rotation.w,
-            |value, w| value.rotation.w = w,
+            (acacia_ecs::engine::TRANSFORM_3D_ROTATION_OFFSET + 12) as u32,
+            |value| value.local_rotation().w,
+            |value, w| {
+                let mut rot = value.local_rotation();
+                rot.w = w;
+                value.set_local_rotation(rot);
+            },
         )
         .unwrap();
         let mut paused = Vec::new();
         for clock in [TweenClock::Manual, TweenClock::GAME, TweenClock::REAL] {
             let entity = world.spawn();
             world.add_component(entity, Transform3D::identity());
-            let handle = TweenClip::to(
-                TweenTarget::local_rotation_3d(entity).unwrap(),
-                Quat::IDENTITY,
-                10.,
-                TweenSettings {
-                    clock,
-                    ..Default::default()
-                },
+            let handle = acacia_tween::engine::clip_play(
+                &TweenClip::to(
+                    TweenTarget::local_rotation_3d(entity).unwrap(),
+                    Quat::IDENTITY,
+                    10.,
+                    TweenSettings {
+                        clock,
+                        ..Default::default()
+                    },
+                )
+                .unwrap(),
+                &mut world,
             )
-            .unwrap()
-            .play(&mut world)
             .unwrap();
-            handle.pause(&mut world).unwrap();
+            acacia_tween::engine::handle_pause(&handle, &mut world).unwrap();
             paused.push(handle);
-            TweenClip::to(
-                TweenTarget::component(entity, w.clone()).unwrap(),
-                0.,
-                1.,
-                TweenSettings {
-                    clock: TweenClock::Manual,
-                    update_phase: phase,
-                    conflict: TweenConflictPolicy::Coexist,
-                    ..Default::default()
-                },
+            acacia_tween::engine::clip_play(
+                &TweenClip::to(
+                    TweenTarget::component(entity, w.clone()).unwrap(),
+                    0.,
+                    1.,
+                    TweenSettings {
+                        clock: TweenClock::Manual,
+                        update_phase: phase,
+                        conflict: TweenConflictPolicy::Coexist,
+                        ..Default::default()
+                    },
+                )
+                .unwrap(),
+                &mut world,
             )
-            .unwrap()
-            .play(&mut world)
             .unwrap();
         }
         TweenPlugin::advance_manual(&mut world, 1.).unwrap();
@@ -61,12 +69,11 @@ fn manual_phases_reap_targets_invalidated_by_earlier_writes() {
 fn a_manual_epoch_bounds_global_inspection_independently_of_phase_count() {
     let mut world = World::new();
     for _ in 0..128 {
-        TweenClip::delay(10.)
-            .unwrap()
-            .play(&mut world)
-            .unwrap()
-            .pause(&mut world)
-            .unwrap();
+        acacia_tween::engine::handle_pause(
+            &acacia_tween::engine::clip_play(&TweenClip::delay(10.).unwrap(), &mut world).unwrap(),
+            &mut world,
+        )
+        .unwrap();
     }
     measurement::take();
     TweenPlugin::advance_manual(&mut world, 0.1).unwrap();
@@ -80,16 +87,18 @@ fn a_manual_epoch_bounds_global_inspection_independently_of_phase_count() {
 fn paused_position(world: &mut World) -> (acacia_core::Entity, TweenHandle) {
     let entity = world.spawn();
     world.add_component(entity, Transform3D::identity());
-    let handle = TweenClip::to(
-        TweenTarget::local_position_3d(entity).unwrap(),
-        glam::Vec3::X,
-        10.,
-        Default::default(),
+    let handle = acacia_tween::engine::clip_play(
+        &TweenClip::to(
+            TweenTarget::local_position_3d(entity).unwrap(),
+            glam::Vec3::X,
+            10.,
+            Default::default(),
+        )
+        .unwrap(),
+        world,
     )
-    .unwrap()
-    .play(world)
     .unwrap();
-    handle.pause(world).unwrap();
+    acacia_tween::engine::handle_pause(&handle, world).unwrap();
     (entity, handle)
 }
 
@@ -127,7 +136,8 @@ fn a_new_playback_is_not_checked_again_without_a_structural_change() {
         Default::default(),
     )
     .unwrap();
-    clip.play(&mut world).unwrap().pause(&mut world).unwrap();
+    acacia_tween::engine::handle_pause(&acacia_tween::engine::clip_play(&clip, &mut world).unwrap(), &mut world)
+        .unwrap();
     measurement::take();
     TweenPlugin::advance_manual(&mut world, 0.).unwrap();
     assert_eq!(measurement::take().target_checks, 0);
@@ -140,16 +150,20 @@ fn a_new_playback_is_not_checked_again_without_a_structural_change() {
 fn paused_rotation(world: &mut World) -> acacia_core::Entity {
     let entity = world.spawn();
     world.add_component(entity, Transform3D::identity());
-    TweenClip::to(
-        TweenTarget::local_rotation_3d(entity).unwrap(),
-        Quat::IDENTITY,
-        10.,
-        Default::default(),
+    acacia_tween::engine::handle_pause(
+        &acacia_tween::engine::clip_play(
+            &TweenClip::to(
+                TweenTarget::local_rotation_3d(entity).unwrap(),
+                Quat::IDENTITY,
+                10.,
+                Default::default(),
+            )
+            .unwrap(),
+            world,
+        )
+        .unwrap(),
+        world,
     )
-    .unwrap()
-    .play(world)
-    .unwrap()
-    .pause(world)
     .unwrap();
     entity
 }
@@ -171,7 +185,7 @@ fn rotation_targets_are_checked_on_every_pass_while_a_tween_writes_a_field() {
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform");
     let entity = paused_rotation(&mut world);
-    let w = TweenBinding::register_native::<Transform3D>(
+    let w = acacia_tween::engine::binding_register_native::<_, Transform3D>(
         &mut world,
         "rotation.w",
         (core::mem::offset_of!(Transform3D, rotation) + 12) as u32,
@@ -179,19 +193,23 @@ fn rotation_targets_are_checked_on_every_pass_while_a_tween_writes_a_field() {
         |value, w| value.rotation.w = w,
     )
     .unwrap();
-    TweenClip::to(
-        TweenTarget::component(entity, w).unwrap(),
-        1.,
-        10.,
-        TweenSettings {
-            conflict: TweenConflictPolicy::Coexist,
-            ..Default::default()
-        },
+    acacia_tween::engine::handle_pause(
+        &acacia_tween::engine::clip_play(
+            &TweenClip::to(
+                TweenTarget::component(entity, w).unwrap(),
+                1.,
+                10.,
+                TweenSettings {
+                    conflict: TweenConflictPolicy::Coexist,
+                    ..Default::default()
+                },
+            )
+            .unwrap(),
+            &mut world,
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
-    .unwrap()
-    .pause(&mut world)
     .unwrap();
     measurement::take();
     TweenPlugin::advance_manual(&mut world, 0.1).unwrap();
@@ -206,7 +224,10 @@ fn structural_changes_still_reap_paused_targets_in_other_domains() {
     let (destroyed, destroyed_handle) = paused_position(&mut world);
     let (stripped, stripped_handle) = paused_position(&mut world);
     TweenPlugin::advance_manual(&mut world, 0.).unwrap();
-    assert!(destroyed_handle.is_active(&world) && stripped_handle.is_active(&world));
+    assert!(
+        acacia_tween::engine::handle_is_active(&destroyed_handle, &world)
+            && acacia_tween::engine::handle_is_active(&stripped_handle, &world)
+    );
     world.despawn(destroyed);
     world.remove_component::<Transform3D>(stripped);
     TweenPlugin::advance_manual(&mut world, 0.).unwrap();
@@ -221,7 +242,10 @@ fn structural_changes_still_reap_paused_targets_in_other_domains() {
 }
 
 fn write_nan(world: &mut World, entity: acacia_core::Entity) {
-    world.get_component_mut::<Transform3D>(entity).unwrap().position.x = f32::NAN;
+    let t = world.get_component_mut::<Transform3D>(entity).unwrap();
+    let mut pos = t.local_position();
+    pos.x = f32::NAN;
+    t.set_local_position(pos);
 }
 
 #[test]
@@ -229,15 +253,15 @@ fn a_running_playback_overwrites_a_bad_value_written_directly() {
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform");
     let (entity, handle) = paused_position(&mut world);
-    handle.resume(&mut world).unwrap();
+    acacia_tween::engine::handle_resume(&handle, &mut world).unwrap();
     let tick = |world: &mut World| {
         runtime::advance(world, 1., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     };
     tick(&mut world);
     write_nan(&mut world, entity);
     tick(&mut world);
-    assert!(handle.is_active(&world));
-    let position = world.get_component::<Transform3D>(entity).unwrap().position;
+    assert!(acacia_tween::engine::handle_is_active(&handle, &world));
+    let position = world.get_component::<Transform3D>(entity).unwrap().local_position();
     assert!((position.x - 0.2).abs() < 1e-5);
 }
 
@@ -252,7 +276,7 @@ fn a_paused_playback_notices_a_bad_value_only_after_a_structural_change() {
     tick(&mut world);
     write_nan(&mut world, entity);
     tick(&mut world);
-    assert!(handle.is_active(&world));
+    assert!(acacia_tween::engine::handle_is_active(&handle, &world));
     world.spawn();
     tick(&mut world);
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::BindingInvalidated);
@@ -264,7 +288,7 @@ fn a_step_skips_target_checks_while_structure_is_unchanged() {
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform");
     for _ in 0..16 {
-        paused_position(&mut world).1.resume(&mut world).unwrap();
+        acacia_tween::engine::handle_resume(&paused_position(&mut world).1, &mut world).unwrap();
     }
     let tick = |world: &mut World| {
         runtime::advance(world, 0.1, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();

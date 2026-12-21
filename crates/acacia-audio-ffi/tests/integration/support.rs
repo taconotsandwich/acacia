@@ -197,29 +197,28 @@ pub fn reset_dispatch_state() {
 /// Publish a tiny loaded buffer clip and return the raw handle the C ABI takes.
 pub fn make_audio_handle() -> u64 {
     let handle = Handle::<AudioClip>::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(AudioClip::buffered(
-        Arc::from([0.0f32, 0.0, 0.0, 0.0].as_slice()),
-        48_000,
-        2,
-        2,
-        2.0 / 48_000.0,
-    )));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(
+            Arc::from([0.0f32, 0.0, 0.0, 0.0].as_slice()),
+            48_000,
+            2,
+            2,
+            2.0 / 48_000.0,
+        )
+    ));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }
 
 /// Publish a loaded streaming clip pointing at `path`.
 pub fn make_streaming_audio_handle(path: PathBuf) -> u64 {
     let handle = Handle::<AudioClip>::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(AudioClip::streaming(
-        path,
-        AudioCodec::Wav,
-        48_000,
-        2,
-        4,
-        4.0 / 48_000.0,
-    )));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::streaming(path, AudioCodec::Wav, 48_000, 2, 4, 4.0 / 48_000.0,)
+    ));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }
 

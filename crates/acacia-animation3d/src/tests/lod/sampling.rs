@@ -20,7 +20,11 @@ fn compressed_segments_sample_only_retained_bones_at_boundaries_and_reverse_time
             )],
         );
         let handle = server.load_from_bytes::<crate::clip::streaming::ClipSegment>(segment.id, &segment.bytes);
-        assert!(handle.get().is_some(), "{:?}", handle.error());
+        assert!(
+            handle.get().is_some(),
+            "{:?}",
+            acacia_loader::engine::handle_error(&handle)
+        );
     }
     let clip = crate::test_assets::load(&mut server, owner, &segmented.clip);
     let loaded = AnimationClipSource::from(clip.id()).resolve(&server, id).unwrap();

@@ -78,8 +78,8 @@ fn loaded_tileset() -> Handle<Tileset3D> {
 
 fn loaded_tileset_of(tiles: Vec<TileDef3D>) -> Handle<Tileset3D> {
     let handle = Handle::<Tileset3D>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(Tileset3D::new(tiles).expect("distinct tile ids"));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, Tileset3D::new(tiles).expect("distinct tile ids"));
     handle
 }
 

@@ -5,8 +5,8 @@ use super::*;
 
 pub fn loaded<T: acacia_core::Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(value));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, value));
     handle
 }
 

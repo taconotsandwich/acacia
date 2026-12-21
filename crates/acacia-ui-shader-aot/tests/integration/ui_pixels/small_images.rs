@@ -13,14 +13,14 @@ fn resolve(context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage> {
     assert!(
         context.upload_texture(&image),
         "{}x{} {:?} must be uploadable",
-        image.width,
-        image.height,
-        image.format
+        image.width(),
+        image.height(),
+        acacia_image::engine::texture_format(&image)
     );
     Some(ResolvedUIImage {
         uv_min: [0.0; 2],
         uv_max: [1.0; 2],
-        size_px: [image.width as f32, image.height as f32],
+        size_px: [image.width() as f32, image.height() as f32],
     })
 }
 
@@ -65,7 +65,7 @@ fn imported_small_images_render_at_their_authored_size_after_remounting() {
         server.register_loader(acacia_image::ImageLoader);
         let handle = server.load_from_bytes::<acacia_image::Texture>(image_id(), &baked.atex);
         let image = handle.get().expect("decode the imported ATEX");
-        assert_eq!([image.width, image.height], [size; 2]);
+        assert_eq!([image.width(), image.height()], [size; 2]);
 
         let mut fixture = gallery::authored("#image { left: 16px; top: 16px; }", "", false, SIZE);
         let list = fixture.remove_resource::<UIDrawList>().unwrap();

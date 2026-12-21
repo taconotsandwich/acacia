@@ -27,8 +27,8 @@ fn forward_animation(frames: usize, frame_duration: f32, repeat_count: u32) -> S
 
 fn loaded_handle(anim: SpriteAnimationClip) -> Handle<SpriteAnimationClip> {
     let h = Handle::<SpriteAnimationClip>::new(AssetId::new());
-    assert!(h.set_loading());
-    assert!(h.set_loaded(anim));
+    assert!(acacia_loader::engine::handle_set_loading(&h));
+    assert!(acacia_loader::engine::handle_set_loaded(&h, anim));
     h
 }
 

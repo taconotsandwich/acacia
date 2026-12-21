@@ -28,21 +28,25 @@ fn world_with_tilemap() -> (World, Entity) {
     world.insert_resource(ScreenSize::new(200, 100));
     world.insert_resource(PixelsPerUnit(16.0));
     let atlas = Handle::<TextureAtlas>::new(AssetId::new());
-    atlas.set_loading();
-    atlas.set_loaded(acacia_render2d::engine::texture_atlas_from_data(
-        acacia_render2d::engine::TextureAtlasData {
+    acacia_loader::engine::handle_set_loading(&atlas);
+    acacia_loader::engine::handle_set_loaded(
+        &atlas,
+        acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
             width: 16,
             height: 16,
             ..Default::default()
-        },
-    ));
+        }),
+    );
     let tileset = Handle::<Tileset2D>::new(AssetId::new());
-    tileset.set_loading();
-    tileset.set_loaded(Tileset2D {
-        atlas,
-        tile_size: UVec2::splat(16),
-        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
-    });
+    acacia_loader::engine::handle_set_loading(&tileset);
+    acacia_loader::engine::handle_set_loaded(
+        &tileset,
+        Tileset2D {
+            atlas,
+            tile_size: UVec2::splat(16),
+            tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
+        },
+    );
     let tilemap = Tilemap2D::with_tiles(
         tileset,
         Handle::new(AssetId::new()),

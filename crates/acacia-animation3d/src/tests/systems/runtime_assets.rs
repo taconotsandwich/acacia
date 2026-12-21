@@ -164,7 +164,7 @@ keys = ["project://assets/clips/walk.acaciadata"]
     let start = std::time::Instant::now();
     while handle.state() != AssetState::Loaded {
         if handle.state() == AssetState::Failed {
-            panic!("catalog clip load failed: {:?}", handle.error().as_deref());
+            panic!("catalog clip load failed: {:?}", acacia_loader::engine::handle_error(&handle).as_deref());
         }
         assert!(
             start.elapsed() <= std::time::Duration::from_secs(5),
@@ -490,7 +490,7 @@ fn animation_evaluate_clears_controller_outputs_when_skeleton_is_missing() {
     app.add_plugin(AnimationPlugin3D);
 
     let missing_skeleton = Handle::<Skeleton>::new(AssetId::new());
-    missing_skeleton.set_missing();
+    acacia_loader::engine::handle_set_missing(&missing_skeleton);
     let entity = app.world.spawn();
     app.world.insert(
         entity,

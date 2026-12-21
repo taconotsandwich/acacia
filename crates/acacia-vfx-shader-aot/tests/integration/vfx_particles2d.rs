@@ -170,21 +170,21 @@ fn gpu_2d_particles_match_the_cpu_backend_from_a_rectangle_in_a_turned_frame() {
         },
         SimulationSpace::Local,
     );
-    let transform = WorldTransform2D {
-        position: Vec2::new(3.0, -1.0),
-        rotation: 0.7,
-        scale: Vec2::ONE,
-    };
+    let transform = acacia_ecs::Transform2D::identity()
+        .with_local_position(Vec2::new(3.0, -1.0))
+        .with_local_rotation(0.7)
+        .with_local_scale(Vec2::ONE)
+        .to_world();
     assert_parity(&effect, transform);
 }
 
 #[test]
 fn gpu_2d_particles_match_the_cpu_backend_from_an_edge() {
     let effect = spray(EmitterShapeDesc::Edge { length: 2.0 }, SimulationSpace::World);
-    let transform = WorldTransform2D {
-        position: Vec2::new(-2.0, 1.0),
-        rotation: -0.5,
-        scale: Vec2::ONE,
-    };
+    let transform = acacia_ecs::Transform2D::identity()
+        .with_local_position(Vec2::new(-2.0, 1.0))
+        .with_local_rotation(-0.5)
+        .with_local_scale(Vec2::ONE)
+        .to_world();
     assert_parity(&effect, transform);
 }

@@ -36,13 +36,16 @@ fn scene() -> (World, Entity, Entity, FfiRagdollBoneBinding) {
     animator.set_update_mode(AnimationUpdateMode::Fixed);
     world.insert(entity, animator);
     let skeleton = Handle::new(AssetId::new());
-    skeleton.set_loading();
-    assert!(skeleton.set_loaded(engine::skeleton_new(
-        vec!["root".into()],
-        vec![-1],
-        vec![BoneTransform::IDENTITY],
-        vec![Mat4::IDENTITY]
-    )));
+    acacia_loader::engine::handle_set_loading(&skeleton);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &skeleton,
+        engine::skeleton_new(
+            vec!["root".into()],
+            vec![-1],
+            vec![BoneTransform::IDENTITY],
+            vec![Mat4::IDENTITY]
+        )
+    ));
     world.insert(entity, SkeletonRef { skeleton });
     let body = world.spawn();
     world.insert(body, Rigidbody3D::default().with_body_type(BodyType::Kinematic));
@@ -239,13 +242,16 @@ fn dead_entity_and_mapping_root_and_weight_rules_are_enforced_through_ffi() {
     world.insert(entity, animator);
 
     let skeleton = Handle::new(AssetId::new());
-    skeleton.set_loading();
-    assert!(skeleton.set_loaded(engine::skeleton_new(
-        vec!["root".into(), "child".into()],
-        vec![-1, 0],
-        vec![BoneTransform::IDENTITY, BoneTransform::IDENTITY],
-        vec![Mat4::IDENTITY, Mat4::IDENTITY],
-    )));
+    acacia_loader::engine::handle_set_loading(&skeleton);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &skeleton,
+        engine::skeleton_new(
+            vec!["root".into(), "child".into()],
+            vec![-1, 0],
+            vec![BoneTransform::IDENTITY, BoneTransform::IDENTITY],
+            vec![Mat4::IDENTITY, Mat4::IDENTITY],
+        )
+    ));
     world.insert(entity, SkeletonRef { skeleton });
 
     let body = world.spawn();

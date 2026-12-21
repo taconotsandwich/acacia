@@ -53,8 +53,8 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
         tile_path_prefix: String::new(),
     });
     let handle = Handle::<TerrainData>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     Terrain3D::default()
         .with_terrain_data(handle)
         .with_grid_size(grid)
@@ -104,7 +104,7 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         {
             let mut data = flat_tile(513);
             acacia_terrain::engine::terrain3d::terrain_tile_data_set_coord(&mut data, tile.coord);
-            handle.set_loaded(data);
+            acacia_loader::engine::handle_set_loaded(&handle, data);
         }
     }
 }
@@ -306,7 +306,7 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
     // The handle is already `Loaded`; `set_loaded` only works on a
     // `Loading` handle. `reload_with` is the hot-swap path the
     // authoring tools use.
-    handle.reload_with(new_data);
+    acacia_loader::engine::handle_reload_with(&handle, new_data);
 
     // Latch `pending_collider_rebuild` — the upload system does this
     // after it clears a non-empty dirty_region. Bypassing the upload
@@ -405,7 +405,7 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
             chunk[0] = bytes[0];
             chunk[1] = bytes[1];
         }
-        handle.reload_with(new_data);
+        acacia_loader::engine::handle_reload_with(&handle, new_data);
 
         let mut tile = world
             .get_component::<TerrainTile>(*child)
@@ -479,8 +479,8 @@ fn spawn_scripted_active_tile(world: &mut World, terrain_entity: Entity, resolut
         normal_map: Vec::new(),
     });
     let handle = Handle::<TerrainTileData>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
 
     let child = world.spawn();
     let mut tile = TerrainTile::unloaded(UVec2::ZERO);

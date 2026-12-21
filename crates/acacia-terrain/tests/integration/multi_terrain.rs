@@ -61,8 +61,8 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
         tile_path_prefix: String::new(),
     });
     let handle = Handle::<TerrainData>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -102,7 +102,7 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         {
             let mut data = flat_tile(65);
             acacia_terrain::engine::terrain3d::terrain_tile_data_set_coord(&mut data, tile.coord);
-            handle.set_loaded(data);
+            acacia_loader::engine::handle_set_loaded(&handle, data);
         }
     }
 }
@@ -194,9 +194,9 @@ fn two_terrains_each_get_independent_tile_sets_and_colliders() {
         })
     };
     let a_10 = find_transform_for(a, UVec2::new(1, 0)).expect("A tile (1, 0) has transform");
-    assert_eq!(a_10.position, Vec3::new(64.0, 0.0, 0.0));
+    assert_eq!(a_10.local_position(), Vec3::new(64.0, 0.0, 0.0));
     let b_10 = find_transform_for(b, UVec2::new(1, 0)).expect("B tile (1, 0) has transform");
-    assert_eq!(b_10.position, Vec3::new(1064.0, 0.0, 1000.0));
+    assert_eq!(b_10.local_position(), Vec3::new(1064.0, 0.0, 1000.0));
 }
 
 /// Spawn a terrain, transition tiles to Active, then despawn the

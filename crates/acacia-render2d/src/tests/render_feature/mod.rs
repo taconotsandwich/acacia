@@ -39,8 +39,8 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
         ..Default::default()
     };
     let h = Handle::<TextureAtlas>::new(AssetId::new());
-    h.set_loading();
-    h.set_loaded(atlas);
+    acacia_loader::engine::handle_set_loading(&h);
+    acacia_loader::engine::handle_set_loaded(&h, atlas);
     h
 }
 
@@ -52,8 +52,8 @@ fn loaded_sprite(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
         100.0,
     );
     let h = Handle::<Sprite>::new(AssetId::new());
-    h.set_loading();
-    h.set_loaded(sprite);
+    acacia_loader::engine::handle_set_loading(&h);
+    acacia_loader::engine::handle_set_loaded(&h, sprite);
     h
 }
 

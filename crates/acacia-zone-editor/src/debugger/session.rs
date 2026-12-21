@@ -9,7 +9,8 @@ use acacia_core::AssetId;
 use acacia_ecs::{Entity, Name, World, WorldTransform2D, WorldTransform3D};
 use acacia_editor::state::{EditorPanelSnapshot, EditorState, Node, NodeDimension};
 use acacia_loader::Handle;
-use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D, Zones};
+use acacia_zone::engine::Zones;
+use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D};
 use glam::{Quat, Vec2, Vec3};
 
 use crate::profile::document::ZoneProfileDocument;
@@ -211,7 +212,7 @@ fn resolve_profile_handle(
     }
     let handle = project_dir
         .map(|dir| publish_authored_profile(world, dir, store, catalog, profile_id, diagnostics))
-        .unwrap_or_else(|| ZoneProfile::load(world, profile_id));
+        .unwrap_or_else(|| acacia_zone::engine::load_zone_profile(world, profile_id));
     loaded_profiles.insert(profile_id, handle.clone());
     handle
 }
@@ -244,7 +245,7 @@ fn publish_authored_profile(
         return Handle::new(asset_id);
     };
     match ZoneProfileDocument::parse(&text, catalog).and_then(|doc| doc.decode_profile(&catalog.registry)) {
-        Ok(profile) => match profile.publish(world, asset_id) {
+        Ok(profile) => match acacia_zone::engine::publish_zone_profile(&profile, world, asset_id) {
             Ok(handle) => handle,
             Err(err) => {
                 diagnostics.push(format!("Failed to publish zone profile {asset_id}: {err}"));

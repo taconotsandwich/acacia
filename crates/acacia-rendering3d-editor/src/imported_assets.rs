@@ -35,8 +35,8 @@ fn hydrate(world: &mut World, artifacts: &dyn ArtifactReader) -> usize {
 /// frame. Renderers whose mesh and material already resolve are left untouched.
 fn inject_placeholder_geometry(world: &mut World) {
     let placeholder = Handle::<Mesh>::new(AssetId::new());
-    placeholder.set_loading();
-    placeholder.set_loaded(cube_mesh());
+    acacia_loader::engine::handle_set_loading(&placeholder);
+    acacia_loader::engine::handle_set_loaded(&placeholder, cube_mesh());
 
     let mut renderers: Vec<(Entity, MaterialId)> = Vec::new();
     world.for_each_instance::<MeshRenderer>(IncludeInactive, |entity, renderer| {

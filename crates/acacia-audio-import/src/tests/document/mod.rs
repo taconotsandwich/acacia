@@ -304,14 +304,11 @@ fn converted_event_fixture_plays_its_clip() {
     events.start(id, Quantization::Immediate).unwrap();
 
     let clip = Handle::<AudioClip>::new(tone);
-    clip.set_loading();
-    assert!(clip.set_loaded(AudioClip::buffered(
-        Arc::from([0.25_f32, 0.25].as_slice()),
-        48_000,
-        1,
-        2,
-        2.0 / 48_000.0,
-    )));
+    acacia_loader::engine::handle_set_loading(&clip);
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &clip,
+        AudioClip::buffered(Arc::from([0.25_f32, 0.25].as_slice()), 48_000, 1, 2, 2.0 / 48_000.0,)
+    ));
     let mut resolved = Vec::new();
     events.update(
         &mut audio,

@@ -41,9 +41,9 @@ fn native_timeline_profiles_numeric_counts_without_changing_lifecycle() {
     drop(acacia_profiler::scope::take_thread_samples());
     let mut world = World::new();
     TweenPlugin::initialize(&mut world, 4).unwrap();
-    let handle = TweenClip::delay(1.0).unwrap().play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&TweenClip::delay(1.0).unwrap(), &mut world).unwrap();
     runtime::advance(&mut world, 1.0, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
-    assert!(!handle.is_active(&world));
+    assert!(!acacia_tween::engine::handle_is_active(&handle, &world));
     let samples = acacia_profiler::scope::take_thread_samples();
     assert!(samples.spans.iter().any(|s| s.name == "tween_timeline"));
     assert!(samples.gauges.contains(&GaugeRecord {
@@ -78,18 +78,20 @@ fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
                 clock: TweenClock::Manual,
                 ..Default::default()
             };
-            let healthy = TweenClip::delay(0.125)
-                .unwrap()
-                .append(TweenClip::callback(|_| panic!("unexpected marker")))
-                .unwrap()
-                .with(TweenSettings {
-                    repeat: TweenRepeat::restart(16).unwrap(),
-                    ..settings.clone()
-                })
-                .unwrap()
-                .play(&mut world)
-                .unwrap();
-            let before = healthy.get_snapshot(&world).unwrap();
+            let healthy = acacia_tween::engine::clip_play(
+                &TweenClip::delay(0.125)
+                    .unwrap()
+                    .append(acacia_tween::engine::clip_callback(|_| panic!("unexpected marker")))
+                    .unwrap()
+                    .with(TweenSettings {
+                        repeat: TweenRepeat::restart(16).unwrap(),
+                        ..settings.clone()
+                    })
+                    .unwrap(),
+                &mut world,
+            )
+            .unwrap();
+            let before = acacia_tween::engine::handle_get_snapshot(&healthy, &world).unwrap();
             let mut retired = Vec::new();
             for outcome in [
                 TweenOutcome::Canceled,
@@ -98,24 +100,26 @@ fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
             ] {
                 let entity = world.spawn();
                 world.add_component(entity, Transform3D::identity());
-                let handle = TweenClip::to(
-                    TweenTarget::local_position_3d(entity).unwrap(),
-                    glam::Vec3::X,
-                    1.,
-                    TweenSettings {
-                        delay: 10.,
-                        ..settings.clone()
-                    },
+                let handle = acacia_tween::engine::clip_play(
+                    &TweenClip::to(
+                        TweenTarget::local_position_3d(entity).unwrap(),
+                        glam::Vec3::X,
+                        1.,
+                        TweenSettings {
+                            delay: 10.,
+                            ..settings.clone()
+                        },
+                    )
+                    .unwrap(),
+                    &mut world,
                 )
-                .unwrap()
-                .play(&mut world)
                 .unwrap();
-                handle.pause(&mut world).unwrap();
+                acacia_tween::engine::handle_pause(&handle, &mut world).unwrap();
                 match outcome {
                     TweenOutcome::Canceled => {
                         let token = acacia_tween::TweenCancellationToken::new();
                         token.cancel();
-                        drop(handle.wait_async(&mut world, Some(&token)).unwrap());
+                        drop(acacia_tween::engine::handle_wait_async(&handle, &mut world, Some(&token)).unwrap());
                     }
                     TweenOutcome::TargetDestroyed => {
                         world.despawn(entity);
@@ -144,7 +148,10 @@ fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
                 }
             );
             if rejected {
-                assert_eq!(healthy.get_snapshot(&world).unwrap(), before);
+                assert_eq!(
+                    acacia_tween::engine::handle_get_snapshot(&healthy, &world).unwrap(),
+                    before
+                );
             }
             for (handle, outcome) in retired {
                 assert_eq!(reported_outcome(&mut world, &handle), outcome);

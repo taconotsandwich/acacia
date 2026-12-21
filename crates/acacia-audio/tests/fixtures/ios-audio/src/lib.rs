@@ -139,8 +139,7 @@ pub extern "C" fn audio_probe_create() -> *mut Probe {
     });
     app.add_plugin(AudioPlugin);
     {
-        let state_audio = app.world.resource::<Audio>();
-    let state = AudioState::of(&state_audio);
+        let state = AudioState::of(app.world.resource::<Audio>());
         let output = state.output_format();
         eprintln!("Requested backend: {backend:?}; output format: {output:?}");
         if !output.is_some_and(|format| format.backend == backend) {
@@ -255,7 +254,7 @@ pub unsafe extern "C" fn audio_probe_switch(probe: *mut Probe) -> i32 {
 /// Every function below receives the live, exclusively held handle returned by create.
 #[no_mangle]
 pub unsafe extern "C" fn audio_probe_state(probe: *mut Probe) -> u32 {
-    unsafe { &*probe }.AudioState::of(&app.world.resource::<Audio>()).session_state() as u32
+    AudioState::of(unsafe { &*probe }.app.world.resource::<Audio>()).session_state() as u32
 }
 
 #[no_mangle]

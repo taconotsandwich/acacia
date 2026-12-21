@@ -207,11 +207,10 @@ fn attached_3d_voice_follows_transform_only_entity_across_frames() {
     let initial_rot = glam::Quat::from_rotation_y(0.5);
     app.world.add_component(
         entity,
-        acacia_ecs::WorldTransform3D {
-            position: initial_pos,
-            rotation: initial_rot,
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(initial_pos)
+            .with_local_rotation(initial_rot)
+            .to_world(),
     );
 
     let clip = acacia_audio_core::AudioClip::buffered(vec![0.25; 480].into(), 48_000, 1, 480, 0.01);
@@ -316,11 +315,10 @@ fn attached_2d_voice_follows_transform_only_entity_across_frames() {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        acacia_ecs::WorldTransform2D {
-            position: glam::Vec2::new(2.0, -3.0),
-            rotation: 0.75,
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(glam::Vec2::new(2.0, -3.0))
+            .with_local_rotation(0.75)
+            .to_world(),
     );
 
     let clip = acacia_audio_core::AudioClip::buffered(vec![0.25; 480].into(), 48_000, 1, 480, 0.01);
@@ -406,8 +404,8 @@ fn spawn_2d_and_spawn_3d_handle_placement_and_reject_playback_placement() {
 
     let clip = acacia_audio_core::AudioClip::buffered(vec![0.25; 480].into(), 48_000, 1, 480, 0.01);
     let handle = acacia_loader::Handle::<acacia_audio_core::AudioClip>::new(acacia_core::AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(clip));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, clip));
 
     // Reject placement inside playback options.
     let bad = AudioSpawnOptions {

@@ -44,7 +44,12 @@ fn mesh_server(meshes: &[AssetId]) -> AssetServer {
             server.process_dependencies();
             std::thread::sleep(Duration::from_millis(1));
         }
-        assert_eq!(handle.state(), AssetState::Loaded, "{:?}", handle.error());
+        assert_eq!(
+            handle.state(),
+            AssetState::Loaded,
+            "{:?}",
+            acacia_loader::engine::handle_error(&handle)
+        );
     }
     server
 }
@@ -93,8 +98,11 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
     world.insert_resource(mesh_server(&[floor_mesh, wall_mesh]));
 
     let tileset = Handle::new(AssetId::new());
-    tileset.set_loading();
-    tileset.set_loaded(Tileset3D::new(vec![tile(0, floor_mesh, material), tile(1, wall_mesh, material)]).unwrap());
+    acacia_loader::engine::handle_set_loading(&tileset);
+    acacia_loader::engine::handle_set_loaded(
+        &tileset,
+        Tileset3D::new(vec![tile(0, floor_mesh, material), tile(1, wall_mesh, material)]).unwrap(),
+    );
     let mut tilemap = Tilemap3D::new();
     tilemap.set_tileset(tileset);
     for (x, z) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
@@ -129,11 +137,7 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
 
     // A rebuilt chunk drops the batch of a mesh that went missing, so the
     // far chunk keeping its batch shows it was not rebuilt.
-    world
-        .resource::<AssetServer>()
-        .get_handle::<Mesh>(wall_mesh)
-        .unwrap()
-        .set_missing();
+    acacia_loader::engine::handle_set_missing(&world.resource::<AssetServer>().get_handle::<Mesh>(wall_mesh).unwrap());
     let far_revision = world.resource::<Tilemap3DRenderCache>().built_revision(entity, far);
     world
         .get_component_mut::<Tilemap3D>(entity)
@@ -192,8 +196,8 @@ fn chunk_instances_carry_world_bounds_center_and_radius() {
     world.insert_resource(mesh_server(&[mesh]));
 
     let tileset = Handle::new(AssetId::new());
-    tileset.set_loading();
-    tileset.set_loaded(Tileset3D::new(vec![tile(0, mesh, material)]).unwrap());
+    acacia_loader::engine::handle_set_loading(&tileset);
+    acacia_loader::engine::handle_set_loaded(&tileset, Tileset3D::new(vec![tile(0, mesh, material)]).unwrap());
     let mut tilemap = Tilemap3D::new();
     tilemap.set_tileset(tileset);
     tilemap

@@ -147,8 +147,8 @@ fn scene(inspected: bool) -> Scene {
     let compiled = compile_descriptor(&descriptor(skeleton_id, [idle, jump, fall])).unwrap();
     let graph = AssetId::new();
     let handle = Handle::new(graph);
-    handle.set_loading();
-    assert!(handle.set_loaded(compiled));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, compiled));
     let entity = app.world.spawn();
     app.world.insert(entity, SkeletonRef { skeleton });
     app.world.insert(entity, Animator3D::from_graph_handle(handle));
@@ -229,7 +229,7 @@ fn near(actual: f32, expected: f32) {
 fn a_row_says_who_plays_what_and_how_far() {
     let mut scene = scene(true);
     scene.tick(1);
-    let owner = PlaybackOwner::from_raw(9);
+    let owner = acacia_core::engine::playback_owner_from_raw(9);
     let handle = scene.play_as(JUMP, 0.0, owner);
     scene.tick(1);
 

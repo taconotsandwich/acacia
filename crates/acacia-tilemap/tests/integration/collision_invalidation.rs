@@ -49,8 +49,8 @@ fn tileset_value(tile_size: UVec2, definitions: Vec<TileDef2D>) -> Tileset2D {
 
 fn loaded_tileset(definitions: Vec<TileDef2D>) -> Handle<Tileset2D> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(tileset_value(UVec2::splat(16), definitions));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, tileset_value(UVec2::splat(16), definitions));
     handle
 }
 
@@ -103,7 +103,7 @@ fn assert_all_replaced(before: &BTreeSet<Entity>, after: &BTreeSet<Entity>) {
 fn assert_box_geometry(world: &World, tilemap: Entity, size: UVec2, solid: &[bool], ppu: f32) {
     let mut boxes = Vec::new();
     for child in all_children(world, tilemap) {
-        let position = world.get_component::<Transform2D>(child).unwrap().position;
+        let position = world.get_component::<Transform2D>(child).unwrap().local_position();
         let half_extents = match &*world.get_component::<Collider2D>(child).unwrap() {
             Collider2D::Box { half_extents } => *half_extents,
             collider => panic!("expected box collider, got {collider:?}"),
@@ -255,14 +255,17 @@ fn full_dependencies_and_bulk_data_replace_all_children() {
     assert_all_replaced(&before, &after);
 
     before = after;
-    assert!(tileset.reload_with(tileset_value(
-        UVec2::new(32, 16),
-        vec![tile_def(TileCollision2D::Shape(vec![
-            Vec2::ZERO,
-            Vec2::new(32.0, 0.0),
-            Vec2::new(16.0, 16.0),
-        ]))],
-    )));
+    assert!(acacia_loader::engine::handle_reload_with(
+        &tileset,
+        tileset_value(
+            UVec2::new(32, 16),
+            vec![tile_def(TileCollision2D::Shape(vec![
+                Vec2::ZERO,
+                Vec2::new(32.0, 0.0),
+                Vec2::new(16.0, 16.0),
+            ]))],
+        )
+    ));
     generate_tilemap_2d_colliders_system(&mut world);
     after = all_children(&world, entity);
     assert_all_replaced(&before, &after);

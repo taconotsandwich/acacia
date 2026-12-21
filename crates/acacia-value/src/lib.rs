@@ -12,6 +12,7 @@ extern crate alloc;
 extern crate std;
 
 pub mod interpolate;
+pub mod script;
 mod shape;
 mod value;
 

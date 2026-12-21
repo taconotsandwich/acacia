@@ -281,8 +281,8 @@ fn fixture_with_document(
     acacia_runtime::retain_managed_pinvoke_exports();
     let id = acacia_core::AssetId::new();
     let document = Handle::new(id);
-    assert!(document.set_loading());
-    assert!(document.set_loaded(loaded));
+    assert!(acacia_loader::engine::handle_set_loading(&document));
+    assert!(acacia_loader::engine::handle_set_loaded(&document, loaded));
     let mut app = App::new();
     {
         let demand = app.world.resource::<FrameDemand>();

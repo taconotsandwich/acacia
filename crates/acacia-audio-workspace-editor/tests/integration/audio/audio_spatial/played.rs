@@ -69,14 +69,17 @@ const RENDERED: usize = 9_600;
 /// A source that holds one value, so its level reads as the gains on its way out.
 fn sounding(mut settings: AudioSourceSettings) -> AudioSourceSettings {
     let sound = Handle::new(AssetId::new());
-    assert!(sound.set_loading());
-    assert!(sound.set_loaded(AudioClip::buffered(
-        vec![AMPLITUDE; CLIP_FRAMES].into(),
-        48_000,
-        1,
-        CLIP_FRAMES as u64,
-        CLIP_FRAMES as f64 / 48_000.0,
-    )));
+    assert!(acacia_loader::engine::handle_set_loading(&sound));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &sound,
+        AudioClip::buffered(
+            vec![AMPLITUDE; CLIP_FRAMES].into(),
+            48_000,
+            1,
+            CLIP_FRAMES as u64,
+            CLIP_FRAMES as f64 / 48_000.0,
+        )
+    ));
     settings.sound = Some(sound);
     settings
 }

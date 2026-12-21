@@ -17,8 +17,8 @@ use glam::{Mat4, Quat, Vec3};
 
 fn loaded<T: Asset + Resource>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    assert!(handle.set_loaded(value));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, value));
     handle
 }
 
@@ -42,19 +42,18 @@ fn app(physics_first: bool) -> App {
 fn set_transform(app: &mut App, entity: Entity, transform: BoneTransform) {
     app.world.insert(
         entity,
-        Transform3D {
-            position: transform.translation,
-            rotation: transform.rotation,
-            scale: transform.scale,
-        },
+        Transform3D::identity()
+            .with_local_position(transform.translation)
+            .with_local_rotation(transform.rotation)
+            .with_local_scale(transform.scale),
     );
     app.world.insert(
         entity,
-        WorldTransform3D {
-            position: transform.translation,
-            rotation: transform.rotation,
-            scale: transform.scale,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(transform.translation)
+            .with_local_rotation(transform.rotation)
+            .with_local_scale(transform.scale)
+            .to_world(),
     );
 }
 
@@ -201,8 +200,8 @@ fn omitted_lod_bone_can_still_receive_physics_and_publish_a_full_palette() {
         required_bones: vec![0],
     });
     let replacement = Handle::new(original.id());
-    replacement.set_loading();
-    assert!(replacement.set_loaded(skeleton.clone()));
+    acacia_loader::engine::handle_set_loading(&replacement);
+    assert!(acacia_loader::engine::handle_set_loaded(&replacement, skeleton.clone()));
     app.world.get_component_mut::<SkeletonRef>(controller).unwrap().skeleton = replacement;
     app.world.get_component_mut::<Animator3D>(controller).unwrap().lod_level = 1;
     tick(&mut app);

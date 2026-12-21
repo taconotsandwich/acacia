@@ -78,19 +78,21 @@ fn has_collision(call: impl FnOnce(Out<'_, u8>) -> StatusCode) -> Result<u8, Sta
 
 fn loaded_tileset_handle(tile_size: UVec2, defs: Vec<TileDef2D>) -> Handle<Tileset2D> {
     let atlas = Handle::<TextureAtlas>::new(AssetId::new());
-    atlas.set_loading();
-    atlas.set_loaded(acacia_render2d::engine::texture_atlas_from_data(
-        acacia_render2d::engine::TextureAtlasData {
+    acacia_loader::engine::handle_set_loading(&atlas);
+    acacia_loader::engine::handle_set_loaded(
+        &atlas,
+        acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
             width: 64,
             height: 64,
             ..Default::default()
-        },
-    ));
+        }),
+    );
     let handle = Handle::<Tileset2D>::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
-        atlas, tile_size, defs,
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        acacia_tilemap::engine::tilemap2d::new_tileset_2d(atlas, tile_size, defs),
+    );
     handle
 }
 

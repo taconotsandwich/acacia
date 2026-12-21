@@ -9,7 +9,7 @@ pub(crate) fn register() {
 
 fn texture(handle: u64) -> Option<TextureInfo> {
     let asset = acacia_scripting_core::assets::loaded_asset::<Texture>(handle)?;
-    let rhi_format = match asset.format {
+    let rhi_format = match acacia_image::engine::texture_format(&asset) {
         ImageFormat::Rgba8 => RhiTextureFormat::Rgba8Unorm,
         ImageFormat::Bc7 => RhiTextureFormat::Bc7RgbaUnorm,
         ImageFormat::Astc4x4 => RhiTextureFormat::Astc {
@@ -19,10 +19,10 @@ fn texture(handle: u64) -> Option<TextureInfo> {
         ImageFormat::Etc2 => RhiTextureFormat::Etc2Rgba8Unorm,
     };
     Some(TextureInfo {
-        width: asset.width,
-        height: asset.height,
+        width: asset.width(),
+        height: asset.height(),
         format: i32::from(rhi_format.stable_code()),
-        mip_count: asset.mip_count(),
+        mip_count: asset.mip_level_count(),
     })
 }
 

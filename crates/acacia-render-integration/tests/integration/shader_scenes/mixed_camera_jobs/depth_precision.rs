@@ -37,10 +37,9 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, ro
     app.world.add_component(light, PointLight3D::default().with_range(12.0));
     app.world.add_component(
         light,
-        WorldTransform3D {
-            position: Vec3::new(-16.0, 0.0, 14.5),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(-16.0, 0.0, 14.5))
+            .to_world(),
     );
     let pixels = render(&mut app, &target, gpu);
     let start = ((row * SIZE + x) * 4) as usize;

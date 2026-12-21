@@ -32,7 +32,7 @@ fn load_error(bytes: &[u8]) -> String {
     server.register_loader(MotionDatabaseLoader);
     let handle = server.load_from_bytes::<MotionDatabase>(AssetId::new(), bytes);
     assert_eq!(handle.state(), AssetState::Failed);
-    handle.error().unwrap().to_string()
+    acacia_loader::engine::handle_error(&handle).unwrap().to_string()
 }
 
 #[test]

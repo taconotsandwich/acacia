@@ -159,10 +159,9 @@ impl SurfaceRenderer {
         );
         app.world.add_component(
             entity,
-            WorldTransform3D {
-                rotation: Quat::from_rotation_arc(Vec3::Z, -sun),
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_rotation(Quat::from_rotation_arc(Vec3::Z, -sun))
+                .to_world(),
         );
         let camera = app.world.spawn();
         app.world.add_component(
@@ -177,10 +176,9 @@ impl SurfaceRenderer {
         );
         app.world.add_component(
             camera,
-            WorldTransform3D {
-                position: Vec3::new(0.0, scene.altitude, 0.0),
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(Vec3::new(0.0, scene.altitude, 0.0))
+                .to_world(),
         );
         let material = self.material;
         let alpha_mode = if scene.forward {
@@ -237,11 +235,10 @@ impl SurfaceRenderer {
             .add_component(cube, MeshRenderer::default().with_material(material));
         app.world.add_component(
             cube,
-            WorldTransform3D {
-                position: Vec3::new(0.0, scene.altitude, 4.0),
-                scale: Vec3::splat(2.0),
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(Vec3::new(0.0, scene.altitude, 4.0))
+                .with_local_scale(Vec3::splat(2.0))
+                .to_world(),
         );
         let configured = configure(app);
         app.run_frame(FrameExecution::UpdateAndRender);

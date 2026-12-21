@@ -51,8 +51,8 @@ fn group() -> AudioStateGroup {
 
 fn loaded(data: AudioSnapshot) -> Handle<AudioSnapshot> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     handle
 }
 
@@ -197,7 +197,7 @@ fn an_interrupted_transition_has_no_step() {
 fn the_mix_holds_until_the_next_snapshot_loads() {
     let mut h = harness();
     let pending = Handle::new(AssetId::new());
-    pending.set_loading();
+    acacia_loader::engine::handle_set_loading(&pending);
     h.snapshots.insert("audio://fight".into(), pending.clone());
     h.events.set_audio_state("music", "fight").unwrap();
     h.tick();
@@ -209,7 +209,7 @@ fn the_mix_holds_until_the_next_snapshot_loads() {
     assert_eq!(inspection[0].snapshot.as_deref(), Some("calm"));
     assert_eq!(active(&h), ["calm"]);
 
-    pending.set_loaded(snapshot("fight", 2, -6.0));
+    acacia_loader::engine::handle_set_loaded(&pending, snapshot("fight", 2, -6.0));
     h.tick();
     let start = now(&h);
     close_db(sampled_db(&mut h, start), -24.0);
@@ -222,7 +222,7 @@ fn the_mix_holds_until_the_next_snapshot_loads() {
 fn a_change_of_mind_before_the_load_keeps_the_current_state() {
     let mut h = harness();
     let pending = Handle::new(AssetId::new());
-    pending.set_loading();
+    acacia_loader::engine::handle_set_loading(&pending);
     h.snapshots.insert("audio://fight".into(), pending);
     h.events.set_audio_state("music", "fight").unwrap();
     h.tick();
@@ -239,8 +239,8 @@ fn a_change_of_mind_before_the_load_keeps_the_current_state() {
 fn a_missing_snapshot_is_reported_and_the_mix_holds() {
     let mut h = harness();
     let missing = Handle::new(AssetId::new());
-    missing.set_loading();
-    missing.set_missing();
+    acacia_loader::engine::handle_set_loading(&missing);
+    acacia_loader::engine::handle_set_missing(&missing);
     h.snapshots.insert("audio://fight".into(), missing);
     h.events.set_audio_state("music", "fight").unwrap();
     h.tick();

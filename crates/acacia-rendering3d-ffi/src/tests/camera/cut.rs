@@ -141,10 +141,9 @@ fn camera_cut_uses_the_final_same_frame_transform_with_either_queue_flush_order(
                 begin_script_overlay();
             }
             let transform = |x| {
-                acacia_scripting_core::FfiTransform3D::from(acacia_ecs::Transform3D {
-                    position: glam::Vec3::new(x, 0.0, 0.0),
-                    ..Default::default()
-                })
+                acacia_scripting_core::FfiTransform3D::from(
+                    acacia_ecs::Transform3D::identity().with_local_position(glam::Vec3::new(x, 0.0, 0.0)),
+                )
             };
             assert_eq!(
                 acacia_transform3d_set(camera.into(), Some(&transform(1.0))),

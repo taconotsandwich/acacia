@@ -163,8 +163,8 @@ fn nested_parents_keep_the_childs_last_transition_after_its_retirement() {
     let mut h = Harness::new(16);
     h.clip("short", 48_000);
     let child = Handle::new(AssetId::new());
-    child.set_loading();
-    child.set_loaded(with_transition(false));
+    acacia_loader::engine::handle_set_loading(&child);
+    acacia_loader::engine::handle_set_loaded(&child, with_transition(false));
     h.definitions.insert("child".into(), child);
     let parent = definition(Instrument::Nested {
         event: "child".into(),

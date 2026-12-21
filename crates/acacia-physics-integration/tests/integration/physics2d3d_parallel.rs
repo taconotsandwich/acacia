@@ -23,19 +23,18 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     app.world.insert(e3d, Collider3D::sphere(0.5));
     app.world.insert(
         e3d,
-        Transform3D {
-            position: Vec3::new(0.0, 10.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, 10.0, 0.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE),
     );
     app.world.insert(
         e3d,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 10.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, 10.0, 0.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     );
 
     // 2D ball at world (0, 10).
@@ -44,19 +43,18 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     app.world.insert(e2d, Collider2D::circle(0.5));
     app.world.insert(
         e2d,
-        Transform2D {
-            position: Vec2::new(0.0, 10.0),
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        Transform2D::identity()
+            .with_local_position(Vec2::new(0.0, 10.0))
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::ONE),
     );
     app.world.insert(
         e2d,
-        WorldTransform2D {
-            position: Vec2::new(0.0, 10.0),
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::new(0.0, 10.0))
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::ONE)
+            .to_world(),
     );
 
     for _ in 0..30 {

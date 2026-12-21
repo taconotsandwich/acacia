@@ -25,8 +25,8 @@ fn resolve_override(world: &World, entity: Entity) -> Option<Handle<Sprite>> {
 
 fn loaded<T: Asset>(id: AssetId, value: T) -> Handle<T> {
     let handle = Handle::new(id);
-    handle.set_loading();
-    handle.set_loaded(value);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, value);
     handle
 }
 

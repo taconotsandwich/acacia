@@ -412,7 +412,7 @@ fn a_cadenced_animator_reports_every_crossed_tag_in_order() {
             }
         })
         .collect();
-    assert!(clip.reload_with(points));
+    assert!(acacia_loader::engine::handle_reload_with(&clip, points));
     let twin = spawn_twin(&mut app, entity);
     app.world.get_component_mut::<Animator3D>(twin).unwrap().lod_level = 0;
     align(&mut app, entity, 4);

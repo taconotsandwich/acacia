@@ -26,8 +26,8 @@ fn static_scene(count: usize) -> (World, Vec<Entity>) {
     world.register_component::<MeshRenderer>("MeshRenderer");
     install_instance_table(&mut world);
     let mesh = Handle::new(AssetId::new());
-    mesh.set_loading();
-    mesh.set_loaded(cube_mesh());
+    acacia_loader::engine::handle_set_loading(&mesh);
+    acacia_loader::engine::handle_set_loaded(&mesh, cube_mesh());
     let material = MaterialId(AssetId::new());
     let entities = (0..count)
         .map(|index| {

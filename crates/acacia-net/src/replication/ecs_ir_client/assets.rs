@@ -66,8 +66,7 @@ impl AssetLoads {
                 }
                 AssetState::Failed => {
                     return Err(EcsIrClientApplyError::NodeAsset(
-                        handle
-                            .error()
+                        acacia_loader::engine::handle_error(handle)
                             .map_or_else(|| "node asset load failed".into(), |error| error.to_string()),
                     ));
                 }

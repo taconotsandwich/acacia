@@ -19,9 +19,10 @@ use acacia_scripting_core::StatusCode;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_scripting_core::ffi::access::ffi_entity;
 use acacia_scripting_core::ffi::access::write_world;
+use acacia_zone::engine::Zones;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_zone::{ZoneContribution, ZoneLayerMask, ZoneType};
-use acacia_zone::{ZoneError, ZoneErrorCode, ZoneQueryBuffer, Zones};
+use acacia_zone::{ZoneError, ZoneErrorCode, ZoneQueryBuffer};
 #[cfg(feature = "dimension-2d")]
 use acacia_zone::{ZoneQuery2D, ZoneSnapshot2D};
 #[cfg(feature = "dimension-3d")]

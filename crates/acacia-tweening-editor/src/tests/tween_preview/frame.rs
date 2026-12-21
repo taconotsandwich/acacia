@@ -45,7 +45,7 @@ fn fixture() -> (App, Entity, TweenFramePreview) {
         Default::default(),
     )
     .unwrap()
-    .append(TweenClip::named_callback("must not run").unwrap())
+    .append(TweenClip::callback("must not run").unwrap())
     .unwrap()
     .append(
         TweenClip::to(

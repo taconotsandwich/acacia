@@ -24,14 +24,11 @@ fn options() -> AudioPlayOptions {
 
 fn impulse() -> acacia_loader::Handle<AudioClip> {
     let handle = acacia_loader::Handle::new(acacia_core::AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(
-        std::sync::Arc::from([0.5, 0.25]),
-        48_000,
-        1,
-        2,
-        2.0 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(std::sync::Arc::from([0.5, 0.25]), 48_000, 1, 2, 2.0 / 48_000.0),
+    );
     handle
 }
 

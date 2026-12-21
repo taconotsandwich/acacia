@@ -3,7 +3,7 @@
 use acacia_core::Entity;
 use acacia_core::SettingOverride;
 use acacia_ecs::{World, WorldTransform3D};
-use acacia_zone::Zones;
+use acacia_zone::engine::Zones;
 
 use super::ExposureSettings;
 use crate::camera3d::Camera3D;

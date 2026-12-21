@@ -50,8 +50,8 @@ impl Fixture {
         let loaded = NodeAssetLoader.load(&bytes, &mut LoadContext::new(asset_id)).unwrap();
         assert_eq!(loaded.0.nodes.len(), compiled.0.nodes.len());
         let document = Handle::new(asset_id);
-        assert!(document.set_loading());
-        assert!(document.set_loaded(loaded));
+        assert!(acacia_loader::engine::handle_set_loading(&document));
+        assert!(acacia_loader::engine::handle_set_loaded(&document, loaded));
 
         let mut app = App::new();
         let primary = WindowState {

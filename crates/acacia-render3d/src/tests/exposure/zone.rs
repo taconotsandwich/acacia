@@ -14,7 +14,7 @@ fn placed(position: Vec3) -> WorldTransform3D {
 fn zoned_world() -> World {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    acacia_zone::Zones::install(&mut world);
+    acacia_zone::engine::Zones::install(&mut world);
     crate::zone_overrides::ZoneOverrides::register(&mut world);
     world
 }
@@ -22,20 +22,19 @@ fn zoned_world() -> World {
 /// A 10 m box zone at the origin on zone layer 1 that applies `exposure`.
 fn spawn_zone(world: &mut World, exposure: ExposureOverride, weight: f32) {
     let profile = Handle::new(AssetId::new());
-    assert!(profile.set_loading());
-    assert!(
-        profile.set_loaded(
-            ZoneProfile::new()
-                .with(
-                    &world
-                        .resource::<acacia_zone::ZoneOverrideRegistry>()
-                        .register()
-                        .unwrap(),
-                    exposure
-                )
-                .unwrap()
-        )
-    );
+    assert!(acacia_loader::engine::handle_set_loading(&profile));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &profile,
+        ZoneProfile::new()
+            .with(
+                &world
+                    .resource::<acacia_zone::ZoneOverrideRegistry>()
+                    .register()
+                    .unwrap(),
+                exposure
+            )
+            .unwrap()
+    ));
     let zone = world.spawn();
     world.add_component(
         zone,
@@ -60,7 +59,7 @@ fn spawn_camera(world: &mut World, camera: Camera3D, position: Option<Vec3>) -> 
 }
 
 fn exposure_of(world: &mut World, entity: Entity) -> CameraExposure {
-    acacia_zone::Zones::prepare(world);
+    acacia_zone::engine::Zones::prepare(world);
     let camera = world.get_component::<Camera3D>(entity).unwrap().clone();
     camera_3d_exposure(world, entity, &camera)
 }

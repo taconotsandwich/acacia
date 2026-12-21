@@ -3,7 +3,8 @@ use acacia_ecs::{Entity, World, WorldTransform3D};
 use acacia_loader::Handle;
 use glam::{Quat, Vec3};
 
-use crate::{Zone3D, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneType, Zones};
+use crate::engine::Zones;
+use crate::{Zone3D, ZoneLayerMask, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneType};
 use acacia_core::SettingOverride;
 
 mod asset;
@@ -67,8 +68,8 @@ fn world() -> World {
 
 fn loaded(profile: ZoneProfile) -> Handle<ZoneProfile> {
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(profile));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, profile));
     handle
 }
 
@@ -136,7 +137,10 @@ fn bind_profile(world: &World, handle: &Handle<ZoneProfile>) {
     if let Some(profile) = handle.get() {
         let registry = world.resource::<ZoneOverrideRegistry>();
         let bytes = profile.encode().unwrap();
-        assert!(handle.reload_with(ZoneProfile::decode_bytes(&bytes, &registry).unwrap()));
+        assert!(acacia_loader::engine::handle_reload_with(
+            handle,
+            ZoneProfile::decode_bytes(&bytes, &registry).unwrap()
+        ));
     }
 }
 

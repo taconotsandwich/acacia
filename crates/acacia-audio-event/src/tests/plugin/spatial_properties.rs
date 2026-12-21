@@ -38,10 +38,9 @@ fn spatial_update_sends_component_runtime_properties() {
     );
     app.world.add_component(
         entity,
-        acacia_ecs::WorldTransform3D {
-            position: glam::Vec3::new(5.0, 6.0, 7.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(glam::Vec3::new(5.0, 6.0, 7.0))
+            .to_world(),
     );
 
     app.update();

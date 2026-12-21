@@ -191,7 +191,7 @@ fn load_asset<T: Asset>(extension: &str, bytes: &[u8], out_id: IdOut<'_>) -> boo
         let handle = server.load_from_bytes::<T>(id, bytes);
         // A graph is not loaded until the clips it names are seen to be.
         server.process_dependencies();
-        if let Some(error) = handle.error() {
+        if let Some(error) = acacia_loader::engine::handle_error(&handle) {
             set_last_error(&error.to_string());
         }
         Some(handle.state() == AssetState::Loaded)
@@ -386,13 +386,16 @@ pub extern "C" fn acacia_test_animator3d_attach(entity: FfiEntity, graph_id: IdI
             scale: Vec3::ONE,
         };
         let skeleton = Handle::new(AssetId::new());
-        skeleton.set_loading();
-        skeleton.set_loaded(anim3d_engine::skeleton_new(
-            vec!["Root".to_string(), "Tip".to_string()],
-            vec![-1, 0],
-            vec![bone; 2],
-            vec![Mat4::IDENTITY; 2],
-        ));
+        acacia_loader::engine::handle_set_loading(&skeleton);
+        acacia_loader::engine::handle_set_loaded(
+            &skeleton,
+            anim3d_engine::skeleton_new(
+                vec!["Root".to_string(), "Tip".to_string()],
+                vec![-1, 0],
+                vec![bone; 2],
+                vec![Mat4::IDENTITY; 2],
+            ),
+        );
         with_world_mut(|world| {
             let entity = entity.into();
             world.add_component(entity, SkeletonRef { skeleton });

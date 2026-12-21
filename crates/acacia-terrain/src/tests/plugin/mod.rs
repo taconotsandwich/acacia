@@ -50,11 +50,11 @@ fn spawn_source(app: &mut App, position: Vec3, enabled: bool) {
         .set_component_enabled::<TerrainStreamingSource>(entity, enabled);
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            rotation: glam::Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .with_local_rotation(glam::Quat::IDENTITY)
+            .with_local_scale(Vec3::ONE)
+            .to_world(),
     );
 }
 
@@ -101,7 +101,7 @@ fn plugin_registers_tile_loader() {
     // (vs. `AssetError::NoLoader`).
     let bad = server.load_from_bytes::<crate::data::TerrainTileData>(AssetId::new(), &[]);
     assert!(matches!(bad.state(), acacia_core::AssetState::Failed));
-    let err = bad.error().expect("loader returned an error");
+    let err = acacia_loader::engine::handle_error(&bad).expect("loader returned an error");
     assert!(
         matches!(&*err, acacia_loader::error::AssetError::Deserialize(_)),
         "expected AssetError::Deserialize from TerrainTileDataLoader (proving the \

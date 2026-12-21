@@ -65,18 +65,18 @@ fn pick_2d_rotated_sprite_hits_inside_obb_and_misses_axis_aligned_corner() {
             Vec2::splat(0.5),
             100.0,
         );
-        h.set_loading();
-        h.set_loaded(s);
+        acacia_loader::engine::handle_set_loading(&h);
+        acacia_loader::engine::handle_set_loaded(&h, s);
         h
     };
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::ZERO,
-            rotation: std::f32::consts::FRAC_PI_2,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::ZERO)
+            .with_local_rotation(std::f32::consts::FRAC_PI_2)
+            .with_local_scale(Vec2::ONE)
+            .to_world(),
     );
     r.app
         .world

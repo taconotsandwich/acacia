@@ -57,7 +57,7 @@ fn loading_layers_keep_their_handle_storage_admitted_until_stopped() {
     let mut h = Harness::new(8);
     h.clip("ready", 480);
     let loading = Handle::new(AssetId::new());
-    loading.set_loading();
+    acacia_loader::engine::handle_set_loading(&loading);
     h.clips.insert("loading".into(), loading);
     let id = h
         .events

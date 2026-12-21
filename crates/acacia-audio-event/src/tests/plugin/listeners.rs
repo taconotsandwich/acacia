@@ -156,10 +156,9 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
         );
         app.world.add_component(
             entity,
-            WorldTransform3D {
-                position: glam::Vec3::X * x,
-                ..Default::default()
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(glam::Vec3::X * x)
+                .to_world(),
         );
     }
     let c = app.world.spawn();
@@ -172,10 +171,9 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
     );
     app.world.add_component(
         c,
-        WorldTransform2D {
-            position: glam::Vec2::X * 3.0,
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(glam::Vec2::X * 3.0)
+            .to_world(),
     );
     app.run_once();
     assert_eq!(

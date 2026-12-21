@@ -31,13 +31,16 @@ impl Drop for Scene {
 
 fn loaded_clip() -> Handle<SpriteAnimationClip> {
     let handle = Handle::<SpriteAnimationClip>::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(engine::clip_new(
-        vec![Handle::<Sprite>::new(AssetId::new())],
-        vec![0.0, 1.0],
-        1,
-        PlaybackDirection::Forward,
-    )));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        engine::clip_new(
+            vec![Handle::<Sprite>::new(AssetId::new())],
+            vec![0.0, 1.0],
+            1,
+            PlaybackDirection::Forward,
+        )
+    ));
     handle
 }
 
@@ -152,7 +155,9 @@ fn a_clip_that_cannot_load_reads_target_lost_through_the_query() {
     let mut scene = scene();
     let playback = scene.play(INTERRUPT, OWNER);
 
-    assert!(scene.animator(|animator| engine::animator_animation(animator).set_missing()));
+    assert!(
+        scene.animator(|animator| acacia_loader::engine::handle_set_missing(&engine::animator_animation(animator)))
+    );
     scene.animator(|animator| engine::animator_tick(animator, 0.1));
 
     assert_eq!(

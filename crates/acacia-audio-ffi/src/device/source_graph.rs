@@ -168,8 +168,8 @@ pub unsafe extern "C" fn acacia_audio_source_graph_create(
         };
         let id = AssetId::new();
         let handle = Handle::new(id);
-        handle.set_loading();
-        if !handle.set_loaded(definition) {
+        acacia_loader::engine::handle_set_loading(&handle);
+        if !acacia_loader::engine::handle_set_loaded(&handle, definition) {
             return value::invalid("graph definition could not be published");
         }
         out_id.write(*id.value().as_bytes());

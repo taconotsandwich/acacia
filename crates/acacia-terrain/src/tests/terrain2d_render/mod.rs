@@ -9,8 +9,8 @@ use crate::terrain2d::{
 
 fn ready<T: Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(value));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, value));
     handle
 }
 
@@ -66,10 +66,9 @@ fn spawn_terrain(
     world.add_component(entity, terrain);
     world.add_component(
         entity,
-        WorldTransform2D {
-            position,
-            ..WorldTransform2D::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(position)
+            .to_world(),
     );
     entity
 }

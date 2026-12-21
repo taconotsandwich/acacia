@@ -129,14 +129,17 @@ impl Session {
 
     fn clip(&mut self, path: &str, frames: usize, amplitude: f32) {
         let clip = Handle::new(AssetId::new());
-        clip.set_loading();
-        clip.set_loaded(AudioClip::buffered(
-            vec![amplitude; frames].into(),
-            48_000,
-            1,
-            frames as u64,
-            frames as f64 / 48_000.0,
-        ));
+        acacia_loader::engine::handle_set_loading(&clip);
+        acacia_loader::engine::handle_set_loaded(
+            &clip,
+            AudioClip::buffered(
+                vec![amplitude; frames].into(),
+                48_000,
+                1,
+                frames as u64,
+                frames as f64 / 48_000.0,
+            ),
+        );
         self.clips.insert(path.into(), clip);
     }
 
@@ -147,8 +150,8 @@ impl Session {
 
     fn asset(&mut self, path: &str, definition: AudioEvent) {
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(definition);
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(&handle, definition);
         self.definitions.insert(path.into(), handle);
     }
 

@@ -16,11 +16,11 @@ pub fn spawn_tilemap_node(
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: origin,
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(origin)
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::ONE)
+            .to_world(),
     );
     let tilemap = acacia_tilemap::Tilemap2D::empty(
         loaded_tileset_2d(glam::UVec2::splat(16)),

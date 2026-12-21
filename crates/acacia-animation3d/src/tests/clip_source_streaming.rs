@@ -26,7 +26,7 @@ fn pending_availability_is_frozen_and_cancellation_ignores_late_completion() {
     };
     let reference = &index.segments()[0];
     let pending = Handle::<ClipSegment>::new(reference.id);
-    pending.set_loading();
+    acacia_loader::engine::handle_set_loading(&pending);
     let mut cache = ClipStreamCache::default();
     cache.entries.insert(
         reference.id,
@@ -45,7 +45,7 @@ fn pending_availability_is_frozen_and_cancellation_ignores_late_completion() {
     let segment = ClipSegmentLoader
         .load(&baked.segments[0].bytes, &mut LoadContext::new(reference.id))
         .unwrap();
-    assert!(pending.set_loaded(segment));
+    assert!(acacia_loader::engine::handle_set_loaded(&pending, segment));
     assert!(
         matches!(
             cache.resolve(&server, reference),
@@ -68,7 +68,7 @@ fn pending_availability_is_frozen_and_cancellation_ignores_late_completion() {
     ));
 
     let late = Handle::<ClipSegment>::new(reference.id);
-    late.set_loading();
+    acacia_loader::engine::handle_set_loading(&late);
     cache.entries.insert(
         reference.id,
         Entry {
@@ -82,7 +82,7 @@ fn pending_availability_is_frozen_and_cancellation_ignores_late_completion() {
     let segment = ClipSegmentLoader
         .load(&baked.segments[0].bytes, &mut LoadContext::new(reference.id))
         .unwrap();
-    late.set_loaded(segment);
+    acacia_loader::engine::handle_set_loaded(&late, segment);
     assert!(
         cache.entries.is_empty(),
         "cancelled completion cannot resurrect a request"
@@ -451,7 +451,7 @@ fn cancelling_an_in_flight_provider_load_does_not_reactivate_the_consumer() {
         ));
         let shared = server.get_handle::<ClipSegment>(reference.id).unwrap();
         let (completed_tx, completed_rx) = mpsc::sync_channel(1);
-        shared.add_waker(std::task::Waker::from(Arc::new(Completion(completed_tx))));
+        acacia_loader::engine::handle_add_waker(&shared, std::task::Waker::from(Arc::new(Completion(completed_tx))));
         cache.cancel();
         release_tx.send(()).unwrap();
         let request = request.join().unwrap();

@@ -10,17 +10,11 @@ fn world() -> (World, acacia_core::Entity) {
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform");
     let e = world.spawn();
-    world.add_component(
-        e,
-        Transform3D {
-            position: Vec3::X,
-            ..Default::default()
-        },
-    );
+    world.add_component(e, Transform3D::identity().with_local_position(Vec3::X));
     (world, e)
 }
 fn value(world: &World, e: acacia_core::Entity) -> Vec3 {
-    world.get_component::<Transform3D>(e).unwrap().position
+    world.get_component::<Transform3D>(e).unwrap().local_position()
 }
 fn advance(world: &mut World, delta: f64) {
     runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
@@ -45,10 +39,10 @@ fn punch_captures_at_activation_and_returns_to_that_baseline() {
         .append(punch)
         .unwrap();
     assert_eq!(value(&world, e).x, 1.);
-    let handle = clip.play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     advance(&mut world, 1.25);
     assert_eq!(value(&world, e).x, 11.5);
-    handle.complete(&mut world).unwrap();
+    acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
     assert_eq!(value(&world, e).x, 10.);
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
 }
@@ -66,15 +60,15 @@ fn shake(steps: &[f64], seed: u32) -> Vec3 {
         },
     )
     .unwrap();
-    let handle = clip.play(&mut world).unwrap();
+    let handle = acacia_tween::engine::clip_play(&clip, &mut world).unwrap();
     for &step in steps {
         advance(&mut world, step);
     }
     let sampled = value(&world, e);
-    handle.seek(&mut world, 0.125).unwrap();
-    handle.seek(&mut world, 0.375).unwrap();
+    acacia_tween::engine::handle_seek(&handle, &mut world, 0.125).unwrap();
+    acacia_tween::engine::handle_seek(&handle, &mut world, 0.375).unwrap();
     assert!(value(&world, e).abs_diff_eq(sampled, 1e-6));
-    handle.complete(&mut world).unwrap();
+    acacia_tween::engine::handle_complete(&handle, &mut world).unwrap();
     assert_eq!(value(&world, e), Vec3::X);
     sampled
 }
@@ -95,28 +89,30 @@ fn custom_ease_endpoints_cannot_prevent_effect_baseline_restoration() {
         CurveInterpolation::Linear,
     )
     .unwrap();
-    let handle = TweenEffects::punch(
-        TweenTarget::local_position_3d(e).unwrap(),
-        Vec3::X * 4.,
-        1.,
-        TweenPunchSettings {
-            frequency: 1.,
-            damping: 0.,
-        },
+    let handle = acacia_tween::engine::clip_play(
+        &TweenEffects::punch(
+            TweenTarget::local_position_3d(e).unwrap(),
+            Vec3::X * 4.,
+            1.,
+            TweenPunchSettings {
+                frequency: 1.,
+                damping: 0.,
+            },
+        )
+        .unwrap()
+        .with(TweenSettings {
+            curve: Some(curve),
+            ..Default::default()
+        })
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .with(TweenSettings {
-        curve: Some(curve),
-        ..Default::default()
-    })
-    .unwrap()
-    .play(&mut world)
     .unwrap();
     advance(&mut world, 0.5);
     assert!(value(&world, e).x > 1.);
     advance(&mut world, 0.5);
     assert_eq!(value(&world, e), Vec3::X);
-    assert!(!handle.is_active(&world));
+    assert!(!acacia_tween::engine::handle_is_active(&handle, &world));
 }
 
 #[test]

@@ -275,8 +275,8 @@ fn nested_ducking_controls_the_child_without_overwriting_parent_or_child_volume(
     h.clip("tone", 48_000);
     configure(&mut h, "shared", DuckingMode::Age, true);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(definition(Instrument::Single { clip: "tone".into() }));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, definition(Instrument::Single { clip: "tone".into() }));
     h.definitions.insert("child".into(), handle);
     let mut parent = definition(Instrument::Nested {
         inherit_bus: false,

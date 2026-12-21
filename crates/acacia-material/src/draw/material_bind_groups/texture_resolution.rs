@@ -211,7 +211,7 @@ impl MaterialBindGroupStore {
         let Some(image) = texture_source.get() else {
             return (white_texture, false);
         };
-        if !image.is_data_complete() {
+        if !acacia_image::engine::texture_is_data_complete(&image) {
             return (white_texture, false);
         }
 
@@ -283,7 +283,7 @@ fn insert_live_texture(
     let Some(image) = handle.get() else {
         return;
     };
-    if image.is_data_complete() {
+    if acacia_image::engine::texture_is_data_complete(&image) {
         live_textures.insert(MaterialTextureKey::new(handle.id(), color_space, &image));
     }
 }

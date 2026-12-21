@@ -339,7 +339,7 @@ fn bytes_that_will_not_read_are_reported_with_the_reason_the_caller_gets() {
     let mut server = acacia_loader::AssetServer::new();
     server.register_loader(NodeAssetLoader);
     let handle = server.load_from_bytes::<NodeAsset>(id, b"<!DOCTYPE html><html><body><div>hi</div></body></html>");
-    let error = handle.error().expect("the runtime reads packed node bytes, not markup");
+    let error = acacia_loader::engine::handle_error(&handle).expect("the runtime reads packed node bytes, not markup");
     server.drain_events();
 
     let lines = errors.lines();

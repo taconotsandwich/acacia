@@ -72,8 +72,8 @@ fn test_animator_from_loaded_graph_handle() {
         state_metadata: Vec::new(),
     };
     let handle = Handle::new(graph_id);
-    handle.set_loading();
-    assert!(handle.set_loaded(graph));
+    acacia_loader::engine::handle_set_loading(&handle);
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, graph));
 
     let animator = Animator3D::from_graph_handle(handle);
 
@@ -90,7 +90,7 @@ fn test_animator_from_loaded_graph_handle() {
 fn test_animator_from_loading_graph_handle_keeps_handle() {
     let graph_id = AssetId::new();
     let handle = Handle::new(graph_id);
-    handle.set_loading();
+    acacia_loader::engine::handle_set_loading(&handle);
 
     let animator = Animator3D::from_graph_handle(handle.clone());
 
@@ -106,7 +106,7 @@ fn test_animator_from_loading_graph_handle_keeps_handle() {
         state_size: 8,
         state_metadata: Vec::new(),
     };
-    assert!(handle.set_loaded(graph.clone()));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, graph.clone()));
 
     let loaded = animator
         .graph_instance

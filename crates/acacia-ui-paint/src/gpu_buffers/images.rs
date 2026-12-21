@@ -83,7 +83,7 @@ impl UIGpuBuffers {
         if self.sources.contains_key(source) {
             return Ok(true);
         }
-        if !image.is_data_complete() {
+        if !acacia_image::engine::texture_is_data_complete(image) {
             return Ok(false);
         }
 
@@ -111,7 +111,7 @@ impl UIGpuBuffers {
             self.bind_image_source_texture(gpu, pipeline_res, source, texture, view, "ui_image_texture_bg")?;
             return Ok(true);
         }
-        if !image.is_data_complete() {
+        if !acacia_image::engine::texture_is_data_complete(image) {
             return Ok(false);
         }
         let Some((texture, view)) = acacia_render::texture_upload::upload_owned_image_texture(

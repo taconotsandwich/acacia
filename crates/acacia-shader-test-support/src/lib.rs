@@ -39,8 +39,8 @@ pub fn shared_library(registry: &ShaderRegistry, backend: ShaderBackend) -> Arc<
 
 pub fn loaded<T: Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(value);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, value);
     handle
 }
 

@@ -476,7 +476,7 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
 
     // Selected LOD asset not yet loaded -> primary mesh fallback (no pop).
     let loading: Handle<Mesh> = Handle::new(AssetId::new());
-    loading.set_loading();
+    acacia_loader::engine::handle_set_loading(&loading);
     let pending_lod = MeshFilter::new(loaded_mesh_handle(7)).with_lod_meshes(vec![loading]);
     let fallback = resolve_lod_gpu_mesh(&pending_lod, 0, &mut store, &gpu, &mut buffers)
         .expect("unloaded LOD mesh falls back to primary");

@@ -105,7 +105,7 @@ FaceCamera = false
         .document_id
         .clone();
     assert_eq!(document.state(), AssetState::Loaded);
-    assert!(document.error().is_none());
+    assert!(acacia_loader::engine::handle_error(&document).is_none());
     assert!(
         renderer
             .app

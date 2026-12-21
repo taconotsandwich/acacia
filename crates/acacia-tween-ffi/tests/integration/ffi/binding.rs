@@ -8,7 +8,7 @@ fn typed_field_wire_uses_registered_native_accessors_and_rejects_forged_types() 
     use acacia_core::ComponentTypeId;
     let mut world = make_world(4);
     let id = ComponentTypeId::of::<Transform3D>();
-    TweenBinding::register_native::<Transform3D>(
+    acacia_tween::engine::binding_register_native::<_, Transform3D>(
         &mut world,
         "position",
         acacia_ecs::engine::TRANSFORM_3D_POSITION_OFFSET as u32,

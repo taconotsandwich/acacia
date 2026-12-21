@@ -252,8 +252,8 @@ fn nested_inheritance_leaves_a_child_owner_parameter_alone() {
     let mut child = (*gain_event(AudioEventParameterFlags::OWNER)).clone();
     child.name = "leaf".into();
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(child);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, child);
     h.definitions.insert("leaf".into(), handle);
 
     let mut parent = event(Instrument::Nested {

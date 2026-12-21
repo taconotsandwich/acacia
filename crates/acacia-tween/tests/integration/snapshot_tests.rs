@@ -12,18 +12,20 @@ fn out_bounce_position_trace_60_ticks() {
     let entity = world.spawn();
     world.add_component(entity, Transform3D::identity());
 
-    TweenClip::from_to(
-        TweenTarget::local_position_3d(entity).unwrap(),
-        Vec3::ZERO,
-        Vec3::new(0.0, 10.0, 0.0),
-        1.0,
-        TweenSettings {
-            ease: Ease::OutBounce,
-            ..Default::default()
-        },
+    acacia_tween::engine::clip_play(
+        &TweenClip::from_to(
+            TweenTarget::local_position_3d(entity).unwrap(),
+            Vec3::ZERO,
+            Vec3::new(0.0, 10.0, 0.0),
+            1.0,
+            TweenSettings {
+                ease: Ease::OutBounce,
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+        &mut world,
     )
-    .unwrap()
-    .play(&mut world)
     .unwrap();
 
     let mut trace: Vec<String> = Vec::with_capacity(60);
@@ -35,7 +37,7 @@ fn out_bounce_position_trace_60_ticks() {
             TweenUpdatePhase::Update,
         )
         .unwrap();
-        let y = world.get_component::<Transform3D>(entity).unwrap().position.y;
+        let y = world.get_component::<Transform3D>(entity).unwrap().local_position().y;
         trace.push(format!("{:.6}", y));
     }
 

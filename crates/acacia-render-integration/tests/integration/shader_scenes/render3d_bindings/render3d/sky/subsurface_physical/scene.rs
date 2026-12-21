@@ -18,13 +18,13 @@ use super::{Frame, Kind};
 use acacia_shader_test_support::loaded;
 
 fn texture(width: u32, height: u32, data: Vec<u8>) -> acacia_loader::Handle<Texture> {
-    loaded(Texture {
+    loaded(acacia_image::engine::texture_new(
         width,
         height,
-        format: ImageFormat::Rgba8,
+        ImageFormat::Rgba8,
         data,
-        mips: Vec::new(),
-    })
+        Vec::new(),
+    ))
 }
 
 fn spawn(app: &mut App, material: PbrMaterial, x: f32, z: f32, width: f32) {
@@ -36,11 +36,10 @@ fn spawn(app: &mut App, material: PbrMaterial, x: f32, z: f32, width: f32) {
         .add_component(entity, MeshRenderer::default().with_material(id));
     app.world.add_component(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(x, 0.0, z),
-            scale: Vec3::new(width, 4.0, 2.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(x, 0.0, z))
+            .with_local_scale(Vec3::new(width, 4.0, 2.0))
+            .to_world(),
     );
 }
 

@@ -365,11 +365,11 @@ fn pick_2d_sprite_over_tilemap_higher_layer_wins() {
     let map_entity = r.app.world.spawn();
     r.app.world.add_component(
         map_entity,
-        WorldTransform2D {
-            position: Vec2::splat(-0.32),
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(Vec2::splat(-0.32))
+            .with_local_rotation(0.0)
+            .with_local_scale(Vec2::ONE)
+            .to_world(),
     );
     let tilemap = acacia_tilemap::Tilemap2D::empty(
         loaded_tileset_2d(glam::UVec2::splat(16)),

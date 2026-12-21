@@ -87,21 +87,24 @@ impl Runtime {
     /// A clip named `path`, `frames` long, so a voice's length says which it is.
     pub(super) fn clip(&mut self, path: &str, frames: usize) {
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(AudioClip::buffered(
-            vec![0.5; frames].into(),
-            48_000,
-            1,
-            frames as u64,
-            frames as f64 / 48_000.0,
-        ));
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(
+            &handle,
+            AudioClip::buffered(
+                vec![0.5; frames].into(),
+                48_000,
+                1,
+                frames as u64,
+                frames as f64 / 48_000.0,
+            ),
+        );
         self.clips.insert(path.to_owned(), handle);
     }
 
     pub(super) fn event(&mut self, path: &str, definition: AudioEvent) {
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(definition);
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(&handle, definition);
         self.definitions.insert(path.to_owned(), handle);
     }
 

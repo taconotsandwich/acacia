@@ -70,10 +70,9 @@ fn spawn_camera(app: &mut App, camera: Camera2D, position: Vec2) {
     app.world.add_component(entity, camera);
     app.world.add_component(
         entity,
-        WorldTransform2D {
-            position,
-            ..Default::default()
-        },
+        acacia_ecs::Transform2D::identity()
+            .with_local_position(position)
+            .to_world(),
     );
 }
 

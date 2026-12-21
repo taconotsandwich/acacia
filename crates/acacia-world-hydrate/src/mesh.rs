@@ -73,9 +73,9 @@ pub fn rehydrate_mesh_assets(world: &mut World, changed: &HashSet<AssetId>, arti
             continue;
         };
         let Some(mesh) = base_mesh else {
-            filter.mesh().set_missing();
+            acacia_loader::engine::handle_set_missing(&filter.mesh());
             for handle in filter.lod_meshes() {
-                handle.set_missing();
+                acacia_loader::engine::handle_set_missing(&handle);
             }
             acacia_render3d::engine::mesh_filter_lod_meshes_mut(filter).clear();
             continue;
@@ -114,17 +114,17 @@ pub fn remove_mesh_assets(world: &mut World, removed: &HashSet<AssetId>) -> usiz
     for (entity, base_removed, lods) in targets {
         if let Some(filter) = world.get_component_mut::<MeshFilter>(entity) {
             if base_removed {
-                filter.mesh().set_missing();
+                acacia_loader::engine::handle_set_missing(&filter.mesh());
                 removed_handles += 1;
                 for handle in filter.lod_meshes() {
-                    handle.set_missing();
+                    acacia_loader::engine::handle_set_missing(&handle);
                 }
                 acacia_render3d::engine::mesh_filter_lod_meshes_mut(filter).clear();
                 continue;
             }
             for index in lods {
                 if let Some(handle) = filter.lod_meshes().get(index) {
-                    handle.set_missing();
+                    acacia_loader::engine::handle_set_missing(&handle);
                     removed_handles += 1;
                 }
             }
@@ -160,13 +160,13 @@ fn hydrate_lod_handles(base_id: AssetId, base: &Mesh, artifacts: &dyn ArtifactRe
 
 fn loaded_mesh_handle(asset_id: AssetId, mesh: Mesh) -> Handle<Mesh> {
     let handle = Handle::new(asset_id);
-    handle.set_loading();
-    handle.set_loaded(mesh);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, mesh);
     handle
 }
 
 fn replace_mesh_handle(filter: &mut MeshFilter, asset_id: AssetId, mesh: Mesh) -> bool {
-    if filter.mesh().id() == asset_id && filter.mesh().reload_with(mesh.clone()) {
+    if filter.mesh().id() == asset_id && acacia_loader::engine::handle_reload_with(&filter.mesh(), mesh.clone()) {
         return true;
     }
     let replacement = loaded_mesh_handle(asset_id, mesh);

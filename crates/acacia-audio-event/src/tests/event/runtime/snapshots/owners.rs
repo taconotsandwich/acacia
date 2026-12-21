@@ -190,8 +190,8 @@ fn snapshot_owners_reject_conflicting_assets_while_silent_or_releasing_before_a_
         let mut conflict = h.snapshots["duck.acaciadata"].get().unwrap().as_ref().clone();
         conflict.bus_volumes[0].1 = -24.0;
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(conflict);
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(&handle, conflict);
         h.snapshots.insert("conflict.acaciadata".into(), handle);
         let second = h
             .events

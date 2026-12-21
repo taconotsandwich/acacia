@@ -192,7 +192,7 @@ fn set_zone<Z: ZoneFfiComponent>(entity: FfiEntity, data: In<'_, Z::Raw>, points
             return StatusCode::ComponentNotFound;
         };
         let next_profile = profile_id(Z::raw_profile(&data));
-        let handle = (current != next_profile).then(|| ZoneProfile::load(world, next_profile));
+        let handle = (current != next_profile).then(|| acacia_zone::engine::load_zone_profile(world, next_profile));
         let Some(zone) = world.get_component_mut::<Z>(entity) else {
             set_last_error(Z::MISSING);
             return StatusCode::ComponentNotFound;

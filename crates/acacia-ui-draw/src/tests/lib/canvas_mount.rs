@@ -35,8 +35,11 @@ const FILL: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 
 fn overlay(markup: &str) -> UICanvas {
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &handle,
+        acacia_ui_mount::test_support::document(markup)
+    ));
     UICanvas {
         document_id: handle,
         mode: RenderMode::ScreenSpaceOverlay,

@@ -68,8 +68,11 @@ impl Harness {
 
     fn clip(&mut self, path: &str) {
         let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(AudioClip::buffered(vec![0.5; 48_000].into(), 48_000, 1, 48_000, 1.0));
+        acacia_loader::engine::handle_set_loading(&handle);
+        acacia_loader::engine::handle_set_loaded(
+            &handle,
+            AudioClip::buffered(vec![0.5; 48_000].into(), 48_000, 1, 48_000, 1.0),
+        );
         self.clips.insert(path.into(), handle);
     }
 

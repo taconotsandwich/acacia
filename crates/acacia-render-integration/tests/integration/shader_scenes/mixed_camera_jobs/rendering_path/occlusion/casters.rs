@@ -24,11 +24,10 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
     }
     if matches!(kind, Caster::Authored) {
         let entity = super::super::super::target_settings::project_material_box(app);
-        *app.world.get_component_mut::<WorldTransform3D>(entity).unwrap() = WorldTransform3D {
-            position,
-            scale: Vec3::splat(4.0),
-            ..Default::default()
-        };
+        *app.world.get_component_mut::<WorldTransform3D>(entity).unwrap() = acacia_ecs::Transform3D::identity()
+            .with_local_position(position)
+            .with_local_scale(Vec3::splat(4.0))
+            .to_world();
         return;
     }
     let mut material = white();
@@ -56,11 +55,10 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
     let entity = app.world.spawn();
-    let transform = WorldTransform3D {
-        position,
-        scale: Vec3::splat(4.0),
-        ..Default::default()
-    };
+    let transform = acacia_ecs::Transform3D::identity()
+        .with_local_position(position)
+        .with_local_scale(Vec3::splat(4.0))
+        .to_world();
     if matches!(kind, Caster::Static) {
         let model = glam::Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, position);
         app.world.resource_mut::<StaticInstanceBatches>().insert(
@@ -114,11 +112,11 @@ fn secondary_shadow_pixel(
         exposure.ev100 = 0.0;
         cam.set_exposure(exposure);
     }
-    *app.world.get_component_mut::<WorldTransform3D>(secondary).unwrap() = WorldTransform3D {
-        position: FACE + 120.0 * Vec3::Z,
-        rotation: Quat::from_rotation_y(PI),
-        scale: Vec3::ONE,
-    };
+    *app.world.get_component_mut::<WorldTransform3D>(secondary).unwrap() = acacia_ecs::Transform3D::identity()
+        .with_local_position(FACE + 120.0 * Vec3::Z)
+        .with_local_rotation(Quat::from_rotation_y(PI))
+        .with_local_scale(Vec3::ONE)
+        .to_world();
     local_shadow_scene(&mut app, spot, false, layered, 0.0);
     add_caster(&mut app, caster);
     let primary = app.world.spawn();
@@ -135,10 +133,9 @@ fn secondary_shadow_pixel(
     );
     app.world.add_component(
         primary,
-        WorldTransform3D {
-            position: Vec3::splat(1000.0),
-            ..Default::default()
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::splat(1000.0))
+            .to_world(),
     );
     let pixels = render(&mut app, &target, gpu);
     let visible = app.world.resource::<acacia_material::DrawLists>();
@@ -206,11 +203,11 @@ fn directional_shadows_include_casters_behind_the_camera() {
     };
     for layered in [false, true] {
         let (mut app, target, camera, _) = world_space_app(&gpu, 1, white(), NO_EXTRA);
-        *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D {
-            position: FACE + 4.0 * Vec3::Z,
-            rotation: Quat::from_rotation_y(PI),
-            scale: Vec3::ONE,
-        };
+        *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::Transform3D::identity()
+            .with_local_position(FACE + 4.0 * Vec3::Z)
+            .with_local_rotation(Quat::from_rotation_y(PI))
+            .with_local_scale(Vec3::ONE)
+            .to_world();
         {
             let cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
             let mut exposure = cam.exposure();

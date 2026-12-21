@@ -118,11 +118,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let root_a = spawn_3d(&mut world);
     world.add_component(
         root_a,
-        Transform3D {
-            position: Vec3::new(1.0, 0.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(1.0, 0.0, 0.0)),
     );
     world.add_component(
         root_a,
@@ -136,11 +132,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let child_a1 = spawn_3d(&mut world);
     world.add_component(
         child_a1,
-        Transform3D {
-            position: Vec3::new(0.0, 1.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(0.0, 1.0, 0.0)),
     );
     world.add_component(
         child_a1,
@@ -154,11 +146,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let grandchild_a1a = spawn_3d(&mut world);
     world.add_component(
         grandchild_a1a,
-        Transform3D {
-            position: Vec3::new(0.0, 0.0, 1.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(0.0, 0.0, 1.0)),
     );
     world.add_component(grandchild_a1a, Health { hp: 50, max_hp: 50 });
     world.set_parent(grandchild_a1a, child_a1);
@@ -166,11 +154,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let grandchild_a1b = spawn_3d(&mut world);
     world.add_component(
         grandchild_a1b,
-        Transform3D {
-            position: Vec3::new(0.0, 0.0, 2.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(0.0, 0.0, 2.0)),
     );
     world.add_component(grandchild_a1b, Speed { value: 3.0 });
     world.add_component(grandchild_a1b, RenderLayers(0b101));
@@ -179,11 +163,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let child_a2 = spawn_3d(&mut world);
     world.add_component(
         child_a2,
-        Transform3D {
-            position: Vec3::new(0.0, 2.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(0.0, 2.0, 0.0)),
     );
     world.add_component(
         child_a2,
@@ -204,11 +184,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let root_b = spawn_3d(&mut world);
     world.add_component(
         root_b,
-        Transform3D {
-            position: Vec3::new(10.0, 0.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(10.0, 0.0, 0.0)),
     );
     world.add_component(root_b, Speed { value: 8.0 });
     world.set_parent(root_b, root_a);
@@ -216,11 +192,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let child_b1 = spawn_3d(&mut world);
     world.add_component(
         child_b1,
-        Transform3D {
-            position: Vec3::new(0.0, 3.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(0.0, 3.0, 0.0)),
     );
     world.add_component(child_b1, RenderLayers(0b11));
     world.set_parent(child_b1, root_b);
@@ -228,22 +200,14 @@ fn phase_gate_10_entity_full_round_trip() {
     let child_b2 = spawn_3d(&mut world);
     world.add_component(
         child_b2,
-        Transform3D {
-            position: Vec3::new(0.0, 4.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(0.0, 4.0, 0.0)),
     );
     world.set_parent(child_b2, root_b);
 
     let grandchild_b2a = spawn_3d(&mut world);
     world.add_component(
         grandchild_b2a,
-        Transform3D {
-            position: Vec3::new(0.0, 0.0, 5.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(0.0, 0.0, 5.0)),
     );
     world.add_component(
         grandchild_b2a,
@@ -265,11 +229,7 @@ fn phase_gate_10_entity_full_round_trip() {
     let root_c = spawn_3d(&mut world);
     world.add_component(
         root_c,
-        Transform3D {
-            position: Vec3::new(20.0, 0.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(20.0, 0.0, 0.0)),
     );
     world.set_parent(root_c, root_a);
 
@@ -353,12 +313,14 @@ fn phase_gate_10_entity_full_round_trip() {
             .get_component::<Transform3D>(loaded_entity)
             .unwrap();
         assert_eq!(
-            orig_lt.position, loaded_lt.position,
+            orig_lt.local_position(),
+            loaded_lt.local_position(),
             "Position mismatch for UUID {}",
             uuid
         );
         assert_eq!(
-            orig_lt.scale, loaded_lt.scale,
+            orig_lt.local_scale(),
+            loaded_lt.local_scale(),
             "Scale mismatch for UUID {}",
             uuid
         );

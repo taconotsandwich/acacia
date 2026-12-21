@@ -265,11 +265,11 @@ fn add_grey_floor(app: &mut App) {
         .add_component(floor, MeshRenderer::default().with_material(material));
     app.world.add_component(
         floor,
-        WorldTransform3D {
-            position: Vec3::new(0.0, -50.5, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::new(TILE_SIZE, 1.0, TILE_SIZE),
-        },
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(0.0, -50.5, 0.0))
+            .with_local_rotation(Quat::IDENTITY)
+            .with_local_scale(Vec3::new(TILE_SIZE, 1.0, TILE_SIZE))
+            .to_world(),
     );
 }
 
@@ -287,11 +287,11 @@ fn lit_below_middle_on_path(gpu: &GpuDevice, extra: Extra, rotation: Quat, path:
         app.world.add_component(sun, DirectionalLight3D::default());
         app.world.add_component(
             sun,
-            WorldTransform3D {
-                position: Vec3::ZERO,
-                rotation,
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(Vec3::ZERO)
+                .with_local_rotation(rotation)
+                .with_local_scale(Vec3::ONE)
+                .to_world(),
         );
     })
 }

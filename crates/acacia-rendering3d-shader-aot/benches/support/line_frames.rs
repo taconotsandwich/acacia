@@ -65,10 +65,9 @@ impl LineScene {
                 app.world.add_component(entity, trail);
                 app.world.add_component(
                     entity,
-                    WorldTransform3D {
-                        position: start + TRAIL_STEP * (POINTS - 1) as f32,
-                        ..Default::default()
-                    },
+                    acacia_ecs::Transform3D::identity()
+                        .with_local_position(start + TRAIL_STEP * (POINTS - 1) as f32)
+                        .to_world(),
                 );
                 entity
             })

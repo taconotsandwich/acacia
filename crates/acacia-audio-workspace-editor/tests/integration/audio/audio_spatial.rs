@@ -208,7 +208,7 @@ fn audio_manifest() -> acacia_api_manifest::DescriptorManifest {
     };
     use acacia_audio::{register_audio_listener_3d_descriptor, register_audio_source_3d_descriptor};
     let mut world = acacia_ecs::World::new();
-    acacia_zone::Zones::install(&mut world);
+    acacia_zone::engine::Zones::install(&mut world);
     let mut registry = acacia_node::NodeComponentRegistry::new();
     acacia_zone::engine::register_zone_3d_descriptor(&mut registry);
     register_audio_source_3d_descriptor(&mut registry);

@@ -20,15 +20,18 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
     renderer.app.add_plugin(acacia_render2d::InterleavedCamera2DPlugin);
     let atlas = counter_atlas(&mut renderer);
     let tileset = Handle::new(AssetId::new());
-    tileset.set_loading();
-    tileset.set_loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
-        atlas,
-        glam::UVec2::splat(16),
-        vec![TileDef2D::from_rect(acacia_core::Aabb2D::new(
-            Vec2::ZERO,
-            Vec2::splat(16.0),
-        ))],
-    ));
+    acacia_loader::engine::handle_set_loading(&tileset);
+    acacia_loader::engine::handle_set_loaded(
+        &tileset,
+        acacia_tilemap::engine::tilemap2d::new_tileset_2d(
+            atlas,
+            glam::UVec2::splat(16),
+            vec![TileDef2D::from_rect(acacia_core::Aabb2D::new(
+                Vec2::ZERO,
+                Vec2::splat(16.0),
+            ))],
+        ),
+    );
     let second_layer = acacia_ecs::RenderLayers(1 << 1);
     let mut maps = Vec::new();
     for layers in [

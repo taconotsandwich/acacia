@@ -65,8 +65,8 @@ fn a_missing_first_segment_stops_the_playlist_with_the_reason() {
 #[test]
 fn a_missing_next_segment_reports_and_the_playing_one_finishes() {
     let gone = Handle::new(AssetId::new());
-    gone.set_loading();
-    gone.set_missing();
+    acacia_loader::engine::handle_set_loading(&gone);
+    acacia_loader::engine::handle_set_missing(&gone);
     for handle in [None, Some(gone)] {
         let mut h = Harness::new(256);
         ramp_segment(&mut h, "a", SEGMENT);
@@ -109,7 +109,7 @@ fn a_segment_that_loads_late_moves_its_boundary_and_still_plays() {
     let mut h = Harness::new(256);
     ramp_segment(&mut h, "a", SEGMENT);
     let clip = Handle::new(AssetId::new());
-    clip.set_loading();
+    acacia_loader::engine::handle_set_loading(&clip);
     h.clips.insert("b.clip".into(), clip.clone());
     let mut b = definition(Instrument::Single { clip: "b.clip".into() });
     b.name = "b".into();
@@ -120,13 +120,16 @@ fn a_segment_that_loads_late_moves_its_boundary_and_still_plays() {
     assert_eq!(h.events.state(id), EventState::Playing);
     assert!(h.events.instance(id).unwrap().error().is_none());
 
-    clip.set_loaded(AudioClip::buffered(
-        vec![0.5; SEGMENT].into(),
-        48_000,
-        1,
-        SEGMENT as u64,
-        SEGMENT as f64 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loaded(
+        &clip,
+        AudioClip::buffered(
+            vec![0.5; SEGMENT].into(),
+            48_000,
+            1,
+            SEGMENT as u64,
+            SEGMENT as f64 / 48_000.0,
+        ),
+    );
     h.tick();
     assert_eq!(child_name(&h, id).as_deref(), Some("b"));
     let output = render_for(&mut h, 480, 480);
@@ -253,14 +256,17 @@ fn a_bank_keeps_every_segment_of_a_playlist_resident() {
     let mut handles = Vec::new();
     for name in ["a", "b"] {
         let clip = Handle::new(AssetId::new());
-        clip.set_loading();
-        clip.set_loaded(AudioClip::buffered(
-            vec![0.5; SEGMENT].into(),
-            48_000,
-            1,
-            SEGMENT as u64,
-            SEGMENT as f64 / 48_000.0,
-        ));
+        acacia_loader::engine::handle_set_loading(&clip);
+        acacia_loader::engine::handle_set_loaded(
+            &clip,
+            AudioClip::buffered(
+                vec![0.5; SEGMENT].into(),
+                48_000,
+                1,
+                SEGMENT as u64,
+                SEGMENT as f64 / 48_000.0,
+            ),
+        );
         banks
             .insert(bank, &format!("{name}.clip"), AudioBankAsset::try_from(&clip).unwrap())
             .unwrap();
@@ -269,8 +275,8 @@ fn a_bank_keeps_every_segment_of_a_playlist_resident() {
         });
         data.name = name.into();
         let event = Handle::new(AssetId::new());
-        event.set_loading();
-        event.set_loaded(data);
+        acacia_loader::engine::handle_set_loading(&event);
+        acacia_loader::engine::handle_set_loaded(&event, data);
         banks
             .insert(bank, name, AudioBankAsset::try_from(&event).unwrap())
             .unwrap();
@@ -280,8 +286,8 @@ fn a_bank_keeps_every_segment_of_a_playlist_resident() {
     let root = group(SelectionMode::Sequential, segments, 1);
     let id = h.events.create(Arc::new(playlist_of(root))).unwrap();
     for (clip, event) in &handles {
-        clip.set_missing();
-        event.set_missing();
+        acacia_loader::engine::handle_set_missing(&clip);
+        acacia_loader::engine::handle_set_missing(&event);
     }
     h.events.start(id, Quantization::Immediate).unwrap();
     assert_eq!(banks.info(bank).unwrap().residency_leases, 1);

@@ -372,7 +372,7 @@ fn passed_and_reimported_segments_stay_evictable() {
     let old = resident.segmented(ids.clip, "", 0.25).unwrap();
     let new = resident.segmented(ids.clip, "reimport", 0.25).unwrap();
     serve(server, old.segments.iter().chain(&new.segments), None);
-    assert!(header.reload_with(old.clip));
+    assert!(acacia_loader::engine::handle_reload_with(&header, old.clip));
     for _ in 0..6 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
         finish_loads(&app);
@@ -385,7 +385,7 @@ fn passed_and_reimported_segments_stay_evictable() {
         assert_eq!(server.run_eviction(0), vec![passed]);
     }
 
-    assert!(header.reload_with(new.clip));
+    assert!(acacia_loader::engine::handle_reload_with(&header, new.clip));
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     finish_loads(&app);
     let server = app.world.resource::<AssetServer>();

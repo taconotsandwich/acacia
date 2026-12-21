@@ -71,28 +71,32 @@ pub fn counter_atlas(renderer: &mut ViewportRenderer) -> Handle<acacia_render2d:
         .with_label("profiler counter atlas"),
     );
     let atlas = Handle::new(AssetId::new());
-    atlas.set_loading();
-    atlas.set_loaded(acacia_render2d::engine::texture_atlas_from_data(
-        acacia_render2d::engine::TextureAtlasData {
+    acacia_loader::engine::handle_set_loading(&atlas);
+    acacia_loader::engine::handle_set_loaded(
+        &atlas,
+        acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
             width: 256,
             height: 256,
             gpu_texture: Some(texture),
             ..Default::default()
-        },
-    ));
+        }),
+    );
     atlas
 }
 
 #[cfg(feature = "rendering2d-test-support")]
 pub fn counter_sprite(renderer: &mut ViewportRenderer) -> acacia_render2d::SpriteRenderer {
     let sprite = Handle::new(AssetId::new());
-    sprite.set_loading();
-    sprite.set_loaded(acacia_render2d::Sprite::from_atlas(
-        counter_atlas(renderer),
-        acacia_core::Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
-        Vec2::splat(0.5),
-        100.0,
-    ));
+    acacia_loader::engine::handle_set_loading(&sprite);
+    acacia_loader::engine::handle_set_loaded(
+        &sprite,
+        acacia_render2d::Sprite::from_atlas(
+            counter_atlas(renderer),
+            acacia_core::Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
+            Vec2::splat(0.5),
+            100.0,
+        ),
+    );
     acacia_render2d::SpriteRenderer::new(sprite)
 }
 

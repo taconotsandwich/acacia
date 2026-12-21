@@ -422,13 +422,7 @@ fn shared_asset_and_texture_store_sources_reuse_one_engine_texture() {
     let pipelines = world.remove_resource::<UIPipelines>().unwrap();
     let bindings = pipelines.bindings();
     let buffers = world.resource_mut::<UIGpuBuffers>();
-    let image = acacia_image::Texture {
-        width: 2,
-        height: 2,
-        format: acacia_image::ImageFormat::Rgba8,
-        data: vec![255; 16],
-        mips: Vec::new(),
-    };
+    let image = acacia_image::engine::texture_new(2, 2, acacia_image::ImageFormat::Rgba8, vec![255; 16], Vec::new());
     let asset_id = acacia_core::AssetId::new();
     let first = UIImageSource::Asset("sprite/a".to_string());
     let second = UIImageSource::Asset("sprite/b".to_string());

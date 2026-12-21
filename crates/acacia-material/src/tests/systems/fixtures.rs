@@ -9,7 +9,7 @@ pub(super) fn loaded_mesh_handle(index_count: usize) -> acacia_loader::Handle<ac
         ..Default::default()
     });
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(mesh);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, mesh);
     handle
 }

@@ -100,14 +100,17 @@ fn harness() -> Harness {
 
 fn silent(h: &mut Harness, path: &str, frames: usize) {
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(
-        vec![0.0; frames].into(),
-        48_000,
-        1,
-        frames as u64,
-        frames as f64 / 48_000.0,
-    ));
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(
+        &handle,
+        AudioClip::buffered(
+            vec![0.0; frames].into(),
+            48_000,
+            1,
+            frames as u64,
+            frames as f64 / 48_000.0,
+        ),
+    );
     h.clips.insert(path.into(), handle);
 }
 

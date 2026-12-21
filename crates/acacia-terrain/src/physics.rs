@@ -41,7 +41,7 @@ use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component};
 use acacia_physics_core::PhysicsMaterial;
 use acacia_physics3d::{Collider3D, ColliderProps3D};
-use glam::{Quat, UVec2, Vec3};
+use glam::{UVec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Terrain3D, TerrainTile, TileState};

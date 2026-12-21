@@ -5,13 +5,13 @@ use super::*;
 
 /// An RGBA8 image `width` texels wide whose alpha is `alpha`, row by row.
 fn texture(width: u32, alpha: &[u8]) -> Texture {
-    Texture {
+    acacia_image::engine::texture_new(
         width,
-        height: alpha.len() as u32 / width,
-        format: ImageFormat::Rgba8,
-        data: alpha.iter().flat_map(|&a| [255, 255, 255, a]).collect(),
-        mips: Vec::new(),
-    }
+        alpha.len() as u32 / width,
+        ImageFormat::Rgba8,
+        alpha.iter().flat_map(|&a| [255, 255, 255, a]).collect(),
+        Vec::new(),
+    )
 }
 
 #[test]
@@ -50,12 +50,11 @@ fn a_large_image_is_cut_down_without_losing_a_solid_texel() {
 
 #[test]
 fn texels_the_cpu_cannot_read_have_no_mask() {
-    let mut compressed = texture(4, &[255; 16]);
-    compressed.format = ImageFormat::Bc7;
+    let compressed = acacia_image::engine::texture_new(4, 4, ImageFormat::Bc7, vec![0; 16], Vec::new());
     assert_eq!(UICoverageMask::of(&compressed), None);
 
     let mut short = texture(2, &[255; 4]);
-    short.data.truncate(12);
+    acacia_image::engine::texture_data_mut(&mut short).truncate(12);
     assert_eq!(UICoverageMask::of(&short), None, "data shorter than its extent");
 }
 

@@ -22,8 +22,8 @@ fn asset(h: &mut Harness, path: &str, fade_in: f32, fade_out: f32) -> AudioSnaps
         fade_out_seconds: fade_out,
     };
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(data.clone());
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data.clone());
     h.snapshots.insert(path.into(), handle);
     data
 }
@@ -190,7 +190,7 @@ fn snapshot_queue_backpressure_retries_activation_and_release_without_leaking() 
 fn pending_snapshot_can_be_cancelled_and_invalid_assets_report_errors() {
     let mut h = Harness::new(8);
     let pending = Handle::new(AssetId::new());
-    pending.set_loading();
+    acacia_loader::engine::handle_set_loading(&pending);
     h.snapshots.insert("duck.acaciadata".into(), pending.clone());
     let id = begin(&mut h, None);
     h.tick();
@@ -213,7 +213,7 @@ fn pending_snapshot_can_be_cancelled_and_invalid_assets_report_errors() {
     );
     let mut data = asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     data.bus_volumes[0].0 = "missing".into();
-    pending.set_loaded(data);
+    acacia_loader::engine::handle_set_loaded(&pending, data);
     h.snapshots.insert("duck.acaciadata".into(), pending);
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -232,8 +232,8 @@ fn conflicting_snapshot_asset_does_not_replace_an_existing_owner() {
     let mut conflict = asset(&mut h, "conflict", 0.0, 0.0);
     conflict.bus_volumes[0].1 = -24.0;
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(conflict);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, conflict);
     h.snapshots.insert("duck.acaciadata".into(), handle);
     let second = begin(&mut h, None);
     h.tick();
@@ -275,8 +275,8 @@ fn snapshot_assets_roundtrip_validate_references_and_work_as_nested_children() {
     let mut h = Harness::new(8);
     asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     let handle = Handle::new(AssetId::new());
-    handle.set_loading();
-    handle.set_loaded(data);
+    acacia_loader::engine::handle_set_loading(&handle);
+    acacia_loader::engine::handle_set_loaded(&handle, data);
     h.definitions.insert("snapshot-event".into(), handle);
     let parent = h
         .events

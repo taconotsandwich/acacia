@@ -40,7 +40,12 @@ fn loader_and_lod_reject_the_same_malformed_hierarchies() {
         );
         let handle = server.load_from_bytes::<Skeleton>(id, &crate::asset_codec::encode(&skeleton).unwrap());
         assert_eq!(handle.state(), AssetState::Failed);
-        assert!(handle.error().unwrap().to_string().contains(&error.to_string()));
+        assert!(
+            acacia_loader::engine::handle_error(&handle)
+                .unwrap()
+                .to_string()
+                .contains(&error.to_string())
+        );
     }
 }
 

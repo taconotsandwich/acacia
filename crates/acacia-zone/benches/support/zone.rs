@@ -7,7 +7,7 @@ use glam::{Quat, Vec2, Vec3};
 
 use super::zone_api::{
     self, Zone2D, Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery2D, ZoneQuery3D, ZoneQueryBuffer, ZoneShape2D,
-    ZoneShape3D, ZoneSnapshot2D, ZoneSnapshot3D, Zones,
+    ZoneShape3D, ZoneSnapshot2D, ZoneSnapshot3D, engine::Zones,
 };
 use acacia_core::SettingOverride;
 
@@ -47,8 +47,8 @@ pub const POINTS_2D: [Vec2; 8] = [
 
 pub fn loaded(profile: ZoneProfile) -> Handle<ZoneProfile> {
     let handle = Handle::new(AssetId::new());
-    assert!(handle.set_loading());
-    assert!(handle.set_loaded(profile));
+    assert!(acacia_loader::engine::handle_set_loading(&handle));
+    assert!(acacia_loader::engine::handle_set_loaded(&handle, profile));
     handle
 }
 
@@ -805,6 +805,9 @@ impl DirtyProfileRig {
 
     pub fn dirty_next(&mut self) {
         self.toggle ^= 1;
-        assert!(self.handle.reload_with(self.variants[self.toggle].clone()));
+        assert!(acacia_loader::engine::handle_reload_with(
+            &self.handle,
+            self.variants[self.toggle].clone()
+        ));
     }
 }

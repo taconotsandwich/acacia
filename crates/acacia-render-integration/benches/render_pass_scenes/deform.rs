@@ -57,10 +57,13 @@ fn placement(index: usize, count: usize) -> WorldTransform3D {
     let columns = (count as f32).sqrt().ceil() as usize;
     let rows = count.div_ceil(columns);
     let offset = |cell: usize, cells: usize| 1.25 * (cell as f32 - (cells - 1) as f32 / 2.0);
-    WorldTransform3D {
-        position: Vec3::new(offset(index % columns, columns), offset(index / columns, rows), -8.0),
-        ..Default::default()
-    }
+    acacia_ecs::Transform3D::identity()
+        .with_local_position(Vec3::new(
+            offset(index % columns, columns),
+            offset(index / columns, rows),
+            -8.0,
+        ))
+        .to_world()
 }
 
 fn warm_up(app: &mut App, gpu: &GpuDevice) {

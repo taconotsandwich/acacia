@@ -27,10 +27,7 @@ fn replicated_nodes_hydrate_new_reserved_and_shared_entities_before_scripts() {
                 acacia_node::register_node_runtime_components(&mut target.world);
                 target.world.add_component(
                     entity,
-                    Transform2D {
-                        position: glam::Vec2::new(3.0, 7.0),
-                        ..Transform2D::identity()
-                    },
+                    Transform2D::identity().with_local_position(glam::Vec2::new(3.0, 7.0)),
                 );
                 let mappings = target.world.resource_mut::<NetworkEntityMappings>();
                 if domain == InboundEntityDomain::EcsIr {
