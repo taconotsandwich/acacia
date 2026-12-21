@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
+using Acacia.Editor.Graphs;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
@@ -40,6 +41,7 @@ internal static partial class EditorPluginBootstrap
         private EditorShortcutEntry[] _windowShortcuts = Array.Empty<EditorShortcutEntry>();
         private ManagedBuildProcessors _buildProcessors = ManagedBuildProcessors.Empty;
         private ManagedAssetPostprocessors _assetPostprocessors = ManagedAssetPostprocessors.Empty;
+        private ManagedGraphExtensionHost _graphs = ManagedGraphExtensionHost.Empty;
         private Assembly[] _assemblies = Array.Empty<Assembly>();
         private bool _started;
 
@@ -155,6 +157,11 @@ internal static partial class EditorPluginBootstrap
                     session._assetPostprocessors = new ManagedAssetPostprocessors(
                         tables.SelectMany(source => source.Table.AssetPostprocessors)
                     );
+                    session._graphs = new ManagedGraphExtensionHost(
+                        tables.SelectMany(source => source.Table.GraphSchemas).ToArray(),
+                        tables.SelectMany(source => source.Table.GraphLiveAdapters).ToArray(),
+                        tables.SelectMany(source => source.Table.GraphNodePreviewProviders).ToArray()
+                    );
                     static string Name(Assembly assembly) =>
                         assembly.GetName().Name ?? assembly.FullName ?? string.Empty;
                     session.ComponentEditors = ComponentEditorRegistry.Create(
@@ -169,6 +176,7 @@ internal static partial class EditorPluginBootstrap
                         session.ComponentEditors,
                         session._buildProcessors.Types,
                         session._assetPostprocessors.Types,
+                        session._graphs,
                         session.Agentic.Declarations
                     );
                 });
@@ -226,6 +234,7 @@ internal static partial class EditorPluginBootstrap
                     ComponentEditors,
                     _buildProcessors.Types,
                     _assetPostprocessors.Types,
+                    _graphs,
                     Agentic.Declarations
                 );
             });
@@ -349,6 +358,7 @@ internal static partial class EditorPluginBootstrap
                 _windowShortcuts = Array.Empty<EditorShortcutEntry>();
                 _buildProcessors = ManagedBuildProcessors.Empty;
                 _assetPostprocessors = ManagedAssetPostprocessors.Empty;
+                _graphs = ManagedGraphExtensionHost.Empty;
                 Agentic = new(Array.Empty<Agentic.AgenticToolEntry>());
                 _assemblies = Array.Empty<Assembly>();
                 if (_loadContext is not null)
@@ -434,6 +444,14 @@ internal static partial class EditorPluginBootstrap
             IReadOnlyList<string> failures = Array.Empty<string>();
             Invoke(() => failures = _assetPostprocessors.Run(changesJson));
             return failures;
+        }
+
+        /// <summary>Run one graph extension operation on this session's declared graph providers.</summary>
+        internal string CallGraph(string callJson)
+        {
+            var reply = string.Empty;
+            Invoke(() => reply = _graphs.Call(callJson));
+            return reply;
         }
 
         /// <summary>

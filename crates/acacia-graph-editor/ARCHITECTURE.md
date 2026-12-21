@@ -82,9 +82,9 @@ Package: `acacia-graph`. Zone: tooling.
 5. Projection is pure: ids and surface coordinates are derived from the
    document on every call and never written back. Viewport, selection and
    framing are transient view state.
-6. Domain schemas run in the editor's Rust script runtime in their own
-   editor crates. The headless editor CLI links `host` alone and does not
-   reach that runtime.
+6. Domain schemas, live adapters, and preview providers run in either the
+   editor's Rust script runtime or its managed CoreCLR session. The headless
+   editor CLI links `host` alone and does not reach those runtimes.
 7. Domain inspector models read only through editor routes, so a panel, a
    piped session and a test get the same answers.
 

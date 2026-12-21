@@ -7,7 +7,7 @@ use std::sync::Arc;
 use acacia_editor::session::EditorSession;
 use acacia_editor_host::extension_hooks::EditorExtensionHooks;
 use acacia_editor_host::managed_editor::rust_editor::BoundRustEditor;
-use acacia_editor_host::managed_editor::{ExtensionInvocations, ExtensionProvider, RustEditor};
+use acacia_editor_host::managed_editor::{self, ExtensionInvocations, ExtensionProvider, RustEditor};
 use acacia_graph::{
     ConnectionDecision, GraphActionOutcome, GraphChoice, GraphContextAction, GraphContextTarget, GraphDiagnostic,
     GraphDocument, GraphLiveContext, GraphLiveReading, GraphLiveRecord, GraphLiveRevision, GraphLiveSnapshot,
@@ -40,8 +40,8 @@ fn reset_graph_extensions(session: &mut EditorSession) {
 }
 
 /// Read the graph schemas, live adapters, and node preview providers every
-/// running Rust editor declares and install them into `session`. Returns why
-/// any declared item could not be read.
+/// running Rust and managed CoreCLR editor declares and install them into
+/// `session`. Returns why any declared item could not be read.
 fn install_graph_extensions(
     session: &mut EditorSession,
     invocations: &ExtensionInvocations,
@@ -82,7 +82,7 @@ fn install_graph_extensions(
         );
 
         if owns_schema {
-            match read_schemas(editor) {
+            match decode_schemas(editor.call("graphSchemas", Value::Null).map_err(|e| e.to_string())) {
                 Ok((read, reported)) => {
                     schemas.extend(
                         read.into_iter()
@@ -95,14 +95,14 @@ fn install_graph_extensions(
         }
 
         if owns_live {
-            match read_live_adapters(editor) {
+            match decode_live_adapters(editor.call("graphLiveAdapters", Value::Null).map_err(|e| e.to_string())) {
                 Ok((read, reported)) => {
                     for descriptor in read {
                         if live_providers.get(descriptor.domain.as_str()) == Some(&provider) {
-                            live_adapters.push(Arc::new(RustPluginLiveAdapter {
+                            live_adapters.push(Arc::new(PluginLiveAdapter {
                                 domain: descriptor.domain,
                                 inspection_domain: descriptor.inspection_domain,
-                                editor: Arc::clone(&editor_handle),
+                                backend: PluginBackend::Rust(Arc::clone(&editor_handle)),
                             }));
                         }
                     }
@@ -113,13 +113,17 @@ fn install_graph_extensions(
         }
 
         if owns_preview {
-            match read_node_preview_providers(editor) {
+            match decode_node_preview_providers(
+                editor
+                    .call("graphNodePreviewProviders", Value::Null)
+                    .map_err(|e| e.to_string()),
+            ) {
                 Ok((read, reported)) => {
                     for descriptor in read {
                         if preview_providers.get(descriptor.domain.as_str()) == Some(&provider) {
-                            node_previews.push(Arc::new(RustPluginNodePreviewProvider {
+                            node_previews.push(Arc::new(PluginNodePreviewProvider {
                                 domain: descriptor.domain,
-                                editor: Arc::clone(&editor_handle),
+                                backend: PluginBackend::Rust(Arc::clone(&editor_handle)),
                             }));
                         }
                     }
@@ -127,6 +131,61 @@ fn install_graph_extensions(
                 }
                 Err(error) => failures.push(format!("The graph node preview providers are unavailable: {error}")),
             }
+        }
+    }
+
+    let coreclr = ExtensionProvider::CoreClr;
+    if schema_providers.values().any(|owner| *owner == coreclr) {
+        match decode_schemas(managed_editor::call_graph("graphSchemas", Value::Null).map_err(|e| e.to_string())) {
+            Ok((read, reported)) => {
+                schemas.extend(
+                    read.into_iter()
+                        .filter(|schema| schema_providers.get(schema.domain.key.as_str()) == Some(&coreclr)),
+                );
+                failures.extend(reported);
+            }
+            Err(error) => failures.push(format!("The managed graph schemas are unavailable: {error}")),
+        }
+    }
+
+    if live_providers.values().any(|owner| *owner == coreclr) {
+        match decode_live_adapters(
+            managed_editor::call_graph("graphLiveAdapters", Value::Null).map_err(|e| e.to_string()),
+        ) {
+            Ok((read, reported)) => {
+                for descriptor in read {
+                    if live_providers.get(descriptor.domain.as_str()) == Some(&coreclr) {
+                        live_adapters.push(Arc::new(PluginLiveAdapter {
+                            domain: descriptor.domain,
+                            inspection_domain: descriptor.inspection_domain,
+                            backend: PluginBackend::CoreClr,
+                        }));
+                    }
+                }
+                failures.extend(reported);
+            }
+            Err(error) => failures.push(format!("The managed graph live adapters are unavailable: {error}")),
+        }
+    }
+
+    if preview_providers.values().any(|owner| *owner == coreclr) {
+        match decode_node_preview_providers(
+            managed_editor::call_graph("graphNodePreviewProviders", Value::Null).map_err(|e| e.to_string()),
+        ) {
+            Ok((read, reported)) => {
+                for descriptor in read {
+                    if preview_providers.get(descriptor.domain.as_str()) == Some(&coreclr) {
+                        node_previews.push(Arc::new(PluginNodePreviewProvider {
+                            domain: descriptor.domain,
+                            backend: PluginBackend::CoreClr,
+                        }));
+                    }
+                }
+                failures.extend(reported);
+            }
+            Err(error) => failures.push(format!(
+                "The managed graph node preview providers are unavailable: {error}"
+            )),
         }
     }
 
@@ -161,28 +220,24 @@ struct NodePreviewProviderEntry {
     domain: String,
 }
 
-fn read_schemas(editor: &RustEditor) -> Result<(Vec<GraphSchema>, Vec<String>), String> {
-    let reply = editor
-        .call("graphSchemas", Value::Null)
-        .map_err(|error| error.to_string())?;
+fn decode_schemas(reply: Result<Value, String>) -> Result<(Vec<GraphSchema>, Vec<String>), String> {
+    let reply = reply?;
     let schemas = serde_json::from_value(reply["schemas"].clone()).map_err(|error| error.to_string())?;
     let failures = serde_json::from_value(reply["failures"].clone()).map_err(|error| error.to_string())?;
     Ok((schemas, failures))
 }
 
-fn read_live_adapters(editor: &RustEditor) -> Result<(Vec<LiveAdapterEntry>, Vec<String>), String> {
-    let reply = editor
-        .call("graphLiveAdapters", Value::Null)
-        .map_err(|error| error.to_string())?;
+fn decode_live_adapters(reply: Result<Value, String>) -> Result<(Vec<LiveAdapterEntry>, Vec<String>), String> {
+    let reply = reply?;
     let adapters = serde_json::from_value(reply["adapters"].clone()).map_err(|error| error.to_string())?;
     let failures = serde_json::from_value(reply["failures"].clone()).map_err(|error| error.to_string())?;
     Ok((adapters, failures))
 }
 
-fn read_node_preview_providers(editor: &RustEditor) -> Result<(Vec<NodePreviewProviderEntry>, Vec<String>), String> {
-    let reply = editor
-        .call("graphNodePreviewProviders", Value::Null)
-        .map_err(|error| error.to_string())?;
+fn decode_node_preview_providers(
+    reply: Result<Value, String>,
+) -> Result<(Vec<NodePreviewProviderEntry>, Vec<String>), String> {
+    let reply = reply?;
     let providers = serde_json::from_value(reply["providers"].clone()).map_err(|error| error.to_string())?;
     let failures = serde_json::from_value(reply["failures"].clone()).map_err(|error| error.to_string())?;
     Ok((providers, failures))
@@ -210,13 +265,27 @@ fn to_live_snapshot(snapshot: &InspectionSnapshot) -> GraphLiveSnapshot {
     }
 }
 
-struct RustPluginLiveAdapter {
-    domain: String,
-    inspection_domain: String,
-    editor: Arc<BoundRustEditor>,
+enum PluginBackend {
+    Rust(Arc<BoundRustEditor>),
+    CoreClr,
 }
 
-impl DynamicGraphLiveAdapter for RustPluginLiveAdapter {
+impl PluginBackend {
+    fn call(&self, operation: &str, arguments: Value) -> Result<Value, String> {
+        match self {
+            Self::Rust(editor) => editor.call(operation, arguments).map_err(|error| error.to_string()),
+            Self::CoreClr => managed_editor::call_graph(operation, arguments).map_err(|error| error.to_string()),
+        }
+    }
+}
+
+struct PluginLiveAdapter {
+    domain: String,
+    inspection_domain: String,
+    backend: PluginBackend,
+}
+
+impl DynamicGraphLiveAdapter for PluginLiveAdapter {
     fn graph_domain(&self) -> &str {
         &self.domain
     }
@@ -231,44 +300,39 @@ impl DynamicGraphLiveAdapter for RustPluginLiveAdapter {
         snapshot: &InspectionSnapshot,
     ) -> Result<GraphLiveReading, String> {
         let live_snapshot = to_live_snapshot(snapshot);
-        let reply = self
-            .editor
-            .call(
-                "graphLiveMapSnapshot",
-                json!({
-                    "domain": self.domain,
-                    "assetId": context.asset_id,
-                    "document": context.document,
-                    "snapshot": live_snapshot,
-                }),
-            )
-            .map_err(|error| error.to_string())?;
+        let reply = self.backend.call(
+            "graphLiveMapSnapshot",
+            json!({
+                "domain": self.domain,
+                "assetId": context.asset_id,
+                "document": context.document,
+                "snapshot": live_snapshot,
+            }),
+        )?;
         serde_json::from_value(reply).map_err(|error| error.to_string())
     }
 }
 
-struct RustPluginNodePreviewProvider {
+struct PluginNodePreviewProvider {
     domain: String,
-    editor: Arc<BoundRustEditor>,
+    backend: PluginBackend,
 }
 
-impl GraphNodePreviewProvider for RustPluginNodePreviewProvider {
+impl GraphNodePreviewProvider for PluginNodePreviewProvider {
     fn graph_domain(&self) -> &str {
         &self.domain
     }
 
     fn preview(&self, request: &GraphNodePreviewRequest) -> GraphNodePreviewAnswer {
-        let reply = self.editor.call(
+        let reply = self.backend.call(
             "graphNodePreview",
             json!({
                 "domain": self.domain,
                 "request": request,
             }),
         );
-        match reply.and_then(|value| {
-            serde_json::from_value::<GraphNodePreviewAnswer>(value)
-                .map_err(acacia_editor_host::managed_editor::RustEditorCallError::DecodeDeclarations)
-        }) {
+        match reply.and_then(|value| serde_json::from_value::<GraphNodePreviewAnswer>(value).map_err(|e| e.to_string()))
+        {
             Ok(answer) => answer,
             Err(_) => GraphNodePreviewAnswer {
                 node: request.node,
@@ -285,14 +349,22 @@ struct ExtensionGraphSchemas {
 }
 
 impl ExtensionGraphSchemas {
-    fn editor(&self, domain: &str) -> Result<&BoundRustEditor, GraphSchemaHookError> {
-        self.providers
-            .get(domain)
-            .and_then(|provider| self.rust.get(provider))
-            .map(Arc::as_ref)
-            .ok_or_else(|| GraphSchemaHookError::DomainUnavailable {
+    fn call(&self, domain: &str, operation: &str, arguments: Value) -> Result<Value, GraphSchemaHookError> {
+        match self.providers.get(domain) {
+            Some(ExtensionProvider::CoreClr) => Ok(managed_editor::call_graph(operation, arguments)?),
+            Some(provider) => {
+                let editor = self
+                    .rust
+                    .get(provider)
+                    .ok_or_else(|| GraphSchemaHookError::DomainUnavailable {
+                        domain: domain.to_owned(),
+                    })?;
+                Ok(editor.call(operation, arguments)?)
+            }
+            None => Err(GraphSchemaHookError::DomainUnavailable {
                 domain: domain.to_owned(),
-            })
+            }),
+        }
     }
 }
 
@@ -307,7 +379,8 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
             .iter()
             .map(|proposal| json!({"output": proposal.output.port.id, "input": proposal.input.port.id}))
             .collect();
-        let reply = self.editor(domain)?.call(
+        let reply = self.call(
+            domain,
             "graphConnections",
             json!({"domain": domain, "graph": graph, "proposals": proposals}),
         )?;
@@ -315,14 +388,13 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
     }
 
     fn validate(&self, domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, GraphSchemaHookError> {
-        let reply = self
-            .editor(domain)?
-            .call("graphValidate", json!({"domain": domain, "graph": graph}))?;
+        let reply = self.call(domain, "graphValidate", json!({"domain": domain, "graph": graph}))?;
         Ok(serde_json::from_value(reply)?)
     }
 
     fn property_choices(&self, request: &GraphChoiceRequest) -> Result<Vec<GraphChoice>, GraphSchemaHookError> {
-        let reply = self.editor(&request.domain)?.call(
+        let reply = self.call(
+            &request.domain,
             "graphPropertyChoices",
             json!({
                 "domain": request.domain,
@@ -339,9 +411,11 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
         domain: &str,
         subgraph: &GraphDocument,
     ) -> Result<Option<GraphSubgraphDescriptor>, GraphSchemaHookError> {
-        let reply = self
-            .editor(domain)?
-            .call("graphSubgraphDescriptor", json!({"domain": domain, "graph": subgraph}))?;
+        let reply = self.call(
+            domain,
+            "graphSubgraphDescriptor",
+            json!({"domain": domain, "graph": subgraph}),
+        )?;
         Ok(serde_json::from_value(reply)?)
     }
 
@@ -351,7 +425,8 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
         target: &GraphContextTarget,
     ) -> Result<Vec<GraphContextAction>, GraphSchemaHookError> {
         let domain = graph.domain.key.as_str();
-        let reply = self.editor(domain)?.call(
+        let reply = self.call(
+            domain,
             "graphContextActions",
             json!({"domain": domain, "graph": graph, "target": target}),
         )?;
@@ -365,7 +440,8 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
         target: &GraphContextTarget,
     ) -> Result<GraphActionOutcome, GraphSchemaHookError> {
         let domain = graph.domain.key.as_str();
-        let reply = self.editor(domain)?.call(
+        let reply = self.call(
+            domain,
             "graphExecuteContextAction",
             json!({"domain": domain, "graph": graph, "action": action_id, "target": target}),
         )?;
@@ -378,7 +454,8 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
         query: &str,
     ) -> Result<Vec<NodeKindDescriptor>, GraphSchemaHookError> {
         let domain = graph.domain.key.as_str();
-        let reply = self.editor(domain)?.call(
+        let reply = self.call(
+            domain,
             "graphSearchEntries",
             json!({"domain": domain, "graph": graph, "query": query}),
         )?;

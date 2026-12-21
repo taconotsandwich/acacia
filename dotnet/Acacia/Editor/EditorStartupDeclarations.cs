@@ -19,6 +19,9 @@ internal sealed record EditorStartupDeclarations(
     IReadOnlyList<EditorHookDeclaration> Hooks,
     IReadOnlyList<GizmoDrawerDeclaration> Gizmos,
     IReadOnlyList<SettingsPageDeclaration> SettingsPages,
+    IReadOnlyList<GraphSchemaDeclaration> GraphSchemas,
+    IReadOnlyList<GraphLiveAdapterDeclaration> GraphLiveAdapters,
+    IReadOnlyList<GraphNodePreviewProviderDeclaration> GraphNodePreviewProviders,
     IReadOnlyList<string> LoadedPluginAssemblies,
     IReadOnlyList<Agentic.AgenticDeclaration> AgenticTools
 );

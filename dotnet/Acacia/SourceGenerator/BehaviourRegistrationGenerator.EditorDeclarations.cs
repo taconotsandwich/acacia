@@ -76,6 +76,10 @@ namespace Acacia.SourceGenerator
             public readonly List<EditorFieldDrawerModel> FieldDrawers = new List<EditorFieldDrawerModel>();
             public readonly List<EditorProcessorModel> BuildProcessors = new List<EditorProcessorModel>();
             public readonly List<EditorProcessorModel> AssetPostprocessors = new List<EditorProcessorModel>();
+            public readonly List<EditorGraphExtensionModel> GraphSchemas = new List<EditorGraphExtensionModel>();
+            public readonly List<EditorGraphExtensionModel> GraphLiveAdapters = new List<EditorGraphExtensionModel>();
+            public readonly List<EditorGraphExtensionModel> GraphNodePreviewProviders =
+                new List<EditorGraphExtensionModel>();
 
             // A validator is listed only beside its item, so it never makes a
             // table on its own.
@@ -94,7 +98,10 @@ namespace Acacia.SourceGenerator
                 && ComponentEditors.Count == 0
                 && FieldDrawers.Count == 0
                 && BuildProcessors.Count == 0
-                && AssetPostprocessors.Count == 0;
+                && AssetPostprocessors.Count == 0
+                && GraphSchemas.Count == 0
+                && GraphLiveAdapters.Count == 0
+                && GraphNodePreviewProviders.Count == 0;
 
             // `model`, owned by the engine packages of every source that
             // declares `symbol`.
@@ -215,6 +222,15 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol? fieldDrawerAttribute = compilation.GetTypeByMetadataName(CustomFieldDrawerAttributeName);
             INamedTypeSymbol? buildProcessorBase = compilation.GetTypeByMetadataName(BuildProcessorType);
             INamedTypeSymbol? assetPostprocessorBase = compilation.GetTypeByMetadataName(AssetPostprocessorType);
+            INamedTypeSymbol? graphSchemaBase = compilation.GetTypeByMetadataName(
+                EditorGraphsNamespace + ".GraphSchemaProvider"
+            );
+            INamedTypeSymbol? graphLiveAdapterBase = compilation.GetTypeByMetadataName(
+                EditorGraphsNamespace + ".GraphLiveAdapter"
+            );
+            INamedTypeSymbol? graphNodePreviewProviderBase = compilation.GetTypeByMetadataName(
+                EditorGraphsNamespace + ".GraphNodePreviewProvider"
+            );
             var scan = new EditorDeclarationScan(options);
             var menus = new EditorMenuScan();
             var windowIds = new HashSet<string>(StringComparer.Ordinal);
@@ -222,12 +238,24 @@ namespace Acacia.SourceGenerator
             var settingsPaths = new HashSet<string>(StringComparer.Ordinal);
             var toolIds = new HashSet<string>(StringComparer.Ordinal);
             var importerIds = new HashSet<string>(StringComparer.Ordinal);
+            var graphSchemaDomains = new HashSet<string>(StringComparer.Ordinal);
+            var graphLiveDomains = new HashSet<string>(StringComparer.Ordinal);
+            var graphPreviewDomains = new HashSet<string>(StringComparer.Ordinal);
             foreach (INamedTypeSymbol type in SourceTypes(compilation.Assembly.GlobalNamespace))
             {
                 AddEditorWindow(compilation, scan, windowIds, type, windowBase);
 
                 AddEditorOverlay(compilation, scan, overlayIds, overlayBase, type);
                 AddEditorSettingsPage(compilation, scan, settingsPaths, settingsPageBase, type);
+                AddEditorGraphSchema(compilation, scan, graphSchemaDomains, graphSchemaBase, type);
+                AddEditorGraphLiveAdapter(compilation, scan, graphLiveDomains, graphLiveAdapterBase, type);
+                AddEditorGraphNodePreviewProvider(
+                    compilation,
+                    scan,
+                    graphPreviewDomains,
+                    graphNodePreviewProviderBase,
+                    type
+                );
                 if (toolBase is not null)
                 {
                     AddEditorTool(compilation, scan, toolIds, type, toolBase);
@@ -291,6 +319,9 @@ namespace Acacia.SourceGenerator
             SortFieldDrawers(scan);
             SortEditorProcessors(scan.BuildProcessors);
             SortEditorProcessors(scan.AssetPostprocessors);
+            scan.GraphSchemas.Sort((left, right) => string.CompareOrdinal(left.Domain, right.Domain));
+            scan.GraphLiveAdapters.Sort((left, right) => string.CompareOrdinal(left.Domain, right.Domain));
+            scan.GraphNodePreviewProviders.Sort((left, right) => string.CompareOrdinal(left.Domain, right.Domain));
             return scan;
         }
 
@@ -540,6 +571,7 @@ namespace Acacia.SourceGenerator
 
             AppendFieldDrawers(sb, scan);
             AppendEditorProcessors(sb, scan);
+            AppendEditorGraphExtensions(sb, scan);
             AppendAgenticRegistrations(sb, scan);
             sb.AppendLine("        }");
             AppendAgenticArguments(sb, scan);

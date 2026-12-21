@@ -32,6 +32,8 @@ pub enum GraphSchemaHookError {
     ActionRejected(#[from] GraphActionError),
     #[error(transparent)]
     RustEditor(#[from] acacia_editor_host::managed_editor::RustEditorCallError),
+    #[error(transparent)]
+    ManagedEditor(#[from] acacia_editor_host::managed_editor::ManagedEditorInvokeError),
     #[error("{0}")]
     DecodeReply(#[from] serde_json::Error),
 }

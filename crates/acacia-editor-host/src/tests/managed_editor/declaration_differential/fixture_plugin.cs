@@ -3,6 +3,7 @@ using Acacia.Editor;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
+using Acacia.Editor.Graphs;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
@@ -134,4 +135,128 @@ public sealed class FixturePreviewProvider : AssetPreviewProvider
     public override void Release(ulong request)
     {
     }
+}
+
+[GraphSchema("acacia.editor_host_fixture.graph")]
+public sealed class FixtureGraphSchema : GraphSchemaProvider
+{
+    public override GraphSchema Schema() =>
+        new()
+        {
+            Domain = "acacia.editor_host_fixture.graph",
+            Version = 0,
+            Capabilities = GraphCapabilities.Variables | GraphCapabilities.SubgraphInterface,
+            Nodes =
+            [
+                new NodeKindDescriptor
+                {
+                    Reference = "acacia.editor_host_fixture.graph.node",
+                    Version = 0,
+                    Title = "Fixture Node",
+                    Category = "Fixture",
+                    Capabilities = NodeCapabilities.Selectable | NodeCapabilities.Movable,
+                },
+            ],
+            NodePreviews =
+            [
+                new GraphNodePreviewSpec
+                {
+                    NodeKind = "acacia.editor_host_fixture.graph.node",
+                    Mode = GraphNodePreviewMode.Texture2D,
+                },
+            ],
+        };
+
+    public override IReadOnlyList<GraphContextAction> ContextActions(
+        GraphDocument graph,
+        GraphContextTarget target
+    ) =>
+        [
+            new GraphContextAction
+            {
+                Id = "fixture.action.ping",
+                Label = "Fixture Ping",
+                Category = "Fixture",
+                Enabled = true,
+            },
+        ];
+
+    public override GraphActionOutcome ExecuteContextAction(
+        GraphDocument graph,
+        string actionId,
+        GraphContextTarget target
+    ) =>
+        actionId == "fixture.action.ping"
+            ? new GraphActionOutcome().WithMessage("managed-pong")
+            : base.ExecuteContextAction(graph, actionId, target);
+
+    public override IReadOnlyList<NodeKindDescriptor> SearchEntries(GraphDocument graph, string query) =>
+        query.Contains("dyn", StringComparison.OrdinalIgnoreCase)
+            ?
+            [
+                new NodeKindDescriptor
+                {
+                    Reference = "acacia.editor_host_fixture.graph.dynamic",
+                    Version = 0,
+                    Title = "Dynamic Fixture Node",
+                    Category = "Fixture/Dynamic",
+                    Capabilities = NodeCapabilities.Selectable,
+                },
+            ]
+            : [];
+}
+
+[GraphLiveAdapter("acacia.editor_host_fixture.graph")]
+public sealed class FixtureGraphLiveAdapter : GraphLiveAdapter
+{
+    public override string GraphDomain => "acacia.editor_host_fixture.graph";
+
+    public override string InspectionDomain => "acacia.editor_host_fixture.live";
+
+    public override GraphLiveReading MapSnapshot(GraphLiveContext context, GraphLiveSnapshot snapshot)
+    {
+        var targets = new List<GraphLiveTargetReading>(snapshot.Records.Count);
+        foreach (var record in snapshot.Records)
+        {
+            var nodes = new Dictionary<Acacia.Editor.Graphs.NodeId, GraphNodeLiveState>();
+            if (context.Document.Nodes.Count > 0)
+            {
+                nodes[context.Document.Nodes[0].Id] = new GraphNodeLiveState
+                {
+                    Status = GraphLiveStatus.Active,
+                    Progress = 0.75f,
+                    Value = $"bytes:{record.Payload.Length}",
+                };
+            }
+
+            targets.Add(
+                new GraphLiveTargetReading
+                {
+                    Entity = record.Entity,
+                    RunningRevision = record.GraphRevision?.Revision,
+                    Stale = false,
+                    Nodes = nodes,
+                }
+            );
+        }
+
+        return new GraphLiveReading
+        {
+            AuthoredRevision = context.Document.DomainVersion,
+            Targets = targets,
+        };
+    }
+}
+
+[GraphNodePreviewProvider("acacia.editor_host_fixture.graph")]
+public sealed class FixtureGraphNodePreviewProvider : GraphNodePreviewProvider
+{
+    public override string GraphDomain => "acacia.editor_host_fixture.graph";
+
+    public override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request) =>
+        new()
+        {
+            Node = request.Node,
+            Payload = new GraphNodePreviewPayload.Rgba8(1, 1, [12, 34, 56, 255]),
+        };
 }

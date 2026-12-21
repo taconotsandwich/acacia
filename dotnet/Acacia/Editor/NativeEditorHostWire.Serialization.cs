@@ -108,6 +108,7 @@ internal static partial class NativeEditorHostWire
         value switch
         {
             null => EditorHostWireValue.Null(),
+            EditorHostWireValue typed => typed,
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
             Acacia.Engine.Terrain2D.ShapePoint typed => ShapePointWireValue(typed),
             IReadOnlyList<Acacia.Engine.Terrain2D.ShapePoint> typed => EditorHostWireValue.List(

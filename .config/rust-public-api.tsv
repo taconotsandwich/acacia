@@ -2531,9 +2531,39 @@ acacia-ecs	Acacia.Engine	variant	TagMatch	Exact	unit	script
 acacia-ecs	Acacia.Engine	variant	TagQueryMode	All	unit	script
 acacia-ecs	Acacia.Engine	variant	TagQueryMode	Any	unit	script
 acacia-ecs	Acacia.Engine	variant	TagQueryMode	None	unit	script
+acacia-editor-rs	Acacia.Editor	attribute		graph_live_adapter	proc_macro_attribute	script
+acacia-editor-rs	Acacia.Editor	attribute		graph_node_preview_provider	proc_macro_attribute	script
+acacia-editor-rs	Acacia.Editor	attribute		graph_schema	proc_macro_attribute	script
 acacia-editor-rs	Acacia.Editor	const	DeclaredEditorTool	ID		script
+acacia-editor-rs	Acacia.Editor	const	EdgeId	NIL		script
 acacia-editor-rs	Acacia.Editor	const	EditorEventKind	ALL		script
 acacia-editor-rs	Acacia.Editor	const	EditorWindow	HAS_UPDATE		script
+acacia-editor-rs	Acacia.Editor	const	GraphCapabilities	DYNAMIC_PORTS		script
+acacia-editor-rs	Acacia.Editor	const	GraphCapabilities	GROUPS		script
+acacia-editor-rs	Acacia.Editor	const	GraphCapabilities	NODE_BOUNDARY_EDGES		script
+acacia-editor-rs	Acacia.Editor	const	GraphCapabilities	NOTES		script
+acacia-editor-rs	Acacia.Editor	const	GraphCapabilities	SUBGRAPH_INTERFACE		script
+acacia-editor-rs	Acacia.Editor	const	GraphCapabilities	VARIABLES		script
+acacia-editor-rs	Acacia.Editor	const	GraphId	NIL		script
+acacia-editor-rs	Acacia.Editor	const	GraphSessionId	NIL		script
+acacia-editor-rs	Acacia.Editor	const	GroupId	NIL		script
+acacia-editor-rs	Acacia.Editor	const	NodeCapabilities	COLLAPSIBLE		script
+acacia-editor-rs	Acacia.Editor	const	NodeCapabilities	COPYABLE		script
+acacia-editor-rs	Acacia.Editor	const	NodeCapabilities	DELETABLE		script
+acacia-editor-rs	Acacia.Editor	const	NodeCapabilities	DUPLICABLE		script
+acacia-editor-rs	Acacia.Editor	const	NodeCapabilities	GROUPABLE		script
+acacia-editor-rs	Acacia.Editor	const	NodeCapabilities	MOVABLE		script
+acacia-editor-rs	Acacia.Editor	const	NodeCapabilities	RENAMABLE		script
+acacia-editor-rs	Acacia.Editor	const	NodeCapabilities	RESIZABLE		script
+acacia-editor-rs	Acacia.Editor	const	NodeCapabilities	SELECTABLE		script
+acacia-editor-rs	Acacia.Editor	const	NodeId	NIL		script
+acacia-editor-rs	Acacia.Editor	const	NoteId	NIL		script
+acacia-editor-rs	Acacia.Editor	const	PortFlags	ADVANCED		script
+acacia-editor-rs	Acacia.Editor	const	PortFlags	DYNAMIC		script
+acacia-editor-rs	Acacia.Editor	const	PortFlags	HIDDEN		script
+acacia-editor-rs	Acacia.Editor	const	PortFlags	OPTIONAL		script
+acacia-editor-rs	Acacia.Editor	const	PortId	NIL		script
+acacia-editor-rs	Acacia.Editor	const	TransactionId	NIL		script
 acacia-editor-rs	Acacia.Editor	const	TreeObject	FIELDS		script
 acacia-editor-rs	Acacia.Editor	const	TreeObject	FORMER_NAMES		script
 acacia-editor-rs	Acacia.Editor	const	TreeObject	KEYS		script
@@ -2541,14 +2571,24 @@ acacia-editor-rs	Acacia.Editor	const	TreeObject	NAME		script
 acacia-editor-rs	Acacia.Editor	const	TreeObject	SIMPLE_NAME		script
 acacia-editor-rs	Acacia.Editor	const	TreeObject	TYPE_ID		script
 acacia-editor-rs	Acacia.Editor	const	TreeObject	VERSION		script
+acacia-editor-rs	Acacia.Editor	const	VariableId	NIL		script
 acacia-editor-rs	Acacia.Editor	data_enum	AssetPreviewState			script
 acacia-editor-rs	Acacia.Editor	data_enum	BuildPipelineError			script
+acacia-editor-rs	Acacia.Editor	data_enum	ConnectionDecision			script
 acacia-editor-rs	Acacia.Editor	data_enum	EditorContextError			script
 acacia-editor-rs	Acacia.Editor	data_enum	EditorDomError			script
 acacia-editor-rs	Acacia.Editor	data_enum	EditorGuiError			script
 acacia-editor-rs	Acacia.Editor	data_enum	EditorLightingError			script
 acacia-editor-rs	Acacia.Editor	data_enum	EditorWindowError			script
 acacia-editor-rs	Acacia.Editor	data_enum	GizmoDrawError			script
+acacia-editor-rs	Acacia.Editor	data_enum	GraphActionError			script
+acacia-editor-rs	Acacia.Editor	data_enum	GraphCommand			script
+acacia-editor-rs	Acacia.Editor	data_enum	GraphContextTarget			script
+acacia-editor-rs	Acacia.Editor	data_enum	GraphEditorError			script
+acacia-editor-rs	Acacia.Editor	data_enum	GraphElementId			script
+acacia-editor-rs	Acacia.Editor	data_enum	GraphImportState			script
+acacia-editor-rs	Acacia.Editor	data_enum	GraphNodePreviewPayload			script
+acacia-editor-rs	Acacia.Editor	data_enum	GraphValue			script
 acacia-editor-rs	Acacia.Editor	data_enum	InspectorFieldError			script
 acacia-editor-rs	Acacia.Editor	data_enum	InspectorGuiError			script
 acacia-editor-rs	Acacia.Editor	data_enum	InspectorTargetError			script
@@ -2560,12 +2600,20 @@ acacia-editor-rs	Acacia.Editor	enum	AssetChangeKind			script
 acacia-editor-rs	Acacia.Editor	enum	BuildConfiguration			script
 acacia-editor-rs	Acacia.Editor	enum	BuildResultKind			script
 acacia-editor-rs	Acacia.Editor	enum	BuildTarget			script
+acacia-editor-rs	Acacia.Editor	enum	DiagnosticSeverity			script
+acacia-editor-rs	Acacia.Editor	enum	DynamicPortPolicy			script
 acacia-editor-rs	Acacia.Editor	enum	EditorEventError			script
 acacia-editor-rs	Acacia.Editor	enum	EditorEventKind			script
+acacia-editor-rs	Acacia.Editor	enum	GraphLiveStatus			script
+acacia-editor-rs	Acacia.Editor	enum	GraphNodePreviewMode			script
 acacia-editor-rs	Acacia.Editor	enum	HandleChange			script
+acacia-editor-rs	Acacia.Editor	enum	PortCapacity			script
+acacia-editor-rs	Acacia.Editor	enum	PortDirection			script
+acacia-editor-rs	Acacia.Editor	enum	PortOrientation			script
 acacia-editor-rs	Acacia.Editor	enum	ToolPointerButton			script
 acacia-editor-rs	Acacia.Editor	enum	ToolPointerPhase			script
 acacia-editor-rs	Acacia.Editor	enum	ToolResponse			script
+acacia-editor-rs	Acacia.Editor	enum	VariableScope			script
 acacia-editor-rs	Acacia.Editor	field	AssetChangeEvent	asset		script
 acacia-editor-rs	Acacia.Editor	field	AssetChangeEvent	kind		script
 acacia-editor-rs	Acacia.Editor	field	AssetChangeEvent	old_path		script
@@ -2616,6 +2664,12 @@ acacia-editor-rs	Acacia.Editor	field	BundleSizeSummary	root		script
 acacia-editor-rs	Acacia.Editor	field	BundleSizeSummary	scripts_bytes		script
 acacia-editor-rs	Acacia.Editor	field	BundleSizeSummary	staticlib_bytes		script
 acacia-editor-rs	Acacia.Editor	field	BundleSizeSummary	total_bytes		script
+acacia-editor-rs	Acacia.Editor	field	ConnectionEnd	node		script
+acacia-editor-rs	Acacia.Editor	field	ConnectionEnd	port		script
+acacia-editor-rs	Acacia.Editor	field	EdgeKindDescriptor	display_name		script
+acacia-editor-rs	Acacia.Editor	field	EdgeKindDescriptor	port_types		script
+acacia-editor-rs	Acacia.Editor	field	EdgeKindDescriptor	properties		script
+acacia-editor-rs	Acacia.Editor	field	EdgeKindDescriptor	reference		script
 acacia-editor-rs	Acacia.Editor	field	EditorEvent	kind		script
 acacia-editor-rs	Acacia.Editor	field	EditorToolDescriptor	component_target		script
 acacia-editor-rs	Acacia.Editor	field	EditorToolDescriptor	dimensions		script
@@ -2623,9 +2677,229 @@ acacia-editor-rs	Acacia.Editor	field	EditorToolDescriptor	display_name		script
 acacia-editor-rs	Acacia.Editor	field	EditorToolDescriptor	icon		script
 acacia-editor-rs	Acacia.Editor	field	EditorToolDescriptor	id		script
 acacia-editor-rs	Acacia.Editor	field	EditorToolDescriptor	order		script
+acacia-editor-rs	Acacia.Editor	field	GraphActionOutcome	commands		script
+acacia-editor-rs	Acacia.Editor	field	GraphActionOutcome	message		script
+acacia-editor-rs	Acacia.Editor	field	GraphActionOutcome	open_asset		script
+acacia-editor-rs	Acacia.Editor	field	GraphActionOutcome	reveal_node		script
+acacia-editor-rs	Acacia.Editor	field	GraphAssetValue	asset		script
+acacia-editor-rs	Acacia.Editor	field	GraphAssetValue	expected		script
+acacia-editor-rs	Acacia.Editor	field	GraphChoice	label		script
+acacia-editor-rs	Acacia.Editor	field	GraphChoice	value		script
+acacia-editor-rs	Acacia.Editor	field	GraphContextAction	category		script
+acacia-editor-rs	Acacia.Editor	field	GraphContextAction	enabled		script
+acacia-editor-rs	Acacia.Editor	field	GraphContextAction	id		script
+acacia-editor-rs	Acacia.Editor	field	GraphContextAction	label		script
+acacia-editor-rs	Acacia.Editor	field	GraphContextAction	shortcut		script
+acacia-editor-rs	Acacia.Editor	field	GraphContextActionExecution	edit		script
+acacia-editor-rs	Acacia.Editor	field	GraphContextActionExecution	message		script
+acacia-editor-rs	Acacia.Editor	field	GraphContextActionExecution	open_asset		script
+acacia-editor-rs	Acacia.Editor	field	GraphContextActionExecution	reveal_node		script
+acacia-editor-rs	Acacia.Editor	field	GraphDiagnostic	code		script
+acacia-editor-rs	Acacia.Editor	field	GraphDiagnostic	element		script
+acacia-editor-rs	Acacia.Editor	field	GraphDiagnostic	fixes		script
+acacia-editor-rs	Acacia.Editor	field	GraphDiagnostic	message		script
+acacia-editor-rs	Acacia.Editor	field	GraphDiagnostic	property		script
+acacia-editor-rs	Acacia.Editor	field	GraphDiagnostic	severity		script
+acacia-editor-rs	Acacia.Editor	field	GraphDocument	domain		script
+acacia-editor-rs	Acacia.Editor	field	GraphDocument	domain_version		script
+acacia-editor-rs	Acacia.Editor	field	GraphDocument	edges		script
+acacia-editor-rs	Acacia.Editor	field	GraphDocument	extensions		script
+acacia-editor-rs	Acacia.Editor	field	GraphDocument	format_version		script
+acacia-editor-rs	Acacia.Editor	field	GraphDocument	groups		script
+acacia-editor-rs	Acacia.Editor	field	GraphDocument	id		script
+acacia-editor-rs	Acacia.Editor	field	GraphDocument	nodes		script
+acacia-editor-rs	Acacia.Editor	field	GraphDocument	notes		script
+acacia-editor-rs	Acacia.Editor	field	GraphDocument	settings		script
+acacia-editor-rs	Acacia.Editor	field	GraphDocument	variables		script
+acacia-editor-rs	Acacia.Editor	field	GraphEdge	extensions		script
+acacia-editor-rs	Acacia.Editor	field	GraphEdge	from		script
+acacia-editor-rs	Acacia.Editor	field	GraphEdge	id		script
+acacia-editor-rs	Acacia.Editor	field	GraphEdge	kind		script
+acacia-editor-rs	Acacia.Editor	field	GraphEdge	order		script
+acacia-editor-rs	Acacia.Editor	field	GraphEdge	properties		script
+acacia-editor-rs	Acacia.Editor	field	GraphEdge	to		script
+acacia-editor-rs	Acacia.Editor	field	GraphEdgeLiveState	active		script
+acacia-editor-rs	Acacia.Editor	field	GraphEdgeLiveState	progress		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditOutcome	affected		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditOutcome	created		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditOutcome	import_state		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditOutcome	revision		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditOutcome	transaction_id		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditorSnapshot	asset_id		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditorSnapshot	diagnostics		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditorSnapshot	document		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditorSnapshot	import_state		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditorSnapshot	node_create_options		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditorSnapshot	revision		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditorSnapshot	session_id		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditorSnapshot	source_hash		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditorSnapshot	source_path		script
+acacia-editor-rs	Acacia.Editor	field	GraphEditorSnapshot	view		script
+acacia-editor-rs	Acacia.Editor	field	GraphEndpoint	node		script
+acacia-editor-rs	Acacia.Editor	field	GraphEndpoint	port		script
+acacia-editor-rs	Acacia.Editor	field	GraphFragment	domain		script
+acacia-editor-rs	Acacia.Editor	field	GraphFragment	edges		script
+acacia-editor-rs	Acacia.Editor	field	GraphFragment	extensions		script
+acacia-editor-rs	Acacia.Editor	field	GraphFragment	format_version		script
+acacia-editor-rs	Acacia.Editor	field	GraphFragment	groups		script
+acacia-editor-rs	Acacia.Editor	field	GraphFragment	nodes		script
+acacia-editor-rs	Acacia.Editor	field	GraphFragment	notes		script
+acacia-editor-rs	Acacia.Editor	field	GraphFragment	variables		script
+acacia-editor-rs	Acacia.Editor	field	GraphGroup	bounds		script
+acacia-editor-rs	Acacia.Editor	field	GraphGroup	extensions		script
+acacia-editor-rs	Acacia.Editor	field	GraphGroup	id		script
+acacia-editor-rs	Acacia.Editor	field	GraphGroup	members		script
+acacia-editor-rs	Acacia.Editor	field	GraphGroup	title		script
+acacia-editor-rs	Acacia.Editor	field	GraphListValue	element_type		script
+acacia-editor-rs	Acacia.Editor	field	GraphListValue	values		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveContext	asset_id		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveContext	document		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveReading	authored_revision		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveReading	targets		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveRecord	entity		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveRecord	execution		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveRecord	graph_revision		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveRecord	payload		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveRecord	source_node		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveRevision	graph		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveRevision	revision		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveSnapshot	domain		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveSnapshot	frame		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveSnapshot	records		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveSnapshot	session		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveState	active		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveState	authored_revision		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveState	diagnostic		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveState	edges		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveState	frame		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveState	nodes		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveState	pinned_target		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveState	running_revision		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveState	stale		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveState	target		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveState	targets		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveTarget	entity		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveTarget	label		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveTargetReading	diagnostic		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveTargetReading	edges		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveTargetReading	entity		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveTargetReading	nodes		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveTargetReading	running_revision		script
+acacia-editor-rs	Acacia.Editor	field	GraphLiveTargetReading	stale		script
+acacia-editor-rs	Acacia.Editor	field	GraphMapValue	value_type		script
+acacia-editor-rs	Acacia.Editor	field	GraphMapValue	values		script
+acacia-editor-rs	Acacia.Editor	field	GraphNode	authored_size		script
+acacia-editor-rs	Acacia.Editor	field	GraphNode	extensions		script
+acacia-editor-rs	Acacia.Editor	field	GraphNode	id		script
+acacia-editor-rs	Acacia.Editor	field	GraphNode	kind		script
+acacia-editor-rs	Acacia.Editor	field	GraphNode	kind_version		script
+acacia-editor-rs	Acacia.Editor	field	GraphNode	order		script
+acacia-editor-rs	Acacia.Editor	field	GraphNode	parent		script
+acacia-editor-rs	Acacia.Editor	field	GraphNode	ports		script
+acacia-editor-rs	Acacia.Editor	field	GraphNode	position		script
+acacia-editor-rs	Acacia.Editor	field	GraphNode	properties		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodeCreateOption	category		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodeCreateOption	kind		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodeCreateOption	label		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodeLiveState	diagnostic		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodeLiveState	progress		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodeLiveState	status		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodeLiveState	value		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodePreviewAnswer	node		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodePreviewAnswer	payload		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodePreviewRequest	asset_id		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodePreviewRequest	node		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodePreviewRequest	node_kind		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodePreviewRequest	session		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodePreviewSpec	mode		script
+acacia-editor-rs	Acacia.Editor	field	GraphNodePreviewSpec	node_kind		script
+acacia-editor-rs	Acacia.Editor	field	GraphNote	extensions		script
+acacia-editor-rs	Acacia.Editor	field	GraphNote	id		script
+acacia-editor-rs	Acacia.Editor	field	GraphNote	position		script
+acacia-editor-rs	Acacia.Editor	field	GraphNote	size		script
+acacia-editor-rs	Acacia.Editor	field	GraphNote	text		script
+acacia-editor-rs	Acacia.Editor	field	GraphNote	title		script
+acacia-editor-rs	Acacia.Editor	field	GraphPointSurface	label		script
+acacia-editor-rs	Acacia.Editor	field	GraphPointSurface	list		script
+acacia-editor-rs	Acacia.Editor	field	GraphPointSurface	node_kind		script
+acacia-editor-rs	Acacia.Editor	field	GraphPointSurface	position		script
+acacia-editor-rs	Acacia.Editor	field	GraphPointSurface	x_range		script
+acacia-editor-rs	Acacia.Editor	field	GraphPointSurface	y_range		script
+acacia-editor-rs	Acacia.Editor	field	GraphPort	capacity		script
+acacia-editor-rs	Acacia.Editor	field	GraphPort	data_type		script
+acacia-editor-rs	Acacia.Editor	field	GraphPort	default_value		script
+acacia-editor-rs	Acacia.Editor	field	GraphPort	definition		script
+acacia-editor-rs	Acacia.Editor	field	GraphPort	direction		script
+acacia-editor-rs	Acacia.Editor	field	GraphPort	extensions		script
+acacia-editor-rs	Acacia.Editor	field	GraphPort	id		script
+acacia-editor-rs	Acacia.Editor	field	GraphPort	order		script
+acacia-editor-rs	Acacia.Editor	field	GraphQuickFix	key		script
+acacia-editor-rs	Acacia.Editor	field	GraphQuickFix	label		script
+acacia-editor-rs	Acacia.Editor	field	GraphSchema	capabilities		script
+acacia-editor-rs	Acacia.Editor	field	GraphSchema	domain		script
+acacia-editor-rs	Acacia.Editor	field	GraphSchema	edges		script
+acacia-editor-rs	Acacia.Editor	field	GraphSchema	node_previews		script
+acacia-editor-rs	Acacia.Editor	field	GraphSchema	nodes		script
+acacia-editor-rs	Acacia.Editor	field	GraphSchema	point_surfaces		script
+acacia-editor-rs	Acacia.Editor	field	GraphSchema	settings		script
+acacia-editor-rs	Acacia.Editor	field	GraphSchema	subgraphs		script
+acacia-editor-rs	Acacia.Editor	field	GraphSchema	templates		script
+acacia-editor-rs	Acacia.Editor	field	GraphSchema	types		script
+acacia-editor-rs	Acacia.Editor	field	GraphSchema	variable_types		script
+acacia-editor-rs	Acacia.Editor	field	GraphSchema	version		script
+acacia-editor-rs	Acacia.Editor	field	GraphSessionSummary	active		script
+acacia-editor-rs	Acacia.Editor	field	GraphSessionSummary	asset_id		script
+acacia-editor-rs	Acacia.Editor	field	GraphSessionSummary	domain		script
+acacia-editor-rs	Acacia.Editor	field	GraphSessionSummary	revision		script
+acacia-editor-rs	Acacia.Editor	field	GraphSessionSummary	session_id		script
+acacia-editor-rs	Acacia.Editor	field	GraphSessionSummary	source_path		script
+acacia-editor-rs	Acacia.Editor	field	GraphSubgraphDescriptor	asset_id		script
+acacia-editor-rs	Acacia.Editor	field	GraphSubgraphDescriptor	category		script
+acacia-editor-rs	Acacia.Editor	field	GraphSubgraphDescriptor	ports		script
+acacia-editor-rs	Acacia.Editor	field	GraphSubgraphDescriptor	title		script
+acacia-editor-rs	Acacia.Editor	field	GraphSubgraphPort	data_type		script
+acacia-editor-rs	Acacia.Editor	field	GraphSubgraphPort	default_value		script
+acacia-editor-rs	Acacia.Editor	field	GraphSubgraphPort	direction		script
+acacia-editor-rs	Acacia.Editor	field	GraphSubgraphPort	name		script
+acacia-editor-rs	Acacia.Editor	field	GraphSubgraphSpec	asset_property		script
+acacia-editor-rs	Acacia.Editor	field	GraphSubgraphSpec	node_kind		script
+acacia-editor-rs	Acacia.Editor	field	GraphTemplate	display_name		script
+acacia-editor-rs	Acacia.Editor	field	GraphTemplate	document		script
+acacia-editor-rs	Acacia.Editor	field	GraphTemplate	name_setting		script
+acacia-editor-rs	Acacia.Editor	field	GraphTemplate	reference		script
+acacia-editor-rs	Acacia.Editor	field	GraphTypeDescriptor	color		script
+acacia-editor-rs	Acacia.Editor	field	GraphTypeDescriptor	display_name		script
+acacia-editor-rs	Acacia.Editor	field	GraphTypeDescriptor	reference		script
+acacia-editor-rs	Acacia.Editor	field	GraphTypeDescriptor	variable_type		script
+acacia-editor-rs	Acacia.Editor	field	GraphVariable	data_type		script
+acacia-editor-rs	Acacia.Editor	field	GraphVariable	default_value		script
+acacia-editor-rs	Acacia.Editor	field	GraphVariable	extensions		script
+acacia-editor-rs	Acacia.Editor	field	GraphVariable	id		script
+acacia-editor-rs	Acacia.Editor	field	GraphVariable	name		script
+acacia-editor-rs	Acacia.Editor	field	GraphVariable	order		script
+acacia-editor-rs	Acacia.Editor	field	GraphVariable	scope		script
+acacia-editor-rs	Acacia.Editor	field	GraphViewState	pan		script
+acacia-editor-rs	Acacia.Editor	field	GraphViewState	primary		script
+acacia-editor-rs	Acacia.Editor	field	GraphViewState	selection		script
+acacia-editor-rs	Acacia.Editor	field	GraphViewState	zoom		script
 acacia-editor-rs	Acacia.Editor	field	HandleInteraction	active		script
 acacia-editor-rs	Acacia.Editor	field	HandleInteraction	change		script
 acacia-editor-rs	Acacia.Editor	field	HandleInteraction	hot		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	capabilities		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	category		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	documentation		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	dynamic_ports		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	icon		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	instance_kind		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	ordered_children		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	ports		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	properties		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	reference		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	search_terms		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	semantic_parents		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	title		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	version		script
+acacia-editor-rs	Acacia.Editor	field	NodeKindDescriptor	view_key		script
 acacia-editor-rs	Acacia.Editor	field	OptionsSection	is_registered		script
 acacia-editor-rs	Acacia.Editor	field	OptionsSection	schema		script
 acacia-editor-rs	Acacia.Editor	field	PersistenceFieldSchema	name		script
@@ -2634,6 +2908,31 @@ acacia-editor-rs	Acacia.Editor	field	PersistenceTypeSchema	display_name		script
 acacia-editor-rs	Acacia.Editor	field	PersistenceTypeSchema	fields		script
 acacia-editor-rs	Acacia.Editor	field	PersistenceTypeSchema	name		script
 acacia-editor-rs	Acacia.Editor	field	PersistenceTypeSchema	options_type_id		script
+acacia-editor-rs	Acacia.Editor	field	PortDescriptor	capacity		script
+acacia-editor-rs	Acacia.Editor	field	PortDescriptor	data_type		script
+acacia-editor-rs	Acacia.Editor	field	PortDescriptor	default_value		script
+acacia-editor-rs	Acacia.Editor	field	PortDescriptor	direction		script
+acacia-editor-rs	Acacia.Editor	field	PortDescriptor	display_name		script
+acacia-editor-rs	Acacia.Editor	field	PortDescriptor	flags		script
+acacia-editor-rs	Acacia.Editor	field	PortDescriptor	order		script
+acacia-editor-rs	Acacia.Editor	field	PortDescriptor	orientation		script
+acacia-editor-rs	Acacia.Editor	field	PortDescriptor	reference		script
+acacia-editor-rs	Acacia.Editor	field	PropertyChoice	display_name		script
+acacia-editor-rs	Acacia.Editor	field	PropertyChoice	value		script
+acacia-editor-rs	Acacia.Editor	field	PropertyChoiceSource	domain		script
+acacia-editor-rs	Acacia.Editor	field	PropertyChoiceSource	filter		script
+acacia-editor-rs	Acacia.Editor	field	PropertyChoiceSource	filter_from		script
+acacia-editor-rs	Acacia.Editor	field	PropertyChoiceSource	from		script
+acacia-editor-rs	Acacia.Editor	field	PropertyChoiceSource	source		script
+acacia-editor-rs	Acacia.Editor	field	PropertyDescriptor	blank		script
+acacia-editor-rs	Acacia.Editor	field	PropertyDescriptor	choice_source		script
+acacia-editor-rs	Acacia.Editor	field	PropertyDescriptor	choices		script
+acacia-editor-rs	Acacia.Editor	field	PropertyDescriptor	default_value		script
+acacia-editor-rs	Acacia.Editor	field	PropertyDescriptor	display_name		script
+acacia-editor-rs	Acacia.Editor	field	PropertyDescriptor	element		script
+acacia-editor-rs	Acacia.Editor	field	PropertyDescriptor	reference		script
+acacia-editor-rs	Acacia.Editor	field	PropertyDescriptor	required		script
+acacia-editor-rs	Acacia.Editor	field	PropertyDescriptor	value_type		script
 acacia-editor-rs	Acacia.Editor	field	SaveBrowserEntry	has_metadata		script
 acacia-editor-rs	Acacia.Editor	field	SaveBrowserEntry	slot		script
 acacia-editor-rs	Acacia.Editor	field	ToolKeyEvent	key		script
@@ -2651,6 +2950,9 @@ acacia-editor-rs	Acacia.Editor	field	ToolPointerEvent	ray_direction		script
 acacia-editor-rs	Acacia.Editor	field	ToolPointerEvent	ray_origin		script
 acacia-editor-rs	Acacia.Editor	field	ToolPointerEvent	view_projection		script
 acacia-editor-rs	Acacia.Editor	field	ToolPointerEvent	view_size		script
+acacia-editor-rs	Acacia.Editor	field	VariableTypeDescriptor	data_type		script
+acacia-editor-rs	Acacia.Editor	field	VariableTypeDescriptor	default_value		script
+acacia-editor-rs	Acacia.Editor	field	VariableTypeDescriptor	display_name		script
 acacia-editor-rs	Acacia.Editor	field	WindowProperties	has_unsaved_changes		script
 acacia-editor-rs	Acacia.Editor	field	WindowProperties	max_size		script
 acacia-editor-rs	Acacia.Editor	field	WindowProperties	min_size		script
@@ -2705,6 +3007,12 @@ acacia-editor-rs	Acacia.Editor	method	DomTokenList	add	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	DomTokenList	remove	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	DomTokenList	replace	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	DomTokenList	set	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	DynamicPortPolicy	allows	self	script
+acacia-editor-rs	Acacia.Editor	method	EdgeId	from_uuid	assoc	script
+acacia-editor-rs	Acacia.Editor	method	EdgeId	is_nil	self	script
+acacia-editor-rs	Acacia.Editor	method	EdgeId	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	EdgeId	value	self	script
+acacia-editor-rs	Acacia.Editor	method	EdgeKindDescriptor	default_properties	self	script
 acacia-editor-rs	Acacia.Editor	method	EditorEvent	field_str	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorEventKind	as_str	self	script
 acacia-editor-rs	Acacia.Editor	method	EditorEventKind	from_wire	assoc|fallible	script
@@ -2825,6 +3133,129 @@ acacia-editor-rs	Acacia.Editor	method	FieldHandle	node	self	script
 acacia-editor-rs	Acacia.Editor	method	FieldHandle	nodes	self	script
 acacia-editor-rs	Acacia.Editor	method	FieldHandle	path	self	script
 acacia-editor-rs	Acacia.Editor	method	FieldHandle	set_value	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphActionOutcome	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphActionOutcome	with_command	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphActionOutcome	with_commands	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphActionOutcome	with_message	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphActionOutcome	with_open_asset	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphActionOutcome	with_reveal_node	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	all	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	bits	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	complement	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	contains	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	difference	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	empty	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	from_bits	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	from_bits_retain	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	from_bits_truncate	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	from_name	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	insert	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	intersection	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	intersects	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	is_all	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	is_empty	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	iter	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	iter_names	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	remove	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	set	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	symmetric_difference	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	toggle	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphCapabilities	union	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphDiagnostic	error	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphDiagnostic	warning	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphDiagnostic	with_element	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphDiagnostic	with_property	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphDiagnostics	as_slice	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphDiagnostics	extend	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphDiagnostics	has_errors	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphDiagnostics	into_vec	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphDiagnostics	is_empty	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphDiagnostics	iter	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphDiagnostics	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphDiagnostics	push	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphDocument	children	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphDocument	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphDocument	node	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphDocument	port	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphDocument	subtree	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphEditor	active_session	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphEditor	create_from_template	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphEditor	embed_in_window	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphEditor	open	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphEditor	open_new	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphEditor	open_sessions	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphEditor	set_active_session	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphElementId	value	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphFragment	from_selection	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphFragment	from_toml	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphFragment	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphFragment	to_toml	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphId	from_uuid	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphId	is_nil	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphId	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphId	value	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphLiveAdapter	graph_domain	trait	script
+acacia-editor-rs	Acacia.Editor	method	GraphLiveAdapter	inspection_domain	trait	script
+acacia-editor-rs	Acacia.Editor	method	GraphLiveAdapter	map_snapshot	trait|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphLiveState	inactive	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphLiveStatus	as_str	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphNodePreviewProvider	graph_domain	trait	script
+acacia-editor-rs	Acacia.Editor	method	GraphNodePreviewProvider	preview	trait	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchema	edge_kind	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchema	edge_kind_for	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchema	holds_region	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchema	node_kind	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchema	node_preview_mode	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchema	orders_children	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchema	subgraph_spec	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchema	template	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchema	validate	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchemaProvider	connection_policy	trait	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchemaProvider	context_actions	trait	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchemaProvider	execute_context_action	trait|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchemaProvider	property_choices	trait|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchemaProvider	schema	trait	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchemaProvider	search_entries	trait	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchemaProvider	subgraph_descriptor	trait|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSchemaProvider	validate	trait	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	add_variable	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	asset_id	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	close	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	connect_ports	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	context_actions	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	create_node	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	delete_selection	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	disconnect_edge	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	execute_context_action	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	frame_selection	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	id	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	live_state	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	move_node	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	node_previews	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	reload	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	remove_variable	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	rename_variable	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	reveal_node	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	search_entries	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	select	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	set_debug_target	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	set_node_property	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	set_variable_default	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	set_viewport	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionHandle	snapshot	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionId	as_uuid	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionId	from_uuid	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionId	is_nil	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphSessionId	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GraphTemplate	instantiate	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphValue	is_finite	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphValue	is_nil_reference	self	script
+acacia-editor-rs	Acacia.Editor	method	GraphValue	is_reference	self	script
+acacia-editor-rs	Acacia.Editor	method	GroupId	from_uuid	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GroupId	is_nil	self	script
+acacia-editor-rs	Acacia.Editor	method	GroupId	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	GroupId	value	self	script
 acacia-editor-rs	Acacia.Editor	method	HandleInteraction	changed	self	script
 acacia-editor-rs	Acacia.Editor	method	InspectorGui	add_default_fields	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	InspectorGui	node	self	script
@@ -2833,6 +3264,38 @@ acacia-editor-rs	Acacia.Editor	method	InspectorGui	on_action	self|fallible	scrip
 acacia-editor-rs	Acacia.Editor	method	InspectorTarget	get	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	InspectorTarget	path	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	InspectorTarget	set	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	all	assoc	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	bits	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	complement	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	contains	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	difference	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	empty	assoc	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	from_bits	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	from_bits_retain	assoc	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	from_bits_truncate	assoc	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	from_name	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	insert	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	intersection	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	intersects	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	is_all	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	is_empty	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	iter	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	iter_names	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	remove	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	set	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	symmetric_difference	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	toggle	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeCapabilities	union	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeId	from_uuid	assoc	script
+acacia-editor-rs	Acacia.Editor	method	NodeId	is_nil	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeId	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	NodeId	value	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeKindDescriptor	allows_parent	self	script
+acacia-editor-rs	Acacia.Editor	method	NodeKindDescriptor	instantiate	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	NoteId	from_uuid	assoc	script
+acacia-editor-rs	Acacia.Editor	method	NoteId	is_nil	self	script
+acacia-editor-rs	Acacia.Editor	method	NoteId	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	NoteId	value	self	script
 acacia-editor-rs	Acacia.Editor	method	OptionsSection	new	assoc	script
 acacia-editor-rs	Acacia.Editor	method	PersistenceFieldSchema	new	assoc	script
 acacia-editor-rs	Acacia.Editor	method	PersistenceRegistry	get_options_schemas	self|fallible	script
@@ -2840,6 +3303,33 @@ acacia-editor-rs	Acacia.Editor	method	PersistenceRegistry	get_save_schemas	self|
 acacia-editor-rs	Acacia.Editor	method	PersistenceRegistry	register_options	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PersistenceRegistry	register_save	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PersistenceTypeSchema	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	all	assoc	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	bits	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	complement	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	contains	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	difference	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	empty	assoc	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	from_bits	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	from_bits_retain	assoc	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	from_bits_truncate	assoc	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	from_name	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	insert	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	intersection	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	intersects	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	is_all	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	is_empty	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	iter	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	iter_names	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	remove	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	set	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	symmetric_difference	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	toggle	self	script
+acacia-editor-rs	Acacia.Editor	method	PortFlags	union	self	script
+acacia-editor-rs	Acacia.Editor	method	PortId	from_uuid	assoc	script
+acacia-editor-rs	Acacia.Editor	method	PortId	is_nil	self	script
+acacia-editor-rs	Acacia.Editor	method	PortId	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	PortId	value	self	script
+acacia-editor-rs	Acacia.Editor	method	PropertyDescriptor	field_value	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	array	assoc	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_asset	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_bool	self|fallible	script
@@ -2893,9 +3383,17 @@ acacia-editor-rs	Acacia.Editor	method	ToolDrawContext	wire_disc	self|fallible	sc
 acacia-editor-rs	Acacia.Editor	method	ToolDrawContext	wire_sphere	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	ToolModifiers	bits	self	script
 acacia-editor-rs	Acacia.Editor	method	ToolResponse	from_code	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	TransactionId	from_uuid	assoc	script
+acacia-editor-rs	Acacia.Editor	method	TransactionId	is_nil	self	script
+acacia-editor-rs	Acacia.Editor	method	TransactionId	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	TransactionId	value	self	script
 acacia-editor-rs	Acacia.Editor	method	TreeObject	read_fields	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	TreeObject	write_fields	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	ValidationResult	refuse	assoc	script
+acacia-editor-rs	Acacia.Editor	method	VariableId	from_uuid	assoc	script
+acacia-editor-rs	Acacia.Editor	method	VariableId	is_nil	self	script
+acacia-editor-rs	Acacia.Editor	method	VariableId	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	VariableId	value	self	script
 acacia-editor-rs	Acacia.Editor	method	WindowHandle	close	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	WindowHandle	id	self	script
 acacia-editor-rs	Acacia.Editor	method	WindowHandle	instance	self	script
@@ -2917,9 +3415,12 @@ acacia-editor-rs	Acacia.Editor	struct	BuildReport		pub_fields=profile,result,out
 acacia-editor-rs	Acacia.Editor	struct	BuildStageTiming		pub_fields=stage,component,action,duration_ms	script
 acacia-editor-rs	Acacia.Editor	struct	BundleSizeGroup		pub_fields=name,bytes	script
 acacia-editor-rs	Acacia.Editor	struct	BundleSizeSummary		pub_fields=root,exe_bytes,staticlib_bytes,scripts_bytes,data_bytes,groups,other_bytes,total_bytes	script
+acacia-editor-rs	Acacia.Editor	struct	ConnectionEnd		pub_fields=node,port	script
 acacia-editor-rs	Acacia.Editor	struct	CssStyleDeclaration			script
 acacia-editor-rs	Acacia.Editor	struct	Document			script
 acacia-editor-rs	Acacia.Editor	struct	DomTokenList			script
+acacia-editor-rs	Acacia.Editor	struct	EdgeId			script
+acacia-editor-rs	Acacia.Editor	struct	EdgeKindDescriptor		pub_fields=reference,display_name,properties,port_types	script
 acacia-editor-rs	Acacia.Editor	struct	EditorEvent			script
 acacia-editor-rs	Acacia.Editor	struct	EditorEvents			script
 acacia-editor-rs	Acacia.Editor	struct	EditorGizmos			script
@@ -2931,19 +3432,82 @@ acacia-editor-rs	Acacia.Editor	struct	EditorTools			script
 acacia-editor-rs	Acacia.Editor	struct	EditorWindows			script
 acacia-editor-rs	Acacia.Editor	struct	Element			script
 acacia-editor-rs	Acacia.Editor	struct	FieldHandle			script
+acacia-editor-rs	Acacia.Editor	struct	GraphActionOutcome		pub_fields=commands,open_asset,reveal_node,message	script
+acacia-editor-rs	Acacia.Editor	struct	GraphAssetValue		pub_fields=asset,expected	script
+acacia-editor-rs	Acacia.Editor	struct	GraphCapabilities			script
+acacia-editor-rs	Acacia.Editor	struct	GraphChoice		pub_fields=value,label	script
+acacia-editor-rs	Acacia.Editor	struct	GraphContextAction		pub_fields=id,label,category,shortcut,enabled	script
+acacia-editor-rs	Acacia.Editor	struct	GraphContextActionExecution		pub_fields=edit,open_asset,reveal_node,message	script
+acacia-editor-rs	Acacia.Editor	struct	GraphDiagnostic		pub_fields=severity,code,message,element,property,fixes	script
+acacia-editor-rs	Acacia.Editor	struct	GraphDiagnostics			script
+acacia-editor-rs	Acacia.Editor	struct	GraphDocument		pub_fields=format_version,id,domain,domain_version,settings,nodes,edges,variables,groups,notes,extensions	script
+acacia-editor-rs	Acacia.Editor	struct	GraphEdge		pub_fields=id,kind,from,to,order,properties,extensions	script
+acacia-editor-rs	Acacia.Editor	struct	GraphEdgeLiveState		pub_fields=active,progress	script
+acacia-editor-rs	Acacia.Editor	struct	GraphEditOutcome		pub_fields=transaction_id,revision,created,affected,import_state	script
+acacia-editor-rs	Acacia.Editor	struct	GraphEditor			script
+acacia-editor-rs	Acacia.Editor	struct	GraphEditorSnapshot		pub_fields=session_id,asset_id,source_path,source_hash,revision,document,view,diagnostics,import_state,node_create_options	script
+acacia-editor-rs	Acacia.Editor	struct	GraphEndpoint		pub_fields=node,port	script
+acacia-editor-rs	Acacia.Editor	struct	GraphFragment		pub_fields=format_version,domain,nodes,edges,variables,groups,notes,extensions	script
+acacia-editor-rs	Acacia.Editor	struct	GraphGroup		pub_fields=id,title,bounds,members,extensions	script
+acacia-editor-rs	Acacia.Editor	struct	GraphId			script
+acacia-editor-rs	Acacia.Editor	struct	GraphListValue		pub_fields=element_type,values	script
+acacia-editor-rs	Acacia.Editor	struct	GraphLiveContext		pub_fields=asset_id,document	script
+acacia-editor-rs	Acacia.Editor	struct	GraphLiveReading		pub_fields=authored_revision,targets	script
+acacia-editor-rs	Acacia.Editor	struct	GraphLiveRecord		pub_fields=entity,graph_revision,execution,source_node,payload	script
+acacia-editor-rs	Acacia.Editor	struct	GraphLiveRevision		pub_fields=graph,revision	script
+acacia-editor-rs	Acacia.Editor	struct	GraphLiveSnapshot		pub_fields=session,domain,frame,records	script
+acacia-editor-rs	Acacia.Editor	struct	GraphLiveState		pub_fields=active,frame,targets,target,pinned_target,stale,running_revision,authored_revision,nodes,edges,diagnostic	script
+acacia-editor-rs	Acacia.Editor	struct	GraphLiveTarget		pub_fields=entity,label	script
+acacia-editor-rs	Acacia.Editor	struct	GraphLiveTargetReading		pub_fields=entity,running_revision,stale,nodes,edges,diagnostic	script
+acacia-editor-rs	Acacia.Editor	struct	GraphMapValue		pub_fields=value_type,values	script
+acacia-editor-rs	Acacia.Editor	struct	GraphNode		pub_fields=id,kind,kind_version,position,authored_size,parent,order,properties,ports,extensions	script
+acacia-editor-rs	Acacia.Editor	struct	GraphNodeCreateOption		pub_fields=kind,label,category	script
+acacia-editor-rs	Acacia.Editor	struct	GraphNodeLiveState		pub_fields=status,progress,value,diagnostic	script
+acacia-editor-rs	Acacia.Editor	struct	GraphNodePreviewAnswer		pub_fields=node,payload	script
+acacia-editor-rs	Acacia.Editor	struct	GraphNodePreviewRequest		pub_fields=session,asset_id,node,node_kind	script
+acacia-editor-rs	Acacia.Editor	struct	GraphNodePreviewSpec		pub_fields=node_kind,mode	script
+acacia-editor-rs	Acacia.Editor	struct	GraphNote		pub_fields=id,title,text,position,size,extensions	script
+acacia-editor-rs	Acacia.Editor	struct	GraphPointSurface		pub_fields=node_kind,list,position,label,x_range,y_range	script
+acacia-editor-rs	Acacia.Editor	struct	GraphPort		pub_fields=id,definition,direction,data_type,capacity,default_value,order,extensions	script
+acacia-editor-rs	Acacia.Editor	struct	GraphQuickFix		pub_fields=key,label	script
+acacia-editor-rs	Acacia.Editor	struct	GraphSchema		pub_fields=domain,version,capabilities,types,edges,nodes,templates,settings,variable_types,point_surfaces,node_previews,subgraphs	script
+acacia-editor-rs	Acacia.Editor	struct	GraphSessionHandle			script
+acacia-editor-rs	Acacia.Editor	struct	GraphSessionId			script
+acacia-editor-rs	Acacia.Editor	struct	GraphSessionSummary		pub_fields=session_id,asset_id,source_path,domain,revision,active	script
+acacia-editor-rs	Acacia.Editor	struct	GraphSubgraphDescriptor		pub_fields=asset_id,title,category,ports	script
+acacia-editor-rs	Acacia.Editor	struct	GraphSubgraphPort		pub_fields=direction,name,data_type,default_value	script
+acacia-editor-rs	Acacia.Editor	struct	GraphSubgraphSpec		pub_fields=node_kind,asset_property	script
+acacia-editor-rs	Acacia.Editor	struct	GraphTemplate		pub_fields=reference,display_name,document,name_setting	script
+acacia-editor-rs	Acacia.Editor	struct	GraphTypeDescriptor		pub_fields=reference,display_name,color,variable_type	script
+acacia-editor-rs	Acacia.Editor	struct	GraphVariable		pub_fields=id,name,data_type,scope,default_value,order,extensions	script
+acacia-editor-rs	Acacia.Editor	struct	GraphViewState		pub_fields=pan,zoom,selection,primary	script
+acacia-editor-rs	Acacia.Editor	struct	GroupId			script
 acacia-editor-rs	Acacia.Editor	struct	HandleInteraction		pub_fields=active,hot,change	script
 acacia-editor-rs	Acacia.Editor	struct	InspectorGui			script
 acacia-editor-rs	Acacia.Editor	struct	InspectorTarget			script
+acacia-editor-rs	Acacia.Editor	struct	NodeCapabilities			script
+acacia-editor-rs	Acacia.Editor	struct	NodeId			script
+acacia-editor-rs	Acacia.Editor	struct	NodeKindDescriptor		pub_fields=reference,version,title,category,icon,search_terms,documentation,ports,properties,capabilities,dynamic_ports,semantic_parents,view_key,instance_kind,ordered_children	script
+acacia-editor-rs	Acacia.Editor	struct	NoteId			script
 acacia-editor-rs	Acacia.Editor	struct	OptionsSection		pub_fields=schema,is_registered	script
 acacia-editor-rs	Acacia.Editor	struct	PersistenceFieldSchema		pub_fields=name,type_name	script
 acacia-editor-rs	Acacia.Editor	struct	PersistenceRegistry			script
 acacia-editor-rs	Acacia.Editor	struct	PersistenceTypeSchema		pub_fields=name,display_name,options_type_id,fields	script
+acacia-editor-rs	Acacia.Editor	struct	PortDescriptor		pub_fields=reference,display_name,direction,data_type,capacity,order,orientation,default_value,flags	script
+acacia-editor-rs	Acacia.Editor	struct	PortFlags			script
+acacia-editor-rs	Acacia.Editor	struct	PortId			script
+acacia-editor-rs	Acacia.Editor	struct	PropertyChoice		pub_fields=value,display_name	script
+acacia-editor-rs	Acacia.Editor	struct	PropertyChoiceSource		pub_fields=domain,source,from,filter,filter_from	script
+acacia-editor-rs	Acacia.Editor	struct	PropertyDescriptor		pub_fields=reference,display_name,value_type,default_value,required,choices,blank,element,choice_source	script
 acacia-editor-rs	Acacia.Editor	struct	SaveBrowser			script
 acacia-editor-rs	Acacia.Editor	struct	SaveBrowserEntry		pub_fields=slot,has_metadata	script
 acacia-editor-rs	Acacia.Editor	struct	ToolDrawContext			script
 acacia-editor-rs	Acacia.Editor	struct	ToolKeyEvent		pub_fields=key,pressed,modifiers	script
 acacia-editor-rs	Acacia.Editor	struct	ToolModifiers		pub_fields=shift,control,alt,meta	script
 acacia-editor-rs	Acacia.Editor	struct	ToolPointerEvent		pub_fields=phase,button,modifiers,position,ray_origin,ray_direction,view_projection,view_size	script
+acacia-editor-rs	Acacia.Editor	struct	TransactionId			script
+acacia-editor-rs	Acacia.Editor	struct	VariableId			script
+acacia-editor-rs	Acacia.Editor	struct	VariableTypeDescriptor		pub_fields=data_type,display_name,default_value	script
 acacia-editor-rs	Acacia.Editor	struct	WindowHandle			script
 acacia-editor-rs	Acacia.Editor	struct	WindowProperties			script
 acacia-editor-rs	Acacia.Editor	trait	AssetPostprocessor			script
@@ -2955,6 +3519,9 @@ acacia-editor-rs	Acacia.Editor	trait	EditorOverlay			script
 acacia-editor-rs	Acacia.Editor	trait	EditorTool			script
 acacia-editor-rs	Acacia.Editor	trait	EditorWindow			script
 acacia-editor-rs	Acacia.Editor	trait	FieldDrawer			script
+acacia-editor-rs	Acacia.Editor	trait	GraphLiveAdapter			script
+acacia-editor-rs	Acacia.Editor	trait	GraphNodePreviewProvider			script
+acacia-editor-rs	Acacia.Editor	trait	GraphSchemaProvider			script
 acacia-editor-rs	Acacia.Editor	trait	InspectorValue			script
 acacia-editor-rs	Acacia.Editor	trait	InspectorWriteValue			script
 acacia-editor-rs	Acacia.Editor	trait	SettingsPage			script
@@ -2982,6 +3549,15 @@ acacia-editor-rs	Acacia.Editor	variant	BuildTarget	SteamOS	unit	script
 acacia-editor-rs	Acacia.Editor	variant	BuildTarget	Ubuntu	unit	script
 acacia-editor-rs	Acacia.Editor	variant	BuildTarget	Web	unit	script
 acacia-editor-rs	Acacia.Editor	variant	BuildTarget	Windows	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ConnectionDecision	Allowed	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ConnectionDecision	Rejected	data	script
+acacia-editor-rs	Acacia.Editor	variant	DiagnosticSeverity	Error	unit	script
+acacia-editor-rs	Acacia.Editor	variant	DiagnosticSeverity	Info	unit	script
+acacia-editor-rs	Acacia.Editor	variant	DiagnosticSeverity	Warning	unit	script
+acacia-editor-rs	Acacia.Editor	variant	DynamicPortPolicy	Inputs	unit	script
+acacia-editor-rs	Acacia.Editor	variant	DynamicPortPolicy	InputsAndOutputs	unit	script
+acacia-editor-rs	Acacia.Editor	variant	DynamicPortPolicy	None	unit	script
+acacia-editor-rs	Acacia.Editor	variant	DynamicPortPolicy	Outputs	unit	script
 acacia-editor-rs	Acacia.Editor	variant	EditorContextError	CommandCallback	data	script
 acacia-editor-rs	Acacia.Editor	variant	EditorContextError	CommandNotExecutable	data	script
 acacia-editor-rs	Acacia.Editor	variant	EditorContextError	DecodeSnapSettings	data	script
@@ -3040,6 +3616,91 @@ acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	TooManyRepaintRequests	
 acacia-editor-rs	Acacia.Editor	variant	GizmoDrawError	NonFiniteValue	unit	script
 acacia-editor-rs	Acacia.Editor	variant	GizmoDrawError	OutsideDrawCallback	unit	script
 acacia-editor-rs	Acacia.Editor	variant	GizmoDrawError	ZeroVector	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphActionError	Domain	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphActionError	InvalidTarget	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphActionError	UnknownAction	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphActionError	Unsupported	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	Connect	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	CreateGroup	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	CreateNode	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	CreateNote	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	CreatePort	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	CreateVariable	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	DeleteElements	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	DeleteVariable	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	Disconnect	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	EditNote	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	MoveIntoGroup	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	MoveNodes	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	MoveNote	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	PasteFragment	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	RemoveFromGroup	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	RemovePort	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	RenameVariable	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	ReorderChildren	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	ReorderPort	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	ReplaceConnection	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	ResizeNode	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	ResizeNote	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	SetEdgeProperty	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	SetGraphSetting	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	SetGroupBounds	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	SetNodeParent	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	SetNodeProperty	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	SetPortDefault	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphCommand	SetVariableDefault	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphContextTarget	Canvas	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphContextTarget	Edge	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphContextTarget	Node	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphContextTarget	Port	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphContextTarget	Selection	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphEditorError	DecodeResponse	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphEditorError	EditorContext	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphEditorError	EncodeRequest	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphEditorError	InvalidAssetId	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphEditorError	InvalidElementId	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphEditorError	InvalidSessionId	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphEditorError	MissingField	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphEditorError	UnexpectedValue	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphElementId	Edge	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphElementId	Group	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphElementId	Node	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphElementId	Note	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphElementId	Port	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphElementId	Variable	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphImportState	Failed	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphImportState	Imported	unit	script
+acacia-editor-rs	Acacia.Editor	variant	GraphImportState	NotAttempted	unit	script
+acacia-editor-rs	Acacia.Editor	variant	GraphLiveStatus	Active	unit	script
+acacia-editor-rs	Acacia.Editor	variant	GraphLiveStatus	Failed	unit	script
+acacia-editor-rs	Acacia.Editor	variant	GraphLiveStatus	Inactive	unit	script
+acacia-editor-rs	Acacia.Editor	variant	GraphLiveStatus	Succeeded	unit	script
+acacia-editor-rs	Acacia.Editor	variant	GraphNodePreviewMode	None	unit	script
+acacia-editor-rs	Acacia.Editor	variant	GraphNodePreviewMode	Summary	unit	script
+acacia-editor-rs	Acacia.Editor	variant	GraphNodePreviewMode	Texture2D	unit	script
+acacia-editor-rs	Acacia.Editor	variant	GraphNodePreviewPayload	Pending	unit	script
+acacia-editor-rs	Acacia.Editor	variant	GraphNodePreviewPayload	Rgba8	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphNodePreviewPayload	Summary	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphNodePreviewPayload	Unavailable	unit	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	Asset	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	Bool	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	Color	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	Enum	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	F64	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	Flags	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	Graph	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	I64	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	List	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	Map	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	Node	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	Opaque	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	Rect	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	String	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	U64	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	Variable	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	Vec2	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	Vec3	data	script
+acacia-editor-rs	Acacia.Editor	variant	GraphValue	Vec4	data	script
 acacia-editor-rs	Acacia.Editor	variant	HandleChange	Changed	unit	script
 acacia-editor-rs	Acacia.Editor	variant	HandleChange	Ended	unit	script
 acacia-editor-rs	Acacia.Editor	variant	HandleChange	None	unit	script
@@ -3056,6 +3717,13 @@ acacia-editor-rs	Acacia.Editor	variant	InspectorTargetError	EncodeField	data	scr
 acacia-editor-rs	Acacia.Editor	variant	InspectorTargetError	InvalidPath	data	script
 acacia-editor-rs	Acacia.Editor	variant	InspectorTargetError	MissingField	data	script
 acacia-editor-rs	Acacia.Editor	variant	InspectorTargetError	UnsupportedValueType	unit	script
+acacia-editor-rs	Acacia.Editor	variant	PortCapacity	Multi	unit	script
+acacia-editor-rs	Acacia.Editor	variant	PortCapacity	None	unit	script
+acacia-editor-rs	Acacia.Editor	variant	PortCapacity	Single	unit	script
+acacia-editor-rs	Acacia.Editor	variant	PortDirection	Input	unit	script
+acacia-editor-rs	Acacia.Editor	variant	PortDirection	Output	unit	script
+acacia-editor-rs	Acacia.Editor	variant	PortOrientation	Horizontal	unit	script
+acacia-editor-rs	Acacia.Editor	variant	PortOrientation	Vertical	unit	script
 acacia-editor-rs	Acacia.Editor	variant	PropertyValue	Array	data	script
 acacia-editor-rs	Acacia.Editor	variant	PropertyValue	Enum	data	script
 acacia-editor-rs	Acacia.Editor	variant	PropertyValue	Node	data	script
@@ -3081,13 +3749,84 @@ acacia-editor-rs	Acacia.Editor	variant	ToolResponse	Handled	unit	script
 acacia-editor-rs	Acacia.Editor	variant	ToolResponse	Ignored	unit	script
 acacia-editor-rs	Acacia.Editor	variant	ValidationResult	Ok	unit	script
 acacia-editor-rs	Acacia.Editor	variant	ValidationResult	Refuse	data	script
+acacia-editor-rs	Acacia.Editor	variant	VariableScope	Input	unit	script
+acacia-editor-rs	Acacia.Editor	variant	VariableScope	Local	unit	script
+acacia-editor-rs	Acacia.Editor	variant	VariableScope	Output	unit	script
 acacia-editor-rs	Acacia.Editor	variant_field	AssetPreviewState::Ready	detail		script
 acacia-editor-rs	Acacia.Editor	variant_field	AssetPreviewState::Ready	message		script
+acacia-editor-rs	Acacia.Editor	variant_field	ConnectionDecision::Rejected	code		script
+acacia-editor-rs	Acacia.Editor	variant_field	ConnectionDecision::Rejected	message		script
 acacia-editor-rs	Acacia.Editor	variant_field	EditorContextError::CommandCallback	detail		script
 acacia-editor-rs	Acacia.Editor	variant_field	EditorContextError::CommandCallback	id		script
 acacia-editor-rs	Acacia.Editor	variant_field	EditorContextError::CommandNotExecutable	id		script
 acacia-editor-rs	Acacia.Editor	variant_field	EditorWindowError::DuplicateWindowId	id		script
 acacia-editor-rs	Acacia.Editor	variant_field	GizmoDrawError::ZeroVector	field		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphActionError::InvalidTarget	reason		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphActionError::UnknownAction	id		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphActionError::Unsupported	reason		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::Connect	edge		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::CreateGroup	group		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::CreateNode	node		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::CreateNote	note		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::CreatePort	node		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::CreatePort	port		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::CreateVariable	variable		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::DeleteElements	elements		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::DeleteVariable	variable		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::Disconnect	edge		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::EditNote	note		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::EditNote	text		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::EditNote	title		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::MoveIntoGroup	group		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::MoveIntoGroup	nodes		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::MoveNodes	positions		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::MoveNote	note		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::MoveNote	position		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::PasteFragment	fragment		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::PasteFragment	offset		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::PasteFragment	parent		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::RemoveFromGroup	group		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::RemoveFromGroup	nodes		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::RemovePort	node		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::RemovePort	port		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::RenameVariable	name		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::RenameVariable	variable		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::ReorderChildren	children		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::ReorderChildren	parent		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::ReorderPort	node		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::ReorderPort	order		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::ReorderPort	port		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::ReplaceConnection	edge		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::ResizeNode	node		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::ResizeNode	size		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::ResizeNote	note		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::ResizeNote	size		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetEdgeProperty	edge		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetEdgeProperty	property		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetEdgeProperty	value		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetGraphSetting	setting		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetGraphSetting	value		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetGroupBounds	bounds		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetGroupBounds	group		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetNodeParent	node		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetNodeParent	order		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetNodeParent	parent		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetNodeProperty	node		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetNodeProperty	property		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetNodeProperty	value		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetPortDefault	node		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetPortDefault	port		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetPortDefault	value		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetVariableDefault	value		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphCommand::SetVariableDefault	variable		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphContextTarget::Canvas	position		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphEditorError::MissingField	field		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphEditorError::UnexpectedValue	field		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphNodePreviewPayload::Rgba8	height		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphNodePreviewPayload::Rgba8	pixels		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphNodePreviewPayload::Rgba8	width		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphNodePreviewPayload::Summary	detail		script
+acacia-editor-rs	Acacia.Editor	variant_field	GraphNodePreviewPayload::Summary	text		script
 acacia-editor-rs	Acacia.Editor	variant_field	InspectorFieldError::MissingAttributeArgument	name		script
 acacia-editor-rs	Acacia.Editor	variant_field	InspectorTargetError::InvalidPath	path		script
 acacia-editor-rs	Acacia.Editor	variant_field	InspectorTargetError::MissingField	field		script
@@ -6478,6 +7217,8 @@ acacia-script-rs	Acacia.Editor	attribute		draw_gizmo	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		editor_tool	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		editor_window	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		field_drawer	proc_macro_attribute	script
+acacia-script-rs	Acacia.Editor	attribute		graph_live_adapter	proc_macro_attribute	script
+acacia-script-rs	Acacia.Editor	attribute		graph_node_preview_provider	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		graph_schema	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		menu_item	proc_macro_attribute	script
 acacia-script-rs	Acacia.Editor	attribute		on_code_deinitializing	proc_macro_attribute	script
