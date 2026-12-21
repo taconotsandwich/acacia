@@ -133,3 +133,86 @@ fn anchored_sizes_override_deferred_width_height_and_margin() {
     assert!((after.height - 60.0).abs() < 0.01);
     assert!((after.x - 15.0).abs() < 0.01);
 }
+
+#[test]
+fn stretch_min_and_max_limits_resolve_against_definite_and_indefinite_parents() {
+    let mut tree = LayoutTree::new();
+    let root = tree.add_test_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(100.0),
+            height: LengthPercentageAuto::Px(120.0),
+            ..Default::default()
+        }),
+        0,
+    );
+    let min_w = tree.add_test_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(25.0),
+            min_width: LengthPercentageAuto::Stretch,
+            height: LengthPercentageAuto::Px(10.0),
+            margin: Sides {
+                left: LengthPercentageAuto::Auto,
+                right: LengthPercentageAuto::Auto,
+                top: LengthPercentageAuto::Px(0.0),
+                bottom: LengthPercentageAuto::Px(0.0),
+            },
+            ..Default::default()
+        }),
+        1,
+    );
+    let max_h = tree.add_test_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(20.0),
+            height: LengthPercentageAuto::Px(200.0),
+            max_height: LengthPercentageAuto::Stretch,
+            ..Default::default()
+        }),
+        2,
+    );
+    tree.add_child(root, min_w);
+    tree.add_child(root, max_h);
+    tree.compute(800.0, 600.0);
+    assert!((tree.layout(min_w).width - 100.0).abs() < 0.01);
+    assert!((tree.layout(min_w).x - 0.0).abs() < 0.01);
+    assert!((tree.layout(max_h).height - 120.0).abs() < 0.01);
+
+    let mut flex_tree = LayoutTree::new();
+    let col = flex_tree.add_test_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            width: LengthPercentageAuto::Px(200.0),
+            min_height: LengthPercentageAuto::Px(100.0),
+            ..Default::default()
+        }),
+        0,
+    );
+    let item = flex_tree.add_test_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            min_height: LengthPercentageAuto::Stretch,
+            flex_basis: LengthPercentageAuto::Px(0.0),
+            ..Default::default()
+        }),
+        1,
+    );
+    let inner = flex_tree.add_test_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(20.0),
+            height: LengthPercentageAuto::Px(30.0),
+            ..Default::default()
+        }),
+        2,
+    );
+    flex_tree.add_child(item, inner);
+    flex_tree.add_child(col, item);
+    flex_tree.compute(800.0, 600.0);
+    assert!(
+        (flex_tree.layout(item).height - 0.0).abs() < 0.01,
+        "indefinite min-height: stretch on a flex item resolves to 0, not automatic min size"
+    );
+}

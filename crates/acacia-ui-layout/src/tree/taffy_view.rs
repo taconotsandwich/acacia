@@ -319,7 +319,7 @@ where
             };
             let mut eval_horizontal = |view: &mut Self, limit: DeferredLimit| -> Option<f32> {
                 let outer = match limit {
-                    DeferredLimit::Calc(_) => return None,
+                    DeferredLimit::Calc(_) | DeferredLimit::Stretch => return None,
                     DeferredLimit::MinContent => {
                         *min_c.get_or_insert_with(|| probe_width(view, AvailableSpace::MinContent))
                     }
@@ -399,7 +399,7 @@ where
             };
             let mut eval_vertical = |view: &mut Self, limit: DeferredLimit| -> Option<f32> {
                 let outer = match limit {
-                    DeferredLimit::Calc(_) => return None,
+                    DeferredLimit::Calc(_) | DeferredLimit::Stretch => return None,
                     DeferredLimit::MinContent => {
                         *min_c.get_or_insert_with(|| probe_height(view, AvailableSpace::MinContent))
                     }

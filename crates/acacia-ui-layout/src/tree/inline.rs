@@ -165,6 +165,8 @@ impl InlineContext<'_, '_, '_> {
         let style = &self.tree.node(child).style;
         let margin = style.margin.resolve_or_zero(basis, |_, _| 0.0);
         let auto_width = style.size.width.is_auto();
+        let stretch_width = style.size.width.is_stretch();
+        let stretch_height = style.size.height.is_stretch();
         let room = if available.is_finite() {
             (available - margin.left - margin.right).max(0.0)
         } else {
@@ -197,7 +199,9 @@ impl InlineContext<'_, '_, '_> {
             .size
             .width
         };
-        let width = if auto_width {
+        let width = if stretch_width && let Some(cb_w) = parent_size.width {
+            (cb_w - margin.left - margin.right).max(0.0)
+        } else if auto_width {
             let max_content = measure(&mut view, AvailableSpace::MaxContent);
             if max_content <= room {
                 max_content
@@ -208,6 +212,11 @@ impl InlineContext<'_, '_, '_> {
             measure(&mut view, AvailableSpace::Definite(room))
         } else {
             measure(&mut view, AvailableSpace::MaxContent)
+        };
+        let known_height = if stretch_height {
+            parent_size.height.map(|h| (h - margin.top - margin.bottom).max(0.0))
+        } else {
+            None
         };
         // The box is laid out in full even when the context is only being
         // measured: the line it sits on aligns to its last line box, which
@@ -221,11 +230,11 @@ impl InlineContext<'_, '_, '_> {
                 axis: RequestedAxis::Both,
                 known_dimensions: Size {
                     width: Some(width),
-                    height: None,
+                    height: known_height,
                 },
                 known_dimensions_are_definite: Size {
                     width: true,
-                    height: false,
+                    height: known_height.is_some(),
                 },
                 parent_size,
                 available_space: Size {

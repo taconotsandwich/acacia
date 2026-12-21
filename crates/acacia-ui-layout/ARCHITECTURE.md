@@ -35,7 +35,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/tree/table.rs`, `src/tree/table/` | table layout: `grid` (captions, columns, row groups in display order, rows, cell slots), `sizing` (cell width bounds, automatic and fixed column widths), row heights, collapsed borders and placement |
 | `table` | `TableBox`, `TableRole`, `TableFormat`, `TableCellSpec`, `CellAlign`, `TableSpans`, `table_box`, and the `TableGeometry` (with `CollapsedBorders` and `CollapsedSegment`) a laid-out table reports |
 | `convert` | `computed_to_taffy`, `computed_to_taffy_for_element`, `scrollbar_bar_thickness`, `establishes_fixed_containing_block` |
-| `calc_style` | `LayoutStyle`: a `taffy::Style` with deferred mixed `calc()` lengths and intrinsic `min`/`max` limits (`NodeCalc`), and measured `anchor()` insets |
+| `calc_style` | `LayoutStyle`: a `taffy::Style` with deferred mixed `calc()` lengths and intrinsic/`stretch` `min`/`max` limits (`NodeCalc`), and measured `anchor()` insets |
 | `order` | `VisualOrder` and `orders_children` |
 | `dirty` | `DirtyFlags` and its mapping from `UIDamage` |
 

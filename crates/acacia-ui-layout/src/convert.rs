@@ -22,10 +22,10 @@ fn convert_limit_slot(value: &LengthPercentageAuto) -> (taffy::LengthPercentageA
         LengthPercentageAuto::MinContent => (taffy::LengthPercentageAuto::auto(), Some(DeferredLimit::MinContent)),
         LengthPercentageAuto::MaxContent => (taffy::LengthPercentageAuto::auto(), Some(DeferredLimit::MaxContent)),
         LengthPercentageAuto::FitContent => (taffy::LengthPercentageAuto::auto(), Some(DeferredLimit::FitContent)),
-        LengthPercentageAuto::Auto
-        | LengthPercentageAuto::None
-        | LengthPercentageAuto::Content
-        | LengthPercentageAuto::Stretch => (taffy::LengthPercentageAuto::auto(), None),
+        LengthPercentageAuto::Stretch => (taffy::LengthPercentageAuto::auto(), Some(DeferredLimit::Stretch)),
+        LengthPercentageAuto::Auto | LengthPercentageAuto::None | LengthPercentageAuto::Content => {
+            (taffy::LengthPercentageAuto::auto(), None)
+        }
     }
 }
 
