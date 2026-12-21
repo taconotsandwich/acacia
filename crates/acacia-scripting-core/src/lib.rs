@@ -25,6 +25,8 @@ pub const DOTNET_HOSTFXR_MARKER_FILE: &str = ".acacia-hostfxr-path";
 #[cfg(feature = "managed")]
 pub mod bootstrap_error;
 #[cfg(feature = "managed")]
+pub mod checked_write;
+#[cfg(feature = "managed")]
 pub mod conversions;
 #[cfg(feature = "managed")]
 pub mod data_dispatch;
