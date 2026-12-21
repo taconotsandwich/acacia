@@ -8,14 +8,6 @@ using Acacia;
     "A Rust derive attribute for entity fields a clone redirects; C# components are plain classes."
 )]
 [assembly: NoCSharpTwin(
-    "acacia_ecs::ActivityPolicy::KIND",
-    "The Rust derive fills in this constant; C# declares the policy through an attribute."
-)]
-[assembly: NoCSharpTwin(
-    "acacia_ecs::ActivityPolicy::item",
-    "The Rust derive fills in this method; C# declares the policy through an attribute."
-)]
-[assembly: NoCSharpTwin(
     "acacia_ecs::Component::CLONE",
     "The Rust Component derive fills in this constant; C# declares components as classes."
 )]
