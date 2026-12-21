@@ -12,7 +12,7 @@ use glam::Vec2;
 #[test]
 fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
     crate::initialize_editor_registry();
-    use acacia_tilemap::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, Tileset2D};
+    use acacia_tilemap::{TileCell2D, TileData2D, TileDef2D, Tilemap2D};
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };
@@ -21,14 +21,14 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
     let atlas = counter_atlas(&mut renderer);
     let tileset = Handle::new(AssetId::new());
     tileset.set_loading();
-    tileset.set_loaded(Tileset2D {
+    tileset.set_loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
         atlas,
-        tile_size: glam::UVec2::splat(16),
-        tiles: vec![TileDef2D::from_rect(acacia_core::Aabb2D::new(
+        glam::UVec2::splat(16),
+        vec![TileDef2D::from_rect(acacia_core::Aabb2D::new(
             Vec2::ZERO,
             Vec2::splat(16.0),
         ))],
-    });
+    ));
     let second_layer = acacia_ecs::RenderLayers(1 << 1);
     let mut maps = Vec::new();
     for layers in [

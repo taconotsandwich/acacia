@@ -382,7 +382,10 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
             "the other layer remains sharp at {samples}x"
         );
         app.world.get_component_mut::<Camera3D>(camera).unwrap().zone_layers = 1;
-        app.world.get_component_mut::<Zone3D>(zone).unwrap().profile = loaded(profile(0.0));
+        app.world
+            .get_component_mut::<Zone3D>(zone)
+            .unwrap()
+            .set_profile(loaded(profile(0.0)));
         let capped = render(&mut app, &target, &gpu);
         assert_eq!(outside, capped, "a zero zone radius removes the blur");
     }

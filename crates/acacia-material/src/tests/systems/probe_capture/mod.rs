@@ -39,7 +39,10 @@ fn planned_probe_receiver_retains_actual_query_and_unjittered_camera() {
         &zones.query,
         acacia_zone::ZoneQuery::Query3D(query) if query.point() == position
     ));
-    assert_eq!(zones.query.layers(), acacia_zone::ZoneLayerMask::ALL);
+    assert_eq!(
+        acacia_zone::engine::zone_query_layers(&zones.query),
+        acacia_zone::ZoneLayerMask::ALL
+    );
     assert_eq!(zones.anchor, None);
     assert_eq!(planned.job.camera.culling_mask, 3);
     assert_eq!(receiver.inverse_view_projection, planned.view.view_projection.inverse());

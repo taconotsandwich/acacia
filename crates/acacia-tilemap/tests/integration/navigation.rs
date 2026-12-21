@@ -46,11 +46,11 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     wall.collision = Some(TileCollision2D::Full);
     let tileset = Handle::<Tileset2D>::new(AssetId::new());
     tileset.set_loading();
-    tileset.set_loaded(Tileset2D {
-        atlas: Handle::<TextureAtlas>::new(AssetId::new()),
-        tile_size: UVec2::splat(16),
-        tiles: vec![floor, wall],
-    });
+    tileset.set_loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
+        Handle::<TextureAtlas>::new(AssetId::new()),
+        UVec2::splat(16),
+        vec![floor, wall],
+    ));
     let map = Tilemap2D::with_tiles(
         tileset,
         Handle::<TileData2D>::new(AssetId::new()),

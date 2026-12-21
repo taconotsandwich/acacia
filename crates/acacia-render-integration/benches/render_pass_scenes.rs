@@ -647,21 +647,21 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
     .unwrap();
     let columns = TILE_ATLAS / tile.x;
     let tiles = columns * (TILE_ATLAS / tile.y);
-    let tileset = loaded(Tileset2D {
-        atlas: loaded(TextureAtlas {
+    let tileset = loaded(acacia_tilemap::engine::tilemap2d::new_tileset_2d(
+        loaded(TextureAtlas {
             gpu_texture: Some(texture),
             width: TILE_ATLAS,
             height: TILE_ATLAS,
             ..Default::default()
         }),
-        tile_size: tile,
-        tiles: (0..tiles)
+        tile,
+        (0..tiles)
             .map(|index| {
                 let min = (UVec2::new(index % columns, index / columns) * tile).as_vec2();
                 TileDef2D::from_rect(Aabb2D::new(min, min + tile.as_vec2()))
             })
             .collect(),
-    });
+    ));
 
     app.world.register_component::<Tilemap2D>("Tilemap2D");
     for layer in 0..layers {

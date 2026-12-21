@@ -89,7 +89,7 @@ fn registered_profile_roundtrips_and_blends_authored_atmosphere_fields() {
         .encode()
         .unwrap();
     let registry = app.world.resource::<acacia_zone::ZoneOverrideRegistry>();
-    let loaded = ZoneProfile::decode(&document, &registry).unwrap();
+    let loaded = acacia_zone::engine::decode_zone_profile(&document, &registry).unwrap();
     assert_eq!(
         loaded.get(&registry.register::<AtmosphereOverride>().unwrap()).unwrap(),
         Some(value.clone())

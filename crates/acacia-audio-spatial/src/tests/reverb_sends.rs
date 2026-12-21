@@ -131,9 +131,9 @@ fn compile_world(
     Zones::prepare(world);
     let bindings = world.resource::<AudioZoneBindings>().clone();
     #[cfg(feature = "dimension-2d")]
-    let snap_2d = Zones::snapshot_2d(world);
+    let snap_2d = acacia_zone::engine::snapshot_2d(world);
     #[cfg(feature = "dimension-3d")]
-    let snap_3d = Zones::snapshot_3d(world);
+    let snap_3d = acacia_zone::engine::snapshot_3d(world);
     compile_audio_reverb_zones(
         previous,
         &bindings,

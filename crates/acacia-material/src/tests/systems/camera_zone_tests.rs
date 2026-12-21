@@ -29,7 +29,10 @@ fn camera_jobs_carry_their_zone_position_and_layers() {
     assert_eq!(output.camera_entity(), Some(entity));
     let query = output.zone_query().expect("camera output carries zone query");
     assert!(matches!(&query, ZoneQuery::Query3D(q) if q.point() == position));
-    assert_eq!(query.layers(), ZoneLayerMask::new(0b1010));
+    assert_eq!(
+        acacia_zone::engine::zone_query_layers(query),
+        ZoneLayerMask::new(0b1010)
+    );
     assert_eq!(output.zone_anchor(), None);
 }
 

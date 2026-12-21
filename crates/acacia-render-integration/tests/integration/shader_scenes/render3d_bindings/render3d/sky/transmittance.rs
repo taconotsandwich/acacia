@@ -90,7 +90,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                     ("overrides".into(), Value::Array(vec![Value::Table(entry)])),
                                 ]));
                                 let registry = app.world.resource::<ZoneOverrideRegistry>();
-                                let loaded = ZoneProfile::decode(
+                                let loaded = acacia_zone::engine::decode_zone_profile(
                                     &acacia_binary::binary_value::encode(&document).unwrap(),
                                     &registry,
                                 )

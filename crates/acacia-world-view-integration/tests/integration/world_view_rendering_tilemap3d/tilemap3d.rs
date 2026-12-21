@@ -62,7 +62,7 @@ fn viewport_world_draws_a_tilemap3d_from_the_project_import_store() {
     record_import_output(
         dir.path(),
         tile_data_id,
-        &tile_data.to_bytes().unwrap(),
+        &acacia_tilemap::engine::tilemap3d::tile_data_3d_to_bytes(&tile_data).unwrap(),
         TileData3D::TYPE_NAME,
     );
 
