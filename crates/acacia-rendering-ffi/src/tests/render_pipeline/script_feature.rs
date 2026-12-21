@@ -123,7 +123,7 @@ fn submit_script_feature_passes_rejects_bad_version_unknown_command_and_invalid_
 
     let mut bad_version = Vec::new();
     bad_version.extend_from_slice(&PASS_BUFFER_MAGIC);
-    bad_version.extend_from_slice(&42_u16.to_le_bytes());
+    bad_version.extend_from_slice(&(PASS_BUFFER_VERSION + 1).to_le_bytes());
     bad_version.extend_from_slice(&0_u16.to_le_bytes());
     bad_version.extend_from_slice(&0_u32.to_le_bytes());
 

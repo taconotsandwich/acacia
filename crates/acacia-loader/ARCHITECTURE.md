@@ -82,8 +82,6 @@ runs `enforce_memory_budget` every 30 frames.
    error, as are the packed catalog, the runtime manifest or the content
    image with a bad magic, an unknown version or trailing bytes. Without
    `lz4` or `zstd`, a group with that compression fails to decompress.
-   The runtime manifest reader also reads version 0, whose one optional
-   default per camera kind becomes the defaults list, with no levels.
 3. Providers are asked in order and the first that holds the entry
    wins. `HttpProvider` claims every entry, so it belongs last.
    `ComposableCatalog` resolves an id to the last catalog added.

@@ -78,6 +78,8 @@ to the user. List each under Decisions in your report.
 - Adding, removing or changing a verifier step or tier.
 - Designing, redesigning or changing a system's public API: Rust, C# or
   C ABI. The acacia-api skill says what the proposal holds.
+- Bumping any schema, format or ABI version: all versions stay `0` unless
+  explicitly approved; update content and manifests at `0`.
 - Adding, removing or upgrading a dependency.
 - Patching a dependency: `[patch]`, `[replace]`, a git override, a
   vendored fork or a file under `vendor/` that replaces a dependency's
