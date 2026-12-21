@@ -11,6 +11,7 @@ path = "src/bin/naming_policy.rs"
 
 [dependencies]
 acacia-dev-support = { path = "../acacia-dev-support" }
+acacia-engine-packages = { path = "../acacia-engine-packages" }
 cargo_metadata = { workspace = true }
 syn = { version = "=3.0.9", features = ["full", "visit"] }
 toml = { workspace = true, features = ["parse"] }

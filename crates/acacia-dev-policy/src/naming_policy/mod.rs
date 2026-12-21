@@ -14,6 +14,7 @@ pub mod rust_public_api;
 pub mod script_crates;
 pub mod script_module;
 pub mod script_seed;
+pub mod script_surface_audit;
 pub mod type_alias;
 pub mod vague_error_variant;
 
