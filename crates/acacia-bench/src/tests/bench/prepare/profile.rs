@@ -111,6 +111,7 @@ fn scoped_targets_require_their_own_packages_and_expand_local_features() {
             "acacia-editor",
             "acacia-input",
             "acacia-rendering",
+            "acacia-script-rs",
             "acacia-ui",
             "acacia-window"
         ]
