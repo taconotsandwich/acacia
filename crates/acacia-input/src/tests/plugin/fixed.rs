@@ -1,11 +1,11 @@
-fn u8_reader(input: &mut InputResource, map: crate::MapId) -> u64 {
+fn u8_reader(input: &mut InputState, map: crate::MapId) -> u64 {
     input
         .allocate_fixed_reader(input.primary_user(), map)
         .unwrap()
 }
 
 fn u8_read(
-    input: &mut InputResource,
+    input: &mut InputState,
     reader: &mut u64,
     action: ActionId,
     tick: u64,
@@ -14,7 +14,7 @@ fn u8_read(
     let mut fixed = acacia_ecs::FixedTimestep::new();
     fixed.tick_count = tick;
     world.insert_resource(fixed);
-    world.insert_resource(std::mem::take(input));
+    world.insert_resource(std::mem::take(input).into_input());
     let prepared = crate::fixed::prepare_world_frame(&world, *reader).unwrap();
     let sample = prepared
         .frame
@@ -31,11 +31,10 @@ fn u8_read(
         tick: prepared.frame.tick,
         overrun: prepared.frame.overrun,
     };
-    world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(world.resource_mut::<Input>())
         .commit_fixed_frame(prepared)
         .unwrap();
-    *input = world.remove_resource::<InputResource>().unwrap();
+    *input = InputState::from_input(world.remove_resource::<Input>().unwrap());
     result
 }
 
@@ -50,7 +49,7 @@ struct U8TestSample {
     overrun: bool,
 }
 
-fn u8_resource() -> InputResource {
+fn u8_resource() -> InputState {
     u4_resource(
         r#"
 [maps.Gameplay]

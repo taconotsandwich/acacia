@@ -7,7 +7,6 @@ use crate::ffi_types::{
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
-use acacia_scripting_core::ffi::access::read_resource_optional;
 
 use super::options::FfiAudioPlayOptions;
 use super::playback_common::Playback;
@@ -146,7 +145,7 @@ pub extern "C" fn acacia_audio_voice_set_granular(voice: u32, options: In<'_, Ff
 }
 
 fn read<T>(f: impl FnOnce(&AudioState) -> Result<T, acacia_audio_core::AudioError>) -> Result<T, StatusCode> {
-    read_resource_optional::<AudioState, _>(f)
+    crate::read_audio_optional(f)
         .flatten()
         .ok_or_else(|| {
             set_last_error("AudioState resource or world not found");

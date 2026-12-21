@@ -32,11 +32,11 @@ fn u9_provider(events: &[(u32, &str, InputValue)]) -> MockProvider {
     provider
 }
 
-fn u9_event_app(mut input: InputResource, events: &[(u32, &str, InputValue)]) -> App {
+fn u9_event_app(mut input: InputState, events: &[(u32, &str, InputValue)]) -> App {
     input.set_provider(Box::new(u9_provider(events)));
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
-    app.add_resource(input);
+    app.add_resource(input.into_input());
     app.add_plugin(InputPlugin);
     app.add_resource(U9ActionReads::default());
     app.add_system(Phase::Update, u9_first_reader);
@@ -106,8 +106,7 @@ fn two_systems_both_read_every_action_event() {
 }
 
 fn u9_queue_events(app: &mut App, events: &[(u32, &str, InputValue)]) {
-    app.world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(app.world.resource_mut::<Input>())
         .set_provider(Box::new(u9_provider(events)));
 }
 
@@ -204,8 +203,7 @@ fn rejected_injected_input_does_not_republish_previous_action_events() {
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     let mut app = u9_event_app(input, &[(10, "Gamepad/South", InputValue::Bool(true))]);
     app.update();
-    app.world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(app.world.resource_mut::<Input>())
         .user_mut(user)
         .unwrap()
         .inject_frame_input(FrameInput {
@@ -232,7 +230,7 @@ fn rejected_injected_input_does_not_republish_previous_action_events() {
         vec![3, 0, 0]
     );
     assert_eq!(reads.second, reads.first);
-    assert_eq!(app.world.resource::<InputResource>().frame, 1);
+    assert_eq!(app.world.resource::<Input>().frame_number(), 1);
 }
 
 #[test]
@@ -401,7 +399,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Position"}
     input.set_provider(Box::new(provider));
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
-    app.add_resource(input);
+    app.add_resource(input.into_input());
     app.add_plugin(InputPlugin);
     app.add_resource(U9ActionReads::default());
     app.add_system(Phase::Update, u9_first_reader);
@@ -412,8 +410,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Position"}
         control_path: "Keyboard/KeyQ".into(),
         value: InputValue::Bool(true),
     });
-    app.world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(app.world.resource_mut::<Input>())
         .set_provider(Box::new(provider));
     app.update();
     let reads = app.world.resource::<U9ActionReads>();
@@ -451,8 +448,7 @@ interaction="Hold(0.4)"
         .into_iter()
         .filter(|device| device.id != InputDeviceId(10))
         .collect();
-    app.world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(app.world.resource_mut::<Input>())
         .set_provider(Box::new(MockProvider::with_devices(devices)));
     app.update();
     let reads = app.world.resource::<U9ActionReads>();

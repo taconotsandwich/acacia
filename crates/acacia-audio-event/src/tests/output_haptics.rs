@@ -1,6 +1,6 @@
 use acacia_audio_core::AudioError;
 use acacia_audio_device::state::output::haptics::LEASE_SECONDS;
-use acacia_audio_device::{AudioMixer, AudioState, HapticMotors};
+use acacia_audio_device::{Audio, AudioMixer, AudioState, HapticMotors};
 use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
@@ -54,12 +54,12 @@ impl HapticMotors for FakeProvider {
 }
 
 fn drive(
-    state: Option<ResMut<'_, AudioState>>,
+    state: Option<ResMut<'_, Audio>>,
     mixer: Option<Res<'_, AudioMixer>>,
     provider: Option<ResMut<'_, FakeProvider>>,
 ) {
     if let (Some(mut state), Some(mixer), Some(mut provider)) = (state, mixer, provider) {
-        state.drive_haptics(&mixer, &mut *provider);
+        AudioState::of_mut(&mut state).drive_haptics(&mixer, &mut *provider);
     }
 }
 
@@ -101,7 +101,8 @@ fn bus(app: &App, name: &str) -> BusId {
 
 fn start(app: &mut App, name: &str, device: u32, low: f32, high: f32, envelope: &EnvelopeOptions) {
     let resources = app.world.resources();
-    let mut state = resources.borrow_mut::<AudioState>().unwrap();
+    let mut state_audio = resources.borrow_mut::<Audio>().unwrap();
+    let state = AudioState::of_mut(&mut state_audio);
     let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
     state
         .start_haptic_bus(&mut mixer, name, device, low, high, envelope)
@@ -110,8 +111,7 @@ fn start(app: &mut App, name: &str, device: u32, low: f32, high: f32, envelope: 
 
 fn play(app: &mut App, name: &str, level: f32, volume: f32) -> acacia_audio_core::AudioVoiceId {
     let bus = bus(app, name);
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .play(
             &dc(level),
             &AudioPlayOptions {
@@ -127,7 +127,7 @@ fn play(app: &mut App, name: &str, level: f32, volume: f32) -> acacia_audio_core
 /// Run a frame so commands queue, render, and run a frame so the drive sees it.
 fn step(app: &mut App, frames: usize) -> Vec<f32> {
     app.run_once();
-    let rendered = app.world.resource::<AudioState>().render(frames).unwrap();
+    let rendered = AudioState::of(&app.world.resource::<Audio>()).render(frames).unwrap();
     app.run_once();
     rendered
 }
@@ -211,8 +211,7 @@ fn silence_stops_the_device_once_and_a_new_sound_moves_it_again() {
     step(&mut app, 4_096);
     assert!(provider.take().iter().any(|call| matches!(call, Call::Set { .. })));
 
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .stop(voice, acacia_audio_clock::Fade::default())
         .unwrap();
     step(&mut app, 4_096);
@@ -258,7 +257,8 @@ fn stopping_a_row_stops_its_device_and_only_what_it_started() {
     let music = bus(&app, "Music");
     {
         let resources = app.world.resources();
-        let mut state = resources.borrow_mut::<AudioState>().unwrap();
+        let mut state_audio = resources.borrow_mut::<Audio>().unwrap();
+        let state = AudioState::of_mut(&mut state_audio);
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
         assert!(mixer.envelope_running(music));
         assert!(state.stop_haptic_bus(&mut mixer, "Music").unwrap());
@@ -271,7 +271,8 @@ fn stopping_a_row_stops_its_device_and_only_what_it_started() {
     // A meter's envelope is the meter's to stop.
     {
         let resources = app.world.resources();
-        let mut state = resources.borrow_mut::<AudioState>().unwrap();
+        let mut state_audio = resources.borrow_mut::<Audio>().unwrap();
+        let state = AudioState::of_mut(&mut state_audio);
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
         mixer.start_envelope(music, &instant()).unwrap();
         state
@@ -286,7 +287,8 @@ fn stopping_a_row_stops_its_device_and_only_what_it_started() {
 fn a_bad_row_is_refused() {
     let (app, _provider) = app();
     let resources = app.world.resources();
-    let mut state = resources.borrow_mut::<AudioState>().unwrap();
+    let mut state_audio = resources.borrow_mut::<Audio>().unwrap();
+    let state = AudioState::of_mut(&mut state_audio);
     let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
     let envelope = instant();
     let mut try_start = |bus: &str, device: u32, low: f32, high: f32| {
@@ -306,10 +308,11 @@ fn inspection_and_live_edits_reach_a_haptic_bus() {
     fn apply(app: &mut App, edit: &str) -> Result<(), AudioError> {
         let edit: AudioLiveEdit = serde_json::from_str(&format!(r#"{{"operation":"output","edit":{edit}}}"#)).unwrap();
         let resources = app.world.resources();
-        let mut audio = resources.borrow_mut::<AudioState>().unwrap();
+        let mut audio_audio = resources.borrow_mut::<Audio>().unwrap();
+        let audio = AudioState::of_mut(&mut audio_audio);
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
         edit.apply(&mut AudioLiveContext {
-            audio: &mut audio,
+            audio,
             mixer: &mut mixer,
             events: None,
             beat: None,
@@ -321,7 +324,7 @@ fn inspection_and_live_edits_reach_a_haptic_bus() {
     }
     fn inspect(app: &App) -> AudioInspection {
         AudioInspection::capture(
-            &app.world.resource::<AudioState>(),
+            AudioState::of(&app.world.resource::<Audio>()),
             &app.world.resource::<AudioMixer>(),
             None,
             None,

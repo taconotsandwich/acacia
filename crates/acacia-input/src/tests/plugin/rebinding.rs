@@ -1,4 +1,4 @@
-fn start_u5_rebind(input: &mut InputResource, action: ActionId) {
+fn start_u5_rebind(input: &mut InputState, action: ActionId) {
     let slot = input
         .binding_slot(
             input.primary_user(),
@@ -19,7 +19,7 @@ fn start_u5_rebind(input: &mut InputResource, action: ActionId) {
         .unwrap();
 }
 
-fn u5_resource() -> InputResource {
+fn u5_resource() -> InputState {
     u4_resource(
         r#"
 [maps.Gameplay]
@@ -168,7 +168,7 @@ requires=["Keyboard", "Mouse"]
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&project).unwrap();
+    let mut input = InputState::with_config(&project).unwrap();
     let prepared = input.prepare_asset_maps("fixture", &asset).unwrap();
     input.apply_prepared_asset_maps(prepared);
     input.set_provider(Box::new(MockProvider::with_devices(user_test_devices())));

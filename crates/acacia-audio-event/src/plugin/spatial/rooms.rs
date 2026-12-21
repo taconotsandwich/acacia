@@ -9,7 +9,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::{AudioError, AudioEventId, AudioVoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
-use acacia_audio_device::{AudioMixer, AudioSourceDomain, AudioSourceKey, AudioState};
+use acacia_audio_device::{Audio, AudioMixer, AudioSourceDomain, AudioSourceKey, AudioState};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_spatial::spatial::rooms::descriptors::{
@@ -135,10 +135,10 @@ fn place_zone_3d(
 }
 
 fn update_rooms(world: &mut World) {
-    if world.get_resource::<AudioState>().is_none() {
+    if world.get_resource::<Audio>().is_none() {
         return;
     }
-    let mut audio = world.remove_resource::<AudioState>().expect("checked");
+    let mut audio = world.remove_resource::<Audio>().expect("checked");
     let mut tones = world.remove_resource::<RoomTones>();
     let mut events = world.remove_resource::<AudioEvents>();
     let mut materials = world.remove_resource::<SurfaceMaterials>();
@@ -146,7 +146,7 @@ fn update_rooms(world: &mut World) {
 
     run_room_update(
         world,
-        &mut audio,
+        AudioState::of_mut(&mut audio),
         tones.as_mut(),
         events.as_mut(),
         materials.as_mut(),

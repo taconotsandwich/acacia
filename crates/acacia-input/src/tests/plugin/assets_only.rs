@@ -5,7 +5,7 @@ fn runtime_config_cannot_install_asset_maps_as_settings() {
     )
     .unwrap();
     assert!(matches!(
-        InputResource::with_config(&asset),
+        InputState::with_config(&asset),
         Err(crate::config::InputConfigError::SettingsMaps)
     ));
 }
@@ -19,7 +19,7 @@ mode = "Toggle"
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&project).unwrap();
+    let mut input = InputState::with_config(&project).unwrap();
     let asset = crate::config::InputConfig::from_asset_toml(
         r#"
 [maps.Gameplay]

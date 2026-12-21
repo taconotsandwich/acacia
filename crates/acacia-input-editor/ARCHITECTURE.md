@@ -36,7 +36,7 @@ Package: `acacia-input`. Zone: tooling.
 
 The editor's `PlayInput` commands land in the session's `PendingInput`.
 Before each frame, `apply_pending_input` applies it to the `InputQueue`
-that `install_input_resource` added to `InputResource`, then reports the
+that `install_input_resource` added to `Input` (`engine::InputState`), then reports the
 same events to `WindowInputFrames` so UI routing sees them, and finishes
 the pending frame. `input_poll` reads the queue like any other provider.
 
@@ -56,7 +56,7 @@ Key-produced text reaches the window feed beside its owning press.
 4. Key names sent to a session must be keyboard controls the input
    package declares (`validate_key`).
 5. The input resource is installed only for sessions with scripts or an
-   existing `InputResource`.
+   existing `Input`.
 
 ## Dependencies
 

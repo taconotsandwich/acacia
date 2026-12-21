@@ -32,7 +32,7 @@ Package: `acacia-core`. Zone: runtime.
 | `parallel`, `teardown`, `behavior` | `DeclaredScriptNode` and `install_declared_script_nodes`; the despawn observer and `detach_native_script` (`DetachNativeScriptError`); `Behaviors`, `pump_behaviors`, `install_behavior_systems` |
 | `methods`, `rpc`, `replication` | `invoke_native_method` for timeline clips; `ScriptRpcMethods` and `invoke_native_rpc`; `script_field_metadata`, the canonical C# field metadata (`ScriptFieldReplicationError`) |
 | `ui` | Per-canvas `Document` (`ScriptCtx::ui_document`) and bound script methods (`ScriptCtx::ui_listener` -> `UIListener`), which the listener slot on their element owns as a `UIListenerCallback` calling into the linked Rust image; teardown removes an instance's listeners, and a listener of an attached but disabled instance waits until it is enabled |
-| `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeRef`, `NodePath` |
+| `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference`, `engine` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeRef`, `NodePath`; cross-crate `ScriptCtx` constructors (`new_script_ctx`, `new_declared_script_ctx`, `script_ctx_with_unscaled_timing`) |
 | `test_harness` | `ScriptHarness`: a world wired as boot wires a player (hierarchy, columns, clock, teardown, activity and fault observers) that attaches a script from its captured `#[field]`s, runs the passes on a 1/60 s clock, and lends a `ScriptCtx` through `ctx` and `script`; `test-harness` with `std` |
 
 ## Key types
@@ -103,7 +103,7 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-scripting-core`, `acacia-script-fields`, `acacia-script-time`,
+- `acacia-app`, `acacia-scripting-core`, `acacia-script-fields`, `acacia-script-time`,
   `acacia-script-manifest`, `acacia-core`, `acacia-ecs`, `acacia-api-desc`,
   `acacia-binary`, `acacia-curve`, `acacia-tree`; features add the rest.
 - `dependency_contract` keeps `acacia-editor-cli` from reaching this crate,

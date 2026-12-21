@@ -1,4 +1,5 @@
-use acacia_input::InputResource;
+use acacia_input::Input;
+use acacia_input::engine::InputState;
 use acacia_input::ui_bridge::UIWindowContextClaim;
 use acacia_input_core::cursor::CursorRequest;
 use acacia_input_core::pointer::PointerCapabilities;
@@ -9,17 +10,17 @@ use super::frame_builder::{FallbackUIInputState, build_window_frames};
 use super::routing::route_window;
 use super::*;
 
-/// Ensures `InputResource` has the default `"UI"` action map installed before
+/// Ensures `Input` has the default `"UI"` action map installed before
 /// `input_poll` runs. Scheduled by `UIPlugin` in `WINDOW_INPUT_FEED_SET`.
 pub fn ensure_ui_actions_enabled(world: &mut World) {
-    if let Some(input) = world.get_resource_mut::<InputResource>() {
-        input.enable_ui_actions();
+    if let Some(input) = world.get_resource_mut::<Input>() {
+        InputState::of_mut(input).enable_ui_actions();
     }
 }
 
 /// Routes every window's frame from [`WindowFramesFeed`](acacia_input_core::window_feed::WindowFramesFeed)
-/// and [`InputResource`] through the canvases mounted on it, applies context
-/// claims and cursor ownership directly onto [`InputResource`], and runs UI
+/// and [`Input`] through the canvases mounted on it, applies context
+/// claims and cursor ownership directly onto [`Input`], and runs UI
 /// accessibility requests.
 pub fn ui_input_system(world: &mut World) {
     acacia_ui_mount::systems::selection_actions::flush_world(world);
@@ -32,7 +33,7 @@ pub fn ui_input_system(world: &mut World) {
     if world.get_resource::<window::UIReportedCursors>().is_none() {
         world.insert_resource(window::UIReportedCursors::default());
     }
-    if world.get_resource::<InputResource>().is_none() && world.get_resource::<FallbackUIInputState>().is_none() {
+    if world.get_resource::<Input>().is_none() && world.get_resource::<FallbackUIInputState>().is_none() {
         world.insert_resource(FallbackUIInputState::default());
     }
     capture::release_stale(world);
@@ -155,8 +156,8 @@ fn flush_forgotten_gesture_nodes(world: &mut World) {
     if forgotten.is_empty() {
         return;
     }
-    if let Some(input) = world.get_resource::<InputResource>() {
-        if let Ok(mut rec) = input.gestures.lock() {
+    if let Some(input) = world.get_resource::<Input>() {
+        if let Ok(mut rec) = InputState::of(&input).gestures.lock() {
             for (key, nodes) in forgotten {
                 rec.forget_nodes(key, &nodes);
             }
@@ -172,12 +173,13 @@ fn apply_claims_and_cursors(world: &mut World, claims: &[UIWindowContextClaim]) 
     let custom_images = world
         .get_resource::<PointerCapabilities>()
         .is_some_and(|caps| caps.custom_images);
-    let Some(mut input) = world.remove_resource::<InputResource>() else {
+    let Some(mut input) = world.remove_resource::<Input>() else {
         return;
     };
-    input.apply_ui_context_claims(claims);
+    let state = InputState::of_mut(&mut input);
+    state.apply_ui_context_claims(claims);
     if let Some(cursor) = world.get_resource_mut::<acacia_input::CursorState>() {
-        input.resolve_window_cursors(cursor, custom_images);
+        state.resolve_window_cursors(cursor, custom_images);
     }
     world.insert_resource(input);
 }

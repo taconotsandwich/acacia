@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_core::BusId;
 use acacia_audio_device::AudioSourceDomain;
 use acacia_audio_device::AudioSourceKey;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_mixer::components::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
@@ -17,7 +17,7 @@ fn setup(capacity: usize) -> (App, crossbeam_channel::Receiver<AudioCommand>) {
     app.world.register_component::<AudioSource2D>("AudioSource2D");
     app.world.register_component::<AudioSource3D>("AudioSource3D");
     let (tx, rx) = crossbeam_channel::bounded(capacity);
-    app.add_resource(AudioState::new(tx, &AudioMixerSettings::default()));
+    app.add_resource(AudioState::new(tx, &AudioMixerSettings::default()).into_audio());
     install(&mut app);
     (app, rx)
 }
@@ -163,7 +163,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
         domain: AudioSourceDomain::Source3D,
     };
     assert_eq!(
-        app.world.resource::<AudioState>().tracked_audio_sources[&key],
+        AudioState::of(&app.world.resource::<Audio>()).tracked_audio_sources[&key],
         [voice_id]
     );
     app.run_once();
@@ -186,8 +186,7 @@ fn full_queue_retries_2d_start_without_duplicate_instances() {
             },
         },
     );
-    app.world
-        .resource::<AudioState>()
+    AudioState::of(&app.world.resource::<Audio>())
         .try_send(AudioCommand::SetMasterVolume { volume: 0.8 })
         .unwrap();
     app.run_once();
@@ -281,7 +280,10 @@ fn an_inactive_source_starts_on_enable_and_restarts_on_every_enable() {
         entity,
         domain: AudioSourceDomain::Source2D,
     };
-    assert_eq!(app.world.resource::<AudioState>().tracked_audio_sources[&key], [second]);
+    assert_eq!(
+        AudioState::of(&app.world.resource::<Audio>()).tracked_audio_sources[&key],
+        [second]
+    );
     assert!(rx.is_empty());
 }
 
@@ -303,8 +305,7 @@ fn source_restart_retries_stop_before_play_when_the_queue_is_full() {
     let AudioCommand::PlayVoice { voice_id: first, .. } = rx.try_recv().unwrap() else {
         panic!("initial play command")
     };
-    app.world
-        .resource::<AudioState>()
+    AudioState::of(&app.world.resource::<Audio>())
         .try_send(AudioCommand::SetMasterVolume { volume: 0.8 })
         .unwrap();
     app.world.set_active(entity, false);

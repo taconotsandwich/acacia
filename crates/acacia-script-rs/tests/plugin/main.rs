@@ -258,7 +258,7 @@ fn ctx() -> ScriptCtx<'static> {
     // context derives its instance pointer from.
     let world: &'static World = Box::leak(Box::new(World::new()));
     let seams: &'static ScriptSeams = Box::leak(Box::new(ScriptSeams::default()));
-    ScriptCtx::new(
+    acacia_script_host::engine::new_script_ctx(
         Entity::new(7, 1),
         0.016,
         0.02,

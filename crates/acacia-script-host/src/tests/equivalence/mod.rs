@@ -30,10 +30,11 @@
 use crate::test_prelude::*;
 use alloc::sync::Arc;
 
+use acacia_app::Time;
+use acacia_app::engine::TimeState;
 use acacia_ecs::{
     Children, Component, ComponentTypeId, Disabled, Entity, FixedTimestep, Name, Parent, Schedule, World,
 };
-use acacia_script_time::time::TimeResource;
 
 use crate::access::{ResourceAccessRegistry, resolve_script_access};
 use crate::attach::attach_pending_native_scripts;
@@ -105,7 +106,7 @@ static N_VEL: [AccessName; 1] = [access_name("Velocity")];
 static N_HP: [AccessName; 1] = [access_name("Health")];
 static N_NAME: [AccessName; 1] = [access_name("Name")];
 static N_CHILDREN: [AccessName; 1] = [access_name("Children")];
-static N_TIME: [AccessName; 1] = [access_name("TimeResource")];
+static N_TIME: [AccessName; 1] = [access_name("Time")];
 
 pub(super) static RPOS: AccessList = access_list(&N_POS);
 pub(super) static WPOS: AccessList = access_list(&N_POS);
@@ -152,7 +153,7 @@ pub(crate) use eq_record;
 // ---- The two-mode harness ---------------------------------------------------
 
 /// Register the standard engine components and the frame-timing resources every
-/// scenario relies on. `TimeResource` drives the mover integration and is the one
+/// scenario relies on. `Time` drives the mover integration and is the one
 /// resource the runner widens a declared node to read; `FixedTimestep` drives both
 /// the `FixedUpdate` accumulator and (via `delta_secs`) the per-frame
 /// delayed-destroy tick, so a scheduled destroy actually counts down.
@@ -164,11 +165,11 @@ fn prepare_world(registry: &mut NativeScriptRegistry) -> World {
     world.register_component::<Name>("Name");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    world.insert_resource(TimeResource {
-        delta_time: 0.5,
-        fixed_delta_time: 0.5,
-        ..Default::default()
-    });
+    let mut time = Time::new();
+    let time_state = TimeState::of_mut(&mut time);
+    time_state.set_delta_secs(0.5);
+    time_state.set_fixed_delta_secs(0.5);
+    world.insert_resource(time);
     world.insert_resource(FixedTimestep {
         fixed_delta_secs: 0.5,
         delta_secs: 0.5,
@@ -227,7 +228,7 @@ fn run_mode(
     // wiring does it: it is the identity seam scripts read resources through, not
     // a declared-access detail.
     let mut resources = ResourceAccessRegistry::new();
-    resources.register::<TimeResource>();
+    resources.register::<Time>();
     registry.set_resource_access(resources);
     if declared {
         resolve_script_access(&world, &mut registry).expect("declared access resolves");

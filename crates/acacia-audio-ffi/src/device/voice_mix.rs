@@ -2,12 +2,10 @@ use crate::ffi_types::FfiAudioMixMatrix;
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::ffi::access::read_resource;
 
 use super::{status_from_audio_error, voice::with_audio_state_mut};
 use crate::value::invalid;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_device::AudioState;
 
 /// Replace a voice's mix matrix; a null matrix restores default mixing.
 ///
@@ -51,7 +49,7 @@ pub extern "C" fn acacia_audio_voice_get_mix_matrix_info(
         if present.is_null() {
             return report("present", ArgError::Null { len: None });
         }
-        let result = read_resource::<AudioState, _>(|audio| {
+        let result = crate::read_audio(|audio| {
             audio
                 .voice_mix_matrix(AudioVoiceId(voice))
                 .map(|matrix| matrix.map(|matrix| (matrix.input_channels() as u16, matrix.output_channels() as u16)))
@@ -89,7 +87,7 @@ pub unsafe extern "C" fn acacia_audio_voice_get_mix_matrix_gains(
             Ok(slots) => slots,
             Err(err) => return report("gains", err),
         };
-        let result = read_resource::<AudioState, _>(|audio| {
+        let result = crate::read_audio(|audio| {
             let matrix = audio
                 .voice_mix_matrix(AudioVoiceId(voice))
                 .map_err(status_from_audio_error)?

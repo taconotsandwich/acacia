@@ -41,7 +41,7 @@ fn main() {
     ));
 
     let options = AudioInputOptions::default();
-    let memory = app.world.resource::<acacia_audio::AudioState>().memory();
+    let memory = acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>()).memory();
     let mut input = {
         let input = app
             .world

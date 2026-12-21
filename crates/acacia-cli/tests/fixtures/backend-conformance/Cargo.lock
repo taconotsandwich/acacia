@@ -20,6 +20,7 @@ dependencies = [
  "acacia-node",
  "acacia-render",
  "acacia-script-rs",
+ "acacia-tree",
  "acacia-tween",
  "acacia-ui",
  "acacia-zone",
@@ -943,6 +944,7 @@ name = "acacia-script-host"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
+ "acacia-app",
  "acacia-binary",
  "acacia-core",
  "acacia-curve",
@@ -978,9 +980,9 @@ name = "acacia-script-rs"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
+ "acacia-app",
  "acacia-script-host",
  "acacia-script-rs-derive",
- "acacia-script-time",
 ]
 
 [[package]]
@@ -1149,7 +1151,6 @@ dependencies = [
  "acacia-ui-input",
  "acacia-ui-mount",
  "acacia-ui-paint",
- "acacia-ui-script",
  "acacia-ui-style",
  "acacia-window",
  "cssparser",
@@ -1307,23 +1308,6 @@ dependencies = [
  "bytemuck",
  "glam 0.34.2",
  "tracing",
-]
-
-[[package]]
-name = "acacia-ui-script"
-version = "0.1.0"
-dependencies = [
- "acacia-app",
- "acacia-core",
- "acacia-ecs",
- "acacia-events",
- "acacia-ui-api",
- "acacia-ui-mount",
- "acacia-ui-style",
- "acacia-value",
- "acacia-window",
- "tracing",
- "uuid",
 ]
 
 [[package]]

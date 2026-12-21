@@ -1,4 +1,4 @@
-fn blocking_resource(menu: &str) -> InputResource {
+fn blocking_resource(menu: &str) -> InputState {
     let config = crate::config::InputConfig::from_asset_toml(&format!(
         r#"
 [maps.Gameplay.actions.Jump]

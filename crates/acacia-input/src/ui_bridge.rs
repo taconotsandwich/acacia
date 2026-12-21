@@ -1,4 +1,4 @@
-//! Direct bridge between `InputResource` (context stack, cursor ownership,
+//! Direct bridge between `Input` (context stack, cursor ownership,
 //! UI action map arbitration, prompts, multi-tap click tracking) and
 //! `acacia-ui-input`, with no dependency on `acacia-ui-api`.
 
@@ -7,9 +7,9 @@ mod prompts;
 
 use acacia_input_core::cursor::{CursorRequest, CursorState};
 
+use crate::engine::InputState;
 use crate::hash::HashSet;
 use crate::multi_tap::MultiTapSample;
-use crate::plugin::InputResource;
 
 /// Directional or sequential focus navigation intent resolved by `UI/Navigate`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -46,7 +46,7 @@ pub struct ActionPromptInfo {
     pub glyph_asset_id: Option<[u8; 16]>,
 }
 
-/// Per-window UI context claim and cursor request submitted onto `InputResource`.
+/// Per-window UI context claim and cursor request submitted onto `Input`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UIWindowContextClaim {
     pub window: u64,
@@ -59,7 +59,7 @@ pub struct UIWindowContextClaim {
     pub cursor_request: Option<CursorRequest>,
 }
 
-/// Snapshot of keyboard arbitration computed from `InputResource`'s active
+/// Snapshot of keyboard arbitration computed from `Input`'s active
 /// contexts and action maps for one window.
 #[derive(Clone, Debug, Default)]
 pub struct UIKeyboardArbitration {
@@ -82,7 +82,7 @@ pub struct UIResolvedKeyActions {
     pub navigation: Option<UINavigateDirection>,
 }
 
-/// Non-window UI intent actions polled from `InputResource` (for example from a
+/// Non-window UI intent actions polled from `Input` (for example from a
 /// gamepad or provider driving the `"UI"` action map).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct UIPolledActions {
@@ -113,7 +113,7 @@ pub(crate) enum FallbackCursorRole {
     UIModal,
 }
 
-impl InputResource {
+impl InputState {
     /// Installs the default `"UI"` action map (`UI/Navigate`, `UI/Submit`,
     /// `UI/Cancel`) on demand when UI input is active.
     pub fn enable_ui_actions(&mut self) {
@@ -123,7 +123,6 @@ impl InputResource {
     }
 
     /// Registers `window` as a known window for cursor resolution.
-    #[doc(hidden)]
     pub fn register_cursor_window(&mut self, window: u64) {
         self.known_cursor_windows.insert(window);
     }
@@ -159,7 +158,6 @@ impl InputResource {
     }
 
     /// Synchronizes input contexts and cursor requests reported by UI canvases.
-    #[doc(hidden)]
     pub fn apply_ui_context_claims(&mut self, claims: &[UIWindowContextClaim]) {
         for claim in claims {
             self.known_cursor_windows.insert(claim.window);
@@ -356,7 +354,6 @@ impl InputResource {
     }
 
     /// Active control scheme name for the primary user, when action maps are enabled.
-    #[doc(hidden)]
     pub fn active_scheme_name(&self) -> Option<String> {
         #[cfg(feature = "action-maps")]
         {
@@ -369,7 +366,6 @@ impl InputResource {
     }
 
     /// High-level device category driving UI input for the primary user.
-    #[doc(hidden)]
     pub fn active_device_kind(&self) -> InputDeviceKind {
         #[cfg(feature = "action-maps")]
         {
@@ -383,7 +379,6 @@ impl InputResource {
 
     /// Resolves display label and glyph asset metadata for `action` (and an
     /// optional explicit `scheme` override).
-    #[doc(hidden)]
     pub fn resolve_action_prompt(&self, action: &str, scheme: Option<&str>) -> Option<ActionPromptInfo> {
         #[cfg(feature = "action-maps")]
         {
@@ -397,7 +392,6 @@ impl InputResource {
     }
 
     /// Computes keyboard arbitration rules for UI routing on `window`.
-    #[doc(hidden)]
     pub fn ui_keyboard_arbitration(&self, window: u64) -> UIKeyboardArbitration {
         #[cfg(feature = "action-maps")]
         {
@@ -442,7 +436,6 @@ impl InputResource {
     }
 
     /// Resolves `UI/Submit`, `UI/Cancel`, and `UI/Navigate` for one keyboard press.
-    #[doc(hidden)]
     pub fn resolve_ui_keyboard_actions(
         &self,
         arb: &UIKeyboardArbitration,
@@ -511,7 +504,6 @@ impl InputResource {
 
     /// Reads gamepad/provider-driven `UI/Navigate`, `UI/Submit`, and `UI/Cancel`
     /// transitions recorded during the latest `input_poll`.
-    #[doc(hidden)]
     pub fn poll_ui_intent_actions(&mut self) -> UIPolledActions {
         #[cfg(feature = "action-maps")]
         {
@@ -584,31 +576,26 @@ impl InputResource {
     }
 
     /// Updates multi-tap double-click limits from the platform window feed.
-    #[doc(hidden)]
     pub fn set_double_click_thresholds(&mut self, interval_secs: f64, slop_logical: f32) {
         self.multi_tap.set_thresholds(interval_secs, slop_logical);
     }
 
     /// Clears click streaks for all pointers on `window` (e.g. on focus loss).
-    #[doc(hidden)]
     pub fn reset_window_click_streaks(&mut self, window: u64) {
         self.multi_tap.reset_window(window);
     }
 
     /// Current active click count for `pointer` on `window`.
-    #[doc(hidden)]
     pub fn active_pointer_click_count(&self, window: u64, pointer: u64) -> u32 {
         self.multi_tap.active_count(window, pointer)
     }
 
     /// Advances multi-tap click tracking with `sample` and returns the resulting click count.
-    #[doc(hidden)]
     pub fn advance_pointer_click_count(&mut self, sample: MultiTapSample) -> u32 {
         self.multi_tap.advance(sample)
     }
 
     /// Breaks any active click streak for `pointer` on `window`.
-    #[doc(hidden)]
     pub fn cancel_pointer_click_streak(&mut self, window: u64, pointer: u64) {
         self.multi_tap.cancel_pointer(window, pointer);
     }

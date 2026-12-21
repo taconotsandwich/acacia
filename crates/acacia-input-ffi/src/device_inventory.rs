@@ -1,5 +1,5 @@
 use acacia_ffi_abi::{copy_truncating, query_out_slice};
-use acacia_input::{InputDeviceId, InputProvider, InputResource};
+use acacia_input::{InputDeviceId, InputProvider};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::report;
 
@@ -12,7 +12,8 @@ use acacia_scripting_core::report;
 pub extern "C" fn acacia_input_device_count() -> i32 {
     acacia_ffi_abi::guard(|| {
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             input.providers.devices().len() as i32
         })
         .unwrap_or(0)
@@ -27,7 +28,8 @@ pub extern "C" fn acacia_input_device_id(index: i32) -> u32 {
             return u32::MAX;
         }
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             input
                 .providers
                 .devices()
@@ -57,7 +59,8 @@ pub unsafe extern "C" fn acacia_input_device_type(device_id: u32, out_ptr: *mut 
             }
         };
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             let Some(device) = input
                 .providers
                 .devices()
@@ -90,7 +93,8 @@ pub unsafe extern "C" fn acacia_input_device_name(device_id: u32, out_ptr: *mut 
             }
         };
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             let Some(device) = input
                 .providers
                 .devices()
@@ -110,7 +114,8 @@ pub unsafe extern "C" fn acacia_input_device_name(device_id: u32, out_ptr: *mut 
 pub extern "C" fn acacia_input_device_control_count(device_id: u32) -> i32 {
     acacia_ffi_abi::guard(|| {
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             input
                 .providers
                 .devices()
@@ -149,7 +154,8 @@ pub unsafe extern "C" fn acacia_input_device_control_name(
             }
         };
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             let Some(device) = input
                 .providers
                 .devices()
@@ -175,7 +181,8 @@ pub extern "C" fn acacia_input_device_control_value_kind(device_id: u32, control
             return 0;
         }
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             let Some(device) = input
                 .providers
                 .devices()
@@ -202,7 +209,8 @@ pub extern "C" fn acacia_input_device_control_binding_kind(device_id: u32, contr
             return 0;
         }
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             let Some(device) = input
                 .providers
                 .devices()
@@ -229,7 +237,8 @@ pub extern "C" fn acacia_input_device_control_value_type_id(device_id: u32, cont
             return 0;
         }
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             let Some(device) = input
                 .providers
                 .devices()
@@ -256,7 +265,8 @@ pub extern "C" fn acacia_input_device_control_value_schema_hash(device_id: u32, 
             return 0;
         }
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             let Some(device) = input
                 .providers
                 .devices()

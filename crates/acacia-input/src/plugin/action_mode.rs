@@ -1,10 +1,10 @@
-use super::InputResource;
+use super::InputState;
 use super::validation::validate_provider_action;
 use crate::provider::{InputProvider, InputResolution};
 use crate::users::InputUserError;
 use crate::{InputDeviceId, InputUser};
 
-impl InputResource {
+impl InputState {
     /// Prepares the user's provider panels. Open the returned operation after
     /// releasing the input resource borrow; callbacks may reenter input.
     pub fn binding_panel(

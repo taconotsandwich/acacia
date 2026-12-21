@@ -13,11 +13,11 @@ fn emit(world: &World) {
 #[test]
 fn optional_observers_restore_previous_scopes_and_carry_dispatch_context() {
     let mut world = World::new();
-    world.insert_resource(TimeResource {
-        frame_count: 42,
-        elapsed: 1.25,
-        ..Default::default()
-    });
+    let mut time = acacia_app::Time::new();
+    let state = acacia_app::engine::TimeState::of_mut(&mut time);
+    state.set_frame_count(42);
+    state.set_total_secs(1.25);
+    world.insert_resource(time);
     let seen = Arc::new(AtomicUsize::new(0));
     let count = Arc::clone(&seen);
     let first = install_fault_observer(

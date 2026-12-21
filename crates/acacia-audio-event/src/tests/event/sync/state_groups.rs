@@ -1,6 +1,6 @@
 use acacia_audio_core::AudioMemory;
-use acacia_audio_device::AudioState;
 use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event_model::schema::AudioStateEntry;
 use acacia_audio_event_model::schema::AudioStateGroup;
 use acacia_audio_event_model::schema::AudioStateTransition;
@@ -556,7 +556,7 @@ fn the_plugin_applies_requested_states_each_frame() {
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
-    let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
+    let events = AudioEvents::new(AudioState::of(&app.world.resource::<Audio>()), 8, 7).unwrap();
     app.add_resource(events);
     let mut plain = group();
     plain.states[0].snapshot = None;

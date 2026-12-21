@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBackend, AudioClip, AudioClock, AudioInput, AudioInputOptions, AudioMixerSettings, AudioPlayOptions,
-    AudioPlugin, AudioRenderState, AudioState, switch_audio_output_device,
+    Audio, AudioBackend, AudioClip, AudioClock, AudioInput, AudioInputOptions, AudioMixerSettings, AudioPlayOptions,
+    AudioPlugin, AudioRenderState, engine::AudioState, switch_audio_output_device,
 };
 
 #[path = "support/asio_fixture.rs"]
@@ -29,7 +29,7 @@ fn app(device: String) -> App {
         ..Default::default()
     });
     app.add_plugin(AudioPlugin);
-    assert!(app.world.resource::<AudioState>().output_format().is_some());
+    assert!(AudioState::of(&app.world.resource::<Audio>()).output_format().is_some());
     app
 }
 
@@ -38,7 +38,8 @@ fn clock_advances(app: &mut App) {
     let before = clock.current_samples();
 
     crate::workloads::wait_until("realtime output clock did not advance", None, || {
-        (clock.current_samples() > before && app.world.resource::<AudioState>().output_format().is_some()).then_some(())
+        (clock.current_samples() > before && AudioState::of(&app.world.resource::<Audio>()).output_format().is_some())
+            .then_some(())
     });
 }
 
@@ -50,11 +51,9 @@ fn duplex_reset_recovers_capture_without_waiting_for_app_frames() {
     let id = std::env::var("ACACIA_ASIO_TEST_FLOAT64_DEVICE").unwrap();
     let mut app = app(id.clone());
     let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
-    let memory = app.world.resource::<acacia_audio::AudioState>().memory();
+    let memory = acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>()).memory();
     let clip = AudioClip::buffered(vec![0.0; 48000].into(), 48000, 1, 48000, 1.0);
-    let voice = app
-        .world
-        .resource_mut::<AudioState>()
+    let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {
@@ -63,7 +62,9 @@ fn duplex_reset_recovers_capture_without_waiting_for_app_frames() {
             },
         )
         .unwrap();
-    let monitor = app.world.resource::<AudioState>().voice_monitor(voice).unwrap();
+    let monitor = AudioState::of(&app.world.resource::<Audio>())
+        .voice_monitor(voice)
+        .unwrap();
     let mut capture = app
         .world
         .resource_mut::<AudioInput>()
@@ -114,7 +115,7 @@ fn duplex_reset_recovers_capture_without_waiting_for_app_frames() {
     assert!(clock.0.current_samples() >= before);
     assert!(monitor.played_seconds() >= played);
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
-    assert!(app.world.resource::<AudioState>().output_format().is_some());
+    assert!(AudioState::of(&app.world.resource::<Audio>()).output_format().is_some());
     drop(capture);
     drop(app);
 }
@@ -129,7 +130,10 @@ fn switches_asio_drivers_and_restores_output_after_failed_selection() {
     clock_advances(&mut app);
     switch_audio_output_device(&mut app.world, Some(&second), Some(AudioBackend::Asio)).unwrap();
     assert_eq!(
-        app.world.resource::<AudioState>().output_format().unwrap().device_id,
+        AudioState::of(&app.world.resource::<Audio>())
+            .output_format()
+            .unwrap()
+            .device_id,
         second
     );
     clock_advances(&mut app);
@@ -143,7 +147,10 @@ fn switches_asio_drivers_and_restores_output_after_failed_selection() {
     );
     clock_advances(&mut app);
     assert_eq!(
-        app.world.resource::<AudioState>().output_format().unwrap().device_id,
+        AudioState::of(&app.world.resource::<Audio>())
+            .output_format()
+            .unwrap()
+            .device_id,
         second
     );
 }

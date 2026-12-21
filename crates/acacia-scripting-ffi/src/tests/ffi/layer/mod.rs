@@ -53,13 +53,13 @@ fn namespaces_and_collision_presets_resolve_independently() {
     world.insert_resource(RenderLayerNames::from_csv("Default,UI"));
     world.insert_resource(PhysicsLayerNames::from_csv("Default,Enemy"));
     let mut settings = acacia_app::CollisionSettings::default();
-    settings.presets.insert(
+    settings.set_presets(std::collections::BTreeMap::from([(
         "Actor".into(),
         acacia_ecs::CollisionFilter {
             membership: 0x80000002,
             mask: 0x80000004,
         },
-    );
+    )]));
     world.insert_resource(settings);
     enter_world(&mut world, |_| {
         // SAFETY: `b"UI"` is a static 2-byte literal and exactly 2 is passed as `name_len`.

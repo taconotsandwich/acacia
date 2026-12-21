@@ -28,7 +28,7 @@ fn game_of(flow: &Flow) -> RefCell<Game> {
         let game = game.borrow();
         game.with_world(|world| {
             let bus = world.resource::<acacia_audio::AudioMixer>().find_bus("Music").unwrap();
-            let state = world.resource_mut::<acacia_audio::AudioState>();
+            let state = acacia_audio::engine::AudioState::of_mut(world.resource_mut::<acacia_audio::Audio>());
             let banks = state.banks();
             let bank = banks.create("qualification").unwrap();
             let options = AudioBankLoadOptions {
@@ -53,7 +53,11 @@ fn game_of(flow: &Flow) -> RefCell<Game> {
 fn heard(game: &RefCell<Game>) -> f32 {
     let mut game = game.borrow_mut();
     game.frame();
-    let output = game.with_world(|world| world.resource::<acacia_audio::AudioState>().render(RATE / 100).unwrap());
+    let output = game.with_world(|world| {
+        acacia_audio::engine::AudioState::of(&world.resource::<acacia_audio::Audio>())
+            .render(RATE / 100)
+            .unwrap()
+    });
     output[output.len() - 2] / FRAC_1_SQRT_2
 }
 

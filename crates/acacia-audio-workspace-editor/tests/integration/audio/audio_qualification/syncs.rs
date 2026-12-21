@@ -136,10 +136,7 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 
         ..Default::default()
     };
     if let Some(wall) = wall {
-        stage
-            .app
-            .world
-            .resource::<AudioState>()
+        AudioState::of(&stage.app.world.resource::<Audio>())
             .banks()
             .insert(
                 stage.bank,
@@ -181,7 +178,7 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 
     stage.app.update();
     let mut heard = Vec::with_capacity(MEASURED * 2);
     for _ in 0..MEASURED / BLOCK {
-        let state = stage.app.world.resource_mut::<AudioState>();
+        let state = AudioState::of_mut(stage.app.world.resource_mut::<Audio>());
         heard.extend(state.render(BLOCK).unwrap());
         stage.app.update();
     }

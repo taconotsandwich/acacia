@@ -1,6 +1,5 @@
 use super::helpers::control_id_for;
 use acacia_ffi_abi::{copy_truncating, query_out_slice, utf8};
-use acacia_input::InputResource;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiBool, report};
 
@@ -26,9 +25,10 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_down(key_ptr: *const u8, key_l
             }
         };
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             let path = format!("Keyboard/{key}");
-            match control_id_for(&input, &path) {
+            match control_id_for(input, &path) {
                 Some(id) => FfiBool::from(input.raw_state.keyboard.is_down(id)),
                 None => FfiBool::FALSE,
             }
@@ -55,9 +55,10 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_held(key_ptr: *const u8, key_l
             }
         };
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             let path = format!("Keyboard/{key}");
-            match control_id_for(&input, &path) {
+            match control_id_for(input, &path) {
                 Some(id) => FfiBool::from(input.raw_state.keyboard.is_held(id)),
                 None => FfiBool::FALSE,
             }
@@ -84,9 +85,10 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len
             }
         };
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             let path = format!("Keyboard/{key}");
-            match control_id_for(&input, &path) {
+            match control_id_for(input, &path) {
                 Some(id) => FfiBool::from(input.raw_state.keyboard.is_up(id)),
                 None => FfiBool::FALSE,
             }
@@ -113,7 +115,8 @@ pub unsafe extern "C" fn acacia_input_keyboard_text(out_ptr: *mut u8, out_capaci
             }
         };
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             copy_truncating(out, input.raw_state.keyboard.text_this_frame().as_bytes()).required as i32
         })
         .unwrap_or(0)

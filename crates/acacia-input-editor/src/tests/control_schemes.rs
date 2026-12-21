@@ -69,7 +69,11 @@ fn runtime_schemes(source: &str) -> Vec<(String, Vec<String>, bool)> {
         .unwrap()
         .schemes
         .into_iter()
-        .map(|scheme| (scheme.name, scheme.requires, scheme.default))
+        .map(|scheme| {
+            let requires = acacia_input::engine::control_scheme_requires(&scheme).to_vec();
+            let default = acacia_input::engine::control_scheme_default(&scheme);
+            (scheme.name, requires, default)
+        })
         .collect()
 }
 

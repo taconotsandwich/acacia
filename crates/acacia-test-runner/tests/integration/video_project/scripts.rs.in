@@ -12,7 +12,7 @@ mod tests {
     use super::*;
     use acacia_audio::{
         AudioCheckpointStatus, AudioClipData, AudioCommandCapture, AudioCommandCaptureOptions,
-        AudioMixer, AudioOutputMode, AudioRecording, AudioRecordingOptions, AudioState, BusId,
+        AudioMixer, AudioOutputMode, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState, BusId,
     };
     use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
     use acacia_test::{acacia_test, TestFailure, TestHost, TestPresentation};
@@ -43,7 +43,7 @@ mod tests {
             cx: &mut ScriptCtx<'_>,
             _: &mut TestContext,
         ) -> Result<(), TestFailure> {
-            cx.resource_mut::<AudioState>()
+            cx.resource_mut::<Audio>()
                 .ok_or_else(|| failure("AudioState absent"))?
                 .switch_output_device(None, None)
                 .map_err(failure)?;
@@ -68,7 +68,7 @@ mod tests {
                     "video stage {} timed out: snapshot={snapshot:?}, recording={:?}, output={:?}",
                     self.stage,
                     self.recording.as_ref().map(AudioRecording::status),
-                    cx.resource::<AudioState>().unwrap().output_format(),
+                    cx.resource::<Audio>().unwrap().output_format(),
                 )));
             }
             let Some(snapshot) = snapshot else {
@@ -103,7 +103,7 @@ mod tests {
                     };
                     Expect::is_true(samples.iter().all(|sample| sample.is_finite()))?;
                     Expect::is_true(samples.iter().any(|sample| sample.abs() > 0.0001))?;
-                    let audio = cx.resource::<AudioState>().unwrap();
+                    let audio = cx.resource::<Audio>().unwrap();
                     Expect::is_true(
                         audio.output_format().is_some() && audio.output_error().is_none(),
                     )?;
@@ -208,7 +208,7 @@ mod tests {
                     )?;
                     drop(video);
                     self.cleanup_capture = Some(
-                        cx.resource::<AudioState>()
+                        cx.resource::<Audio>()
                             .unwrap()
                             .capture_commands(AudioCommandCaptureOptions::default())
                             .map_err(failure)?,
@@ -252,14 +252,14 @@ mod tests {
                             .all(|sample| sample.is_finite() && sample.abs() < 1e-6),
                     )?;
                     test.observe("silent_after_cleanup", take.status.frames)?;
-                    cx.resource_mut::<AudioState>()
+                    cx.resource_mut::<Audio>()
                         .unwrap()
                         .set_output_mode(AudioOutputMode::Manual)
                         .map_err(failure)?;
                     self.stage = 11;
                 }
                 11 => {
-                    let audio = cx.resource::<AudioState>().unwrap();
+                    let audio = cx.resource::<Audio>().unwrap();
                     if audio.output_mode() != Some(AudioOutputMode::Manual)
                         || audio.output_mode_pending()
                     {
@@ -285,7 +285,7 @@ mod tests {
         ) -> Result<(), TestFailure> {
             self.recording = None;
             self.cleanup_capture = None;
-            if let Some(mut audio) = cx.resource_mut::<AudioState>() {
+            if let Some(mut audio) = cx.resource_mut::<Audio>() {
                 audio
                     .set_output_mode(AudioOutputMode::Manual)
                     .map_err(failure)?;

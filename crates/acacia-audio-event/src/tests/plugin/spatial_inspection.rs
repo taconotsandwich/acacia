@@ -65,10 +65,10 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
     app.run_once();
     app.run_once();
     // Render one tiny block so mixer updates live fade/slot telemetry.
-    let _ = app.world.resource::<AudioState>().render(512).unwrap();
+    let _ = AudioState::of(&app.world.resource::<Audio>()).render(512).unwrap();
 
     let inspect = AudioInspection::capture(
-        &app.world.resource::<AudioState>(),
+        AudioState::of(&app.world.resource::<Audio>()),
         &app.world.resource::<AudioMixer>(),
         None,
         None,
@@ -121,9 +121,9 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
         .unwrap()
         .zone_layers = ZoneLayerMask::new(0b11);
     app.run_once();
-    let _ = app.world.resource::<AudioState>().render(512).unwrap();
+    let _ = AudioState::of(&app.world.resource::<Audio>()).render(512).unwrap();
     let inspect_both = AudioInspection::capture(
-        &app.world.resource::<AudioState>(),
+        AudioState::of(&app.world.resource::<Audio>()),
         &app.world.resource::<AudioMixer>(),
         None,
         None,
@@ -133,13 +133,12 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
     assert!(l0_both.contributions.iter().any(|c| c.bus == BusId(10)));
 
     // Clear reverb sends on AudioState while audio voice drains -> slot retires instead of popping!
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .publish_reverb_sends(PreparedAudioReverbZones::default(), 99)
         .unwrap();
-    let _ = app.world.resource::<AudioState>().render(256).unwrap();
+    let _ = AudioState::of(&app.world.resource::<Audio>()).render(256).unwrap();
     let retiring_inspect = AudioInspection::capture(
-        &app.world.resource::<AudioState>(),
+        AudioState::of(&app.world.resource::<Audio>()),
         &app.world.resource::<AudioMixer>(),
         None,
         None,

@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_audio::{
     AudioBackend, AudioClip, AudioClock, AudioInput, AudioInputOptions, AudioInputSession, AudioMixerSettings,
-    AudioPlayOptions, AudioPlugin, AudioState, AudioVoiceId,
+    AudioPlayOptions, AudioPlugin, Audio, engine::AudioState, AudioVoiceId,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -54,7 +54,7 @@ pub unsafe extern "C" fn audio_probe_voice_processing(
     };
     let probe = unsafe { &mut *probe };
     let clock = AudioClock(probe.app.world.resource::<AudioClock>().0.clone());
-    let memory = probe.app.world.resource::<acacia_audio::AudioState>().memory();
+    let memory = acacia_audio::engine::AudioState::of(&probe.app.world.resource::<acacia_audio::Audio>()).memory();
     match probe.app.world.resource_mut::<AudioInput>().open(
         &AudioInputOptions {
             processing: AudioInputProcessingOptions {
@@ -91,7 +91,7 @@ pub unsafe extern "C" fn audio_probe_processing(probe: *mut Probe, mode: i32) ->
             | probe.input.processing_status().unwrap().echo_cancellation as i32;
     }
     let clock = AudioClock(probe.app.world.resource::<AudioClock>().0.clone());
-    let memory = probe.app.world.resource::<acacia_audio::AudioState>().memory();
+    let memory = acacia_audio::engine::AudioState::of(&probe.app.world.resource::<acacia_audio::Audio>()).memory();
     let mode = match mode {
         1 => Mode::Preferred,
         2 => Mode::Required,
@@ -139,7 +139,8 @@ pub extern "C" fn audio_probe_create() -> *mut Probe {
     });
     app.add_plugin(AudioPlugin);
     {
-        let state = app.world.resource::<AudioState>();
+        let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
         let output = state.output_format();
         eprintln!("Requested backend: {backend:?}; output format: {output:?}");
         if !output.is_some_and(|format| format.backend == backend) {
@@ -148,9 +149,8 @@ pub extern "C" fn audio_probe_create() -> *mut Probe {
         }
     }
     let clip = AudioClip::buffered(vec![0.0; 48_000].into(), 48_000, 1, 48_000, 1.0);
-    let voice = app
-        .world
-        .resource_mut::<AudioState>()
+    let voice = AudioState::of_mut(app
+        .world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {
@@ -160,7 +160,7 @@ pub extern "C" fn audio_probe_create() -> *mut Probe {
         )
         .unwrap();
     let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
-    let memory = app.world.resource::<acacia_audio::AudioState>().memory();
+    let memory = acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>()).memory();
     let input = match app
         .world
         .resource_mut::<AudioInput>()
@@ -192,7 +192,7 @@ pub unsafe extern "C" fn audio_probe_secondary(probe: *mut Probe, rate: i32) -> 
     }
     if rate > 0 {
         let clock = AudioClock(probe.app.world.resource::<AudioClock>().0.clone());
-        let memory = probe.app.world.resource::<acacia_audio::AudioState>().memory();
+        let memory = acacia_audio::engine::AudioState::of(&probe.app.world.resource::<acacia_audio::Audio>()).memory();
         match probe.app.world.resource_mut::<AudioInput>().open(
             &AudioInputOptions {
                 sample_rate: Some(rate as u32),
@@ -227,21 +227,21 @@ pub unsafe extern "C" fn audio_probe_secondary(probe: *mut Probe, rate: i32) -> 
 #[no_mangle]
 pub unsafe extern "C" fn audio_probe_switch(probe: *mut Probe) -> i32 {
     let probe = unsafe { &mut *probe };
-    if let Err(error) = probe
+    if let Err(error) = AudioState::of_mut(probe
         .app
-        .world
-        .resource_mut::<AudioState>()
+        .world.resource_mut::<Audio>())
         .switch_output_device(None, Some(probe.backend))
     {
         eprintln!("output replacement: {error}");
         return -1;
     }
     probe.app.update();
-    if let Some(error) = probe.app.world.resource::<AudioState>().output_error() {
+    if let Some(error) = AudioState::of(&probe.app.world.resource::<Audio>()).output_error() {
         eprintln!("output replacement: {error}");
         return -1;
     }
-    let state = probe.app.world.resource::<AudioState>();
+    let state_audio = probe.app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     let output = state.output_format();
     eprintln!("Replacement output format: {output:?}");
     if !output.is_some_and(|format| format.backend == probe.backend) {
@@ -255,7 +255,7 @@ pub unsafe extern "C" fn audio_probe_switch(probe: *mut Probe) -> i32 {
 /// Every function below receives the live, exclusively held handle returned by create.
 #[no_mangle]
 pub unsafe extern "C" fn audio_probe_state(probe: *mut Probe) -> u32 {
-    unsafe { &*probe }.app.world.resource::<AudioState>().session_state() as u32
+    unsafe { &*probe }.AudioState::of(&app.world.resource::<Audio>()).session_state() as u32
 }
 
 #[no_mangle]
@@ -270,7 +270,7 @@ pub unsafe extern "C" fn audio_probe_samples(probe: *mut Probe) -> u64 {
 
 #[no_mangle]
 pub unsafe extern "C" fn audio_probe_paused(probe: *mut Probe, value: i32) -> i32 {
-    let state = unsafe { &mut *probe }.app.world.resource_mut::<AudioState>();
+    let state = AudioState::of_mut(unsafe { &mut *probe }.app.world.resource_mut::<Audio>());
     if value >= 0 {
         state.set_paused(value != 0).unwrap();
     }
@@ -279,7 +279,8 @@ pub unsafe extern "C" fn audio_probe_paused(probe: *mut Probe, value: i32) -> i3
 
 #[no_mangle]
 pub unsafe extern "C" fn audio_probe_resume(probe: *mut Probe) -> i32 {
-    let state = unsafe { &*probe }.app.world.resource::<AudioState>();
+    let state_audio = unsafe { &*probe }.app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     match state.resume_session() {
         Ok(()) => 0,
         Err(error) => {
@@ -324,7 +325,8 @@ pub unsafe extern "C" fn audio_probe_update(probe: *mut Probe) {
 #[no_mangle]
 pub unsafe extern "C" fn audio_probe_alive(probe: *mut Probe) -> i32 {
     let probe = unsafe { &*probe };
-    let state = probe.app.world.resource::<AudioState>();
+    let state_audio = probe.app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     let Some(format) = state.output_format() else {
         return 0;
     };

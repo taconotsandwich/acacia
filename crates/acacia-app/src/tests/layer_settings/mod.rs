@@ -26,7 +26,7 @@ fn collision_presets_roundtrip_and_reject_invalid_masks() {
     let table: Table =
         toml::from_str("layer_names = \"Default,Enemy\"\n[presets.Player]\nmembership = 1\nmask = 2\n").unwrap();
     let settings = CollisionSettings::from_value_table(&table).unwrap();
-    assert_eq!(settings.presets["Player"], CollisionFilter { membership: 1, mask: 2 });
+    assert_eq!(settings.presets()["Player"], CollisionFilter { membership: 1, mask: 2 });
     assert_eq!(
         CollisionSettings::from_value_table(&settings.to_value_table().unwrap()).unwrap(),
         settings

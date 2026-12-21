@@ -114,7 +114,7 @@ fn active_scheme_with_world_no_scheme_returns_zero() {
 #[test]
 fn has_keyboard_returns_true() {
     let mut world = setup_world_with_input();
-    world.resource_mut::<InputResource>().add_provider(Box::new(
+    InputState::of_mut(world.resource_mut::<Input>()).add_provider(Box::new(
         acacia_input::provider::MockProvider::with_keyboard_and_mouse(),
     ));
     enter_world(&mut world, |_| {
@@ -126,7 +126,7 @@ fn has_keyboard_returns_true() {
 #[test]
 fn has_mouse_returns_true() {
     let mut world = setup_world_with_input();
-    world.resource_mut::<InputResource>().add_provider(Box::new(
+    InputState::of_mut(world.resource_mut::<Input>()).add_provider(Box::new(
         acacia_input::provider::MockProvider::with_keyboard_and_mouse(),
     ));
     enter_world(&mut world, |_| {
@@ -140,11 +140,11 @@ fn has_mouse_returns_true() {
 #[test]
 fn device_descriptors_read_provider_devices_and_controls() {
     let mut world = World::new();
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.set_provider(Box::new(
         acacia_input::provider::MockProvider::with_keyboard_and_mouse(),
     ));
-    world.insert_resource(input);
+    world.insert_resource(input.into_input());
     enter_world(&mut world, |_| {
         assert_eq!(acacia_input_device_count(), 2);
         let keyboard_id = acacia_input_device_id(0);
@@ -179,7 +179,7 @@ fn device_descriptors_read_provider_devices_and_controls() {
 fn device_descriptors_report_custom_value_type_id() {
     let type_id = acacia_input::custom_value_type_id("HandJoint");
     let mut world = World::new();
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.set_provider(Box::new(StaticProvider {
         devices: vec![acacia_input::provider::InputDeviceDescription {
             id: InputDeviceId(7),
@@ -193,7 +193,7 @@ fn device_descriptors_report_custom_value_type_id() {
             )],
         }],
     }));
-    world.insert_resource(input);
+    world.insert_resource(input.into_input());
     enter_world(&mut world, |_| {
         assert_eq!(acacia_input_device_count(), 1);
         assert_eq!(acacia_input_device_control_value_kind(7, 0), 255);
@@ -232,7 +232,7 @@ fn read_control_null_out_returns_invalid_argument() {
 fn read_control_custom_provider_path_returns_tagged_value() {
     let mut world = setup_world_with_input();
     {
-        let input = world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(world.resource_mut::<Input>());
         let event = QueuedInputEvent {
             device_id: InputDeviceId(42),
             control_path: "VRController/Left/Trigger".into(),
@@ -263,7 +263,7 @@ fn read_control_custom_provider_path_returns_payload() {
     let type_id = acacia_input::custom_value_type_id("HandJoint");
     let schema_hash;
     {
-        let input = world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(world.resource_mut::<Input>());
         register_four_byte_custom_schema(input, "HandJoint");
         schema_hash = input.action_maps.custom_value_schema_hash(type_id);
         let event = QueuedInputEvent {
@@ -318,7 +318,7 @@ fn read_control_custom_distinguishes_empty_payload_from_missing_value() {
     let type_id = acacia_input::custom_value_type_id("Marker");
     let schema_hash;
     {
-        let input = world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(world.resource_mut::<Input>());
         register_zero_byte_custom_schema(input, "Marker");
         schema_hash = input.action_maps.custom_value_schema_hash(type_id);
     }
@@ -343,7 +343,7 @@ fn read_control_custom_distinguishes_empty_payload_from_missing_value() {
     })
     .expect("no world is bound");
     {
-        let input = world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(world.resource_mut::<Input>());
         let event = QueuedInputEvent {
             device_id: InputDeviceId(42),
             control_path: "XRController/Left/Marker".into(),
@@ -377,7 +377,7 @@ fn read_control_custom_distinguishes_empty_payload_from_missing_value() {
 fn read_control_custom_provider_path_returns_vector3() {
     let mut world = setup_world_with_input();
     {
-        let input = world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(world.resource_mut::<Input>());
         let event = QueuedInputEvent {
             device_id: InputDeviceId(42),
             control_path: "XRController/Left/Velocity".into(),
@@ -407,7 +407,7 @@ fn read_control_custom_provider_path_returns_vector3() {
 fn read_control_mouse_scroll_delta_uses_public_control_name() {
     let mut world = setup_world_with_input();
     {
-        let input = world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(world.resource_mut::<Input>());
         let event = QueuedInputEvent {
             device_id: InputDeviceId(1),
             control_path: "Mouse/ScrollDelta".into(),

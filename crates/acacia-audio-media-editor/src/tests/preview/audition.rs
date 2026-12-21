@@ -160,12 +160,8 @@ fn rate_and_stretch_reach_the_voice_and_a_refusal_says_why() {
 #[test]
 fn a_late_manual_preview_tick_leaves_time_for_the_next_control() {
     let mut ramp = Ramp::new();
-    let clock = ramp
-        .engine
-        .app
-        .world
-        .resource::<acacia_audio::AudioState>()
-        .clock_handle();
+    let clock =
+        acacia_audio::engine::AudioState::of(&ramp.engine.app.world.resource::<acacia_audio::Audio>()).clock_handle();
     let buffer_size = ramp
         .engine
         .app
@@ -432,10 +428,7 @@ fn a_preview_past_the_end_finishes_after_the_decoder_has_already_ended() {
     };
 
     acacia_benchmark_support::wait_until("decoder did not finish before the first render", None, || {
-        let buffers = engine
-            .app
-            .world
-            .resource::<acacia_audio::AudioState>()
+        let buffers = acacia_audio::engine::AudioState::of(&engine.app.world.resource::<acacia_audio::Audio>())
             .stream_buffer_status();
         (buffers.active_decoders > 0).then_some(())
     });

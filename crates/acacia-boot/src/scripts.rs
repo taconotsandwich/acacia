@@ -20,7 +20,7 @@ use acacia_script_time::schedule_sets::{
     NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET,
     NATIVE_SCRIPTS_UPDATE_SET,
 };
-use acacia_script_time::time::{TimeResource, install_script_time};
+use acacia_script_time::time::install_script_time;
 use {
     acacia_script_fields::{PendingScriptFields, ScriptReferenceFieldRegistry},
     acacia_scripting_core::NativeScriptClaims,
@@ -100,10 +100,9 @@ fn build_resource_access_registry() -> ResourceAccessRegistry {
     let mut resources = ResourceAccessRegistry::new();
     resources.register::<AppExit>();
     resources.register::<acacia_app::Time>();
-    resources.register::<TimeResource>();
     #[cfg(feature = "acacia-audio")]
     {
-        resources.register::<acacia_audio::AudioState>();
+        resources.register::<acacia_audio::Audio>();
         resources.register::<acacia_audio::AudioMixer>();
         resources.register::<acacia_audio::AudioEvents>();
         resources.register::<acacia_audio::BeatClock>();

@@ -326,10 +326,8 @@ fn snapshot_time_preserves_full_width_values_and_validates_local_clock() {
     let bytes = encode_ecs_ir_message(&message).unwrap();
     assert_eq!(decode_ecs_ir_message(&bytes).unwrap(), message);
     for elapsed in [f64::NAN, f64::INFINITY, -1.0, f64::MAX] {
-        let local = acacia_script_time::time::TimeResource {
-            fixed_elapsed: elapsed,
-            ..Default::default()
-        };
+        let mut local = acacia_app::Time::new();
+        acacia_app::engine::TimeState::of_mut(&mut local).set_fixed_elapsed_secs(elapsed);
         assert_eq!(EcsIrSnapshotTime::from_time(&local), Err(EcsIrWireError::InvalidClock));
     }
 }

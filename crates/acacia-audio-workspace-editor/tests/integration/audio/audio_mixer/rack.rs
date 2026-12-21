@@ -8,8 +8,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use acacia_audio::{
-    AudioClip, AudioEffectConfig, AudioEffectParameterInfo, AudioInspection, AudioLiveEdit, AudioMixer,
-    AudioPlayOptions, AudioPlugin, AudioProcessorInspection, AudioProcessorsInspection, AudioSpeakerLayout, AudioState,
+    Audio, AudioClip, AudioEffectConfig, AudioEffectParameterInfo, AudioInspection, AudioLiveEdit, AudioMixer,
+    AudioPlayOptions, AudioPlugin, AudioProcessorInspection, AudioProcessorsInspection, AudioSpeakerLayout,
+    engine::AudioState,
 };
 use acacia_audio_mixer::processor::registry::{AudioProcessorId, AudioProcessorKind};
 use acacia_audio_mixer_editor::mixer::{LiveMixError, MixSource, set_mix_source};
@@ -93,7 +94,7 @@ fn rendered(text: &str) -> f32 {
     let bus = app.world.resource::<AudioMixer>().find_bus("Music").unwrap();
     let samples: Arc<[f32]> = vec![0.5; FRAMES].into();
     let clip = AudioClip::buffered(samples, 1_000, 1, FRAMES as u64, FRAMES as f64 / 1_000.0);
-    let state = app.world.resource_mut::<AudioState>();
+    let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
     state
         .play(
             &clip,
@@ -317,7 +318,8 @@ impl Game {
         app.add_resource(config);
         app.add_plugin(AudioPlugin::without_output());
         let mix = {
-            let state = app.world.resource::<AudioState>();
+            let state_audio = app.world.resource::<Audio>();
+            let state = AudioState::of(&state_audio);
             let mixer = app.world.resource::<AudioMixer>();
             AudioInspection::capture(&state, &mixer, None, None)
         };

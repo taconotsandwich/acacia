@@ -81,7 +81,7 @@ fn capture_handle_refusal_submits_nothing_and_snapshot_refusal_keeps_capture_ali
     let audio = AudioState::new(sender, &AudioMixerSettings::default());
     let memory = audio.memory();
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(audio);
+    world.insert_resource(audio.into_audio());
     let baseline = memory.usage(None).reserved_bytes;
     memory.set_limit(None, baseline).unwrap();
     let capture = enter_world(&mut world, |_| {

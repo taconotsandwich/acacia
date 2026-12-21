@@ -22,7 +22,7 @@ use crate::events::notices::drain_audio_engine_events;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::transport::{RuntimeReceiver, runtime_channel};
 use acacia_audio_core::{AudioChannelMixMatrix, AudioClip, AudioSpeakerLayout};
-use acacia_audio_device::{AudioNotice, AudioState};
+use acacia_audio_device::{Audio, AudioNotice, AudioState};
 use acacia_audio_event::AudioPlugin;
 use acacia_audio_event::plugin::output::audio_output_switch;
 use acacia_audio_io::AudioOutputFormat;
@@ -68,7 +68,7 @@ fn app_with_dead_runtime() -> (
     )
     .unwrap();
     let mut app = App::new();
-    app.add_resource(state);
+    app.add_resource(state.into_audio());
     (app, control, generation, command_rx)
 }
 
@@ -81,8 +81,8 @@ fn bound<R>(world: &mut World, f: impl FnOnce() -> R) -> R {
 fn fallback_policy_crosses_the_c_abi_without_replacing_the_renderer() {
     use crate::device::output::{acacia_audio_get_output_fallback_backend, acacia_audio_set_output_fallback_backend};
     let mut app = offline_app();
-    let clock = app.world.resource::<AudioState>().clock_handle();
-    let mix = app.world.resource::<AudioState>().mix_format();
+    let clock = AudioState::of(&app.world.resource::<Audio>()).clock_handle();
+    let mix = AudioState::of(&app.world.resource::<Audio>()).mix_format();
     let fallback = || acacia_audio_get_output_fallback_backend();
     assert_eq!(bound(&mut app.world, fallback), 255);
     for backend in acacia_audio_mixer::backend::AudioBackend::ALL {
@@ -91,7 +91,7 @@ fn fallback_policy_crosses_the_c_abi_without_replacing_the_renderer() {
             assert_eq!(acacia_audio_get_output_fallback_backend(), backend as i32);
         });
         assert_eq!(
-            app.world.resource::<AudioState>().output_fallback_backend(),
+            AudioState::of(&app.world.resource::<Audio>()).output_fallback_backend(),
             Some(backend)
         );
     }
@@ -103,8 +103,11 @@ fn fallback_policy_crosses_the_c_abi_without_replacing_the_renderer() {
         assert_eq!(acacia_audio_set_output_fallback_backend(255), StatusCode::Ok);
         assert_eq!(acacia_audio_get_output_fallback_backend(), 255);
     });
-    assert_eq!(app.world.resource::<AudioState>().mix_format(), mix);
-    assert!(Arc::ptr_eq(&clock, &app.world.resource::<AudioState>().clock_handle()));
+    assert_eq!(AudioState::of(&app.world.resource::<Audio>()).mix_format(), mix);
+    assert!(Arc::ptr_eq(
+        &clock,
+        &AudioState::of(&app.world.resource::<Audio>()).clock_handle()
+    ));
     assert_eq!(acacia_audio_get_output_fallback_backend(), -1);
     assert_ne!(acacia_audio_set_output_fallback_backend(255), StatusCode::Ok);
 }
@@ -116,8 +119,7 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
         acacia_audio_set_output_mode,
     };
     let mut app = offline_app();
-    app.world
-        .resource::<AudioState>()
+    AudioState::of(&app.world.resource::<Audio>())
         .try_send(acacia_audio_mixer::command::AudioCommand::PlayVoice {
             voice_id: acacia_audio_core::AudioVoiceId(1),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
@@ -144,7 +146,12 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
         );
         assert_eq!(odd, [7.0; 3]);
     });
-    assert_eq!(app.world.resource::<AudioState>().clock_handle().current_samples(), 0);
+    assert_eq!(
+        AudioState::of(&app.world.resource::<Audio>())
+            .clock_handle()
+            .current_samples(),
+        0
+    );
     let mut output = [0.0; 34];
     bound(&mut app.world, || {
         assert_eq!(
@@ -154,8 +161,16 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
         );
     });
     assert!(output.iter().all(|sample| *sample > 0.0));
-    assert_eq!(app.world.resource::<AudioState>().clock_handle().current_samples(), 17);
-    assert_eq!(app.world.resource::<AudioState>().render(17).unwrap(), output);
+    assert_eq!(
+        AudioState::of(&app.world.resource::<Audio>())
+            .clock_handle()
+            .current_samples(),
+        17
+    );
+    assert_eq!(
+        AudioState::of(&app.world.resource::<Audio>()).render(17).unwrap(),
+        output
+    );
     let previous = output;
     bound(&mut app.world, || {
         assert_eq!(acacia_audio_set_output_mode(1), StatusCode::Ok);
@@ -171,7 +186,9 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
     bound(&mut app.world, || {
         assert_eq!(acacia_audio_output_mode_pending(), 0);
     });
-    app.world.resource::<AudioState>().clock_handle().set_paused(true);
+    AudioState::of(&app.world.resource::<Audio>())
+        .clock_handle()
+        .set_paused(true);
     bound(&mut app.world, || {
         assert_eq!(
             // SAFETY: `output` holds the 34 writable floats passed with it.
@@ -180,7 +197,12 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
         );
     });
     assert_eq!(output, [0.0; 34]);
-    assert_eq!(app.world.resource::<AudioState>().clock_handle().current_samples(), 34);
+    assert_eq!(
+        AudioState::of(&app.world.resource::<Audio>())
+            .clock_handle()
+            .current_samples(),
+        34
+    );
     bound(&mut app.world, || {
         assert_eq!(
             // SAFETY: a zero count reads and writes nothing.
@@ -201,25 +223,23 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
 fn backend_selection_and_actual_output_backend_cross_the_abi() {
     let (mut app, _control, _generation, _receiver) = app_with_dead_runtime();
     let backend = acacia_audio_mixer::backend::AudioBackend::Alsa;
-    app.world
-        .resource_mut::<AudioState>()
-        .set_output_format(Some(AudioOutputFormat {
-            buffering: acacia_audio_mixer::buffering::AudioStreamBuffering {
-                requested_frames: Some(256),
-                requested_latency_nanos: Some(10_666_666),
-                maximum_frames: Some(512),
-                target_frames: Some(480),
-                prebuffer_frames: Some(0),
-                minimum_request_frames: Some(256),
-                device_latency_nanos: Some(5_000_000_123),
-                ..Default::default()
-            },
-            backend,
-            device_id: "alsa:device".into(),
-            device_name: "Selected output".into(),
-            sample_rate: 48_000,
-            channels: 2,
-        }));
+    AudioState::of_mut(app.world.resource_mut::<Audio>()).set_output_format(Some(AudioOutputFormat {
+        buffering: acacia_audio_mixer::buffering::AudioStreamBuffering {
+            requested_frames: Some(256),
+            requested_latency_nanos: Some(10_666_666),
+            maximum_frames: Some(512),
+            target_frames: Some(480),
+            prebuffer_frames: Some(0),
+            minimum_request_frames: Some(256),
+            device_latency_nanos: Some(5_000_000_123),
+            ..Default::default()
+        },
+        backend,
+        device_id: "alsa:device".into(),
+        device_name: "Selected output".into(),
+        sample_rate: 48_000,
+        channels: 2,
+    }));
     bound(&mut app.world, || {
         let mut format = FfiAudioOutputFormat {
             sample_rate: 0,
@@ -244,7 +264,9 @@ fn backend_selection_and_actual_output_backend_cross_the_abi() {
             StatusCode::Ok
         );
     });
-    let request = app.world.resource_mut::<AudioState>().take_output_request().unwrap();
+    let request = AudioState::of_mut(app.world.resource_mut::<Audio>())
+        .take_output_request()
+        .unwrap();
     assert_eq!(request.backend, Some(backend));
     assert!(request.device.is_none());
     bound(&mut app.world, || {
@@ -262,7 +284,11 @@ fn backend_selection_and_actual_output_backend_cross_the_abi() {
             StatusCode::InvalidArgument
         );
     });
-    assert!(app.world.resource_mut::<AudioState>().take_output_request().is_none());
+    assert!(
+        AudioState::of_mut(app.world.resource_mut::<Audio>())
+            .take_output_request()
+            .is_none()
+    );
 }
 
 #[test]
@@ -288,7 +314,7 @@ fn configured_mixer_layout_renders_offline_and_crosses_the_abi() {
             assert_eq!(acacia_audio_get_mix_layout(Out::null()), -1);
         });
         assert_eq!(AudioSpeakerLayout::from_ffi(value).unwrap(), layout);
-        let state = app.world.resource_mut::<AudioState>();
+        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
         assert_eq!(state.mix_format().unwrap().channels as usize, layout.channels());
         let source = AudioClip::buffered(vec![0.5; 128].into(), 48_000, 1, 128, 0.0);
         let mut gains = vec![0.0; layout.channels()];
@@ -303,7 +329,7 @@ fn configured_mixer_layout_renders_offline_and_crosses_the_abi() {
             )
             .unwrap();
         app.update();
-        let output = app.world.resource::<AudioState>().render(32).unwrap();
+        let output = AudioState::of(&app.world.resource::<Audio>()).render(32).unwrap();
         assert_eq!(output.len(), 32 * layout.channels());
         for frame in output.chunks_exact(layout.channels()) {
             assert!(frame[..frame.len() - 1].iter().all(|sample| *sample == 0.0));
@@ -374,7 +400,7 @@ fn a_manual_output_reports_no_device_and_preserves_rendering_after_a_failed_swit
         assert!(text(acacia_audio_get_output_error).contains("acacia-test:no-such-device"));
         assert_eq!(format(), Ok(None));
     });
-    assert!(app.world.resource::<AudioState>().render(17).is_ok());
+    assert!(AudioState::of(&app.world.resource::<Audio>()).render(17).is_ok());
 }
 
 #[test]
@@ -388,16 +414,14 @@ fn mixer_format_is_available_offline_and_independent_of_the_hardware_format() {
         assert_eq!(acacia_audio_get_mix_format(Out::from(&mut mix)), 1);
         assert_eq!((mix.sample_rate, mix.channels), (48_000, 2));
         scope.with_mut(|world| {
-            world
-                .resource_mut::<AudioState>()
-                .set_output_format(Some(AudioOutputFormat {
-                    buffering: Default::default(),
-                    backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
-                    device_id: "test:converted".into(),
-                    device_name: "Converted output".into(),
-                    sample_rate: 44_100,
-                    channels: 6,
-                }));
+            AudioState::of_mut(world.resource_mut::<Audio>()).set_output_format(Some(AudioOutputFormat {
+                buffering: Default::default(),
+                backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
+                device_id: "test:converted".into(),
+                device_name: "Converted output".into(),
+                sample_rate: 44_100,
+                channels: 6,
+            }));
         });
         assert_eq!(acacia_audio_get_mix_format(Out::from(&mut mix)), 1);
         assert_eq!((mix.sample_rate, mix.channels), (48_000, 2));
@@ -413,7 +437,7 @@ fn mixer_format_is_available_offline_and_independent_of_the_hardware_format() {
 fn a_state_without_a_runtime_refuses_the_switch() {
     let (sender, _receiver) = crossbeam_channel::bounded(1);
     let mut world = World::new();
-    world.insert_resource(AudioState::new(sender, &AudioMixerSettings::default()));
+    world.insert_resource(AudioState::new(sender, &AudioMixerSettings::default()).into_audio());
     bound(&mut world, || {
         let mut mix = FfiAudioPcmFormat {
             sample_rate: 123,
@@ -463,16 +487,14 @@ fn a_missing_device_keeps_its_text_and_an_open_output_crosses_with_its_format() 
         assert_eq!(format(), Ok(None));
     });
 
-    app.world
-        .resource_mut::<AudioState>()
-        .set_output_format(Some(AudioOutputFormat {
-            buffering: Default::default(),
-            backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
-            device_id: "acacia-test:open".into(),
-            device_name: "Open (ünïcode)".into(),
-            sample_rate: 44_100,
-            channels: 6,
-        }));
+    AudioState::of_mut(app.world.resource_mut::<Audio>()).set_output_format(Some(AudioOutputFormat {
+        buffering: Default::default(),
+        backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
+        device_id: "acacia-test:open".into(),
+        device_name: "Open (ünïcode)".into(),
+        sample_rate: 44_100,
+        channels: 6,
+    }));
     bound(&mut app.world, || {
         assert_eq!(format(), Ok(Some((44_100, 6))));
         assert_eq!(text(acacia_audio_get_output_device_id), "acacia-test:open");

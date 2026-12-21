@@ -70,19 +70,23 @@ fn aria_keyshortcuts_label_does_not_fire_with_key_claims() {
 /// What the primary window reports its UI claims of the keys: every key, and
 /// the keys named one by one.
 fn reported_claims(world: &mut World) -> (bool, Vec<String>) {
-    if world.get_resource::<acacia_input::InputResource>().is_none() {
-        world.insert_resource(acacia_input::InputResource::new());
+    if world.get_resource::<acacia_input::Input>().is_none() {
+        world.insert_resource(acacia_input::Input::new());
     }
     publish_ui_context_claims(world);
-    let input = world.resource::<acacia_input::InputResource>();
+    let input_res = world.resource::<acacia_input::Input>();
+    let input = acacia_input::engine::InputState::of(&input_res);
     let name = format!("ui.focus.{}", PRIMARY_WINDOW_ID.0);
     input
         .primary()
         .context_stack
         .iter()
-        .find(|ctx| ctx.descriptor.name == name)
+        .find(|ctx| acacia_input::engine::input_context_descriptor(ctx).name == name)
         .map_or((false, Vec::new()), |ctx| {
-            (ctx.claims_all_keys(), ctx.claimed_keys().to_vec())
+            (
+                acacia_input::engine::input_context_claims_all_keys(ctx),
+                acacia_input::engine::input_context_claimed_keys(ctx).to_vec(),
+            )
         })
 }
 

@@ -4,8 +4,8 @@ use std::{hint::black_box, sync::Arc, time::Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AUDIO_INSPECTION_DOMAIN, AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlayOptions, AudioPlugin,
-    AudioState, decode_audio_inspection_record,
+    AUDIO_INSPECTION_DOMAIN, Audio, AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlayOptions,
+    AudioPlugin, decode_audio_inspection_record, engine::AudioState,
 };
 use acacia_inspection::remote::{decode_frame, encode_frame};
 use acacia_inspection::{InspectionRegistry, InspectionRequest, MAX_FRAME_BYTES, PlaySessionId, WireMessage};
@@ -25,9 +25,9 @@ pub fn empty_inspection() -> AudioInspection {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(AudioPlugin::without_output());
-    let state = app.world.remove_resource::<AudioState>().unwrap();
+    let audio = app.world.remove_resource::<Audio>().unwrap();
     let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
-    AudioInspection::capture(&state, &mixer, None, None)
+    AudioInspection::capture(AudioState::of(&audio), &mixer, None, None)
 }
 
 pub struct ProfilerWorkload {
@@ -44,7 +44,7 @@ impl ProfilerWorkload {
         app.add_plugin(AssetLoaderPlugin);
         app.add_plugin(AudioPlugin::without_output());
         {
-            let state = app.world.resource_mut::<AudioState>();
+            let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
             for voice in 0..VOICES {
                 let hz = 200.0 + voice as f32;
                 let samples: Arc<[f32]> = (0..RATE / 5)

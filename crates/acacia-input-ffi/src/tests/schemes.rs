@@ -1,11 +1,9 @@
-fn declare_test_schemes(input: &mut InputResource, names: &[&str]) {
+fn declare_test_schemes(input: &mut InputState, names: &[&str]) {
     input.action_maps.schemes = names
         .iter()
         .enumerate()
-        .map(|(index, name)| acacia_input::mapping::ControlScheme {
-            name: (*name).to_string(),
-            requires: vec!["Keyboard".to_string()],
-            default: index == 0,
+        .map(|(index, name)| {
+            acacia_input::engine::control_scheme_new((*name).to_string(), vec!["Keyboard".to_string()], index == 0)
         })
         .collect();
 }
@@ -13,7 +11,7 @@ fn declare_test_schemes(input: &mut InputResource, names: &[&str]) {
 fn scheme_test_world() -> World {
     let mut world = setup_world_with_input();
     declare_test_schemes(
-        world.resource_mut::<InputResource>(),
+        InputState::of_mut(world.resource_mut::<Input>()),
         &["KeyboardMouse", "Gamepad", "Touch"],
     );
     world
@@ -69,8 +67,7 @@ fn set_scheme_same_value_is_noop() {
     assert_eq!(first, StatusCode::Ok);
     assert_eq!(second, StatusCode::Ok);
     assert_eq!(
-        world
-            .resource::<InputResource>()
+        InputState::of(&world.resource::<Input>())
             .primary()
             .pending_scheme_changes
             .len(),
@@ -96,7 +93,7 @@ fn set_scheme_no_world_returns_error() {
 fn undeclared_scheme_name_is_rejected_and_bindings_stay_active() {
     let (mut world, id) = setup_world_with_action("Jump");
     {
-        let input = world.resource_mut::<InputResource>();
+        let input = InputState::of_mut(world.resource_mut::<Input>());
         input
             .primary_mut()
             .context_stack
@@ -112,7 +109,7 @@ fn undeclared_scheme_name_is_rejected_and_bindings_stay_active() {
     }
     let status =
         enter_world(&mut world, |_| set_test_scheme("Undeclared")).expect("no world is bound");
-    let input = world.resource_mut::<InputResource>();
+    let input = InputState::of_mut(world.resource_mut::<Input>());
     input.resolve_current_raw_state(0.125);
     assert_eq!(status, StatusCode::InvalidArgument);
     assert!(input.primary().active_scheme.is_none());
@@ -136,8 +133,7 @@ fn scheme_changes_wait_until_the_next_frame_and_drain_once_in_order() {
         (first, same_frame, second, third)
     })
     .expect("no world is bound");
-    world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(world.resource_mut::<Input>())
         .resolve_current_raw_state(0.125);
     crate::common::publish_world_input_events(&mut world);
     let (next_frame, repeated) = enter_world(&mut world, |_| {
@@ -164,7 +160,7 @@ fn scheme_batch_preserves_long_utf8_names() {
     let long = "\u{524d}".repeat(120);
     let mut world = scheme_test_world();
     declare_test_schemes(
-        world.resource_mut::<InputResource>(),
+        InputState::of_mut(world.resource_mut::<Input>()),
         &["KeyboardMouse", &long],
     );
     let (first, second) = enter_world(&mut world, |_| {
@@ -173,8 +169,7 @@ fn scheme_batch_preserves_long_utf8_names() {
         (first, second)
     })
     .expect("no world is bound");
-    world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(world.resource_mut::<Input>())
         .resolve_current_raw_state(0.125);
     crate::common::publish_world_input_events(&mut world);
     let (batch, repeated) = enter_world(&mut world, |_| {

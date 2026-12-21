@@ -170,7 +170,7 @@ struct NativelyDriven {
 
 impl NativelyDriven {
     fn step(&mut self, brain: &Brain, conditions: i32) {
-        let step = brain.world.resource::<TimeResource>().frame_count;
+        let step = brain.world.resource::<acacia_app::Time>().frame_count();
         let first = self
             .vm
             .begin_step(BehaviorClock::Frame, step, DELTA)

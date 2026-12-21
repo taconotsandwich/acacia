@@ -1,4 +1,4 @@
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
 
 use cpal::traits::{DeviceTrait, HostTrait};
@@ -13,7 +13,7 @@ use acacia_audio_voice::voice::source::VoiceSource;
 fn until(app: &mut App, mut predicate: impl FnMut(&AudioState) -> bool) {
     crate::workloads::wait::wait_until("process output recovery timed out", None, || {
         app.update();
-        if predicate(&app.world.resource::<AudioState>()) {
+        if predicate(AudioState::of(&app.world.resource::<Audio>())) {
             return Some(());
         }
 
@@ -40,7 +40,8 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
         ..Default::default()
     });
     app.add_plugin(AudioPlugin);
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     assert_eq!(state.output_format().unwrap().backend, AudioBackend::Phase);
     assert_eq!(state.output_fallback_backend(), None);
     let clock = state.clock_handle();
@@ -93,8 +94,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
     assert_eq!(clock.current_samples(), paused);
     assert_eq!(monitor.read().state, AudioRenderState::Playing);
 
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .set_output_fallback_backend(Some(AudioBackend::CoreAudio))
         .unwrap();
     until(&mut app, |state| {
@@ -110,18 +110,21 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
             .contains(&AudioNotice::OutputDeviceChanged)
     );
     until(&mut app, |_| clock.current_samples() > paused);
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     assert!(state.output_error().is_none());
     assert_eq!(state.output_mode(), Some(AudioOutputMode::Realtime));
     assert_eq!(state.runtime_config().output_backend, Some(AudioBackend::CoreAudio));
     assert!(Arc::ptr_eq(&state.clock_handle(), &clock));
     assert_eq!(control.current_generation(), generation);
     drop(state);
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .set_output_fallback_backend(None)
         .unwrap();
-    assert_eq!(app.world.resource::<AudioState>().output_fallback_backend(), None);
+    assert_eq!(
+        AudioState::of(&app.world.resource::<Audio>()).output_fallback_backend(),
+        None
+    );
     retire_runtime(&control, generation);
     drop(app);
     let stopped = clock.current_samples();

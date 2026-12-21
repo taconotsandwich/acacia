@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, state::AudioSourceVelocityCache};
 use acacia_audio_mixer::components::{AudioSource3D, AudioSourceSettings};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
@@ -46,7 +46,7 @@ fn setup_app() -> (App, crossbeam_channel::Receiver<AudioCommand>) {
     app.world
         .register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
     let (state, rx) = test_audio_state();
-    app.add_resource(state);
+    app.add_resource(state.into_audio());
     app.add_resource(AudioSourceVelocityCache::default());
     app.add_resource(AudioCleanupScratch::default());
     app.add_system(Phase::LateUpdate, audio_source_cleanup);
@@ -59,7 +59,7 @@ fn plugin_without_output_installs_audio_resources() {
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(AudioPlugin::without_output());
 
-    assert!(app.world.get_resource::<AudioState>().is_some());
+    assert!(app.world.get_resource::<Audio>().is_some());
     assert!(app.world.get_resource::<listener_sync::ListenerSync>().is_some());
     assert!(app.world.get_resource::<AudioCleanupScratch>().is_some());
     assert!(app.world.get_resource::<AudioAssetLoadersRegistered>().is_some());
@@ -71,7 +71,8 @@ fn plugin_without_output_keeps_command_sink_open() {
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(AudioPlugin::without_output());
 
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     let result = state.try_send(AudioCommand::SetMasterVolume { volume: 0.0 });
 
     assert!(result.is_ok());
@@ -87,21 +88,18 @@ fn plugin_without_output_drains_its_bounded_command_queue() {
     });
     app.add_plugin(AudioPlugin::without_output());
 
-    app.world
-        .resource::<AudioState>()
+    AudioState::of(&app.world.resource::<Audio>())
         .try_send(AudioCommand::SetMasterVolume { volume: 0.25 })
         .expect("first command fits");
     assert!(
-        app.world
-            .resource::<AudioState>()
+        AudioState::of(&app.world.resource::<Audio>())
             .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
             .is_err()
     );
 
     app.update();
 
-    app.world
-        .resource::<AudioState>()
+    AudioState::of(&app.world.resource::<Audio>())
         .try_send(AudioCommand::PlayVoice {
             voice_id: AudioVoiceId(1),
             source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
@@ -111,15 +109,14 @@ fn plugin_without_output_drains_its_bounded_command_queue() {
             start: acacia_audio_mixer::command::VoiceStart::default(),
         })
         .unwrap();
-    let output = app.world.resource::<AudioState>().render(4).unwrap();
+    let output = AudioState::of(&app.world.resource::<Audio>()).render(4).unwrap();
     assert!(output.iter().any(|sample| sample.abs() > 0.0));
     assert!(
-        app.world
-            .resource::<AudioState>()
+        AudioState::of(&app.world.resource::<Audio>())
             .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
             .is_ok()
     );
-    let louder = app.world.resource::<AudioState>().render(4).unwrap();
+    let louder = AudioState::of(&app.world.resource::<Audio>()).render(4).unwrap();
     for (before, after) in output.iter().zip(louder) {
         assert!((after - 2.0 * before).abs() < 1e-7);
     }
@@ -137,8 +134,7 @@ fn plugin_without_output_shares_mixer_diagnostics_with_audio_state() {
     app.add_plugin(AudioPlugin::without_output());
 
     for voice_id in [AudioVoiceId(1), AudioVoiceId(2)] {
-        app.world
-            .resource::<AudioState>()
+        AudioState::of(&app.world.resource::<Audio>())
             .try_send(AudioCommand::PlayVoice {
                 voice_id,
                 source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
@@ -152,7 +148,12 @@ fn plugin_without_output_shares_mixer_diagnostics_with_audio_state() {
 
     app.update();
 
-    assert_eq!(app.world.resource::<AudioState>().diagnostics().voices_rejected, 1);
+    assert_eq!(
+        AudioState::of(&app.world.resource::<Audio>())
+            .diagnostics()
+            .voices_rejected,
+        1
+    );
 }
 
 #[test]
@@ -174,13 +175,14 @@ fn reinstall_preserves_existing_audio_state() {
     let entity = app.world.spawn();
     let voice_id = AudioVoiceId(7);
     {
-        let state = app.world.resource_mut::<AudioState>();
+        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![voice_id]);
     }
 
     app.add_plugin(AudioPlugin::without_output());
 
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     assert_eq!(
         state.tracked_audio_sources.get(&source3d_key(entity)),
         Some(&[voice_id][..])
@@ -323,7 +325,7 @@ fn cleanup_reuses_scratch_buffers() {
     let dead = app.world.spawn();
 
     {
-        let state = app.world.resource_mut::<AudioState>();
+        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
         acacia_audio_device::state::track_source(state, source3d_key(live), vec![AudioVoiceId(10)]);
         acacia_audio_device::state::track_source(state, source3d_key(dead), vec![AudioVoiceId(11)]);
     }
@@ -363,7 +365,7 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
     let tracked_voice = AudioVoiceId(10);
     let pooled_voice = AudioVoiceId(11);
     {
-        let state = app.world.resource_mut::<AudioState>();
+        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![tracked_voice]);
 
         let voice = acacia_audio_voice::voice::scoring::VirtualVoice {
@@ -409,7 +411,8 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
     assert!(stopped_ids.contains(&tracked_voice));
     assert!(stopped_ids.contains(&pooled_voice));
 
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     assert!(state.tracked_audio_sources.is_empty());
     assert_eq!(state.voice_pool.virtual_count(), 0);
 
@@ -425,7 +428,7 @@ fn cleanup_noop_for_live_entities() {
 
     let vid = AudioVoiceId(42);
     {
-        let state = app.world.resource_mut::<AudioState>();
+        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![vid]);
     }
 
@@ -434,7 +437,8 @@ fn cleanup_noop_for_live_entities() {
     // Entity is alive and has AudioSource3D, so no StopVoice commands.
     assert!(rx.try_recv().is_err());
 
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     assert!(state.tracked_audio_sources.contains_key(&source3d_key(entity)));
 }
 

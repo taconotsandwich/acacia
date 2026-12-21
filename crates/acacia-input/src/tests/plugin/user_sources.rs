@@ -48,7 +48,7 @@ processors = ["StickDeadzone(0.1, 1.0)"]
 
 #[test]
 fn releasing_one_keyboard_does_not_release_another_keyboard() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let mut provider = MockProvider::with_devices(
         [30, 31]
             .into_iter()
@@ -78,7 +78,7 @@ fn releasing_one_keyboard_does_not_release_another_keyboard() {
 
 #[test]
 fn disconnected_device_releases_its_global_raw_contribution() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let mut provider = MockProvider::with_devices(vec![InputDeviceDescription {
         id: InputDeviceId(30),
         layout: "Keyboard".into(),

@@ -45,7 +45,7 @@ fn concurrency_decisions_encode_inline_and_drain_through_engine_events() {
     assert_eq!(audio.flush_concurrency_to_engine_queue(&mut queue), count);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(audio);
+    world.insert_resource(audio.into_audio());
     world.insert_resource(queue);
     enter_world(&mut world, |_| {
         let (events, arena) = drain_audio_engine_events();

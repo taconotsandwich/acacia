@@ -75,8 +75,8 @@ impl ApplicationHost {
             return Err(capability("application has no offscreen rendering package"));
         }
         #[cfg(feature = "input")]
-        if let Some(input) = app.world.get_resource_mut::<acacia_input::InputResource>() {
-            let queue = acacia_input::injection::InputQueue::install(input);
+        if let Some(input) = app.world.get_resource_mut::<acacia_input::Input>() {
+            let queue = acacia_input::injection::InputQueue::install(acacia_input::engine::InputState::of_mut(input));
             app.world.insert_resource(queue);
         }
         #[cfg(feature = "window")]
@@ -98,11 +98,12 @@ impl Host for ApplicationHost {
                 .get_resource::<acacia_input::injection::InputQueue>()
                 .map(|queue| queue.clone());
             if let Some(queue) = queue {
-                let input = app.world.resource::<acacia_input::InputResource>();
+                let input = app.world.resource::<acacia_input::Input>();
+                let state = acacia_input::engine::InputState::of(&input);
                 queue.queue(
                     &self.pending,
-                    input.raw_state.mouse.position,
-                    input.text_input_claimed(),
+                    state.raw_state.mouse.position,
+                    state.text_input_claimed(),
                 );
             }
             #[cfg(feature = "window")]

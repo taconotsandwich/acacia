@@ -1,14 +1,15 @@
 use crate::ffi_types::FfiControlValue;
 #[cfg(feature = "input-maps")]
 use acacia_ffi_abi::copy_exact;
+use acacia_input::InputValue;
+use acacia_input::engine::InputState;
 #[cfg(feature = "input-maps")]
 use acacia_input::{ActionId, InputValueKind};
-use acacia_input::{InputResource, InputValue};
 #[cfg(feature = "input-maps")]
 use std::mem::MaybeUninit;
 
 #[cfg(feature = "input-maps")]
-pub(super) fn lookup_action(input: &InputResource, name: &str) -> Option<ActionId> {
+pub(super) fn lookup_action(input: &InputState, name: &str) -> Option<ActionId> {
     input.action_maps.action_id(name)
 }
 
@@ -23,7 +24,7 @@ pub(super) fn action_id_from_ffi(action_id: u64) -> Option<ActionId> {
 }
 
 #[cfg(feature = "input-maps")]
-pub(super) fn lookup_action_value_type(input: &InputResource, action_id: ActionId) -> Option<InputValueKind> {
+pub(super) fn lookup_action_value_type(input: &InputState, action_id: ActionId) -> Option<InputValueKind> {
     input.action_maps.action_value_type(action_id).cloned()
 }
 
@@ -82,7 +83,7 @@ pub(super) fn custom_payload_required<'a>(values: impl IntoIterator<Item = &'a I
 
 #[cfg(feature = "input-maps")]
 pub(super) fn custom_payload_matches_action(
-    input: &InputResource,
+    input: &InputState,
     action_id: ActionId,
     type_id: u64,
     schema_hash: u64,
@@ -99,7 +100,7 @@ pub(super) fn custom_payload_matches_action(
 }
 
 #[cfg(feature = "input-maps")]
-pub(super) fn validated_control_value(input: &InputResource, value: InputValue) -> InputValue {
+pub(super) fn validated_control_value(input: &InputState, value: InputValue) -> InputValue {
     let value = input.action_maps.normalize_action_value(value);
     let InputValue::Custom {
         type_id,
@@ -119,7 +120,7 @@ pub(super) fn validated_control_value(input: &InputResource, value: InputValue) 
 }
 
 #[cfg(not(feature = "input-maps"))]
-pub(super) fn validated_control_value(_input: &InputResource, value: InputValue) -> InputValue {
+pub(super) fn validated_control_value(_input: &InputState, value: InputValue) -> InputValue {
     value
 }
 
@@ -127,14 +128,14 @@ pub(crate) fn publish_world_input_events(world: &mut acacia_ecs::world::World) {
     let mut queue = world
         .remove_resource::<acacia_events::EngineEventQueue>()
         .unwrap_or_default();
-    if let Some(input) = world.get_resource_mut::<InputResource>() {
-        input.publish_pending_engine_events(&mut queue);
+    if let Some(input) = world.get_resource_mut::<acacia_input::Input>() {
+        InputState::of_mut(input).publish_pending_engine_events(&mut queue);
     }
     world.insert_resource(queue);
 }
 
 #[cfg(feature = "input-maps")]
-pub(super) fn validated_action_value(input: &InputResource, action_id: ActionId, value: InputValue) -> InputValue {
+pub(super) fn validated_action_value(input: &InputState, action_id: ActionId, value: InputValue) -> InputValue {
     let value = input.action_maps.normalize_action_value(value);
     let Some(value_type) = input.action_maps.action_value_type(action_id) else {
         return validated_control_value(input, value);

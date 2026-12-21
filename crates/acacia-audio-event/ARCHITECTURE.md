@@ -1,7 +1,7 @@
 # acacia-audio-event
 
 The audio runtime as an engine plugin: `AudioPlugin` opens the output,
-installs `AudioState`, `AudioMixer` and the event runtime, registers the
+installs `Audio` (`engine::AudioState`), `AudioMixer` and the event runtime, registers the
 audio asset loaders and schedules the per-frame systems; `AudioEvents`
 plays authored events, music and game syncs on the game thread; and the
 `acacia.audio` inspection domain serves snapshots and live edits. Games
@@ -65,7 +65,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 Building the plugin registers the loaders (events, snapshots, source
 graphs, the event-model documents and each enabled codec), opens or
-reuses the output runtime through `acacia-audio-io`, builds `AudioState`
+reuses the output runtime through `acacia-audio-io`, builds `Audio`
 from it, then adds `AudioMixer`, `BeatClock` and `AudioEvents`. Early
 update watches sessions, devices and input, applies output switches and
 updates impulse responses and PCM reaping; update runs

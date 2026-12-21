@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::AudioOutputMode;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
@@ -21,8 +21,7 @@ fn app() -> App {
         ..Default::default()
     });
     app.add_plugin(AudioPlugin::without_output());
-    app.world
-        .resource::<AudioState>()
+    AudioState::of(&app.world.resource::<Audio>())
         .try_send(AudioCommand::PlayVoice {
             voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
@@ -39,7 +38,8 @@ fn app() -> App {
 fn manual_apps_own_independent_renderers_and_validate_buffers_before_advancing() {
     let first = app();
     let second = app();
-    let state = first.world.resource::<AudioState>();
+    let state_audio = first.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     assert_eq!(state.output_mode(), Some(AudioOutputMode::Manual));
     assert!(state.output_format().is_none());
     let mut invalid = [9.0; 3];
@@ -50,7 +50,8 @@ fn manual_apps_own_independent_renderers_and_validate_buffers_before_advancing()
     state.render_into(&mut output).unwrap();
     assert!(output.iter().all(|sample| *sample > 0.0));
     assert_eq!(state.clock_handle().current_samples(), 17);
-    let other = second.world.resource::<AudioState>();
+    let other_audio = second.world.resource::<Audio>();
+    let other = AudioState::of(&other_audio);
     assert_eq!(other.clock_handle().current_samples(), 0);
     assert_eq!(other.render(17).unwrap(), output);
     assert!(state.render(usize::MAX).is_err());
@@ -59,16 +60,18 @@ fn manual_apps_own_independent_renderers_and_validate_buffers_before_advancing()
 #[test]
 fn a_failed_realtime_request_retains_the_manual_mixer_and_reports_its_failure() {
     let mut app = app();
-    let before = app.world.resource::<AudioState>().render(3).unwrap();
-    let control = app.world.resource::<AudioState>().runtime_lifecycle().unwrap();
-    app.world
-        .resource_mut::<AudioState>()
+    let before = AudioState::of(&app.world.resource::<Audio>()).render(3).unwrap();
+    let control = AudioState::of(&app.world.resource::<Audio>())
+        .runtime_lifecycle()
+        .unwrap();
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .set_output_mode(AudioOutputMode::Realtime)
         .unwrap();
-    assert!(app.world.resource::<AudioState>().output_mode_pending());
-    assert!(app.world.resource::<AudioState>().render(1).is_err());
+    assert!(AudioState::of(&app.world.resource::<Audio>()).output_mode_pending());
+    assert!(AudioState::of(&app.world.resource::<Audio>()).render(1).is_err());
     app.update();
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     assert!(!state.output_mode_pending());
     assert_eq!(state.output_mode(), Some(AudioOutputMode::Manual));
     assert!(
@@ -81,7 +84,7 @@ fn a_failed_realtime_request_retains_the_manual_mixer_and_reports_its_failure() 
     assert_eq!(state.render(3).unwrap(), before);
     assert_eq!(state.clock_handle().current_samples(), 6);
     assert_eq!(control.0.current_generation(), control.1);
-    drop(state);
+    drop(state_audio);
     app.world.swap_events();
     assert_eq!(
         app.world
@@ -97,7 +100,7 @@ fn a_failed_realtime_request_retains_the_manual_mixer_and_reports_its_failure() 
 #[test]
 fn the_latest_mode_request_supersedes_an_unapplied_mode_or_device_request() {
     let mut app = app();
-    let state = app.world.resource_mut::<AudioState>();
+    let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
     state
         .switch_output_device(Some("acacia-test:unavailable"), None)
         .unwrap();
@@ -105,7 +108,8 @@ fn the_latest_mode_request_supersedes_an_unapplied_mode_or_device_request() {
     state.set_output_mode(AudioOutputMode::Manual).unwrap();
     app.update();
     app.update();
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     assert!(!state.output_mode_pending());
     assert_eq!(state.output_mode(), Some(AudioOutputMode::Manual));
     assert_eq!(state.output_error(), None);
@@ -125,7 +129,8 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
     });
     app.add_plugin(AudioPlugin::without_output());
     let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     let clock = state.clock_handle();
     let (control, generation) = state.runtime_lifecycle().unwrap();
     state
@@ -142,12 +147,12 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
         })
         .unwrap();
     state.render(17).unwrap();
-    drop(state);
+    drop(state_audio);
     for cycle in 0..3 {
         if cycle == 0 {
             crate::switch_audio_output_device(&mut app.world, None, None).unwrap();
             assert_eq!(
-                app.world.resource::<AudioState>().output_mode(),
+                AudioState::of(&app.world.resource::<Audio>()).output_mode(),
                 Some(AudioOutputMode::Realtime)
             );
         } else {
@@ -155,7 +160,7 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
         }
         eprintln!(
             "mode test output: {:?}",
-            app.world.resource::<AudioState>().output_format()
+            AudioState::of(&app.world.resource::<Audio>()).output_format()
         );
         let start = clock.current_samples();
 
@@ -168,11 +173,12 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
         });
         let manual_start = clock.current_samples();
         assert_eq!(
-            app.world.resource::<AudioState>().output_mode(),
+            AudioState::of(&app.world.resource::<Audio>()).output_mode(),
             Some(AudioOutputMode::Manual)
         );
         assert_eq!(clock.current_samples(), manual_start);
-        let state = app.world.resource::<AudioState>();
+        let state_audio = app.world.resource::<Audio>();
+        let state = AudioState::of(&state_audio);
         assert!(state.output_format().is_none());
         assert_eq!(state.render(1000).unwrap(), vec![0.0; 2000]);
         assert_eq!(clock.current_samples(), manual_start + 1000);

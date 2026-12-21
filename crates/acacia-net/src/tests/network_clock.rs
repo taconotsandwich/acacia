@@ -88,12 +88,13 @@ fn authority_clock_uses_fixed_simulation_time_and_rejects_invalid_steps() {
     let bridge = ReplicationBridgeSession::new();
     bridge.transition(SessionRole::Server, 1).unwrap();
     world.insert_resource(bridge.clone());
-    let mut time = TimeResource {
-        fixed_tick_count: 12,
-        fixed_elapsed: 0.25,
-        fixed_delta_time: 0.02,
-        ..Default::default()
-    };
+    let mut time = acacia_app::Time::new();
+    {
+        let state = acacia_app::engine::TimeState::of_mut(&mut time);
+        state.set_fixed_tick_count(12);
+        state.set_fixed_elapsed_secs(0.25);
+        state.set_fixed_delta_secs(0.02);
+    }
     world.insert_resource(time);
     let sample = network_time(&world, ConnectionId(0)).unwrap();
     assert_eq!(sample.server_tick, 12);
@@ -103,8 +104,14 @@ fn authority_clock_uses_fixed_simulation_time_and_rejects_invalid_steps() {
     bridge.connect_peer(ConnectionId(7)).unwrap();
     assert!(network_time(&world, ConnectionId(7)).is_some());
     for invalid in [0.0, -1.0, f32::NAN, f32::INFINITY] {
-        time.fixed_delta_time = invalid;
-        assert!(authority_sample(&time, NonZeroU64::MIN).is_none());
+        let mut invalid_time = acacia_app::Time::new();
+        {
+            let state = acacia_app::engine::TimeState::of_mut(&mut invalid_time);
+            state.set_fixed_tick_count(12);
+            state.set_fixed_elapsed_secs(0.25);
+            state.set_fixed_delta_secs(invalid);
+        }
+        assert!(authority_sample(&invalid_time, NonZeroU64::MIN).is_none());
     }
     bridge.transition(SessionRole::Offline, 2).unwrap();
     assert!(network_time(&world, ConnectionId(0)).is_none());

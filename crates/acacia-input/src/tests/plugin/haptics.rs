@@ -20,7 +20,7 @@ impl InputProvider for UserRumbleProvider {
 #[test]
 fn user_rumble_stops_at_play_exit_and_rejects_invalid_intensity() {
     let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.set_provider(Box::new(UserRumbleProvider { inner: MockProvider::with_devices(user_test_devices()), calls: calls.clone() }));
     let user = input.primary_user();
     input.pair(user, InputDeviceId(10)).unwrap();

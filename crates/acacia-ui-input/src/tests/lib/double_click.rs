@@ -27,8 +27,7 @@ fn page() -> (World, acacia_core::Entity) {
 }
 
 fn later(world: &mut World, millis: u64) {
-    world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
         .advance_before_schedule(std::time::Duration::from_millis(millis));
 }
 

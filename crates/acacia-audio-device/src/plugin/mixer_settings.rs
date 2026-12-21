@@ -1,4 +1,4 @@
-use crate::{AudioMixer, AudioState};
+use crate::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 use acacia_audio_mixer::{config::AudioMixerSettings, schema::hdr::HdrConfig};
 use acacia_ecs::World;
@@ -12,9 +12,10 @@ pub fn install_concurrency(world: &mut World) {
 /// Bring the groups from `previous` to `next`. A group with members playing
 /// refuses both removal and change, and keeps what it had until they finish.
 fn apply_concurrency(world: &mut World, previous: &[ConcurrencyGroupConfig], next: &[ConcurrencyGroupConfig]) {
-    let Some(state) = world.get_resource_mut::<AudioState>() else {
+    let Some(audio) = world.get_resource_mut::<Audio>() else {
         return;
     };
+    let state = AudioState::of_mut(audio);
     for group in previous {
         if next.iter().any(|kept| kept.name == group.name) {
             continue;
@@ -66,10 +67,12 @@ fn send_window(world: &mut World, bus: &str, window: Option<HdrConfig>) -> Resul
         .get_resource::<AudioMixer>()
         .and_then(|mixer| mixer.find_bus(bus))
         .ok_or_else(|| "the running mix has no such bus".to_string())?;
-    let Some(state) = world.get_resource_mut::<AudioState>() else {
+    let Some(audio) = world.get_resource_mut::<Audio>() else {
         return Ok(());
     };
-    state.set_bus_hdr(id, window).map_err(|error| error.to_string())
+    AudioState::of_mut(audio)
+        .set_bus_hdr(id, window)
+        .map_err(|error| error.to_string())
 }
 
 /// Let go of the rows the mix in the world runs, while it still runs, for
@@ -90,12 +93,11 @@ pub fn install_output_rows(world: &mut World) {
 /// without it.
 fn apply_output_rows(world: &World, previous: &AudioMixerSettings, next: &AudioMixerSettings) {
     let resources = world.resources();
-    let (Some(mut state), Some(mut mixer)) = (
-        resources.borrow_mut::<AudioState>(),
-        resources.borrow_mut::<AudioMixer>(),
-    ) else {
+    let (Some(mut audio), Some(mut mixer)) = (resources.borrow_mut::<Audio>(), resources.borrow_mut::<AudioMixer>())
+    else {
         return;
     };
+    let state = AudioState::of_mut(&mut audio);
     for row in &previous.secondary_outputs {
         if !next.secondary_outputs.contains(row) {
             state.close_secondary_output(&row.name);
@@ -170,8 +172,8 @@ pub fn apply_mixer_settings(world: &mut World, next: &AudioMixerSettings) {
     apply_concurrency(world, &previous.concurrency, &next.concurrency);
     apply_output_rows(world, &previous, next);
     if previous.ambisonic_order != next.ambisonic_order
-        && let Some(state) = world.get_resource_mut::<AudioState>()
+        && let Some(audio) = world.get_resource_mut::<Audio>()
     {
-        state.set_soundfield_order_cap(next.ambisonic_order);
+        AudioState::of_mut(audio).set_soundfield_order_cap(next.ambisonic_order);
     }
 }

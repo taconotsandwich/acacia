@@ -1,7 +1,6 @@
 use crate::ffi_types::{FfiGesturePhase, FfiPanGesture, FfiPinchGesture};
 use acacia_ffi_abi::query_out_slice;
-use acacia_input::{GesturePhase, InputResource, PanGesture, PinchGesture};
-use acacia_scripting_core::ffi::access::read_resource;
+use acacia_input::{GesturePhase, PanGesture, PinchGesture};
 use acacia_scripting_core::report;
 
 fn phase_to_ffi(phase: GesturePhase) -> FfiGesturePhase {
@@ -56,7 +55,7 @@ pub unsafe extern "C" fn acacia_input_read_pan_gestures(window_id: u64, out: *mu
                     return -1;
                 }
             };
-            read_resource::<InputResource, _>(|input| {
+            crate::read_input(|input| {
                 let Ok(rec) = input.gestures.lock() else {
                     return 0;
                 };
@@ -97,7 +96,7 @@ pub unsafe extern "C" fn acacia_input_read_pinch_gestures(
                     return -1;
                 }
             };
-            read_resource::<InputResource, _>(|input| {
+            crate::read_input(|input| {
                 let Ok(rec) = input.gestures.lock() else {
                     return 0;
                 };

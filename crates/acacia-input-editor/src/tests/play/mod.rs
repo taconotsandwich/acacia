@@ -1,7 +1,7 @@
 use super::*;
 use acacia_editor_play::{PlayComposition, PlayGamepadValue, PlayInput, PlayModeBackend};
 use acacia_editor_runtime::RuntimePlayBackend;
-use acacia_input::InputDeviceId;
+use acacia_input::{Input, InputDeviceId};
 
 mod clock;
 #[cfg(feature = "input-maps")]
@@ -56,7 +56,8 @@ fn a_forwarded_gamepad_reaches_the_game_as_its_own_pad() {
         .unwrap();
     backend.step(1).unwrap();
     {
-        let input = backend.play_session().unwrap().world().resource::<InputResource>();
+        let input_res = backend.play_session().unwrap().world().resource::<Input>();
+        let input = InputState::of(&input_res);
         let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
         let stick = ControlId(input.interner.lookup("Gamepad/LeftStickX").unwrap());
         let pad = input
@@ -116,7 +117,8 @@ fn forwarded_gamepad_input_is_dropped() {
     assert_eq!(debug_state(backend.play_session().unwrap()).unwrap().pending_events, 0);
     backend.step(1).unwrap();
     {
-        let input = backend.play_session().unwrap().world().resource::<InputResource>();
+        let input_res = backend.play_session().unwrap().world().resource::<Input>();
+        let input = InputState::of(&input_res);
         assert!(
             input
                 .raw_state
@@ -132,11 +134,7 @@ fn forwarded_gamepad_input_is_dropped() {
 #[test]
 fn debugger_reports_raw_input_and_devices_without_maps() {
     let mut backend = input_backend();
-    backend
-        .play_session_mut()
-        .unwrap()
-        .world_mut()
-        .resource_mut::<InputResource>()
+    InputState::of_mut(backend.play_session_mut().unwrap().world_mut().resource_mut::<Input>())
         .set_text_input_claimed(true);
     backend.send_input(PlayInput::Keys(vec!["Space".into()])).unwrap();
     backend
@@ -166,11 +164,7 @@ fn debugger_reports_raw_input_and_devices_without_maps() {
 fn a_forwarded_scroll_reaches_the_game_as_mouse_scroll_delta() {
     let mut backend = input_backend();
     let scroll = |backend: &RuntimePlayBackend| {
-        backend
-            .play_session()
-            .unwrap()
-            .world()
-            .resource::<InputResource>()
+        InputState::of(&backend.play_session().unwrap().world().resource::<Input>())
             .raw_state
             .mouse
             .scroll_delta
@@ -193,13 +187,8 @@ fn a_forwarded_scroll_reaches_the_game_as_mouse_scroll_delta() {
 fn locked_cursor_motion_reaches_mouse_delta() {
     let mut backend = input_backend();
     let mouse = |backend: &RuntimePlayBackend| {
-        let mouse = &backend
-            .play_session()
-            .unwrap()
-            .world()
-            .resource::<InputResource>()
-            .raw_state
-            .mouse;
+        let input_res = backend.play_session().unwrap().world().resource::<Input>();
+        let mouse = &InputState::of(&input_res).raw_state.mouse;
         (mouse.position, mouse.delta)
     };
     let pointer = |x, y| PlayInput::Pointer {
@@ -278,11 +267,7 @@ fn one_unknown_key_name_does_not_block_the_others() {
 #[test]
 fn forwarded_composition_reaches_the_games_keyboard() {
     let mut backend = input_backend();
-    backend
-        .play_session_mut()
-        .unwrap()
-        .world_mut()
-        .resource_mut::<InputResource>()
+    InputState::of_mut(backend.play_session_mut().unwrap().world_mut().resource_mut::<Input>())
         .set_text_input_claimed(true);
     let compose =
         |backend: &mut RuntimePlayBackend, step: PlayComposition| backend.send_input(PlayInput::Composition(step));
@@ -306,11 +291,7 @@ fn forwarded_composition_reaches_the_games_keyboard() {
     assert!(error.to_string().contains("1..3"), "{error}");
     backend.step(1).unwrap();
     let composition = |backend: &RuntimePlayBackend| {
-        backend
-            .play_session()
-            .unwrap()
-            .world()
-            .resource::<InputResource>()
+        InputState::of(&backend.play_session().unwrap().world().resource::<Input>())
             .raw_state
             .keyboard
             .composition()
@@ -338,7 +319,8 @@ fn play_child_key_display_name_uses_the_editor_labels() {
     use acacia_input::InputProvider;
     let mut backend = input_backend();
     let label = |backend: &RuntimePlayBackend, key: &str| {
-        let input = backend.play_session().unwrap().world().resource::<InputResource>();
+        let input_res = backend.play_session().unwrap().world().resource::<Input>();
+        let input = InputState::of(&input_res);
         input
             .providers
             .display_name(InputDeviceId(u32::MAX), &format!("Keyboard/{key}"))

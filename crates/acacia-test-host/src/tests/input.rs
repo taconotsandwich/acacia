@@ -1,10 +1,10 @@
 use super::*;
-use acacia_input::{ControlId, injection::InputQueue};
+use acacia_input::{ControlId, Input, engine::InputState, injection::InputQueue};
 
 #[test]
 fn invalid_commands_leave_queued_controls_unchanged() {
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(InputResource::new());
+    world.insert_resource(Input::new());
     let mut pending = PendingInput::default();
     queue(
         &mut world,
@@ -59,11 +59,11 @@ fn invalid_commands_leave_queued_controls_unchanged() {
 #[test]
 fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
     let mut world = acacia_ecs::World::new();
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let provider = InputQueue::install(&mut input);
     // Typed text reaches gameplay while a text session holds text input.
     input.set_text_input_claimed(true);
-    world.insert_resource(input);
+    world.insert_resource(input.into_input());
     let mut pending = PendingInput::default();
     for command in [
         TestCommand::Press {
@@ -97,10 +97,13 @@ fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
     ] {
         queue(&mut world, &mut pending, &command).unwrap();
     }
-    pending.apply_to(world.resource_mut::<InputResource>(), &provider);
+    pending.apply_to(InputState::of(&world.resource::<Input>()), &provider);
     pending.finish_frame();
-    world.resource_mut::<InputResource>().poll_tick(1.0 / 60.0).unwrap();
-    let input = world.resource::<InputResource>();
+    InputState::of_mut(world.resource_mut::<Input>())
+        .poll_tick(1.0 / 60.0)
+        .unwrap();
+    let input_res = world.resource::<Input>();
+    let input = InputState::of(&input_res);
     let space = ControlId(input.interner.lookup("Keyboard/Space").unwrap());
     let south = ControlId(input.interner.lookup("Gamepad/South").unwrap());
     let axis = ControlId(input.interner.lookup("Gamepad/LeftStickX").unwrap());
@@ -110,12 +113,15 @@ fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
     assert_eq!(input.raw_state.mouse.scroll_delta, [0.0, 2.0]);
     assert!(input.raw_state.gamepads[0].is_held(south));
     assert_eq!(input.raw_state.gamepads[0].axis(axis), 0.75);
-    drop(input);
+    drop(input_res);
     queue(&mut world, &mut pending, &TestCommand::ReleaseAll).unwrap();
-    pending.apply_to(world.resource_mut::<InputResource>(), &provider);
+    pending.apply_to(InputState::of(&world.resource::<Input>()), &provider);
     pending.finish_frame();
-    world.resource_mut::<InputResource>().poll_tick(1.0 / 60.0).unwrap();
-    let input = world.resource::<InputResource>();
+    InputState::of_mut(world.resource_mut::<Input>())
+        .poll_tick(1.0 / 60.0)
+        .unwrap();
+    let input_res = world.resource::<Input>();
+    let input = InputState::of(&input_res);
     assert!(input.raw_state.keyboard.is_up(space));
     assert!(input.raw_state.gamepads[0].is_up(south));
     assert_eq!(input.raw_state.gamepads[0].axis(axis), 0.0);
@@ -125,7 +131,7 @@ fn accepted_commands_use_normal_polling_and_release_controls_on_cleanup() {
 #[test]
 fn nonzero_window_input_commands_fail_without_window_package() {
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(InputResource::new());
+    world.insert_resource(Input::new());
     let mut pending = PendingInput::default();
     let error = queue(
         &mut world,
@@ -144,7 +150,7 @@ fn invalid_control_error_exposes_input_validation_source() {
     use std::error::Error;
 
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(InputResource::new());
+    world.insert_resource(Input::new());
     let mut pending = PendingInput::default();
     let error = queue(
         &mut world,

@@ -88,7 +88,7 @@ fn analog_input_can_select_the_last_used_device_after_a_press() {
 /// Project schemes in the pick order Gamepad, KeyboardMouse (the default)
 /// and Touch, and two layouts that extend required ones: DualSense extends
 /// Gamepad and Trackpad extends Mouse.
-fn pick_order_resource() -> InputResource {
+fn pick_order_resource() -> InputState {
     let config = crate::config::InputConfig::from_toml(
         r#"
 [input.schemes.Gamepad]
@@ -101,7 +101,7 @@ requires = ["TouchScreen"]
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = InputState::with_config(&config).unwrap();
     input
         .add_layouts([("DualSense", "Gamepad"), ("Trackpad", "Mouse")].map(|(name, base)| {
             crate::layout::LayoutFile {
@@ -117,7 +117,7 @@ requires = ["TouchScreen"]
 /// Connects `devices`, each an id and a layout, presses each of `presses`,
 /// a device id and a button path, and polls.
 fn pick_poll(
-    input: &mut InputResource,
+    input: &mut InputState,
     devices: &[(u32, &'static str)],
     presses: &[(u32, &'static str)],
 ) {
@@ -144,7 +144,7 @@ fn pick_poll(
     input.poll_tick(0.125).unwrap();
 }
 
-fn user_scheme(input: &InputResource, user: crate::InputUser) -> Option<&str> {
+fn user_scheme(input: &InputState, user: crate::InputUser) -> Option<&str> {
     input.user(user).unwrap().active_scheme.as_deref()
 }
 

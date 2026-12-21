@@ -10,7 +10,6 @@ use crate::ffi_types::{
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioState;
 use acacia_ffi_abi::In;
-use acacia_scripting_core::ffi::access::read_resource;
 use types::{resolve_sampler_options, sampler_options_info, sampler_status_info};
 
 pub mod types;
@@ -75,7 +74,7 @@ pub unsafe extern "C" fn acacia_audio_play_midi(
             // SAFETY: the caller passes `playback` as this function's contract states.
             let prepared = unsafe { playback.prepare() }?;
             let placement = prepared.resolve_placement()?;
-            let memory = read_resource::<AudioState, _>(AudioState::memory)?;
+            let memory = crate::read_audio(AudioState::memory)?;
             let options = prepared
                 .into_options(placement, &memory)
                 .map_err(status_from_audio_error)?;
@@ -98,7 +97,7 @@ pub unsafe extern "C" fn acacia_audio_play_midi(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_midi_sampler(voice: u32, out: Out<'_, FfiMidiSamplerOptions>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let result = read_resource::<AudioState, _>(|audio| audio.midi_sampler(AudioVoiceId(voice)))
+        let result = crate::read_audio(|audio| audio.midi_sampler(AudioVoiceId(voice)))
             .and_then(|value| value.map(sampler_options_info).map_err(status_from_audio_error));
         value::write(out, result)
     })
@@ -114,7 +113,7 @@ pub extern "C" fn acacia_audio_voice_midi_monitor_create(voice: u32, out: Out<'_
             Ok(out) => out,
             Err(status) => return status,
         };
-        let result = read_resource::<AudioState, _>(|audio| audio.midi_sampler_monitor(AudioVoiceId(voice)))
+        let result = crate::read_audio(|audio| audio.midi_sampler_monitor(AudioVoiceId(voice)))
             .and_then(|value| value.map_err(status_from_audio_error))
             .and_then(|value| insert(Entry::SamplerMonitor(value)));
         value::write(out, result)

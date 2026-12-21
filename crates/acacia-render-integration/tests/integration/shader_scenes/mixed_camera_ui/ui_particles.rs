@@ -382,8 +382,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     // Frame 1 renders the 2D particle into particle_target; Frame 2 copies
     // particle_target in ui_element_image_system and composites `<acacia-vfx>`.
     for _ in 0..2 {
-        app.world
-            .resource_mut::<acacia_app::Time>()
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(1.0 / 60.0);
         app.run_frame(FrameExecution::UpdateAndRender);
     }

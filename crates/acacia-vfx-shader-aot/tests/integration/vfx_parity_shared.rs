@@ -24,7 +24,7 @@ pub(super) fn library(gpu: &acacia_gpu::GpuDevice) -> Arc<ShaderLibrary> {
 }
 
 pub(super) fn step(app: &mut App) {
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(DT);
     app.run_frame(FrameExecution::UpdateOnly);
     acacia_vfx::engine::run_gpu_particles(&mut app.world);
 }

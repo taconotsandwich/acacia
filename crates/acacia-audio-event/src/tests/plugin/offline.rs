@@ -4,7 +4,7 @@ use acacia_loader::AssetLoaderPlugin;
 use crate::AudioPlugin;
 use acacia_audio_clock::{AudioClock, Fade};
 use acacia_audio_core::{AudioClip, AudioRenderState, AudioVoiceId};
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
@@ -28,8 +28,7 @@ fn offline_app() -> App {
 
 /// Queue a tenth of a second of a mono ramp on the master bus.
 fn play_ramp(app: &App) {
-    app.world
-        .resource::<AudioState>()
+    AudioState::of(&app.world.resource::<Audio>())
         .try_send(AudioCommand::PlayVoice {
             voice_id: AudioVoiceId(1),
             source: VoiceSource::Buffer,
@@ -46,13 +45,13 @@ fn an_offline_render_mixes_the_queued_voices_and_moves_the_clock() {
     let app = offline_app();
     play_ramp(&app);
 
-    let output = app.world.resource::<AudioState>().render(1000).unwrap();
+    let output = AudioState::of(&app.world.resource::<Audio>()).render(1000).unwrap();
     assert_eq!(output.len(), 2000, "interleaved stereo");
     assert!(output.iter().any(|&sample| sample != 0.0));
     assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 1000);
 
     app.world.resource::<AudioClock>().0.set_paused(true);
-    let silence = app.world.resource::<AudioState>().render(1000).unwrap();
+    let silence = AudioState::of(&app.world.resource::<Audio>()).render(1000).unwrap();
     assert_eq!(silence.len(), 2000);
     assert!(silence.iter().all(|&sample| sample == 0.0));
     assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 1000);
@@ -63,12 +62,12 @@ fn pausing_before_the_first_manual_render_does_not_start_playback() {
     let app = offline_app();
     play_ramp(&app);
     app.world.resource::<AudioClock>().0.set_paused(true);
-    let output = app.world.resource::<AudioState>().render(17).unwrap();
+    let output = AudioState::of(&app.world.resource::<Audio>()).render(17).unwrap();
     assert_eq!(output, [0.0; 34]);
     assert!(app.world.resource::<AudioClock>().0.is_paused());
     assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 0);
     app.world.resource::<AudioClock>().0.set_paused(false);
-    let output = app.world.resource::<AudioState>().render(17).unwrap();
+    let output = AudioState::of(&app.world.resource::<Audio>()).render(17).unwrap();
     assert!(output.iter().any(|sample| sample.abs() > 0.0));
     assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 17);
 }
@@ -77,13 +76,14 @@ fn pausing_before_the_first_manual_render_does_not_start_playback() {
 fn manual_render_applies_more_than_one_realtime_command_batch_before_mixing() {
     let app = offline_app();
     play_ramp(&app);
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     for _ in 0..300 {
         state.try_send(AudioCommand::SetMasterVolume { volume: 1.0 }).unwrap();
     }
     state.try_send(AudioCommand::SetMasterVolume { volume: 0.0 }).unwrap();
-    drop(state);
-    let output = app.world.resource::<AudioState>().render(17).unwrap();
+    drop(state_audio);
+    let output = AudioState::of(&app.world.resource::<Audio>()).render(17).unwrap();
     assert_eq!(output, [0.0; 34]);
     assert_eq!(app.world.resource::<AudioClock>().0.current_samples(), 17);
 }
@@ -92,7 +92,7 @@ fn manual_render_applies_more_than_one_realtime_command_batch_before_mixing() {
 fn an_update_forgets_a_voice_that_its_late_command_drain_stopped() {
     let mut app = offline_app();
     let clip = AudioClip::buffered(vec![0.25; 256].into(), 48_000, 1, 256, 256.0 / 48_000.0);
-    let state = app.world.resource_mut::<AudioState>();
+    let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
     let voice = state.play(&clip, &AudioPlayOptions::default()).unwrap();
     state.stop(voice, Fade::NONE).unwrap();
     let monitor = state.voice_monitor(voice).expect("a voice just played is tracked");
@@ -101,7 +101,11 @@ fn an_update_forgets_a_voice_that_its_late_command_drain_stopped() {
     app.update();
 
     assert_eq!(monitor.read().state, AudioRenderState::Stopped);
-    assert!(app.world.resource::<AudioState>().voice_monitor(voice).is_none());
+    assert!(
+        AudioState::of(&app.world.resource::<Audio>())
+            .voice_monitor(voice)
+            .is_none()
+    );
 }
 
 #[cfg(feature = "wav")]
@@ -126,7 +130,7 @@ fn an_offline_render_is_captured_to_a_file() {
 
     let mut expected = Vec::new();
     for _ in 0..3 {
-        expected.extend(app.world.resource::<AudioState>().render(1000).unwrap());
+        expected.extend(AudioState::of(&app.world.resource::<Audio>()).render(1000).unwrap());
     }
     let status = app
         .world

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use acacia_audio::{AudioClock, AudioPlugin, AudioState};
+use acacia_audio::{Audio, AudioClock, AudioPlugin, engine::AudioState};
 use acacia_video::{AudioRoute, PlaybackSession, VideoClip, VideoReadiness};
 
 use super::*;
@@ -76,7 +76,8 @@ fn assert_streams(clip: VideoClip, has_audio: bool) {
         Arc::new(acacia_video::decode::budget::DecodeBudget::for_host()),
     );
     session.play();
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     let clock = app.world.resource::<AudioClock>();
     let route = Some(AudioRoute {
         state: Some(&state),

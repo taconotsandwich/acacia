@@ -1,6 +1,6 @@
 use super::*;
 
-impl InputResource {
+impl InputState {
     pub(super) fn record_unpaired_press(&mut self, event: &RawInputEvent) {
         if !matches!(event.value, InputValue::Bool(true)) || self.users.owner(event.device_id).is_some() {
             return;

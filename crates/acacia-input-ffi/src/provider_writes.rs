@@ -4,8 +4,7 @@ use super::providers::stream;
 use crate::ffi_types::FfiControlValue;
 use acacia_ffi_abi::{IdIn, In, required, utf8};
 use acacia_input::provider::InputProvider;
-use acacia_input::{ControlId, InputDeviceId, InputResource, RawInputEvent};
-use acacia_scripting_core::ffi::access::read_resource;
+use acacia_input::{ControlId, InputDeviceId, RawInputEvent};
 use acacia_scripting_core::{StatusCode, report};
 
 fn control(
@@ -14,7 +13,7 @@ fn control(
     path: u32,
 ) -> Option<(super::provider_state::Shared, String, acacia_input::InputValueKind)> {
     let shared = stream(context, device)?;
-    let (path, kind) = read_resource::<InputResource, _>(|input| {
+    let (path, kind) = crate::read_input(|input| {
         let path = name(input, path)?;
         let control = input.layouts().control(path)?;
         let device = input.providers.devices().iter().find(|d| d.id.0 == device)?;
@@ -44,7 +43,7 @@ pub extern "C" fn acacia_input_provider_write(
         let Some(shared) = stream(context, device) else {
             return StatusCode::InvalidHandle;
         };
-        let kind = read_resource::<InputResource, _>(|input| {
+        let kind = crate::read_input(|input| {
             let control = input.layouts().control(name(input, path)?)?;
             let device = input.providers.devices().iter().find(|d| d.id.0 == device)?;
             input
@@ -126,7 +125,7 @@ pub extern "C" fn acacia_input_provider_usage(context: u64, device: u32, usage: 
         let Some((shared, path, kind)) = control(context, device, path) else {
             return StatusCode::InvalidArgument;
         };
-        let usage = read_resource::<InputResource, _>(|input| {
+        let usage = crate::read_input(|input| {
             let device = input.providers.devices().iter().find(|entry| entry.id.0 == device)?;
             let usage = name(input, usage)?;
             let declared = input.layouts().get(&device.layout)?.usage(usage)?;

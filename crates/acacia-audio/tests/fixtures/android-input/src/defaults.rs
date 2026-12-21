@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioClock, AudioDevices, AudioInput, AudioInputOptions, AudioMixerSettings, AudioPlugin, AudioState,
+    AudioClock, AudioDevices, AudioInput, AudioInputOptions, AudioMixerSettings, AudioPlugin, Audio, engine::AudioState,
 };
 
 pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
@@ -26,13 +26,13 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
     app.add_plugin(AudioPlugin);
     crate::wait::wait_until("default output did not open", None, || {
         app.update();
-        app.world
-            .resource::<AudioState>()
+        AudioState::of(&app.world.resource::<Audio>())
             .output_format()
             .is_some()
             .then_some(())
     })?;
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     let format = state
         .output_format()
         .ok_or_else(|| state.output_error().unwrap_or("default output did not open").to_owned())?;
@@ -41,7 +41,7 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
     }
     drop(state);
     let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
-    let memory = app.world.resource::<acacia_audio::AudioState>().memory();
+    let memory = acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>()).memory();
     let mut capture = app
         .world
         .resource_mut::<AudioInput>()

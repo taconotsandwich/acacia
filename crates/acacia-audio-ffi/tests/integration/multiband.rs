@@ -1,4 +1,4 @@
-use acacia_audio::{AudioCommand, AudioEffectKind, AudioMixer, AudioMixerSettings, AudioState};
+use acacia_audio::{AudioCommand, AudioEffectKind, AudioMixer, AudioMixerSettings, engine::AudioState};
 use acacia_audio_effects::effects::MultibandDynamics;
 use acacia_audio_ffi::ffi_types::FfiAudioEffectHandle;
 use acacia_audio_ffi::*;
@@ -18,7 +18,7 @@ fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
     world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
-    world.insert_resource(audio);
+    world.insert_resource(audio.into_audio());
     let blank = FfiAudioEffectHandle {
         generation: 0,
         target_id: 0,

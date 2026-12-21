@@ -1,4 +1,4 @@
-use acacia_audio::{self, AudioClip, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioState};
+use acacia_audio::{self, Audio, AudioClip, AudioMixer, AudioMixerSettings, AudioPlayOptions, engine::AudioState};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_ecs::World;
 use acacia_script_cs::ffi::world_ptr::enter_world;
@@ -91,9 +91,9 @@ pub(crate) fn dsp(
         .unwrap();
     let mut engine = MixerEngine::new_from_config(&config);
     let mut world = World::new();
-    world.insert_resource(audio);
+    world.insert_resource(audio.into_audio());
     world.insert_resource(mixer);
-    let processors = world.resource::<AudioState>().processors().unwrap().clone();
+    let processors = AudioState::of(&world.resource::<Audio>()).processors().unwrap().clone();
     world.insert_resource(processors);
     let render = |engine: &mut MixerEngine, output: &mut [f32; 1024]| {
         for command in receiver.try_iter() {
@@ -177,8 +177,8 @@ pub(crate) fn spatializer(runtime: &CoreClrRuntime, assembly: &Path, pressure: b
     let audio = AudioState::new(sender, &config);
     let mut engine = MixerEngine::new_from_config(&config);
     let mut world = World::new();
-    world.insert_resource(audio);
-    let processors = world.resource::<AudioState>().processors().unwrap().clone();
+    world.insert_resource(audio.into_audio());
+    let processors = AudioState::of(&world.resource::<Audio>()).processors().unwrap().clone();
     world.insert_resource(processors);
     let clip = AudioClip::buffered(
         Arc::from([0.25; 8]),
@@ -193,7 +193,7 @@ pub(crate) fn spatializer(runtime: &CoreClrRuntime, assembly: &Path, pressure: b
         placement: Some(acacia_audio::AudioPlacement::At3D([0.0, 0.0, 1.0].into())),
         ..Default::default()
     };
-    let play = |world: &mut World| world.resource_mut::<AudioState>().play(&clip, &options);
+    let play = |world: &mut World| AudioState::of_mut(world.resource_mut::<Audio>()).play(&clip, &options);
     enter_world(&mut world, |host| {
         let _cleanup = Cleanup(step);
         for _ in 0..8 {
@@ -231,8 +231,10 @@ pub(crate) fn spatializer(runtime: &CoreClrRuntime, assembly: &Path, pressure: b
             measurement.allocated_bytes += allocated as u64;
             measurement.observe(observed);
             assert!(step(12) > 0);
-            host.with_mut(|world| world.resource_mut::<AudioState>().stop(voice, acacia_audio::Fade::NONE))
-                .unwrap();
+            host.with_mut(|world| {
+                AudioState::of_mut(world.resource_mut::<Audio>()).stop(voice, acacia_audio::Fade::NONE)
+            })
+            .unwrap();
             for command in receiver.try_iter() {
                 engine.apply_command(command).unwrap();
             }

@@ -15,7 +15,6 @@ use acacia_script_cs::test_harness::{
 };
 use acacia_script_cs::types::{FfiEntity, FfiScriptTypeId};
 use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapResource};
-use acacia_script_time::time::TimeResource;
 use acacia_scripting_build::script_test_assembly::{
     ScriptTestAssemblyPaths, build_script_test_assembly, emit_script_test_metadata,
 };

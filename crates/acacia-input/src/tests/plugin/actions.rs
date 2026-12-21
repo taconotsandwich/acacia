@@ -132,7 +132,7 @@ fn action_events_cleared_between_frames() {
 
 #[test]
 fn pending_action_events_initialized_empty() {
-    let res = InputResource::new();
+    let res = InputState::new();
     assert!(res.primary().pending_action_events.is_empty());
 
     let toml_str = r#"
@@ -221,7 +221,7 @@ fn rebind_wired_into_poll_tick() {
 
 #[test]
 fn touch_simulation_mirrors_mouse_click() {
-    let mut res = InputResource::new();
+    let mut res = InputState::new();
     res.simulate_touch = true;
     let mut mock = crate::provider::MockProvider::with_keyboard_and_mouse();
     mock.enqueue(QueuedInputEvent {
@@ -240,7 +240,7 @@ fn touch_simulation_mirrors_mouse_click() {
 
 #[test]
 fn touch_simulation_rejects_mouse_left_alias() {
-    let mut res = InputResource::new();
+    let mut res = InputState::new();
     res.simulate_touch = true;
     let mut mock = crate::provider::MockProvider::with_keyboard_and_mouse();
     mock.enqueue(QueuedInputEvent {
@@ -259,7 +259,7 @@ fn touch_simulation_rejects_mouse_left_alias() {
 
 #[test]
 fn device_connected_event_emitted_on_new_device() {
-    let mut res = InputResource::new();
+    let mut res = InputState::new();
     let mock = crate::provider::MockProvider::with_keyboard_and_mouse();
     res.set_provider(Box::new(mock));
     res.poll_tick(1.0 / 60.0)

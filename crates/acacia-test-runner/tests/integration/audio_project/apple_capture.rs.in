@@ -1,7 +1,7 @@
 use super::evidence::failure;
 use acacia_audio::{
     AudioClipData, AudioClock, AudioInput, AudioInputFormat, AudioInputOptions, AudioInputSession,
-    AudioPcmRead, AudioRecording, AudioRecordingOptions, AudioState,
+    AudioPcmRead, AudioRecording, AudioRecordingOptions, Audio, engine::AudioState,
 };
 use acacia::script::ScriptCtx;
 use acacia_test::native::{Expect, TestContext};
@@ -19,7 +19,7 @@ pub(super) struct AppleCapture {
 
 impl AppleCapture {
     pub fn open(cx: &mut ScriptCtx<'_>) -> Result<Self, TestFailure> {
-        let clock = AudioClock(cx.resource::<AudioState>().unwrap().clock_handle());
+        let clock = AudioClock(cx.resource::<Audio>().unwrap().clock_handle());
         let memory = cx.resource::<acacia_audio::AudioState>().unwrap().memory();
         let session = cx
             .resource_mut::<AudioInput>()

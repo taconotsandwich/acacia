@@ -3,7 +3,8 @@ use std::fmt;
 use acacia_test::{TestCommand, TestWindow};
 
 use acacia_input::{
-    InputResource,
+    Input,
+    engine::InputState,
     injection::{PendingInput, controls},
 };
 
@@ -123,9 +124,8 @@ fn queue_pending(
     pending: &mut PendingInput,
     command: &TestCommand,
 ) -> Result<(), TestInputError> {
-    let input = world
-        .get_resource::<InputResource>()
-        .ok_or(TestInputError::NoInputState)?;
+    let input = world.get_resource::<Input>().ok_or(TestInputError::NoInputState)?;
+    let state = InputState::of(&input);
     match command {
         TestCommand::Press { key, .. } | TestCommand::Release { key, .. } => {
             controls::validate_key(key)?;
@@ -133,7 +133,7 @@ fn queue_pending(
         }
         TestCommand::TypeText { text, .. } => pending.queue_keyboard_text(text),
         TestCommand::MovePointer { x, y, .. } => {
-            controls::validate_pointer(pending, Some(&input), [*x, *y])?;
+            controls::validate_pointer(pending, Some(state), [*x, *y])?;
             pending.queue_pointer([*x, *y]);
         }
         TestCommand::PressMouse { button, .. } | TestCommand::ReleaseMouse { button, .. } => {

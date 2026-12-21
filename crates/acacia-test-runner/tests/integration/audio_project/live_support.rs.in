@@ -1,5 +1,5 @@
 use super::evidence::failure;
-use acacia_audio::{AudioBackend, AudioMixerSettings, AudioInputSession, AudioPcmRead, AudioState};
+use acacia_audio::{AudioBackend, AudioMixerSettings, AudioInputSession, AudioPcmRead, Audio, engine::AudioState};
 use acacia::script::ScriptCtx;
 use acacia_test::native::{Expect, TestContext};
 use acacia_test::TestFailure;
@@ -84,7 +84,7 @@ impl Fixture {
             .resource::<AudioMixerSettings>()
             .ok_or_else(|| failure("missing config"))?;
         let audio = cx
-            .resource::<AudioState>()
+            .resource::<Audio>()
             .ok_or_else(|| failure("missing audio"))?;
         let output = audio
             .output_format()

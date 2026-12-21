@@ -2,9 +2,9 @@ use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
 use std::time::Duration;
 
+use acacia_app::Time;
 use acacia_core::Resource;
 use acacia_ecs::World;
-use acacia_script_time::time::TimeResource;
 
 use crate::core::{clock::Instant, net::ConnectionId};
 
@@ -125,12 +125,12 @@ impl NetworkClock {
     }
 }
 
-pub(crate) fn authority_sample(time: &TimeResource, nonce: NonZeroU64) -> Option<EcsIrClockSample> {
-    let elapsed = Duration::try_from_secs_f64(time.fixed_elapsed).ok()?;
-    let step = Duration::try_from_secs_f64(f64::from(time.fixed_delta_time)).ok()?;
+pub(crate) fn authority_sample(time: &Time, nonce: NonZeroU64) -> Option<EcsIrClockSample> {
+    let elapsed = Duration::try_from_secs_f64(time.fixed_elapsed_time()).ok()?;
+    let step = Duration::try_from_secs_f64(f64::from(time.fixed_delta_time())).ok()?;
     Some(EcsIrClockSample {
         nonce,
-        tick: time.fixed_tick_count,
+        tick: time.fixed_tick_count(),
         elapsed_nanos: u64::try_from(elapsed.as_nanos()).ok()?,
         step_nanos: NonZeroU64::new(u64::try_from(step.as_nanos()).ok()?)?,
     })
@@ -141,7 +141,7 @@ pub fn network_time(world: &World, peer: ConnectionId) -> Option<NetworkTime> {
         world.get_resource::<ReplicationBridgeSession>().as_deref()?,
         world.get_resource::<EcsIrReplicationStatus>().as_deref(),
         world.get_resource::<NetworkClock>().as_deref(),
-        world.get_resource::<TimeResource>().as_deref(),
+        world.get_resource::<Time>().as_deref(),
         peer,
     )
 }
@@ -150,7 +150,7 @@ pub(crate) fn read_network_time(
     bridge: &ReplicationBridgeSession,
     status: Option<&EcsIrReplicationStatus>,
     clock: Option<&NetworkClock>,
-    local: Option<&TimeResource>,
+    local: Option<&Time>,
     peer: ConnectionId,
 ) -> Option<NetworkTime> {
     let session = bridge.status();

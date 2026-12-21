@@ -8,7 +8,6 @@ use crate::ffi_types::{FfiAudioOutputFormat, FfiAudioPcmFormat, FfiAudioSpeakerL
 use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
-use acacia_scripting_core::ffi::access::write_resource;
 
 use super::{status, status_from_audio_error};
 use crate::value;
@@ -34,7 +33,7 @@ pub extern "C" fn acacia_audio_set_output_fallback_backend(backend: u8) -> Statu
                 Err(error) => return status_from_audio_error(error),
             },
         };
-        match write_resource::<AudioState, _>(|state| state.set_output_fallback_backend(backend)) {
+        match crate::write_audio(|state| state.set_output_fallback_backend(backend)) {
             Ok(Ok(())) => StatusCode::Ok,
             Ok(Err(error)) => status_from_audio_error(error),
             Err(_) => {
@@ -99,7 +98,7 @@ pub extern "C" fn acacia_audio_set_output_mode(mode: u8) -> StatusCode {
             Ok(mode) => mode,
             Err(error) => return status_from_audio_error(error),
         };
-        match write_resource::<AudioState, _>(|state| state.set_output_mode(mode)) {
+        match crate::write_audio(|state| state.set_output_mode(mode)) {
             Ok(Ok(())) => StatusCode::Ok,
             Ok(Err(error)) => status_from_audio_error(error),
             Err(_) => {
@@ -265,7 +264,7 @@ pub unsafe extern "C" fn acacia_audio_switch_output_device(device: *const u8, le
             Ok(device) => device,
             Err(status) => return status,
         };
-        match write_resource::<AudioState, _>(|state| state.switch_output_device(device, backend)) {
+        match crate::write_audio(|state| state.switch_output_device(device, backend)) {
             Ok(Ok(())) => StatusCode::Ok,
             Ok(Err(error)) => status_from_audio_error(error),
             Err(_) => {

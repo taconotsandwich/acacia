@@ -5,8 +5,8 @@
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioPlugin,
-    AudioSpeakerLayout, AudioState, Fade, HdrConfig, HdrReleaseMode,
+    Audio, AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioPlugin,
+    AudioSpeakerLayout, Fade, HdrConfig, HdrReleaseMode, engine::AudioState,
 };
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
@@ -178,12 +178,13 @@ impl ViewMix {
             looping: true,
             ..Default::default()
         };
-        let voice = app.world.resource_mut::<AudioState>().play(&clip, &options)?;
+        let voice = AudioState::of_mut(app.world.resource_mut::<Audio>()).play(&clip, &options)?;
         Ok(Self { app, bus, voice })
     }
 
     fn level_db(&self) -> Result<f32, MixerPlanError> {
-        let state = self.app.world.resource::<AudioState>();
+        let audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&audio);
         let mut block = Vec::new();
         for _ in 0..SETTLE_BLOCKS {
             block = state.render(BLOCK)?;
@@ -193,19 +194,13 @@ impl ViewMix {
     }
 
     fn with_window(&mut self, window: Option<HdrConfig>) -> Result<f32, MixerPlanError> {
-        self.app
-            .world
-            .resource_mut::<AudioState>()
-            .set_bus_hdr(self.bus, window)?;
+        AudioState::of_mut(self.app.world.resource_mut::<Audio>()).set_bus_hdr(self.bus, window)?;
         self.level_db()
     }
 
     fn point(&mut self, window: HdrConfig, input_db: f32) -> Result<WindowPoint, MixerPlanError> {
         let gain = 10.0_f32.powf(input_db / 20.0);
-        self.app
-            .world
-            .resource_mut::<AudioState>()
-            .set_volume(self.voice, gain, Fade::default())?;
+        AudioState::of_mut(self.app.world.resource_mut::<Audio>()).set_volume(self.voice, gain, Fade::default())?;
         let open = self.with_window(None)?;
         let held = self.with_window(Some(window))?;
         let reduction_db = open - held;

@@ -37,8 +37,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
-    app.world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(0.2);
     run_until_idle(&mut app);
     let store = app.world.resource::<UIDocumentStore>();

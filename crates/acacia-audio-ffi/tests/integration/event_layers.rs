@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn layered_assets_use_the_existing_event_abi_for_playback_and_controls() {
     let (mut world, receiver) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
+    let events = AudioEvents::new(AudioState::of(&world.resource::<Audio>()), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
     let definition: AudioEvent = toml::from_str(
         r#"
@@ -51,7 +51,7 @@ volume = 0.25
     ));
     let update = |world: &mut World| {
         let mut events = world.remove_resource::<AudioEvents>().unwrap();
-        let mut audio = world.remove_resource::<AudioState>().unwrap();
+        let mut audio = AudioState::from_audio(world.remove_resource::<Audio>().unwrap());
         let mut mixer = world.remove_resource::<AudioMixer>().unwrap();
         let mut beat = BeatClock::new(world.resource::<AudioClock>().0.clone());
         events.update(
@@ -66,7 +66,7 @@ volume = 0.25
             |_| panic!("no snapshot instrument"),
         );
         world.insert_resource(events);
-        world.insert_resource(audio);
+        world.insert_resource(audio.into_audio());
         world.insert_resource(mixer);
     };
     enter_world(&mut world, |scope| {

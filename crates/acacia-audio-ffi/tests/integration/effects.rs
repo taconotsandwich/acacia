@@ -1,6 +1,6 @@
 use acacia_audio::{
     AudioCommand, AudioEffectKind, AudioEffectParameterInfo, AudioEffectProcessor, AudioMixer, AudioMixerSettings,
-    AudioState, BusId,
+    BusId, engine::AudioState,
 };
 use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::ffi_types::{FfiAudioBusCpuCost, FfiAudioCpuCost, FfiAudioEffectHandle};
@@ -44,7 +44,7 @@ fn voice_effect_handles_dispatch_controls_and_reject_other_targets() {
         .unwrap();
     let mut world = World::new();
     world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
-    world.insert_resource(audio);
+    world.insert_resource(audio.into_audio());
     let blank = FfiAudioEffectHandle { slot: 0, ..UNSET };
     let effect = enter_world(&mut world, |_| {
         let (status, effect) = kept(blank, |out| {
@@ -152,7 +152,7 @@ fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
     world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
-    world.insert_resource(audio);
+    world.insert_resource(audio.into_audio());
     enter_world(&mut world, |_| {
         assert_eq!(
             acacia_audio_bus_add_effect(0, AudioEffectKind::Gain as u8, Out::null()),

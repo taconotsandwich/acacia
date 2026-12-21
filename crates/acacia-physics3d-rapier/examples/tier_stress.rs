@@ -249,7 +249,7 @@ fn build(tier: &Tier) -> App {
 }
 
 fn frame(app: &mut App) {
-    app.world.resource_mut::<Time>().advance_before_schedule(FRAME);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_before_schedule(FRAME);
     app.update();
 }
 

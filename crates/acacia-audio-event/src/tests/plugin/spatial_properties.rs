@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::components::{AudioSource3D, AudioSourceSettings};
 
@@ -12,12 +12,12 @@ fn spatial_update_sends_component_runtime_properties() {
     app.world
         .register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
     let (state, rx) = test_audio_state();
-    app.add_resource(state);
+    app.add_resource(state.into_audio());
     app.add_resource(AudioSourceVelocityCache::default());
     app.add_system(Phase::LateUpdate, audio_source_spatial_update);
     let entity = app.world.spawn();
     acacia_audio_device::state::track_source(
-        app.world.resource_mut::<AudioState>(),
+        AudioState::of_mut(app.world.resource_mut::<Audio>()),
         source3d_key(entity),
         vec![AudioVoiceId(17)],
     );
@@ -74,10 +74,11 @@ fn spatial_update_sends_component_runtime_properties() {
     app.update();
     assert!(rx.try_recv().is_err(), "an unchanged source must not emit an update");
 
-    app.world
+    let wt = app
+        .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
-        .expect("source transform")
-        .position = glam::Vec3::new(6.0, 6.0, 7.0);
+        .expect("source transform");
+    *wt = acacia_ecs::engine::world_transform_3d(glam::Vec3::new(6.0, 6.0, 7.0), wt.rotation(), wt.scale());
     app.update();
 
     let command = rx.try_recv().expect("changed transform is dirty");
@@ -102,7 +103,7 @@ fn component_cleanup_frees_voices() {
     let v1 = AudioVoiceId(10);
     let v2 = AudioVoiceId(11);
     {
-        let state = app.world.resource_mut::<AudioState>();
+        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
         acacia_audio_device::state::track_source(state, source3d_key(entity), vec![v1, v2]);
 
         let voice = acacia_audio_voice::voice::scoring::VirtualVoice {
@@ -149,7 +150,8 @@ fn component_cleanup_frees_voices() {
     assert!(stopped_ids.contains(&v1));
     assert!(stopped_ids.contains(&v2));
 
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     assert!(!state.tracked_audio_sources.contains_key(&source3d_key(entity)));
     assert_eq!(state.voice_pool.virtual_voices.len(), 0);
 }

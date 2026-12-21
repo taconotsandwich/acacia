@@ -203,17 +203,15 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
         world.add_component(entity, AudioSource2D::default());
         world.add_component(
             entity,
-            acacia_ecs::WorldTransform3D {
-                rotation: glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_3d(
+                glam::Vec3::ZERO,
+                glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+                glam::Vec3::ONE,
+            ),
         );
         world.add_component(
             entity,
-            acacia_ecs::WorldTransform2D {
-                rotation: -std::f32::consts::FRAC_PI_2,
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_2d(glam::Vec2::ZERO, -std::f32::consts::FRAC_PI_2, glam::Vec2::ONE),
         );
         enter_world(&mut world, |_| {
             let data = FfiAudioSource {
@@ -330,12 +328,12 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
 
 #[test]
 fn custom_attenuation_ffi_copies_points_for_both_dimensions_and_preserves_queue_failure() {
-    use acacia_audio::{AudioAttenuationMode, AudioState};
+    use acacia_audio::{Audio, AudioAttenuationMode, engine::AudioState};
     use acacia_audio_ffi::ffi_types::FfiAudioAttenuationPoint;
     for is_3d in [false, true] {
         let (mut world, rx) = audio_world_with_queue_capacity(1);
         rx.try_iter().for_each(drop);
-        let memory = world.resource::<AudioState>().memory();
+        let memory = AudioState::of(&world.resource::<Audio>()).memory();
         enter_world(&mut world, |_| {
             let asset = make_audio_handle();
             let mut points = [

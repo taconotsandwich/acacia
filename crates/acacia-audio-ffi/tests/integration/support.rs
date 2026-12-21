@@ -12,7 +12,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use acacia_audio::AudioCodec;
 use acacia_audio::{
-    AudioClip, AudioClock, AudioCommand, AudioMixer, AudioMixerSettings, AudioSource2D, AudioSource3D, AudioState,
+    Audio, AudioClip, AudioClock, AudioCommand, AudioMixer, AudioMixerSettings, AudioSource2D, AudioSource3D,
+    engine::AudioState,
 };
 use acacia_audio_ffi::ffi_types::FfiAudioSource;
 use acacia_audio_ffi::{
@@ -58,7 +59,7 @@ impl Drop for MemoryHandle {
 fn world_with_audio_state(config: &AudioMixerSettings) -> (World, Receiver<AudioCommand>) {
     let mut world = World::new();
     let (tx, rx) = crossbeam_channel::bounded(config.command_queue_capacity);
-    world.insert_resource(AudioState::new(tx, config));
+    world.insert_resource(AudioState::new(tx, config).into_audio());
     (world, rx)
 }
 
@@ -72,7 +73,7 @@ pub fn voice_world() -> (World, Receiver<AudioCommand>) {
 pub fn mixer_world() -> (World, Receiver<AudioCommand>) {
     let config = AudioMixerSettings::default();
     let (mut world, rx) = world_with_audio_state(&config);
-    let mixer = AudioMixer::new(world.resource::<AudioState>().mixer_parts(), &config).unwrap();
+    let mixer = AudioMixer::new(AudioState::of(&world.resource::<Audio>()).mixer_parts(), &config).unwrap();
     world.insert_resource(mixer);
     (world, rx)
 }
@@ -92,9 +93,9 @@ pub fn audio_world_with_queue_capacity(capacity: usize) -> (World, Receiver<Audi
 
 pub fn audio_world_with_config(config: AudioMixerSettings) -> (World, Receiver<AudioCommand>) {
     let (mut world, rx) = world_with_audio_state(&config);
-    let mixer = AudioMixer::new(world.resource::<AudioState>().mixer_parts(), &config).unwrap();
+    let mixer = AudioMixer::new(AudioState::of(&world.resource::<Audio>()).mixer_parts(), &config).unwrap();
     world.insert_resource(mixer);
-    let clock = world.resource::<AudioState>().clock_handle();
+    let clock = AudioState::of(&world.resource::<Audio>()).clock_handle();
     world.insert_resource(AudioClock(clock));
     world.insert_resource(config);
     (world, rx)

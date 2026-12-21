@@ -77,10 +77,16 @@ pub(super) struct PollOutputRecovery;
 impl acacia_ecs::Command for PollOutputRecovery {
     fn apply(self: Box<Self>, world: &mut acacia_ecs::World) {
         let Some((control, generation, config)) = world
-            .get_resource::<acacia_audio_device::AudioState>()
-            .filter(|state| state.output_mode() != Some(acacia_audio_mixer::AudioOutputMode::Manual))
-            .filter(|state| !acacia_audio_io::session::Session::for_clock(&state.clock_handle()).suspended())
-            .and_then(|state| {
+            .get_resource::<acacia_audio_device::Audio>()
+            .filter(|audio| audio.output_mode() != Some(acacia_audio_mixer::AudioOutputMode::Manual))
+            .filter(|audio| {
+                !acacia_audio_io::session::Session::for_clock(
+                    &acacia_audio_device::AudioState::of(audio).clock_handle(),
+                )
+                .suspended()
+            })
+            .and_then(|audio| {
+                let state = acacia_audio_device::AudioState::of(&audio);
                 let (control, generation) = state.runtime_lifecycle()?;
                 Some((control, generation, state.runtime_config().clone()))
             })
@@ -107,9 +113,10 @@ impl acacia_ecs::Command for PollOutputRecovery {
 }
 
 fn apply_event(world: &mut acacia_ecs::World, event: RecoveryEvent) {
-    let Some(state) = world.get_resource_mut::<acacia_audio_device::AudioState>() else {
+    let Some(audio) = world.get_resource_mut::<acacia_audio_device::Audio>() else {
         return;
     };
+    let state = acacia_audio_device::AudioState::of_mut(audio);
     let error = match event {
         RecoveryEvent::Restored(output) => {
             state.set_output_device(output.device, output.format.backend);

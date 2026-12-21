@@ -104,7 +104,7 @@ fn check_response(bounce: f32, dampen: f32, expected_velocity: f32) {
     };
     let (mut app, emitter) = fixture(&gpu, bounce, dampen);
     for _ in 0..4 {
-        app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(DT);
         app.run_frame(FrameExecution::UpdateAndRender);
     }
     app.world
@@ -117,7 +117,7 @@ fn check_response(bounce: f32, dampen: f32, expected_velocity: f32) {
                 .with_velocity(Vec3::new(0.0, 0.0, 3.0)),
         );
     for frame in 0..3 {
-        app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(DT);
         app.run_frame(FrameExecution::UpdateAndRender);
         let pass_names: Vec<String> = {
             let graph = app.world.resource::<RenderGraph>();

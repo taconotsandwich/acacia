@@ -34,7 +34,7 @@ path = "Gamepad/LeftStick"
     );
 }
 
-fn stick_blocking_resource(upper_path: &str, lower_path: &str, lower_type: &str) -> InputResource {
+fn stick_blocking_resource(upper_path: &str, lower_path: &str, lower_type: &str) -> InputState {
     let config = crate::config::InputConfig::from_asset_toml(&format!(
         r#"
 [maps.Gameplay.actions.Move]
@@ -62,7 +62,7 @@ path = "{upper_path}"
     input
 }
 
-fn push_stick_blocker(input: &mut InputResource) {
+fn push_stick_blocker(input: &mut InputState) {
     input
         .primary_mut()
         .context_stack

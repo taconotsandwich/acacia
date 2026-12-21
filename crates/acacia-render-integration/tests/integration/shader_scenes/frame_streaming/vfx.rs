@@ -81,7 +81,7 @@ fn at(x: f32) -> WorldTransform3D {
 
 /// Runs a frame `dt` seconds after the one before.
 fn step(app: &mut App, dt: f32) {
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(dt);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(dt);
     app.run_frame(FrameExecution::UpdateAndRender);
 }
 
@@ -129,7 +129,7 @@ fn moving_particles_draw_where_each_frame_puts_them() {
     for frame in 0..FRAMES {
         let (x, drawn, clear) = if frame % 2 == 0 { (-3.0, 49, 15) } else { (3.0, 15, 49) };
         *app.world.get_component_mut::<WorldTransform3D>(entity).unwrap() = at(x);
-        app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(DT);
         let pixels = render(&mut app, &target, &gpu);
         let (on, off) = (pixel(&pixels, drawn), pixel(&pixels, clear));
         assert!(

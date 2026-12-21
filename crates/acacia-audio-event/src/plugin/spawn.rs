@@ -5,7 +5,7 @@ use acacia_audio_core::{AudioClip, AudioError};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, AudioState};
+use acacia_audio_device::{Audio, AudioSourceDomain, AudioSourceKey, AudioState};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_mixer::components::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
@@ -76,7 +76,7 @@ pub fn spawn_2d(
         }
     };
     let clip = if options.auto_play {
-        if world.get_resource::<AudioState>().is_none() {
+        if world.get_resource::<Audio>().is_none() {
             return Err(AudioError::InvalidParameter {
                 name: "audio",
                 reason: "audio state is unavailable",
@@ -145,7 +145,7 @@ pub fn spawn_2d(
             domain: AudioSourceDomain::Source2D,
         };
         let play_result = {
-            let state = world.resource_mut::<AudioState>();
+            let state = AudioState::of_mut(world.resource_mut::<Audio>());
             state
                 .observe_source_pose(key, position, rotation)
                 .and_then(|()| state.play(&clip, &playback))
@@ -211,7 +211,7 @@ pub fn spawn_3d(
         }
     };
     let clip = if options.auto_play {
-        if world.get_resource::<AudioState>().is_none() {
+        if world.get_resource::<Audio>().is_none() {
             return Err(AudioError::InvalidParameter {
                 name: "audio",
                 reason: "audio state is unavailable",
@@ -277,7 +277,7 @@ pub fn spawn_3d(
             domain: AudioSourceDomain::Source3D,
         };
         let play_result = {
-            let state = world.resource_mut::<AudioState>();
+            let state = AudioState::of_mut(world.resource_mut::<Audio>());
             state
                 .observe_source_pose(key, position, rotation)
                 .and_then(|()| state.play(&clip, &playback))

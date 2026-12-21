@@ -13,19 +13,17 @@ use crate::value;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_master_volume() -> f32 {
-    acacia_ffi_abi::guard(
-        || match read_resource_optional::<AudioState, _>(AudioState::master_volume) {
-            Some(Some(volume)) => volume,
-            Some(None) => {
-                set_last_error("AudioState resource not found");
-                f32::NAN
-            }
-            None => {
-                set_last_error("no world pointer set");
-                f32::NAN
-            }
-        },
-    )
+    acacia_ffi_abi::guard(|| match crate::read_audio_optional(AudioState::master_volume) {
+        Some(Some(volume)) => volume,
+        Some(None) => {
+            set_last_error("AudioState resource not found");
+            f32::NAN
+        }
+        None => {
+            set_last_error("no world pointer set");
+            f32::NAN
+        }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -37,19 +35,17 @@ pub extern "C" fn acacia_audio_set_master_volume(volume: f32) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_paused() -> u8 {
-    acacia_ffi_abi::guard(
-        || match read_resource_optional::<AudioState, _>(|state| u8::from(state.paused())) {
-            Some(Some(paused)) => paused,
-            Some(None) => {
-                set_last_error("AudioState resource not found");
-                FFI_ERROR_BOOL
-            }
-            None => {
-                set_last_error("no world pointer set");
-                FFI_ERROR_BOOL
-            }
-        },
-    )
+    acacia_ffi_abi::guard(|| match crate::read_audio_optional(|state| u8::from(state.paused())) {
+        Some(Some(paused)) => paused,
+        Some(None) => {
+            set_last_error("AudioState resource not found");
+            FFI_ERROR_BOOL
+        }
+        None => {
+            set_last_error("no world pointer set");
+            FFI_ERROR_BOOL
+        }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -86,19 +82,17 @@ pub unsafe extern "C" fn acacia_audio_set_default_spatializer(name: *const u8, l
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_speed_of_sound() -> f32 {
-    acacia_ffi_abi::guard(
-        || match read_resource_optional::<AudioState, _>(AudioState::speed_of_sound) {
-            Some(Some(speed)) => speed,
-            Some(None) => {
-                set_last_error("AudioState resource not found");
-                f32::NAN
-            }
-            None => {
-                set_last_error("no world pointer set");
-                f32::NAN
-            }
-        },
-    )
+    acacia_ffi_abi::guard(|| match crate::read_audio_optional(AudioState::speed_of_sound) {
+        Some(Some(speed)) => speed,
+        Some(None) => {
+            set_last_error("AudioState resource not found");
+            f32::NAN
+        }
+        None => {
+            set_last_error("no world pointer set");
+            f32::NAN
+        }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -106,7 +100,10 @@ pub extern "C" fn acacia_audio_get_speed_of_sound() -> f32 {
 pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| {
-            if let Err(error) = world.resource_mut::<AudioState>().set_speed_of_sound(speed) {
+            if let Err(error) =
+                acacia_audio_device::AudioState::of_mut(world.resource_mut::<acacia_audio_device::Audio>())
+                    .set_speed_of_sound(speed)
+            {
                 return status_from_audio_error(error);
             }
             world.resource_mut::<AudioMixerSettings>().speed_of_sound = speed;
@@ -140,9 +137,13 @@ pub extern "C" fn acacia_audio_get_dsp_time() -> f64 {
 }
 
 fn with_state_update(update: impl FnOnce(&mut AudioState) -> Result<(), acacia_audio_core::AudioError>) -> StatusCode {
-    match with_world_mut(|world| match update(world.resource_mut::<AudioState>()) {
-        Ok(()) => StatusCode::Ok,
-        Err(error) => status_from_audio_error(error),
+    match with_world_mut(|world| {
+        match update(acacia_audio_device::AudioState::of_mut(
+            world.resource_mut::<acacia_audio_device::Audio>(),
+        )) {
+            Ok(()) => StatusCode::Ok,
+            Err(error) => status_from_audio_error(error),
+        }
     }) {
         Some(status) => status,
         None => {

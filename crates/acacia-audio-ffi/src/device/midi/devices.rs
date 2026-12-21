@@ -67,7 +67,7 @@ fn register(
         }
         let resources = world.resources();
         let audio = resources
-            .borrow::<AudioState>()
+            .borrow::<acacia_audio_device::Audio>()
             .ok_or_else(|| value::invalid("audio state not found"))?;
         let mut store = resources
             .borrow_mut::<Store>()
@@ -76,7 +76,7 @@ fn register(
             if devices.len() >= 4096 {
                 return Err(value::invalid("release unused MIDI device handles before opening more"));
             }
-            let device = create(&audio).map_err(status_from_audio_error)?;
+            let device = create(AudioState::of(&audio)).map_err(status_from_audio_error)?;
             let id = alloc_handle();
             devices.insert(id, device);
             Ok(id)

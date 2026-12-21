@@ -1,5 +1,6 @@
 use super::*;
 use crate::conversions::IntoFfi;
+use acacia_audio_device::Audio;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_spatial::spatial::listeners::ListenerSelection;
 use acacia_ecs::world::World;
@@ -21,10 +22,7 @@ fn snapshot(
 fn listener_ffi_preserves_slots_on_invalid_input_and_backpressure() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut world = World::new();
-    world.insert_resource(AudioState::new(
-        tx,
-        &acacia_audio_mixer::config::AudioMixerSettings::default(),
-    ));
+    world.insert_resource(AudioState::new(tx, &acacia_audio_mixer::config::AudioMixerSettings::default()).into_audio());
     let input = IntoFfi::into_ffi(AudioListener {
         state: acacia_audio_spatial::spatial::ListenerState {
             position: glam::Vec3::X * 7.0,
@@ -130,7 +128,7 @@ fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles(
     let clip = acacia_audio_core::AudioClip::buffered(vec![0.5; 64].into(), 48_000, 1, 64, 64.0 / 48_000.0);
     let voice = state.play(&clip, &resolved).unwrap();
     let mut world = World::new();
-    world.insert_resource(state);
+    world.insert_resource(state.into_audio());
     let (mut mask, mut blend) = (0, 0);
     enter_world(&mut world, |scope| {
         assert_eq!(
@@ -158,8 +156,7 @@ fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles(
         assert_eq!(peek_last_error(), "mask: null pointer");
         rx.recv().unwrap();
         scope.with_mut(|world| {
-            world
-                .resource_mut::<AudioState>()
+            AudioState::of_mut(world.resource_mut::<Audio>())
                 .stop(voice, acacia_audio_clock::Fade::NONE)
                 .unwrap();
         });

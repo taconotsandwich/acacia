@@ -229,7 +229,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     aim(&mut app, gpu, camera, Vec3::new(2500.0, 0.0, 0.0), Vec3::Y);
     app.world.insert_resource(Time::new());
     let before = transport(&mut app, gpu).unwrap();
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(5.0);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(5.0);
     let moved = transport(&mut app, gpu).unwrap();
     assert!(
         before.w - moved.w > 0.5,

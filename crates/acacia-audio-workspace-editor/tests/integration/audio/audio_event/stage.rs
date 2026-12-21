@@ -10,9 +10,9 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBank, AudioBankAsset, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioEvent,
+    Audio, AudioBank, AudioBankAsset, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioEvent,
     AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings, AudioNotice, AudioPlugin,
-    AudioSnapshot, AudioState, AudioVoiceInspection, Quantization,
+    AudioSnapshot, AudioVoiceInspection, Quantization, engine::AudioState,
 };
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_script_host::editor::AssetId;
@@ -109,7 +109,10 @@ impl Stage {
             ..config
         });
         app.add_plugin(AudioPlugin::without_output());
-        let bank = app.world.resource::<AudioState>().banks().create("authoring").unwrap();
+        let bank = AudioState::of(&app.world.resource::<Audio>())
+            .banks()
+            .create("authoring")
+            .unwrap();
         Self { app, bank }
     }
 
@@ -120,9 +123,7 @@ impl Stage {
     /// Put a snapshot in the bank, and say how a state names it.
     pub(in crate::audio_authoring) fn snapshot(&self, name: &str, text: &str) -> String {
         let snapshot = parse_valid(text, AudioSnapshot::validate).unwrap();
-        self.app
-            .world
-            .resource::<AudioState>()
+        AudioState::of(&self.app.world.resource::<Audio>())
             .banks()
             .insert(
                 self.bank,
@@ -135,9 +136,7 @@ impl Stage {
 
     /// Put a sound in the bank, and say how an event names it.
     pub(in crate::audio_authoring) fn sound(&self, name: &str, file: &[u8]) -> String {
-        self.app
-            .world
-            .resource::<AudioState>()
+        AudioState::of(&self.app.world.resource::<Audio>())
             .banks()
             .load_clip_bytes(
                 self.bank,
@@ -155,9 +154,7 @@ impl Stage {
 
     /// Put an event in the bank, and say how another event names it.
     pub(in crate::audio_authoring) fn event(&self, name: &str, text: &str) -> String {
-        self.app
-            .world
-            .resource::<AudioState>()
+        AudioState::of(&self.app.world.resource::<Audio>())
             .banks()
             .insert(
                 self.bank,
@@ -229,10 +226,7 @@ impl Stage {
 
     /// Answer the request of `id` with the bank's sound `name`.
     pub(in crate::audio_authoring) fn answer_programmer(&mut self, id: AudioEventId, name: &str) {
-        let clip = self
-            .app
-            .world
-            .resource::<AudioState>()
+        let clip = AudioState::of(&self.app.world.resource::<Audio>())
             .banks()
             .asset::<AudioClip>(self.bank, name)
             .unwrap()
@@ -242,7 +236,8 @@ impl Stage {
     }
 
     pub(in crate::audio_authoring) fn voices(&self) -> Vec<AudioVoiceInspection> {
-        let state = self.app.world.resource::<AudioState>();
+        let state_audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&state_audio);
         let mixer = self.app.world.resource::<AudioMixer>();
         AudioInspection::capture(&state, &mixer, None, None).voices
     }
@@ -253,7 +248,9 @@ impl Stage {
         let mut heard = Vec::with_capacity(frames);
         while heard.len() < frames {
             let block = BLOCK.min(frames - heard.len());
-            let output = self.app.world.resource::<AudioState>().render(block).unwrap();
+            let output = AudioState::of(&self.app.world.resource::<Audio>())
+                .render(block)
+                .unwrap();
             heard.extend(output.as_chunks::<2>().0.iter().map(|frame| frame[0] / PAN));
             self.app.update();
         }

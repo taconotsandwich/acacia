@@ -197,6 +197,22 @@ pub mod conversions;
 #[cfg(feature = "input-maps")]
 mod data_asset;
 mod registration;
+pub(crate) fn read_input<T>(
+    f: impl FnOnce(&acacia_input::engine::InputState) -> T,
+) -> Result<T, acacia_scripting_core::StatusCode> {
+    acacia_scripting_core::ffi::access::read_resource::<acacia_input::Input, _>(|input| {
+        f(acacia_input::engine::InputState::of(input))
+    })
+}
+
+pub(crate) fn write_input<T>(
+    f: impl FnOnce(&mut acacia_input::engine::InputState) -> T,
+) -> Result<T, acacia_scripting_core::StatusCode> {
+    acacia_scripting_core::ffi::access::write_resource::<acacia_input::Input, _>(|input| {
+        f(acacia_input::engine::InputState::of_mut(input))
+    })
+}
+
 pub fn register() {
     registration::register();
     retain_domain_ffi_exports();

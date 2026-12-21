@@ -62,7 +62,7 @@ impl Resource for SchemeReads {}
 
 #[test]
 fn scheme_publication_waits_for_the_frame_boundary_and_emits_once() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let user = input.primary_user();
     input.primary_mut().pending_scheme_changes.push(ControlSchemeChanged {
         user,
@@ -98,7 +98,7 @@ fn scheme_publication_waits_for_the_frame_boundary_and_emits_once() {
 fn action_publication_uses_only_current_nonwaiting_sources() {
     use crate::snapshot::{FrameActionState, FrameInput};
     for (stale_frame, stale_phase) in [(0, ActionPhase::Performed), (1, ActionPhase::Waiting)] {
-        let mut input = InputResource::new();
+        let mut input = InputState::new();
         input.poll_tick(0.125).unwrap();
         let action = ActionId(7);
         let valid = ActionPhaseEvent {
@@ -132,13 +132,13 @@ fn action_publication_uses_only_current_nonwaiting_sources() {
         });
         let mut app = App::new();
         app.add_event::<crate::ActionEvent>();
-        app.add_resource(input);
+        app.add_resource(input.into_input());
         app.add_resource(U9ActionReads::default());
         app.add_system(
             Phase::EarlyUpdate,
-            |input: acacia_ecs::system::param::Res<InputResource>,
+            |input: acacia_ecs::system::param::Res<Input>,
              mut events: acacia_ecs::system::param::EventWriter<crate::ActionEvent>| {
-                action_events::publish_action_events(&input, &mut events);
+                action_events::publish_action_events(InputState::of(&input), &mut events);
             },
         );
         app.add_system(Phase::Update, u9_first_reader);
@@ -148,7 +148,7 @@ fn action_publication_uses_only_current_nonwaiting_sources() {
         assert_eq!(
             reads[0],
             vec![crate::ActionEvent {
-                user: app.world.resource::<InputResource>().primary_user(),
+                user: app.world.resource::<Input>().primary_user(),
                 action,
                 event: crate::InputActionEvent::Performed,
                 value: InputValue::Bool(true),

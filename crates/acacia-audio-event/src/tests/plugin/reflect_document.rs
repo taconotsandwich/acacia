@@ -1,4 +1,4 @@
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_spatial::schema::AudioReflectSettings;
 use std::path::Path;
 
@@ -132,7 +132,7 @@ fn change_file(app: &App, id: AssetId, text: &str) -> Result<(), AssetError> {
 fn run_until(app: &mut App, what: &str, done: impl Fn(&AudioState) -> bool) {
     crate::workloads::wait::wait_until(what, None, || {
         app.run_once();
-        if done(&app.world.resource::<AudioState>()) {
+        if done(AudioState::of(&app.world.resource::<Audio>())) {
             return Some(());
         }
 
@@ -216,7 +216,8 @@ fn a_project_without_the_document_keeps_the_defaults_and_says_nothing() {
     for _ in 0..5 {
         app.run_once();
     }
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     assert_eq!(*audio.reflection_settings(), AudioReflectSettings::default());
     assert_eq!(audio.reflection_settings_issue(), None);
     assert!(audio.voice_reflections(voice).is_empty());
@@ -231,11 +232,19 @@ fn the_file_sets_the_reflections_at_startup_and_when_it_changes() {
     // The catalog mounts after the plugin has built and run.
     let id = mount(&mut app, &file(-6.0));
     wait_heard_at(&mut app, voice, -6.0);
-    assert_eq!(app.world.resource::<AudioState>().reflection_settings().level_db, -6.0);
+    assert_eq!(
+        AudioState::of(&app.world.resource::<Audio>())
+            .reflection_settings()
+            .level_db,
+        -6.0
+    );
 
     change_file(&app, id, &file(-12.0)).unwrap();
     wait_heard_at(&mut app, voice, -12.0);
-    assert_eq!(app.world.resource::<AudioState>().reflection_settings_issue(), None);
+    assert_eq!(
+        AudioState::of(&app.world.resource::<Audio>()).reflection_settings_issue(),
+        None
+    );
 }
 
 #[test]
@@ -243,7 +252,7 @@ fn an_invalid_file_keeps_the_last_good_settings_and_says_why() {
     let (mut app, voice) = scene();
     let id = mount(&mut app, &file(-6.0));
     wait_heard_at(&mut app, voice, -6.0);
-    let good = *app.world.resource::<AudioState>().reflection_settings();
+    let good = *AudioState::of(&app.world.resource::<Audio>()).reflection_settings();
 
     change_file(&app, id, "enabled = true\nmax_order = 9\nlevel_db = -30.0\n").unwrap_err();
     run_until(&mut app, "the refusal is said", |audio| {
@@ -254,7 +263,8 @@ fn an_invalid_file_keeps_the_last_good_settings_and_says_why() {
         app.run_once();
     }
     {
-        let audio = app.world.resource::<AudioState>();
+        let audio_audio = app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         let issue = audio.reflection_settings_issue().unwrap();
         assert!(issue.contains("max_order: must be between 1 and 4"), "{issue}");
         assert_eq!(*audio.reflection_settings(), good);
@@ -282,7 +292,8 @@ fn a_change_that_follows_a_refused_one_before_the_next_frame_takes_the_refusal_b
     for _ in 0..5 {
         app.run_once();
     }
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     assert_eq!(audio.reflection_settings().level_db, -12.0);
     assert_eq!(audio.reflection_settings_issue(), None);
 }
@@ -294,7 +305,8 @@ fn an_invalid_file_at_startup_leaves_the_defaults_and_says_why() {
     run_until(&mut app, "the refusal is said", |audio| {
         audio.reflection_settings_issue().is_some()
     });
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     let issue = audio.reflection_settings_issue().unwrap();
     assert!(issue.contains("max_distance: must be finite and positive"), "{issue}");
     assert_eq!(*audio.reflection_settings(), AudioReflectSettings::default());
@@ -308,7 +320,8 @@ fn a_file_of_another_type_at_the_path_says_why() {
     run_until(&mut app, "the refusal is said", |audio| {
         audio.reflection_settings_issue().is_some()
     });
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     assert_eq!(*audio.reflection_settings(), AudioReflectSettings::default());
 }
 
@@ -320,10 +333,9 @@ fn a_live_edit_holds_until_the_file_next_changes() {
 
     let live = AudioReflectSettings {
         level_db: -3.0,
-        ..*app.world.resource::<AudioState>().reflection_settings()
+        ..*AudioState::of(&app.world.resource::<Audio>()).reflection_settings()
     };
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .set_reflection_settings(live)
         .unwrap();
     for _ in 0..5 {

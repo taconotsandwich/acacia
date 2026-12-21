@@ -26,14 +26,28 @@ fn rust_script_context_queries_the_live_mapping_and_owner() {
     resources.register::<NetworkEntityMappings>();
     let seams = ScriptSeams::new(Arc::new(resources), Arc::new(EventAccessRegistry::new()));
     {
-        let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&target.world), &seams);
+        let ctx = acacia_script_host::engine::new_script_ctx(
+            entity,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(&target.world),
+            &seams,
+        );
         let identity = ctx.network_identity(entity).unwrap();
         assert_eq!(ctx.network_entity(id.value()), Some(entity));
         assert_eq!(identity.network_id, id.value());
         assert_eq!(identity.owner, Some(ConnectionId(1 << 63)));
     }
     target.world.remove_component::<NetworkOwner>(entity);
-    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&target.world), &seams);
+    let ctx = acacia_script_host::engine::new_script_ctx(
+        entity,
+        0.0,
+        0.0,
+        0.0,
+        WorldAccess::from_shared(&target.world),
+        &seams,
+    );
     assert_eq!(ctx.network_identity(entity).unwrap().owner, None);
 }
 

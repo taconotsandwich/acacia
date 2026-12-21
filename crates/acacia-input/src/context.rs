@@ -44,8 +44,7 @@ pub struct ContextPolicy {
 #[derive(Debug, Clone)]
 pub struct InputContext {
     pub id: u32,
-    #[doc(hidden)]
-    pub descriptor: InputContextDescriptor,
+    pub(crate) descriptor: InputContextDescriptor,
     /// The script session that pushed this context, or `None` for a native push.
     pub session: Option<u64>,
     pub(crate) system_role: Option<SystemContextRole>,
@@ -54,32 +53,27 @@ pub struct InputContext {
 
 impl InputContext {
     /// Whether this context claims pointer/cursor ownership for matching windows.
-    #[doc(hidden)]
-    pub fn owns_pointer(&self) -> bool {
+    pub(crate) fn owns_pointer(&self) -> bool {
         self.policy.owns_pointer
     }
 
     /// Optional cursor shape or image requested by this context.
-    #[doc(hidden)]
-    pub fn cursor_request(&self) -> Option<&CursorRequest> {
+    pub(crate) fn cursor_request(&self) -> Option<&CursorRequest> {
         self.policy.cursor.as_ref()
     }
 
     /// Whether this context marks a text-input session active.
-    #[doc(hidden)]
-    pub fn is_text_input(&self) -> bool {
+    pub(crate) fn is_text_input(&self) -> bool {
         self.policy.text_input
     }
 
     /// Whether this context claims all keyboard keys.
-    #[doc(hidden)]
-    pub fn claims_all_keys(&self) -> bool {
+    pub(crate) fn claims_all_keys(&self) -> bool {
         self.policy.claims_all_keys
     }
 
     /// Key names explicitly claimed by this context.
-    #[doc(hidden)]
-    pub fn claimed_keys(&self) -> &[String] {
+    pub(crate) fn claimed_keys(&self) -> &[String] {
         &self.policy.claimed_keys
     }
 

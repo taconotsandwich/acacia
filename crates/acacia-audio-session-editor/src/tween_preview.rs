@@ -1,6 +1,6 @@
 //! The tween preview's binding of the one audio voice a node plays.
 
-use acacia_audio::{AudioPlaybackState, AudioState};
+use acacia_audio::{Audio, AudioPlaybackState, engine::AudioState};
 use acacia_ecs::{Entity, World};
 use acacia_tween::{TweenBindings, TweenError, TweenTarget};
 use acacia_tweening_editor::tween_preview::TweenPreviewTarget;
@@ -37,7 +37,8 @@ fn bind_voice(
     volume: bool,
     entity: Entity,
 ) -> Result<(), TweenError> {
-    let state = world.get_resource::<AudioState>().ok_or(TweenError::MissingBinding)?;
+    let audio = world.get_resource::<Audio>().ok_or(TweenError::MissingBinding)?;
+    let state = AudioState::of(&audio);
     let mut voices = state
         .tracked_audio_sources
         .iter()

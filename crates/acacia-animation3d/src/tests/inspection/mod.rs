@@ -167,9 +167,7 @@ fn scene(inspected: bool) -> Scene {
 impl Scene {
     fn tick(&mut self, count: usize) {
         for _ in 0..count {
-            self.app
-                .world
-                .resource_mut::<Time>()
+            acacia_app::engine::TimeState::of_mut(self.app.world.resource_mut::<Time>())
                 .advance_seconds_before_schedule(DT);
             self.app
                 .schedule

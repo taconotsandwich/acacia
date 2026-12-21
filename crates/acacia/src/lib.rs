@@ -301,7 +301,7 @@ pub use acacia_water::script as water;
 pub mod window {
     pub use acacia_app::script::WindowMode;
     pub use acacia_core::script::CursorLockMode;
-    pub use acacia_window::script::{WindowDescriptor, WindowId};
+    pub use acacia_window::script::{WindowDescriptor, WindowId, WindowTheme};
 }
 #[cfg(feature = "std")]
 pub use acacia_zone::script as zones;

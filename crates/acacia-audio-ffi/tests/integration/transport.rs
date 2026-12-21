@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use acacia_audio::{AudioClip, AudioCommand, AudioPlayOptions, AudioState, AudioVoiceId, Fade};
+use acacia_audio::{Audio, AudioClip, AudioCommand, AudioPlayOptions, AudioVoiceId, Fade, engine::AudioState};
 use acacia_audio_ffi::{
     FFI_ERROR_BOOL, acacia_audio_voice_get_loop_region, acacia_audio_voice_get_looping, acacia_audio_voice_seek,
     acacia_audio_voice_set_loop_region, acacia_audio_voice_set_looping, acacia_audio_voice_stop_at,
@@ -24,8 +24,7 @@ fn playing_voice() -> (World, Receiver<AudioCommand>, u32) {
     let (mut world, rx) = voice_world();
     let data: Arc<[f32]> = vec![0.0f32; 48_000].into();
     let clip = AudioClip::buffered(data, 48_000, 1, 48_000, 1.0);
-    let voice = world
-        .resource_mut::<AudioState>()
+    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     while rx.try_recv().is_ok() {}

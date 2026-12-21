@@ -1,4 +1,4 @@
-use super::InputResource;
+use super::InputState;
 use crate::{ActionId, ActionPhase, InputDeviceId, InputUser, InputValue};
 use acacia_ecs::system::param::EventWriter;
 
@@ -21,7 +21,7 @@ pub struct ActionEvent {
 
 impl acacia_ecs::Event for ActionEvent {}
 
-pub(super) fn publish_action_events(input: &InputResource, events: &mut EventWriter<ActionEvent>) {
+pub(super) fn publish_action_events(input: &InputState, events: &mut EventWriter<ActionEvent>) {
     let mut phases = Vec::new();
     for user in input.users() {
         let state = input.user(user).expect("allocated user is valid");

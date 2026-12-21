@@ -78,7 +78,8 @@ fn bank_leases_validate_before_retaining_and_release_without_the_original_world(
     })
     .expect("no world is bound");
     let retained = {
-        let audio = world.get_resource::<acacia_audio::AudioState>().unwrap();
+        let audio_res = world.get_resource::<acacia_audio::Audio>().unwrap();
+        let audio = acacia_audio::engine::AudioState::of(&audio_res);
         let banks = audio.banks();
         assert_eq!(banks.info(acacia_audio::AudioBank(id)).unwrap().residency_leases, 2);
         banks

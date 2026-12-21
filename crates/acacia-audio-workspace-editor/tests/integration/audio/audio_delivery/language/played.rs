@@ -5,7 +5,9 @@ use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 use std::time::Duration;
 
-use acacia_audio::{AudioBankAsset, AudioLanguageVariants, AudioState, EventState, Fade, Instrument, Quantization};
+use acacia_audio::{
+    Audio, AudioBankAsset, AudioLanguageVariants, EventState, Fade, Instrument, Quantization, engine::AudioState,
+};
 use acacia_audio_authoring_editor::event::event_template;
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_script_host::editor::AssetId;
@@ -78,7 +80,8 @@ fn a_language_the_game_sets_plays_the_line_the_panel_names_for_it() {
     }
     let document = parse_valid(&text, AudioLanguageVariants::validate).unwrap();
     let line = {
-        let audio = stage.engine.app.world.resource::<AudioState>();
+        let audio_audio = stage.engine.app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         let asset = AudioBankAsset::LanguageVariants(AssetId::new(), Arc::new(document));
         audio.banks().insert(stage.engine.bank, "line", asset).unwrap();
         audio.banks().asset_reference(stage.engine.bank, "line").unwrap()
@@ -92,10 +95,11 @@ fn a_language_the_game_sets_plays_the_line_the_panel_names_for_it() {
         (Some("ja"), 16_384),
     ] {
         if let Some(language) = language {
-            let audio = stage.engine.app.world.resource_mut::<AudioState>();
+            let audio = AudioState::of_mut(stage.engine.app.world.resource_mut::<Audio>());
             audio.set_language(language).unwrap();
         }
-        let audio = stage.engine.app.world.resource::<AudioState>();
+        let audio_audio = stage.engine.app.world.resource::<Audio>();
+        let audio = AudioState::of(&audio_audio);
         assert_eq!(audio.language().as_deref(), language);
         drop(audio);
         let output = heard(stage, &line);

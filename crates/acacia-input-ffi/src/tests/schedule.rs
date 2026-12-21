@@ -96,8 +96,7 @@ fn take_order() -> Vec<&'static str> {
 #[test]
 fn managed_providers_run_before_native_poll_and_action_callbacks() {
     let mut app = app_with_managed_dispatch();
-    app.world
-        .resource_mut::<acacia_input::InputResource>()
+    acacia_input::engine::InputState::of_mut(app.world.resource_mut::<acacia_input::Input>())
         .add_provider(Box::new(Provider));
     open_provider(&mut app);
     app.update();

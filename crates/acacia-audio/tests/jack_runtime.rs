@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_audio::{AudioBackend, AudioClock, AudioInputSession, AudioRenderState, AudioState, VoiceMonitor};
+use acacia_audio::{
+    Audio, AudioBackend, AudioClock, AudioInputSession, AudioRenderState, VoiceMonitor, engine::AudioState,
+};
 use serde_json::json;
 
 #[path = "support/backend_control.rs"]
@@ -101,9 +103,7 @@ fn duplex_recovers_after_server_restart_and_sample_rate_change() {
         let deadline = Instant::now() + crate::workloads::PATIENCE;
         loop {
             app.update();
-            let ready = app
-                .world
-                .resource::<AudioState>()
+            let ready = AudioState::of(&app.world.resource::<Audio>())
                 .output_format()
                 .is_some_and(|format| format.sample_rate == rate)
                 && capture.format().is_some_and(|format| format.device_sample_rate == rate)

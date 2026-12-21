@@ -2,7 +2,6 @@ use std::time::Duration;
 
 use acacia_app::{MinimalPlugins, Time};
 use acacia_ecs::{FixedTimestep, Resource};
-use acacia_script_time::time::TimeResource;
 
 use super::*;
 use crate::ScriptingPlugin;
@@ -24,15 +23,14 @@ fn managed_fixed_time_tracks_the_authoritative_ecs_timestep() {
     });
     app.add_resource(FixedDeltaObserved(0.0));
     app.add_exclusive_system(Phase::FixedUpdate, |world| {
-        let managed_delta = world.resource::<TimeResource>().fixed_delta_time;
+        let managed_delta = world.resource::<Time>().fixed_delta_time();
         world.resource_mut::<FixedDeltaObserved>().0 = managed_delta;
     });
-    app.world
-        .resource_mut::<Time>()
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
         .advance_before_schedule(Duration::from_secs_f32(fixed_delta));
 
     app.update();
 
-    assert_eq!(app.world.resource::<TimeResource>().fixed_delta_time, fixed_delta);
+    assert_eq!(app.world.resource::<Time>().fixed_delta_time(), fixed_delta);
     assert_eq!(app.world.resource::<FixedDeltaObserved>().0, fixed_delta);
 }

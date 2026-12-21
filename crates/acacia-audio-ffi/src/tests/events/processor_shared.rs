@@ -70,7 +70,7 @@ fn ffi_creation_releases_the_registry_lock_before_foreign_callbacks() {
         }
         .unwrap();
         let mut world = acacia_ecs::World::new();
-        world.insert_resource(audio);
+        world.insert_resource(audio.into_audio());
         world.insert_resource(mixer);
         world.insert_resource(processors);
         enter_world(&mut world, |_| {

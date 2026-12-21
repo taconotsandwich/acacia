@@ -102,7 +102,7 @@ struct Sinks {
 
 fn sinks(world: &World) -> Sinks {
     let ui = world.get_resource::<acacia_ui_paint::UIDrawList>();
-    let audio = world.get_resource::<acacia_audio::AudioState>();
+    let audio = world.get_resource::<acacia_audio::Audio>();
     let physics_2d = world.get_resource::<acacia_physics2d::PhysicsWorld2D>();
     let physics_3d = world.get_resource::<acacia_physics3d::PhysicsWorld3D>();
     Sinks {
@@ -113,7 +113,9 @@ fn sinks(world: &World) -> Sinks {
         ui_rects: ui.as_ref().map_or(0, |list| list.rect_instances.len()),
         ui_texts: ui.as_ref().map_or(0, |list| list.text_instances.len()),
         ui_images: ui.as_ref().map_or(0, |list| list.image_instances.len()),
-        virtual_voices: audio.as_ref().map_or(0, |state| state.voice_pool.virtual_count()),
+        virtual_voices: audio.as_ref().map_or(0, |audio| {
+            acacia_audio::engine::AudioState::of(audio).voice_pool.virtual_count()
+        }),
         bodies_2d: physics_2d.as_ref().map_or(0, |world| world.body_count()),
         colliders_2d: physics_2d.as_ref().map_or(0, |world| world.collider_count()),
         joints_2d: physics_2d.as_ref().map_or(0, |world| world.joint_count()),

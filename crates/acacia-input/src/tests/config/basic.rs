@@ -136,7 +136,7 @@ positive = "Keyboard/KeyE"
 fn parse_accessibility_overrides_against_loaded_asset_actions() {
     let project = InputConfig::from_toml(FULL_PROJECT_TOML).unwrap();
     let asset = InputConfig::from_asset_toml(FULL_ASSET_TOML).unwrap();
-    let mut input = crate::InputResource::with_config(&project).unwrap();
+    let mut input = crate::engine::InputState::with_config(&project).unwrap();
     let prepared = input.prepare_asset_maps("gameplay", &asset).unwrap();
     input.apply_prepared_asset_maps(prepared);
     let action = input.action_maps.action_id("Gameplay/Jump").unwrap();

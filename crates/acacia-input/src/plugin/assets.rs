@@ -1,4 +1,4 @@
-use super::InputResource;
+use super::InputState;
 use crate::config::{InputConfig, InputConfigError};
 use crate::mapping::ActionMapSet;
 
@@ -9,7 +9,7 @@ pub struct PreparedAssetMaps {
     accessibility_config: crate::accessibility::AccessibilityConfig,
 }
 
-impl InputResource {
+impl InputState {
     pub fn prepare_asset_maps(
         &self,
         asset_id: &str,

@@ -1,4 +1,4 @@
-fn install_reload_asset(input: &mut InputResource, id: &str, map: &str) {
+fn install_reload_asset(input: &mut InputState, id: &str, map: &str) {
     let config = crate::config::InputConfig::from_asset_toml(&format!(
         r#"
 [maps.{map}.actions.Use]
@@ -14,7 +14,7 @@ path = "Keyboard/Space"
 
 #[test]
 fn settings_reload_keeps_merged_asset_maps() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     install_reload_asset(&mut input, "gameplay", "Gameplay");
     install_reload_asset(&mut input, "menu", "Menu");
     let settings = crate::config::InputConfig::from_toml("[input]\nlog_capacity = 48\n").unwrap();

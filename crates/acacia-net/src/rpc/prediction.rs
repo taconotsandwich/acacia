@@ -1,5 +1,6 @@
+use acacia_app::Time;
 use acacia_ecs::{Entity, Resource, World};
-use acacia_script_time::time::TimeResource;
+use acacia_script_time::time::TimeSnapshot;
 use acacia_scripting_core::script_commands::DeferredWorldScope;
 use std::collections::BTreeMap;
 use std::sync::{
@@ -20,7 +21,7 @@ use crate::replication::script_state::ScriptState;
 
 struct Input {
     invocation: ScriptRpcInvocation,
-    timing: TimeResource,
+    timing: TimeSnapshot,
     _permit: Arc<RpcSendPermit>,
     cancelled: Arc<AtomicBool>,
     applied: bool,
@@ -118,8 +119,8 @@ pub(crate) fn queue(world: &mut World, request: PredictionRequest) -> Result<Arc
         return Err(ScriptRpcError::InvalidMethod);
     }
     let timing = world
-        .get_resource::<TimeResource>()
-        .map_or_else(TimeResource::default, |time| *time);
+        .get_resource::<Time>()
+        .map_or_else(TimeSnapshot::default, |time| TimeSnapshot::from_time(&time));
     let acknowledged = network_input_ack(world, entity, method.script_type).map(|ack| InputSeq(ack.sequence));
     let mut predictions = world
         .remove_resource::<ScriptPrediction>()
@@ -282,13 +283,13 @@ pub(crate) fn run(world: &mut World) {
 fn simulate(world: &mut World, input: &Input) -> Result<(), String> {
     let context = input.invocation.context;
     let mut before = ScriptState::capture(world, context.entity, input.invocation.method.script_type)?;
-    let current_time = world.remove_resource::<TimeResource>();
-    world.insert_resource(input.timing);
+    let current_time = world.remove_resource::<Time>();
+    world.insert_resource(input.timing.to_time());
     let completed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let mut scope = DeferredWorldScope::enter(world);
         super::dispatch::dispatch_local(scope.world(), &input.invocation)
     }));
-    world.remove_resource::<TimeResource>();
+    world.remove_resource::<Time>();
     if let Some(time) = current_time {
         world.insert_resource(time);
     }

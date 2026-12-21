@@ -3,11 +3,9 @@ use super::common::action_id_from_ffi;
 use crate::ffi_types::FfiActionPhase;
 use acacia_ecs::World;
 use acacia_ffi_abi::utf8;
-use acacia_input::InputResource;
 #[cfg(feature = "input-maps")]
 use acacia_input::config::InputConfig;
-#[cfg(feature = "input-maps")]
-use acacia_input::mapping::ControlScheme;
+use acacia_input::engine::InputState;
 #[cfg(feature = "input-maps")]
 use acacia_input::{ActionPhase, FrameActionState, FrameInput, InputValue};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -17,7 +15,7 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::world_ptr::{install_owned_world, uninstall_owned_world};
 use acacia_scripting_core::{StatusCode, report};
 
-/// Allocates a `World` holding a default `InputResource` and a fixed clock at
+/// Allocates a `World` holding a default `InputState` and a fixed clock at
 /// tick zero, binds it as the calling thread's script world, and returns it as
 /// an opaque handle. Returns zero when a world is already bound on this thread.
 ///
@@ -28,7 +26,7 @@ use acacia_scripting_core::{StatusCode, report};
 pub extern "C" fn acacia_input_test_world_install() -> u64 {
     acacia_ffi_abi::guard(|| {
         let mut world = Box::new(World::new());
-        world.insert_resource(InputResource::new());
+        world.insert_resource(InputState::new().into_input());
         world.insert_resource(super::test_haptics::HapticLog::default());
         world.insert_resource(acacia_ecs::FixedTimestep::new());
         install_owned_world(world).unwrap_or_else(|| {
@@ -67,10 +65,11 @@ pub extern "C" fn acacia_input_test_world_inject_button(
             let phase = crate::conversions::action_phase_from_ffi(phase);
             let pressed = matches!(phase, ActionPhase::Started | ActionPhase::Performed);
             let status = with_world_mut(|world| {
-                let Some(input) = world.get_resource_mut::<InputResource>() else {
+                let Some(input) = world.get_resource_mut::<acacia_input::Input>() else {
                     set_last_error("no input resource");
                     return StatusCode::InternalError;
                 };
+                let input = InputState::of_mut(input);
                 let Some(user) = u32::try_from(user_index).ok().and_then(|index| input.user_at(index)) else {
                     set_last_error("input user is invalid or has been removed");
                     return StatusCode::InvalidHandle;
@@ -139,13 +138,12 @@ pub unsafe extern "C" fn acacia_input_test_world_declare_scheme(name_ptr: *const
                 Ok(name) => name,
                 Err(err) => return report("name_ptr", err),
             };
-            write_resource::<InputResource, _>(|input| {
+            crate::write_input(|input| {
                 let default = input.action_maps.schemes.is_empty();
-                input.action_maps.schemes.push(ControlScheme {
-                    name: name.to_owned(),
-                    requires: Vec::new(),
-                    default,
-                });
+                input
+                    .action_maps
+                    .schemes
+                    .push(acacia_input::engine::control_scheme_new(name, Vec::new(), default));
                 StatusCode::Ok
             })
             .unwrap_or_else(|status| {
@@ -157,7 +155,7 @@ pub unsafe extern "C" fn acacia_input_test_world_declare_scheme(name_ptr: *const
 }
 
 #[cfg(not(feature = "input-maps"))]
-fn poll_raw_test_frame(input: &mut InputResource) -> StatusCode {
+fn poll_raw_test_frame(input: &mut InputState) -> StatusCode {
     match input.poll_tick(1.0 / 60.0) {
         Ok(()) => StatusCode::Ok,
         Err(error) => {
@@ -173,7 +171,7 @@ fn poll_raw_test_frame(input: &mut InputResource) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_advance_frame() -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let status = write_resource::<InputResource, _>(|input| {
+        let status = crate::write_input(|input| {
             #[cfg(feature = "input-maps")]
             {
                 input.resolve_current_raw_state(1.0 / 60.0);
@@ -221,7 +219,7 @@ pub unsafe extern "C" fn acacia_input_test_world_load_actions(json_ptr: *const u
                     return StatusCode::InvalidArgument;
                 }
             };
-            write_resource::<InputResource, _>(|input| match input.prepare_asset_maps("test-world", &config) {
+            crate::write_input(|input| match input.prepare_asset_maps("test-world", &config) {
                 Ok(prepared) => {
                     input.apply_prepared_asset_maps(prepared);
                     StatusCode::Ok
@@ -258,7 +256,7 @@ pub unsafe extern "C" fn acacia_input_test_world_hold_keys(names_ptr: *const u8,
             Err(err) => return report("names_ptr", err),
         };
         let keys: Vec<&str> = names.split('\n').filter(|name| !name.is_empty()).collect();
-        let status = write_resource::<InputResource, _>(|input| {
+        let status = crate::write_input(|input| {
             #[cfg(not(feature = "input-maps"))]
             {
                 let status = poll_raw_test_frame(input);
@@ -345,7 +343,7 @@ pub unsafe extern "C" fn acacia_input_test_world_text(
                 return StatusCode::InvalidArgument;
             }
         };
-        write_resource::<InputResource, _>(|input| {
+        crate::write_input(|input| {
             input.raw_state.keyboard.push_text_event(event);
             StatusCode::Ok
         })

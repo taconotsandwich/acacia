@@ -77,7 +77,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_3d() {
     app.world.add_component(e, Rigidbody3D::default());
 
     app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.1);
     app.update();
     let frozen_y = app.world.get::<WorldTransform3D>(e).unwrap().position().y;
     assert!(
@@ -90,7 +90,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_3d() {
     );
 
     app.world.resource_mut::<Time>().set_scale(1.0).unwrap();
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.1);
     app.update();
     let moved_y = app.world.get::<WorldTransform3D>(e).unwrap().position().y;
     assert!(
@@ -99,7 +99,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_3d() {
     );
 
     app.world.resource_mut::<Time>().set_paused(true);
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.1);
     app.update();
     let paused_y = app.world.get::<WorldTransform3D>(e).unwrap().position().y;
     assert!(

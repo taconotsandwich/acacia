@@ -1,4 +1,4 @@
-use crate::{InputResource, injection::PendingInput};
+use crate::{engine::InputState, injection::PendingInput};
 
 use super::{InputControlValidationError, validate_pointer};
 
@@ -20,7 +20,7 @@ fn finite_pointer_coordinates_cannot_overflow_queued_movement() {
 #[test]
 fn finite_pointer_coordinates_cannot_overflow_the_runtime_delta() {
     let pending = PendingInput::default();
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.raw_state.mouse.position = [0.0, f32::MAX];
     let error = validate_pointer(&pending, Some(&input), [0.0, -f32::MAX]).unwrap_err();
     assert_eq!(

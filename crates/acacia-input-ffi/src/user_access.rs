@@ -1,9 +1,9 @@
-use acacia_input::{InputResource, InputUser, users::UserState};
+use acacia_input::engine::InputState;
+use acacia_input::{InputUser, users::UserState};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 
-fn user_handle(input: &InputResource, index: i32) -> Result<InputUser, StatusCode> {
+fn user_handle(input: &InputState, index: i32) -> Result<InputUser, StatusCode> {
     u32::try_from(index)
         .ok()
         .and_then(|index| input.user_at(index))
@@ -13,8 +13,8 @@ fn user_handle(input: &InputResource, index: i32) -> Result<InputUser, StatusCod
         })
 }
 
-pub(super) fn read_user<R>(index: i32, read: impl FnOnce(&InputResource, &UserState) -> R) -> Result<R, StatusCode> {
-    read_resource::<InputResource, _>(|input| {
+pub(super) fn read_user<R>(index: i32, read: impl FnOnce(&InputState, &UserState) -> R) -> Result<R, StatusCode> {
+    crate::read_input(|input| {
         let user = user_handle(input, index)?;
         let state = input.user(user).expect("user was validated");
         Ok(read(input, state))
@@ -24,11 +24,8 @@ pub(super) fn read_user<R>(index: i32, read: impl FnOnce(&InputResource, &UserSt
     })?
 }
 
-pub(super) fn write_user<R>(
-    index: i32,
-    write: impl FnOnce(&mut InputResource, InputUser) -> R,
-) -> Result<R, StatusCode> {
-    write_resource::<InputResource, _>(|input| {
+pub(super) fn write_user<R>(index: i32, write: impl FnOnce(&mut InputState, InputUser) -> R) -> Result<R, StatusCode> {
+    crate::write_input(|input| {
         let user = user_handle(input, index)?;
         Ok(write(input, user))
     })

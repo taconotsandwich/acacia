@@ -1,13 +1,12 @@
 use acacia_ffi_abi::{copy_truncating, query_out_slice, utf8};
-use acacia_input::InputResource;
-use acacia_scripting_core::ffi::access::{read_resource, write_resource};
+use acacia_input::engine::InputState;
 use acacia_scripting_core::report;
 
-pub(super) fn name(input: &InputResource, id: u32) -> Option<&str> {
+pub(super) fn name(input: &InputState, id: u32) -> Option<&str> {
     input.interner.resolve(id.checked_sub(1)?)
 }
 
-pub(super) fn intern(input: &mut InputResource, text: &str) -> u32 {
+pub(super) fn intern(input: &mut InputState, text: &str) -> u32 {
     if text.is_empty() {
         0
     } else {
@@ -32,7 +31,7 @@ pub unsafe extern "C" fn acacia_input_intern_name(kind: u8, text_ptr: *const u8,
                 return 0;
             }
         };
-        write_resource::<InputResource, _>(|input| {
+        crate::write_input(|input| {
             let valid = match kind {
                 1 => input.layouts().control(text).is_some(),
                 2 => input.layouts().get(text).is_some(),
@@ -66,7 +65,7 @@ pub unsafe extern "C" fn acacia_input_interned_name(id: u32, part: u8, out_ptr: 
                 return 0;
             }
         };
-        read_resource::<InputResource, _>(|input| {
+        crate::read_input(|input| {
             let text = name(input, id).unwrap_or_default();
             let text = match part {
                 0 => text,
@@ -84,7 +83,7 @@ pub unsafe extern "C" fn acacia_input_interned_name(id: u32, part: u8, out_ptr: 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_layout_base(id: u32) -> u32 {
     acacia_ffi_abi::guard(|| {
-        write_resource::<InputResource, _>(|input| {
+        crate::write_input(|input| {
             let base = name(input, id)
                 .and_then(|name| input.layouts().get(name))
                 .and_then(|layout| layout.base())
@@ -99,7 +98,7 @@ pub extern "C" fn acacia_input_layout_base(id: u32) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_layout_is(id: u32, base: u32) -> u8 {
     acacia_ffi_abi::guard(|| {
-        read_resource::<InputResource, _>(|input| match (name(input, id), name(input, base)) {
+        crate::read_input(|input| match (name(input, id), name(input, base)) {
             (Some(layout), Some(base)) => u8::from(input.layouts().is(layout, base)),
             _ => 0,
         })

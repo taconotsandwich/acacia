@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioMixerSettings, AudioPlugin, AudioState};
+use acacia_audio::{Audio, AudioClock, AudioMixerSettings, AudioPlugin, engine::AudioState};
 use acacia_audio_ffi::ffi_types::{FfiMidiDecodeResult, FfiMidiDecoderStatus, FfiMidiDispatchInfo, FfiMidiQueueStatus};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
@@ -225,14 +225,14 @@ fn midi_musical_schedules_retain_tempo_and_reject_retired_runtime() {
         assert_eq!(schedule_kept(id, 1, beat, &[0xf8]).0, StatusCode::Ok);
         assert_eq!(acacia_audio_schedule_release(beat), StatusCode::Ok);
         assert_eq!(acacia_audio_clock_set_bpm(60.0), StatusCode::Ok);
-        scope.with_mut(|world| world.resource::<AudioState>().render(240).unwrap());
+        scope.with_mut(|world| AudioState::of(&world.resource::<Audio>()).render(240).unwrap());
         let mut info = NO_DISPATCH;
         let mut out = [0; 1];
         assert_eq!(read_due(id, &mut out, &mut info), 0);
-        scope.with_mut(|world| world.resource::<AudioState>().render(240).unwrap());
+        scope.with_mut(|world| AudioState::of(&world.resource::<Audio>()).render(240).unwrap());
         assert_eq!(read_due(id, &mut out, &mut info), 1);
         assert_eq!((info.scheduled_sample, info.actual_sample), (480, 480));
-        assert!(scope.with_mut(|world| world.resource::<AudioState>().request_stop_all()));
+        assert!(scope.with_mut(|world| AudioState::of(&world.resource::<Audio>()).request_stop_all()));
         assert_eq!(status(id).active, 0);
         assert_eq!(read_due(id, &mut out, &mut info), -1);
         assert_eq!(acacia_audio_midi_release(id), StatusCode::Ok);
@@ -261,7 +261,7 @@ fn midi_abi_validates_messages_types_and_missing_world() {
 #[test]
 fn midi_scheduler_ffi_budget_rejection_preserves_pending_messages_and_outputs() {
     let mut app = app();
-    let memory = app.world.resource::<AudioState>().memory();
+    let memory = AudioState::of(&app.world.resource::<Audio>()).memory();
     let category = Some(acacia_audio::AudioMemoryCategory::Dsp);
     let baseline = memory.usage(category).reserved_bytes;
     enter_world(&mut app.world, |_| {

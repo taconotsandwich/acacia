@@ -43,8 +43,7 @@ fn frame(
     ms: u64,
     drive: impl FnOnce(&mut World),
 ) -> Ran {
-    world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
         .advance_before_schedule(std::time::Duration::from_millis(ms));
     let demand = acacia_app::FrameDemand::new(
         acacia_app::FrameUpdateMode::OnDemand,

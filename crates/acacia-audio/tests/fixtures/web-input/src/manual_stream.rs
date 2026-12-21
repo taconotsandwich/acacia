@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio::{AudioClip, AudioCodec, AudioMixerSettings, AudioPlayOptions, AudioState};
+use acacia_audio::{AudioClip, AudioCodec, AudioMixerSettings, AudioPlayOptions, Audio, engine::AudioState};
 
 #[wasm_bindgen]
 pub fn check_manual_encoded_stream() -> Result<(), JsValue> {
@@ -43,8 +43,7 @@ pub fn check_manual_encoded_stream() -> Result<(), JsValue> {
         });
         app.add_plugin(AssetLoaderPlugin);
         app.add_plugin(AudioPlugin::without_output());
-        app.world
-            .resource_mut::<AudioState>()
+        AudioState::of_mut(app.world.resource_mut::<Audio>())
             .play(
                 &clip,
                 &AudioPlayOptions {
@@ -53,7 +52,8 @@ pub fn check_manual_encoded_stream() -> Result<(), JsValue> {
                 },
             )
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
-        let state = app.world.resource::<AudioState>();
+        let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
         let output = state
             .render(12_000)
             .map_err(|error| JsValue::from_str(&error.to_string()))?;

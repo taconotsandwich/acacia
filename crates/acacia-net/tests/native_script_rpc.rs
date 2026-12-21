@@ -173,11 +173,11 @@ impl Fixture {
         let mut app = App::new();
         app.world = world;
         app.add_plugin(EcsIrReplicationPlugin);
-        app.world.insert_resource(acacia_script_time::time::TimeResource {
-            fixed_tick_count: 300,
-            fixed_elapsed: 5.0,
-            ..Default::default()
-        });
+        let mut time = acacia_app::Time::new();
+        let state = acacia_app::engine::TimeState::of_mut(&mut time);
+        state.set_fixed_tick_count(300);
+        state.set_fixed_elapsed_secs(5.0);
+        app.world.insert_resource(time);
         let bridge = app.world.resource::<ReplicationBridgeSession>();
         bridge.transition(role, 1).unwrap();
         if role == SessionRole::Client {
@@ -222,16 +222,21 @@ impl Fixture {
             fixed.tick_count = step;
             return;
         }
-        world
-            .resource_mut::<acacia_script_time::time::TimeResource>()
-            .fixed_tick_count = step;
+        acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>()).set_fixed_tick_count(step);
     }
 
     fn send(&mut self, entity: Entity, commit: bool, send: impl FnOnce(&ScriptCtx<'_>)) {
         let seams = self.registry.seams();
         let mut scope = DeferredWorldScope::enter(&mut self.app.world);
         {
-            let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(scope.world()), &seams);
+            let ctx = acacia_script_host::engine::new_script_ctx(
+                entity,
+                0.0,
+                0.0,
+                0.0,
+                WorldAccess::from_shared(scope.world()),
+                &seams,
+            );
             send(&ctx);
         }
         if commit {

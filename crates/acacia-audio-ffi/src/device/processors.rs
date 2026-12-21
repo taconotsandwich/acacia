@@ -53,11 +53,12 @@ fn change<T>(
         let resources = world.resources();
         let processors = resources.borrow::<AudioProcessors>()?;
         let mut registry = processors.lock();
-        let mut audio = resources.borrow_mut::<AudioState>()?;
+        let mut audio = resources.borrow_mut::<acacia_audio_device::Audio>()?;
+        let state = AudioState::of_mut(&mut audio);
         Some(
-            audio
+            state
                 .bind_processors(&processors)
-                .and_then(|()| operation(&mut registry, &mut audio)),
+                .and_then(|()| operation(&mut registry, state)),
         )
     })
     .flatten()
@@ -303,17 +304,18 @@ pub extern "C" fn acacia_audio_voice_add_processor(
         let result = write_world(|world| {
             let resources = world.resources();
             let processors = resources.borrow::<AudioProcessors>()?;
-            let mut audio = resources.borrow_mut::<AudioState>()?;
+            let mut audio = resources.borrow_mut::<acacia_audio_device::Audio>()?;
+            let state = AudioState::of_mut(&mut audio);
             let factory = processors
                 .lock()
                 .get(AudioProcessorId(id))
                 .and_then(AudioProcessor::effect)
                 .cloned();
             Some(
-                audio
+                state
                     .bind_processors(&processors)
                     .and(factory)
-                    .and_then(|factory| audio.add_native_effect(AudioVoiceId(voice), &factory))
+                    .and_then(|factory| state.add_native_effect(AudioVoiceId(voice), &factory))
                     .map(IntoFfi::into_ffi),
             )
         })

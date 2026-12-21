@@ -31,13 +31,13 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
         return;
     };
     #[cfg(feature = "audio")]
-    let audio = world.remove_resource::<acacia_audio::AudioState>();
+    let audio = world.remove_resource::<acacia_audio::Audio>();
     #[cfg(feature = "audio")]
     let clock = world.remove_resource::<acacia_audio::AudioClock>();
     {
         let server = &server;
         #[cfg(feature = "audio")]
-        let audio_state = audio.as_ref();
+        let audio_state = audio.as_ref().map(acacia_audio::engine::AudioState::of);
         #[cfg(feature = "audio")]
         let audio_clock = clock.as_ref();
         #[cfg(not(feature = "audio"))]

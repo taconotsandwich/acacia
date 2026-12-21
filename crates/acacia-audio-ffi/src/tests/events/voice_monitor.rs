@@ -1,5 +1,5 @@
 use acacia_audio_core::AudioClip;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -17,7 +17,7 @@ fn managed_position_survives_completion_until_game_side_reconciliation() {
     let clip = AudioClip::buffered(Arc::from([0.0; 2]), 48_000, 1, 2, 0.0);
     let voice = state.play(&clip, &AudioPlayOptions::default()).unwrap();
     let mut world = acacia_ecs::world::World::new();
-    world.insert_resource(state);
+    world.insert_resource(state.into_audio());
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_audio_voice_get_state(voice.0), 1);
         engine.apply_command(receiver.recv().unwrap()).unwrap();
@@ -25,7 +25,7 @@ fn managed_position_survives_completion_until_game_side_reconciliation() {
         assert_eq!(acacia_audio_voice_get_state(voice.0), 0);
         assert_eq!(acacia_audio_voice_get_position(voice.0), 2.0 / 48_000.0);
 
-        scope.with_mut(|world| world.resource_mut::<AudioState>().reconcile_voices());
+        scope.with_mut(|world| AudioState::of_mut(world.resource_mut::<Audio>()).reconcile_voices());
         assert!(acacia_audio_voice_get_position(voice.0).is_nan());
     })
     .expect("no world is bound");

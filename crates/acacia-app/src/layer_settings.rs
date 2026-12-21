@@ -47,7 +47,21 @@ fn layer_names(table: &Table) -> Result<String, SettingsError> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenderLayerSettings {
-    pub layer_names: String,
+    layer_names: String,
+}
+impl RenderLayerSettings {
+    pub fn layer_names(&self) -> &str {
+        &self.layer_names
+    }
+
+    pub fn set_layer_names(&mut self, layer_names: impl Into<String>) {
+        self.layer_names = layer_names.into();
+    }
+
+    pub fn with_layer_names(mut self, layer_names: impl Into<String>) -> Self {
+        self.layer_names = layer_names.into();
+        self
+    }
 }
 impl Default for RenderLayerSettings {
     fn default() -> Self {
@@ -106,8 +120,39 @@ impl SettingsProvider for ZoneLayerSettings {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CollisionSettings {
-    pub layer_names: String,
-    pub presets: BTreeMap<String, CollisionFilter>,
+    layer_names: String,
+    presets: BTreeMap<String, CollisionFilter>,
+}
+impl CollisionSettings {
+    pub fn layer_names(&self) -> &str {
+        &self.layer_names
+    }
+
+    pub fn set_layer_names(&mut self, layer_names: impl Into<String>) {
+        self.layer_names = layer_names.into();
+    }
+
+    pub fn with_layer_names(mut self, layer_names: impl Into<String>) -> Self {
+        self.layer_names = layer_names.into();
+        self
+    }
+
+    pub fn presets(&self) -> &BTreeMap<String, CollisionFilter> {
+        &self.presets
+    }
+
+    pub fn presets_mut(&mut self) -> &mut BTreeMap<String, CollisionFilter> {
+        &mut self.presets
+    }
+
+    pub fn set_presets(&mut self, presets: BTreeMap<String, CollisionFilter>) {
+        self.presets = presets;
+    }
+
+    pub fn with_presets(mut self, presets: BTreeMap<String, CollisionFilter>) -> Self {
+        self.presets = presets;
+        self
+    }
 }
 impl Default for CollisionSettings {
     fn default() -> Self {

@@ -67,9 +67,7 @@ fn spawn_draw_app(
 }
 
 fn step_draw(app: &mut acacia_app::App, target: &acacia_render::FrameTarget, gpu: &GpuDevice) -> Vec<u8> {
-    app.world
-        .resource_mut::<Time>()
-        .advance_seconds_before_schedule(super::DT);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(super::DT);
     render(app, target, gpu)
 }
 

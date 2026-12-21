@@ -13,7 +13,7 @@ publish = false
 # crate with it on; the engine host links `acacia-script-host` without it, so
 # a plugin linked into the host executable never doubles the slices.
 default = ["std", "plugin"]
-std = ["acacia-script-host/std"]
+std = ["acacia-app/std", "acacia-script-host/std"]
 plugin = ["acacia-script-host/plugin", "dep:acacia-script-rs-derive"]
 ui = ["std", "acacia-script-host/ui"]
 replication = ["std", "acacia-script-host/replication"]
@@ -29,9 +29,9 @@ test-harness = ["std", "plugin", "acacia-script-host/test-harness"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
+acacia-app = { path = "../acacia-app", default-features = false }
 acacia-script-host = { path = "../acacia-script-host", default-features = false }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
-acacia-script-time = { path = "../acacia-script-time", default-features = false }
 
 [dev-dependencies]
 # The `plugin` test binary drives its scripts through `test_harness`; this edge

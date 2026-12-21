@@ -56,7 +56,8 @@ fn graph_on(flow: &Flow, on: &str) -> Vec<f32> {
     let (mut stage, _) = flow.stage();
     let bus = bus(&stage, on);
     let graph = {
-        let state = stage.app.world.resource::<AudioState>();
+        let state_audio = stage.app.world.resource::<Audio>();
+        let state = AudioState::of(&state_audio);
         definition
             .prepare(
                 &state.memory(),
@@ -74,7 +75,7 @@ fn graph_on(flow: &Flow, on: &str) -> Vec<f32> {
         bus,
         ..Default::default()
     };
-    let state = stage.app.world.resource_mut::<AudioState>();
+    let state = AudioState::of_mut(stage.app.world.resource_mut::<Audio>());
     state.play(&graph, &options).unwrap();
     stage.settle_voices(1);
     stage.play(GRAPH_FRAMES)

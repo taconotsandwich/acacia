@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-use acacia_audio::{AudioBackend, AudioClock, AudioNotice, AudioRenderState, AudioState};
+use acacia_audio::{Audio, AudioBackend, AudioClock, AudioNotice, AudioRenderState, engine::AudioState};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use serde_json::json;
 
@@ -83,7 +83,8 @@ fn acacia_server_moves_report_effective_routes_without_restarting_duplex() {
         wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);
         backend_signal::read_signal(&mut app, &mut capture);
         buffering::assert_duplex(&app, &capture);
-        let state = app.world.resource::<AudioState>();
+        let state_audio = app.world.resource::<Audio>();
+        let state = AudioState::of(&state_audio);
         let output = state.output_format().unwrap();
         assert_eq!(output.device_id, format!("pulseaudio:{name}"));
         assert_eq!(output.sample_rate, 48000);
@@ -167,7 +168,8 @@ fn acacia_duplex_recovers_after_server_restart_without_restarting_the_voice() {
         assert!(app.world.resource::<AudioClock>().0.current_samples() > before);
         assert!(monitor.played_seconds() >= position);
         assert_eq!(monitor.read().state, AudioRenderState::Playing);
-        let state = app.world.resource::<AudioState>();
+        let state_audio = app.world.resource::<Audio>();
+        let state = AudioState::of(&state_audio);
         let output = state.output_format().unwrap();
         assert_eq!(output.backend, AudioBackend::PulseAudio);
         assert_eq!(output.sample_rate, 48000);
@@ -445,7 +447,10 @@ fn acacia_removed_sink_moves_duplex_to_the_remaining_default() {
     backend_signal::read_signal(&mut app, &mut capture);
     buffering::assert_duplex(&app, &capture);
     assert_eq!(
-        app.world.resource::<AudioState>().output_format().unwrap().device_id,
+        AudioState::of(&app.world.resource::<Audio>())
+            .output_format()
+            .unwrap()
+            .device_id,
         "pulseaudio:acacia_sink"
     );
     assert_eq!(capture.format().unwrap().device_id, "pulseaudio:acacia_sink.monitor");
@@ -472,7 +477,7 @@ fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
     backend_signal::read_signal(&mut app, &mut capture);
     buffering::assert_duplex(&app, &capture);
     let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
-    let memory = app.world.resource::<acacia_audio::AudioState>().memory();
+    let memory = acacia_audio::engine::AudioState::of(&app.world.resource::<acacia_audio::Audio>()).memory();
     let before = clock.0.current_samples();
     let position = monitor.played_seconds();
     control(json!({"action": "remove_sink", "name": "acacia_last"}));
@@ -487,8 +492,7 @@ fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
     assert!(capture.format().is_none());
     drop(capture);
     control(json!({"action": "create_sink", "name": "acacia_last"}));
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .switch_output_device(Some("pulseaudio:acacia_last"), Some(AudioBackend::PulseAudio))
         .unwrap();
     wait_for_notice(&mut app, AudioNotice::OutputDeviceChanged);

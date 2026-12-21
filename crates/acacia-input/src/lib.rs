@@ -70,11 +70,10 @@ pub use interaction::{Interaction, InteractionDescriptor, InteractionParseError,
 #[cfg(feature = "action-maps")]
 pub use mapping::ActionMapSet;
 #[cfg(feature = "action-maps")]
-#[doc(hidden)]
 pub use plugin::ActionPhaseEvent;
 #[cfg(feature = "action-maps")]
 pub use plugin::{ActionEvent, ControlSchemeChanged, FixedInput, InputActionEvent, InputUnpairedDeviceUse};
-pub use plugin::{INPUT_POLL_SET, InputPlugin, InputPollError, InputResource, InputValueLocation};
+pub use plugin::{INPUT_POLL_SET, Input, InputPlugin, InputPollError, InputValueLocation};
 pub use provider::{
     InputProvider, InputProviderRegistry, InputResolution, ProviderActionEvent, QueuedInputEvent, RawInputEvent,
 };
@@ -86,10 +85,24 @@ pub use types::{
     InputValueKind, custom_value_schema_hash, custom_value_type_id,
 };
 
+pub mod engine;
 pub mod script;
 
+#[doc(hidden)]
+pub mod __private {
+    #[cfg(feature = "action-maps")]
+    pub const fn input_action_from_generated<T>(id: u64, path: &'static str) -> crate::InputAction<T> {
+        crate::InputAction::from_generated(id, path)
+    }
+
+    #[cfg(feature = "action-maps")]
+    pub const fn input_action_map_from_generated(id: u64, name: &'static str) -> crate::InputActionMap {
+        crate::InputActionMap::from_generated(id, name)
+    }
+}
+
 /// The catalog type name of an input action map asset: the `type` header of an
-/// `.acaciadata` file whose maps `InputResource::prepare_asset_maps` merges.
+/// `.acaciadata` file whose maps `InputState::prepare_asset_maps` merges.
 pub const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
 
 #[cfg(test)]
@@ -133,7 +146,6 @@ pub use rebind::InputConflictPolicy;
 pub use rebind::InputOverrideIssue;
 
 #[cfg(feature = "action-maps")]
-#[doc(hidden)]
 pub mod fixed;
 #[cfg(feature = "action-maps")]
 pub use fixed::InputButtonState;

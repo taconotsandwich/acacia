@@ -9,7 +9,7 @@ use std::cell::Cell;
 use std::thread::LocalKey;
 
 use acacia_input::control_path::{ControlId, ControlPathInterner, InputDeviceId};
-use acacia_input::plugin::InputResource;
+use acacia_input::plugin::InputState;
 use acacia_input::provider::{ControlInfo, InputDeviceDescription, InputProvider, RawInputEvent};
 use acacia_input::raw::TextInputEvent;
 use acacia_input::types::{InputControlBindingKind, InputValue};
@@ -164,7 +164,7 @@ impl InputProvider for HeldKeyAndMovingStick {
 
 #[test]
 fn steady_state_raw_poll_allocates_no_strings() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.set_provider(Box::new(HeldKeyAndMovingStick::new()));
     for _ in 0..10 {
         input.poll_tick(1.0 / 60.0).unwrap();

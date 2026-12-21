@@ -1,7 +1,7 @@
 use acacia_ecs::world::World;
 use acacia_input::{
-    ActionId, ActionPhase, ControlPathInterner, InputDeviceId, InputResource, InputValue, QueuedInputEvent,
-    RawInputEvent,
+    ActionId, ActionPhase, ControlPathInterner, Input, InputDeviceId, InputValue, QueuedInputEvent, RawInputEvent,
+    engine::InputState,
 };
 
 use crate::ffi_types::FfiActionPhase;
@@ -15,7 +15,7 @@ use super::*;
 
 fn setup_world_with_input() -> World {
     let mut world = World::new();
-    world.insert_resource(InputResource::new());
+    world.insert_resource(Input::new());
     world
 }
 
@@ -62,13 +62,13 @@ path = "Keyboard/Space"
 "#
     );
     let config = input_asset(&toml_str);
-    let mut res = InputResource::new();
+    let mut res = InputState::new();
     let prepared = res.prepare_asset_maps("fixture", &config).unwrap();
     res.apply_prepared_asset_maps(prepared);
     let action_path = format!("Test/{action_name}");
     let action_id = res.action_maps.action_id(&action_path).unwrap().0;
     let mut world = World::new();
-    world.insert_resource(res);
+    world.insert_resource(res.into_input());
     (world, action_id)
 }
 
@@ -86,17 +86,17 @@ path = "Keyboard/Space"
 "#
     );
     let config = input_asset(&toml_str);
-    let mut res = InputResource::new();
+    let mut res = InputState::new();
     let prepared = res.prepare_asset_maps("fixture", &config).unwrap();
     res.apply_prepared_asset_maps(prepared);
     let action_path = format!("Test/{action_name}");
     let action_id = res.action_maps.action_id(&action_path).unwrap().0;
     let mut world = World::new();
-    world.insert_resource(res);
+    world.insert_resource(res.into_input());
     (world, action_id)
 }
 
-fn register_four_byte_custom_schema(input: &mut InputResource, name: &str) {
+fn register_four_byte_custom_schema(input: &mut InputState, name: &str) {
     let type_id = acacia_input::custom_value_type_id(name);
     input.action_maps.value_schemas.insert(
         type_id,
@@ -139,7 +139,7 @@ fn register_four_byte_custom_schema(input: &mut InputResource, name: &str) {
     );
 }
 
-fn register_zero_byte_custom_schema(input: &mut InputResource, name: &str) {
+fn register_zero_byte_custom_schema(input: &mut InputState, name: &str) {
     let type_id = acacia_input::custom_value_type_id(name);
     input.action_maps.value_schemas.insert(
         type_id,

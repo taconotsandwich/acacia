@@ -425,7 +425,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_2d() {
     let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
 
     app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.1);
     app.update();
     assert!(
         (body_pos(&app, e).y - 10.0).abs() < 1e-6,
@@ -437,7 +437,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_2d() {
     );
 
     app.world.resource_mut::<Time>().set_scale(1.0).unwrap();
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.1);
     app.update();
     let after_move = body_pos(&app, e).y;
     assert!(
@@ -446,7 +446,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_2d() {
     );
 
     app.world.resource_mut::<Time>().set_paused(true);
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.1);
     app.update();
     assert!(
         (body_pos(&app, e).y - after_move).abs() < 1e-6,

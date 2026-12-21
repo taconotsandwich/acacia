@@ -11,7 +11,7 @@ use glam::Vec3;
 
 use crate::AudioPlugin;
 use acacia_audio_core::{AudioClip, AudioVoiceId};
-use acacia_audio_device::{AudioBankAsset, AudioState};
+use acacia_audio_device::{Audio, AudioBankAsset, AudioState};
 use acacia_audio_mixer::{
     config::AudioMixerSettings, state::options::AudioPlacement, state::options::AudioPlayOptions,
 };
@@ -80,7 +80,7 @@ fn door() -> AudioPortal {
 
 /// A brick material in a bank of its own, as the reference a room names.
 fn brick_in_a_bank(app: &App) -> String {
-    let banks = app.world.resource::<AudioState>().banks().clone();
+    let banks = AudioState::of(&app.world.resource::<Audio>()).banks().clone();
     let bank = banks.create("walls").unwrap();
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
@@ -115,7 +115,7 @@ fn radio_at(app: &mut App, position: Vec3) -> AudioVoiceId {
         placement: Some(AudioPlacement::At3D(position)),
         ..Default::default()
     };
-    let audio = app.world.resource_mut::<AudioState>();
+    let audio = AudioState::of_mut(app.world.resource_mut::<Audio>());
     audio.play(&clip, &options).unwrap()
 }
 
@@ -127,14 +127,15 @@ fn listen_at(app: &App, position: Vec3) {
         },
         ..Default::default()
     };
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     audio.set_listener(0, Some(listener)).unwrap();
 }
 
 /// Run a frame and measure the settled second half of a tenth of a second.
 fn heard(app: &mut App) -> f32 {
     app.run_once();
-    let samples = app.world.resource::<AudioState>().render(4_800).unwrap();
+    let samples = AudioState::of(&app.world.resource::<Audio>()).render(4_800).unwrap();
     let settled = &samples[samples.len() / 2..];
     let energy: f32 = settled.iter().map(|sample| sample * sample).sum();
     (energy / settled.len() as f32).sqrt()
@@ -148,7 +149,7 @@ fn close(actual: f32, expected: f32) {
 }
 
 fn route(app: &App, voice: AudioVoiceId) -> VoicePath {
-    let paths = app.world.resource::<AudioState>().voice_paths(voice);
+    let paths = AudioState::of(&app.world.resource::<Audio>()).voice_paths(voice);
     paths.0[0].expect("a route between two rooms")
 }
 

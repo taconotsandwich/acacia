@@ -4,7 +4,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::transport::runtime_channel;
 use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::state::AudioSourceVelocityCache;
-use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::components::AudioSource3D;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
@@ -47,14 +47,13 @@ fn registering_the_same_runtime_lifecycle_keeps_the_generation_live() {
     )
     .unwrap();
     let mut app = App::new();
-    app.add_resource(state);
+    app.add_resource(state.into_audio());
     register_process_audio_lifecycle(&mut app, control.clone(), generation);
 
     register_process_audio_lifecycle(&mut app, control.clone(), generation);
 
     assert_eq!(control.current_generation(), generation);
-    app.world
-        .resource::<AudioState>()
+    AudioState::of(&app.world.resource::<Audio>())
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .expect("the reinstalled runtime remains live");
     assert_eq!(command_rx.pop().unwrap().generation, generation);
@@ -85,9 +84,9 @@ fn audio_shutdown_retires_its_guard_without_state_and_only_once() {
     )
     .unwrap();
     let mut app = App::new();
-    app.add_resource(state);
+    app.add_resource(state.into_audio());
     register_process_audio_lifecycle(&mut app, control.clone(), generation);
-    app.world.remove_resource::<AudioState>();
+    app.world.remove_resource::<Audio>();
 
     app.shutdown().unwrap();
 
@@ -140,7 +139,7 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
     .unwrap();
     let mut app = App::new();
     app.add_resource(mutable_config);
-    app.add_resource(state);
+    app.add_resource(state.into_audio());
 
     refresh_audio_mixer_state(&mut app.world);
 
@@ -170,7 +169,7 @@ fn mixer_refresh_uses_mutable_config_without_a_process_runtime() {
     let (command_tx, _command_rx) = crossbeam_channel::bounded(1);
     let mut app = App::new();
     app.add_resource(mutable_config.clone());
-    app.add_resource(AudioState::new(command_tx, &initial_config));
+    app.add_resource(AudioState::new(command_tx, &initial_config).into_audio());
 
     refresh_audio_mixer_state(&mut app.world);
 
@@ -187,7 +186,7 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
     app.world.register_component::<AudioSource3D>("AudioSource3D");
     let config = AudioMixerSettings::default();
     let (command_tx, command_rx) = crossbeam_channel::bounded(1);
-    app.add_resource(AudioState::new(command_tx, &config));
+    app.add_resource(AudioState::new(command_tx, &config).into_audio());
     let entity = app.world.spawn();
     let voice_id = AudioVoiceId(23);
     app.world.add_component(entity, AudioSource3D::default());
@@ -197,19 +196,17 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
         .instances
         .push(voice_id);
     acacia_audio_device::state::track_source(
-        app.world.resource_mut::<AudioState>(),
+        AudioState::of_mut(app.world.resource_mut::<Audio>()),
         source3d_key(entity),
         vec![voice_id],
     );
-    app.world
-        .resource::<AudioState>()
+    AudioState::of(&app.world.resource::<Audio>())
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .unwrap();
 
     assert_eq!(stop_active_audio_voices(&mut app.world), 0);
     assert!(
-        app.world
-            .resource::<AudioState>()
+        AudioState::of(&app.world.resource::<Audio>())
             .tracked_audio_sources
             .contains_key(&source3d_key(entity))
     );
@@ -220,7 +217,11 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
 
     command_rx.try_recv().unwrap();
     assert_eq!(stop_active_audio_voices(&mut app.world), 1);
-    assert!(app.world.resource::<AudioState>().tracked_audio_sources.is_empty());
+    assert!(
+        AudioState::of(&app.world.resource::<Audio>())
+            .tracked_audio_sources
+            .is_empty()
+    );
     assert!(
         app.world
             .get_component::<AudioSource3D>(entity)
@@ -236,31 +237,40 @@ fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
     app.world.register_component::<AudioSource3D>("AudioSource3D");
     let config = AudioMixerSettings::default();
     let (command_tx, command_rx) = crossbeam_channel::bounded(1);
-    app.add_resource(AudioState::new(command_tx, &config));
+    app.add_resource(AudioState::new(command_tx, &config).into_audio());
     app.add_resource(AudioSourceVelocityCache::default());
     app.add_resource(AudioCleanupScratch::default());
     app.add_system(Phase::LateUpdate, audio_source_cleanup);
     let removed_source = app.world.spawn();
     let key = source3d_key(removed_source);
     let voice_id = AudioVoiceId(29);
-    acacia_audio_device::state::track_source(app.world.resource_mut::<AudioState>(), key, vec![voice_id]);
-    app.world
-        .resource::<AudioState>()
+    acacia_audio_device::state::track_source(
+        AudioState::of_mut(app.world.resource_mut::<Audio>()),
+        key,
+        vec![voice_id],
+    );
+    AudioState::of(&app.world.resource::<Audio>())
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .unwrap();
 
     app.update();
     assert_eq!(
-        app.world.resource::<AudioState>().tracked_audio_sources.get(&key),
+        AudioState::of(&app.world.resource::<Audio>())
+            .tracked_audio_sources
+            .get(&key),
         Some(&[voice_id][..])
     );
-    assert_eq!(app.world.resource::<AudioState>().diagnostics().commands_dropped, 1);
+    assert_eq!(
+        AudioState::of(&app.world.resource::<Audio>())
+            .diagnostics()
+            .commands_dropped,
+        1
+    );
 
     command_rx.try_recv().unwrap();
     app.update();
     assert!(
-        !app.world
-            .resource::<AudioState>()
+        !AudioState::of(&app.world.resource::<Audio>())
             .tracked_audio_sources
             .contains_key(&key)
     );

@@ -78,9 +78,7 @@ pub fn host_frame(app: &mut App) -> Vec<WindowCommand> {
 /// it woke for once nothing had asked for a frame meanwhile.
 pub fn host_frame_after(app: &mut App, seconds: f32) -> Vec<WindowCommand> {
     app.world.resource::<FrameDemand>().take_work();
-    app.world
-        .resource_mut::<Time>()
-        .advance_seconds_before_schedule(seconds);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(seconds);
     route_menu_shortcuts(app);
     app.update();
     let commands = std::mem::take(&mut app.world.resource_mut::<WindowCommands>().queue);

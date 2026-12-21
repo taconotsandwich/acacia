@@ -445,10 +445,7 @@ fn animated_cells_draw_their_frame_at_each_clock_time() {
     scene.edit(&animated);
     let camera = Vec2::splat(20.0);
     for (advance, frame_tile) in [(0.25, 1), (0.5, 2), (0.5, 1)] {
-        scene
-            .app
-            .world
-            .resource_mut::<Time>()
+        acacia_app::engine::TimeState::of_mut(scene.app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(advance);
         let total = scene.app.world.resource::<Time>().total_secs();
         scene.check(&format!("clock {total}"), camera, |tile| {

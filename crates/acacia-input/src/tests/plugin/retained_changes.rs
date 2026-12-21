@@ -1,5 +1,5 @@
-fn resource_with_pending_change() -> InputResource {
-    let mut input = InputResource::new();
+fn resource_with_pending_change() -> InputState {
+    let mut input = InputState::new();
     let user = input.primary_user();
     input
         .primary_mut()
@@ -13,7 +13,7 @@ fn resource_with_pending_change() -> InputResource {
     input
 }
 
-fn assert_change_is_pending(input: &InputResource) {
+fn assert_change_is_pending(input: &InputState) {
     let changes = &input.primary().pending_scheme_changes;
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0].new_scheme, "gamepad");

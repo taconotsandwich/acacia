@@ -1,12 +1,10 @@
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::ffi::access::read_resource;
 
 use super::{status_from_audio_error, voice::with_audio_state_mut};
 use crate::value;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_device::AudioState;
 use acacia_audio_voice::{voice::time_stretch::AudioTimeStretchOptions, voice::time_stretch::TimeStretchQuality};
 
 #[cfg(test)]
@@ -53,7 +51,7 @@ pub extern "C" fn acacia_audio_voice_get_time_stretch(
         if quality.is_null() {
             return report("quality", ArgError::Null { len: None });
         }
-        match read_resource::<AudioState, _>(|state| state.time_stretch(AudioVoiceId(voice_id)))
+        match crate::read_audio(|state| state.time_stretch(AudioVoiceId(voice_id)))
             .and_then(|result| result.map_err(status_from_audio_error))
         {
             Ok(options) => {
@@ -87,7 +85,7 @@ pub extern "C" fn acacia_audio_voice_get_time_stretch_lookahead(voice_id: u32, o
     acacia_ffi_abi::guard(|| {
         value::write(
             out_frames,
-            read_resource::<AudioState, _>(|state| state.time_stretch_lookahead_frames(AudioVoiceId(voice_id)))
+            crate::read_audio(|state| state.time_stretch_lookahead_frames(AudioVoiceId(voice_id)))
                 .and_then(|result| result.map_err(status_from_audio_error)),
         )
     })

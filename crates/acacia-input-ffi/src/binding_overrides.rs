@@ -13,13 +13,11 @@ use acacia_ffi_abi::Out;
 #[cfg(feature = "input-maps")]
 use acacia_ffi_abi::{ArgError, Out, query_out_slice, utf8};
 #[cfg(feature = "input-maps")]
-use acacia_input::InputResource;
+use acacia_input::engine::InputState;
 #[cfg(feature = "input-maps")]
 use acacia_input::rebind::InputBindingOverrides;
 #[cfg(not(feature = "input-maps"))]
 use acacia_scripting_core::StatusCode;
-#[cfg(feature = "input-maps")]
-use acacia_scripting_core::ffi::access::write_resource;
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::{StatusCode, report};
 #[cfg(feature = "input-maps")]
@@ -32,7 +30,7 @@ type IssueSlots<'a> = Result<&'a mut [MaybeUninit<FfiInputBindingOverrideIssue>]
 
 #[cfg(feature = "input-maps")]
 fn copy(
-    input: &mut InputResource,
+    input: &mut InputState,
     snapshot: InputBindingOverrides,
     out_summary: Out<'_, FfiInputOverrideSummary>,
     out_issues: IssueSlots<'_>,
@@ -120,7 +118,7 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_parse(
                 };
                 // SAFETY: C# passes `out_issues` as `capacity` writable entries, or null to skip the issues.
                 let out_issues = unsafe { query_out_slice(out_issues, capacity) };
-                write_resource::<InputResource, _>(|input| {
+                crate::write_input(|input| {
                     let parsed = input.parse_binding_overrides(text);
                     copy(input, parsed, out_summary, out_issues)
                 })

@@ -1,9 +1,9 @@
-fn u7_save(input: &InputResource, user: crate::InputUser) -> String {
+fn u7_save(input: &InputState, user: crate::InputUser) -> String {
     input.save_binding_overrides(user).unwrap().to_toml()
 }
 
 fn u7_load(
-    input: &mut InputResource,
+    input: &mut InputState,
     user: crate::InputUser,
     source: &str,
 ) -> (usize, Vec<String>) {
@@ -18,7 +18,7 @@ fn u7_load(
     (count, issues)
 }
 
-fn u7_resource(action_name: &str) -> InputResource {
+fn u7_resource(action_name: &str) -> InputState {
     u4_resource(&format!(
         r#"
 [maps.Gameplay]
@@ -166,7 +166,7 @@ path="Keyboard/KeyW"
 "#,
     )
     .unwrap();
-    let mut input = InputResource::with_config(&project).unwrap();
+    let mut input = InputState::with_config(&project).unwrap();
     let prepared = input.prepare_asset_maps("fixture", &asset).unwrap();
     input.apply_prepared_asset_maps(prepared);
     let user = input.primary_user();

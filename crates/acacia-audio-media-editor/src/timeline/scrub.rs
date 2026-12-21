@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioInspection, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlayOptions,
-    AudioPlaybackState, AudioState, AudioVoiceId, Fade,
+    Audio, AudioClip, AudioClipLoadType, AudioInspection, AudioMixer, AudioMixerSettings, AudioOutputMode,
+    AudioPlayOptions, AudioPlaybackState, AudioVoiceId, Fade, engine::AudioState,
 };
 use acacia_editor_rs::{EditorContext, EditorEventKind};
 
@@ -350,9 +350,9 @@ impl OpenSound {
     pub(super) fn open(file: &Path, output: PreviewOutput) -> Result<Self, String> {
         let mut app = output.engine(AudioMixerSettings::default());
         let clip = {
-            let state = app.world.resource::<AudioState>();
+            let audio = app.world.resource::<Audio>();
             load_single_clip(
-                &state,
+                AudioState::of(&audio),
                 BANK,
                 CLIP,
                 file,
@@ -378,7 +378,7 @@ impl OpenSound {
 
     /// Start `at` seconds in, in place of any grain still sounding.
     pub(super) fn play(&mut self, at: f32) -> Result<(), String> {
-        let state = self.app.world.resource_mut::<AudioState>();
+        let state = AudioState::of_mut(self.app.world.resource_mut::<Audio>());
         if let Some(voice) = self.voice.take() {
             state.stop(voice, CUT).map_err(|error| error.to_string())?;
         }
@@ -398,7 +398,8 @@ impl OpenSound {
     /// do. Without a device the output is rendered here.
     fn pump(&mut self, rendered: &mut Rendered) -> bool {
         if self.manual {
-            let state = self.app.world.resource::<AudioState>();
+            let audio = self.app.world.resource::<Audio>();
+            let state = AudioState::of(&audio);
             let rate = f64::from(state.clock_handle().sample_rate());
             let buffer_size = self.app.world.resource::<AudioMixerSettings>().buffer_size as usize;
             // Manual output discards PCM. Keep catch-up work to one buffer so
@@ -420,7 +421,7 @@ impl OpenSound {
             return false;
         };
         let now = Instant::now();
-        let state = self.app.world.resource_mut::<AudioState>();
+        let state = AudioState::of_mut(self.app.world.resource_mut::<Audio>());
         if state.voice_state(voice) == AudioPlaybackState::Inactive {
             return false;
         }
@@ -447,7 +448,9 @@ impl OpenSound {
     /// what comes out. Manual rendering drives stream decoding synchronously.
     #[cfg(test)]
     pub(super) fn render(&mut self, frames: usize) -> Vec<f32> {
-        let output = self.app.world.resource::<AudioState>().render(frames).unwrap();
+        let output = AudioState::of(&self.app.world.resource::<Audio>())
+            .render(frames)
+            .unwrap();
         self.app.update();
         output
     }
@@ -456,14 +459,15 @@ impl OpenSound {
     #[cfg(test)]
     pub(super) fn voice_ended(&self) -> bool {
         self.voice.is_none_or(|voice| {
-            self.app.world.resource::<AudioState>().voice_state(voice) == AudioPlaybackState::Inactive
+            AudioState::of(&self.app.world.resource::<Audio>()).voice_state(voice) == AudioPlaybackState::Inactive
         })
     }
 
     fn hold(&self, status: &mut ScrubStatus) {
-        let state = self.app.world.resource::<AudioState>();
+        let audio = self.app.world.resource::<Audio>();
+        let state = AudioState::of(&audio);
         let mixer = self.app.world.resource::<AudioMixer>();
-        let inspection = AudioInspection::capture(&state, &mixer, None, None);
+        let inspection = AudioInspection::capture(state, &mixer, None, None);
         status.voices += inspection.voices.len();
         status.devices += usize::from(state.output_mode() == Some(AudioOutputMode::Realtime));
         status.loaded_clips += inspection.bank_assets.len();

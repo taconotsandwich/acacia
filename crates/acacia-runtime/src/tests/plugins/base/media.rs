@@ -1,13 +1,15 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_app::{App, MinimalPlugins};
+use acacia_audio::engine::AudioState;
 use acacia_audio::{
-    AudioClip, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlayOptions, AudioState, EnvelopeOptions,
+    Audio, AudioClip, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlayOptions, EnvelopeOptions,
 };
 use acacia_input::control_path::InputDeviceId;
+use acacia_input::engine::InputState;
 use acacia_input::provider::{InputDeviceDescription, RawInputEvent};
 use acacia_input::raw::TextInputEvent;
-use acacia_input::{InputProvider, InputResource};
+use acacia_input::{Input, InputProvider};
 
 use crate::RuntimeConfig;
 use crate::plugins::base::{add_platform_plugins_before_gpu, start_audio_output};
@@ -90,9 +92,7 @@ fn boot() -> (App, FakePad) {
     app.world.resource_mut::<AudioMixerSettings>().output_mode = AudioOutputMode::Manual;
     start_audio_output(&mut app, &config);
     let pad = FakePad::new();
-    app.world
-        .resource_mut::<InputResource>()
-        .add_provider(Box::new(pad.clone()));
+    InputState::of_mut(app.world.resource_mut::<Input>()).add_provider(Box::new(pad.clone()));
     (app, pad)
 }
 
@@ -122,17 +122,16 @@ fn a_bus_envelope_moves_a_device_and_stopping_the_bus_stops_it() {
     };
     {
         let resources = app.world.resources();
-        let mut state = resources.borrow_mut::<AudioState>().unwrap();
+        let mut audio = resources.borrow_mut::<Audio>().unwrap();
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
-        state
+        AudioState::of_mut(&mut audio)
             .start_haptic_bus(&mut mixer, "Music", PAD, 1.0, 0.5, &instant)
             .unwrap();
     }
     let bus = app.world.resource::<AudioMixer>().find_bus("Music").unwrap();
     let frames = 48_000;
     let clip = AudioClip::buffered(vec![0.5; frames].into(), 48_000, 1, frames as u64, 1.0);
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {
@@ -146,14 +145,14 @@ fn a_bus_envelope_moves_a_device_and_stopping_the_bus_stops_it() {
     assert_eq!(pad.take(), [], "nothing rendered yet");
 
     let known = 0.5 * CENTER;
-    let rendered = app.world.resource::<AudioState>().render(4_096).unwrap();
+    let rendered = AudioState::of(&app.world.resource::<Audio>()).render(4_096).unwrap();
     assert!((rendered[rendered.len() - 1] - known).abs() < 1e-4);
     app.run_once();
     assert_moved(&pad.take(), known, known * 0.5);
 
     // Many blocks between two frames are still one update.
     for _ in 0..8 {
-        app.world.resource::<AudioState>().render(256).unwrap();
+        AudioState::of(&app.world.resource::<Audio>()).render(256).unwrap();
     }
     app.run_once();
     assert_moved(&pad.take(), known, known * 0.5);
@@ -164,9 +163,13 @@ fn a_bus_envelope_moves_a_device_and_stopping_the_bus_stops_it() {
 
     {
         let resources = app.world.resources();
-        let mut state = resources.borrow_mut::<AudioState>().unwrap();
+        let mut audio = resources.borrow_mut::<Audio>().unwrap();
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
-        assert!(state.stop_haptic_bus(&mut mixer, "Music").unwrap());
+        assert!(
+            AudioState::of_mut(&mut audio)
+                .stop_haptic_bus(&mut mixer, "Music")
+                .unwrap()
+        );
     }
     app.run_once();
     assert_eq!(pad.take(), [Call::Stop(PAD)]);

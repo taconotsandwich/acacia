@@ -3,7 +3,6 @@ use crate::ffi_types::FfiAudioListener;
 use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::ffi::access::read_resource;
 
 use super::{status_from_audio_error, voice::with_audio_state_mut};
 use crate::value::invalid;
@@ -73,7 +72,7 @@ pub extern "C" fn acacia_audio_get_listener(
         if present.is_null() {
             return report("present", ArgError::Null { len: None });
         }
-        match read_resource::<AudioState, _>(|audio| audio.listener(index as usize))
+        match crate::read_audio(|audio| audio.listener(index as usize))
             .and_then(|result| result.map_err(status_from_audio_error))
         {
             Ok(result) => {
@@ -109,7 +108,7 @@ pub unsafe extern "C" fn acacia_audio_get_listeners(
         if slots.len() != acacia_audio_spatial::spatial::listeners::MAX_LISTENERS {
             return invalid("listener snapshot requires eight values");
         }
-        match read_resource::<AudioState, _>(AudioState::listeners) {
+        match crate::read_audio(AudioState::listeners) {
             Ok(snapshot) => {
                 let mut mask = 0;
                 for (index, slot) in slots.iter_mut().enumerate() {
@@ -145,7 +144,7 @@ pub extern "C" fn acacia_audio_voice_get_listeners(voice: u32, mask: Out<'_, u8>
         if blend.is_null() {
             return report("blend", ArgError::Null { len: None });
         }
-        match read_resource::<AudioState, _>(|audio| audio.voice_listeners(AudioVoiceId(voice)))
+        match crate::read_audio(|audio| audio.voice_listeners(AudioVoiceId(voice)))
             .and_then(|result| result.map_err(status_from_audio_error))
         {
             Ok(selection) => {

@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use acacia_audio::{AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState};
+use acacia_audio::{Audio, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, engine::AudioState};
 use acacia_audio_mixer_editor::mixer::{LiveMixError, MixSource, set_mix_source};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::live::LiveObservation;
@@ -42,7 +42,8 @@ impl Game {
         app.add_resource(config);
         app.add_plugin(AudioPlugin::without_output());
         let mix = {
-            let state = app.world.resource::<AudioState>();
+            let state_audio = app.world.resource::<Audio>();
+            let state = AudioState::of(&state_audio);
             let mixer = app.world.resource::<AudioMixer>();
             AudioInspection::capture(&state, &mixer, None, None)
         };

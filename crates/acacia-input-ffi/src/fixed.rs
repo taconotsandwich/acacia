@@ -11,13 +11,15 @@ use acacia_ffi_abi::Out;
 #[cfg(feature = "input-maps")]
 use acacia_ffi_abi::{Out, query_out_slice};
 #[cfg(feature = "input-maps")]
-use acacia_input::{InputResource, MapId};
+use acacia_input::MapId;
+#[cfg(feature = "input-maps")]
+use acacia_input::engine::InputState;
 #[cfg(not(feature = "input-maps"))]
 use acacia_scripting_core::FfiBool;
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(feature = "input-maps")]
-use acacia_scripting_core::ffi::access::{write_resource, write_world};
+use acacia_scripting_core::ffi::access::write_world;
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::ffi::time::fixed_tick_count;
 #[cfg(feature = "input-maps")]
@@ -46,8 +48,7 @@ pub extern "C" fn acacia_input_fixed_reader_create(user_index: i32, map_id: u64)
 pub extern "C" fn acacia_input_fixed_reader_release(reader: u64) -> FfiBool {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((reader), FfiBool::FALSE, {
-            write_resource::<InputResource, _>(|input| FfiBool::from(input.release_fixed_reader(reader)))
-                .unwrap_or(FfiBool::FALSE)
+            crate::write_input(|input| FfiBool::from(input.release_fixed_reader(reader))).unwrap_or(FfiBool::FALSE)
         })
     })
 }
@@ -113,7 +114,7 @@ pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
                 // sequence: zero before the first fixed step or without a fixed clock.
                 let tick = fixed_tick_count() as u32;
                 write_world(|world| {
-                    let input = world.get_resource_mut::<InputResource>()?;
+                    let input = InputState::of_mut(world.get_resource_mut::<acacia_input::Input>()?);
                     let prepared = input.prepare_fixed_frame(reader, tick).ok()?;
                     let count = i32::try_from(prepared.frame.actions.len()).ok()?;
                     let required =

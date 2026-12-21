@@ -1,4 +1,4 @@
-use acacia_audio::{AudioAttenuationMode, AudioCommand, AudioSource2D, AudioSource3D, AudioState};
+use acacia_audio::{Audio, AudioAttenuationMode, AudioCommand, AudioSource2D, AudioSource3D, engine::AudioState};
 use acacia_audio_ffi::ffi_types::{FfiAudioAttenuationPoint as Point, FfiAudioSource};
 use acacia_audio_ffi::*;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -219,7 +219,7 @@ fn source_curve_rejections_preserve_prior_data_and_pending_changes() {
             let entity = world.spawn();
             world.add_component(entity, AudioSource2D::default());
             world.add_component(entity, AudioSource3D::default());
-            let memory = world.resource::<AudioState>().memory();
+            let memory = AudioState::of(&world.resource::<Audio>()).memory();
             let ffi = entity.into();
             enter_world(&mut world, |scope| {
                 if deferred {

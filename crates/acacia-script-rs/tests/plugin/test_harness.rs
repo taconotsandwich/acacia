@@ -3,7 +3,7 @@
 //! from its `#[field]`s, and a declared script runs beside an exclusive one.
 
 use acacia_ecs::{Component, ComponentClone, Resource};
-use acacia_script_rs::script::{OnDestroy, ScriptCtx, Start, TimeResource, Update, script};
+use acacia_script_rs::script::{OnDestroy, ScriptCtx, Start, Update, script};
 use acacia_script_rs::test_harness::ScriptHarness;
 
 /// A component the script below turns.
@@ -87,7 +87,7 @@ fn a_linked_script_runs_from_its_fields_on_the_harness_clock() {
         !harness.script::<Turner, _>(node, |turner, _| turner.started),
         "only the #[field] carries over"
     );
-    harness.ctx(node, |cx| cx.resource_mut::<TimeResource>().unwrap().delta_time = 0.25);
+    harness.set_delta_time(0.25);
     for _ in 0..3 {
         harness.update();
     }

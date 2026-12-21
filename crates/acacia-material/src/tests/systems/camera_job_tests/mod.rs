@@ -165,7 +165,7 @@ fn camera3d_cameras_carry_each_overlay_at_its_base_priority() {
 fn physical_camera_job_exposes_for_the_measured_frame() {
     let mut world = setup();
     let mut time = acacia_app::Time::new();
-    time.advance_seconds_before_schedule(1.0 / 60.0);
+    acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(1.0 / 60.0);
     world.insert_resource(time);
 
     let mut camera = make_camera();

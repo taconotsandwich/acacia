@@ -296,17 +296,9 @@ fn convergence(gpu: &GpuDevice) {
         "accumulation must beat identical-phase history-off control: accumulated={final_error:?}, off={off_error:?}"
     );
     contrast("Medium accumulation", &last, &reference);
-    accumulated
-        .scene
-        .app
-        .world
-        .resource_mut::<Time>()
+    acacia_app::engine::TimeState::of_mut(accumulated.scene.app.world.resource_mut::<Time>())
         .advance_seconds_before_schedule(5.0);
-    reference_fixture
-        .scene
-        .app
-        .world
-        .resource_mut::<Time>()
+    acacia_app::engine::TimeState::of_mut(reference_fixture.scene.app.world.resource_mut::<Time>())
         .advance_seconds_before_schedule(5.0);
     let advected = accumulated.frame(gpu, view, options);
     let reference_view = View {

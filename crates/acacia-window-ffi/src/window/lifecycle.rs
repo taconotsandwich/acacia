@@ -158,7 +158,7 @@ pub unsafe extern "C" fn acacia_window_create(
                 .get_resource::<PointerCapabilities>()
                 .map(|value| *value)
                 .unwrap_or_default();
-            if let Err(error) = descriptor.validate_pointer(capabilities) {
+            if let Err(error) = acacia_window::engine::validate_window_descriptor_pointer(&descriptor, capabilities) {
                 set_last_error(&error.to_string());
                 return StatusCode::Unsupported;
             }

@@ -1,4 +1,4 @@
-fn scheme_resource() -> InputResource {
+fn scheme_resource() -> InputState {
     let config = crate::config::InputConfig::from_toml(
         r#"
 [input.schemes.KeyboardMouse]
@@ -11,7 +11,7 @@ requires = ["TouchScreen"]
 "#,
     )
     .unwrap();
-    let mut resource = InputResource::with_config(&config).unwrap();
+    let mut resource = InputState::with_config(&config).unwrap();
     let mut devices = crate::provider::MockProvider::with_keyboard_and_mouse()
         .devices()
         .to_vec();
@@ -202,7 +202,7 @@ fn scheme_auto_switch_touch_with_keyboard_prefers_keyboard_mouse() {
 
 // -- ActionEvent tests -------------------------------------------------
 
-fn setup_action_event_resource() -> InputResource {
+fn setup_action_event_resource() -> InputState {
     let toml_str = r#"
 [input]
 log_capacity = 64
@@ -211,7 +211,7 @@ log_capacity = 64
 KeyboardMouse = { requires = ["Keyboard", "Mouse"], default = true }
 "#;
     let config = crate::config::InputConfig::from_toml(toml_str).unwrap();
-    let mut res = InputResource::with_config(&config).unwrap();
+    let mut res = InputState::with_config(&config).unwrap();
     assert!(res.action_maps.maps.is_empty());
     let asset = crate::config::InputConfig::from_asset_toml(
         r#"
@@ -240,7 +240,7 @@ path = "Keyboard/Space"
     res
 }
 
-fn tick_resource(res: &mut InputResource, events: Vec<QueuedInputEvent>) {
+fn tick_resource(res: &mut InputState, events: Vec<QueuedInputEvent>) {
     let mut provider = MockProvider::with_keyboard_and_mouse();
     for event in events {
         provider.enqueue(event);

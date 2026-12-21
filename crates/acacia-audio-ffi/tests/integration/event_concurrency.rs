@@ -64,13 +64,12 @@ fn concurrency_notice_polling_works_with_and_without_events_and_embeds_inline_pa
     for with_events in [false, true] {
         let (mut world, _receiver) = audio_world();
         world.insert_resource(EngineEventQueue::new());
-        world
-            .resource_mut::<AudioState>()
+        AudioState::of_mut(world.resource_mut::<Audio>())
             .configure_concurrency("對話", ConcurrencySettings::default())
             .unwrap();
         assert!(world.get_resource::<AudioEvents>().is_none());
         if with_events {
-            let events = AudioEvents::new(&world.resource::<AudioState>(), 16, 123).unwrap();
+            let events = AudioEvents::new(AudioState::of(&world.resource::<Audio>()), 16, 123).unwrap();
             world.insert_resource(events);
         }
         let name = "對話".as_bytes();
@@ -92,10 +91,10 @@ fn concurrency_notice_polling_works_with_and_without_events_and_embeds_inline_pa
                 (StatusCode::InvalidArgument, 1234)
             );
             scope.with_mut(|world| {
-                let mut state = world.remove_resource::<AudioState>().unwrap();
+                let mut state = AudioState::from_audio(world.remove_resource::<Audio>().unwrap());
                 let queue = world.resource_mut::<EngineEventQueue>();
                 assert_eq!(state.flush_concurrency_to_engine_queue(queue), 1);
-                world.insert_resource(state);
+                world.insert_resource(state.into_audio());
             });
             let batch = drain_one();
             assert_eq!(batch.len(), 1);
@@ -118,10 +117,10 @@ fn concurrency_notice_polling_works_with_and_without_events_and_embeds_inline_pa
             };
             assert_eq!(kept(1234, |out| play(clip, &other, out)).0, StatusCode::InvalidArgument);
             scope.with_mut(|world| {
-                let mut state = world.remove_resource::<AudioState>().unwrap();
+                let mut state = AudioState::from_audio(world.remove_resource::<Audio>().unwrap());
                 let queue = world.resource_mut::<EngineEventQueue>();
                 assert_eq!(state.flush_concurrency_to_engine_queue(queue), 1);
-                world.insert_resource(state);
+                world.insert_resource(state.into_audio());
             });
             let batch = drain_one();
             assert_eq!(batch.len(), 1);

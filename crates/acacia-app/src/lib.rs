@@ -64,7 +64,7 @@ pub use settings::{load_all_authored_settings, scan_authored_settings_dir};
 pub use time::{ClockError, ClockId, ClockIdError, ClockState, Time};
 
 fn update_time_system(mut time: ResMut<Time>) {
-    time.update_for_schedule();
+    crate::engine::TimeState::of_mut(&mut time).update_for_schedule();
 }
 
 fn sync_fixed_timestep_system(time: Res<Time>, mut fixed: ResMut<FixedTimestep>) {
@@ -124,6 +124,7 @@ fn add_fixed_timestep(app: &mut App) {
     app.add_system(Phase::EarlyUpdate, sync_fixed_timestep_system);
 }
 
+pub mod engine;
 pub mod script;
 
 #[cfg(test)]

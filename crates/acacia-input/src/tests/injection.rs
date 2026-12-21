@@ -1,7 +1,7 @@
 use super::*;
-use crate::ControlId;
+use crate::{ControlId, Input};
 
-fn apply(pending: &mut PendingInput, input: &mut InputResource, provider: &InputQueue) {
+fn apply(pending: &mut PendingInput, input: &mut InputState, provider: &InputQueue) {
     pending.apply_to(input, provider);
     pending.finish_frame();
     input.poll_tick(1.0 / 60.0).unwrap();
@@ -9,7 +9,7 @@ fn apply(pending: &mut PendingInput, input: &mut InputResource, provider: &Input
 
 #[test]
 fn pending_play_input_preserves_click_edges_until_frame_apply() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let provider = InputQueue::install(&mut input);
     let mut pending = PendingInput::default();
     pending.queue_pointer_held([10.0, 20.0], &["LeftButton".to_string()]);
@@ -31,7 +31,7 @@ fn pending_play_input_preserves_click_edges_until_frame_apply() {
 
 #[test]
 fn pending_play_input_holds_keyboard_without_repeating_edges() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let provider = InputQueue::install(&mut input);
     let mut pending = PendingInput::default();
     pending.queue_keyboard_held(&["KeyW".to_string()]);
@@ -51,7 +51,7 @@ fn pending_play_input_holds_keyboard_without_repeating_edges() {
 
 #[test]
 fn pending_play_input_keeps_fast_keyboard_tap_in_one_frame() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let provider = InputQueue::install(&mut input);
     let mut pending = PendingInput::default();
     pending.queue_keyboard_held(&["Space".to_string()]);
@@ -68,7 +68,7 @@ fn pending_play_input_keeps_fast_keyboard_tap_in_one_frame() {
 
 #[test]
 fn pending_play_input_applies_text_for_one_frame() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let provider = InputQueue::install(&mut input);
     input.set_text_input_claimed(true);
     let mut pending = PendingInput::default();
@@ -84,7 +84,7 @@ fn pending_play_input_applies_text_for_one_frame() {
 /// so text the editor injects is dropped the same way. Keys still arrive.
 #[test]
 fn injected_commit_is_dropped_when_text_input_is_disabled() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let provider = InputQueue::install(&mut input);
     let mut pending = PendingInput::default();
     pending.queue_keyboard_text("Hero");
@@ -100,7 +100,7 @@ fn injected_commit_is_dropped_when_text_input_is_disabled() {
 /// keyboard the same way.
 #[test]
 fn injected_composition_reaches_the_keyboard_only_while_text_input_is_claimed() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let provider = InputQueue::install(&mut input);
     let mut pending = PendingInput::default();
     pending.queue_composition_started();
@@ -136,23 +136,25 @@ fn queued_provider_uses_the_normal_application_poll_once_per_frame() {
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(crate::InputPlugin);
-    let queue = InputQueue::install(app.world.resource_mut::<InputResource>());
+    let queue = InputQueue::install(InputState::of_mut(app.world.resource_mut::<Input>()));
     let mut pending = PendingInput::default();
     pending.queue_key("Space", true);
-    pending.apply_to(app.world.resource_mut::<InputResource>(), &queue);
+    pending.apply_to(InputState::of(&app.world.resource::<Input>()), &queue);
     pending.finish_frame();
     app.update();
-    let input = app.world.resource::<InputResource>();
+    let input_res = app.world.resource::<Input>();
+    let input = InputState::of(&input_res);
     let space = ControlId(input.interner.lookup("Keyboard/Space").unwrap());
     assert!(input.raw_state.keyboard.is_down(space));
     assert!(input.raw_state.keyboard.is_held(space));
-    drop(input);
-    pending.apply_to(app.world.resource_mut::<InputResource>(), &queue);
+    drop(input_res);
+    pending.apply_to(InputState::of(&app.world.resource::<Input>()), &queue);
     app.update();
-    let input = app.world.resource::<InputResource>();
+    let input_res = app.world.resource::<Input>();
+    let input = InputState::of(&input_res);
     assert!(!input.raw_state.keyboard.is_down(space));
     assert!(input.raw_state.keyboard.is_held(space));
-    drop(input);
+    drop(input_res);
     app.shutdown().unwrap();
 }
 
@@ -162,21 +164,21 @@ fn registering_the_input_plugin_twice_keeps_one_poll_per_frame() {
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(crate::InputPlugin);
     app.add_plugin(crate::InputPlugin);
-    app.world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(0.125);
     app.update();
-    let input = app.world.resource::<InputResource>();
+    let input_res = app.world.resource::<Input>();
+    let input = InputState::of(&input_res);
     assert_eq!(input.frame, 1);
     assert_eq!(input.time, 0.125);
     assert_eq!(input.frame_delta, 0.125);
-    drop(input);
+    drop(input_res);
     app.shutdown().unwrap();
 }
 
 #[test]
 fn injected_gamepads_keep_independent_edges_and_release_axes() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let provider = InputQueue::install(&mut input);
     let mut pending = PendingInput::default();
     pending.queue_gamepad_button(10, "South", true);
@@ -208,7 +210,7 @@ fn injected_gamepads_keep_independent_edges_and_release_axes() {
 
 #[test]
 fn injected_wheel_accumulates_then_clears_each_frame() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     let provider = InputQueue::install(&mut input);
     let mut pending = PendingInput::default();
     pending.queue_scroll([1.0, 2.0]);

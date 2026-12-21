@@ -1,4 +1,4 @@
-use acacia_audio::{AudioCommand, AudioState, AudioVoiceId};
+use acacia_audio::{Audio, AudioCommand, AudioVoiceId, engine::AudioState};
 use acacia_audio_ffi::ffi_types::FfiAudioOscillatorOptions;
 use acacia_audio_ffi::*;
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
@@ -166,8 +166,7 @@ fn oscillator_ffi_roundtrips_and_preserves_state_on_failed_retunes() {
     })
     .expect("no world is bound");
     assert_eq!(
-        world
-            .resource::<AudioState>()
+        AudioState::of(&world.resource::<Audio>())
             .oscillator(AudioVoiceId(voice))
             .unwrap()
             .frequency,
@@ -221,7 +220,10 @@ fn oscillator_ffi_creates_fixed_and_attached_spatial_voices_atomically() {
         );
     })
     .expect("no world is bound");
-    assert_eq!(world.resource::<AudioState>().tracked_audio_sources.len(), 2);
+    assert_eq!(
+        AudioState::of(&world.resource::<Audio>()).tracked_audio_sources.len(),
+        2
+    );
     assert!(rx.is_empty());
 }
 

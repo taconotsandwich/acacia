@@ -44,7 +44,8 @@ fn resolve_attached(entity: FfiEntity, dimension: u8) -> Result<AudioPlacement, 
                 .map(|transform| (transform.position(), transform.rotation()));
             if let Some((position, rotation)) = pose {
                 world
-                    .get_resource_mut::<acacia_audio_device::AudioState>()
+                    .get_resource_mut::<acacia_audio_device::Audio>()
+                    .map(acacia_audio_device::AudioState::of_mut)
                     .ok_or_else(|| value::invalid("audio state is unavailable"))?
                     .observe_source_pose(
                         acacia_audio_device::AudioSourceKey {
@@ -70,7 +71,8 @@ fn resolve_attached(entity: FfiEntity, dimension: u8) -> Result<AudioPlacement, 
                 });
             if let Some((position, rotation)) = pose {
                 world
-                    .get_resource_mut::<acacia_audio_device::AudioState>()
+                    .get_resource_mut::<acacia_audio_device::Audio>()
+                    .map(acacia_audio_device::AudioState::of_mut)
                     .ok_or_else(|| value::invalid("audio state is unavailable"))?
                     .observe_source_pose(
                         acacia_audio_device::AudioSourceKey {

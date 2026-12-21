@@ -10,7 +10,7 @@ use acacia_input::types::*;
 // Helpers
 // ---------------------------------------------------------------------------
 
-fn setup_test_input() -> InputResource {
+fn setup_test_input() -> InputState {
     let toml_str = r#"
 [input]
 log_capacity = 120
@@ -20,7 +20,7 @@ KeyboardMouse = { requires = ["Keyboard", "Mouse"], default = true }
 Gamepad = { requires = ["Gamepad"] }
 "#;
     let config = acacia_input::config::InputConfig::from_toml(toml_str).unwrap();
-    let mut input = InputResource::with_config(&config).unwrap();
+    let mut input = InputState::with_config(&config).unwrap();
     assert!(input.action_maps.maps.is_empty());
     let asset = acacia_input::config::InputConfig::from_asset_toml(
         r#"
@@ -69,7 +69,7 @@ processors = ["Deadzone(0.15)", "Clamp(1.0)"]
     input
 }
 
-fn tick(input: &mut InputResource, events: Vec<QueuedInputEvent>) {
+fn tick(input: &mut InputState, events: Vec<QueuedInputEvent>) {
     let mut provider = MockProvider::with_keyboard_and_mouse();
     for event in events {
         provider.enqueue(event);

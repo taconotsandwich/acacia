@@ -36,7 +36,7 @@ Package: `acacia-core`. Zone: runtime.
 
 - `script`: `Update` and the other lifecycle traits, `ScriptCtx`, `Behavior`,
   `NodeRef`, `Options`, `OptionsType`, `SaveSystem`, `Profiler`,
-  `TimeResource`, and the macros. `OptionsType` is the bound of every
+  `Time`, and the macros. `OptionsType` is the bound of every
   options call: `#[options]` implements it, so `get` refuses a
   `#[serializable]` type that is not an options type at compile time.
 - `test_harness::ScriptHarness`: attaches a game's scripts and drives
@@ -65,8 +65,8 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-script-host`, `acacia-script-rs-derive` (`plugin`),
-  `acacia-api-desc`, `acacia-script-time`.
+- `acacia-app`, `acacia-script-host`, `acacia-script-rs-derive` (`plugin`),
+  `acacia-api-desc`.
 - Dependents: games and project script crates, `acacia-runtime` through
   `scripting-rs` (its tests use the macros), the editor crates whose
   windows are Rust scripts, `acacia-boot-linkcheck`, and the test

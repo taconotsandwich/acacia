@@ -83,10 +83,10 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
             fade_in,
         };
         let mut voice_id = 0;
-        let result = super::pcm::register::<AudioState, _>(
+        let result = super::pcm::register::<acacia_audio_device::Audio, _>(
             out,
             |audio| {
-                let stream = audio.play_pcm_stream(options)?;
+                let stream = AudioState::of_mut(audio).play_pcm_stream(options)?;
                 voice_id = stream.voice().0;
                 Ok(stream)
             },

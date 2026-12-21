@@ -167,9 +167,7 @@ impl AnimationPreview {
     /// Run one frame, `delta` seconds after the last.
     pub fn step(&mut self, delta: f32) {
         self.app.world.resource::<AssetServer>().process_dependencies();
-        self.app
-            .world
-            .resource_mut::<Time>()
+        acacia_app::engine::TimeState::of_mut(self.app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(delta);
         self.app
             .schedule

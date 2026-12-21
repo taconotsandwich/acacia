@@ -48,7 +48,7 @@ fn pcm_push_ffi_roundtrip(channels: u16) {
 
     let (audio, mut mixer, rx) = setup(8, channels);
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(audio);
+    world.insert_resource(audio.into_audio());
     world.insert_resource(ManagedSubscriptions::default());
     let first = vec![0.9; 16 * usize::from(channels)];
     let mut frame = vec![0.3; usize::from(channels)];

@@ -27,7 +27,7 @@ fn setup() -> (World, Entity, ScriptSeams) {
 }
 
 fn queue_owner(world: &World, entity: Entity, seams: &ScriptSeams, owner: Option<ConnectionId>) {
-    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(world), seams);
+    let ctx = acacia_script_host::engine::new_script_ctx(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(world), seams);
     ctx.set_network_owner(entity, owner).unwrap();
 }
 
@@ -40,7 +40,7 @@ fn session_app() -> (App, Entity, ScriptSeams) {
 }
 
 fn queue_disconnect(world: &World, entity: Entity, seams: &ScriptSeams, peer: ConnectionId) {
-    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(world), seams);
+    let ctx = acacia_script_host::engine::new_script_ctx(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(world), seams);
     ctx.disconnect_network_peer(peer).unwrap();
 }
 
@@ -101,7 +101,8 @@ fn queued_ownership_revalidates_entity_peer_and_session_at_flush() {
 #[test]
 fn rust_ownership_requires_authority_and_a_host_command_scope() {
     let (world, entity, seams) = setup();
-    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+    let ctx =
+        acacia_script_host::engine::new_script_ctx(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
     assert!(matches!(
         ctx.set_network_owner(entity, Some(PEER)),
         Err(NetError::Transport(_))
@@ -167,7 +168,8 @@ fn rust_peer_disconnect_requires_authority_and_ignores_absent_peers() {
     flush_core_commands(&mut app.world);
     assert_eq!(session_disconnects(&mut app), 0);
 
-    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&app.world), &seams);
+    let ctx =
+        acacia_script_host::engine::new_script_ctx(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&app.world), &seams);
     assert_eq!(ctx.disconnect_network_peer(ConnectionId(99)), Ok(()));
     assert!(matches!(ctx.disconnect_network_peer(PEER), Err(NetError::Transport(_))));
     app.world

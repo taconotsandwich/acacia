@@ -3,12 +3,10 @@ use super::voice::with_audio_state_mut;
 use crate::ffi_types::FfiAudioCone;
 use crate::value;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_device::AudioState;
 use acacia_audio_spatial::{spatial::cone::AudioCone, spatial::occlusion::AudioOcclusion};
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::ffi::access::read_resource;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -53,10 +51,8 @@ pub extern "C" fn acacia_audio_voice_get_listener_occlusion(
         if present.is_null() {
             return report("present", ArgError::Null { len: None });
         }
-        match read_resource::<AudioState, _>(|audio| {
-            audio.voice_listener_occlusion(AudioVoiceId(voice), listener as usize)
-        })
-        .and_then(|result| result.map_err(status_from_audio_error))
+        match crate::read_audio(|audio| audio.voice_listener_occlusion(AudioVoiceId(voice), listener as usize))
+            .and_then(|result| result.map_err(status_from_audio_error))
         {
             Ok(value) => {
                 let params = value.unwrap_or_default();

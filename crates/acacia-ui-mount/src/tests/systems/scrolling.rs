@@ -296,8 +296,8 @@ fn smooth_programmatic_scroll_animates_across_motion_frames_and_settles() {
     ui_motion_frame_system(&mut world);
     assert!(demand.has_update_work(), "smooth scroll must request follow-up frames");
 
-    world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(world
+        .resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(0.125);
     let _ = demand.take_work();
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
@@ -310,8 +310,8 @@ fn smooth_programmatic_scroll_animates_across_motion_frames_and_settles() {
     );
     assert!(demand.has_update_work());
 
-    world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(world
+        .resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(0.2);
     let _ = demand.take_work();
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();

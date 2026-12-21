@@ -3,8 +3,9 @@ use super::provider_session::{PanelCallback, Session, SessionState};
 use super::provider_state::{ManagedDevice, Metadata, Providers, Shared, Stream, lock};
 use crate::ffi_types::FfiInputProviderRumble;
 use acacia_ffi_abi::{ArgError, Out, utf8};
+use acacia_input::engine::InputState;
 use acacia_input::provider::{ControlInfo, InputDeviceDescription, InputProvider, PlatformUserId};
-use acacia_input::{InputControlBindingKind, InputDeviceId, InputResource, InputValueKind};
+use acacia_input::{InputControlBindingKind, InputDeviceId, InputValueKind};
 use acacia_scripting_core::ffi::access::{read_resource, write_world};
 use acacia_scripting_core::{StatusCode, report};
 use std::collections::HashMap;
@@ -46,7 +47,7 @@ pub extern "C" fn acacia_input_provider_create(resolution: u8, panel: Option<Pan
             _ => return 0,
         };
         write_world(|world| {
-            if world.get_resource::<InputResource>().is_none() {
+            if world.get_resource::<acacia_input::Input>().is_none() {
                 return 0;
             }
             if world.get_resource::<Providers>().is_none() {
@@ -91,7 +92,7 @@ pub extern "C" fn acacia_input_provider_close(context: u64) -> StatusCode {
                 state.maps.clear();
                 state.reported.clear();
             }
-            let input = world.resource_mut::<InputResource>();
+            let input = acacia_input::engine::InputState::of_mut(world.resource_mut::<acacia_input::Input>());
             for device in session.devices.keys() {
                 input.providers.remove(InputDeviceId(*device));
             }
@@ -133,7 +134,7 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
                 return StatusCode::InvalidHandle;
             }
             let session = world.resource::<Providers>().contexts[&context].state.clone();
-            let input = world.resource_mut::<InputResource>();
+            let input = acacia_input::engine::InputState::of_mut(world.resource_mut::<acacia_input::Input>());
             let Some(layout) = name(input, layout_id).and_then(|name| input.layouts().get(name)) else {
                 return StatusCode::InvalidArgument;
             };
@@ -208,8 +209,7 @@ pub extern "C" fn acacia_input_provider_remove_device(context: u64, device: u32)
                 return StatusCode::InvalidHandle;
             }
 
-            world
-                .resource_mut::<InputResource>()
+            InputState::of_mut(world.resource_mut::<acacia_input::Input>())
                 .providers
                 .remove(InputDeviceId(device));
             StatusCode::Ok
@@ -245,7 +245,7 @@ pub extern "C" fn acacia_input_provider_take_rumble(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_poll_providers() -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let status = acacia_scripting_core::ffi::access::write_resource::<InputResource, _>(|input| {
+        let status = crate::write_input(|input| {
             input
                 .poll_tick(1.0 / 60.0)
                 .map_or(StatusCode::InvalidArgument, |()| StatusCode::Ok)

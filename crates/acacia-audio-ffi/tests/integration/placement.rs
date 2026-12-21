@@ -1,4 +1,4 @@
-use acacia_audio::{AudioClip, AudioCommand, AudioPlayOptions, AudioState, AudioVoiceId};
+use acacia_audio::{Audio, AudioClip, AudioCommand, AudioPlayOptions, AudioVoiceId, engine::AudioState};
 use acacia_audio_ffi::device::placement::{
     PLACEMENT_AT_2D, PLACEMENT_AT_3D, PLACEMENT_ATTACHED_2D, PLACEMENT_ATTACHED_3D,
 };
@@ -20,8 +20,7 @@ use std::sync::Arc;
 fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
     let (mut world, rx) = super::support::source_world();
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
-    let voice = world
-        .resource_mut::<AudioState>()
+    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     rx.recv().unwrap();
@@ -44,7 +43,8 @@ fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
                 StatusCode::Ok
             );
             scope.with_mut(|world| {
-                let tracked = &world.resource::<AudioState>().tracked_audio_sources;
+                let audio = world.resource::<Audio>();
+                let tracked = &AudioState::of(&audio).tracked_audio_sources;
                 assert_eq!(tracked.len(), 1);
                 assert_eq!(tracked.values().next().unwrap(), &[voice]);
             });
@@ -66,8 +66,7 @@ fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
         );
         scope.with_mut(|world| {
             assert!(
-                world
-                    .resource::<AudioState>()
+                AudioState::of(&world.resource::<Audio>())
                     .tracked_audio_sources
                     .is_empty()
             );
@@ -96,8 +95,7 @@ fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
 fn invalid_placement_leaves_the_queue_and_attachment_unchanged() {
     let (mut world, rx) = super::support::source_world();
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
-    let voice = world
-        .resource_mut::<AudioState>()
+    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     rx.recv().unwrap();
@@ -154,7 +152,10 @@ fn invalid_placement_leaves_the_queue_and_attachment_unchanged() {
             StatusCode::InvalidArgument
         );
         scope.with_mut(|world| {
-            assert_eq!(world.resource::<AudioState>().tracked_audio_sources.len(), 1);
+            assert_eq!(
+                AudioState::of(&world.resource::<Audio>()).tracked_audio_sources.len(),
+                1
+            );
         });
         assert!(rx.is_empty());
     })

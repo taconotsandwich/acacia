@@ -1,4 +1,4 @@
-fn default_map_resource(default: bool) -> InputResource {
+fn default_map_resource(default: bool) -> InputState {
     let config = crate::config::InputConfig::from_asset_toml(&format!(
         r#"
 [maps.Gameplay]

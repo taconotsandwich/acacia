@@ -27,7 +27,7 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 | `types` | `InputValue`, `InputValueKind`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `InputControlBindingKind` |
 | `cursor`, `pointer` | `CursorState`, `CursorIcon`, `WindowCursorImage`; `PointerCapabilities` and `PointerOperation` |
 | `window_feed` | `WindowFramesFeed`, its per-window `WindowFeedFrame` records, and `WINDOW_INPUT_FEED_SET` |
-| `key_labels`, `hash` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet` |
+| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `InputDeviceId`, `InputUser`, `Key`, `MapId`) |
 
 ## Key types
 
@@ -62,7 +62,7 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 ## Invariants and decisions
 
 1. Input maps use `foldhash::fast::FixedState` through the `hash` module.
-   `InputResource` is handed to native plugin scripts as host memory, and
+   `Input` is handed to native plugin scripts as host memory, and
    a plugin dylib links its own `hashbrown`; a per-process seed would
    make lookups silently miss across that boundary. The keys are paths
    and ids the engine mints, so collision flooding is not a concern.

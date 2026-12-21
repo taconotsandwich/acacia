@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use acacia_audio::{AudioClock, AudioState};
+use acacia_audio::{AudioClock, engine::AudioState};
 
 use crate::audio_settings::VideoAudioSettings;
 use crate::audio_stream::AudioDecodeStream;

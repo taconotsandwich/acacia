@@ -1,8 +1,9 @@
 //! Builds per-window routed [`UIInputWindowFrame`] snapshots directly from
-//! [`WindowFramesFeed`] and [`InputResource`].
+//! [`WindowFramesFeed`] and [`Input`].
 
 use acacia_ecs::{Resource, World};
-use acacia_input::InputResource;
+use acacia_input::Input;
+use acacia_input::engine::InputState;
 use acacia_input::gesture::GestureRecognizer;
 use acacia_input::multi_tap::{MultiTapSample, PointerMultiTapTracker};
 use acacia_input::text_edit_keys::{is_non_rebindable_text_edit_key, is_text_edit_shortcut_letter};
@@ -35,7 +36,7 @@ const CHORD_MODIFIERS: [&str; 8] = [
 ];
 
 /// Local multi-tap and gesture state used only when a world runs UI input
-/// without `InputPlugin` / `InputResource`.
+/// without `InputPlugin` / `Input`.
 #[derive(Default)]
 pub(crate) struct FallbackUIInputState {
     pub(crate) multi_tap: PointerMultiTapTracker,
@@ -46,15 +47,15 @@ pub(crate) struct FallbackUIInputState {
 impl Resource for FallbackUIInputState {}
 
 /// Run `f` with mutable access to whichever [`GestureRecognizer`] owns surface
-/// gestures (`InputResource::gestures` when `InputPlugin` is present, else
+/// gestures (`InputState::gestures` when `InputPlugin` is present, else
 /// `FallbackUIInputState`), leaving `&mut World` free for ECS mutations.
 pub(crate) fn with_gesture_recognizer<R>(
     world: &mut World,
     f: impl FnOnce(&mut World, &mut GestureRecognizer) -> R,
 ) -> Option<R> {
-    if world.resources().contains::<InputResource>() {
-        world.resource_scope::<InputResource, _>(|world, input| {
-            let mut rec = input.gestures.lock().expect("gesture recognizer lock");
+    if world.resources().contains::<Input>() {
+        world.resource_scope::<Input, _>(|world, input| {
+            let mut rec = InputState::of(input).gestures.lock().expect("gesture recognizer lock");
             f(world, &mut rec)
         })
     } else if world.resources().contains::<FallbackUIInputState>() {
@@ -94,12 +95,12 @@ pub(crate) fn pointer_kind_to_feed(kind: UIPointerType) -> FeedPointerKind {
 }
 
 /// Builds per-window routed input frames directly from `WindowFramesFeed` and
-/// `InputResource` (falling back to `FallbackUIInputState` when `InputResource`
+/// `Input` (falling back to `FallbackUIInputState` when `Input`
 /// is absent).
 pub(crate) fn build_window_frames(world: &mut World) -> Vec<UIInputWindowFrame> {
     let feed = world.get_resource::<WindowFramesFeed>().map(|f| f.clone());
-    if let Some(mut input) = world.remove_resource::<InputResource>() {
-        let frames = build_frames_with_input(&mut input, feed.as_ref());
+    if let Some(mut input) = world.remove_resource::<Input>() {
+        let frames = build_frames_with_input(InputState::of_mut(&mut input), feed.as_ref());
         world.insert_resource(input);
         return frames;
     }
@@ -123,7 +124,7 @@ trait ClickStreak {
     fn cancel(&mut self, window: u64, pointer: u64);
 }
 
-impl ClickStreak for InputResource {
+impl ClickStreak for InputState {
     fn active_count(&self, window: u64, pointer: u64) -> u32 {
         self.active_pointer_click_count(window, pointer)
     }
@@ -152,7 +153,7 @@ impl ClickStreak for PointerMultiTapTracker {
 }
 
 pub(crate) fn build_frames_with_input(
-    input: &mut InputResource,
+    input: &mut InputState,
     feed: Option<&WindowFramesFeed>,
 ) -> Vec<UIInputWindowFrame> {
     input.enable_ui_actions();
@@ -490,7 +491,7 @@ fn composition_from_feed(comp: &FeedComposition) -> UIInputComposition {
 pub(crate) fn build_key_steps(
     win: &WindowFeedFrame,
     macos: bool,
-    input_arb: Option<(&InputResource, &UIKeyboardArbitration)>,
+    input_arb: Option<(&InputState, &UIKeyboardArbitration)>,
 ) -> Vec<UIInputKeyStep> {
     let text = &win.text_events;
     let marks = &win.text_pointer_sequences;
@@ -577,7 +578,7 @@ fn push_text_steps(
     range: std::ops::Range<usize>,
     macos: bool,
     steps: &mut Vec<UIInputKeyStep>,
-    input_arb: Option<(&InputResource, &UIKeyboardArbitration)>,
+    input_arb: Option<(&InputState, &UIKeyboardArbitration)>,
 ) {
     if input_arb.is_some_and(|(_, arb)| arb.blocks_all_keyboard) {
         return;
@@ -607,7 +608,7 @@ fn build_single_key_step(
     facts: FeedKeyModifiers,
     pointer_sequence: usize,
     macos: bool,
-    input_arb: Option<(&InputResource, &UIKeyboardArbitration)>,
+    input_arb: Option<(&InputState, &UIKeyboardArbitration)>,
 ) -> UIInputKeyStep {
     let key = press.map(|(_, k)| k);
     let control_path = press.map(|(p, _)| p.control_path.as_str()).unwrap_or("");

@@ -3,7 +3,6 @@ use acacia_ffi_abi::{self as abi, ArgError, IdOut, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::{alloc_asset_handle, asset_handles};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::ffi::access::read_resource;
 
 use super::status_from_audio_error;
 use crate::conversions::IntoFfi;
@@ -11,14 +10,13 @@ use crate::value;
 use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_bank::{AudioBank, AudioBankLoadOptions};
 use acacia_audio_core::{AudioClipLoadType, AudioCodec, AudioError};
-use acacia_audio_device::{AudioBankAsset, AudioBanks, AudioState};
+use acacia_audio_device::{AudioBankAsset, AudioBanks};
 
 pub mod residency;
 pub use residency::{acacia_audio_bank_release_lease, acacia_audio_bank_retain};
 
 fn read<T>(operation: impl FnOnce(&AudioBanks) -> Result<T, AudioError>) -> Result<T, StatusCode> {
-    read_resource::<AudioState, _>(|audio| operation(audio.banks()))
-        .and_then(|result| result.map_err(status_from_audio_error))
+    crate::read_audio(|audio| operation(audio.banks())).and_then(|result| result.map_err(status_from_audio_error))
 }
 
 /// # Safety

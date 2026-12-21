@@ -6,7 +6,7 @@
 
 use std::f32::consts::FRAC_1_SQRT_2;
 
-use acacia_audio::{AudioEventId, AudioEvents, AudioNotice, AudioState, BeatClock};
+use acacia_audio::{Audio, AudioEventId, AudioEvents, AudioNotice, BeatClock, engine::AudioState};
 
 use crate::audio_authoring::audio_event::stage::{Stage as Engine, wave};
 
@@ -98,7 +98,9 @@ impl Stage {
         let mut left = frames;
         while left > 0 {
             let block = left.min(BLOCK);
-            let rendered = self.engine.app.world.resource::<AudioState>().render(block).unwrap();
+            let rendered = AudioState::of(&self.engine.app.world.resource::<Audio>())
+                .render(block)
+                .unwrap();
             output.extend_from_slice(&rendered);
             self.update();
             left -= block;

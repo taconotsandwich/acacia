@@ -9,11 +9,9 @@ use acacia_ffi_abi::{In, Out};
 #[cfg(feature = "input-maps")]
 use acacia_input::rebind::InputRebindStatus;
 #[cfg(feature = "input-maps")]
-use acacia_input::{InputConflictPolicy, InputRebind, InputRebindOptions, InputResource};
+use acacia_input::{InputConflictPolicy, InputRebindOptions};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::error_buffer::set_last_error;
-#[cfg(feature = "input-maps")]
-use acacia_scripting_core::ffi::access::write_resource;
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::report;
 
@@ -43,7 +41,7 @@ pub extern "C" fn acacia_input_rebind_start(
                 2 => InputConflictPolicy::Allow,
                 _ => return 0,
             };
-            write_resource::<InputResource, _>(|input| {
+            crate::write_input(|input| {
                 let result = (|| {
                     let slot = resolve(input, key)?;
                     let cancel_with = if cancel_path == 0 {
@@ -90,9 +88,9 @@ pub extern "C" fn acacia_input_rebind_get_state(
                 report("out_state", ArgError::Null { len: None });
                 return 0;
             }
-            write_resource::<InputResource, _>(|input| {
+            crate::write_input(|input| {
                 let user = input.user_at(u32::try_from(user_index).ok()?)?;
-                let handle = InputRebind::from_raw(user, handle);
+                let handle = acacia_input::engine::input_rebind_from_raw(user, handle);
                 let status = match input.rebind_status(handle)? {
                     InputRebindStatus::Listening => 0,
                     InputRebindStatus::Completed { .. } => 1,
@@ -123,7 +121,7 @@ pub extern "C" fn acacia_input_rebind_cancel(user_index: i32, handle: u64) -> u8
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, handle), 0, {
             super::user_access::write_user(user_index, |input, user| {
-                u8::from(input.cancel_rebind(InputRebind::from_raw(user, handle)))
+                u8::from(input.cancel_rebind(acacia_input::engine::input_rebind_from_raw(user, handle)))
             })
             .unwrap_or(0)
         })

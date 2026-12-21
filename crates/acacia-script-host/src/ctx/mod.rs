@@ -38,9 +38,9 @@
 //!   [`options`](ScriptCtx::options), in the store the managed `SaveSystem` and
 //!   `Options` use. Both hand back handles that hold the store, not the world.
 //!
-//! The time types match the engine's authoritative
-//! [`acacia_script_time::time::TimeResource`] exactly: `delta_time` and
-//! `fixed_delta_time` are `f32` seconds, `elapsed` is `f64` seconds.
+//! The time types match the engine's authoritative [`acacia_app::Time`]
+//! resource: `delta_time` and `fixed_delta_time` are `f32` seconds, `elapsed`
+//! is `f64` seconds.
 
 mod assets;
 mod behavior;
@@ -136,7 +136,7 @@ impl<'w> ScriptCtx<'w> {
     ///
     /// Timing uses seconds; all context dependencies remain borrowed until
     /// the context and its held component guard are dropped.
-    pub fn new(
+    pub(crate) fn new(
         entity: Entity,
         delta_time: f32,
         fixed_delta_time: f32,
@@ -168,7 +168,7 @@ impl<'w> ScriptCtx<'w> {
     /// name the offending script and lifecycle callback.
     ///
     #[allow(clippy::too_many_arguments)]
-    pub fn new_declared(
+    pub(crate) fn new_declared(
         entity: Entity,
         delta_time: f32,
         fixed_delta_time: f32,
@@ -293,7 +293,7 @@ impl<'w> ScriptCtx<'w> {
     }
 
     /// Populate `"real"` unscaled timing fields on a freshly constructed context.
-    pub fn with_unscaled_timing(mut self, unscaled_delta_time: f32, unscaled_elapsed: f64) -> Self {
+    pub(crate) fn with_unscaled_timing(mut self, unscaled_delta_time: f32, unscaled_elapsed: f64) -> Self {
         self.unscaled_delta_time = unscaled_delta_time;
         self.unscaled_elapsed = unscaled_elapsed;
         self

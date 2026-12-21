@@ -1,4 +1,4 @@
-use super::InputResource;
+use super::InputState;
 use crate::mapping::ActionMapSet;
 use crate::provider::RawInputEvent;
 use crate::rebind::operations::{InputRebind, InputRebindOptions, RebindOperation};
@@ -6,7 +6,7 @@ use crate::rebind::{BindingError, InputBindingSlot, InputCompositePart, InputReb
 use crate::types::{InputControlBindingKind, InputValueKind};
 use crate::{InputUser, InputValue};
 
-impl InputResource {
+impl InputState {
     pub fn start_rebind(
         &mut self,
         slot: &InputBindingSlot,

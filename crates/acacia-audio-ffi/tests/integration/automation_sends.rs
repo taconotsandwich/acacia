@@ -1,3 +1,4 @@
+use acacia_audio::engine::AudioState;
 use acacia_audio::*;
 use acacia_audio_ffi::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget};
 use acacia_audio_ffi::*;
@@ -58,7 +59,7 @@ fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
     rx.recv().unwrap();
     let mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
     let mut world = World::new();
-    world.insert_resource(state);
+    world.insert_resource(state.into_audio());
     world.insert_resource(mixer);
     enter_world(&mut world, |_| {
         for (kind, owner) in [(3, voice.0), (4, 11)] {

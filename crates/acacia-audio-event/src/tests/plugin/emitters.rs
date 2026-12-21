@@ -1,4 +1,4 @@
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_core::AssetId;
 use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
@@ -53,7 +53,8 @@ fn emitter(positions: &[Vec3], mode: MultiPositionMode) -> MultiPositionEmitter 
 }
 
 fn voice_of(app: &App, entity: Entity, domain: AudioSourceDomain) -> AudioVoiceId {
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     let voices = audio
         .tracked_audio_sources
         .get(&AudioSourceKey { entity, domain })
@@ -63,12 +64,14 @@ fn voice_of(app: &App, entity: Entity, domain: AudioSourceDomain) -> AudioVoiceI
 
 /// Where the voice sounds from for listener slot 0, if not from its own place.
 fn offset(app: &App, voice: AudioVoiceId) -> Option<Vec3> {
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     audio.voice_paths(voice).0[0].map(|path| path.offset)
 }
 
 fn taps(app: &App, voice: AudioVoiceId) -> usize {
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     audio.voice_reflections(voice).len()
 }
 
@@ -172,7 +175,8 @@ fn a_voice_without_its_component_goes_back_to_its_own_place() {
     app.run_once();
     assert_eq!(offset(&app, voice), None);
     assert_eq!(taps(&app, voice), 0);
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     assert!(audio.room_issues().is_empty());
 }
 
@@ -185,7 +189,8 @@ fn an_invalid_component_is_reported_and_the_voice_stays_where_it_is() {
     app.run_once();
     let voice = voice_of(&app, entity, AudioSourceDomain::Source3D);
     assert_eq!(offset(&app, voice), None);
-    let audio = app.world.resource::<AudioState>();
+    let audio_audio = app.world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     let issues = audio.room_issues();
     assert_eq!(issues.len(), 1, "{issues:?}");
     assert!(issues[0].contains("multi-position emitter"), "{issues:?}");

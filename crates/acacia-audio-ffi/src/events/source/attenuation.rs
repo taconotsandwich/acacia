@@ -116,10 +116,10 @@ fn set_attenuation<D: AudioSourceFfiDomain>(
                 StatusCode::ComponentNotFound,
             ));
         };
-        let Some(state) = world.get_resource::<AudioState>() else {
+        let Some(audio) = world.get_resource::<acacia_audio_device::Audio>() else {
             return Err(error("audio state is unavailable", StatusCode::InternalError));
         };
-        let memory = state.memory();
+        let memory = AudioState::of(&audio).memory();
         let (attenuation, storage) =
             crate::device::attenuation::explicit(min_distance, max_distance, mode, curve, &memory)
                 .map_err(crate::events::status_from_audio_error)?;

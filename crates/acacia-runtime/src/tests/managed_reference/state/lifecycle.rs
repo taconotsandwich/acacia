@@ -271,8 +271,7 @@ fn managed_two_frame_self_destroy_lifecycle_fires_exact_sequence_and_tears_down(
     };
 
     fn step_fixed(app: &mut acacia_app::App) {
-        app.world
-            .resource_mut::<acacia_app::Time>()
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(1.0 / 60.0);
         app.world.resource_mut::<acacia_ecs::FixedTimestep>().delta_secs = 1.0 / 60.0;
         app.update();

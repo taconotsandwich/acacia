@@ -49,7 +49,7 @@ fn u11_app(fixed_delta_secs: f32) -> App {
     fixed.delta_secs = 1.0;
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
-    app.add_resource(input);
+    app.add_resource(input.into_input());
     app.add_plugin(InputPlugin);
     app.add_resource(fixed);
     app.add_resource(U11Frames::default());

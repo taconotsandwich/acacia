@@ -139,7 +139,7 @@ fn gamepad_state_uses_the_connected_device_info() {
         control_path: "Gamepad/South".into(),
         value: InputValue::Bool(true),
     });
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.set_provider(Box::new(provider));
     input.poll_tick(1.0 / 60.0).unwrap();
 
@@ -153,7 +153,7 @@ fn gamepad_state_uses_the_connected_device_info() {
 
 #[test]
 fn a_connected_gamepad_has_metadata_before_its_first_input() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.set_provider(Box::new(named_gamepad_provider()));
     input.poll_tick(1.0 / 60.0).unwrap();
     let pad = &input.raw_state.gamepads[0];
@@ -215,7 +215,7 @@ fn unplugged_pad_releases_held_buttons_and_reports_its_type() {
             value,
         });
     }
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input.set_provider(Box::new(provider));
     input.poll_tick(1.0 / 60.0).unwrap();
     assert_eq!(input.pending_device_connected[0].device_id, InputDeviceId(100));
@@ -290,7 +290,7 @@ fn raw_mouse_motion_accumulates_for_one_frame() {
 fn mouse_state_is_locked_after_the_lock_applies() {
     let mut app = App::new();
     app.add_resource(acacia_app::Time::new());
-    app.add_resource(InputResource::new());
+    app.add_resource(Input::new());
     app.add_resource(PendingInputProviders::default());
     app.add_event::<DeviceConnectedEvent>();
     app.add_event::<DeviceDisconnectedEvent>();
@@ -305,7 +305,8 @@ fn mouse_state_is_locked_after_the_lock_applies() {
     app.add_system(Phase::EarlyUpdate, input_poll);
     app.update();
     {
-        let mouse = &app.world.resource::<InputResource>().raw_state.mouse;
+        let input_res = app.world.resource::<Input>();
+        let mouse = &InputState::of(&input_res).raw_state.mouse;
         assert!(mouse.locked);
         assert!(!mouse.visible);
     }
@@ -316,7 +317,8 @@ fn mouse_state_is_locked_after_the_lock_applies() {
     }
     app.update();
     {
-        let mouse = &app.world.resource::<InputResource>().raw_state.mouse;
+        let input_res = app.world.resource::<Input>();
+        let mouse = &InputState::of(&input_res).raw_state.mouse;
         assert!(!mouse.locked);
         assert!(mouse.visible);
     }
@@ -328,7 +330,8 @@ fn mouse_state_is_locked_after_the_lock_applies() {
     }
     app.update();
     {
-        let mouse = &app.world.resource::<InputResource>().raw_state.mouse;
+        let input_res = app.world.resource::<Input>();
+        let mouse = &InputState::of(&input_res).raw_state.mouse;
         assert!(!mouse.locked);
         assert!(mouse.visible);
     }
@@ -336,7 +339,7 @@ fn mouse_state_is_locked_after_the_lock_applies() {
 
 #[test]
 fn rejected_poll_preserves_mouse_flags() {
-    let mut input = InputResource::new();
+    let mut input = InputState::new();
     input
         .primary_mut()
         .inject_frame_input(crate::snapshot::FrameInput {
@@ -352,7 +355,7 @@ fn rejected_poll_preserves_mouse_flags() {
         });
     let mut app = App::new();
     app.add_resource(acacia_app::Time::new());
-    app.add_resource(input);
+    app.add_resource(input.into_input());
     app.add_resource(PendingInputProviders::default());
     app.add_event::<DeviceConnectedEvent>();
     app.add_event::<DeviceDisconnectedEvent>();
@@ -366,7 +369,8 @@ fn rejected_poll_preserves_mouse_flags() {
     app.add_resource(cursor);
     app.add_system(Phase::EarlyUpdate, input_poll);
     app.update();
-    let input = app.world.resource::<InputResource>();
+    let input_res = app.world.resource::<Input>();
+    let input = InputState::of(&input_res);
     assert_eq!(input.frame, 0);
     assert!(!input.raw_state.mouse.locked);
     assert!(input.raw_state.mouse.visible);

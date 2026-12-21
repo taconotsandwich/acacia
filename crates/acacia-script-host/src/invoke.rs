@@ -14,8 +14,8 @@
 //! thunk catches inside the plugin image and returns a fault status before the
 //! panic can cross the dylib boundary (see [`crate::registry::records`]).
 
+use acacia_app::Time;
 use acacia_ecs::{Access, ComponentTypeId, Entity, World, WorldAccess};
-use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::script_commands::DeferredCommandScope;
 
 use crate::ctx::{ScriptCtx, ScriptSeams};
@@ -41,32 +41,32 @@ pub(crate) struct FrameTiming {
 }
 
 impl FrameTiming {
-    /// Read the current timing from the world's [`TimeResource`], or zeros when
+    /// Read the current timing from the world's [`Time`], or zeros when
     /// it is absent (e.g. a bare test world).
     pub(crate) fn read(world: &World) -> Self {
-        match world.get_resource::<TimeResource>() {
+        match world.get_resource::<Time>() {
             Some(time) => Self::from_time(&time),
             None => Self::default(),
         }
     }
 
     /// Read the current timing through a declared-access cell, or zeros when
-    /// [`TimeResource`] is absent. The caller must have declared it readable
+    /// [`Time`] is absent. The caller must have declared it readable
     /// (the declared runner does); the cell's debug gate enforces that.
     pub(crate) fn read_cell(cell: WorldAccess<'_>) -> Self {
-        match cell.get_resource::<TimeResource>() {
+        match cell.get_resource::<Time>() {
             Some(time) => Self::from_time(&time),
             None => Self::default(),
         }
     }
 
-    fn from_time(time: &TimeResource) -> Self {
+    fn from_time(time: &Time) -> Self {
         Self {
-            delta_time: time.delta_time,
-            fixed_delta_time: time.fixed_delta_time,
-            elapsed: time.elapsed,
-            unscaled_delta_time: time.unscaled_delta_time,
-            unscaled_elapsed: time.unscaled_elapsed,
+            delta_time: time.delta_secs(),
+            fixed_delta_time: time.fixed_delta_time(),
+            elapsed: time.total_secs(),
+            unscaled_delta_time: time.unscaled_delta_secs(),
+            unscaled_elapsed: time.unscaled_total_secs(),
         }
     }
 }

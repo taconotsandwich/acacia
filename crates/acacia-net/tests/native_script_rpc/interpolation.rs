@@ -1,7 +1,8 @@
 use super::*;
+use acacia_app::Time;
+use acacia_app::engine::TimeState;
 use acacia_net::interpolation::InterpolationConfig;
 use acacia_net::replication::{network_time, set_network_owner};
-use acacia_script_time::time::TimeResource;
 
 const MOTION: &str = concat!(env!("CARGO_CRATE_NAME"), "::Motion");
 
@@ -46,7 +47,7 @@ fn write(fixture: &mut Fixture, entity: Entity, state: Motion) {
 fn pair(owned: bool) -> (Fixture, Fixture, Entity, Entity) {
     let mut server = Fixture::new(SessionRole::Server);
     let mut client = Fixture::new(SessionRole::Client);
-    server.app.world.resource_mut::<TimeResource>().fixed_delta_time = 1.0;
+    TimeState::of_mut(server.app.world.resource_mut::<Time>()).set_fixed_delta_secs(1.0);
     let entity = server.app.world.spawn();
     let mut pending = PendingScriptFields::default();
     pending.scripts.insert(
@@ -70,8 +71,9 @@ fn pair(owned: bool) -> (Fixture, Fixture, Entity, Entity) {
 }
 
 fn advance(server: &mut Fixture, client: &mut Fixture, entity: Entity) {
-    server.app.world.resource_mut::<TimeResource>().fixed_elapsed = 500.0;
-    server.app.world.resource_mut::<TimeResource>().fixed_tick_count = 500;
+    let time_state = TimeState::of_mut(server.app.world.resource_mut::<Time>());
+    time_state.set_fixed_elapsed_secs(500.0);
+    time_state.set_fixed_tick_count(500);
     write(
         server,
         entity,

@@ -90,7 +90,7 @@ fn map_items(module: &syn::Ident, map: &Map) -> syn::Result<(TokenStream, TokenS
     let map_name = &map.name;
     let constant = quote! {
         pub const #constant: #module::#map_type = #module::#map_type {
-            #(#fields: ::acacia_input::InputAction::from_generated(#ids, #paths),)*
+            #(#fields: ::acacia_input::__private::input_action_from_generated(#ids, #paths),)*
         };
     };
     let frame = frame_items(map, &map_type, &fields)?;
@@ -102,7 +102,7 @@ fn map_items(module: &syn::Ident, map: &Map) -> syn::Result<(TokenStream, TokenS
 
         impl #map_type {
             pub const MAP: ::acacia_input::InputActionMap =
-                ::acacia_input::InputActionMap::from_generated(#map_id, #map_name);
+                ::acacia_input::__private::input_action_map_from_generated(#map_id, #map_name);
         }
 
         #frame

@@ -53,7 +53,6 @@ use std::time::Duration;
 use acacia_app::{App, MinimalPlugins, Time};
 use acacia_binary::Value;
 use acacia_script_fields::PendingScriptFields;
-use acacia_script_time::time::TimeResource;
 
 use self::fixtures::{TICKER, TRAIL};
 use super::{run_native_boot_attach, wire_native_rust_scripts};
@@ -157,9 +156,6 @@ fn native_scripts_boot_attach_update_and_tear_down() {
 
 /// A game whose only scripting host is Rust still gets a live script clock.
 ///
-/// `TimeResource` used to be inserted and ticked by the managed C# host alone, so
-/// a Rust-only game ran with `delta_time` and `elapsed` pinned at zero forever -
-/// every `cx.delta_time()` returned 0 and nothing that integrates over time moved.
 /// This wires the native host by itself (no managed plugin anywhere) and requires
 /// the clock to advance both in the world and in what the script reads back
 /// through the host's name-keyed resource accessor.
@@ -171,12 +167,12 @@ fn a_rust_only_script_host_drives_the_script_clock() {
     let _fixture_guard = fixtures::lock_fixtures();
     fixtures::reset();
     let mut app = fixture_app();
-    // The engine clock the script clock mirrors; no scripting host of any kind.
+    // The engine clock; no scripting host of any kind.
     app.add_plugins(MinimalPlugins);
 
     wire_native_rust_scripts(&mut app).expect("wiring the linked-in scripts should succeed");
     assert!(
-        app.world.get_resource::<TimeResource>().is_some(),
+        app.world.get_resource::<Time>().is_some(),
         "wiring the native script host must install the script clock"
     );
 
@@ -185,17 +181,17 @@ fn a_rust_only_script_host_drives_the_script_clock() {
     let _ticker = author(&mut app, TICKER, &[]);
     run_native_boot_attach(&mut app).expect("boot attach should succeed");
 
-    app.world.resource_mut::<Time>().advance_before_schedule(FIRST);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_before_schedule(FIRST);
     app.run_once();
 
-    let time = app.world.resource::<TimeResource>();
+    let time = app.world.resource::<Time>();
     assert_eq!(
-        time.delta_time,
+        time.delta_secs(),
         FIRST.as_secs_f32(),
         "the script clock must carry the engine frame delta, not zero"
     );
-    assert_eq!(time.elapsed, FIRST.as_secs_f64());
-    assert_eq!(time.frame_count, 1);
+    assert_eq!(time.elapsed_secs(), FIRST.as_secs_f64());
+    assert_eq!(time.frame_count(), 1);
     assert_eq!(
         fixtures::update_count(),
         1,
@@ -204,7 +200,7 @@ fn a_rust_only_script_host_drives_the_script_clock() {
     assert_ne!(
         fixtures::last_delta_bits(),
         fixtures::MISSING_DELTA_BITS,
-        "the script asked for TimeResource and got nothing: the declared read must \
+        "the script asked for Time and got nothing: the declared read must \
          reach the host's own accessor"
     );
     assert_eq!(
@@ -214,13 +210,16 @@ fn a_rust_only_script_host_drives_the_script_clock() {
     );
     drop(time);
 
-    app.world.resource_mut::<Time>().advance_before_schedule(SECOND);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_before_schedule(SECOND);
     app.update();
 
-    let time = app.world.resource::<TimeResource>();
-    assert_eq!(time.delta_time, SECOND.as_secs_f32());
-    assert!(time.elapsed > FIRST.as_secs_f64(), "elapsed must advance across frames");
-    assert_eq!(time.frame_count, 2);
+    let time = app.world.resource::<Time>();
+    assert_eq!(time.delta_secs(), SECOND.as_secs_f32());
+    assert!(
+        time.elapsed_secs() > FIRST.as_secs_f64(),
+        "elapsed must advance across frames"
+    );
+    assert_eq!(time.frame_count(), 2);
 }
 
 /// Authored `#[field]` values - scalars, references and lists alike - reach the

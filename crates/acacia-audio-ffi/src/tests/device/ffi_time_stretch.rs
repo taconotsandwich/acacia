@@ -1,6 +1,7 @@
 use super::*;
 use crate::device::options::{FfiAudioPlayOptions, resolve_play_options};
 use acacia_audio_core::AudioClip;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
@@ -17,7 +18,7 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
     let voice = state.play(&clip, &AudioPlayOptions::default()).unwrap();
     rx.try_recv().unwrap();
     let mut world = World::new();
-    world.insert_resource(state);
+    world.insert_resource(state.into_audio());
     let (mut tempo, mut transpose, mut quality) = (0.0_f32, 0.0_f32, 255_u8);
     let mut lookahead = 123_u32;
     enter_world(&mut world, |scope| {
@@ -48,7 +49,12 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
         );
         assert_eq!((tempo, transpose, quality), (0.75, 7.0, 0));
         assert_eq!(acacia_audio_voice_set_tempo(voice.0, 1.5), StatusCode::PoolFull);
-        let kept = scope.with_mut(|world| world.resource::<AudioState>().time_stretch(voice).unwrap().tempo);
+        let kept = scope.with_mut(|world| {
+            AudioState::of(&world.resource::<Audio>())
+                .time_stretch(voice)
+                .unwrap()
+                .tempo
+        });
         assert_eq!(kept, 0.75);
         assert!(matches!(
             rx.try_recv().unwrap(),
@@ -72,8 +78,7 @@ fn time_stretch_ffi_validates_options_and_preserves_state_on_queue_failure() {
             AudioCommand::SetVoiceTimeStretch { prepared: None, .. }
         ));
         let transposed = scope.with_mut(|world| {
-            world
-                .resource::<AudioState>()
+            AudioState::of(&world.resource::<Audio>())
                 .time_stretch(voice)
                 .unwrap()
                 .transpose_semitones

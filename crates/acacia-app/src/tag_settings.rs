@@ -13,7 +13,25 @@ use alloc::{
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TagSettings {
-    pub tags: Vec<String>,
+    tags: Vec<String>,
+}
+impl TagSettings {
+    pub fn tags(&self) -> &[String] {
+        &self.tags
+    }
+
+    pub fn tags_mut(&mut self) -> &mut Vec<String> {
+        &mut self.tags
+    }
+
+    pub fn set_tags(&mut self, tags: Vec<String>) {
+        self.tags = tags;
+    }
+
+    pub fn with_tags(mut self, tags: Vec<String>) -> Self {
+        self.tags = tags;
+        self
+    }
 }
 impl Resource for TagSettings {}
 

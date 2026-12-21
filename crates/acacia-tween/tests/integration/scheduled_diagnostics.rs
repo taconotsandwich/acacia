@@ -12,7 +12,7 @@ fn scheduled_diagnostics_are_ordered_persistent_and_reset_with_the_session() {
         for clock in [TweenClock::GAME, TweenClock::REAL] {
             let mut app = App::new();
             let mut time = Time::new();
-            time.advance_seconds_before_schedule(2.);
+            acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(2.);
             app.add_resource(time);
             TweenPlugin {
                 capacity: TweenCapacity {
@@ -58,9 +58,7 @@ fn scheduled_diagnostics_are_ordered_persistent_and_reset_with_the_session() {
                 }
             }
             let index = phase as usize * 2 + clock.wire_code().unwrap() as usize;
-            app.world
-                .get_resource_mut::<Time>()
-                .unwrap()
+            acacia_app::engine::TimeState::of_mut(app.world.get_resource_mut::<Time>().unwrap())
                 .advance_seconds_before_schedule(0.125);
             app.update();
             assert_eq!(handle.get_snapshot(&app.world).unwrap().elapsed, 0.125);

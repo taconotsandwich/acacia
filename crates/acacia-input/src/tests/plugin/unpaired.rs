@@ -106,7 +106,7 @@ fn unpaired_press_reaches_both_systems_in_its_frame_without_replay() {
     input.set_provider(Box::new(provider));
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
-    app.add_resource(input);
+    app.add_resource(input.into_input());
     app.add_plugin(InputPlugin);
     app.add_resource(UnpairedUseReads::default());
     app.add_system(Phase::Update, first_unpaired_use_reader);
@@ -135,13 +135,12 @@ fn rejected_injected_input_does_not_republish_the_previous_unpaired_press() {
     input.set_provider(Box::new(provider));
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
-    app.add_resource(input);
+    app.add_resource(input.into_input());
     app.add_plugin(InputPlugin);
     app.add_resource(UnpairedUseReads::default());
     app.add_system(Phase::Update, first_unpaired_use_reader);
     app.update();
-    app.world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(app.world.resource_mut::<Input>())
         .primary_mut()
         .inject_frame_input(FrameInput {
             delta_actions: Vec::new(),
@@ -165,5 +164,5 @@ fn rejected_injected_input_does_not_republish_the_previous_unpaired_press() {
         reads.first.iter().map(Vec::len).collect::<Vec<_>>(),
         vec![1, 0, 0]
     );
-    assert_eq!(app.world.resource::<InputResource>().frame, 1);
+    assert_eq!(app.world.resource::<Input>().frame_number(), 1);
 }

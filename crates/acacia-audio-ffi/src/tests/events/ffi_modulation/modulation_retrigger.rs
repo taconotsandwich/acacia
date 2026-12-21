@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::ModulatorAction;
@@ -9,8 +9,7 @@ use acacia_audio_voice::voice::modulation::ModulatorAction;
 fn modulator_ffi_controls_preserve_identity_and_queue_order() {
     let (mut world, receiver) = super::super::support::audio_world_with_queue_capacity(1);
     let clip = AudioClip::buffered(Arc::from([1.0; 128]), 48_000, 1, 128, 128.0 / 48_000.0);
-    let voice = world
-        .resource_mut::<AudioState>()
+    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     receiver.recv().unwrap();

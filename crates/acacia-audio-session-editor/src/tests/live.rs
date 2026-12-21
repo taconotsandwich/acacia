@@ -7,7 +7,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_audio::{AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioState};
+use acacia_audio::{AudioLiveEdit, AudioMixer, AudioMixerSettings, engine::AudioState};
 use acacia_inspection::remote::{read_frame, write_frame};
 use acacia_inspection::{
     InspectToken, MAX_HANDSHAKE_FRAME_BYTES, PlaySessionId, RemoteEndpoint, RemoteInspectConfig,
@@ -62,7 +62,7 @@ impl Audio {
         let state = AudioState::new(tx, &config);
         let mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
         let mut app = App::new();
-        app.world.insert_resource(state);
+        app.world.insert_resource(state.into_audio());
         app.world.insert_resource(mixer);
         Self {
             app,
@@ -72,7 +72,7 @@ impl Audio {
     }
 
     fn master_volume(&self) -> f32 {
-        self.app.world.resource::<AudioState>().master_volume()
+        AudioState::of(&self.app.world.resource::<acacia_audio::Audio>()).master_volume()
     }
 
     /// What `"acacia.audio"` captures of this audio now.

@@ -60,7 +60,7 @@ and reads `AppExit`.
 
 `wire_scripts` reads the records of this binary's own link
 (`register_linked_native`), resolves script access against a fixed list
-(`AppExit`, `Time`, `TimeResource`, `EngineEvent`, plus audio with
+(`AppExit`, `Time`, `EngineEvent`, plus audio with
 `acacia-audio`) and installs script time and the lifecycle systems.
 
 ## Invariants and decisions

@@ -1,7 +1,8 @@
 use crate::{AudioRoute, PlaybackSession, SessionUpdate, VideoClip, VideoEventKind, VideoReadiness};
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClock, AudioPlayOptions, AudioPlugin, AudioState, AudioTimeStretchOptions, Fade, Waveform,
+    Audio, AudioClip, AudioClock, AudioPlayOptions, AudioPlugin, AudioTimeStretchOptions, Fade, Waveform,
+    engine::AudioState,
 };
 use acacia_core::AssetId;
 use acacia_loader::AssetLoaderPlugin;
@@ -71,8 +72,7 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
     let tone = AudioClip::generated(Waveform::Sine, 220.0, 2.0, RATE);
     let voices: Vec<_> = (0..4)
         .map(|index| {
-            app.world
-                .resource_mut::<AudioState>()
+            AudioState::of_mut(app.world.resource_mut::<Audio>())
                 .play(
                     &tone,
                     &AudioPlayOptions {
@@ -141,10 +141,11 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
                     session.set_speed(1.25);
                 }
             }
-            let state = app.world.resource::<AudioState>();
+            let audio = app.world.resource::<Audio>();
+            let state = AudioState::of(&audio);
             let clock = app.world.resource::<AudioClock>();
             for (index, session) in sessions.iter_mut().enumerate() {
-                let update = session.tick(BLOCK.as_secs_f64(), Some(route(&state, &clock, index)));
+                let update = session.tick(BLOCK.as_secs_f64(), Some(route(state, &clock, index)));
                 assert_playback_healthy(session, &update);
                 advanced[index] |= session.position() > 0.01;
                 if let Some(frame) = session.presented() {
@@ -189,13 +190,14 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
         let mut drop_times = [Duration::ZERO; 4];
         let render_time;
         {
-            let state = app.world.resource::<AudioState>();
+            let audio = app.world.resource::<Audio>();
+            let state = AudioState::of(&audio);
             let clock = app.world.resource::<AudioClock>();
             for (index, session) in sessions.iter_mut().enumerate() {
                 let start = paced.then(Instant::now);
                 underruns += session.audio_underrun_frames();
                 session.stop();
-                let update = session.tick(0.0, Some(route(&state, &clock, index)));
+                let update = session.tick(0.0, Some(route(state, &clock, index)));
                 assert_playback_healthy(session, &update);
                 stop_times[index] = start.map(|start| start.elapsed()).unwrap_or_default();
             }
@@ -238,7 +240,7 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
     }
     let stream_underruns;
     {
-        let state = app.world.resource_mut::<AudioState>();
+        let state = AudioState::of_mut(app.world.resource_mut::<Audio>());
         for voice in voices {
             state.stop(voice, Fade::NONE).unwrap();
         }

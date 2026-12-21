@@ -57,6 +57,7 @@ pub mod ctx;
 #[cfg(feature = "std")]
 #[doc(hidden)]
 pub mod diagnostics;
+pub mod engine;
 pub mod field_access;
 pub mod identity;
 #[cfg(any(feature = "std", feature = "plugin"))]

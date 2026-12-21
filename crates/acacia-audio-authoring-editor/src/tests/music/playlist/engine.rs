@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use acacia_audio::{AudioBankAsset, AudioState};
+use acacia_audio::{Audio, AudioBankAsset, engine::AudioState};
 use acacia_script_host::editor::AssetId;
 
 use super::super::super::playlist::{INTO, LOOPS, UP, WRAP};
@@ -14,10 +14,7 @@ use super::Author;
 fn segment_event(stage: &Stage, name: &str, frames: u32) -> String {
     let clip = stage.ramp(&format!("{name}-clip"), frames);
     let bank = stage.bank;
-    stage
-        .app
-        .world
-        .resource::<AudioState>()
+    AudioState::of(&stage.app.world.resource::<Audio>())
         .banks()
         .insert(
             bank,

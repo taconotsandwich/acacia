@@ -4,8 +4,8 @@
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClock, AudioDeviceInfo, AudioDevices, AudioError, AudioInput, AudioInputOptions, AudioInputPermission,
-    AudioInputProcessingCapabilities, AudioInputSession, AudioState,
+    Audio, AudioClock, AudioDeviceInfo, AudioDevices, AudioError, AudioInput, AudioInputOptions, AudioInputPermission,
+    AudioInputProcessingCapabilities, AudioInputSession, engine::AudioState,
 };
 
 pub trait InputBackend {
@@ -40,7 +40,7 @@ impl InputBackend for LiveInput {
     }
 
     fn open(&mut self, app: &mut App, options: &AudioInputOptions) -> Result<AudioInputSession, AudioError> {
-        let memory = app.world.resource::<AudioState>().memory();
+        let memory = AudioState::of(&app.world.resource::<Audio>()).memory();
         let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
         app.world.resource_mut::<AudioInput>().open(options, &clock, &memory)
     }

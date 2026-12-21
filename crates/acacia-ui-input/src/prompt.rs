@@ -1,36 +1,38 @@
 //! Synchronizes `<kbd acacia-input-action>` elements with resolved binding names
-//! and device glyph assets from [`InputResource`]: the name is the prompt's text
+//! and device glyph assets from [`Input`]: the name is the prompt's text
 //! and the glyph is an `<img>` child.
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_input::InputResource;
+use acacia_input::Input;
+use acacia_input::engine::InputState;
 use acacia_input::ui_bridge::{ActionPromptInfo, InputDeviceKind};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_mount::ecs_dom::UIWorldViews;
 use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 
-/// Update all mounted `<kbd acacia-input-action>` nodes directly from [`InputResource`].
+/// Update all mounted `<kbd acacia-input-action>` nodes directly from [`Input`].
 pub fn ui_input_prompt_sync_system(world: &mut World) {
-    world.resource_scope::<InputResource, _>(|world, input| {
-        UIDocumentStore::for_each_instance_mut(world, |world, _entity, state| {
-            sync_canvas_prompts(world, state, input);
+    world.resource_scope::<Input, _>(|world, input| {
+        let state = InputState::of(input);
+        UIDocumentStore::for_each_instance_mut(world, |world, _entity, instance| {
+            sync_canvas_prompts(world, instance, state);
         });
     });
 }
 
 /// Update `<kbd acacia-input-action>` nodes on a single already-checked-out
-/// mounted instance when [`InputResource`] is present.
+/// mounted instance when [`Input`] is present.
 pub fn sync_instance_prompts(world: &mut World, state: &mut MountedUIInstance) {
-    if !world.resources().contains::<InputResource>() {
+    if !world.resources().contains::<Input>() {
         return;
     }
-    world.resource_scope::<InputResource, _>(|world, input| {
-        sync_canvas_prompts(world, state, input);
+    world.resource_scope::<Input, _>(|world, input| {
+        sync_canvas_prompts(world, state, InputState::of(input));
     });
 }
 
-fn sync_canvas_prompts(world: &mut World, state: &mut MountedUIInstance, input: &InputResource) {
+fn sync_canvas_prompts(world: &mut World, state: &mut MountedUIInstance, input: &InputState) {
     let prompts: Vec<(Entity, String, Option<String>)> = {
         let views = UIWorldViews::new(world);
         let view = views.tree(state);

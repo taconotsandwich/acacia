@@ -3,7 +3,7 @@ use super::*;
 const VIRTUAL_KEYBOARD: InputDeviceId = InputDeviceId(u32::MAX);
 const VIRTUAL_MOUSE: InputDeviceId = InputDeviceId(u32::MAX - 1);
 
-impl InputResource {
+impl InputState {
     pub fn drive_keyboard_held<S: AsRef<str>>(&mut self, keys: &[S]) {
         self.register_virtual_inputs();
         self.raw_state.keyboard.begin_frame();

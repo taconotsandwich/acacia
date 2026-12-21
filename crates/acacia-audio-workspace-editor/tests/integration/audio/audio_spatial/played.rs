@@ -6,8 +6,9 @@ use std::sync::Arc;
 
 use acacia_audio::spatial::paths::VoicePath;
 use acacia_audio::{
-    AudioBank, AudioBankAsset, AudioClip, AudioListener3D, AudioPortal, AudioRoom, AudioSource3D, AudioSourceDomain,
-    AudioSourceKey, AudioSourceSettings, AudioState, AudioSurfaceMaterial, AudioVoiceId, MultiPositionEmitter,
+    Audio, AudioBank, AudioBankAsset, AudioClip, AudioListener3D, AudioPortal, AudioRoom, AudioSource3D,
+    AudioSourceDomain, AudioSourceKey, AudioSourceSettings, AudioSurfaceMaterial, AudioVoiceId, MultiPositionEmitter,
+    engine::AudioState,
 };
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_core::AssetId;
@@ -197,7 +198,7 @@ impl Played {
     }
 
     fn audio(&self) -> impl std::ops::Deref<Target = AudioState> + '_ {
-        self.stage.engine.app.world.resource::<AudioState>()
+        AudioState::of(&self.stage.engine.app.world.resource::<Audio>())
     }
 
     /// The steady level of each channel of the output.

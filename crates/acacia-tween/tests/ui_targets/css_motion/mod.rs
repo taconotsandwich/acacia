@@ -122,18 +122,14 @@ impl UIAppHarness {
     }
 
     pub(super) fn step(&mut self, dt_secs: f32) -> Vec<(Entity, UIEventId, UIEventPhase, u32)> {
-        self.app
-            .world
-            .resource_mut::<Time>()
+        acacia_app::engine::TimeState::of_mut(self.app.world.resource_mut::<Time>())
             .advance_before_schedule(Duration::from_secs_f64(f64::from(dt_secs)));
         self.app.update();
         self.motion_actions()
     }
 
     pub(super) fn step_update_only(&mut self, dt_secs: f32) -> Vec<(Entity, UIEventId, UIEventPhase, u32)> {
-        self.app
-            .world
-            .resource_mut::<Time>()
+        acacia_app::engine::TimeState::of_mut(self.app.world.resource_mut::<Time>())
             .advance_before_schedule(Duration::from_secs_f64(f64::from(dt_secs)));
         self.app.run_frame(FrameExecution::UpdateOnly);
         self.motion_actions()

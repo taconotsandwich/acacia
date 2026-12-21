@@ -52,7 +52,8 @@ fn install_test_data_bridge(world: &mut acacia_ecs::World, managed_types: &[&str
     });
 }
 
-use acacia_input::InputResource;
+use acacia_input::Input;
+use acacia_input::engine::InputState;
 
 unsafe extern "C" fn test_reload_input(
     asset_id_ptr: *const u8,
@@ -106,7 +107,7 @@ fn duplicate_action_key_across_assets_is_a_config_error_before_managed_load() {
     assert_eq!(LOAD_CALLS.lock().unwrap().len(), 1);
     assert!(world.resource::<DataAssetStore>().get("second").is_none());
     assert_eq!(world.resource::<DataAssetStore>().get("first").unwrap().payload, first);
-    assert_eq!(world.resource::<InputResource>().action_maps.maps.len(), 1);
+    assert_eq!(InputState::of(&world.resource::<Input>()).action_maps.maps.len(), 1);
 }
 
 #[test]
@@ -133,7 +134,8 @@ fn duplicate_map_key_across_assets_is_a_config_error_before_managed_reload() {
         world.resource::<DataAssetStore>().get("second").unwrap().payload,
         second
     );
-    let input = world.resource::<InputResource>();
+    let input_res = world.resource::<Input>();
+    let input = InputState::of(&input_res);
     assert!(input.action_maps.maps.contains_key("Gameplay"));
     assert!(input.action_maps.maps.contains_key("Menu"));
     assert!(!input.action_maps.maps.contains_key("RenamedMenu"));
@@ -159,12 +161,13 @@ fn replacing_one_asset_removes_only_its_old_maps() {
             dispatch_input_asset(&mut world, "first", &replacement, reload),
             StatusCode::Ok
         );
-        let input = world.resource::<InputResource>();
+        let input_res = world.resource::<Input>();
+        let input = InputState::of(&input_res);
         assert_eq!(input.action_maps.maps.len(), 2);
         assert!(!input.action_maps.maps.contains_key("Gameplay"));
         assert!(input.action_maps.maps.contains_key("Movement"));
         assert!(input.action_maps.maps.contains_key("Menu"));
-        drop(input);
+        drop(input_res);
         assert_eq!(
             world.resource::<DataAssetStore>().get("first").unwrap().payload,
             replacement
@@ -190,10 +193,11 @@ fn failed_managed_load_keeps_native_maps_and_cached_payload_unchanged() {
         dispatch_input_asset(&mut world, "first", &replacement, false),
         StatusCode::InternalError
     );
-    let input = world.resource::<InputResource>();
+    let input_res = world.resource::<Input>();
+    let input = InputState::of(&input_res);
     assert_eq!(input.action_maps.maps.len(), 1);
     assert!(input.action_maps.maps.contains_key("Gameplay"));
-    drop(input);
+    drop(input_res);
     assert_eq!(world.resource::<DataAssetStore>().get("first").unwrap().payload, first);
 }
 
@@ -216,8 +220,13 @@ fn evicting_an_asset_frees_only_its_owned_map_identities() {
     })
     .expect("no world is bound");
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(world.resource::<InputResource>().action_maps.maps.len(), 1);
-    assert!(world.resource::<InputResource>().action_maps.maps.contains_key("Menu"));
+    assert_eq!(InputState::of(&world.resource::<Input>()).action_maps.maps.len(), 1);
+    assert!(
+        InputState::of(&world.resource::<Input>())
+            .action_maps
+            .maps
+            .contains_key("Menu")
+    );
     assert!(world.resource::<DataAssetStore>().get("first").is_none());
     assert_eq!(
         dispatch_input_asset(&mut world, "new-owner", &first, false),
@@ -248,8 +257,7 @@ fn failed_managed_eviction_keeps_owned_maps_and_cached_payload() {
     .expect("no world is bound");
     assert_eq!(status, StatusCode::InternalError);
     assert!(
-        world
-            .resource::<InputResource>()
+        InputState::of(&world.resource::<Input>())
             .action_maps
             .maps
             .contains_key("Gameplay")

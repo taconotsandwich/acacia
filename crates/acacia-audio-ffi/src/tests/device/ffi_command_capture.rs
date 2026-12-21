@@ -1,6 +1,7 @@
 use super::*;
 use crate::ffi_types::FfiAudioCommandReplayProgress;
 use acacia_audio_core::AudioClip;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -79,7 +80,7 @@ fn command_capture_ffi_replays_saved_logs_after_world_and_handles_are_released()
         mixer.apply_command(command).unwrap();
     }
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(audio);
+    world.insert_resource(audio.into_audio());
     let mut memory = 0;
     assert_eq!(
         crate::device::memory::acacia_audio_memory_create(Out::from(&mut memory)),
@@ -114,9 +115,7 @@ fn command_capture_ffi_replays_saved_logs_after_world_and_handles_are_released()
         let pending_bytes = read_log(pending);
         for (frames, volume) in [(7, 0.75), (5, 0.25)] {
             scope.with_mut(|world| {
-                world
-                    .get_resource::<AudioState>()
-                    .unwrap()
+                AudioState::of(&world.get_resource::<Audio>().unwrap())
                     .try_send(AudioCommand::SetMasterVolume { volume })
                     .unwrap();
             });

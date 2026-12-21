@@ -97,7 +97,7 @@ impl Fixture {
         app.add_resource(WindowCommands::default());
         app.add_resource(WindowMenus::default());
         app.add_resource(WindowInputFrames::default());
-        app.add_resource(acacia_input::InputResource::new());
+        app.add_resource(acacia_input::Input::new());
         app.add_resource(LauncherState::new(controller, template_presets().unwrap(), engine));
         NativeScriptHost::expose_resource::<WindowInputFrames>(&mut app).unwrap();
         NativeScriptHost::expose_resource::<WindowCommands>(&mut app).unwrap();

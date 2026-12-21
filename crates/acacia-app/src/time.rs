@@ -168,14 +168,18 @@ impl core::error::Error for ClockError {}
 const GAME_INDEX: usize = 0;
 const REAL_INDEX: usize = 1;
 
-pub struct Time {
+/// Engine-side state behind [`Time`], reached cross-crate through `acacia_app::engine::TimeState`.
+pub struct TimeState {
     clocks: Vec<(ClockId, ClockState)>,
     frame_count: u64,
+    fixed_delta_secs: f32,
+    fixed_tick_count: u64,
+    fixed_elapsed_secs: f64,
     clock: Clock,
     updated_before_schedule: bool,
 }
 
-impl Time {
+impl TimeState {
     pub fn new() -> Self {
         Self {
             clocks: vec![
@@ -183,9 +187,24 @@ impl Time {
                 (ClockId::REAL, ClockState::default()),
             ],
             frame_count: 0,
+            fixed_delta_secs: acacia_ecs::DEFAULT_FIXED_DELTA_SECS,
+            fixed_tick_count: 0,
+            fixed_elapsed_secs: 0.0,
             clock: Clock::start(),
             updated_before_schedule: false,
         }
+    }
+
+    pub fn of(time: &Time) -> &Self {
+        &time.state
+    }
+
+    pub fn of_mut(time: &mut Time) -> &mut Self {
+        &mut time.state
+    }
+
+    pub fn into_time(self) -> Time {
+        Time { state: self }
     }
 
     pub fn advance_before_schedule(&mut self, delta: Duration) {
@@ -206,141 +225,50 @@ impl Time {
         self.updated_before_schedule = true;
     }
 
-    pub fn delta_secs(&self) -> f32 {
-        self.game().delta_secs
+    pub fn set_fixed_delta_secs(&mut self, fixed_delta_secs: f32) {
+        self.fixed_delta_secs = fixed_delta_secs;
     }
 
-    pub fn total_secs(&self) -> f64 {
-        self.game().elapsed_secs
+    pub fn advance_fixed_tick(&mut self, fixed_delta_secs: f32, tick_count: Option<u64>) {
+        assert!(
+            fixed_delta_secs.is_finite() && fixed_delta_secs > 0.0,
+            "fixed timestep must be finite and positive"
+        );
+        self.fixed_delta_secs = fixed_delta_secs;
+        self.fixed_tick_count = tick_count.unwrap_or_else(|| {
+            self.fixed_tick_count
+                .checked_add(1)
+                .expect("fixed simulation tick exhausted")
+        });
+        self.fixed_elapsed_secs += f64::from(fixed_delta_secs);
     }
 
-    pub fn unscaled_delta_secs(&self) -> f32 {
-        self.real().delta_secs
+    pub fn set_delta_secs(&mut self, delta_secs: f32) {
+        self.clocks[GAME_INDEX].1.delta_secs = delta_secs;
     }
 
-    pub fn unscaled_total_secs(&self) -> f64 {
-        self.real().elapsed_secs
+    pub fn set_total_secs(&mut self, total_secs: f64) {
+        self.clocks[GAME_INDEX].1.elapsed_secs = total_secs;
     }
 
-    pub fn frame_count(&self) -> u64 {
-        self.frame_count
+    pub fn set_unscaled_delta_secs(&mut self, delta_secs: f32) {
+        self.clocks[REAL_INDEX].1.delta_secs = delta_secs;
     }
 
-    /// Snapshot of the built-in `"game"` clock.
-    pub fn game(&self) -> ClockState {
-        self.clocks[GAME_INDEX].1
+    pub fn set_unscaled_total_secs(&mut self, total_secs: f64) {
+        self.clocks[REAL_INDEX].1.elapsed_secs = total_secs;
     }
 
-    /// Snapshot of the built-in `"real"` clock (always `1.0x`, never paused).
-    pub fn real(&self) -> ClockState {
-        self.clocks[REAL_INDEX].1
+    pub fn set_frame_count(&mut self, frame_count: u64) {
+        self.frame_count = frame_count;
     }
 
-    /// Scale multiplier of the built-in `"game"` clock.
-    pub fn time_scale(&self) -> f32 {
-        self.game().scale
+    pub fn set_fixed_tick_count(&mut self, fixed_tick_count: u64) {
+        self.fixed_tick_count = fixed_tick_count;
     }
 
-    /// Set the scale multiplier of the built-in `"game"` clock.
-    pub fn set_scale(&mut self, scale: f32) -> Result<(), ClockError> {
-        self.set_clock_scale(ClockId::GAME, scale)
-    }
-
-    /// Whether the built-in `"game"` clock is paused.
-    pub fn paused(&self) -> bool {
-        self.game().paused
-    }
-
-    /// Pause or unpause the built-in `"game"` clock.
-    pub fn set_paused(&mut self, paused: bool) {
-        let _ = self.set_clock_paused(ClockId::GAME, paused);
-    }
-
-    /// Add a custom clock initialized to `scale = 1.0`, unpaused, zero elapsed.
-    pub fn add_clock(&mut self, id: ClockId) -> Result<(), ClockError> {
-        if self.contains_clock(id) {
-            return Err(ClockError::AlreadyExists(id));
-        }
-        self.clocks.push((id, ClockState::default()));
-        Ok(())
-    }
-
-    /// Return the state of `id`, adding it with default settings if absent.
-    pub fn ensure_clock(&mut self, id: ClockId) -> ClockState {
-        if let Some(state) = self.clock(id) {
-            return state;
-        }
-        let state = ClockState::default();
-        self.clocks.push((id, state));
-        state
-    }
-
-    /// Remove a custom clock from the table. Built-in clocks (`"game"`, `"real"`)
-    /// cannot be removed.
-    pub fn remove_clock(&mut self, id: ClockId) -> Result<ClockState, ClockError> {
-        if id.is_game() || id.is_real() {
-            return Err(ClockError::CannotRemoveBuiltin(id));
-        }
-        let pos = self.clocks[2..]
-            .iter()
-            .position(|(existing, _)| *existing == id)
-            .ok_or(ClockError::NotFound(id))?;
-        Ok(self.clocks.remove(pos + 2).1)
-    }
-
-    /// Whether `id` exists in the clock table.
-    pub fn contains_clock(&self, id: ClockId) -> bool {
-        self.clock(id).is_some()
-    }
-
-    /// Look up a clock's current state by id.
-    pub fn clock(&self, id: ClockId) -> Option<ClockState> {
-        if id.is_game() {
-            return Some(self.clocks[GAME_INDEX].1);
-        }
-        if id.is_real() {
-            return Some(self.clocks[REAL_INDEX].1);
-        }
-        self.clocks[2..]
-            .iter()
-            .find_map(|(existing, state)| (*existing == id).then_some(*state))
-    }
-
-    /// Set the scale multiplier of clock `id`. Rejects `"real"` and non-finite or
-    /// negative scales.
-    pub fn set_clock_scale(&mut self, id: ClockId, scale: f32) -> Result<(), ClockError> {
-        if !scale.is_finite() || scale < 0.0 {
-            return Err(ClockError::InvalidScale(scale));
-        }
-        if id.is_real() {
-            return Err(ClockError::ImmutableClock(ClockId::REAL));
-        }
-        let (_, state) = self
-            .clocks
-            .iter_mut()
-            .find(|(existing, _)| *existing == id)
-            .ok_or(ClockError::NotFound(id))?;
-        state.scale = scale;
-        Ok(())
-    }
-
-    /// Pause or unpause clock `id`. Rejects `"real"`.
-    pub fn set_clock_paused(&mut self, id: ClockId, paused: bool) -> Result<(), ClockError> {
-        if id.is_real() {
-            return Err(ClockError::ImmutableClock(ClockId::REAL));
-        }
-        let (_, state) = self
-            .clocks
-            .iter_mut()
-            .find(|(existing, _)| *existing == id)
-            .ok_or(ClockError::NotFound(id))?;
-        state.paused = paused;
-        Ok(())
-    }
-
-    /// Iterate over every clock id and its current state.
-    pub fn clocks(&self) -> impl Iterator<Item = (ClockId, ClockState)> + '_ {
-        self.clocks.iter().copied()
+    pub fn set_fixed_elapsed_secs(&mut self, fixed_elapsed_secs: f64) {
+        self.fixed_elapsed_secs = fixed_elapsed_secs;
     }
 
     fn apply_raw_delta(&mut self, raw_delta_f32: f32, raw_delta_f64: f64) {
@@ -365,7 +293,7 @@ impl Time {
 }
 
 #[cfg(feature = "std")]
-impl Time {
+impl TimeState {
     pub fn update(&mut self) {
         self.update_now();
         self.updated_before_schedule = false;
@@ -397,7 +325,7 @@ impl Time {
 }
 
 #[cfg(not(feature = "std"))]
-impl Time {
+impl TimeState {
     /// Update time before a schedule runs.
     ///
     /// Without the `std` feature time only advances through
@@ -409,6 +337,175 @@ impl Time {
         }
 
         self.zero_deltas();
+    }
+}
+
+impl Default for TimeState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+pub struct Time {
+    pub(crate) state: TimeState,
+}
+
+impl Time {
+    pub fn new() -> Self {
+        Self {
+            state: TimeState::new(),
+        }
+    }
+
+    pub fn delta_secs(&self) -> f32 {
+        self.game().delta_secs
+    }
+
+    pub fn total_secs(&self) -> f64 {
+        self.game().elapsed_secs
+    }
+
+    pub fn unscaled_delta_secs(&self) -> f32 {
+        self.real().delta_secs
+    }
+
+    pub fn unscaled_total_secs(&self) -> f64 {
+        self.real().elapsed_secs
+    }
+
+    pub fn fixed_delta_time(&self) -> f32 {
+        self.state.fixed_delta_secs
+    }
+
+    pub fn frame_count(&self) -> u64 {
+        self.state.frame_count
+    }
+
+    pub fn fixed_tick_count(&self) -> u64 {
+        self.state.fixed_tick_count
+    }
+
+    pub fn fixed_elapsed_time(&self) -> f64 {
+        self.state.fixed_elapsed_secs
+    }
+
+    /// Snapshot of the built-in `"game"` clock.
+    pub fn game(&self) -> ClockState {
+        self.state.clocks[GAME_INDEX].1
+    }
+
+    /// Snapshot of the built-in `"real"` clock (always `1.0x`, never paused).
+    pub fn real(&self) -> ClockState {
+        self.state.clocks[REAL_INDEX].1
+    }
+
+    /// Scale multiplier of the built-in `"game"` clock.
+    pub fn time_scale(&self) -> f32 {
+        self.game().scale
+    }
+
+    /// Set the scale multiplier of the built-in `"game"` clock.
+    pub fn set_scale(&mut self, scale: f32) -> Result<(), ClockError> {
+        self.set_clock_scale(ClockId::GAME, scale)
+    }
+
+    /// Whether the built-in `"game"` clock is paused.
+    pub fn paused(&self) -> bool {
+        self.game().paused
+    }
+
+    /// Pause or unpause the built-in `"game"` clock.
+    pub fn set_paused(&mut self, paused: bool) {
+        let _ = self.set_clock_paused(ClockId::GAME, paused);
+    }
+
+    /// Add a custom clock initialized to `scale = 1.0`, unpaused, zero elapsed.
+    pub fn add_clock(&mut self, id: ClockId) -> Result<(), ClockError> {
+        if self.contains_clock(id) {
+            return Err(ClockError::AlreadyExists(id));
+        }
+        self.state.clocks.push((id, ClockState::default()));
+        Ok(())
+    }
+
+    /// Return the state of `id`, adding it with default settings if absent.
+    pub fn ensure_clock(&mut self, id: ClockId) -> ClockState {
+        if let Some(state) = self.clock(id) {
+            return state;
+        }
+        let state = ClockState::default();
+        self.state.clocks.push((id, state));
+        state
+    }
+
+    /// Remove a custom clock from the table. Built-in clocks (`"game"`, `"real"`)
+    /// cannot be removed.
+    pub fn remove_clock(&mut self, id: ClockId) -> Result<ClockState, ClockError> {
+        if id.is_game() || id.is_real() {
+            return Err(ClockError::CannotRemoveBuiltin(id));
+        }
+        let pos = self.state.clocks[2..]
+            .iter()
+            .position(|(existing, _)| *existing == id)
+            .ok_or(ClockError::NotFound(id))?;
+        Ok(self.state.clocks.remove(pos + 2).1)
+    }
+
+    /// Whether `id` exists in the clock table.
+    pub fn contains_clock(&self, id: ClockId) -> bool {
+        self.clock(id).is_some()
+    }
+
+    /// Look up a clock's current state by id.
+    pub fn clock(&self, id: ClockId) -> Option<ClockState> {
+        if id.is_game() {
+            return Some(self.state.clocks[GAME_INDEX].1);
+        }
+        if id.is_real() {
+            return Some(self.state.clocks[REAL_INDEX].1);
+        }
+        self.state.clocks[2..]
+            .iter()
+            .find_map(|(existing, state)| (*existing == id).then_some(*state))
+    }
+
+    /// Set the scale multiplier of clock `id`. Rejects `"real"` and non-finite or
+    /// negative scales.
+    pub fn set_clock_scale(&mut self, id: ClockId, scale: f32) -> Result<(), ClockError> {
+        if !scale.is_finite() || scale < 0.0 {
+            return Err(ClockError::InvalidScale(scale));
+        }
+        if id.is_real() {
+            return Err(ClockError::ImmutableClock(ClockId::REAL));
+        }
+        let (_, state) = self
+            .state
+            .clocks
+            .iter_mut()
+            .find(|(existing, _)| *existing == id)
+            .ok_or(ClockError::NotFound(id))?;
+        state.scale = scale;
+        Ok(())
+    }
+
+    /// Pause or unpause clock `id`. Rejects `"real"`.
+    pub fn set_clock_paused(&mut self, id: ClockId, paused: bool) -> Result<(), ClockError> {
+        if id.is_real() {
+            return Err(ClockError::ImmutableClock(ClockId::REAL));
+        }
+        let (_, state) = self
+            .state
+            .clocks
+            .iter_mut()
+            .find(|(existing, _)| *existing == id)
+            .ok_or(ClockError::NotFound(id))?;
+        state.paused = paused;
+        Ok(())
+    }
+
+    /// Iterate over every clock id and its current state.
+    pub fn clocks(&self) -> impl Iterator<Item = (ClockId, ClockState)> + '_ {
+        self.state.clocks.iter().copied()
     }
 }
 

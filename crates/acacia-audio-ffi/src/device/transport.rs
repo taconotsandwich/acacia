@@ -4,7 +4,6 @@
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
-use acacia_scripting_core::ffi::access::read_resource;
 
 use super::FFI_ERROR_BOOL;
 use super::voice::with_audio_state_mut;
@@ -13,7 +12,7 @@ use acacia_audio_core::AudioVoiceId;
 use acacia_audio_device::AudioState;
 
 fn read<T>(operation: impl FnOnce(&AudioState) -> T) -> Result<T, StatusCode> {
-    read_resource::<AudioState, _>(operation).inspect_err(|_| {
+    crate::read_audio(operation).inspect_err(|_| {
         set_last_error("AudioState resource or world not found");
     })
 }

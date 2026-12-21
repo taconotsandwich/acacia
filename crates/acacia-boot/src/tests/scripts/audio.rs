@@ -11,7 +11,7 @@ fn boot_scripts_resolve_audio_resources_and_notices_with_host_layouts() {
         assert_eq!(access.align(), align_of::<R>());
     }
     let resources = build_resource_access_registry();
-    check::<acacia_audio::AudioState>(&resources, "AudioState");
+    check::<acacia_audio::Audio>(&resources, "Audio");
     check::<acacia_audio::AudioMixer>(&resources, "AudioMixer");
     check::<acacia_audio::AudioEvents>(&resources, "AudioEvents");
     check::<acacia_audio::BeatClock>(&resources, "BeatClock");

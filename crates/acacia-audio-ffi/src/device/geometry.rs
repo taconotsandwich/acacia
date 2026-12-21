@@ -2,11 +2,10 @@ use super::{status_from_audio_error, voice::with_audio_state_mut};
 use crate::conversions::{FromFfi, IntoFfi};
 use crate::ffi_types::FfiAudioGeometryOcclusionOptions;
 use acacia_audio_core::AudioVoiceId;
-use acacia_audio_device::AudioState;
 use acacia_audio_spatial::geometry::AudioGeometryOcclusion;
 use acacia_ffi_abi::{ArgError, In, Out};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::{StatusCode, ffi::access::read_resource};
 
 /// A null `options` disables automatic occlusion.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -46,7 +45,7 @@ pub extern "C" fn acacia_audio_voice_get_geometry_occlusion(
                 return report(name, ArgError::Null { len: None });
             }
         }
-        match read_resource::<AudioState, _>(|audio| audio.voice_geometry_occlusion(AudioVoiceId(voice)))
+        match crate::read_audio(|audio| audio.voice_geometry_occlusion(AudioVoiceId(voice)))
             .and_then(|result| result.map_err(status_from_audio_error))
         {
             Ok(result) => {

@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioEvent, AudioEventInspection, AudioEvents, AudioInspection, AudioLiveEdit, AudioMixer, AudioMixerSettings,
-    AudioPlugin, AudioState,
+    Audio, AudioEvent, AudioEventInspection, AudioEvents, AudioInspection, AudioLiveEdit, AudioMixer,
+    AudioMixerSettings, AudioPlugin, engine::AudioState,
 };
 use acacia_audio_mixer::config::db_to_linear;
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
@@ -111,7 +111,7 @@ impl Audio {
         let state = std::mem::replace(&mut self.state, placeholder_state);
         let mixer = std::mem::replace(&mut self.mixer, placeholder_mixer);
         let events = std::mem::replace(&mut self.events, placeholder_events);
-        self.app.world.insert_resource(state);
+        self.app.world.insert_resource(state.into_audio());
         self.app.world.insert_resource(mixer);
         self.app.world.insert_resource(events);
         game.drain(&mut self.app.world, self.frame_count);

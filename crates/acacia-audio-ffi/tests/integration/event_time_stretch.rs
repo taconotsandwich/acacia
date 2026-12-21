@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn parameter_ffi_drives_authored_transposition_without_changing_base_controls() {
     let (mut world, rx) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
+    let events = AudioEvents::new(AudioState::of(&world.resource::<Audio>()), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
     let voice_id = enter_world(&mut world, |scope| {
         let asset = configured_asset(|definition| {
@@ -56,8 +56,7 @@ fn parameter_ffi_drives_authored_transposition_without_changing_base_controls() 
     })
     .expect("no world is bound");
     assert_eq!(
-        world
-            .resource::<AudioState>()
+        AudioState::of(&world.resource::<Audio>())
             .time_stretch(voice_id)
             .unwrap()
             .transpose_semitones,
@@ -68,7 +67,7 @@ fn parameter_ffi_drives_authored_transposition_without_changing_base_controls() 
 #[test]
 fn event_processing_ffi_validates_preserves_and_reaches_prepared_voices() {
     let (mut world, rx) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
+    let events = AudioEvents::new(AudioState::of(&world.resource::<Audio>()), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
     let (id, voice_id) = enter_world(&mut world, |scope| {
         let definition = asset();
@@ -118,7 +117,9 @@ fn event_processing_ffi_validates_preserves_and_reaches_prepared_voices() {
     })
     .expect("no world is bound");
     assert_eq!(
-        world.resource::<AudioState>().time_stretch(voice_id).unwrap(),
+        AudioState::of(&world.resource::<Audio>())
+            .time_stretch(voice_id)
+            .unwrap(),
         AudioTimeStretchOptions {
             tempo: 0.5,
             transpose_semitones: -3.0,

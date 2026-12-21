@@ -1,10 +1,10 @@
-use super::InputResource;
+use super::InputState;
 use crate::rebind::parts;
 use crate::rebind::slots::{BindingIdentity, BindingSlotKey, bindings_for_action, find_binding};
 use crate::rebind::{BindingError, InputBindingSlot, InputCompositePart};
 use crate::{ActionId, InputUser};
 
-impl InputResource {
+impl InputState {
     pub fn binding_count(&self, user: InputUser, action: ActionId, scheme: &str) -> Result<usize, BindingError> {
         self.user(user)?;
         Ok(bindings_for_action(&self.action_maps, action)

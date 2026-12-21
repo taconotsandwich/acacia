@@ -577,6 +577,7 @@ impl Windows {
     }
 }
 
+pub mod engine;
 pub mod script;
 
 #[cfg(test)]

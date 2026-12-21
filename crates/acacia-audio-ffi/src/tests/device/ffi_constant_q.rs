@@ -38,7 +38,7 @@ fn read(out: &mut FfiAudioConstantQSnapshot, magnitudes: &mut [f32; 26], phases:
 fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
     use acacia_audio_analysis::AudioSpectrumOptions;
     use acacia_audio_core::BusId;
-    use acacia_audio_device::{AudioMixer, AudioState};
+    use acacia_audio_device::{Audio, AudioMixer, AudioState};
     use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let config = AudioMixerSettings::default();

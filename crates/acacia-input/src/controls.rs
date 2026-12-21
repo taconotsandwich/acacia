@@ -14,8 +14,7 @@ pub struct InputActionMap {
 }
 
 impl InputActionMap {
-    #[doc(hidden)]
-    pub const fn from_generated(id: u64, name: &'static str) -> Self {
+    pub(crate) const fn from_generated(id: u64, name: &'static str) -> Self {
         Self { id: MapId(id), name }
     }
 
@@ -38,8 +37,7 @@ pub struct InputAction<T> {
 }
 
 impl<T> InputAction<T> {
-    #[doc(hidden)]
-    pub const fn from_generated(id: u64, path: &'static str) -> Self {
+    pub(crate) const fn from_generated(id: u64, path: &'static str) -> Self {
         Self {
             id: ActionId(id),
             path,
@@ -61,7 +59,7 @@ impl<T> InputAction<T> {
 
 impl<T: InputActionValue> InputAction<T> {
     /// The action's value in one user's intent log.
-    pub fn value(self, log: &IntentLog) -> T {
+    pub(crate) fn value(self, log: &IntentLog) -> T {
         T::from_value(&log.current_value(self.id))
     }
 }
@@ -133,12 +131,10 @@ pub trait InputMapFrame: Sized + 'static {
     /// The map the frame samples.
     const MAP: MapId;
 
-    #[doc(hidden)]
     fn from_sample(sample: &FixedFrameSample) -> Self;
 }
 
 impl FixedFrameSample {
-    #[doc(hidden)]
     pub fn action_value<T: InputActionValue>(&self, action: ActionId) -> T {
         self.actions.iter().find(|sample| sample.action == action).map_or_else(
             || T::from_value(&InputValue::None),
@@ -146,7 +142,6 @@ impl FixedFrameSample {
         )
     }
 
-    #[doc(hidden)]
     pub fn action_button(&self, action: ActionId) -> InputButtonState {
         self.actions
             .iter()

@@ -144,8 +144,7 @@ pub extern "C" fn acacia_test_animation_step(handle: u64, seconds: f32) -> bool 
                 let mut slot = slot.borrow_mut();
                 let (_, app) = slot.as_mut().filter(|(pinned, _)| *pinned == handle)?;
                 app.with_owner(|app| {
-                    app.world
-                        .resource_mut::<Time>()
+                    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
                         .advance_seconds_before_schedule(seconds);
                     app.update();
                 })

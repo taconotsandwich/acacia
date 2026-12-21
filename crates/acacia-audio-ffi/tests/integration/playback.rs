@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use acacia_audio::AudioCodec;
-use acacia_audio::{AudioClip, AudioClipData, AudioClipLoadType, AudioCommand, AudioState};
+use acacia_audio::{Audio, AudioClip, AudioClipData, AudioClipLoadType, AudioCommand, engine::AudioState};
 use acacia_audio_ffi::{FfiAudioPlayOptions, acacia_audio_play};
 use acacia_core::AssetId;
 use acacia_ffi_abi::Out;
@@ -89,8 +89,7 @@ fn play_invalid_handle_returns_invalid() {
 #[test]
 fn play_full_command_queue_returns_pool_full_and_sets_error() {
     let (mut world, _rx) = audio_world_with_queue_capacity(1);
-    world
-        .resource::<AudioState>()
+    AudioState::of(&world.resource::<Audio>())
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .unwrap();
     enter_world(&mut world, |_| {

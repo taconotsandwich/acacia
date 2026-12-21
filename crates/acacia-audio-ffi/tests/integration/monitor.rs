@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioRenderState, AudioState, Waveform,
+    Audio, AudioClip, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioRenderState, Waveform, engine::AudioState,
 };
 use acacia_audio_ffi::ffi_types::{FfiAudioVoiceMarker, FfiAudioVoiceStatus};
 use acacia_audio_ffi::*;
@@ -36,7 +36,7 @@ fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
     });
     app.add_plugin(AudioPlugin::without_output());
     let clip = AudioClip::generated(Waveform::Sine, 440.0, 1.0, 48_000);
-    let audio = app.world.resource_mut::<AudioState>();
+    let audio = AudioState::of_mut(app.world.resource_mut::<Audio>());
     let low = audio
         .play(
             &clip,
@@ -57,16 +57,15 @@ fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
         .unwrap();
     let handle = enter_world(&mut app.world, |scope| {
         let handle = written(|out| acacia_audio_voice_monitor_acquire(low.0, out)).unwrap();
-        scope.with_mut(|world| world.resource::<AudioState>().render(16).unwrap());
+        scope.with_mut(|world| AudioState::of(&world.resource::<Audio>()).render(16).unwrap());
         assert_eq!(acacia_audio_voice_get_state(low.0), 4);
         assert_eq!(read(handle).state, AudioRenderState::Virtualized as u8);
         assert_eq!(read(handle).position_seconds, 16.0 / 48_000.0);
         scope.with_mut(|world| {
-            world
-                .resource_mut::<AudioState>()
+            AudioState::of_mut(world.resource_mut::<Audio>())
                 .stop(high, acacia_audio::Fade::NONE)
                 .unwrap();
-            world.resource::<AudioState>().render(16).unwrap();
+            AudioState::of(&world.resource::<Audio>()).render(16).unwrap();
         });
         assert_eq!(acacia_audio_voice_get_state(low.0), 1);
         assert_eq!(read(handle).state, AudioRenderState::Playing as u8);
@@ -84,9 +83,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
     app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     let clip = AudioClip::generated(Waveform::Sine, 440.0, 0.002, 48_000);
-    let voice = app
-        .world
-        .resource_mut::<AudioState>()
+    let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {
@@ -101,9 +98,13 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
         assert_ne!(first, second);
         assert_eq!(read(first).state, AudioRenderState::Pending as u8);
         scope.with_mut(|world| {
-            world.resource::<AudioState>().render(128).unwrap();
-            world.resource_mut::<AudioState>().reconcile_voices();
-            assert!(world.resource::<AudioState>().voice_monitor(voice).is_none());
+            AudioState::of(&world.resource::<Audio>()).render(128).unwrap();
+            AudioState::of_mut(world.resource_mut::<Audio>()).reconcile_voices();
+            assert!(
+                AudioState::of(&world.resource::<Audio>())
+                    .voice_monitor(voice)
+                    .is_none()
+            );
         });
         assert_eq!(
             kept(123, |out| acacia_audio_voice_monitor_acquire(voice.0, out)),
@@ -147,8 +148,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
 fn retained_monitor_reports_shutdown_and_rejects_missing_resources() {
     let (mut world, _rx) = super::support::voice_world();
     let clip = AudioClip::generated(Waveform::Sine, 440.0, 1.0, 48_000);
-    let voice = world
-        .resource_mut::<AudioState>()
+    let voice = AudioState::of_mut(world.resource_mut::<Audio>())
         .play(&clip, &AudioPlayOptions::default())
         .unwrap();
     let handle = enter_world(&mut world, |_| {

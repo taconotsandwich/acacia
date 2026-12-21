@@ -205,8 +205,7 @@ pub(crate) fn particle_scene(gpu: &GpuDevice, scale: ParticleScale, trail: bool)
         .collect();
     let steps = (PARTICLE_LIFETIME / PARTICLE_STEP) as usize + 15;
     for _ in 0..steps {
-        app.world
-            .resource_mut::<Time>()
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>())
             .advance_seconds_before_schedule(PARTICLE_STEP);
         app.run_frame(FrameExecution::UpdateOnly);
     }

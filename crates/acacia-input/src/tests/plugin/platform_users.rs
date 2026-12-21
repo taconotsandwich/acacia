@@ -18,7 +18,7 @@ fn platform_pads(
         .collect()
 }
 
-fn platform_poll(input: &mut InputResource, devices: Vec<InputDeviceDescription>, pressed: &[u32]) {
+fn platform_poll(input: &mut InputState, devices: Vec<InputDeviceDescription>, pressed: &[u32]) {
     let mut provider = MockProvider::with_devices(devices);
     for device in pressed {
         provider.enqueue(QueuedInputEvent {
@@ -31,17 +31,17 @@ fn platform_poll(input: &mut InputResource, devices: Vec<InputDeviceDescription>
     input.poll_tick(0.125).unwrap();
 }
 
-fn platform_fixture(devices: &[InputDeviceDescription]) -> InputResource {
+fn platform_fixture(devices: &[InputDeviceDescription]) -> InputState {
     let mut input = users_fixture();
     input.set_provider(Box::new(MockProvider::with_devices(devices.to_vec())));
     input
 }
 
-fn paired(input: &InputResource, user: crate::InputUser) -> Vec<InputDeviceId> {
+fn paired(input: &InputState, user: crate::InputUser) -> Vec<InputDeviceId> {
     input.user(user).unwrap().paired_devices().collect()
 }
 
-fn unpaired_uses(input: &InputResource) -> Vec<InputDeviceId> {
+fn unpaired_uses(input: &InputState) -> Vec<InputDeviceId> {
     input
         .pending_unpaired_device_uses
         .iter()
@@ -49,7 +49,7 @@ fn unpaired_uses(input: &InputResource) -> Vec<InputDeviceId> {
         .collect()
 }
 
-fn fire_pressed(input: &InputResource, user: crate::InputUser) -> bool {
+fn fire_pressed(input: &InputState, user: crate::InputUser) -> bool {
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     input.user(user).unwrap().intent_log.is_pressed(fire)
 }

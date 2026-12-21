@@ -222,13 +222,12 @@ fn empty() -> FfiAudioModulator {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_modulation_latency_frames() -> i32 {
     acacia_ffi_abi::guard(|| {
-        acacia_scripting_core::ffi::access::read_resource::<AudioState, _>(AudioState::modulation_latency_frames)
-            .map_or_else(
-                |_| {
-                    acacia_scripting_core::error_buffer::set_last_error("AudioState resource or world not found");
-                    -1
-                },
-                |frames| frames as i32,
-            )
+        crate::read_audio(AudioState::modulation_latency_frames).map_or_else(
+            |_| {
+                acacia_scripting_core::error_buffer::set_last_error("AudioState resource or world not found");
+                -1
+            },
+            |frames| frames as i32,
+        )
     })
 }

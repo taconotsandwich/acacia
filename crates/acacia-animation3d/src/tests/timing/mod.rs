@@ -262,7 +262,7 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
 }
 
 fn tick(app: &mut App, dt: f32, execution: FrameExecution) {
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(dt);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(dt);
     app.schedule.run_frame(&mut app.world, execution);
 }
 

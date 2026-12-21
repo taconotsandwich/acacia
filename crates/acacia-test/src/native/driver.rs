@@ -198,9 +198,9 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
         }
         test.owner = Some(cx.entity());
         test.context.phase = phase;
-        match cx.resource::<acacia_script_rs::script::TimeResource>() {
+        match cx.resource::<acacia_script_rs::script::Time>() {
             Some(time) => {
-                test.context.frame = time.frame_count;
+                test.context.frame = time.frame_count();
             }
             _ => {
                 if phase == TestPhase::Update {
@@ -219,8 +219,8 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
             }
         }
         let clock = cx
-            .resource::<acacia_script_rs::script::TimeResource>()
-            .map(|time| (time.delta_time, time.fixed_delta_time));
+            .resource::<acacia_script_rs::script::Time>()
+            .map(|time| (time.delta_secs(), time.fixed_delta_time()));
         test.context.input.sync_clock(test.context.frame, clock);
         if phase == TestPhase::Update {
             test.context.capture_events(cx);

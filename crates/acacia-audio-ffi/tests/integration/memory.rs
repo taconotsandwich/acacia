@@ -1,5 +1,5 @@
 use super::support::{MemoryHandle, audio_world, kept, make_audio_handle, runtime_memory, written};
-use acacia_audio::{AudioMemoryCategory, AudioState};
+use acacia_audio::{Audio, AudioMemoryCategory, engine::AudioState};
 use acacia_audio_ffi::ffi_types::FfiAudioMemoryUsage;
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
@@ -122,7 +122,7 @@ fn memory_category_and_pointer_validation_leave_output_and_limits_unchanged() {
 #[test]
 fn retained_memory_handles_keep_their_runtime_and_work_without_a_world() {
     let (mut world, _) = audio_world();
-    let original = world.resource::<AudioState>().memory();
+    let original = AudioState::of(&world.resource::<Audio>()).memory();
     let (first, second) = enter_world(&mut world, |_| (runtime_memory(), runtime_memory())).expect("no world is bound");
     drop(world);
     let (mut replacement, _) = audio_world();

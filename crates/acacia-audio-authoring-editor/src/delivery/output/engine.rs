@@ -2,7 +2,7 @@
 //! so what the panel lets through is what the engine takes.
 
 use acacia_app::App;
-use acacia_audio::{AudioMixer, AudioMixerSettings, AudioPlugin, AudioState};
+use acacia_audio::{Audio, AudioMixer, AudioMixerSettings, AudioPlugin, engine::AudioState};
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_loader::AssetLoaderPlugin;
 
@@ -37,9 +37,10 @@ pub(super) fn open_rows(app: &App, config: &AudioMixerSettings) -> Result<(), St
         ));
     }
     let resources = app.world.resources();
-    let mut state = resources
-        .borrow_mut::<AudioState>()
+    let mut audio = resources
+        .borrow_mut::<Audio>()
         .ok_or("The engine has no audio state.")?;
+    let state = AudioState::of_mut(&mut audio);
     let mut mixer = resources.borrow_mut::<AudioMixer>().ok_or("The engine has no mixer.")?;
     for row in &config.secondary_outputs {
         row.output_config()

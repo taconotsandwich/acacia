@@ -2,18 +2,15 @@ use super::common::{action_value_to_ffi_control_value, validated_control_value};
 use super::names::name;
 use crate::ffi_types::FfiControlValue;
 use acacia_ffi_abi::{ArgError, Out, query_out_slice};
-use acacia_input::{ControlId, InputDeviceId, InputProvider, InputResource, InputValue};
-use acacia_scripting_core::ffi::access::{read_resource, write_resource};
+use acacia_input::{ControlId, InputDeviceId, InputProvider, InputValue};
 use acacia_scripting_core::{StatusCode, report};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_connected(device: u32) -> u8 {
     acacia_ffi_abi::guard(|| {
-        read_resource::<InputResource, _>(|input| {
-            u8::from(input.providers.devices().iter().any(|info| info.id.0 == device))
-        })
-        .unwrap_or(0)
+        crate::read_input(|input| u8::from(input.providers.devices().iter().any(|info| info.id.0 == device)))
+            .unwrap_or(0)
     })
 }
 
@@ -22,7 +19,7 @@ pub extern "C" fn acacia_input_device_connected(device: u32) -> u8 {
 pub extern "C" fn acacia_input_device_user(device: u32) -> i32 {
     acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((device), -1, {
-            read_resource::<InputResource, _>(|input| {
+            crate::read_input(|input| {
                 input
                     .users()
                     .find(|user| {
@@ -42,7 +39,7 @@ pub extern "C" fn acacia_input_device_user(device: u32) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_layout(device: u32) -> u32 {
     acacia_ffi_abi::guard(|| {
-        write_resource::<InputResource, _>(|input| {
+        crate::write_input(|input| {
             let layout = input
                 .providers
                 .devices()
@@ -64,7 +61,7 @@ pub extern "C" fn acacia_input_device_control_path(device: u32, index: i32) -> u
         if index < 0 {
             return 0;
         }
-        write_resource::<InputResource, _>(|input| {
+        crate::write_input(|input| {
             let path = input
                 .providers
                 .devices()
@@ -107,7 +104,7 @@ pub unsafe extern "C" fn acacia_input_device_control_usages(
                 return 0;
             }
         };
-        write_resource::<InputResource, _>(|input| {
+        crate::write_input(|input| {
             let Some(path) = name(input, control) else {
                 return 0;
             };
@@ -145,10 +142,8 @@ pub extern "C" fn acacia_input_device_control_edge(device: u32, control: u32, st
         if started > 1 {
             return 0;
         }
-        read_resource::<InputResource, _>(|input| {
-            u8::from(input.device_control_edge(InputDeviceId(device), control, started != 0))
-        })
-        .unwrap_or(0)
+        crate::read_input(|input| u8::from(input.device_control_edge(InputDeviceId(device), control, started != 0)))
+            .unwrap_or(0)
     })
 }
 
@@ -163,7 +158,7 @@ pub extern "C" fn acacia_input_read_device_control(
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
-        let value = read_resource::<InputResource, _>(|input| {
+        let value = crate::read_input(|input| {
             let value = control.checked_sub(1).map_or(InputValue::None, |id| {
                 input.device_control_value(InputDeviceId(device), ControlId(id))
             });

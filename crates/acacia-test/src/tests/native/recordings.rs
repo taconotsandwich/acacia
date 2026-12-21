@@ -1,6 +1,7 @@
 use acacia_ecs::FixedTimestep;
 use acacia_script_host::access::ResourceAccessRegistry;
-use acacia_script_time::time::TimeResource;
+use acacia_script_rs::script::Time;
+use acacia_script_time::time::TimeSnapshot;
 
 use super::*;
 use crate::{InputRecording, RecordedInput};
@@ -66,21 +67,30 @@ fn replay_world() -> (World, Arc<NativeScriptRegistry>, Entity) {
         .id;
     let (world, registry, driver) = execution::setup_configured(&id, |world, registry| {
         let mut resources = ResourceAccessRegistry::new();
-        resources.register::<TimeResource>();
+        resources.register::<Time>();
         resources.register::<FixedTimestep>();
         registry.set_resource_access(resources);
-        world.insert_resource(TimeResource {
-            delta_time: 0.02,
-            fixed_delta_time: 0.02,
-            ..Default::default()
-        });
+        world.insert_resource(
+            TimeSnapshot {
+                delta_time: 0.02,
+                fixed_delta_time: 0.02,
+                ..Default::default()
+            }
+            .to_time(),
+        );
         world.insert_resource(FixedTimestep::with_fixed_delta(0.02));
     });
     (world, registry, driver)
 }
 
+fn set_frame(world: &mut World, frame: u64) {
+    let mut snapshot = TimeSnapshot::from_time(&world.resource::<Time>());
+    snapshot.frame_count = frame;
+    world.insert_resource(snapshot.to_time());
+}
+
 fn update(world: &mut World, registry: &NativeScriptRegistry, frame: u64) {
-    world.resource_mut::<TimeResource>().frame_count = frame;
+    set_frame(world, frame);
     run_native_update(world, registry);
 }
 
@@ -88,7 +98,7 @@ fn update(world: &mut World, registry: &NativeScriptRegistry, frame: u64) {
 fn replay_from_fixed_waits_until_the_absolute_final_application_frame() {
     let (mut world, registry, _) = replay_world();
     update(&mut world, &registry, 1);
-    world.resource_mut::<TimeResource>().frame_count = 2;
+    set_frame(&mut world, 2);
     world.resource_mut::<FixedTimestep>().tick_count = 1;
     run_native_fixed_update(&mut world, &registry);
     assert_eq!(
@@ -113,7 +123,7 @@ fn replay_from_fixed_waits_until_the_absolute_final_application_frame() {
 fn cancellation_clears_replay_before_the_next_offset_is_pumped() {
     let (mut world, registry, _) = replay_world();
     update(&mut world, &registry, 1);
-    world.resource_mut::<TimeResource>().frame_count = 2;
+    set_frame(&mut world, 2);
     world.resource_mut::<FixedTimestep>().tick_count = 1;
     run_native_fixed_update(&mut world, &registry);
     drain_commands();
@@ -131,7 +141,7 @@ fn cancellation_clears_replay_before_the_next_offset_is_pumped() {
 fn replay_rejects_backward_clock_without_injecting_later_commands() {
     let (mut world, registry, _) = replay_world();
     update(&mut world, &registry, 1);
-    world.resource_mut::<TimeResource>().frame_count = 2;
+    set_frame(&mut world, 2);
     world.resource_mut::<FixedTimestep>().tick_count = 1;
     run_native_fixed_update(&mut world, &registry);
     drain_commands();

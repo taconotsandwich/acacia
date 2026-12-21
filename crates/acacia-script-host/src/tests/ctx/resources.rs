@@ -61,10 +61,7 @@ fn resources_read_and_mutate_through_generics() {
 #[test]
 fn canonical_resource_name_is_the_bare_type_ident() {
     assert_eq!(crate::access::resource_name::<Score>(), "Score");
-    assert_eq!(
-        crate::access::resource_name::<acacia_script_time::time::TimeResource>(),
-        "TimeResource"
-    );
+    assert_eq!(crate::access::resource_name::<acacia_app::Time>(), "Time");
 }
 
 /// A resource the host never exposed has no cross-boundary identity, so it reads

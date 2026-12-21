@@ -51,9 +51,9 @@ fn options(voice: u32, copied: &mut FfiAudioAmbisonicOptions, present: &mut u8) 
 
 #[test]
 fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
-    use acacia_audio::{AmbisonicFormat, AudioMixerSettings, AudioSource2D, AudioSource3D, AudioState};
+    use acacia_audio::{AmbisonicFormat, Audio, AudioMixerSettings, AudioSource2D, AudioSource3D, engine::AudioState};
     use acacia_audio_mixer::mixer::state::MixerEngine;
-    use acacia_ecs::{WorldTransform2D, WorldTransform3D};
+    use acacia_ecs::WorldTransform3D;
     use glam::{Quat, Vec3};
     for dimension in [2, 3] {
         let (mut world, rx) = super::support::source_world();
@@ -67,19 +67,13 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
             world.add_component(entity, AudioSource3D::default());
             world.add_component(
                 entity,
-                WorldTransform3D {
-                    rotation,
-                    ..Default::default()
-                },
+                acacia_ecs::engine::world_transform_3d(Vec3::ZERO, rotation, Vec3::ONE),
             );
         } else {
             world.add_component(entity, AudioSource2D::default());
             world.add_component(
                 entity,
-                WorldTransform2D {
-                    rotation: std::f32::consts::PI,
-                    ..Default::default()
-                },
+                acacia_ecs::engine::world_transform_2d(glam::Vec2::ZERO, std::f32::consts::PI, glam::Vec2::ONE),
             );
         }
         let frame = if dimension == 3 {
@@ -174,7 +168,8 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
             );
             if dimension == 3 {
                 scope.with_mut(|world| {
-                    world.get_component_mut::<WorldTransform3D>(entity).unwrap().rotation = rotation * rotation;
+                    let wt = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+                    *wt = acacia_ecs::engine::world_transform_3d(wt.position(), rotation * rotation, wt.scale());
                 });
                 let attached_3d = acacia_audio_ffi::ffi_types::FfiAudioPlacement {
                     entity: entity.into(),
@@ -193,8 +188,13 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
                 assert_eq!(acacia_audio_voice_set_placement(voice, Some(&origin)), StatusCode::Ok);
                 render([0.0, 1.0]);
                 scope.with_mut(|world| {
-                    assert!(world.resource::<AudioState>().tracked_audio_sources.is_empty());
-                    world.get_component_mut::<WorldTransform3D>(entity).unwrap().position = Vec3::NAN;
+                    assert!(
+                        AudioState::of(&world.resource::<Audio>())
+                            .tracked_audio_sources
+                            .is_empty()
+                    );
+                    let wt = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+                    *wt = acacia_ecs::engine::world_transform_3d(Vec3::NAN, wt.rotation(), wt.scale());
                 });
                 assert_eq!(
                     acacia_audio_voice_set_placement(voice, Some(&attached_3d)),

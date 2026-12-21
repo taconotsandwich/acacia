@@ -37,7 +37,7 @@ impl UIMountedExtension for VideoUIExtension {
 }
 
 #[cfg(feature = "audio")]
-type OptionalAudioState<'a> = Option<&'a acacia_audio::AudioState>;
+type OptionalAudioState<'a> = Option<&'a acacia_audio::engine::AudioState>;
 #[cfg(not(feature = "audio"))]
 type OptionalAudioState<'a> = ();
 

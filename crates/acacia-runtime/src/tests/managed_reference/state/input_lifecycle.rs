@@ -37,7 +37,7 @@ fn reloaded_script_subscribes_again_from_awake() {
     assert_eq!(script_i32(&app.world, entity, &layout, "JumpStarts"), 1);
 
     let joined = {
-        let input = app.world.resource_mut::<acacia_input::InputResource>();
+        let input = acacia_input::engine::InputState::of_mut(app.world.resource_mut::<acacia_input::Input>());
         input.set_provider(Box::new(acacia_input::provider::MockProvider::with_keyboard_and_mouse()));
         let user = input.add_user().unwrap();
         input.pair(user, acacia_input::InputDeviceId(1)).unwrap();
@@ -49,8 +49,7 @@ fn reloaded_script_subscribes_again_from_awake() {
     assert_eq!(reload.reattached_scripts, 1);
     assert_eq!(script_i32(&app.world, entity, &layout, "AwakeCount"), 2);
     assert_eq!(
-        app.world
-            .resource::<acacia_input::InputResource>()
+        acacia_input::engine::InputState::of(&app.world.resource::<acacia_input::Input>())
             .user(joined)
             .unwrap()
             .paired_devices()
@@ -65,7 +64,8 @@ fn reloaded_script_subscribes_again_from_awake() {
         crate::teardown_managed_play(&mut app.world).expect("shutdown managed play runtime"),
         1
     );
-    let input = app.world.resource::<acacia_input::InputResource>();
+    let input_res = app.world.resource::<acacia_input::Input>();
+    let input = acacia_input::engine::InputState::of(&input_res);
     assert_eq!(input.users().count(), 1);
     assert!(input.user(joined).is_err());
     assert_eq!(input.primary().paired_devices().count(), 0);
@@ -77,7 +77,7 @@ fn reloaded_script_subscribes_again_from_awake() {
     feature = "acacia-audio",
     feature = "acacia-video"
 ))]
-fn jump_input() -> acacia_input::InputResource {
+fn jump_input() -> acacia_input::Input {
     use acacia_binary::Value;
 
     fn table<const N: usize>(entries: [(&str, Value); N]) -> Value {
@@ -99,7 +99,7 @@ fn jump_input() -> acacia_input::InputResource {
     let gameplay = table([("actions", table([("Jump", jump)]))]);
     let config: acacia_input::config::InputConfig =
         acacia_binary::from_value(table([("maps", table([("Gameplay", gameplay)]))])).expect("decode jump input asset");
-    let mut input = acacia_input::InputResource::new();
+    let mut input = acacia_input::engine::InputState::new();
     let prepared = input
         .prepare_asset_maps("lifecycle-jump", &config)
         .expect("build jump input");
@@ -114,7 +114,7 @@ fn jump_input() -> acacia_input::InputResource {
             blocking: acacia_input::InputBlocking::None,
         })
         .expect("push gameplay context");
-    input
+    input.into_input()
 }
 
 /// Presses and releases Space over two frames, pumping managed events after each.
@@ -130,7 +130,7 @@ fn tap_jump(world: &mut acacia_ecs::World) {
             .remove_resource::<acacia_events::EngineEventQueue>()
             .unwrap_or_default();
         events.begin_frame();
-        let input = world.resource_mut::<acacia_input::InputResource>();
+        let input = acacia_input::engine::InputState::of_mut(world.resource_mut::<acacia_input::Input>());
         input.drive_keyboard_held(held);
         input.resolve_current_raw_state(1.0 / 60.0);
         input.publish_pending_engine_events(&mut events);
@@ -226,20 +226,16 @@ fn scheme_changes_dispatch_next_frame_in_order_before_action_callbacks() {
     app.add_plugins(acacia_app::MinimalPlugins);
     crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
-    let mut input = jump_input();
+    let mut input = acacia_input::engine::InputState::from_input(jump_input());
     // Project settings declare the schemes. Each needs only the queued
     // keyboard, so a manual choice stays available and a key press selects
     // the first.
     input.action_maps.schemes = [("keyboard_mouse", true), ("gamepad", false), ("touch", false)]
         .into_iter()
-        .map(|(name, default)| acacia_input::mapping::ControlScheme {
-            name: name.to_string(),
-            requires: vec!["Keyboard".to_string()],
-            default,
-        })
+        .map(|(name, default)| acacia_input::engine::control_scheme_new(name, vec!["Keyboard".to_string()], default))
         .collect();
     let queue = acacia_input::injection::InputQueue::install(&mut input);
-    app.world.insert_resource(input);
+    app.world.insert_resource(input.into_input());
     app.add_plugin(acacia_input::InputPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();
@@ -252,7 +248,7 @@ fn scheme_changes_dispatch_next_frame_in_order_before_action_callbacks() {
     app.update();
     assert_eq!(script_i32(&app.world, entity, &layout, "UpdateCount"), 1);
     assert_eq!(script_i32(&app.world, entity, &layout, "Trace"), 0);
-    let input = app.world.resource_mut::<acacia_input::InputResource>();
+    let input = app.world.resource_mut::<acacia_input::Input>();
     let primary = input.primary_user();
     input.set_scheme(primary, "gamepad").unwrap();
     input.set_scheme(primary, "touch").unwrap();
@@ -301,9 +297,9 @@ fn action_events_run_after_the_poll_and_before_update() {
     app.add_plugins(acacia_app::MinimalPlugins);
     crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
-    let mut input = jump_input();
+    let mut input = acacia_input::engine::InputState::from_input(jump_input());
     let queue = acacia_input::injection::InputQueue::install(&mut input);
-    app.world.insert_resource(input);
+    app.world.insert_resource(input.into_input());
     app.add_plugin(acacia_input::InputPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();
@@ -356,9 +352,9 @@ fn fixed_step_runs_before_fixed_update_on_every_step() {
     app.add_plugins(acacia_app::MinimalPlugins);
     crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
-    let mut input = jump_input();
+    let mut input = acacia_input::engine::InputState::from_input(jump_input());
     let queue = acacia_input::injection::InputQueue::install(&mut input);
-    app.world.insert_resource(input);
+    app.world.insert_resource(input.into_input());
     app.add_plugin(acacia_input::InputPlugin);
     app.world.insert_resource(field_map);
     // Two fixed steps in every frame.

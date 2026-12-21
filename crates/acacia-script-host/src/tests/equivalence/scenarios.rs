@@ -10,8 +10,8 @@
 use crate::test_prelude::*;
 use std::sync::Mutex;
 
+use acacia_app::Time;
 use acacia_ecs::{ActivityPolicyKind, Entity, Name, Parent, World};
-use acacia_script_time::time::TimeResource;
 
 use super::eq_record;
 use super::{
@@ -44,7 +44,7 @@ struct Mover {
 impl Update for Mover {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let v = cx.get::<Velocity>().map(|c| c.v).unwrap_or(0.0);
-        let dt = cx.resource::<TimeResource>().map(|t| t.delta_time).unwrap_or(0.0);
+        let dt = cx.resource::<Time>().map(|t| t.delta_secs()).unwrap_or(0.0);
         self.integrated += v * dt;
         if let Some(p) = cx.get_mut::<Position>() {
             p.x += v * dt;

@@ -1,5 +1,5 @@
 use super::support::{audio_world, hold_inspection_registry};
-use acacia_audio::{AudioInspection, AudioLiveEdit, AudioLiveEditResult, AudioState};
+use acacia_audio::{Audio, AudioInspection, AudioLiveEdit, AudioLiveEditResult, engine::AudioState};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
@@ -49,8 +49,7 @@ fn inspection_ffi_reads_and_commands_match_world_resources() {
     let _registry = hold_inspection_registry();
     let (mut world, receiver) = audio_world();
     world.insert_resource(acacia_audio::AudioInput::new());
-    let processors = world
-        .resource::<acacia_audio::AudioState>()
+    let processors = acacia_audio::engine::AudioState::of(&world.resource::<acacia_audio::Audio>())
         .processors()
         .unwrap()
         .clone();
@@ -74,13 +73,13 @@ fn inspection_ffi_reads_and_commands_match_world_resources() {
         let result = command(&AudioLiveEdit::MasterVolume { volume: 0.2 });
         assert!(matches!(result, AudioLiveEditResult::Accepted));
         assert_eq!(receiver.len(), before + 1);
-        let volume = scope.with_mut(|world| world.resource::<AudioState>().master_volume());
+        let volume = scope.with_mut(|world| AudioState::of(&world.resource::<Audio>()).master_volume());
         assert_eq!(volume, 0.2);
 
         let after = inspect();
         assert_eq!(after.master_volume, 0.2);
 
-        let audio = scope.with_mut(|world| world.remove_resource::<AudioState>().unwrap());
+        let audio = scope.with_mut(|world| world.remove_resource::<Audio>().unwrap());
         let invalid = serde_json::to_vec(&AudioLiveEdit::MasterVolume { volume: 0.5 }).unwrap();
         let mut handle = 0;
         // SAFETY: `invalid` is readable for its length.

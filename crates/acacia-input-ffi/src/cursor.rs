@@ -86,12 +86,13 @@ pub extern "C" fn acacia_cursor_set_custom(
             #[cfg(not(feature = "window"))]
             let request: Option<CursorRequest> = None;
 
-            if let Some(input) = world.get_resource_mut::<acacia_input::InputResource>() {
-                input.set_script_cursor_request(primary_window, request.clone());
+            if let Some(input) = world.get_resource_mut::<acacia_input::Input>() {
+                acacia_input::engine::InputState::of_mut(input)
+                    .set_script_cursor_request(primary_window, request.clone());
             } else if request.is_some() {
-                let mut input = acacia_input::InputResource::new();
+                let mut input = acacia_input::engine::InputState::new();
                 input.set_script_cursor_request(primary_window, request.clone());
-                world.insert_resource(input);
+                world.insert_resource(input.into_input());
             }
 
             let cursor = ensure_cursor_state(world);

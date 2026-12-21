@@ -411,8 +411,7 @@ fn graph_port_tooltip_names_label_and_type_after_its_dwell() {
     let target = center(port(&app, entity, INPUT));
     tooltips::rest(&mut app, target);
     for (seconds, shown) in [(0.3, false), (0.2, true)] {
-        app.world
-            .resource_mut::<acacia_app::Time>()
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<acacia_app::Time>())
             .advance_seconds_before_schedule(seconds);
         run_until_idle(&mut app);
         assert_eq!(

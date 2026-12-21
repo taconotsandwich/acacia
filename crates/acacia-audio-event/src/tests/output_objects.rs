@@ -3,7 +3,7 @@ use acacia_audio_clock::Fade;
 
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_device::state::output::objects::NamedSpatializer;
-use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, schema::output::AudioObjectConfig};
 use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 use acacia_loader::AssetLoaderPlugin;
@@ -470,8 +470,7 @@ fn app() -> App {
 fn place(app: &mut App, tone: f32, priority: u8) -> AudioVoiceId {
     let clip = voice(tone, priority, Vec3::ZERO).clip;
     let bus = app.world.resource::<AudioMixer>().find_bus("Music").unwrap();
-    app.world
-        .resource_mut::<AudioState>()
+    AudioState::of_mut(app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {
@@ -492,10 +491,11 @@ fn the_plugin_ranks_every_frame_and_edits_and_inspection_reach_it() {
     fn apply(app: &mut App, edit: &str) -> Result<(), AudioError> {
         let edit: AudioLiveEdit = serde_json::from_str(&format!(r#"{{"operation":"output","edit":{edit}}}"#)).unwrap();
         let resources = app.world.resources();
-        let mut audio = resources.borrow_mut::<AudioState>().unwrap();
+        let mut audio_audio = resources.borrow_mut::<Audio>().unwrap();
+        let audio = AudioState::of_mut(&mut audio_audio);
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
         edit.apply(&mut AudioLiveContext {
-            audio: &mut audio,
+            audio,
             mixer: &mut mixer,
             events: None,
             beat: None,
@@ -507,7 +507,7 @@ fn the_plugin_ranks_every_frame_and_edits_and_inspection_reach_it() {
     }
     fn inspect(app: &App) -> AudioInspection {
         AudioInspection::capture(
-            &app.world.resource::<AudioState>(),
+            AudioState::of(&app.world.resource::<Audio>()),
             &app.world.resource::<AudioMixer>(),
             None,
             None,

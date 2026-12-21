@@ -5,7 +5,7 @@ use crate::device::processors::plugins::{
     acacia_audio_plugin_load, acacia_audio_plugin_unload,
 };
 use crate::device::processors::{acacia_audio_bus_add_processor, acacia_audio_processor_get_count};
-use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_benchmark_support::AudioPluginFixture;
@@ -40,9 +40,9 @@ fn plugin_ffi_loads_queries_and_rejects_unload_until_final_reclaim() {
     let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut engine = MixerEngine::new_from_config(&config);
     let mut world = World::new();
-    world.insert_resource(audio);
+    world.insert_resource(audio.into_audio());
     world.insert_resource(mixer);
-    let processors = world.resource::<AudioState>().processors().unwrap().clone();
+    let processors = AudioState::of(&world.resource::<Audio>()).processors().unwrap().clone();
     world.insert_resource(processors);
     enter_world(&mut world, |_| {
         let mut id = 999;

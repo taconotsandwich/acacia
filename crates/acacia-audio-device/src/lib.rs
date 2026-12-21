@@ -6,6 +6,7 @@ pub type AudioBankAsset = acacia_audio_bank::AudioBankAsset<control_host::Device
 pub type AudioBankLease = acacia_audio_bank::AudioBankLease<control_host::DeviceHost>;
 pub type AudioMixer = acacia_audio_mixer_control::control::AudioMixer<control_host::DeviceHost>;
 
+pub mod engine;
 pub mod event;
 
 pub mod command_capture;
@@ -43,7 +44,7 @@ pub use source_graph::SourceGraphNode;
 pub use source_graph::SourceGraphNodeKind;
 
 pub use state::output::HapticMotors;
-pub use state::{AudioSourceDomain, AudioSourceKey, AudioSourceTracking, AudioState};
+pub use state::{Audio, AudioSourceDomain, AudioSourceKey, AudioSourceTracking, AudioState};
 
 #[cfg(test)]
 #[path = "tests/reverb_zone_render.rs"]

@@ -25,6 +25,7 @@ doctest = false
 # manifest fault on first read.
 default = ["std"]
 std = [
+    "acacia-app/std",
     "acacia-core/std",
     "acacia-curve/std",
     "acacia-dylib?/std",
@@ -87,6 +88,7 @@ dimension-3d = [
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
+acacia-app = { path = "../acacia-app", default-features = false }
 acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false, optional = true }
 acacia-profiler = { path = "../acacia-profiler", optional = true }

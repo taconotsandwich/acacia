@@ -86,9 +86,7 @@ fn smooth_programmatic_scroll_runs_on_tween_ui_motion_host() {
     ui_motion_frame_system(harness.world_mut());
     assert!(demand.has_update_work(), "smooth scroll requests follow-up frames");
 
-    harness
-        .world_mut()
-        .resource_mut::<Time>()
+    acacia_app::engine::TimeState::of_mut(harness.world_mut().resource_mut::<Time>())
         .advance_before_schedule(Duration::from_secs_f64(0.125));
     let _ = demand.take_work();
     harness
@@ -100,9 +98,7 @@ fn smooth_programmatic_scroll_runs_on_tween_ui_motion_host() {
     assert!(near(mid, 75.0), "125ms into 250ms OutQuad smooth scroll: {mid}");
     assert!(demand.has_update_work());
 
-    harness
-        .world_mut()
-        .resource_mut::<Time>()
+    acacia_app::engine::TimeState::of_mut(harness.world_mut().resource_mut::<Time>())
         .advance_before_schedule(Duration::from_secs_f64(0.2));
     let _ = demand.take_work();
     harness
@@ -125,9 +121,7 @@ fn wheel_glide_and_mid_glide_merge_run_on_tween_ui_motion_host() {
     let viewport = harness.node("#viewport");
 
     let frame = |harness: &mut UIAppHarness, secs: f64, wheels: &[WindowWheel]| -> bool {
-        harness
-            .world_mut()
-            .resource_mut::<Time>()
+        acacia_app::engine::TimeState::of_mut(harness.world_mut().resource_mut::<Time>())
             .advance_before_schedule(Duration::from_secs_f64(secs));
         let _ = demand.take_work();
         {

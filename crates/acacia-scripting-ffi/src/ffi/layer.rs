@@ -125,7 +125,7 @@ pub unsafe extern "C" fn acacia_collision_preset_get(
         }
         acacia_scripting_core::ffi::access::read_world(|world| {
             let settings = world.get_resource::<acacia_app::CollisionSettings>();
-            let Some(filter) = settings.as_ref().and_then(|settings| settings.presets.get(name)) else {
+            let Some(filter) = settings.as_ref().and_then(|settings| settings.presets().get(name)) else {
                 set_last_error("unknown collision preset");
                 return StatusCode::InvalidArgument;
             };

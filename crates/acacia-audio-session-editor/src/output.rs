@@ -5,9 +5,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_app::App;
+use acacia_audio::engine::AudioState;
 use acacia_audio::{
     AudioBackend, AudioBank, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioError,
-    AudioMixerSettings, AudioOutputMode, AudioPlugin, AudioState, switch_audio_output_mode,
+    AudioMixerSettings, AudioOutputMode, AudioPlugin, switch_audio_output_mode,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_editor_protocol::routes::api;

@@ -18,7 +18,7 @@ use crate::ffi_types::FfiAudioEffectParameterInfo;
 use crate::ffi_types::{FfiAudioEffectHandle, FfiAudioProcessorInfo};
 use acacia_audio_core::AudioClip;
 use acacia_audio_device::processor::AudioProcessors;
-use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_device::{Audio, AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_plugin_api as sdk;
@@ -98,13 +98,13 @@ fn registration_ffi_copies_metadata_and_rejects_without_transferring_context() {
     let config = AudioMixerSettings::default();
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut world = World::new();
-    world.insert_resource(AudioState::new(sender, &config));
-    let processors = world.resource::<AudioState>().processors().unwrap().clone();
+    world.insert_resource(AudioState::new(sender, &config).into_audio());
+    let processors = AudioState::of(&world.resource::<Audio>()).processors().unwrap().clone();
     world.insert_resource(processors);
     let counts = Arc::new(Counters::default());
     let mut parameters = parameters();
     let mut descriptor = descriptor(&counts, &parameters);
-    let memory = world.resource::<AudioState>().memory();
+    let memory = AudioState::of(&world.resource::<Audio>()).memory();
     enter_world(&mut world, |_| {
         let mut id = 999;
         assert_eq!(
@@ -235,9 +235,9 @@ fn registered_processors_render_on_bus_and_voice_after_unregister_and_release_of
         let mut baseline = [0.0; 8];
         render(&mut baseline);
         let mut world = World::new();
-        world.insert_resource(audio);
+        world.insert_resource(audio.into_audio());
         world.insert_resource(mixer);
-        let processors = world.resource::<AudioState>().processors().unwrap().clone();
+        let processors = AudioState::of(&world.resource::<Audio>()).processors().unwrap().clone();
         world.insert_resource(processors);
         let counts = Arc::new(Counters::default());
         let parameters = parameters();
@@ -312,7 +312,7 @@ fn spatial_registration_ffi_requires_resources_and_exports_the_registered_kind()
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
     let config = AudioMixerSettings::default();
     let (sender, _receiver) = crossbeam_channel::bounded(16);
-    world.insert_resource(AudioState::new(sender, &config));
+    world.insert_resource(AudioState::new(sender, &config).into_audio());
     enter_world(&mut world, |_| {
         assert_eq!(
             register_spatializer(b"native", &descriptor, Out::from(&mut id)),
@@ -345,8 +345,8 @@ fn unregister_releases_foreign_context_after_resource_guards_are_gone() {
     let config = AudioMixerSettings::default();
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut world = World::new();
-    world.insert_resource(AudioState::new(sender, &config));
-    let processors = world.resource::<AudioState>().processors().unwrap().clone();
+    world.insert_resource(AudioState::new(sender, &config).into_audio());
+    let processors = AudioState::of(&world.resource::<Audio>()).processors().unwrap().clone();
     world.insert_resource(processors);
     let counts = Arc::new(Counters::default());
     let mut descriptor = descriptor(&counts, &[]);

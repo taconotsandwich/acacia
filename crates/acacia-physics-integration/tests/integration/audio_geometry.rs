@@ -123,9 +123,7 @@ impl Scene {
         }
         app.update();
         let clip = AudioClip::buffered(vec![1.0; 32768].into(), 48_000, 1, 32768, 0.0);
-        let voice = app
-            .world
-            .resource_mut::<AudioState>()
+        let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
             .play(
                 &clip,
                 &AudioPlayOptions {
@@ -147,9 +145,7 @@ impl Scene {
         }
     }
     fn configure(&mut self, layers: u32, triggers: bool) {
-        self.app
-            .world
-            .resource_mut::<AudioState>()
+        AudioState::of_mut(self.app.world.resource_mut::<Audio>())
             .set_geometry_occlusion(
                 self.voice,
                 Some(AudioGeometryOcclusion {
@@ -164,13 +160,13 @@ impl Scene {
     }
     fn render(&mut self) -> [f32; 2] {
         self.app.update();
-        let samples = self.app.world.resource::<AudioState>().render(1024).unwrap();
+        let samples = AudioState::of(&self.app.world.resource::<Audio>())
+            .render(1024)
+            .unwrap();
         [samples[samples.len() - 2], samples[samples.len() - 1]]
     }
     fn state(&self) -> GeometryOcclusionState {
-        self.app
-            .world
-            .resource::<AudioState>()
+        AudioState::of(&self.app.world.resource::<Audio>())
             .voice_geometry_occlusion(self.voice)
             .unwrap()
             .unwrap()
@@ -239,18 +235,12 @@ fn geometry_queries_follow_attached_sources_and_respect_trigger_settings() {
         scene.app.update();
         scene.render();
         assert_eq!(scene.state().blocked_listeners, 0);
-        scene
-            .app
-            .world
-            .resource_mut::<AudioState>()
+        AudioState::of_mut(scene.app.world.resource_mut::<Audio>())
             .set_geometry_occlusion(scene.voice, None)
             .unwrap();
         scene.render();
         assert_eq!(
-            scene
-                .app
-                .world
-                .resource::<AudioState>()
+            AudioState::of(&scene.app.world.resource::<Audio>())
                 .voice_geometry_occlusion(scene.voice)
                 .unwrap(),
             None

@@ -2,14 +2,13 @@ use super::*;
 use crate::conversions::IntoFfi;
 use acacia_audio_device::AudioState;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
 
 pub(super) fn mutate(operation: impl FnOnce(&mut AudioState) -> Result<(), AudioError>) -> StatusCode {
     change(operation).map_or_else(|status| status, |()| StatusCode::Ok)
 }
 
 fn change<T>(operation: impl FnOnce(&mut AudioState) -> Result<T, AudioError>) -> Result<T, StatusCode> {
-    match write_resource::<AudioState, _>(operation) {
+    match crate::write_audio(operation) {
         Ok(result) => result.map_err(super::super::status_from_audio_error),
         Err(_) => {
             set_last_error("AudioState resource or world not found");
@@ -19,7 +18,7 @@ fn change<T>(operation: impl FnOnce(&mut AudioState) -> Result<T, AudioError>) -
 }
 
 pub(super) fn read<T>(operation: impl FnOnce(&AudioState) -> Result<T, AudioError>) -> Result<T, StatusCode> {
-    match read_resource_optional::<AudioState, _>(operation) {
+    match crate::read_audio_optional(operation) {
         Some(Some(result)) => result.map_err(super::super::status_from_audio_error),
         _ => {
             set_last_error("AudioState resource or world not found");

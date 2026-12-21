@@ -8,12 +8,12 @@ use acacia_loader::{Handle, UntypedHandle};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::{alloc_asset_handle, loaded_asset};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::ffi::access::{read_resource, read_resource_optional};
+use acacia_scripting_core::ffi::access::read_resource_optional;
 
 use crate::value;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioClip, AudioMemory};
-use acacia_audio_device::{AudioBanks, AudioSourceGraphDefinition, AudioState};
+use acacia_audio_device::{AudioBanks, AudioSourceGraphDefinition};
 
 const MAX_GRAPH_BYTES: usize = 4 * 1024 * 1024;
 const MAX_GRAPH_CLIPS: usize = 1024;
@@ -208,7 +208,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_read(handle: u64, out: *mut u
 }
 
 pub(super) fn banks() -> Option<AudioBanks> {
-    read_resource::<AudioState, _>(|audio| audio.banks().clone()).ok()
+    crate::read_audio(|audio| audio.banks().clone()).ok()
 }
 pub(crate) fn resolve(bindings: &Bindings<'_>, banks: Option<&AudioBanks>, reference: &str) -> Option<Arc<AudioClip>> {
     bindings

@@ -98,7 +98,8 @@ pub extern "C" fn acacia_audio_voice_set_pan(voice_id: u32, pan: f32) -> StatusC
 pub extern "C" fn acacia_audio_voice_is_finished(voice_id: u32) -> u8 {
     acacia_ffi_abi::guard(|| {
         with_world(|world| {
-            let state = world.resource::<AudioState>();
+            let audio = world.resource::<acacia_audio_device::Audio>();
+            let state = acacia_audio_device::AudioState::of(&audio);
             let voice_id = AudioVoiceId(voice_id);
             if !state.has_voice(voice_id) {
                 2
@@ -129,8 +130,7 @@ pub extern "C" fn acacia_audio_voice_get_playback_rate(voice_id: u32) -> f32 {
 pub extern "C" fn acacia_audio_voice_get_position(voice_id: u32) -> f64 {
     acacia_ffi_abi::guard(|| {
         let position = with_world(|world| {
-            world
-                .resource::<AudioState>()
+            AudioState::of(&world.resource::<acacia_audio_device::Audio>())
                 .voice_monitor(AudioVoiceId(voice_id))
                 .map(|monitor| monitor.position_seconds())
         })
@@ -153,7 +153,8 @@ pub extern "C" fn acacia_audio_voice_get_pan(voice_id: u32) -> f32 {
 pub extern "C" fn acacia_audio_voice_get_state(voice_id: u32) -> u8 {
     acacia_ffi_abi::guard(|| {
         with_world(|world| {
-            let state = world.resource::<AudioState>();
+            let audio = world.resource::<acacia_audio_device::Audio>();
+            let state = acacia_audio_device::AudioState::of(&audio);
             let voice_id = AudioVoiceId(voice_id);
             if !state.has_voice(voice_id) {
                 return 0;
@@ -173,9 +174,13 @@ pub extern "C" fn acacia_audio_voice_get_state(voice_id: u32) -> u8 {
 pub fn with_audio_state_mut(
     update: impl FnOnce(&mut AudioState) -> Result<(), acacia_audio_core::AudioError>,
 ) -> StatusCode {
-    match with_world_mut(|world| match update(world.resource_mut::<AudioState>()) {
-        Ok(()) => StatusCode::Ok,
-        Err(error) => status_from_audio_error(error),
+    match with_world_mut(|world| {
+        match update(acacia_audio_device::AudioState::of_mut(
+            world.resource_mut::<acacia_audio_device::Audio>(),
+        )) {
+            Ok(()) => StatusCode::Ok,
+            Err(error) => status_from_audio_error(error),
+        }
     }) {
         Some(status) => status,
         None => {
@@ -190,7 +195,12 @@ fn read_voice_value(
     read: impl FnOnce(&AudioState, AudioVoiceId) -> Option<f32>,
     missing_error: &str,
 ) -> f32 {
-    match with_world(|world| read(&world.resource::<AudioState>(), AudioVoiceId(voice_id))) {
+    match with_world(|world| {
+        read(
+            acacia_audio_device::AudioState::of(&world.resource::<acacia_audio_device::Audio>()),
+            AudioVoiceId(voice_id),
+        )
+    }) {
         Some(Some(value)) => value,
         Some(None) => {
             set_last_error(missing_error);

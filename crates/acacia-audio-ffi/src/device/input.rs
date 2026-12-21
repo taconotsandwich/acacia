@@ -19,7 +19,7 @@ use crate::conversions::fade::resolve_fade;
 use crate::value;
 use acacia_audio_clock::AudioClock;
 use acacia_audio_core::{AudioError, BusId};
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_io::{AudioInput, AudioInputMonitorOptions, AudioInputSession, AudioInputSessionId};
 use acacia_audio_mixer::input::types::AudioInputOptions;
 use acacia_audio_voice::drift::AudioInputDriftOptions;
@@ -395,10 +395,10 @@ pub unsafe extern "C" fn acacia_audio_input_monitor(
                 })
             },
         };
-        let voice = change_with::<AudioState, _>(WITH_STATE, |input, audio| {
+        let voice = change_with::<Audio, _>(WITH_STATE, |input, audio| {
             input
                 .managed_session_mut(AudioInputSessionId(session))?
-                .monitor(audio, &options)
+                .monitor(AudioState::of_mut(audio), &options)
         });
         value::write(out, voice.map(|voice| voice.0))
     })
@@ -413,10 +413,10 @@ pub extern "C" fn acacia_audio_input_stop_monitor(session: u64, fade_ms: u32, fa
             Ok(fade) => fade,
             Err(error) => return status_from_audio_error(error),
         };
-        command(change_with::<AudioState, _>(WITH_STATE, |input, audio| {
+        command(change_with::<Audio, _>(WITH_STATE, |input, audio| {
             input
                 .managed_session_mut(AudioInputSessionId(session))?
-                .stop_monitor(audio, fade)
+                .stop_monitor(AudioState::of_mut(audio), fade)
         }))
     })
 }

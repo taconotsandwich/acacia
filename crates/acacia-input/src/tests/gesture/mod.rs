@@ -183,7 +183,7 @@ fn gameplay_pan_and_pinch_share_the_same_recognizer() {
 
 #[test]
 fn input_resource_reads_pan_and_pinch_gestures_per_window() {
-    let input = crate::InputResource::new();
+    let input = crate::engine::InputState::new();
     let sample = |pos: [f32; 2], mask: u8| FeedPointerSample {
         position: pos,
         buttons_mask: mask,

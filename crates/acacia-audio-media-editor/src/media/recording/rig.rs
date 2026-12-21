@@ -13,8 +13,8 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus, AudioClip, AudioClipLoadType, AudioMixer,
-    AudioMixerSettings, AudioPcmFormat, AudioPlayOptions, AudioState, BusId,
+    Audio, AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus, AudioClip, AudioClipLoadType, AudioMixer,
+    AudioMixerSettings, AudioPcmFormat, AudioPlayOptions, BusId, engine::AudioState,
 };
 
 use super::take::{FinishedTake, discard};
@@ -133,7 +133,7 @@ impl Take {
             .resource::<AudioMixer>()
             .find_bus(&plan.bus)
             .ok_or_else(|| format!("The mixer has no bus '{}'.", plan.bus))?;
-        let clip = load_clip(&app.world.resource::<AudioState>(), &plan.clip)?;
+        let clip = load_clip(AudioState::of(&app.world.resource::<Audio>()), &plan.clip)?;
         let take = Self { app, bus, plan, pace };
         Ok((take, clip))
     }
@@ -153,7 +153,7 @@ impl Take {
                 },
             )
             .map_err(|error| format!("The take cannot be written to {}: {error}", file.display()))?;
-        let played = self.app.world.resource_mut::<AudioState>().play(
+        let played = AudioState::of_mut(self.app.world.resource_mut::<Audio>()).play(
             clip,
             &AudioPlayOptions {
                 bus: self.bus,
@@ -169,7 +169,9 @@ impl Take {
     }
 
     fn sample_rate(&self) -> u32 {
-        self.app.world.resource::<AudioState>().clock_handle().sample_rate()
+        AudioState::of(&self.app.world.resource::<Audio>())
+            .clock_handle()
+            .sample_rate()
     }
 
     /// Run the engine's frame, rendering on the way when no device does.
@@ -195,9 +197,7 @@ impl Take {
         let output = if frames == 0 {
             Vec::new()
         } else {
-            self.app
-                .world
-                .resource::<AudioState>()
+            AudioState::of(&self.app.world.resource::<Audio>())
                 .render(frames)
                 .map_err(described)?
         };
@@ -241,7 +241,7 @@ impl Take {
     fn status(&self) -> RunningTake {
         RunningTake {
             bus: self.plan.bus.clone(),
-            format: self.app.world.resource::<AudioState>().mix_format(),
+            format: AudioState::of(&self.app.world.resource::<Audio>()).mix_format(),
             capture: self.capture(),
             export_frames: self.export_frames(),
         }
@@ -431,10 +431,7 @@ impl Rig for RecordingRig {
             self.abandon(stopped(&error));
             return;
         }
-        self.output_error = take
-            .app
-            .world
-            .resource::<AudioState>()
+        self.output_error = AudioState::of(&take.app.world.resource::<Audio>())
             .output_error()
             .map(str::to_owned);
         if let Some(error) = take.capture().error {

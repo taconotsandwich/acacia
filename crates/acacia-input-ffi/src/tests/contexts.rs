@@ -86,8 +86,7 @@ fn pop_session_contexts_pops_only_that_session() {
 #[test]
 fn pop_session_contexts_pops_that_session_for_every_user() {
     let mut world = setup_world_with_input();
-    let other = world
-        .resource_mut::<InputResource>()
+    let other = InputState::of_mut(world.resource_mut::<Input>())
         .add_user()
         .unwrap()
         .index()
@@ -166,24 +165,21 @@ fn get_frame_delta_no_world_returns_zero() {
 #[test]
 fn frame_time_reports_the_last_delta_instead_of_accumulated_time() {
     let mut world = setup_world_with_input();
-    world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(world.resource_mut::<Input>())
         .poll_tick(0.25)
         .unwrap();
-    world
-        .resource_mut::<InputResource>()
+    InputState::of_mut(world.resource_mut::<Input>())
         .poll_tick(0.125)
         .unwrap();
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_input_get_frame_delta(), 0.125);
         scope.with_mut(|world| {
-            world
-                .resource_mut::<InputResource>()
+            InputState::of_mut(world.resource_mut::<Input>())
                 .poll_tick(0.0)
                 .unwrap();
         });
         assert_eq!(acacia_input_get_frame_delta(), 0.0);
-        scope.with_mut(|world| assert_eq!(world.resource::<InputResource>().time, 0.375));
+        scope.with_mut(|world| assert_eq!(InputState::of(&world.resource::<Input>()).time, 0.375));
     })
     .expect("no world is bound");
 }
@@ -210,8 +206,7 @@ fn push_context_rejects_invalid_blocking_without_mutating_the_stack() {
         assert_eq!(id, u32::MAX);
         scope.with_mut(|world| {
             assert!(
-                world
-                    .resource::<InputResource>()
+                InputState::of(&world.resource::<Input>())
                     .primary()
                     .context_stack
                     .is_empty()
@@ -246,8 +241,7 @@ fn context_capacity_error_does_not_abort_and_pop_restores_capacity() {
         assert_eq!(push(), u32::MAX);
         scope.with_mut(|world| {
             assert_eq!(
-                world
-                    .resource::<InputResource>()
+                InputState::of(&world.resource::<Input>())
                     .primary()
                     .context_stack
                     .len(),

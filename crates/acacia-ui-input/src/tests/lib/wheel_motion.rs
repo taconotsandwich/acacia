@@ -158,8 +158,7 @@ fn frame(
     buttons: &[&str],
     wheels: &[WindowWheel],
 ) -> bool {
-    world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(secs);
     let _ = demand.take_work();
     let frames = world.resource_mut::<WindowInputFrames>();
@@ -176,8 +175,7 @@ fn frame(
 /// Run one frame `secs` after the last in which the platform reported
 /// nothing, and say whether it asked for another.
 fn tick(world: &mut World, demand: &acacia_app::FrameDemand, secs: f32) -> bool {
-    world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(secs);
     let _ = demand.take_work();
     world.resource_mut::<WindowInputFrames>().begin_frame();
@@ -474,8 +472,7 @@ fn a_wheel_over_a_bar_moves_its_box_along_the_bar_at_once() {
 
     // Shift turns the wheel for the box, not for the bar, which reads the
     // wheel as the platform reported it.
-    world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(0.125);
     let frames = world.resource_mut::<WindowInputFrames>();
     frames.begin_frame();

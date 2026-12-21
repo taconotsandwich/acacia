@@ -1,6 +1,5 @@
 use acacia_app::{App, Plugin, Time};
 use acacia_ecs::{FixedTimestep, transform3d::Transform3D};
-use acacia_script_time::time::TimeResource;
 use acacia_tween::{TweenClip, TweenClock, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase};
 use glam::Vec3;
 use std::sync::{
@@ -14,9 +13,8 @@ fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
     app.world.register_component::<Transform3D>("Transform3D");
     let mut time = Time::new();
     time.set_scale(0.5).unwrap();
-    time.advance_seconds_before_schedule(0.25);
+    acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(0.25);
     app.add_resource(time);
-    app.add_resource(TimeResource::default());
     app.add_resource(FixedTimestep {
         fixed_delta_secs: 0.125,
         // FixedTimestep accumulates from the scaled "game" clock (0.25 * 0.5 = 0.125).
@@ -65,7 +63,7 @@ fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
 fn early_update_finishes_before_the_early_callback_pump() {
     let mut app = App::new();
     let mut time = Time::new();
-    time.advance_seconds_before_schedule(1.0);
+    acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(1.0);
     app.add_resource(time);
     TweenPlugin::default().build(&mut app);
     let calls = Arc::new(AtomicUsize::new(0));
@@ -93,7 +91,7 @@ fn early_update_finishes_before_the_early_callback_pump() {
 fn scheduled_callbacks_dispatch_in_the_next_frame_epoch() {
     let mut app = App::new();
     let mut time = Time::new();
-    time.advance_seconds_before_schedule(1.0);
+    acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(1.0);
     app.add_resource(time);
     TweenPlugin::default().build(&mut app);
     let calls = Arc::new(AtomicUsize::new(0));
@@ -119,7 +117,7 @@ fn automatic_capacity_rejection_preserves_state_and_allows_retry() {
     use acacia_tween::{TweenCapacity, TweenRepeat};
     let mut app = App::new();
     let mut time = Time::new();
-    time.advance_seconds_before_schedule(2.);
+    acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(2.);
     app.add_resource(time);
     TweenPlugin {
         capacity: TweenCapacity {
@@ -163,9 +161,7 @@ fn automatic_capacity_rejection_preserves_state_and_allows_retry() {
     assert_eq!(handle.get_snapshot(&app.world).unwrap().elapsed, 0.);
     assert_eq!(calls.load(Ordering::Relaxed), 0);
     assert!(!unscaled.is_active(&app.world));
-    app.world
-        .get_resource_mut::<Time>()
-        .unwrap()
+    acacia_app::engine::TimeState::of_mut(app.world.get_resource_mut::<Time>().unwrap())
         .advance_seconds_before_schedule(0.125);
     app.update();
     assert_eq!(handle.get_snapshot(&app.world).unwrap().elapsed, 0.125);
@@ -218,7 +214,7 @@ fn custom_clocks_advance_independently_when_game_clock_is_frozen() {
     time.add_clock(cutscene_id).unwrap();
     time.set_clock_scale(cutscene_id, 2.0).unwrap();
     time.set_scale(0.0).unwrap();
-    time.advance_seconds_before_schedule(0.25);
+    acacia_app::engine::TimeState::of_mut(&mut time).advance_seconds_before_schedule(0.25);
     app.add_resource(time);
     TweenPlugin::default().build(&mut app);
 
@@ -251,7 +247,7 @@ fn custom_clocks_advance_independently_when_game_clock_is_frozen() {
     {
         let t = app.world.get_resource_mut::<Time>().unwrap();
         t.set_clock_paused(cutscene_id, true).unwrap();
-        t.advance_seconds_before_schedule(0.25);
+        acacia_app::engine::TimeState::of_mut(t).advance_seconds_before_schedule(0.25);
     }
     app.update();
     assert_eq!(game.get_snapshot(&app.world).unwrap().elapsed, 0.0);

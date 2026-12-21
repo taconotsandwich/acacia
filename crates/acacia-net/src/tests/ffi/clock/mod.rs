@@ -1,9 +1,10 @@
 use super::*;
 use crate::core::net::SessionRole;
 use crate::replication::ReplicationBridgeSession;
+use acacia_app::Time;
+use acacia_app::engine::TimeState;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
-use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::{error_buffer::peek_last_error, ffi::world_ptr::enter_world};
 
 fn time_sample() -> FfiNetworkTime {
@@ -19,11 +20,11 @@ fn clock_ffi_reports_availability_and_authoritative_fixed_time() {
     let bridge = ReplicationBridgeSession::new();
     bridge.transition(SessionRole::Server, 1).unwrap();
     world.insert_resource(bridge.clone());
-    world.insert_resource(TimeResource {
-        fixed_tick_count: u64::MAX,
-        fixed_elapsed: 12.5,
-        ..Default::default()
-    });
+    let mut time = Time::new();
+    let state = TimeState::of_mut(&mut time);
+    state.set_fixed_tick_count(u64::MAX);
+    state.set_fixed_elapsed_secs(12.5);
+    world.insert_resource(time);
     enter_world(&mut world, |_| {
         let sample = time_sample();
         assert_eq!(sample.valid, 1);

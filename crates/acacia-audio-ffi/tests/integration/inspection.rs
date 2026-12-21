@@ -1,5 +1,5 @@
 use super::support::{audio_world, hold_inspection_registry};
-use acacia_audio::{AudioInspection, AudioState};
+use acacia_audio::{Audio, AudioInspection, engine::AudioState};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
@@ -16,8 +16,7 @@ fn inspection_ffi_retains_one_snapshot_across_mutation_and_world_destruction() {
     let _registry = hold_inspection_registry();
     let (mut world, _receiver) = audio_world();
     world.insert_resource(acacia_audio::AudioInput::new());
-    let processors = world
-        .resource::<acacia_audio::AudioState>()
+    let processors = acacia_audio::engine::AudioState::of(&world.resource::<acacia_audio::Audio>())
         .processors()
         .unwrap()
         .clone();
@@ -36,7 +35,9 @@ fn inspection_ffi_retains_one_snapshot_across_mutation_and_world_destruction() {
         assert_eq!(read(handle, &mut bytes[..1]), length);
         assert!(bytes.iter().all(|&byte| byte == 123));
         scope.with_mut(|world| {
-            world.resource_mut::<AudioState>().set_master_volume(0.25).unwrap();
+            AudioState::of_mut(world.resource_mut::<Audio>())
+                .set_master_volume(0.25)
+                .unwrap();
         });
         (length, bytes)
     })

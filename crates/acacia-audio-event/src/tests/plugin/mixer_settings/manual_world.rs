@@ -13,7 +13,7 @@ fn settings_reach_controls_in_a_world_without_the_audio_plugin() {
     let music = control.find_bus("Music").unwrap();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(initial.clone());
-    world.insert_resource(state);
+    world.insert_resource(state.into_audio());
     world.insert_resource(control);
     let mut changed = initial;
     changed.buses[0].hdr = Some(WINDOW);

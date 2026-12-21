@@ -1,7 +1,7 @@
 use super::*;
 use acacia_app::App;
 use acacia_audio_clock::Fade;
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_event::{AudioEvents, AudioPlugin};
 use acacia_audio_event_model::Timeline;
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode};
@@ -23,7 +23,7 @@ fn owner_scope_crosses_the_c_abi() {
     app.add_plugin(AssetLoaderPlugin);
     app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
-    let mut events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
+    let mut events = AudioEvents::new(AudioState::of(&app.world.resource::<Audio>()), 8, 7).unwrap();
     let definition = AudioEvent {
         listeners: None,
         time_stretch: Default::default(),
@@ -103,7 +103,7 @@ fn state_groups_cross_the_c_abi() {
     app.add_plugin(AssetLoaderPlugin);
     app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
-    let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
+    let events = AudioEvents::new(AudioState::of(&app.world.resource::<Audio>()), 8, 7).unwrap();
     app.add_resource(events);
 
     let document = br#"{"name":"music","states":[{"name":"calm"},{"name":"fight"}],"default_state":"calm"}"#;
@@ -165,7 +165,7 @@ fn bus_bindings_cross_the_c_abi() {
     app.add_plugin(AssetLoaderPlugin);
     app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
-    let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
+    let events = AudioEvents::new(AudioState::of(&app.world.resource::<Audio>()), 8, 7).unwrap();
     app.add_resource(events);
 
     let level = |flags| AudioEventParameterInfo {
@@ -231,7 +231,7 @@ fn bus_meter_errors_cross_the_c_abi() {
     app.add_plugin(AssetLoaderPlugin);
     app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
-    let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
+    let events = AudioEvents::new(AudioState::of(&app.world.resource::<Audio>()), 8, 7).unwrap();
     app.add_resource(events);
 
     let document = serde_json::to_vec(&AudioBusBindings {

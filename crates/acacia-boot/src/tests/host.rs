@@ -75,7 +75,7 @@ fn boot_applies_project_settings() {
 
     let host = Host::boot(&image, SEED).expect("host should boot");
     assert_eq!(
-        host.app().world.resource::<RenderLayerSettings>().layer_names,
+        host.app().world.resource::<RenderLayerSettings>().layer_names(),
         "Gameplay,UI,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"
     );
     host.shutdown().expect("host should shut down");

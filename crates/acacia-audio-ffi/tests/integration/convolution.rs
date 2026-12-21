@@ -1,6 +1,6 @@
 use acacia_audio::{
-    AudioClip, AudioCommand, AudioEffectConfig, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioSpeakerLayout,
-    AudioState, BusId,
+    Audio, AudioClip, AudioCommand, AudioEffectConfig, AudioMixer, AudioMixerSettings, AudioPlayOptions,
+    AudioSpeakerLayout, BusId, engine::AudioState,
 };
 use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::{acacia_audio_effect_get_load_state, acacia_audio_effect_set_impulse_response};
@@ -34,8 +34,7 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
             let clip = AudioClip::buffered(samples.clone().into(), 48_000, channels as u16, 1, 1.0 / 48_000.0)
                 .with_speaker_layout(source.clone())
                 .unwrap();
-            let voice = world
-                .resource_mut::<AudioState>()
+            let voice = AudioState::of_mut(world.resource_mut::<Audio>())
                 .play(&clip, &AudioPlayOptions::default())
                 .unwrap();
             let config = AudioEffectConfig::ConvolutionReverb {
@@ -46,7 +45,7 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
             let handle = if bus {
                 world.resource_mut::<AudioMixer>().add_effect(BusId(0), &config)
             } else {
-                world.resource_mut::<AudioState>().add_effect(voice, &config)
+                AudioState::of_mut(world.resource_mut::<Audio>()).add_effect(voice, &config)
             }
             .unwrap();
             while receiver.try_recv().is_ok() {}

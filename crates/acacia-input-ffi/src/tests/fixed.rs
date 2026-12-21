@@ -35,12 +35,12 @@ unsafe fn u8_ffi_sample(
 #[test]
 fn fixed_reader_ffi_uses_world_tick_and_size_queries_do_not_consume() {
     let (mut world, action) = setup_world_with_action("Jump");
-    let map = world.resource::<InputResource>().action_maps.maps["Test"].map_id;
+    let map = InputState::of(&world.resource::<Input>()).action_maps.maps["Test"].map_id;
     world.insert_resource(acacia_ecs::FixedTimestep {
         tick_count: u64::from(u32::MAX) + 8,
         ..Default::default()
     });
-    let input = world.resource_mut::<InputResource>();
+    let input = InputState::of_mut(world.resource_mut::<Input>());
     input
         .primary_mut()
         .context_stack
@@ -56,13 +56,11 @@ fn fixed_reader_ffi_uses_world_tick_and_size_queries_do_not_consume() {
         let second = acacia_input_fixed_reader_create(0, map.0);
         assert!(first != 0 && second != 0 && first != second);
         scope.with_mut(|world| {
-            world
-                .resource_mut::<InputResource>()
+            InputState::of_mut(world.resource_mut::<Input>())
                 .drive_keyboard_held(&["Space"]);
         });
         scope.with_mut(|world| {
-            world
-                .resource_mut::<InputResource>()
+            InputState::of_mut(world.resource_mut::<Input>())
                 .resolve_current_raw_state(0.125);
         });
         let mut tick = 0;
@@ -190,7 +188,7 @@ fn fixed_reader_ffi_uses_world_tick_and_size_queries_do_not_consume() {
 #[test]
 fn fixed_reader_ffi_samples_tick_zero_without_a_fixed_clock() {
     let (mut world, _) = setup_world_with_action("Jump");
-    let map = world.resource::<InputResource>().action_maps.maps["Test"].map_id;
+    let map = InputState::of(&world.resource::<Input>()).action_maps.maps["Test"].map_id;
     enter_world(&mut world, |_| {
         let reader = acacia_input_fixed_reader_create(0, map.0);
         assert_ne!(reader, 0);
@@ -226,7 +224,7 @@ fn fixed_reader_ffi_preserves_custom_payloads_and_does_not_consume_small_buffers
         tick_count: 42,
         ..Default::default()
     });
-    let input = world.resource_mut::<InputResource>();
+    let input = InputState::of_mut(world.resource_mut::<Input>());
     let map = input.action_maps.maps["Test"].map_id;
     input
         .primary_mut()

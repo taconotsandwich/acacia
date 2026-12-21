@@ -184,7 +184,8 @@ fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
     resources.register::<ReplicationBridgeSession>();
     let seams = ScriptSeams::new(Arc::new(resources), Arc::new(EventAccessRegistry::new()));
     {
-        let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        let mut ctx =
+            acacia_script_host::engine::new_script_ctx(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         ctx.track(entity, Vec3::ZERO, NetworkVisibility::Spatial).unwrap();
         ctx.set_explicit(PEER).unwrap();
     }
@@ -239,7 +240,14 @@ fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
             acacia_net::ffi::net_status::Conflict
         );
         scope.with_mut(|world| {
-            let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(world), &seams);
+            let mut ctx = acacia_script_host::engine::new_script_ctx(
+                entity,
+                0.0,
+                0.0,
+                0.0,
+                WorldAccess::from_shared(world),
+                &seams,
+            );
             assert_eq!(ctx.set_explicit(PEER), Err(NetError::Conflict));
         });
     })

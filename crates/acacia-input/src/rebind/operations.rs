@@ -15,8 +15,7 @@ impl InputRebind {
     pub fn id(self) -> u64 {
         self.id
     }
-    #[doc(hidden)]
-    pub fn from_raw(user: InputUser, id: u64) -> Self {
+    pub(crate) fn from_raw(user: InputUser, id: u64) -> Self {
         Self { user, id }
     }
 }

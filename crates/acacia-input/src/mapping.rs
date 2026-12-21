@@ -97,10 +97,8 @@ impl ActionMap {
 #[derive(Debug, Clone)]
 pub struct ControlScheme {
     pub name: String,
-    #[doc(hidden)]
-    pub requires: Vec<String>,
-    #[doc(hidden)]
-    pub default: bool,
+    pub(crate) requires: Vec<String>,
+    pub(crate) default: bool,
 }
 
 impl ControlScheme {

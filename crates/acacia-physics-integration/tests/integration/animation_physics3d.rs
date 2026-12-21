@@ -133,7 +133,7 @@ fn scene(app: &mut App, body_type: BodyType, weight: f32) -> (Entity, Entity) {
 }
 
 fn tick(app: &mut App) {
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.1);
     app.schedule.run_frame(&mut app.world, FrameExecution::UpdateOnly);
 }
 

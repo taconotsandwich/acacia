@@ -18,7 +18,7 @@ fn shared_bindings_keep_entity_clocks_parameters_and_lod_switches_independent() 
         frame_intervals: vec![1],
     });
     app.add_plugin(crate::AnimationRuntimePlugin);
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.125);
+    acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(0.125);
     let mut entities = Vec::new();
     let mut independent = Vec::new();
     for index in 0..32 {

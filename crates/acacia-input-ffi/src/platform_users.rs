@@ -1,4 +1,5 @@
-use acacia_input::{InputDeviceId, InputProvider, InputResource};
+use acacia_input::engine::InputState;
+use acacia_input::{InputDeviceId, InputProvider};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -6,8 +7,8 @@ use acacia_scripting_core::ffi::access::read_world as with_world;
 pub extern "C" fn acacia_input_device_platform_user(device_id: u32) -> u64 {
     acacia_ffi_abi::guard(|| {
         with_world(|world| {
-            world
-                .resource::<InputResource>()
+            let input = world.resource::<acacia_input::Input>();
+            InputState::of(&input)
                 .providers
                 .devices()
                 .iter()

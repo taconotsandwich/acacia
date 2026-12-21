@@ -1,4 +1,4 @@
-fn move_resource() -> InputResource {
+fn move_resource() -> InputState {
     let config = crate::config::InputConfig::from_asset_toml(
         r#"
 [maps.Gameplay.actions.Move]

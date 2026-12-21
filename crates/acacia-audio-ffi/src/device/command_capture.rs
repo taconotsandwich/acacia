@@ -32,13 +32,13 @@ use std::sync::Arc;
 
 use crate::ffi_types::FfiAudioCommandCaptureOptions;
 use acacia_ffi_abi::{self as abi, In, Out, SyncHandleTable};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
-use acacia_scripting_core::{StatusCode, ffi::access::read_resource};
 
 use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
-use acacia_audio_device::{AudioCommandCapture, AudioState};
+use acacia_audio_device::AudioCommandCapture;
 pub(crate) type Registry<T> = SyncHandleTable<Arc<Registered<T>>>;
 pub(crate) struct Registered<T> {
     value: T,
@@ -115,7 +115,7 @@ pub extern "C" fn acacia_audio_command_capture_start(
             max_payload_bytes: options.max_payload_bytes as usize,
             max_render_blocks: options.max_render_blocks as usize,
         };
-        let result = read_resource::<AudioState, _>(|audio| {
+        let result = crate::read_audio(|audio| {
             let storage = entry_storage::<AudioCommandCapture>(&audio.memory()).map_err(status_from_audio_error)?;
             let capture = audio.capture_commands(options).map_err(status_from_audio_error)?;
             insert(&CAPTURES, capture, storage)

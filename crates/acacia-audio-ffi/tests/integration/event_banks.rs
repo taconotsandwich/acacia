@@ -62,7 +62,7 @@ fn bank_asset_ffi_retains_original_event_identity_and_rejects_the_wrong_type() {
 #[test]
 fn event_abi_retains_bank_after_caller_release_until_rendered_completion() {
     let (mut world, receiver) = audio_world();
-    let events = AudioEvents::new(&world.resource::<AudioState>(), 8, 17).unwrap();
+    let events = AudioEvents::new(AudioState::of(&world.resource::<Audio>()), 8, 17).unwrap();
     world.insert_resource(events);
     let first = enter_world(&mut world, |scope| {
         let source = make_audio_handle();
@@ -108,5 +108,12 @@ fn event_abi_retains_bank_after_caller_release_until_rendered_completion() {
     })
     .expect("no world is bound");
     assert!(world.resource::<AudioEvents>().instance(AudioEventId(first)).is_none());
-    assert_eq!(world.resource::<AudioState>().banks().memory().samples().pcm_bytes, 0);
+    assert_eq!(
+        AudioState::of(&world.resource::<Audio>())
+            .banks()
+            .memory()
+            .samples()
+            .pcm_bytes,
+        0
+    );
 }

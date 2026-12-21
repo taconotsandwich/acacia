@@ -7,7 +7,7 @@ use acacia_script_host::{
     runners::run_native_update, storage::register_script_components,
 };
 use acacia_script_rs::script::{FixedUpdate, Update, script};
-use acacia_script_time::time::TimeResource;
+use acacia_script_time::time::TimeSnapshot;
 
 #[script]
 #[derive(Clone, Default)]
@@ -63,10 +63,13 @@ fn an_ordinary_gameplay_panic_fails_an_otherwise_successful_case() {
     let (mut world, registry, _) = execution::setup("faults::otherwise_pass");
     install_gameplay_fault_observer(&mut world).unwrap();
     let offender = stage_failure(&mut world, &registry);
-    world.insert_resource(TimeResource {
-        frame_count: 17,
-        ..Default::default()
-    });
+    world.insert_resource(
+        TimeSnapshot {
+            frame_count: 17,
+            ..Default::default()
+        }
+        .to_time(),
+    );
     world.insert_resource(acacia_ecs::FixedTimestep {
         tick_count: 29,
         ..Default::default()
@@ -93,10 +96,13 @@ fn later_fixed_faults_remain_visible_to_the_host_after_the_case_body_finishes() 
     install_gameplay_fault_observer(&mut world).unwrap();
     stage_failure(&mut world, &registry);
     run_native_update(&mut world, &registry);
-    world.insert_resource(TimeResource {
-        frame_count: 18,
-        ..Default::default()
-    });
+    world.insert_resource(
+        TimeSnapshot {
+            frame_count: 18,
+            ..Default::default()
+        }
+        .to_time(),
+    );
     assert_eq!(run_native_fixed_update(&mut world, &registry).panicked, 1);
     let faults = drain_gameplay_faults();
     assert_eq!(faults.len(), 1);

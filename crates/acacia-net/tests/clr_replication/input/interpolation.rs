@@ -1,6 +1,7 @@
 use super::*;
+use acacia_app::Time;
+use acacia_app::engine::TimeState;
 use acacia_net::replication::{network_time, set_network_owner};
-use acacia_script_time::time::TimeResource;
 
 fn position(app: &App, entity: Entity, registry: &NativeScriptRegistry) -> f32 {
     let component = registry
@@ -30,7 +31,7 @@ pub(super) fn managed_server(
     set_network_owner(&mut server.world, entity, None).unwrap();
     pump(server, client, registry);
     assert_eq!(position(client, replica, registry), 0.0);
-    server.world.resource_mut::<TimeResource>().fixed_elapsed = 500.0;
+    TimeState::of_mut(server.world.resource_mut::<Time>()).set_fixed_elapsed_secs(500.0);
     {
         enter_world(&mut server.world, |_| {
             assert_eq!((probe.set_position)(handle, 20.0), 0);
@@ -81,7 +82,7 @@ pub(super) fn managed_client(
         .world
         .add_boxed_component_by_id(entity, component, Box::new(actor))
         .unwrap();
-    server.world.resource_mut::<TimeResource>().fixed_elapsed = 500.0;
+    TimeState::of_mut(server.world.resource_mut::<Time>()).set_fixed_elapsed_secs(500.0);
     for _ in 0..24 {
         server.update();
         client.update();

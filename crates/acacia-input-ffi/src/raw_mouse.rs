@@ -1,6 +1,5 @@
 use super::helpers::control_id_for;
 use acacia_ffi_abi::{ArgError, Out, utf8};
-use acacia_input::InputResource;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode, report};
 
@@ -26,9 +25,10 @@ pub unsafe extern "C" fn acacia_input_mouse_is_down(button_ptr: *const u8, butto
             }
         };
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             let path = format!("Mouse/{button}");
-            match control_id_for(&input, &path) {
+            match control_id_for(input, &path) {
                 Some(id) => FfiBool::from(input.raw_state.mouse.is_down(id)),
                 None => FfiBool::FALSE,
             }
@@ -55,9 +55,10 @@ pub unsafe extern "C" fn acacia_input_mouse_is_held(button_ptr: *const u8, butto
             }
         };
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             let path = format!("Mouse/{button}");
-            match control_id_for(&input, &path) {
+            match control_id_for(input, &path) {
                 Some(id) => FfiBool::from(input.raw_state.mouse.is_held(id)),
                 None => FfiBool::FALSE,
             }
@@ -84,9 +85,10 @@ pub unsafe extern "C" fn acacia_input_mouse_is_up(button_ptr: *const u8, button_
             }
         };
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             let path = format!("Mouse/{button}");
-            match control_id_for(&input, &path) {
+            match control_id_for(input, &path) {
                 Some(id) => FfiBool::from(input.raw_state.mouse.is_up(id)),
                 None => FfiBool::FALSE,
             }
@@ -102,7 +104,13 @@ pub extern "C" fn acacia_input_mouse_position(out: Out<'_, FfiVec2>) -> StatusCo
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        let p = with_world(|world| world.resource::<InputResource>().raw_state.mouse.position).unwrap_or([0.0, 0.0]);
+        let p = with_world(|world| {
+            acacia_input::engine::InputState::of(&world.resource::<acacia_input::Input>())
+                .raw_state
+                .mouse
+                .position
+        })
+        .unwrap_or([0.0, 0.0]);
         out.write(FfiVec2 { x: p[0], y: p[1] });
         StatusCode::Ok
     })
@@ -115,7 +123,13 @@ pub extern "C" fn acacia_input_mouse_delta(out: Out<'_, FfiVec2>) -> StatusCode 
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        let d = with_world(|world| world.resource::<InputResource>().raw_state.mouse.delta).unwrap_or([0.0, 0.0]);
+        let d = with_world(|world| {
+            acacia_input::engine::InputState::of(&world.resource::<acacia_input::Input>())
+                .raw_state
+                .mouse
+                .delta
+        })
+        .unwrap_or([0.0, 0.0]);
         out.write(FfiVec2 { x: d[0], y: d[1] });
         StatusCode::Ok
     })
@@ -128,8 +142,13 @@ pub extern "C" fn acacia_input_mouse_scroll_delta(out: Out<'_, FfiVec2>) -> Stat
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        let s =
-            with_world(|world| world.resource::<InputResource>().raw_state.mouse.scroll_delta).unwrap_or([0.0, 0.0]);
+        let s = with_world(|world| {
+            acacia_input::engine::InputState::of(&world.resource::<acacia_input::Input>())
+                .raw_state
+                .mouse
+                .scroll_delta
+        })
+        .unwrap_or([0.0, 0.0]);
         out.write(FfiVec2 { x: s[0], y: s[1] });
         StatusCode::Ok
     })
@@ -140,7 +159,8 @@ pub extern "C" fn acacia_input_mouse_scroll_delta(out: Out<'_, FfiVec2>) -> Stat
 pub extern "C" fn acacia_input_mouse_locked() -> FfiBool {
     acacia_ffi_abi::guard(|| {
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             FfiBool::from(input.raw_state.mouse.locked)
         })
         .unwrap_or(FfiBool::FALSE)
@@ -152,7 +172,8 @@ pub extern "C" fn acacia_input_mouse_locked() -> FfiBool {
 pub extern "C" fn acacia_input_mouse_visible() -> FfiBool {
     acacia_ffi_abi::guard(|| {
         with_world(|world| {
-            let input = world.resource::<InputResource>();
+            let input_res = world.resource::<acacia_input::Input>();
+            let input = acacia_input::engine::InputState::of(&input_res);
             FfiBool::from(input.raw_state.mouse.visible)
         })
         .unwrap_or(FfiBool::TRUE)

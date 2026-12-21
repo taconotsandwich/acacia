@@ -5,7 +5,9 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use acacia_audio::{AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState, HdrConfig, HdrReleaseMode};
+use acacia_audio::{
+    Audio, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, HdrConfig, HdrReleaseMode, engine::AudioState,
+};
 use acacia_audio_mixer_editor::mixer::{LiveMixError, MixSource, set_mix_source};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::live::LiveObservation;
@@ -195,7 +197,8 @@ fn game_of(text: &str) -> Arc<Game> {
     app.add_resource(load_mixer(text).unwrap());
     app.add_plugin(AudioPlugin::without_output());
     let mix = {
-        let state = app.world.resource::<AudioState>();
+        let state_audio = app.world.resource::<Audio>();
+        let state = AudioState::of(&state_audio);
         let mixer = app.world.resource::<AudioMixer>();
         AudioInspection::capture(&state, &mixer, None, None)
     };

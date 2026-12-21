@@ -171,8 +171,8 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
         },
     );
 
-    app.world
-        .resource_mut::<Time>()
+    acacia_app::engine::TimeState::of_mut(app.world
+        .resource_mut::<Time>())
         .advance_seconds_before_schedule(0.25);
     app.run_once();
 
@@ -187,8 +187,8 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
         .resource::<AssetServer>()
         .perform_reload(graph_id, b"reloaded graph")
         .expect("graph reload should succeed");
-    app.world
-        .resource_mut::<Time>()
+    acacia_app::engine::TimeState::of_mut(app.world
+        .resource_mut::<Time>())
         .advance_seconds_before_schedule(0.25);
     app.update();
 

@@ -1,6 +1,7 @@
 use super::*;
+use acacia_app::Time;
 use acacia_script_time::schedule_sets::NATIVE_SCRIPTS_FIXED_UPDATE_SET;
-use acacia_script_time::time::{TimeResource, install_script_time};
+use acacia_script_time::time::install_script_time;
 use acacia_scripting_core::ffi::time::{acacia_time_get_fixed_elapsed, acacia_time_get_fixed_tick_count};
 
 #[derive(Clone)]
@@ -45,12 +46,12 @@ fn declared_managed_and_native_callbacks_share_fixed_ticks_after_graph_rebuild()
 
     app.schedule
         .add_exclusive_system_to_set(Phase::FixedUpdate, NATIVE_SCRIPTS_FIXED_UPDATE_SET, |world| {
-            let time = world.resource::<TimeResource>();
+            let time = world.resource::<Time>();
             SAMPLES.lock().unwrap_or_else(|error| error.into_inner()).push(Sample {
                 script: 4,
                 phase: ScriptDispatchPhase::FixedUpdate,
-                tick: time.fixed_tick_count,
-                elapsed: time.fixed_elapsed,
+                tick: time.fixed_tick_count(),
+                elapsed: time.fixed_elapsed_time(),
             });
         });
     install_script_time(&mut app);

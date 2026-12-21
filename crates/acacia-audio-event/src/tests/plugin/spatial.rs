@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_device::AudioSourceDomain;
-use acacia_audio_device::AudioState;
 use acacia_audio_device::state::AudioSourceVelocityCache;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::config::AudioMixerSettings;
 
 #[test]
@@ -196,7 +196,7 @@ fn attached_3d_voice_follows_transform_only_entity_across_frames() {
     app.world
         .register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
     let (state, rx) = test_audio_state();
-    app.add_resource(state);
+    app.add_resource(state.into_audio());
     app.add_resource(AudioSourceVelocityCache::default());
     app.add_resource(AudioCleanupScratch::default());
     app.add_system(Phase::LateUpdate, audio_source_spatial_update);
@@ -215,9 +215,7 @@ fn attached_3d_voice_follows_transform_only_entity_across_frames() {
     );
 
     let clip = acacia_audio_core::AudioClip::buffered(vec![0.25; 480].into(), 48_000, 1, 480, 0.01);
-    let voice = app
-        .world
-        .resource_mut::<AudioState>()
+    let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {
@@ -243,10 +241,13 @@ fn attached_3d_voice_follows_transform_only_entity_across_frames() {
     assert!(source_rotation.unwrap().abs_diff_eq(initial_rot.normalize(), 1e-6));
     assert!(rx.try_recv().is_err(), "cleanup must not stop attached voice");
     let key = source3d_key(entity);
-    assert!(app.world.resource::<AudioState>().source_pose_internal(key).is_some());
     assert!(
-        app.world
-            .resource::<AudioState>()
+        AudioState::of(&app.world.resource::<Audio>())
+            .source_pose_internal(key)
+            .is_some()
+    );
+    assert!(
+        AudioState::of(&app.world.resource::<Audio>())
             .tracked_audio_sources
             .contains_key(&key)
     );
@@ -254,7 +255,11 @@ fn attached_3d_voice_follows_transform_only_entity_across_frames() {
     // Frame 2: unchanged transform emits no redundant command and retains pose.
     app.update();
     assert!(rx.try_recv().is_err());
-    assert!(app.world.resource::<AudioState>().source_pose_internal(key).is_some());
+    assert!(
+        AudioState::of(&app.world.resource::<Audio>())
+            .source_pose_internal(key)
+            .is_some()
+    );
 
     // Frame 3: moved transform emits updated position and rotation.
     let moved_pos = glam::Vec3::new(4.0, 5.0, 6.0);
@@ -263,8 +268,7 @@ fn attached_3d_voice_follows_transform_only_entity_across_frames() {
         .world
         .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap();
-    transform.position = moved_pos;
-    transform.rotation = moved_rot;
+    *transform = acacia_ecs::engine::world_transform_3d(moved_pos, moved_rot, transform.scale());
     app.update();
     let AudioCommand::SetVoicePosition {
         voice_id,
@@ -286,7 +290,8 @@ fn attached_3d_voice_follows_transform_only_entity_across_frames() {
         rx.try_recv().unwrap(),
         AudioCommand::StopVoice { voice_id, .. } if voice_id == voice
     ));
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     assert!(state.source_pose_internal(key).is_none());
     assert!(!state.tracked_audio_sources.contains_key(&key));
 }
@@ -302,7 +307,7 @@ fn attached_2d_voice_follows_transform_only_entity_across_frames() {
     app.world
         .register_component::<acacia_ecs::WorldTransform2D>("WorldTransform2D");
     let (state, rx) = test_audio_state();
-    app.add_resource(state);
+    app.add_resource(state.into_audio());
     app.add_resource(AudioSourceVelocityCache::default());
     app.add_resource(AudioCleanupScratch::default());
     app.add_system(Phase::LateUpdate, audio_source_spatial_update);
@@ -319,9 +324,7 @@ fn attached_2d_voice_follows_transform_only_entity_across_frames() {
     );
 
     let clip = acacia_audio_core::AudioClip::buffered(vec![0.25; 480].into(), 48_000, 1, 480, 0.01);
-    let voice = app
-        .world
-        .resource_mut::<AudioState>()
+    let voice = AudioState::of_mut(app.world.resource_mut::<Audio>())
         .play(
             &clip,
             &AudioPlayOptions {
@@ -354,8 +357,7 @@ fn attached_2d_voice_follows_transform_only_entity_across_frames() {
         .world
         .get_component_mut::<acacia_ecs::WorldTransform2D>(entity)
         .unwrap();
-    transform.position = glam::Vec2::new(9.0, 4.0);
-    transform.rotation = -0.25;
+    *transform = acacia_ecs::engine::world_transform_2d(glam::Vec2::new(9.0, 4.0), -0.25, transform.scale());
     app.update();
     let AudioCommand::SetVoicePosition {
         voice_id,
@@ -383,7 +385,8 @@ fn attached_2d_voice_follows_transform_only_entity_across_frames() {
         rx.try_recv().unwrap(),
         AudioCommand::StopVoice { voice_id, .. } if voice_id == voice
     ));
-    let state = app.world.resource::<AudioState>();
+    let state_audio = app.world.resource::<Audio>();
+    let state = AudioState::of(&state_audio);
     assert!(state.source_pose_internal(key).is_none());
     assert!(!state.tracked_audio_sources.contains_key(&key));
 }
@@ -455,7 +458,7 @@ fn spawn_2d_and_spawn_3d_handle_placement_and_reject_playback_placement() {
         app.world
             .get_component::<acacia_ecs::WorldTransform3D>(e3)
             .unwrap()
-            .position,
+            .position(),
         glam::Vec3::new(3.0, 4.0, 5.0)
     );
     let AudioCommand::PlayVoice { start, .. } = rx.try_recv().unwrap() else {
@@ -467,10 +470,7 @@ fn spawn_2d_and_spawn_3d_handle_placement_and_reject_playback_placement() {
     let host = app.world.spawn();
     app.world.add_component(
         host,
-        acacia_ecs::WorldTransform2D {
-            position: glam::Vec2::new(-2.0, 7.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(glam::Vec2::new(-2.0, 7.0), 0.0, glam::Vec2::ONE),
     );
     let e2 = spawn_2d(
         &mut app.world,

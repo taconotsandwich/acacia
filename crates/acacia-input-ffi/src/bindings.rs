@@ -11,13 +11,13 @@ use acacia_ffi_abi::{ArgError, In, Out, required, utf8};
 #[cfg(not(feature = "input-maps"))]
 use acacia_ffi_abi::{In, Out};
 #[cfg(feature = "input-maps")]
-use acacia_input::{ActionId, BindingError, InputBindingSlot, InputCompositePart, InputResource};
+use acacia_input::engine::InputState;
+#[cfg(feature = "input-maps")]
+use acacia_input::{ActionId, BindingError, InputBindingSlot, InputCompositePart};
 #[cfg(not(feature = "input-maps"))]
 use acacia_scripting_core::StatusCode;
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::error_buffer::set_last_error;
-#[cfg(feature = "input-maps")]
-use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::{StatusCode, report};
 
@@ -31,7 +31,7 @@ pub(super) fn part(value: u8) -> Result<InputCompositePart, BindingError> {
 }
 
 #[cfg(feature = "input-maps")]
-pub(super) fn resolve(input: &InputResource, key: &FfiInputBindingKey) -> Result<InputBindingSlot, BindingError> {
+pub(super) fn resolve(input: &InputState, key: &FfiInputBindingKey) -> Result<InputBindingSlot, BindingError> {
     let user = u32::try_from(key.user_index)
         .ok()
         .and_then(|id| input.user_at(id))
@@ -68,7 +68,7 @@ pub(super) fn empty_key() -> FfiInputBindingKey {
 }
 
 #[cfg(feature = "input-maps")]
-pub(super) fn encode(input: &mut InputResource, slot: &InputBindingSlot) -> FfiInputBindingKey {
+pub(super) fn encode(input: &mut InputState, slot: &InputBindingSlot) -> FfiInputBindingKey {
     FfiInputBindingKey {
         user_index: slot.user().index().map_or(-1, |index| index as i32),
         action_id: slot.action().0,
@@ -113,7 +113,7 @@ pub unsafe extern "C" fn acacia_input_binding_count(
                     return -1;
                 }
             };
-            read_resource::<InputResource, _>(|input| {
+            crate::read_input(|input| {
                 let user = input.user_at(u32::try_from(user_index).ok()?)?;
                 i32::try_from(input.binding_count(user, ActionId(action_id), scheme).ok()?).ok()
             })
@@ -155,7 +155,7 @@ pub unsafe extern "C" fn acacia_input_binding_resolve(
                 if out_key.is_null() {
                     return report("out_key", ArgError::Null { len: None });
                 }
-                write_resource::<InputResource, _>(|input| {
+                crate::write_input(|input| {
                     status((|| {
                         let user = u32::try_from(user_index)
                             .ok()
@@ -187,7 +187,7 @@ pub extern "C" fn acacia_input_binding_get_state(
             if out_state.is_null() {
                 return report("out_state", ArgError::Null { len: None });
             }
-            write_resource::<InputResource, _>(|input| {
+            crate::write_input(|input| {
                 status((|| {
                     let slot = resolve(input, key)?;
                     let path = input.binding_path(&slot)?.to_owned();
@@ -232,7 +232,7 @@ pub extern "C" fn acacia_input_binding_override(key: In<'_, FfiInputBindingKey>,
                 Ok(key) => key,
                 Err(err) => return report("key", err),
             };
-            write_resource::<InputResource, _>(|input| {
+            crate::write_input(|input| {
                 status((|| {
                     let slot = resolve(input, key)?;
                     let path = name(input, path)
@@ -256,7 +256,7 @@ pub extern "C" fn acacia_input_binding_reset(key: In<'_, FfiInputBindingKey>) ->
                 Ok(key) => key,
                 Err(err) => return report("key", err),
             };
-            write_resource::<InputResource, _>(|input| {
+            crate::write_input(|input| {
                 status((|| {
                     let slot = resolve(input, key)?;
                     input.reset_binding(&slot)
@@ -294,7 +294,7 @@ pub extern "C" fn acacia_input_binding_conflict(
             if out_key.is_null() {
                 return report("out_key", ArgError::Null { len: None });
             }
-            write_resource::<InputResource, _>(|input| {
+            crate::write_input(|input| {
                 status((|| {
                     let slot = resolve(input, key)?;
                     let path = name(input, path).ok_or(BindingError::EmptyPath)?;

@@ -4,7 +4,7 @@ use crate::error::{BuildError, ContentGroupBuildError};
 use acacia_app::SettingsProvider;
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
-use acacia_input::{INPUT_ACTION_MAP_ASSET_TYPE, InputResource, InputSettings, config::InputConfig};
+use acacia_input::{INPUT_ACTION_MAP_ASSET_TYPE, InputSettings, config::InputConfig, engine::InputState};
 use std::collections::HashSet;
 
 /// Checks the project's input schemes and every packed input action map asset
@@ -27,9 +27,9 @@ pub(super) fn validate_input_assets(
             .or_insert_with(|| Value::Table(Table::new()));
         let config =
             InputConfig::from_value(Value::Table(table)).map_err(ContentGroupBuildError::InputSettingsConfig)?;
-        InputResource::with_config(&config).map_err(ContentGroupBuildError::InputSettingsConfig)?
+        InputState::with_config(&config).map_err(ContentGroupBuildError::InputSettingsConfig)?
     } else {
-        InputResource::new()
+        InputState::new()
     };
     let mut assets = outputs
         .registry()

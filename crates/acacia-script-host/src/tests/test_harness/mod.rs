@@ -17,7 +17,8 @@ use crate::ctx::ScriptCtx;
 use crate::export::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldValue};
 use crate::field_access::{CaptureScriptFields, ScriptFieldValues};
 use crate::test_support::{record, registry_of};
-use acacia_script_time::time::TimeResource;
+use acacia_app::Time;
+use acacia_app::engine::TimeState;
 
 mod faults;
 
@@ -211,21 +212,30 @@ fn update_starts_once_then_updates_on_an_advancing_clock() {
     let frame = 1.0 / 60.0;
     let deltas = harness.script::<Pulse, _>(node, |pulse, _| pulse.deltas.clone());
     assert_eq!(deltas, [frame, frame]);
-    let time = harness.ctx(node, |cx| *cx.resource::<TimeResource>().unwrap());
-    assert_eq!(time.frame_count, 2);
-    assert_eq!(time.elapsed, 2.0 * f64::from(frame));
-    assert_eq!(time.unscaled_elapsed, 2.0 * f64::from(frame));
-    assert_eq!(time.fixed_tick_count, 0);
+    let time = harness.ctx(node, |cx| {
+        let time = cx.resource::<Time>().unwrap();
+        (
+            time.frame_count(),
+            time.total_secs(),
+            time.unscaled_total_secs(),
+            time.fixed_tick_count(),
+        )
+    });
+    assert_eq!(time.0, 2);
+    assert_eq!(time.1, 2.0 * f64::from(frame));
+    assert_eq!(time.2, 2.0 * f64::from(frame));
+    assert_eq!(time.3, 0);
 }
 
 #[test]
 fn a_written_clock_sets_the_next_frames() {
     let (mut harness, node) = pulse(1.0);
     harness.ctx(node, |cx| {
-        let mut time = cx.resource_mut::<TimeResource>().unwrap();
-        time.delta_time = 0.5;
-        time.unscaled_delta_time = 0.25;
-        time.fixed_delta_time = 0.125;
+        let mut time = cx.resource_mut::<Time>().unwrap();
+        let state = TimeState::of_mut(&mut time);
+        state.set_delta_secs(0.5);
+        state.set_unscaled_delta_secs(0.25);
+        state.set_fixed_delta_secs(0.125);
     });
     harness.update();
     harness.fixed_update();
@@ -240,9 +250,12 @@ fn a_written_clock_sets_the_next_frames() {
         )
     });
     assert_eq!(seen, (0.5, 0.125, 0.5, 0.25, 0.25));
-    let time = harness.ctx(node, |cx| *cx.resource::<TimeResource>().unwrap());
-    assert_eq!(time.fixed_tick_count, 2);
-    assert_eq!(time.fixed_elapsed, 0.25);
+    let (fixed_tick_count, fixed_elapsed) = harness.ctx(node, |cx| {
+        let time = cx.resource::<Time>().unwrap();
+        (time.fixed_tick_count(), time.fixed_elapsed_time())
+    });
+    assert_eq!(fixed_tick_count, 2);
+    assert_eq!(fixed_elapsed, 0.25);
     assert_eq!(harness.script::<Pulse, _>(node, |pulse, _| pulse.deltas.clone()), [0.5]);
 }
 
@@ -396,7 +409,7 @@ fn new_registers_what_is_linked_into_the_binary() {
     assert!(harness.ctx(node, |cx| cx.is_alive(node)));
     let mut harness = ScriptHarness::default();
     let node = harness.spawn();
-    assert!(harness.ctx(node, |cx| cx.resource::<TimeResource>().is_some()));
+    assert!(harness.ctx(node, |cx| cx.resource::<Time>().is_some()));
 }
 
 #[test]

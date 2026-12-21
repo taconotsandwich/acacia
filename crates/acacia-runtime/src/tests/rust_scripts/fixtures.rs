@@ -16,11 +16,12 @@
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
+use acacia_app::Time;
 #[cfg(feature = "acacia-physics3d")]
 use acacia_physics3d::Rigidbody3D;
 #[cfg(feature = "acacia-physics3d")]
 use acacia_physics3d::events::CollisionEvent3D;
-use acacia_script_rs::script::{NodeRef, OnDestroy, ScriptCtx, TimeResource, Update, data, script};
+use acacia_script_rs::script::{NodeRef, OnDestroy, ScriptCtx, Update, data, script};
 
 /// The fixture identities, as the derives spell them: `<crate>::<Type>`.
 pub(super) const TICKER: &str = "acacia_runtime::Ticker";
@@ -28,7 +29,7 @@ pub(super) const TRAIL: &str = "acacia_runtime::Trail";
 pub(super) const SETTINGS: &str = "acacia_runtime::Settings";
 
 /// Not a bit pattern any read of a live clock produces: it marks "the script
-/// asked for `TimeResource` and the host handed back nothing".
+/// asked for `Time` and the host handed back nothing".
 pub(super) const MISSING_DELTA_BITS: u32 = u32::MAX;
 
 static UPDATE_COUNT: AtomicUsize = AtomicUsize::new(0);
@@ -73,7 +74,7 @@ pub(super) fn destroy_count() -> usize {
     DESTROY_COUNT.load(Ordering::SeqCst)
 }
 
-/// The `delta_time` `Ticker` last read out of the world's `TimeResource`, as
+/// The `delta_secs` `Ticker` last read out of the world's `Time`, as
 /// raw `f32` bits; [`MISSING_DELTA_BITS`] means the lookup found nothing.
 pub(super) fn last_delta_bits() -> u32 {
     LAST_DELTA_BITS.load(Ordering::SeqCst)
@@ -101,12 +102,12 @@ fn load(slot: &Mutex<String>) -> String {
 /// number, a heap-owning `String`, and the authored node reference the host
 /// extracts into its reference-field registry.
 ///
-/// The declared `resource_read(TimeResource)` makes `Ticker` a *declared* script
+/// The declared `resource_read(Time)` makes `Ticker` a *declared* script
 /// - the host ticks it through a schedule node instead of the exclusive runner -
 /// and bakes a layout claim the registration-time validation and the
 /// resolve-time handshake both check. The `execution_order` is read back out of
 /// the registry the same way.
-#[script(execution_order(-8), access(resource_read(TimeResource)))]
+#[script(execution_order(-8), access(resource_read(Time)))]
 #[derive(Default, Clone)]
 struct Ticker {
     /// A plain scalar field.
@@ -131,8 +132,8 @@ impl Update for Ticker {
             format!("{}|{}|{}|{}", self.speed, self.label, self.target.value(), self.ticks),
         );
         // The declared resource read, through the host's name-keyed accessor.
-        let bits = match cx.resource::<TimeResource>() {
-            Some(time) => time.delta_time.to_bits(),
+        let bits = match cx.resource::<Time>() {
+            Some(time) => time.delta_secs().to_bits(),
             None => MISSING_DELTA_BITS,
         };
         LAST_DELTA_BITS.store(bits, Ordering::SeqCst);

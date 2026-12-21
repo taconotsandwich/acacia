@@ -29,7 +29,7 @@ fn skipped_gpu_submissions_keep_live_particles_finishing_until_execution_resumes
     }
     step(&mut app);
     for _ in 0..60 {
-        app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
+        acacia_app::engine::TimeState::of_mut(app.world.resource_mut::<Time>()).advance_seconds_before_schedule(DT);
         app.run_frame(FrameExecution::UpdateOnly);
     }
     assert_eq!(

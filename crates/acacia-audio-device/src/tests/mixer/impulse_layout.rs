@@ -198,7 +198,8 @@ fn the_impulse_system_resolves_bus_and_voice_references_through_the_asset_server
     let mixer = world.resource::<AudioMixer>();
     let bus_state = &mixer.effect(bus_effect).unwrap().load_state;
     assert!(failed(bus_state), "{bus_state:?}");
-    let audio = world.resource::<AudioState>();
+    let audio_audio = world.resource::<Audio>();
+    let audio = AudioState::of(&audio_audio);
     let voice_state = &audio.effect(voice_effect).unwrap().load_state;
     assert!(failed(voice_state), "{voice_state:?}");
 }

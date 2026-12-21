@@ -5,7 +5,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::*;
 use acacia_audio_core::AudioClip;
-use acacia_audio_device::{AudioBankAsset, AudioState};
+use acacia_audio_device::{Audio, AudioBankAsset, AudioState};
 use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
 
 fn set(language: &[u8]) -> StatusCode {
@@ -17,16 +17,15 @@ fn set(language: &[u8]) -> StatusCode {
 fn set_language_selects_a_language_and_reports_each_refusal() {
     let (sender, _receiver) = crossbeam_channel::bounded(4);
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(AudioState::new(
-        sender,
-        &acacia_audio_mixer::config::AudioMixerSettings::default(),
-    ));
+    world.insert_resource(
+        AudioState::new(sender, &acacia_audio_mixer::config::AudioMixerSettings::default()).into_audio(),
+    );
 
     enter_world(&mut world, |scope| {
         assert_eq!(set(b"de"), StatusCode::Ok);
         assert_eq!(
             scope
-                .with_mut(|world| world.resource::<AudioState>().language())
+                .with_mut(|world| AudioState::of(&world.resource::<Audio>()).language())
                 .as_deref(),
             Some("de")
         );
@@ -39,7 +38,7 @@ fn set_language_selects_a_language_and_reports_each_refusal() {
     })
     .expect("no world is bound");
 
-    let banks = world.resource::<AudioState>().banks().clone();
+    let banks = AudioState::of(&world.resource::<Audio>()).banks().clone();
     let bank = banks.create("documents").unwrap();
     let clip = AudioClip::buffered(vec![0.5; 16].into(), 48_000, 1, 16, 16.0 / 48_000.0);
     banks
@@ -58,6 +57,9 @@ fn set_language_selects_a_language_and_reports_each_refusal() {
         .unwrap();
     let status = enter_world(&mut world, |_| set(b"fr")).expect("no world is bound");
     assert_ne!(status, StatusCode::Ok);
-    assert_eq!(world.resource::<AudioState>().language().as_deref(), Some("de"));
+    assert_eq!(
+        AudioState::of(&world.resource::<Audio>()).language().as_deref(),
+        Some("de")
+    );
     assert_eq!(banks.info(bank).unwrap().residency_leases, 0);
 }

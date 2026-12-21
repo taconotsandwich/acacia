@@ -1,4 +1,6 @@
-use acacia_audio::{AudioClip, AudioCommand, AudioMixerSettings, AudioPlayOptions, AudioState, AudioVoiceId};
+use acacia_audio::{
+    Audio, AudioClip, AudioCommand, AudioMixerSettings, AudioPlayOptions, AudioVoiceId, engine::AudioState,
+};
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_tween::{Tween, TweenClip, TweenError, TweenTarget};
@@ -8,7 +10,7 @@ fn install(world: &mut World) -> (AudioVoiceId, crossbeam_channel::Receiver<Audi
     let mut state = AudioState::new(tx, &AudioMixerSettings::default());
     let clip = AudioClip::buffered(vec![0.; 64].into(), 48_000, 1, 64, 64. / 48_000.);
     let voice = state.play(&clip, &AudioPlayOptions::default()).unwrap();
-    world.insert_resource(state);
+    world.insert_resource(state.into_audio());
     (voice, rx)
 }
 #[test]

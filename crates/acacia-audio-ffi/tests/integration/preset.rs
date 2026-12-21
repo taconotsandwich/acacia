@@ -296,8 +296,7 @@ fn ffi_preset_loading_reports_failure_without_replacing_the_active_chain() {
                         .resource_mut::<acacia_audio::AudioMixer>()
                         .update_impulse_responses(missing);
                 } else {
-                    world
-                        .resource_mut::<acacia_audio::AudioState>()
+                    acacia_audio::engine::AudioState::of_mut(world.resource_mut::<acacia_audio::Audio>())
                         .update_impulse_responses(missing);
                 }
             });

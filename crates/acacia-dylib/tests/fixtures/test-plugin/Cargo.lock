@@ -15,6 +15,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-script-rs",
+ "acacia-tree",
  "acacia-zone",
  "glam",
  "uuid",
@@ -303,6 +304,7 @@ name = "acacia-script-host"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
+ "acacia-app",
  "acacia-binary",
  "acacia-core",
  "acacia-curve",
@@ -336,9 +338,9 @@ name = "acacia-script-rs"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
+ "acacia-app",
  "acacia-script-host",
  "acacia-script-rs-derive",
- "acacia-script-time",
 ]
 
 [[package]]

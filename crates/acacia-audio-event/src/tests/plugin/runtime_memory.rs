@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
-use acacia_audio_device::AudioState;
+use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_mixer::AudioOutputMode;
 use acacia_audio_mixer::config::AudioMixerSettings;
 
@@ -270,10 +270,12 @@ fn a_session_on_a_process_runtime_caps_soundfields_by_its_own_settings() {
         ambisonic_order: acacia_audio_mixer::schema::output::AmbisonicOrder(3),
         ..config()
     });
-    app.add_resource(state);
+    app.add_resource(state.into_audio());
     app.add_plugin(AudioPlugin::without_output());
 
-    let held = app.world.resource::<AudioState>().runtime_config().ambisonic_order;
+    let held = AudioState::of(&app.world.resource::<Audio>())
+        .runtime_config()
+        .ambisonic_order;
     assert_eq!(held, acacia_audio_mixer::schema::output::AmbisonicOrder(3));
     drop(app);
     close(&mut process);

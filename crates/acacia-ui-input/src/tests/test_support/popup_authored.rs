@@ -153,8 +153,7 @@ pub(crate) fn page() -> (World, acacia_core::Entity) {
 }
 
 pub(crate) fn wait(world: &mut World, seconds: f32, position: [f32; 2]) {
-    world
-        .resource_mut::<acacia_app::Time>()
+    acacia_app::engine::TimeState::of_mut(world.resource_mut::<acacia_app::Time>())
         .advance_seconds_before_schedule(seconds);
     hover_at(world, position);
     settle(world);
