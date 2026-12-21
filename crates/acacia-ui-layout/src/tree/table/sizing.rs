@@ -167,7 +167,13 @@ pub(super) fn grow_colspan_min(tracks: &mut [Metric], need: f32) {
     let is_fixed = |track: &Metric| track.fixed && track.percent.is_none();
     let spec_sum: f32 = tracks
         .iter()
-        .map(|track| if is_fixed(track) { track.max.max(track.min) } else { track.min })
+        .map(|track| {
+            if is_fixed(track) {
+                track.max.max(track.min)
+            } else {
+                track.min
+            }
+        })
         .sum();
     if need <= spec_sum && spec_sum > min_sum {
         let ratio = (need - min_sum) / (spec_sum - min_sum);
@@ -198,7 +204,11 @@ pub(super) fn grow_colspan_min(tracks: &mut [Metric], need: f32) {
     let total: f32 = recipients.iter().map(|&i| tracks[i].max).sum();
     let count = recipients.len() as f32;
     for &i in &recipients {
-        let share = if total > 0.0 { tracks[i].max / total } else { 1.0 / count };
+        let share = if total > 0.0 {
+            tracks[i].max / total
+        } else {
+            1.0 / count
+        };
         tracks[i].min += deficit * share;
     }
 }

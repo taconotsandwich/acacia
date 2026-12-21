@@ -14,7 +14,7 @@ use crate::selector::DomAccess;
 use crate::specified::{CssWideKeyword, Declaration, SpecifiedValue};
 
 fn parse_html_dimension(raw: &str, nonzero: bool) -> Option<String> {
-    let trimmed = raw.trim_start_matches(|c: char| matches!(c, '\t' | '\n' | '\x0c' | '\r' | ' '));
+    let trimmed = raw.trim_start_matches(['\t', '\n', '\x0c', '\r', ' ']);
     let bytes = trimmed.as_bytes();
     let mut i = 0;
     while i < bytes.len() && bytes[i].is_ascii_digit() {

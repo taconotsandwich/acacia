@@ -574,7 +574,10 @@ pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -
     };
 
     let is_column_flex = matches!(style.display, Display::Flex | Display::InlineFlex)
-        && matches!(style.flex_direction, FlexDirection::Column | FlexDirection::ColumnReverse);
+        && matches!(
+            style.flex_direction,
+            FlexDirection::Column | FlexDirection::ColumnReverse
+        );
     let is_out_of_flow = matches!(style.position, Position::Absolute | Position::Fixed);
 
     let taffy_style = taffy::Style {

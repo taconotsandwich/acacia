@@ -88,9 +88,12 @@ fn resolve_keyword_axis<D: InlineLayoutDelegate + ?Sized>(
                 probe.run_mode = RunMode::ComputeSize;
                 set_space(&mut probe, AvailableSpace::MaxContent);
                 let max_v = pick_axis(
-                    taffy::compute_leaf_layout(probe, style, |_, _| 0.0, |k, a| {
-                        delegate.measure(k, a, node_id, Some(&mut *data), style)
-                    })
+                    taffy::compute_leaf_layout(
+                        probe,
+                        style,
+                        |_, _| 0.0,
+                        |k, a| delegate.measure(k, a, node_id, Some(&mut *data), style),
+                    )
                     .size,
                 );
                 if max_v <= avail {
@@ -98,9 +101,12 @@ fn resolve_keyword_axis<D: InlineLayoutDelegate + ?Sized>(
                 } else {
                     set_space(&mut probe, AvailableSpace::MinContent);
                     let min_v = pick_axis(
-                        taffy::compute_leaf_layout(probe, style, |_, _| 0.0, |k, a| {
-                            delegate.measure(k, a, node_id, Some(&mut *data), style)
-                        })
+                        taffy::compute_leaf_layout(
+                            probe,
+                            style,
+                            |_, _| 0.0,
+                            |k, a| delegate.measure(k, a, node_id, Some(&mut *data), style),
+                        )
                         .size,
                     );
                     if min_v >= avail {
