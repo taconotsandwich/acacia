@@ -55,20 +55,23 @@ fn node_create_submenu_creates_the_declared_node_and_preserves_undo() {
     click_at(&mut app, create);
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    assert!(
-        document.view().is_open_popup(
-            document
-                .resolve(document.element_handle("menu-asset-create").unwrap())
-                .unwrap()
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let view = views.tree(document);
+    let asset_create = document
+        .resolve(
+            &app.world,
+            document.element_handle(&app.world, "menu-asset-create").unwrap(),
         )
-    );
-    assert!(
-        !document.view().is_open_popup(
-            document
-                .resolve(document.element_handle("menu-node-create").unwrap())
-                .unwrap()
+        .unwrap();
+    assert!(view.is_open_popup(asset_create));
+    let node_create = document
+        .resolve(
+            &app.world,
+            document.element_handle(&app.world, "menu-node-create").unwrap(),
         )
-    );
+        .unwrap();
+    assert!(!view.is_open_popup(node_create));
+    drop(views);
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -146,7 +149,7 @@ fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let width = |name: &str| {
-            let title = document.element_handle(name).unwrap();
+            let title = document.element_handle(&app.world, name).unwrap();
             acacia_ui_mount::presentation_element_rect(&app.world, document, title).map_or(0.0, |rect| rect.width.get())
         };
         assert!(width("menu-declared-bar-0-open") > 0.0, "the Test title shows");

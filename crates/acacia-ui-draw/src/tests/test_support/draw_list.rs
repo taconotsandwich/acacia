@@ -52,21 +52,25 @@ pub fn draw_list_text_follows_the_element_font() {
     let weight = |world: &acacia_ecs::World| {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
-        let node = state.dom().query_selector("#draw").unwrap();
-        let view = state.view();
-        let list = view.live_node(node).unwrap().state().draw_list.as_deref().unwrap();
+        let node = state.query_selector(world, "#draw").unwrap();
+        let views = UIWorldViews::new(world);
+        let list = views
+            .tree(state)
+            .layout_component(node)
+            .unwrap()
+            .draw_list
+            .as_deref()
+            .unwrap();
         list.shapes.as_ref().unwrap().font.1
     };
     assert_eq!(weight(&world), 400);
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        let element = state.element_handle("draw").unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        let element = state.element_handle(world, "draw").unwrap();
         assert_eq!(
-            acacia_ui_mount::set_presentation_class(state, element, "bold", true),
+            acacia_ui_mount::set_presentation_class(world, state, element, "bold", true),
             Ok(true)
         );
-    }
+    });
     ui_style_resolution_system(&mut world);
     ui_paint_system(&mut world);
     assert_eq!(weight(&world), 700);
@@ -87,8 +91,8 @@ pub fn an_empty_list_clears_what_the_element_drew() {
     assert!(world.resource::<UIDrawList>().path_vertices.is_empty());
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
-    let element = state.element_handle("draw").unwrap();
-    assert_eq!(presentation_draw_list(state, element), Ok(Vec::new()));
+    let element = state.element_handle(&world, "draw").unwrap();
+    assert_eq!(presentation_draw_list(&world, state, element), Ok(Vec::new()));
 }
 
 /// Text items with a positive bounds width wrap across lines at that width.
@@ -100,12 +104,12 @@ pub fn draw_list_text_wraps_within_positive_bounds_width() {
 
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
-    let node = state.dom().query_selector("#draw").unwrap();
-    let list = state
-        .view()
-        .live_node(node)
+    let node = state.query_selector(&world, "#draw").unwrap();
+    let views = UIWorldViews::new(&world);
+    let list = views
+        .tree(state)
+        .layout_component(node)
         .unwrap()
-        .state()
         .draw_list
         .as_deref()
         .unwrap();
@@ -135,12 +139,12 @@ pub fn draw_list_text_snaps_normal_line_height_to_device_pixels() {
         ui_paint_system(world);
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
-        let node = state.dom().query_selector("#draw").unwrap();
-        let list = state
-            .view()
-            .live_node(node)
+        let node = state.query_selector(world, "#draw").unwrap();
+        let views = UIWorldViews::new(world);
+        let list = views
+            .tree(state)
+            .layout_component(node)
             .unwrap()
-            .state()
             .draw_list
             .as_deref()
             .unwrap();

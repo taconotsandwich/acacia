@@ -7,8 +7,9 @@ pub fn key_claims_are_reported_without_stopping_ui_navigation() {
     world.insert_resource(acacia_input::InputResource::new());
     let target = node_index(&world, canvas, "#target");
     let element = self::canvas(&world, canvas).identify(target);
-    let store = world.resource_mut::<UIDocumentStore>();
-    acacia_ui_mount::try_presentation_focus(store.get_mut(canvas).unwrap(), None, canvas, element).unwrap();
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        acacia_ui_mount::try_presentation_focus(world, state, None, canvas, element).unwrap();
+    });
     assert_eq!(report(&mut world), (true, Vec::new()));
 
     tap_key(&mut world, &[], "Tab");
@@ -38,18 +39,17 @@ pub fn bound_key_claims_update_the_gameplay_report() {
     world.insert_resource(acacia_input::InputResource::new());
     let target = node_index(&world, canvas, "#target");
     for keys in ["*", "", "ArrowLeft", ""] {
-        {
-            let store = world.resource_mut::<UIDocumentStore>();
-            let state = store.get_mut(canvas).unwrap();
+        with_canvas_mut(&mut world, canvas, |world, state| {
             let element = state.identify(target);
-            acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
+            acacia_ui_mount::try_presentation_focus(world, state, None, canvas, element).unwrap();
             acacia_ui_mount::set_presentation_binding(
+                world,
                 state,
                 UIBindingId::from_name("claim"),
                 UIBindingValue::text(keys.to_owned()),
             )
             .unwrap();
-        }
+        });
         let named = (keys == "ArrowLeft").then(|| keys.to_owned()).into_iter().collect();
         assert_eq!(report(&mut world), (keys == "*", named), "claim={keys:?}");
     }

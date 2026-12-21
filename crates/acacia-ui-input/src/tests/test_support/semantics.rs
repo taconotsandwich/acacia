@@ -2,7 +2,7 @@
 pub fn click(world: &mut World, entity: acacia_core::Entity, selector: &str) {
     let node = node_index(world, entity, selector);
     let rect = canvas(world, entity)
-        .layout_rect(node)
+        .layout_rect(world, node)
         .unwrap_or_else(|| panic!("{selector} should be laid out"));
     let centre = [rect.x + rect.width / 2.0, rect.y + rect.height / 2.0];
     pointer_frame(world, centre, &["LeftButton"]);

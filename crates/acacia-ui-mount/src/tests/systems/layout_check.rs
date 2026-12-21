@@ -17,8 +17,11 @@
 
 use std::path::{Path, PathBuf};
 
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_text::FontSystem;
 
+use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::systems::scroll::content_extent_for;
 use crate::test_support::systems::mount_document;
 use crate::{MountedUIInstance, UIDocumentStore};
@@ -365,48 +368,31 @@ fn pages_under(dir: &Path) -> Vec<PathBuf> {
 }
 
 /// The elements of the mounted page, in document order.
-fn elements_in_order(state: &MountedUIInstance) -> Vec<u32> {
-    let dom = state.dom();
-    let mut order = Vec::new();
-    let mut stack = vec![dom.root];
-    while let Some(index) = stack.pop() {
-        let node = &dom.nodes[index as usize];
-        if node.is_element() {
-            order.push(index);
-        }
-        stack.extend(node.children.iter().rev());
-    }
-    order
+fn elements_in_order(view: UITreeView<'_, '_>) -> Vec<Entity> {
+    view.pre_order().filter(|&entity| view.is_element(entity)).collect()
 }
 
 /// A name for an element in a failure: its tag, id and classes, under the
 /// position of each ancestor among its parent's children.
-fn describe(state: &MountedUIInstance, index: u32) -> String {
-    let dom = state.dom();
+fn describe(view: UITreeView<'_, '_>, index: Entity) -> String {
     let mut parts = Vec::new();
     let mut current = Some(index);
     while let Some(at) = current {
-        let node = &dom.nodes[at as usize];
-        let mut part = node.tag.clone();
-        if let Some(id) = &node.id {
+        let mut part = view.tag(at).to_owned();
+        if let Some(id) = view.id(at) {
             part.push('#');
             part.push_str(id);
         }
-        for class in &node.classes {
+        for class in view.classes(at) {
             part.push('.');
             part.push_str(class);
         }
-        if let Some(parent) = node.parent {
-            let position = dom.nodes[parent as usize]
-                .children
-                .iter()
-                .filter(|child| dom.nodes[**child as usize].is_element())
-                .position(|child| *child == at)
-                .unwrap_or(0);
+        if let Some(parent) = view.parent(at) {
+            let position = view.element_children(parent).position(|child| child == at).unwrap_or(0);
             part.push_str(&format!(":{}", position + 1));
         }
         parts.push(part);
-        current = node.parent;
+        current = view.parent(at);
     }
     parts.reverse();
     parts.join(" > ")
@@ -414,14 +400,20 @@ fn describe(state: &MountedUIInstance, index: u32) -> String {
 
 /// What CSSOM View reads for an element: its border box before paint rounds
 /// it, and the offsets, client box and scroll extent derived from it.
-struct Boxes<'a> {
+struct Boxes<'a, 'w> {
+    world: &'w World,
     state: &'a MountedUIInstance,
+    views: &'a UIWorldViews<'w>,
 }
 
-impl Boxes<'_> {
-    fn border_box(&self, index: u32) -> [f32; 4] {
-        let rect = self.state.layout_rect(index);
-        let size = self.state.layout_size(index);
+impl<'a, 'w> Boxes<'a, 'w> {
+    fn view(&self) -> UITreeView<'a, 'w> {
+        self.views.tree(self.state)
+    }
+
+    fn border_box(&self, index: Entity) -> [f32; 4] {
+        let rect = self.state.layout_rect(self.world, index);
+        let size = self.state.layout_size(self.world, index);
         match (rect, size) {
             (Some(rect), Some([width, height])) => [rect.x, rect.y, width, height],
             _ => [0.0; 4],
@@ -430,13 +422,8 @@ impl Boxes<'_> {
 
     /// The border widths and scrollbar sizes layout resolved:
     /// `[left, top, right, bottom, scrollbar width, scrollbar height]`.
-    fn edges(&self, index: u32) -> [f32; 6] {
-        let taffy = self
-            .state
-            .view()
-            .live_node(index)
-            .and_then(|live| live.state().taffy_node);
-        match taffy {
+    fn edges(&self, index: Entity) -> [f32; 6] {
+        match self.view().taffy_node(index) {
             Some(taffy) => {
                 let (border, _, scrollbar) = self.state.layout_tree.final_edges(taffy);
                 [
@@ -455,29 +442,28 @@ impl Boxes<'_> {
     /// The nearest ancestor `offsetLeft` and `offsetTop` are measured from: a
     /// positioned ancestor or a table part, and nothing for the root, the
     /// `body`, and what is fixed, whose offsets are from the page's origin.
-    fn offset_parent(&self, index: u32) -> Option<u32> {
-        let dom = self.state.dom();
-        let node = &dom.nodes[index as usize];
-        let style = self.state.style(index);
-        if matches!(node.tag.as_str(), "html" | "body") || style.position == acacia_ui_style::Position::Fixed {
+    fn offset_parent(&self, index: Entity) -> Option<Entity> {
+        let view = self.view();
+        let style = view.style(index);
+        if matches!(view.tag(index), "html" | "body") || style.position == acacia_ui_style::Position::Fixed {
             return None;
         }
-        let mut current = node.parent;
+        let mut current = view.parent(index);
         while let Some(at) = current {
-            let ancestor = &dom.nodes[at as usize];
-            if ancestor.tag == "body" || ancestor.tag == "html" {
+            let tag = view.tag(at);
+            if tag == "body" || tag == "html" {
                 return None;
             }
-            let positioned = self.state.style(at).position != acacia_ui_style::Position::Static;
-            if positioned || matches!(ancestor.tag.as_str(), "td" | "th" | "table") {
+            let positioned = view.style(at).position != acacia_ui_style::Position::Static;
+            if positioned || matches!(tag, "td" | "th" | "table") {
                 return Some(at);
             }
-            current = ancestor.parent;
+            current = view.parent(at);
         }
         None
     }
 
-    fn offset(&self, index: u32) -> [f32; 2] {
+    fn offset(&self, index: Entity) -> [f32; 2] {
         let [x, y, ..] = self.border_box(index);
         match self.offset_parent(index) {
             Some(parent) => {
@@ -489,10 +475,11 @@ impl Boxes<'_> {
         }
     }
 
-    fn is_inline_box(&self, index: u32) -> bool {
-        let style = self.state.style(index);
+    fn is_inline_box(&self, index: Entity) -> bool {
+        let view = self.view();
+        let style = view.style(index);
         let replaced = matches!(
-            self.state.dom().nodes[index as usize].tag.as_str(),
+            view.tag(index),
             "img" | "video" | "canvas" | "svg" | "input" | "button" | "select" | "textarea" | "iframe"
         );
         style.display == acacia_ui_style::Display::Inline && !replaced
@@ -500,8 +487,8 @@ impl Boxes<'_> {
 
     /// The padding box less its scrollbars, which `clientWidth` and
     /// `clientHeight` read; the viewport for the root.
-    fn client(&self, index: u32) -> [f32; 2] {
-        if index == self.state.root() || self.state.dom().nodes[index as usize].tag == "html" {
+    fn client(&self, index: Entity) -> [f32; 2] {
+        if index == self.state.root() || self.view().tag(index) == "html" {
             return [VIEWPORT[0] as f32, VIEWPORT[1] as f32];
         }
         if self.is_inline_box(index) {
@@ -515,14 +502,14 @@ impl Boxes<'_> {
         ]
     }
 
-    fn scroll(&self, index: u32) -> [f32; 2] {
+    fn scroll(&self, index: Entity) -> [f32; 2] {
         let client = self.client(index);
-        content_extent_for(self.state.scroll_view(), index, client)
+        content_extent_for(self.state.scroll_view(self.views), index, client)
     }
 }
 
 /// Whether `attribute` of the element at `index` is what the page says.
-fn check_value(boxes: &Boxes<'_>, index: u32, attribute: &str, expected: &str) -> Option<String> {
+fn check_value(boxes: &Boxes<'_, '_>, index: Entity, attribute: &str, expected: &str) -> Option<String> {
     let [.., width, height] = boxes.border_box(index);
     let actual = match attribute {
         "data-expected-width" | "data-expected-bounding-client-rect-width" => width,
@@ -543,23 +530,18 @@ fn check_value(boxes: &Boxes<'_>, index: u32, attribute: &str, expected: &str) -
 
 /// The elements `checkLayout(selector)` checks the attributes of: each match's
 /// parent alone, then each match and everything under it.
-fn checked_elements(state: &MountedUIInstance, selector: &str) -> Result<Vec<u32>, String> {
+fn checked_elements(view: UITreeView<'_, '_>, selector: &str) -> Result<Vec<Entity>, String> {
     let selectors = acacia_ui_style::parse_selector_list(selector)
         .map_err(|error| format!("the selector {selector} does not parse: {error:?}"))?;
-    let dom = state.dom();
     let mut checked = Vec::new();
-    for index in elements_in_order(state) {
-        if !selectors.iter().any(|candidate| candidate.matches(dom, index)) {
+    for index in elements_in_order(view) {
+        if !selectors.iter().any(|candidate| candidate.matches(&view, index)) {
             continue;
         }
-        if let Some(parent) = dom.nodes[index as usize].parent {
+        if let Some(parent) = view.parent(index) {
             checked.push(parent);
         }
-        let mut stack = vec![index];
-        while let Some(at) = stack.pop() {
-            checked.push(at);
-            stack.extend(dom.nodes[at as usize].children.iter().rev().copied());
-        }
+        checked.extend(view.subtree_pre_order(index));
     }
     Ok(checked)
 }
@@ -585,15 +567,23 @@ fn check_page(path: &Path) -> Result<Vec<Mismatch>, String> {
     );
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).ok_or("the page did not mount")?;
-    let boxes = Boxes { state };
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(state);
+    let boxes = Boxes {
+        world: &world,
+        state,
+        views: &views,
+    };
 
     let mut mismatches = Vec::new();
     let mut seen = std::collections::HashSet::new();
     let mut read = 0;
     for selector in &prepared.selectors {
-        for index in checked_elements(state, selector)? {
-            let node = &state.dom().nodes[index as usize];
-            for (name, value) in &node.attributes {
+        for index in checked_elements(view, selector)? {
+            let Some(element) = view.element(index) else {
+                continue;
+            };
+            for (name, value) in &element.authored_attributes {
                 if !name.starts_with("data-expected-")
                     && !name.starts_with("data-offset-")
                     && !name.starts_with("data-total-")
@@ -606,7 +596,7 @@ fn check_page(path: &Path) -> Result<Vec<Mismatch>, String> {
                 read += 1;
                 if let Some(actual) = check_value(&boxes, index, name, value) {
                     mismatches.push(Mismatch {
-                        element: describe(state, index),
+                        element: describe(view, index),
                         attribute: name.clone(),
                         expected: value.clone(),
                         actual,

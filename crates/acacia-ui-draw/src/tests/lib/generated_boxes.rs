@@ -41,19 +41,20 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let (mut world, entity) = input_canvas(doc, 300, 300);
     let panel = node_index(&world, entity, "#panel");
 
-    {
-        let store = world.resource_mut::<acacia_ui_mount::mounted::UIDocumentStore>();
-        let state = store.get_mut(entity).expect("the canvas is mounted");
-        let mut live = state.live_node_mut(panel).unwrap();
-        assert!(live.reconcile_generated_box(
+    with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(state.reconcile_generated_box(
+            world,
+            panel,
             acacia_ui_style::PseudoElement::Before,
             Some(derived_box_style([1.0, 0.0, 0.0], 10.0)),
         ));
-        assert!(live.reconcile_generated_box(
+        assert!(state.reconcile_generated_box(
+            world,
+            panel,
             acacia_ui_style::PseudoElement::After,
             Some(derived_box_style([1.0, 1.0, 1.0], 10.0)),
         ));
-    }
+    });
     ui_layout_system(&mut world);
     ui_paint_system(&mut world);
 

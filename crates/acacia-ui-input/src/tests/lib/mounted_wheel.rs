@@ -96,7 +96,7 @@ fn mounted_world() -> (World, acacia_core::Entity, acacia_core::Entity) {
     settle(&mut world);
 
     let inner = canvas(&world, host)
-        .element_handle("inner")
+        .element_handle(&world, "inner")
         .expect("the host addresses #inner");
     let child = world.spawn();
     world.add_component(child, overlay(loaded(FLAT_DOC)));

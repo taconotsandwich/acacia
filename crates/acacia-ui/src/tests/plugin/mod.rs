@@ -219,8 +219,7 @@ fn actions_stay_readable_for_the_rest_of_the_producing_frame() {
         .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("canvas should stay mounted")
-        .dom()
-        .query_selector("#hit")
+        .query_selector(&app.world, "#hit")
         .expect("the action element should resolve");
     let stream = app.world.resource::<acacia_events::EngineEventQueue>();
     let actions = stream.ui_actions();
@@ -258,7 +257,7 @@ fn a_frame_leaves_every_canvas_semantics_current() {
         "the frame derived what the document means"
     );
     assert!(
-        !state.any_dirty(acacia_ui_layout::DirtyFlags::SEMANTICS_DIRTY),
+        !state.any_dirty(&app.world, acacia_ui_layout::DirtyFlags::SEMANTICS_DIRTY),
         "the pass consumed the damage it derived from"
     );
 }
@@ -274,7 +273,7 @@ fn event_published_after_update_is_readable_from_the_next_frame() {
         let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(canvas).expect("canvas mounted");
         let root = state.root();
-        let source = acacia_ui_mount::UIActionSource::new(state, root);
+        let source = acacia_ui_mount::UIActionSource::new(&app.world, state, root);
         let mut queue = app
             .world
             .resources()

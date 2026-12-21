@@ -1,7 +1,7 @@
 //! `anchor()` in the insets of out-of-flow boxes, measured against the layout
 //! that places their anchors.
 
-use crate::test_support::systems::{canvas, input_canvas, node_index};
+use crate::test_support::systems::{canvas, input_canvas, node_index, with_canvas_mut};
 
 /// A page with a 300x200 containing block at (30, 20), `#a` a 60x30 anchor
 /// named `--a` at (50, 40) in it, so at (80, 60) to (140, 90) on the canvas,
@@ -23,7 +23,9 @@ html, body {{ margin: 0; width: 400px; height: 300px; }}
 fn laid_out(html: &str, selector: &str) -> [f32; 4] {
     let (world, entity) = input_canvas(html, 400, 300);
     let node = node_index(&world, entity, selector);
-    let rect = canvas(&world, entity).layout_rect(node).expect("the box is laid out");
+    let rect = canvas(&world, entity)
+        .layout_rect(&world, node)
+        .expect("the box is laid out");
     [rect.x, rect.y, rect.width, rect.height]
 }
 
@@ -184,19 +186,17 @@ html, body {{ margin: 0; width: 400px; height: 300px; }}
     );
     let (mut world, entity) = input_canvas(&html, 400, 300);
     let [tip, arrow] = ["#tip", "#arrow"].map(|selector| node_index(&world, entity, selector));
-    let tip_id = canvas(&world, entity).element_handle("tip").unwrap();
-    {
-        let store = world.resource_mut::<crate::UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        assert!(try_presentation_open_popup(state, None, entity, tip_id, None).unwrap());
-    }
+    let tip_id = canvas(&world, entity).element_handle(&world, "tip").unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(try_presentation_open_popup(world, state, None, entity, tip_id, None).unwrap());
+    });
     crate::systems::style::ui_style_resolution_system(&mut world);
     crate::systems::layout::ui_layout_system(&mut world);
     crate::systems::popup::ui_popup_placement_system(&mut world);
 
     let state = canvas(&world, entity);
     [tip, arrow].map(|node| {
-        let rect = state.layout_rect(node).unwrap();
+        let rect = state.layout_rect(&world, node).unwrap();
         [rect.x, rect.y]
     })
 }
@@ -242,16 +242,14 @@ html, body { margin: 0; width: 400px; height: 300px; }
     let (mut world, entity) = input_canvas(html, 400, 300);
     let [a, p] = ["#a", "#p"].map(|selector| node_index(&world, entity, selector));
     let at = |world: &acacia_ecs::World| {
-        let rect = canvas(world, entity).layout_rect(p).unwrap();
+        let rect = canvas(world, entity).layout_rect(world, p).unwrap();
         [rect.x, rect.y]
     };
     assert_eq!(at(&world), [110.0, 70.0]);
-    {
-        let store = world.resource_mut::<crate::UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
         let a = state.identify(a);
-        assert!(state.write_class(a, "moved", true).unwrap());
-    }
+        assert!(state.write_class(world, a, "moved", true).unwrap());
+    });
     settle_documents(&mut world);
     assert_eq!(at(&world), [260.0, 130.0]);
 }

@@ -1,8 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::AssetId;
-use acacia_core::Rect;
+use acacia_core::{AssetId, Entity, Rect};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
 use acacia_text::{BreakPolicy, Font};
@@ -13,8 +12,8 @@ use acacia_ui_core::CompiledUIDocument;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TextMeasureKey {
-    /// DOM node index whose text was measured.
-    pub node_index: u32,
+    /// UI entity whose text was measured.
+    pub entity: Entity,
     /// Candidate wrap width rounded to the nearest pixel.
     pub width_bucket: u32,
     /// Text content used for shaping.
@@ -161,7 +160,7 @@ impl Default for UIFontAssets {
 /// focused when it does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UIPendingPaste {
-    pub control: u32,
+    pub control: Entity,
     pub request: acacia_window::WindowClipboardRequestId,
 }
 
@@ -176,54 +175,54 @@ pub struct InlineContextState {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum BlockChildSlot {
-    Node(u32),
+    Node(Entity),
     InlineRun(usize),
 }
 
 #[derive(Clone, Debug)]
 pub(crate) struct SplitBlockRuns {
     pub(crate) slots: Vec<BlockChildSlot>,
-    pub(crate) run_children: Vec<Vec<u32>>,
-    pub(crate) box_runs: HashMap<u32, usize>,
+    pub(crate) run_children: Vec<Vec<Entity>>,
+    pub(crate) box_runs: HashMap<Entity, usize>,
     pub(crate) extra_contexts: Vec<InlineContextState>,
 }
 
 #[derive(Default)]
 pub struct InlineLayoutState {
-    pub contexts: HashMap<u32, InlineContextState>,
-    pub(crate) retired_contexts: HashMap<u32, InlineContextState>,
-    pub(crate) splits: HashMap<u32, SplitBlockRuns>,
-    pub(crate) retired_splits: HashMap<u32, Vec<InlineContextState>>,
-    pub(crate) inline_pseudos: HashMap<(u32, PseudoElement), ComputedStyle>,
+    pub contexts: HashMap<Entity, InlineContextState>,
+    pub(crate) retired_contexts: HashMap<Entity, InlineContextState>,
+    pub(crate) splits: HashMap<Entity, SplitBlockRuns>,
+    pub(crate) retired_splits: HashMap<Entity, Vec<InlineContextState>>,
+    pub(crate) inline_pseudos: HashMap<(Entity, PseudoElement), ComputedStyle>,
     pub(crate) pending_contents_structure: bool,
-    pub order: Vec<u32>,
-    pub(crate) pending_order: HashSet<u32>,
-    pub(crate) managed_by: HashMap<u32, u32>,
-    pub(crate) box_owner: HashMap<u32, u32>,
+    pub order: Vec<Entity>,
+    pub(crate) pending_order: HashSet<Entity>,
+    pub(crate) managed_by: HashMap<Entity, Entity>,
+    pub(crate) box_owner: HashMap<Entity, Entity>,
     /// The box of each element whose layout node hangs off an anonymous box,
     /// an inline context's or an anonymous table's, relative to the element
     /// it is a child of.
-    pub(crate) node_boxes: HashMap<u32, Rect>,
-    pub fragments: HashMap<u32, Vec<Rect>>,
+    pub(crate) node_boxes: HashMap<Entity, Rect>,
+    pub fragments: HashMap<Entity, Vec<Rect>>,
     /// The per-line border boxes of the inline box each `::before` or
     /// `::after` laid out in its owner's lines forms, relative to the box of
     /// the owner, or to the context root's own box when it is the owner.
-    pub(crate) generated_fragments: HashMap<(u32, PseudoElement), Vec<Rect>>,
+    pub(crate) generated_fragments: HashMap<(Entity, PseudoElement), Vec<Rect>>,
     /// What each context was last formatted into, kept until something it
     /// was formatted from moves.
     pub(crate) formatted: crate::systems::inline_layout::FormatCache,
-    pub(crate) installed: HashMap<(u32, usize), crate::systems::inline_layout::InstalledContext>,
+    pub(crate) installed: HashMap<(Entity, usize), crate::systems::inline_layout::InstalledContext>,
     /// The contexts whose content changed since the layout last asked them
     /// for their lines.
-    pub(crate) relayout: HashSet<u32>,
+    pub(crate) relayout: HashSet<Entity>,
 }
 
 impl InlineLayoutState {
-    pub(crate) fn run_count(&self, root: u32) -> usize {
+    pub(crate) fn run_count(&self, root: Entity) -> usize {
         self.splits.get(&root).map_or(1, |split| split.run_children.len())
     }
 
-    pub(crate) fn context_at(&self, root: u32, run_index: usize) -> &InlineContextState {
+    pub(crate) fn context_at(&self, root: Entity, run_index: usize) -> &InlineContextState {
         if run_index == 0 {
             &self.contexts[&root]
         } else {
@@ -232,7 +231,7 @@ impl InlineLayoutState {
     }
 
     /// Which of `root`'s runs lays out its lines in `taffy_node`.
-    pub(crate) fn run_of(&self, root: u32, taffy_node: taffy::NodeId) -> Option<usize> {
+    pub(crate) fn run_of(&self, root: Entity, taffy_node: taffy::NodeId) -> Option<usize> {
         if self.contexts.get(&root)?.taffy_node == taffy_node {
             return Some(0);
         }
@@ -244,44 +243,38 @@ impl InlineLayoutState {
         Some(extra + 1)
     }
 
-    pub fn fragments(&self, node: u32) -> &[Rect] {
+    pub fn fragments(&self, node: Entity) -> &[Rect] {
         self.fragments.get(&node).map_or(&[], Vec::as_slice)
     }
 
     /// The per-line border boxes, in line order, of the inline box the
     /// `slot` generated content of `owner` forms in `owner`'s lines; empty
     /// when the content is not laid out as part of those lines.
-    pub fn generated_fragments(&self, owner: u32, slot: PseudoElement) -> &[Rect] {
+    pub fn generated_fragments(&self, owner: Entity, slot: PseudoElement) -> &[Rect] {
         self.generated_fragments.get(&(owner, slot)).map_or(&[], Vec::as_slice)
     }
 
     /// The computed style of the `slot` generated content of `owner` when it
     /// is laid out as an inline box in `owner`'s lines.
-    pub fn inline_pseudo_style(&self, owner: u32, slot: PseudoElement) -> Option<&ComputedStyle> {
+    pub fn inline_pseudo_style(&self, owner: Entity, slot: PseudoElement) -> Option<&ComputedStyle> {
         self.inline_pseudos.get(&(owner, slot))
     }
 
-    pub(crate) fn node_box(&self, node: u32) -> Option<Rect> {
+    pub(crate) fn node_box(&self, node: Entity) -> Option<Rect> {
         self.node_boxes.get(&node).copied()
     }
 
-    pub(crate) fn context_root(&self, node: u32) -> Option<u32> {
+    pub(crate) fn context_root(&self, node: Entity) -> Option<Entity> {
         self.managed_by.get(&node).copied()
     }
 
-    pub fn manages(&self, node: u32) -> bool {
+    pub fn manages(&self, node: Entity) -> bool {
         self.managed_by.contains_key(&node)
     }
 
     /// Whether the boxes at `node` are this formatter's rather than the
-    /// document's: it is the root of an inline formatting context, whose
-    /// children hang off an anonymous context box, or it sits inside one and
-    /// contributes fragments rather than a box.
-    ///
-    /// Whatever answers `true` here has no place among its owner's layout
-    /// children for anything else to be put into, which is why nothing else
-    /// puts a box there.
-    pub fn formats(&self, node: u32) -> bool {
+    /// document's.
+    pub fn formats(&self, node: Entity) -> bool {
         self.contexts.contains_key(&node) || self.manages(node)
     }
 }

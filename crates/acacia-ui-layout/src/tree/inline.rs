@@ -121,9 +121,9 @@ impl InlineContext<'_, '_, '_> {
         self.node
     }
 
-    /// The DOM index the context's node was added with.
-    pub fn dom_index(&self) -> u32 {
-        self.tree.node(self.node).data.dom_index
+    /// The ECS entity the context's node was added for.
+    pub fn entity(&self) -> acacia_core::Entity {
+        self.tree.node(self.node).data.entity
     }
 
     /// How wide the lines are.

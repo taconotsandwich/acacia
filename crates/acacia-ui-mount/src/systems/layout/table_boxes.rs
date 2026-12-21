@@ -1,79 +1,81 @@
-//! Marks the part each box plays in an HTML table on its layout node, so
-//! table layout (CSS 2.1 §17) sizes the table from its columns and cells.
-//! A table a collection backs keeps its own column projection and is left
-//! unmarked with everything in it.
+//! Marks the part each box plays in an HTML table on its layout node.
 
-use crate::MountedUIInstance;
-use acacia_ui_layout::{TableSpans, table_box};
+use acacia_core::Entity;
+use acacia_ecs::World;
+use acacia_ui_layout::{DirtyFlags, TableSpans, table_box};
 use acacia_ui_style::Display;
 
-pub(super) fn sync(state: &mut MountedUIInstance) {
-    let mut changes = Vec::new();
-    for live in state.live_nodes() {
-        let Some(taffy) = live.state().taffy_node else {
-            continue;
-        };
-        let index = live.index();
-        let display = live.style().display;
-        let part = if live.node().is_element() && is_table_part(display) && !in_collection_table(state, index) {
-            table_box(live.style(), spans(state, index, display))
-        } else {
-            None
-        };
-        if state.layout_tree.table_box(taffy) != part {
-            changes.push((taffy, part));
-        }
-    }
+use crate::MountedUIInstance;
+use crate::ecs_dom::{UITreeView, UIWorldViews};
+
+pub(super) fn sync(world: &World, state: &mut MountedUIInstance) {
+    let changes: Vec<_> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        view.pre_order()
+            .filter_map(|index| {
+                let taffy = view.taffy_node(index)?;
+                let style = view.style(index);
+                let display = style.display;
+                let part =
+                    if view.is_element(index) && is_table_part(display) && !in_collection_table(view, state, index) {
+                        table_box(style, spans(view, index, display))
+                    } else {
+                        None
+                    };
+                (state.layout_tree.table_box(taffy) != part).then_some((taffy, part))
+            })
+            .collect()
+    };
     for (taffy, part) in changes {
         state.layout_tree.set_table_box(taffy, part);
     }
-    super::anonymous_tables::sync(state);
+    super::anonymous_tables::sync(world, state);
 }
 
 /// Repaint every cell of the table the part at `index` is in, when the
-/// part's border colours or styles change in the collapsing border model:
-/// a cell paints the grid line segments along its edges, whichever box's
-/// border won each of them (CSS 2.1 §17.6.2).
+/// part's border colours or styles change in the collapsing border model.
 pub(in crate::systems) fn repaint_collapsed_cells(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    index: u32,
+    index: Entity,
     old: &acacia_ui_style::ComputedStyle,
 ) {
-    let style = state.style(index);
-    let collapsed =
-        |style: &acacia_ui_style::ComputedStyle| style.border_collapse == acacia_ui_style::BorderCollapse::Collapse;
-    if !is_table_part(style.display)
-        || !(collapsed(style) || collapsed(old))
-        || (style.border_color == old.border_color && style.border_style == old.border_style)
-    {
-        return;
-    }
-    // The table the part is in, or for parts in an anonymous table the
-    // element that holds it.
-    let view = state.view();
-    let mut table = index;
-    while !matches!(view.style(table).display, Display::Table | Display::InlineTable)
-        && is_table_part(view.style(table).display)
-        && let Some(parent) = view.parent(table)
-    {
-        table = parent;
-    }
-    let mut cells = Vec::new();
-    let mut pending = vec![table];
-    while let Some(node) = pending.pop() {
-        for &child in view.children(node) {
-            if view.node(child).is_element() {
-                if view.style(child).display == Display::TableCell {
-                    cells.push(child);
+    let cells: Vec<Entity> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let style = view.style(index);
+        let collapsed =
+            |style: &acacia_ui_style::ComputedStyle| style.border_collapse == acacia_ui_style::BorderCollapse::Collapse;
+        if !is_table_part(style.display)
+            || !(collapsed(style) || collapsed(old))
+            || (style.border_color == old.border_color && style.border_style == old.border_style)
+        {
+            return;
+        }
+        let mut table = index;
+        while !matches!(view.style(table).display, Display::Table | Display::InlineTable)
+            && is_table_part(view.style(table).display)
+            && let Some(parent) = view.parent(table)
+        {
+            table = parent;
+        }
+        let mut cells = Vec::new();
+        let mut pending = vec![table];
+        while let Some(node) = pending.pop() {
+            for &child in view.children(node) {
+                if view.is_element(child) {
+                    if view.style(child).display == Display::TableCell {
+                        cells.push(child);
+                    }
+                    pending.push(child);
                 }
-                pending.push(child);
             }
         }
-    }
+        cells
+    };
     for cell in cells {
-        if let Some(mut live) = state.live_node_mut(cell) {
-            live.mark_local(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
-        }
+        state.mark_local(world, cell, DirtyFlags::PAINT_DIRTY);
     }
 }
 
@@ -93,12 +95,10 @@ fn is_table_part(display: Display) -> bool {
     )
 }
 
-/// Whether the nearest table at or above `index` is one a collection backs.
-fn in_collection_table(state: &MountedUIInstance, index: u32) -> bool {
-    let view = state.view();
+fn in_collection_table(view: UITreeView<'_, '_>, state: &MountedUIInstance, index: Entity) -> bool {
     let mut cursor = Some(index);
     while let Some(node) = cursor {
-        if matches!(state.style(node).display, Display::Table | Display::InlineTable) {
+        if matches!(view.style(node).display, Display::Table | Display::InlineTable) {
             return state.tables.iter().any(|table| table.view == node);
         }
         cursor = view.parent(node);
@@ -106,14 +106,9 @@ fn in_collection_table(state: &MountedUIInstance, index: u32) -> bool {
     false
 }
 
-/// `colspan` and `rowspan` on a cell (HTML §4.9.11), `span` on a column or
-/// column group (HTML §4.9.3, §4.9.4), with the limits and fallbacks the
-/// HTML table model gives them.
-fn spans(state: &MountedUIInstance, index: u32, display: Display) -> TableSpans {
+fn spans(view: UITreeView<'_, '_>, index: Entity, display: Display) -> TableSpans {
     let number = |name: &str| {
-        state
-            .view()
-            .value(index, name)
+        view.value(index, name)
             .and_then(|value| value.trim().parse::<u32>().ok())
     };
     match display {
@@ -129,14 +124,9 @@ fn spans(state: &MountedUIInstance, index: u32, display: Display) -> TableSpans 
     }
 }
 
-/// Put the backgrounds of a table's parts in the layers CSS 2.1 §17.5.1
-/// paints them in: column groups, then columns, row groups, rows and last
-/// the cells, each cell with what is inside it. Within a layer the parts
-/// keep their tree order, so a cell spanning rows paints over every row it
-/// spans.
 pub(in crate::systems) fn order_table_layers(
-    tree: crate::mounted::MountedDom<'_>,
-    table: u32,
+    tree: UITreeView<'_, '_>,
+    table: Entity,
     blocks: &mut [crate::systems::geometry::stacking::BlockEntry],
 ) {
     use crate::systems::geometry::stacking::BlockEntry;
@@ -146,7 +136,6 @@ pub(in crate::systems) fn order_table_layers(
             BlockEntry::Element(placement) => placement.idx,
             BlockEntry::Generated(placed) => placed.owner,
         };
-        // A cell and everything inside it are in the top layer.
         let mut inside = Some(node);
         while let Some(part) = inside
             && part != table

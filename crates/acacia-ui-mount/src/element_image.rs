@@ -189,8 +189,21 @@ pub(crate) fn set_element_image_with(
     if !world.resources().contains::<UIElementImages>() {
         world.insert_resource(UIElementImages::new());
     }
-    let resources = world.resources();
-    let mut images = resources.borrow_mut::<UIElementImages>().expect("inserted above");
+    let mut images = world.remove_resource::<UIElementImages>().expect("inserted above");
+    let result = set_element_image_inner(world, &mut images, store, sources, canvas, element, image);
+    world.insert_resource(images);
+    result
+}
+
+fn set_element_image_inner(
+    world: &mut World,
+    images: &mut UIElementImages,
+    store: &mut UIDocumentStore,
+    sources: &mut UIDynamicImageSources,
+    canvas: Entity,
+    element: UIElementId,
+    image: Option<UIElementImage>,
+) -> Result<(), UIElementImageRefusal> {
     let key = element_key(canvas, element);
     let Some(instance) = store.get_mut(canvas) else {
         if image.is_none() {
@@ -199,7 +212,7 @@ pub(crate) fn set_element_image_with(
         }
         return Err(UIHandleRefusal::ForeignInstance.into());
     };
-    let node = match instance.resolve(element) {
+    let node = match instance.resolve(world, element) {
         Ok(node) => node,
         Err(_) if image.is_none() => {
             clear_unmounted_image(images.shown.remove(&key), sources);
@@ -207,10 +220,9 @@ pub(crate) fn set_element_image_with(
         }
         Err(error) => return Err(error.into()),
     };
-    let current = instance
-        .view()
-        .live_node(node)
-        .and_then(|live| live.state().image_source.clone());
+    let current = world
+        .get::<crate::components::UILayoutState>(node)
+        .and_then(|l| l.image_source.clone());
     let ours = images
         .shown
         .get(&key)
@@ -219,7 +231,6 @@ pub(crate) fn set_element_image_with(
     if ours.is_none()
         && let Some(stale) = images.shown.remove(&key)
     {
-        // Whatever this element was handed before, it no longer shows it.
         sources.unregister(stale.source);
     }
     match (ours, image) {
@@ -229,9 +240,9 @@ pub(crate) fn set_element_image_with(
             }
         }
         (Some(source), None) => {
-            if let Some(mut live) = instance.live_node_mut(node) {
-                live.set_dynamic_image(None);
-                live.state_mut().image_placement = None;
+            instance.set_dynamic_image_slot(world, node, None);
+            if let Some(layout) = world.get_component_mut::<crate::components::UILayoutState>(node) {
+                layout.image_placement = None;
             }
             sources.unregister(source);
             images.shown.remove(&key);
@@ -241,9 +252,7 @@ pub(crate) fn set_element_image_with(
                 return Err(UIElementImageRefusal::AlreadyAttached);
             }
             let source = UIDynamicSourceId::new(instance.target_window, element);
-            if let Some(mut live) = instance.live_node_mut(node) {
-                live.set_dynamic_image(Some(source));
-            }
+            instance.set_dynamic_image_slot(world, node, Some(source));
             sources.register(source, UIDynamicSourceFormat::Texture);
             images.shown.insert(
                 key,
@@ -351,73 +360,92 @@ impl Registries<'_> {
 /// its texture is destroyed; that element goes back to drawing what its
 /// document says. Something else replacing the element's image takes it over.
 pub fn ui_element_image_system(world: &mut World) {
-    let resources = world.resources();
-    let Some(mut images) = resources.borrow_mut::<UIElementImages>() else {
+    let Some(mut images) = world.remove_resource::<UIElementImages>() else {
         return;
     };
     if images.shown.is_empty() {
+        world.insert_resource(images);
         return;
     }
-    let (Some(mut store), Some(mut sources)) = (
-        resources.borrow_mut::<UIDocumentStore>(),
-        resources.borrow_mut::<UIDynamicImageSources>(),
-    ) else {
+    let Some(mut store) = world.remove_resource::<UIDocumentStore>() else {
+        world.insert_resource(images);
         return;
     };
-    let targets = resources.borrow::<RenderTextureRegistry>();
-    let textures = resources.borrow::<RuntimeTextureRegistry>();
-    let registries = Registries {
-        targets: targets.as_deref(),
-        textures: textures.as_deref(),
-    };
-    images.shown.retain(|&(canvas, slot, generation), shown| {
-        let element = UIElementId::new(slot, generation);
-        let resolved = store
-            .get_mut(canvas)
-            .and_then(|instance| instance.resolve(element).ok().map(|node| (instance, node)));
-        // An element that no longer draws this source was taken over, and
-        // whoever took it over draws its own: only the source is let go.
-        let keep = resolved.is_some_and(|(instance, node)| {
-            if instance.dynamic_image_at(node) != Some(shown.source) {
-                return false;
-            }
-            if registries.holds(shown.image) {
-                return true;
-            }
-            if let Some(mut live) = instance.live_node_mut(node) {
-                live.set_dynamic_image(None);
-                live.state_mut().image_placement = None;
-            }
-            false
-        });
-        if !keep {
-            sources.unregister(shown.source);
-        }
-        keep
-    });
-    let (Some(gpu), Some(gpu_textures)) = (resources.borrow::<GpuDevice>(), resources.borrow::<TextureStore>()) else {
+    let Some(mut sources) = world.remove_resource::<UIDynamicImageSources>() else {
+        world.insert_resource(store);
+        world.insert_resource(images);
         return;
     };
-    let UIElementImages { shown, revision } = &mut *images;
-    for shown in shown.values_mut() {
-        let Some(texture) = registries
-            .gpu_texture(shown.image)
-            .and_then(|handle| gpu_textures.texture(handle).ok())
-        else {
-            continue;
+    let mut to_clear: Vec<(Entity, Entity)> = Vec::new();
+    {
+        let resources = world.resources();
+        let targets = resources.borrow::<RenderTextureRegistry>();
+        let textures = resources.borrow::<RuntimeTextureRegistry>();
+        let registries = Registries {
+            targets: targets.as_deref(),
+            textures: textures.as_deref(),
         };
-        let (producer, _) = shown.exchange.get_or_insert_with(|| texture_exchange(&gpu, EXCHANGE));
-        match copy(&gpu, producer, texture) {
-            Ok(true) => {
-                *revision += 1;
-                shown.revision = *revision;
+        images.shown.retain(|&(canvas, slot, generation), shown| {
+            let element = UIElementId::new(slot, generation);
+            let resolved = store
+                .get(canvas)
+                .and_then(|instance| instance.resolve(world, element).ok().map(|node| (instance, node)));
+            let keep = resolved.is_some_and(|(instance, node)| {
+                if instance.dynamic_image_at(world, node) != Some(shown.source) {
+                    return false;
+                }
+                if registries.holds(shown.image) {
+                    return true;
+                }
+                to_clear.push((canvas, node));
+                false
+            });
+            if !keep {
+                sources.unregister(shown.source);
             }
-            // Every spare slot is still shown or sampled: the copy waits for
-            // the next frame.
-            Ok(false) => {}
-            Err(error) => tracing::error!(%error, "copying a UI element's image failed"),
+            keep
+        });
+    }
+    for (canvas, node) in to_clear {
+        if let Some(instance) = store.get_mut(canvas) {
+            instance.set_dynamic_image_slot(world, node, None);
+            if let Some(layout) = world.get_component_mut::<crate::components::UILayoutState>(node) {
+                layout.image_placement = None;
+            }
         }
     }
+    {
+        let resources = world.resources();
+        let targets = resources.borrow::<RenderTextureRegistry>();
+        let textures = resources.borrow::<RuntimeTextureRegistry>();
+        let registries = Registries {
+            targets: targets.as_deref(),
+            textures: textures.as_deref(),
+        };
+        if let (Some(gpu), Some(gpu_textures)) = (resources.borrow::<GpuDevice>(), resources.borrow::<TextureStore>()) {
+            let UIElementImages { shown, revision } = &mut images;
+            for shown in shown.values_mut() {
+                let Some(texture) = registries
+                    .gpu_texture(shown.image)
+                    .and_then(|handle| gpu_textures.texture(handle).ok())
+                else {
+                    continue;
+                };
+                let (producer, _) = shown.exchange.get_or_insert_with(|| texture_exchange(&gpu, EXCHANGE));
+                match copy(&gpu, producer, texture) {
+                    Ok(true) => {
+                        *revision += 1;
+                        shown.revision = *revision;
+                    }
+                    Ok(false) => {}
+                    Err(error) => tracing::error!(%error, "copying a UI element's image failed"),
+                }
+            }
+        }
+    }
+    world.insert_resource(sources);
+    world.insert_resource(store);
+    world.insert_resource(images);
 }
 
 /// Copy `texture` into a spare slot of `producer` and publish it, reporting

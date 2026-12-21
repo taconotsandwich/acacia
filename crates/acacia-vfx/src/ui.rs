@@ -68,13 +68,16 @@ impl UIMountedExtension for VfxUIExtension {
             let Some(element) = frame.elements.get(index) else {
                 continue;
             };
-            let visible = frame
-                .elements
-                .picture_is_visible(element, frame.world.get_resource::<acacia_window::Windows>().as_deref())
-                .unwrap_or(false);
+            let visible = {
+                let windows = frame.world.get_resource::<acacia_window::Windows>();
+                frame
+                    .elements
+                    .picture_is_visible(frame.world, element, windows.as_deref())
+                    .unwrap_or(false)
+            };
             scratch.camera_name.clear();
-            if let Ok(Some(camera)) = frame.elements.value(element, "camera") {
-                scratch.camera_name.push_str(camera);
+            if let Ok(Some(camera)) = frame.elements.value(frame.world, element, "camera") {
+                scratch.camera_name.push_str(&camera);
             }
             let target_bits = if visible {
                 resolve_camera_target(frame.world, &scratch.targets, &scratch.camera_name)

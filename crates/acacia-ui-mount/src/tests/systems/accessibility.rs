@@ -88,16 +88,14 @@ fn recycled_collection_rows_issue_fresh_opaque_ids_and_retire_old_ones() {
     };
 
     let (mut world, entity) = accessible_canvas(markup, 300, 200, 1.0);
-    crate::replace_presentation_collection(
-        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        collection,
-        vec![make(1, "Alpha"), make(2, "Beta")],
-    )
-    .unwrap();
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        crate::replace_presentation_collection(world, state, collection, vec![make(1, "Alpha"), make(2, "Beta")])
+            .unwrap();
+    });
     let update = publish(&mut world).expect("first publish");
-    let list_id = canvas(&world, entity).element_handle("list").unwrap();
+    let list_id = canvas(&world, entity).element_handle(&world, "list").unwrap();
     let old_beta = canvas(&world, entity)
-        .collection_item_handle(list_id, &key(2), "row")
+        .collection_item_handle(&world, list_id, &key(2), "row")
         .unwrap();
     let old_beta_platform = platform_id_for(&world, old_beta);
     assert_eq!(stated(&update, old_beta_platform).name.as_deref(), Some("Beta"));
@@ -110,12 +108,9 @@ fn recycled_collection_rows_issue_fresh_opaque_ids_and_retire_old_ones() {
     );
 
     // Park Beta's copy, then reuse that pooled slot for Gamma.
-    crate::replace_presentation_collection(
-        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        collection,
-        vec![make(1, "Alpha")],
-    )
-    .unwrap();
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        crate::replace_presentation_collection(world, state, collection, vec![make(1, "Alpha")]).unwrap();
+    });
     publish(&mut world).expect("shrinking removes Beta");
     assert_eq!(
         crate::systems::accessibility::resolve_accessibility_node(
@@ -126,15 +121,13 @@ fn recycled_collection_rows_issue_fresh_opaque_ids_and_retire_old_ones() {
         "released row id must be retired"
     );
 
-    crate::replace_presentation_collection(
-        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        collection,
-        vec![make(1, "Alpha"), make(3, "Gamma")],
-    )
-    .unwrap();
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        crate::replace_presentation_collection(world, state, collection, vec![make(1, "Alpha"), make(3, "Gamma")])
+            .unwrap();
+    });
     let recycled_update = publish(&mut world).expect("recycled row publishes");
     let gamma = canvas(&world, entity)
-        .collection_item_handle(list_id, &key(3), "row")
+        .collection_item_handle(&world, list_id, &key(3), "row")
         .unwrap();
     assert_eq!(gamma.slot, old_beta.slot, "Gamma reused Beta's pooled slot");
     assert_ne!(gamma.generation, old_beta.generation);
@@ -221,7 +214,7 @@ fn text_input_and_textarea_publish_text_runs_character_positions_and_selection()
     assert_eq!(metrics.character_widths.len(), 5);
     let single_node = node_index(&world, entity, "#single");
     assert!(
-        canvas(&world, entity).shaped_text.contains_key(&single_node),
+        canvas(&world, entity).shaped_text(&world, single_node).is_some(),
         "single-line input text was shaped"
     );
     assert!(
@@ -240,13 +233,10 @@ fn text_input_and_textarea_publish_text_runs_character_positions_and_selection()
     assert_eq!(initial_sel.focus.node, run_id);
 
     // Updating text updates the published TextRun and character layout.
-    let single_handle = canvas(&world, entity).element_handle("single").unwrap();
-    crate::set_presentation_text(
-        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        single_handle,
-        "hi!",
-    )
-    .unwrap();
+    let single_handle = canvas(&world, entity).element_handle(&world, "single").unwrap();
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        crate::set_presentation_text(world, state, single_handle, "hi!").unwrap();
+    });
     let text_update = publish(&mut world).expect("text change publishes");
     let updated_run = stated(&text_update, run_id);
     assert_eq!(
@@ -259,13 +249,9 @@ fn text_input_and_textarea_publish_text_runs_character_positions_and_selection()
     assert!(updated_metrics.character_positions.windows(2).all(|pair| pair[1] > pair[0]));
 
     // Moving the selection updates only the field's text selection.
-    crate::set_presentation_text_selection(
-        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        single_handle,
-        1,
-        3,
-    )
-    .unwrap();
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        crate::set_presentation_text_selection(world, state, single_handle, 1, 3).unwrap();
+    });
     let sel_update = publish(&mut world).expect("selection change publishes");
     let updated_single = stated(&sel_update, single_id);
     assert_eq!(
@@ -312,14 +298,10 @@ fn text_input_and_textarea_publish_text_runs_character_positions_and_selection()
     );
     assert_eq!(line1.text_run.as_ref().unwrap().character_lengths, vec![1, 1]);
 
-    let multi_handle = canvas(&world, entity).element_handle("multi").unwrap();
-    crate::set_presentation_text_selection(
-        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        multi_handle,
-        1,
-        4,
-    )
-    .unwrap();
+    let multi_handle = canvas(&world, entity).element_handle(&world, "multi").unwrap();
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        crate::set_presentation_text_selection(world, state, multi_handle, 1, 4).unwrap();
+    });
     let multi_sel_update = publish(&mut world).expect("textarea selection update");
     assert_eq!(
         stated(&multi_sel_update, multi_id).text_selection,
@@ -356,16 +338,19 @@ fn html_aam_dialog_role_and_modality_follow_popup_state() {
     );
     let node = node_index(&world, entity, "#dialog");
     let open = |world: &mut World, behavior| {
-        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().open_popup(
-            node,
-            UIPopupAnchor::Point([0.0, 0.0]),
-            acacia_ui_api::UIPopupPlacement {
-                side: acacia_ui_api::UIPopupSide::Bottom,
-                alignment: acacia_ui_api::UIPopupAlignment::Start,
-                offset: acacia_ui_api::UILengthPercentage::ZERO,
-            },
-            behavior,
-        );
+        crate::test_support::systems::with_canvas_mut(world, entity, |world, state| {
+            state.open_popup(
+                world,
+                node,
+                UIPopupAnchor::Point([0.0, 0.0]),
+                acacia_ui_api::UIPopupPlacement {
+                    side: acacia_ui_api::UIPopupSide::Bottom,
+                    alignment: acacia_ui_api::UIPopupAlignment::Start,
+                    offset: acacia_ui_api::UILengthPercentage::ZERO,
+                },
+                behavior,
+            );
+        });
     };
     open(&mut world, UIPopupBehavior::menu());
     let initial = publish(&mut world).unwrap();
@@ -393,16 +378,19 @@ fn a_modal_popup_leaves_its_background_out_of_the_tree() {
     );
     let node = node_index(&world, entity, "#dialog");
     let open = |world: &mut World, behavior| {
-        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().open_popup(
-            node,
-            UIPopupAnchor::Point([0.0, 0.0]),
-            acacia_ui_api::UIPopupPlacement {
-                side: acacia_ui_api::UIPopupSide::Bottom,
-                alignment: acacia_ui_api::UIPopupAlignment::Start,
-                offset: acacia_ui_api::UILengthPercentage::ZERO,
-            },
-            behavior,
-        );
+        crate::test_support::systems::with_canvas_mut(world, entity, |world, state| {
+            state.open_popup(
+                world,
+                node,
+                UIPopupAnchor::Point([0.0, 0.0]),
+                acacia_ui_api::UIPopupPlacement {
+                    side: acacia_ui_api::UIPopupSide::Bottom,
+                    alignment: acacia_ui_api::UIPopupAlignment::Start,
+                    offset: acacia_ui_api::UILengthPercentage::ZERO,
+                },
+                behavior,
+            );
+        });
     };
     open(&mut world, UIPopupBehavior::menu());
     publish(&mut world).unwrap();
@@ -415,7 +403,9 @@ fn a_modal_popup_leaves_its_background_out_of_the_tree() {
     assert_eq!(stated(&modal, dialog_id).children, [inside_id]);
     assert!(modal.removed.contains(&background_id));
 
-    world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().close_popup(node);
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        state.close_popup(world, node);
+    });
     let closed = publish(&mut world).unwrap();
     assert_eq!(stated(&closed, background_id).role, WindowAccessibilityRole::Button);
 }
@@ -432,32 +422,31 @@ fn a_modal_popup_under_an_inert_ancestor_is_inert_too() {
         1.0,
     );
     let dialog = node_index(&world, entity, "#dialog");
-    world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().open_popup(
-        dialog,
-        UIPopupAnchor::Point([0.0, 0.0]),
-        acacia_ui_api::UIPopupPlacement {
-            side: acacia_ui_api::UIPopupSide::Bottom,
-            alignment: acacia_ui_api::UIPopupAlignment::Start,
-            offset: acacia_ui_api::UILengthPercentage::ZERO,
-        },
-        UIPopupBehavior::modal(),
-    );
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        state.open_popup(
+            world,
+            dialog,
+            UIPopupAnchor::Point([0.0, 0.0]),
+            acacia_ui_api::UIPopupPlacement {
+                side: acacia_ui_api::UIPopupSide::Bottom,
+                alignment: acacia_ui_api::UIPopupAlignment::Start,
+                offset: acacia_ui_api::UILengthPercentage::ZERO,
+            },
+            UIPopupBehavior::modal(),
+        );
+    });
     publish(&mut world);
     assert!(
-        canvas(&world, entity).derive_semantics().root.is_none(),
+        canvas(&world, entity).derive_semantics(&world).root.is_none(),
         "the modal popup is the whole tree, and it is inert"
     );
 
     let shelf = node_index(&world, entity, "#shelf");
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .live_node_mut(shelf)
-        .unwrap()
-        .set_value("inert", "false");
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        state.set_value_slot(world, shelf, "inert", "false");
+    });
     publish(&mut world);
-    let tree = canvas(&world, entity).derive_semantics();
+    let tree = canvas(&world, entity).derive_semantics(&world);
     assert!(tree.iter().any(|node| node.name.as_deref() == Some("OK")));
     assert!(tree.iter().all(|node| node.name.as_deref() != Some("Behind")));
 }

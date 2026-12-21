@@ -34,8 +34,8 @@ fn sync_designer_canvas_does_not_request_frame_when_mount_has_error() {
         r#"<!DOCTYPE html><html><body><div id="ui-designer-canvas"></div></body></html>"#,
     );
     let host = app.world.spawn();
-    let mounted = MountedUIInstance::new(Arc::new(doc), None);
-    let target_element = mounted.element_handle("ui-designer-canvas").unwrap();
+    let mounted = MountedUIInstance::mount(&mut app.world, host, Arc::new(doc), None);
+    let target_element = mounted.element_handle(&app.world, "ui-designer-canvas").unwrap();
     let mut store = UIDocumentStore::new();
     store.insert(host, mounted);
     app.world.insert_resource(store);
@@ -227,8 +227,8 @@ fn previewing_another_document_unmounts_the_old_one_and_mounts_the_new_one() {
         let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert_ne!(state.document_instance(), first);
-        assert_eq!(state.element_handle("first-marker"), None);
-        assert!(state.element_handle("second-marker").is_some());
+        assert_eq!(state.element_handle(&app.world, "first-marker"), None);
+        assert!(state.element_handle(&app.world, "second-marker").is_some());
     }
     assert_eq!(frame(&mut app), Some(second));
     assert_eq!(linked_sheets(&app, canvas), [parsed(SECOND_CSS)]);
@@ -255,8 +255,8 @@ fn a_new_revision_of_the_previewed_document_replaces_it_in_place() {
         let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert_eq!(state.document_instance(), first);
-        assert_eq!(state.element_handle("first-marker"), None);
-        assert!(state.element_handle("first-revised").is_some());
+        assert_eq!(state.element_handle(&app.world, "first-marker"), None);
+        assert!(state.element_handle(&app.world, "first-revised").is_some());
     }
     assert_eq!(linked_sheets(&app, canvas), [parsed(FIRST_CSS)]);
     thread.stop().unwrap();

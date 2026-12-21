@@ -45,35 +45,36 @@ pub fn fixture_with(markup: &str, count: i64) -> (World, acacia_core::Entity) {
     let (mut world, entity) = input_canvas(markup, 800, 200);
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
-    acacia_ui_mount::replace_presentation_collection(
-        state_mut(&mut world, entity),
-        collection(),
-        (0..count).map(record).collect(),
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        acacia_ui_mount::replace_presentation_collection(world, state, collection(), (0..count).map(record).collect())
+            .unwrap();
+    });
     settle(&mut world);
     take();
     (world, entity)
 }
 
 pub fn replace_oldest(world: &mut World, entity: acacia_core::Entity, oldest: i64, count: i64) {
-    acacia_ui_mount::apply_presentation_collection_diff(
-        state_mut(world, entity),
-        collection(),
-        &[
-            UICollectionChange::Remove { key: key(oldest) },
-            UICollectionChange::Insert {
-                after: Some(key(oldest + count - 1)),
-                record: record(oldest + count),
-            },
-        ],
-    )
-    .unwrap();
+    with_canvas_mut(world, entity, |world, state| {
+        acacia_ui_mount::apply_presentation_collection_diff(
+            world,
+            state,
+            collection(),
+            &[
+                UICollectionChange::Remove { key: key(oldest) },
+                UICollectionChange::Insert {
+                    after: Some(key(oldest + count - 1)),
+                    record: record(oldest + count),
+                },
+            ],
+        )
+        .unwrap();
+    });
 }
 
-pub fn item(state: &MountedUIInstance, value: i64) -> UIElementId {
+pub fn item(world: &World, state: &MountedUIInstance, value: i64) -> UIElementId {
     state
-        .collection_item_handle(state.element_handle("chart").unwrap(), &key(value), "bar")
+        .collection_item_handle(world, state.element_handle(world, "chart").unwrap(), &key(value), "bar")
         .unwrap()
 }
 

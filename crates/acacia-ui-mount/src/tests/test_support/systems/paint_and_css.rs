@@ -11,16 +11,15 @@ pub fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
     let first_sheet = acacia_ui_style::parse_stylesheet(".x { color: red; }").unwrap();
     let second_sheet = second_handle.get().unwrap().stylesheet.clone();
 
-    let mut state = build_test_state(&empty_doc(Vec::new()), None);
+    let mut world = World::new();
+    world.insert_resource(UIDocumentStore::new());
+    let entity = world.spawn();
+    let mut state = build_test_state_on(&mut world, entity, &empty_doc(Vec::new()), None);
     state.external_css_keys = vec!["first.css".to_string(), "second.css".to_string()];
     state.external_stylesheets = vec![None, None];
     state.css_asset_orders.insert(first_id, 0);
     state.css_asset_orders.insert(second_id, 1);
     state.css_handles = vec![first_handle.clone(), second_handle];
-
-    let mut world = World::new();
-    world.insert_resource(UIDocumentStore::new());
-    let entity = world.spawn();
     world
         .resource_mut::<UIDocumentStore>()
         .insert(entity, state);
@@ -109,28 +108,6 @@ pub fn mount_document(
 ) -> (World, acacia_core::Entity) {
     let logical_width = width as f32 / scale_factor as f32;
     let logical_height = height as f32 / scale_factor as f32;
-    let state = build_canvas_state_from_doc(
-        doc,
-        None,
-        UICanvasBuildConfig {
-            mode,
-            scale_mode: CanvasScaleMode::ConstantPixelSize,
-            target_window: PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [logical_width, logical_height],
-            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: true,
-            face_camera: false,
-            clock: acacia_core::ClockId::REAL,
-        },
-    );
-
     let mut world = World::new();
     world.insert_resource(WindowState {
         width,
@@ -151,6 +128,29 @@ pub fn mount_document(
     world.insert_resource(UIScreenCameraDrawList::new());
     world.insert_resource(UIWorldSpaceDrawList::new());
     let entity = world.spawn();
+    let state = build_canvas_state_from_doc(
+        &mut world,
+        entity,
+        doc,
+        None,
+        UICanvasBuildConfig {
+            mode,
+            scale_mode: CanvasScaleMode::ConstantPixelSize,
+            target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [logical_width, logical_height],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: true,
+            face_camera: false,
+            clock: acacia_core::ClockId::REAL,
+        },
+    );
     world
         .resource_mut::<UIDocumentStore>()
         .insert(entity, state);
@@ -162,13 +162,12 @@ pub fn mount_document(
     (world, entity)
 }
 
-pub fn node_index(world: &World, entity: acacia_core::Entity, selector: &str) -> u32 {
+pub fn node_index(world: &World, entity: acacia_core::Entity, selector: &str) -> acacia_core::Entity {
     world
         .get_resource::<UIDocumentStore>()
         .unwrap()
         .get(entity)
         .unwrap()
-        .dom()
-        .query_selector(selector)
+        .query_selector(world, selector)
         .unwrap_or_else(|| panic!("selector {selector} should resolve"))
 }

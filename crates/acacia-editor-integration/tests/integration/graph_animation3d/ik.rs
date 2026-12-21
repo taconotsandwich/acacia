@@ -62,7 +62,8 @@ fn find(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &s
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.collection_item_handle(
-        document.element_handle(view).unwrap(),
+        &app.world,
+        document.element_handle(&app.world, view).unwrap(),
         &acacia_ui_mount::UISelectionKey::Text(key.into()),
         local,
     )

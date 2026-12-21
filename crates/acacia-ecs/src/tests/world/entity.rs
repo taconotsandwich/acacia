@@ -50,11 +50,19 @@ fn despawn_recycles_index() {
 fn stale_handle_fails() {
     let mut world = World::new();
     let e1 = world.spawn();
+    assert!(!world.is_stale_entity(e1));
+    assert!(!world.is_stale_entity(Entity::PLACEHOLDER));
+    assert!(!world.is_stale_entity(Entity::new(999, 1)));
+    assert!(world.is_stale_entity(Entity::new(e1.index(), e1.generation() + 1)));
+
     world.despawn(e1);
+    assert!(world.is_stale_entity(e1));
     let e2 = world.spawn();
 
     assert!(!world.is_alive(e1), "old handle must be stale");
+    assert!(world.is_stale_entity(e1));
     assert!(world.is_alive(e2), "recycled entity must be alive");
+    assert!(!world.is_stale_entity(e2));
     assert_eq!(e1.index(), e2.index());
     assert_ne!(e1.generation(), e2.generation());
 }

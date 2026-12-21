@@ -47,7 +47,7 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
     let field = fixture.handle("field");
     assert_eq!(
         fixture.state().focused_node,
-        Some(fixture.state().resolve(field).unwrap())
+        Some(fixture.state().resolve(&fixture.app.world, field).unwrap())
     );
     assert!(fixture.commands().iter().any(|command| matches!(command,
         WindowCommand::SetTextInputEnabled { id, enabled: true } if *id == SECONDARY)));
@@ -66,7 +66,7 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
         ),
     ]);
     assert_eq!(fixture.text(), "");
-    assert_eq!(fixture.state().composition().unwrap().preedit, "候");
+    assert_eq!(fixture.state().composition(&fixture.app.world).unwrap().preedit, "候");
     assert!(
         !fixture
             .actions()
@@ -74,7 +74,7 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
             .any(|record| record.event.edited() == Some(UIPropertyId::TEXT))
     );
     fixture.frame(&[]);
-    assert_eq!(fixture.state().composition().unwrap().preedit, "候");
+    assert_eq!(fixture.state().composition(&fixture.app.world).unwrap().preedit, "候");
     fixture.frame(&[
         (
             SECONDARY,
@@ -83,7 +83,7 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
         (SECONDARY, WindowEventKind::Text(WindowTextEvent::CompositionEnded)),
     ]);
     assert_eq!(fixture.text(), "候選");
-    assert!(fixture.state().composition().is_none());
+    assert!(fixture.state().composition(&fixture.app.world).is_none());
     assert_eq!(
         fixture
             .actions()
@@ -268,7 +268,7 @@ pub fn navigation_and_accessibility(fixture: &mut Fixture) {
     let second = fixture.handle("second");
     assert_eq!(
         fixture.state().focused_node,
-        Some(fixture.state().resolve(second).unwrap())
+        Some(fixture.state().resolve(&fixture.app.world, second).unwrap())
     );
 
     let platform = fixture.platform();
@@ -341,7 +341,7 @@ pub fn disposal(fixture: &mut Fixture) {
         assert!(update.removed.contains(&id), "disposed semantics must be retired");
     }
     fixture.remount();
-    assert!(fixture.state().resolve(stale).is_err());
+    assert!(fixture.state().resolve(&fixture.app.world, stale).is_err());
     assert_eq!(fixture.text(), "");
     assert!(fixture.state().focused_node.is_none());
     fixture.assert_primary_untouched();

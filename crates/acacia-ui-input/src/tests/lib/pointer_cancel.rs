@@ -82,12 +82,10 @@ fn nothing_released(world: &World, case: &str) {
     );
 }
 
-fn pressed(world: &World, entity: acacia_core::Entity, node: u32) -> bool {
-    canvas(world, entity)
-        .view()
-        .live_node(node)
+fn pressed(world: &World, _entity: acacia_core::Entity, node: Entity) -> bool {
+    world
+        .get::<acacia_ui_mount::components::UIControlState>(node)
         .unwrap()
-        .state()
         .pseudo_state
         .contains(PseudoState::ACTIVE)
 }
@@ -169,16 +167,19 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
         addressed(&world, (UIEventId::Input, UIEventPhase::End)),
         [(entity, slider)]
     );
-    let dragged = controls::control_value(canvas(&world, entity).view(), slider);
+    let dragged = {
+        let views = UIWorldViews::new(&world);
+        controls::control_value(views.tree(&canvas(&world, entity)), slider)
+    };
 
     cancel(&mut world, PointerKind::Mouse);
     assert_eq!(addressed(&world, CANCEL), [(entity, slider)]);
     nothing_released(&world, "a slider drag");
-    assert_eq!(
-        controls::control_value(canvas(&world, entity).view(), slider),
-        dragged,
-        "the slider keeps the value the drag reached"
-    );
+    let after = {
+        let views = UIWorldViews::new(&world);
+        controls::control_value(views.tree(&canvas(&world, entity)), slider)
+    };
+    assert_eq!(after, dragged, "the slider keeps the value the drag reached");
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [120.0, 12.0], &[]);
     assert!(addressed_change(&world, UIPropertyId::VALUE).is_empty());
 }

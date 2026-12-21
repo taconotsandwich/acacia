@@ -1,7 +1,8 @@
 //! The game-UI hooks the World View calls, over acacia-ui.
 
+use acacia_core::Entity;
 use acacia_ecs::{ActivityPolicyKind, World};
-use acacia_ui_mount::{MountedUIInstance, RenderMode, UICanvas, UIDebugHighlight, UIDocumentStore};
+use acacia_ui_mount::{MountedUIInstance, RenderMode, UICanvas, UIDebugHighlight, UIDocumentStore, UIWorldViews};
 
 use acacia_editor_host::viewport_contract::{GameUIHooks, WorldSpaceCanvas};
 
@@ -41,8 +42,8 @@ fn element_at(world: &World, window_position: [f32; 2]) -> Option<String> {
     let store = world.get_resource::<UIDocumentStore>()?;
     // A UI-document preview world always mounts exactly one canvas.
     let (_entity, state) = store.iter().next()?;
-    let dom_index = acacia_ui_mount::hit_test_canvas_from_window(world, state, window_position)?;
-    data_acacia_id_for(state, dom_index)
+    let entity = acacia_ui_mount::hit_test_canvas_from_window(world, state, window_position)?;
+    data_acacia_id_for(world, state, entity)
 }
 
 /// Walk from the hit node up to the nearest ancestor carrying a `acacia-id`
@@ -50,15 +51,15 @@ fn element_at(world: &World, window_position: [f32; 2]) -> Option<String> {
 /// an unlabelled descendant (such as a text leaf) still resolves to the labelled
 /// element the outline lists. The synthetic root wrapper has no id, so a
 /// background click yields `None`.
-fn data_acacia_id_for(state: &MountedUIInstance, dom_index: u32) -> Option<String> {
-    let view = state.view();
-    let mut current = Some(dom_index);
-    while let Some(idx) = current {
-        let live = view.live_node(idx)?;
-        if let Some(local_id) = &live.node().local_id {
-            return Some(local_id.clone());
+fn data_acacia_id_for(world: &World, state: &MountedUIInstance, entity: Entity) -> Option<String> {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    let mut current = Some(entity);
+    while let Some(node_entity) = current {
+        if let Some(local_id) = view.local_id(node_entity) {
+            return Some(local_id.to_owned());
         }
-        current = live.parent();
+        current = view.parent(node_entity);
     }
     None
 }
@@ -69,17 +70,19 @@ fn element_rect(world: &World, acacia_id: &str) -> Option<[f32; 4]> {
     let store = world.get_resource::<UIDocumentStore>()?;
     // A UI-document preview world always mounts exactly one canvas.
     let (_entity, state) = store.iter().next()?;
-    selection_highlight_rect(state, acacia_id)
+    selection_highlight_rect(world, state, acacia_id)
 }
 
 /// Absolute layout rect of the element carrying `acacia_id`. `None` when no
 /// live element carries the id.
-fn selection_highlight_rect(state: &MountedUIInstance, acacia_id: &str) -> Option<[f32; 4]> {
-    let dom_index = state
-        .live_nodes()
-        .find_map(|live| (live.node().local_id.as_deref() == Some(acacia_id)).then_some(live.index()))?;
+fn selection_highlight_rect(world: &World, state: &MountedUIInstance, acacia_id: &str) -> Option<[f32; 4]> {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    let entity = view
+        .pre_order()
+        .find(|&entity| view.local_id(entity) == Some(acacia_id))?;
 
-    let rect = state.layout_rect(dom_index)?;
+    let rect = state.layout_rect(world, entity)?;
     Some([rect.x, rect.y, rect.width, rect.height])
 }
 

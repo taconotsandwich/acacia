@@ -19,8 +19,7 @@ fn authored_colors_stay_encoded_in_styles_and_decode_for_every_painted_primitive
         .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
-        .view()
-        .style(node)
+        .style(&world, node)
         .color;
     assert_eq!(authored.r, 128.0 / 255.0);
     assert_eq!(authored.a, 128.0 / 255.0);

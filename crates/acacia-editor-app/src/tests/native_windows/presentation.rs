@@ -126,7 +126,7 @@ fn a_new_canvas_paints_within_four_frames_while_the_session_is_busy() {
         let store = app.world.resource::<acacia_ui_mount::UIDocumentStore>();
         if let Some(document) = store.get(canvas)
             && document
-                .element_handle("dock-redock")
+                .element_handle(&app.world, "dock-redock")
                 .is_some_and(|element| document.semantics().get(element).is_some())
         {
             painted.get_or_insert(tick);

@@ -27,7 +27,7 @@ struct Ran {
 }
 
 /// The canvas on a clock that starts at zero, with the field's node.
-fn field_canvas() -> (World, acacia_core::Entity, u32) {
+fn field_canvas() -> (World, acacia_core::Entity, acacia_core::Entity) {
     let (mut world, entity) = input_canvas(FIELD_DOC, 200, 200);
     world.insert_resource(acacia_app::Time::new());
     let input = node_index(&world, entity, "#f");
@@ -36,7 +36,13 @@ fn field_canvas() -> (World, acacia_core::Entity, u32) {
 
 /// Run one whole frame `ms` after the last, under a host that runs a frame
 /// only when asked to, after `drive` has reported the frame's input.
-fn frame(world: &mut World, entity: acacia_core::Entity, input: u32, ms: u64, drive: impl FnOnce(&mut World)) -> Ran {
+fn frame(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    input: acacia_core::Entity,
+    ms: u64,
+    drive: impl FnOnce(&mut World),
+) -> Ran {
     world
         .resource_mut::<acacia_app::Time>()
         .advance_before_schedule(std::time::Duration::from_millis(ms));
@@ -93,7 +99,7 @@ fn window_focus(focused: bool) -> impl FnOnce(&mut World) {
 }
 
 /// Click the field at the start of the clock and release 16 ms later.
-fn focus_field(world: &mut World, entity: acacia_core::Entity, input: u32) -> Ran {
+fn focus_field(world: &mut World, entity: acacia_core::Entity, input: acacia_core::Entity) -> Ran {
     let pressed = frame(world, entity, input, 0, pointer(IN_FIELD, &["LeftButton"]));
     assert!(pressed.caret, "a press that focuses a field shows its caret");
     frame(world, entity, input, 16, pointer(IN_FIELD, &[]))
@@ -104,7 +110,7 @@ fn focus_field(world: &mut World, entity: acacia_core::Entity, input: u32) -> Ra
 fn run_host(
     world: &mut World,
     entity: acacia_core::Entity,
-    input: u32,
+    input: acacia_core::Entity,
     start: u64,
     mut next: Option<u64>,
     until: u64,
@@ -207,7 +213,7 @@ fn selected_text_draws_no_caret_and_asks_for_no_frame() {
     focus_field(&mut world, entity, input);
     let selected = frame(&mut world, entity, input, 100, keys(&["ShiftLeft", "End"]));
     assert!(
-        !canvas(&world, entity).selection().is_empty(),
+        !canvas(&world, entity).selection(&world).is_empty(),
         "shift and End select to the end"
     );
     assert_eq!(

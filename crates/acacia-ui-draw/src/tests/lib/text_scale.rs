@@ -12,7 +12,7 @@
 
 /// Painted glyph quads of `node`, as position/size/UV tuples. `UITextInstance`
 /// is a GPU record without equality, so compare the geometry that matters.
-fn painted_quads(world: &World, entity: acacia_core::Entity, node: u32) -> Vec<[f32; 8]> {
+fn painted_quads(world: &World, entity: acacia_core::Entity, node: Entity) -> Vec<[f32; 8]> {
     canvas(world, entity)
         .geometry_cache
         .get(node)
@@ -82,17 +82,12 @@ fn display_scale_change_lays_text_out_again_and_repaints_its_glyphs() {
     assert_eq!(baselines(&world), [15.5; 2], "at 1x");
     let (layout_size, text_rect) = {
         let state = canvas(&world, entity);
+        let views = UIWorldViews::new(&world);
         assert!(
-            !state
-                .view()
-                .live_node(text)
-                .unwrap()
-                .state()
-                .dirty
-                .intersects(DirtyFlags::PAINT_DIRTY),
+            !views.tree(&state).dirty(text).intersects(DirtyFlags::PAINT_DIRTY),
             "paint settles the text node before the scale changes"
         );
-        let rect = state.layout_rect(text).expect("laid out text");
+        let rect = state.layout_rect(&world, text).expect("laid out text");
         (state.last_layout_size, [rect.x, rect.y, rect.width, rect.height])
     };
 
@@ -102,29 +97,25 @@ fn display_scale_change_lays_text_out_again_and_repaints_its_glyphs() {
     ui_layout_system(&mut world);
     ui_text_shaping_system(&mut world);
 
-    let state = canvas(&world, entity);
-    assert!(
-        state
-            .view()
-            .live_node(text)
-            .unwrap()
-            .state()
-            .dirty
-            .intersects(DirtyFlags::PAINT_DIRTY),
-        "a scale change invalidates the rasterized placement, so text repaints"
-    );
-    assert_eq!(
-        state.last_layout_size, layout_size,
-        "the logical canvas size is unchanged"
-    );
-    let rect = state.layout_rect(text).expect("laid out text");
-    assert_eq!(
-        [rect.x, rect.y, rect.width, rect.height],
-        text_rect,
-        "the text keeps its laid-out box across the scale change"
-    );
-    assert_eq!(state.atlas_scale, 2.0);
-    drop(state);
+    {
+        let state = canvas(&world, entity);
+        let views = UIWorldViews::new(&world);
+        assert!(
+            views.tree(&state).dirty(text).intersects(DirtyFlags::PAINT_DIRTY),
+            "a scale change invalidates the rasterized placement, so text repaints"
+        );
+        assert_eq!(
+            state.last_layout_size, layout_size,
+            "the logical canvas size is unchanged"
+        );
+        let rect = state.layout_rect(&world, text).expect("laid out text");
+        assert_eq!(
+            [rect.x, rect.y, rect.width, rect.height],
+            text_rect,
+            "the text keeps its laid-out box across the scale change"
+        );
+        assert_eq!(state.atlas_scale, 2.0);
+    }
 
     assert_eq!(baselines(&world), [15.75; 2], "at 2x");
     let glyphs = shaped_glyphs(&world, entity, text);

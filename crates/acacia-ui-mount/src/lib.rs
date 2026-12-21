@@ -3,7 +3,9 @@
 pub mod action_events;
 pub mod canvas;
 pub mod canvas_state;
+pub mod components;
 pub mod containers;
+pub mod ecs_dom;
 pub mod element_image;
 pub mod extension;
 pub mod geometry_cache;
@@ -29,11 +31,11 @@ pub use acacia_ui_api::{
     UIPropertyId, UIPropertyValue, UIPropertyValueData, UIPropertyValueKind, UIScrollAlignment, UISelectionMode,
     UIStateId, UIUnitScalar, UIValue, UIValueData,
 };
+use acacia_ui_core::css_loader;
 pub use acacia_ui_core::{
     CascadingStyleSheets, CompiledBindingKind, CompiledBindingTarget, CompiledUIDocument, CompiledUIDocumentLoader,
     CssLoader, DomNode, DomNodeKind, DomTree, PseudoState,
 };
-use acacia_ui_core::{css_loader, dom};
 pub use acacia_ui_style::{
     ColorScheme, HoverKind, MediaEnvironment, PointerPrecision, custom_state_id, custom_state_name, intern_custom_state,
 };
@@ -46,6 +48,11 @@ pub use canvas::{
     register_canvas_components, set_canvas_mount,
 };
 pub use canvas_state::{UIDebugHighlight, UIDocumentAssets};
+pub use components::{
+    SelectionStyle, UIComputedStyle, UIControlState, UIElement, UIHandleRefusal, UILayoutState, UIPartStyles, UIText,
+    UITextState, VectorImageSource, element_id_to_entity, entity_to_element_id, register_ui_element_components,
+};
+pub use ecs_dom::{UITreeView, UIWorldViews};
 pub use element_image::{
     UIElementImage, UIElementImageRefusal, UIElementImages, set_element_image, ui_element_image_pump,
     ui_element_image_system,
@@ -55,8 +62,7 @@ pub use extension::{
     UIMountedExtension, UIMountedExtensions, ui_extension_system,
 };
 pub use mounted::{
-    MountedDom, MountedNode, MountedSelection, MountedUIInstance, UICollectionChange, UICollectionRecord,
-    UIDocumentStore, UIHandleRefusal, UISelectionKey,
+    MountedSelection, MountedUIInstance, UICollectionChange, UICollectionRecord, UIDocumentStore, UISelectionKey,
 };
 pub use packages::{UIPackageDescriptor, UIPackageRefusal, UIPackageRegistry};
 pub use popup::{

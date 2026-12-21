@@ -38,8 +38,8 @@ impl acacia_ecs::Resource for UIPointerCapture {}
 pub(super) struct Capture {
     /// The canvas the element belongs to.
     pub(super) canvas: Entity,
-    /// The element itself, as a node index into that canvas.
-    pub(super) node: u32,
+    /// The element itself, as a mounted UI entity on that canvas.
+    pub(super) node: Entity,
     element: UIElementId,
     disclosure: bool,
     /// The button whose release asks for a context menu, when the press
@@ -74,7 +74,7 @@ impl UIPointerCapture {
     /// What every pointer bound on `window` is holding: the pointer, the canvas
     /// it pressed on, and the element it is bound to there. A press a gesture
     /// took over holds nothing.
-    pub fn bound_on(&self, window: WindowId) -> impl Iterator<Item = (UIPointerId, Entity, u32)> + '_ {
+    pub fn bound_on(&self, window: WindowId) -> impl Iterator<Item = (UIPointerId, Entity, Entity)> + '_ {
         self.held
             .iter()
             .filter(move |((held_on, _), capture)| *held_on == window && !capture.canceled)
@@ -89,7 +89,7 @@ impl UIPointerCapture {
         window: WindowId,
         frame: &UIInputPointerFrame,
         canvas: Entity,
-        node: u32,
+        node: Entity,
         element: UIElementId,
         press: Press,
     ) {
@@ -165,7 +165,7 @@ impl UIPointerCapture {
 
     /// The element `pointer` is bound to on `canvas`, where `canvas` is the one
     /// that captured it, while its press lasts.
-    pub(super) fn node_on(&self, window: WindowId, pointer: UIPointerId, canvas: Entity) -> Option<u32> {
+    pub(super) fn node_on(&self, window: WindowId, pointer: UIPointerId, canvas: Entity) -> Option<Entity> {
         self.held
             .get(&(window, pointer))
             .filter(|capture| capture.canvas == canvas && !capture.canceled)
@@ -193,17 +193,15 @@ impl UIPointerCapture {
 }
 
 pub(super) fn release_stale(world: &mut World) {
-    let resources = world.resources();
-    let Some(store) = resources.borrow::<UIDocumentStore>() else {
-        return;
-    };
-    let Some(mut captures) = resources.borrow_mut::<UIPointerCapture>() else {
-        return;
-    };
-    captures.retain(|window, _, capture| {
-        store
-            .get(capture.canvas)
-            .is_some_and(|state| state.target_window == window && state.resolve(capture.element) == Ok(capture.node))
+    world.resource_scope::<UIPointerCapture, _>(|world, captures| {
+        let Some(store) = world.get_resource::<UIDocumentStore>() else {
+            return;
+        };
+        captures.retain(|window, _, capture| {
+            store.get(capture.canvas).is_some_and(|state| {
+                state.target_window == window && state.resolve(world, capture.element) == Ok(capture.node)
+            })
+        });
     });
 }
 
@@ -220,20 +218,18 @@ pub(super) fn release_stale(world: &mut World) {
 /// reports holding a button. A window missing from it reported nothing at all,
 /// so nothing on it is being pressed.
 pub(super) fn release_spent(world: &mut World, held: &[(WindowId, &[UIPointerId])]) {
-    let resources = world.resources();
-    let Some(store) = resources.borrow::<UIDocumentStore>() else {
-        return;
-    };
-    let Some(mut captures) = resources.borrow_mut::<UIPointerCapture>() else {
-        return;
-    };
-    captures.retain(|window, pointer, capture| {
-        held.iter()
-            .find(|(routed, _)| *routed == window)
-            .is_some_and(|(_, pointers)| pointers.contains(&pointer))
-            && store
-                .get(capture.canvas)
-                .is_some_and(|state| state.target_window == window && node_accepts_input(state, capture.node))
+    world.resource_scope::<UIPointerCapture, _>(|world, captures| {
+        let Some(store) = world.get_resource::<UIDocumentStore>() else {
+            return;
+        };
+        captures.retain(|window, pointer, capture| {
+            held.iter()
+                .find(|(routed, _)| *routed == window)
+                .is_some_and(|(_, pointers)| pointers.contains(&pointer))
+                && store.get(capture.canvas).is_some_and(|state| {
+                    state.target_window == window && node_accepts_input(world, state, capture.node)
+                })
+        });
     });
 }
 

@@ -39,7 +39,7 @@ pub(super) struct UIMountMark {
     instance: UIDocumentInstanceId,
     generation: u32,
     revision: u64,
-    focused: Option<u32>,
+    focused: Option<Entity>,
     mount: Option<acacia_ui_mount::UICanvasMount>,
     window: WindowId,
     frame: Option<([f32; 4], (f32, f32))>,
@@ -75,19 +75,15 @@ pub(super) fn project(
     declared: &[UIElementId],
     out: &mut UIMessageArena,
 ) -> Vec<UIDocumentSnapshot> {
-    let focus = focus_paths(store);
+    let focus = focus_paths(world, store);
     store
         .iter()
         .map(|(&canvas, state)| {
-            let elements = state
-                .slot_ranges()
-                .flat_map(|slots| {
-                    let start = declared.partition_point(|element| element.slot < slots.start);
-                    let end = declared.partition_point(|element| element.slot < slots.end);
-                    &declared[start..end]
-                })
-                .filter_map(|&element| {
-                    let node = state.resolve(element).ok()?;
+            let elements = declared
+                .iter()
+                .copied()
+                .filter_map(|element| {
+                    let node = state.resolve(world, element).ok()?;
                     Some(project_element(world, state, element, node, &focus, out))
                 })
                 .collect();
@@ -111,17 +107,17 @@ fn project_element(
     world: &World,
     state: &MountedUIInstance,
     element: UIElementId,
-    node: u32,
+    node: Entity,
     focus: &[FocusPath],
     out: &mut UIMessageArena,
 ) -> UIElementSnapshot {
-    let keys: Vec<UICollectionKey> = presentation_selected_keys(state, element)
+    let keys: Vec<UICollectionKey> = presentation_selected_keys(world, state, element)
         .unwrap_or_default()
         .iter()
         .map(|key| collection_key(key, out))
         .collect();
     let states: Vec<UICustomStateEntry> = state
-        .custom_states_at(node)
+        .custom_states_at(world, node)
         .iter()
         .map(|&custom| UICustomStateEntry {
             state: custom,
@@ -129,19 +125,19 @@ fn project_element(
         })
         .collect();
     let bindings = element_bindings(state, node, out);
-    let [scroll_x, scroll_y] = state
-        .view()
-        .live_node(node)
-        .map_or([0.0, 0.0], |live| live.state().scroll_offset);
-    let [extent_x, extent_y] = scroll::area(state.scroll_view(), node).map_or([0.0, 0.0], |area| area.limit());
+    let [scroll_x, scroll_y] = world
+        .get::<acacia_ui_mount::components::UILayoutState>(node)
+        .map_or([0.0, 0.0], |layout| layout.scroll_offset);
+    let views = acacia_ui_mount::ecs_dom::UIWorldViews::new(world);
+    let [extent_x, extent_y] = scroll::area(state.scroll_view(&views), node).map_or([0.0, 0.0], |area| area.limit());
     UIElementSnapshot {
         element,
         mounted_generation: state.generation(),
-        enabled: UIBool::new(presentation_enabled(state, element).unwrap_or(false)),
-        visible: UIBool::new(!presentation_hidden(state, element).unwrap_or(true)),
+        enabled: UIBool::new(presentation_enabled(world, state, element).unwrap_or(false)),
+        visible: UIBool::new(!presentation_hidden(world, state, element).unwrap_or(true)),
         focus_within: UIBool::new(focus.iter().any(|path| path.contains(element))),
-        value: element_value(state, element, out),
-        selected_index: UIOptionI64::from(presentation_selected_index(state, element).unwrap_or_default()),
+        value: element_value(world, state, element, out),
+        selected_index: UIOptionI64::from(presentation_selected_index(world, state, element).unwrap_or_default()),
         selected_keys: out.push_slice(&keys),
         custom_states: out.push_slice(&states),
         bindings: out.push_slice(&bindings),
@@ -160,14 +156,14 @@ fn project_element(
 /// is: a toggle's value is whether it is checked, a slider's is its number, and
 /// an element that holds a writable text run has that text. Anything else has
 /// no value, which is a value of its own rather than a refusal.
-fn element_value(state: &MountedUIInstance, element: UIElementId, out: &mut UIMessageArena) -> UIValue {
-    if let Ok(checked) = presentation_checked(state, element) {
+fn element_value(world: &World, state: &MountedUIInstance, element: UIElementId, out: &mut UIMessageArena) -> UIValue {
+    if let Ok(checked) = presentation_checked(world, state, element) {
         return UIValue::boolean(checked);
     }
-    if let Ok(number) = presentation_number(state, element) {
+    if let Ok(number) = presentation_number(world, state, element) {
         return UIValue::number(number);
     }
-    match presentation_text(state, element) {
+    match presentation_text(world, state, element) {
         Ok(text) => UIValue::text(out.push_str(&text)),
         Err(_) => UIValue::none(),
     }
@@ -178,7 +174,7 @@ fn element_value(state: &MountedUIInstance, element: UIElementId, out: &mut UIMe
 /// An element bound several times reads several slots; a slot nothing has
 /// committed into publishes nothing, because a slot with no value says only
 /// that the document was never told one.
-fn element_bindings(state: &MountedUIInstance, node: u32, out: &mut UIMessageArena) -> Vec<UIBindingReadback> {
+fn element_bindings(state: &MountedUIInstance, node: Entity, out: &mut UIMessageArena) -> Vec<UIBindingReadback> {
     let mut slots: Vec<u32> = state
         .bound_elements
         .iter()

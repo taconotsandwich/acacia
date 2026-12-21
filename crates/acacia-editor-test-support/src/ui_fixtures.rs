@@ -95,11 +95,16 @@ pub fn preview_canvas_state(
     acacia_ecs::Borrow::map(store, |store| store.get(entity).expect("mounted preview canvas"))
 }
 
-pub fn preview_dom_index(state: &acacia_ui_mount::MountedUIInstance, acacia_id: &str) -> u32 {
+pub fn preview_dom_index(
+    world: &acacia_ecs::World,
+    state: &acacia_ui_mount::MountedUIInstance,
+    acacia_id: &str,
+) -> Entity {
     state
         .resolve(
+            world,
             state
-                .element_handle(acacia_id)
+                .element_handle(world, acacia_id)
                 .expect("element present in compiled asset"),
         )
         .unwrap()
@@ -107,8 +112,12 @@ pub fn preview_dom_index(state: &acacia_ui_mount::MountedUIInstance, acacia_id: 
 
 /// Normalized centre of an element's computed rect, in the same `[0, 1]` texture
 /// space the panel produces.
-pub fn preview_normalized_center(state: &acacia_ui_mount::MountedUIInstance, acacia_id: &str) -> [f32; 2] {
-    let [x, y, w, h] = preview_element_rect(state, acacia_id);
+pub fn preview_normalized_center(
+    world: &acacia_ecs::World,
+    state: &acacia_ui_mount::MountedUIInstance,
+    acacia_id: &str,
+) -> [f32; 2] {
+    let [x, y, w, h] = preview_element_rect(world, state, acacia_id);
     let [layout_w, layout_h] = state.last_layout_size.expect("layout size computed");
     [(x + w / 2.0) / layout_w, (y + h / 2.0) / layout_h]
 }
@@ -124,9 +133,13 @@ pub const PREVIEW_PICK_FIXTURE: &str = concat!(
 
 /// Absolute layout rect `[x, y, width, height]` of an element, mirroring the
 /// production highlight derivation in `selection_highlight_rect`.
-pub fn preview_element_rect(state: &acacia_ui_mount::MountedUIInstance, acacia_id: &str) -> [f32; 4] {
-    let dom_index = preview_dom_index(state, acacia_id);
-    let rect = state.layout_rect(dom_index).expect("element has a layout rect");
+pub fn preview_element_rect(
+    world: &acacia_ecs::World,
+    state: &acacia_ui_mount::MountedUIInstance,
+    acacia_id: &str,
+) -> [f32; 4] {
+    let dom_index = preview_dom_index(world, state, acacia_id);
+    let rect = state.layout_rect(world, dom_index).expect("element has a layout rect");
     [rect.x, rect.y, rect.width, rect.height]
 }
 

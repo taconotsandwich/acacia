@@ -5,11 +5,11 @@ use acacia_window::WindowMenus;
 pub(super) fn point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let element = document.element_handle(popup).unwrap();
+    let element = document.element_handle(&app.world, popup).unwrap();
     let element = item
         .map(|key| {
             document
-                .collection_item_handle(element, &UISelectionKey::Text(key.into()), "menu-command")
+                .collection_item_handle(&app.world, element, &UISelectionKey::Text(key.into()), "menu-command")
                 .unwrap()
         })
         .unwrap_or(element);
@@ -38,8 +38,14 @@ fn file_menu_opens_and_exit_uses_the_native_document_workflow() {
     drop(platform);
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let popup = document.resolve(document.element_handle("menu-file").unwrap()).unwrap();
-    assert!(!document.view().is_open_popup(popup));
+    let popup = document
+        .resolve(&app.world, document.element_handle(&app.world, "menu-file").unwrap())
+        .unwrap();
+    assert!(
+        !acacia_ui_mount::UIWorldViews::new(&app.world)
+            .tree(document)
+            .is_open_popup(popup)
+    );
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -77,8 +83,15 @@ fn quick_click(leave: bool) {
     run_until_idle(&mut app);
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let popup = document.resolve(document.element_handle("menu-file").unwrap()).unwrap();
-    assert!(document.view().is_open_popup(popup), "leave {leave}");
+    let popup = document
+        .resolve(&app.world, document.element_handle(&app.world, "menu-file").unwrap())
+        .unwrap();
+    assert!(
+        acacia_ui_mount::UIWorldViews::new(&app.world)
+            .tree(document)
+            .is_open_popup(popup),
+        "leave {leave}"
+    );
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -102,8 +115,14 @@ fn leaving_the_window_keeps_the_menu_open() {
     run_until_idle(&mut app);
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let popup = document.resolve(document.element_handle("menu-file").unwrap()).unwrap();
-    assert!(document.view().is_open_popup(popup));
+    let popup = document
+        .resolve(&app.world, document.element_handle(&app.world, "menu-file").unwrap())
+        .unwrap();
+    assert!(
+        acacia_ui_mount::UIWorldViews::new(&app.world)
+            .tree(document)
+            .is_open_popup(popup)
+    );
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -118,8 +137,12 @@ fn a_submenu_opens_beside_its_row_and_closes_with_its_owner() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let popup = document.element_handle("menu-world").unwrap();
-        assert!(document.view().is_open_popup(document.resolve(popup).unwrap()));
+        let popup = document.element_handle(&app.world, "menu-world").unwrap();
+        assert!(
+            acacia_ui_mount::UIWorldViews::new(&app.world)
+                .tree(document)
+                .is_open_popup(document.resolve(&app.world, popup).unwrap())
+        );
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, popup).unwrap();
         assert!(rect.x > source[0]);
     }
@@ -128,12 +151,13 @@ fn a_submenu_opens_beside_its_row_and_closes_with_its_owner() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
+        let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+        let view = views.tree(document);
         for name in ["menu-file", "menu-world"] {
-            assert!(
-                !document
-                    .view()
-                    .is_open_popup(document.resolve(document.element_handle(name).unwrap()).unwrap())
-            );
+            let popup = document
+                .resolve(&app.world, document.element_handle(&app.world, name).unwrap())
+                .unwrap();
+            assert!(!view.is_open_popup(popup));
         }
     }
     app.shutdown().unwrap();
@@ -207,7 +231,7 @@ fn a_floating_panel_window_shows_no_menu_bar_but_keeps_its_menus() {
     let menu_bar_shown = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let button = document.element_handle("menu-file-open").unwrap();
+        let button = document.element_handle(&app.world, "menu-file-open").unwrap();
         acacia_ui_mount::presentation_element_rect(&app.world, document, button)
             .is_ok_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
     };

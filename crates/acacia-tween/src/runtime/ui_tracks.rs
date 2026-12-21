@@ -117,7 +117,7 @@ impl UIMotionHost for TweenUIMotionHost {
             .is_some_and(|runtime| runtime.ui_tracks.has_moving_tracks(canvas))
     }
 
-    fn start_scroll_motion(&self, world: &World, canvas: Entity, clock: ClockId, node: u32, motion: UIScrollMotion) {
+    fn start_scroll_motion(&self, world: &World, canvas: Entity, clock: ClockId, node: Entity, motion: UIScrollMotion) {
         if let Some(mut runtime) = world.resources().borrow_mut::<TweenRuntime>() {
             runtime
                 .ui_tracks
@@ -125,13 +125,13 @@ impl UIMotionHost for TweenUIMotionHost {
         }
     }
 
-    fn stop_scroll_motion(&self, world: &World, canvas: Entity, node: u32) {
+    fn stop_scroll_motion(&self, world: &World, canvas: Entity, node: Entity) {
         if let Some(mut runtime) = world.resources().borrow_mut::<TweenRuntime>() {
             runtime.ui_tracks.stop_scroll_motion(canvas, node);
         }
     }
 
-    fn scroll_motion(&self, world: &World, canvas: Entity, node: u32) -> Option<UIScrollMotion> {
+    fn scroll_motion(&self, world: &World, canvas: Entity, node: Entity) -> Option<UIScrollMotion> {
         world
             .resources()
             .borrow::<TweenRuntime>()?
@@ -139,13 +139,13 @@ impl UIMotionHost for TweenUIMotionHost {
             .scroll_motion(canvas, node)
     }
 
-    fn set_scroll_motion_wrote(&self, world: &World, canvas: Entity, node: u32, wrote: [f32; 2]) {
+    fn set_scroll_motion_wrote(&self, world: &World, canvas: Entity, node: Entity, wrote: [f32; 2]) {
         if let Some(mut runtime) = world.resources().borrow_mut::<TweenRuntime>() {
             runtime.ui_tracks.set_scroll_motion_wrote(canvas, node, wrote);
         }
     }
 
-    fn disable_scroll_motion_merge(&self, world: &World, canvas: Entity, node: u32) {
+    fn disable_scroll_motion_merge(&self, world: &World, canvas: Entity, node: Entity) {
         if let Some(mut runtime) = world.resources().borrow_mut::<TweenRuntime>() {
             runtime.ui_tracks.disable_scroll_motion_merge(canvas, node);
         }
@@ -156,7 +156,7 @@ impl UIMotionHost for TweenUIMotionHost {
         world: &World,
         canvas: Entity,
         only_smooth: bool,
-        out: &mut Vec<(u32, UIScrollMotion)>,
+        out: &mut Vec<(Entity, UIScrollMotion)>,
     ) {
         out.clear();
         if let Some(runtime) = world.resources().borrow::<TweenRuntime>() {
@@ -350,7 +350,7 @@ pub(crate) struct CanvasTracks {
     pub(crate) clock: TweenClock,
     pub(crate) animations: HashMap<ElementKey, Vec<UIAnimationTrack>>,
     pub(crate) transitions: HashMap<ElementKey, Vec<UITransitionTrack>>,
-    pub(crate) scrolls: HashMap<u32, UIScrollMotion>,
+    pub(crate) scrolls: HashMap<Entity, UIScrollMotion>,
     pub(crate) pending_finalize: Vec<UIElementId>,
     pub(crate) needs_flush_elements: Vec<UIElementId>,
 }
@@ -419,13 +419,19 @@ impl UITrackBank {
             || !tracks.scrolls.is_empty()
     }
 
-    pub(crate) fn start_scroll_motion(&mut self, canvas: Entity, clock: TweenClock, node: u32, motion: UIScrollMotion) {
+    pub(crate) fn start_scroll_motion(
+        &mut self,
+        canvas: Entity,
+        clock: TweenClock,
+        node: Entity,
+        motion: UIScrollMotion,
+    ) {
         let tracks = self.canvases.entry(canvas).or_default();
         tracks.clock = clock;
         tracks.scrolls.insert(node, motion);
     }
 
-    pub(crate) fn stop_scroll_motion(&mut self, canvas: Entity, node: u32) {
+    pub(crate) fn stop_scroll_motion(&mut self, canvas: Entity, node: Entity) {
         let Some(tracks) = self.canvases.get_mut(&canvas) else {
             return;
         };
@@ -435,11 +441,11 @@ impl UITrackBank {
         }
     }
 
-    pub(crate) fn scroll_motion(&self, canvas: Entity, node: u32) -> Option<UIScrollMotion> {
+    pub(crate) fn scroll_motion(&self, canvas: Entity, node: Entity) -> Option<UIScrollMotion> {
         self.canvases.get(&canvas)?.scrolls.get(&node).copied()
     }
 
-    pub(crate) fn set_scroll_motion_wrote(&mut self, canvas: Entity, node: u32, wrote: [f32; 2]) {
+    pub(crate) fn set_scroll_motion_wrote(&mut self, canvas: Entity, node: Entity, wrote: [f32; 2]) {
         if let Some(motion) = self
             .canvases
             .get_mut(&canvas)
@@ -449,7 +455,7 @@ impl UITrackBank {
         }
     }
 
-    pub(crate) fn disable_scroll_motion_merge(&mut self, canvas: Entity, node: u32) {
+    pub(crate) fn disable_scroll_motion_merge(&mut self, canvas: Entity, node: Entity) {
         if let Some(motion) = self
             .canvases
             .get_mut(&canvas)
@@ -463,7 +469,7 @@ impl UITrackBank {
         &self,
         canvas: Entity,
         only_smooth: bool,
-        out: &mut Vec<(u32, UIScrollMotion)>,
+        out: &mut Vec<(Entity, UIScrollMotion)>,
     ) {
         if let Some(tracks) = self.canvases.get(&canvas) {
             for (&node, &motion) in &tracks.scrolls {

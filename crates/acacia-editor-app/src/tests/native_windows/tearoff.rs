@@ -54,11 +54,16 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
                 );
                 let store = app.world.resource::<acacia_ui_mount::UIDocumentStore>();
                 let document = store.get(canvas).unwrap();
-                let chrome = document.element_handle("dock-redock").unwrap();
+                let chrome = document.element_handle(&app.world, "dock-redock").unwrap();
                 assert!(document.semantics().get(chrome).is_some());
                 let rect = |name: &str| {
                     document
-                        .layout_rect(document.resolve(document.element_handle(name).unwrap()).unwrap())
+                        .layout_rect(
+                            &app.world,
+                            document
+                                .resolve(&app.world, document.element_handle(&app.world, name).unwrap())
+                                .unwrap(),
+                        )
                         .unwrap()
                 };
                 let area = rect("dock-area");

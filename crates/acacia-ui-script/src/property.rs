@@ -76,54 +76,56 @@ fn state_value(
     // Focus is held by a window rather than by one mounted instance, so it is
     // the one piece of state answered from the store as a whole.
     if property == UIPropertyId::FOCUS_WITHIN {
-        let within = presentation_focus_within(store, element)?;
+        let within = presentation_focus_within(world, store, element)?;
         return Ok(Some(Data::Boolean(UIBool::new(within))));
     }
-    read(store, element, |state| {
+    read(world, store, element, |world, state| {
+        let views = acacia_ui_mount::ecs_dom::UIWorldViews::new(world);
+        let view = views.tree(state);
         Ok(Some(match property {
-            UIPropertyId::TEXT => Data::String(out.push_str(&presentation_text(state, element)?)),
+            UIPropertyId::TEXT => Data::String(out.push_str(&presentation_text(world, state, element)?)),
             // A text field's value is the text it holds; every other control
             // that has a value holds a number.
-            UIPropertyId::VALUE if is_text_input(state, element_of(state, element)?) => {
-                Data::String(out.push_str(&presentation_text(state, element)?))
+            UIPropertyId::VALUE if is_text_input(view, element_of(world, state, element)?) => {
+                Data::String(out.push_str(&presentation_text(world, state, element)?))
             }
             // An input that picks its value holds it as the string it picked.
-            UIPropertyId::VALUE if picker::picks_for(state.view(), element_of(state, element)?) => {
-                Data::String(out.push_str(picker::value(state.view(), element_of(state, element)?)))
+            UIPropertyId::VALUE if picker::picks_for(view, element_of(world, state, element)?) => {
+                Data::String(out.push_str(picker::value(view, element_of(world, state, element)?)))
             }
             // A file input's value is the name of its first file.
-            UIPropertyId::VALUE if file::is_file(state.view(), element_of(state, element)?) => {
-                Data::String(out.push_str(file::value(state.view(), element_of(state, element)?)))
+            UIPropertyId::VALUE if file::is_file(view, element_of(world, state, element)?) => {
+                Data::String(out.push_str(file::value(view, element_of(world, state, element)?)))
             }
-            UIPropertyId::VALUE => Data::Number(presentation_number(state, element)?),
-            UIPropertyId::VALUE_AS_NUMBER => match presentation_value_as_number(state, element)? {
+            UIPropertyId::VALUE => Data::Number(presentation_number(world, state, element)?),
+            UIPropertyId::VALUE_AS_NUMBER => match presentation_value_as_number(world, state, element)? {
                 Some(number) => Data::Number(number),
                 None => return Ok(None),
             },
-            UIPropertyId::CHECKED => Data::Boolean(UIBool::new(presentation_checked(state, element)?)),
-            UIPropertyId::ENABLED => Data::Boolean(UIBool::new(presentation_enabled(state, element)?)),
-            UIPropertyId::HIDDEN => Data::Boolean(UIBool::new(presentation_hidden(state, element)?)),
-            UIPropertyId::SELECTED_INDEX => match presentation_selected_index(state, element)? {
+            UIPropertyId::CHECKED => Data::Boolean(UIBool::new(presentation_checked(world, state, element)?)),
+            UIPropertyId::ENABLED => Data::Boolean(UIBool::new(presentation_enabled(world, state, element)?)),
+            UIPropertyId::HIDDEN => Data::Boolean(UIBool::new(presentation_hidden(world, state, element)?)),
+            UIPropertyId::SELECTED_INDEX => match presentation_selected_index(world, state, element)? {
                 Some(index) => Data::Integer(index),
                 None => return Ok(None),
             },
-            UIPropertyId::SELECTED_KEY => match presentation_selected_key(state, element)? {
+            UIPropertyId::SELECTED_KEY => match presentation_selected_key(world, state, element)? {
                 Some(key) => Data::CollectionKey(collection_key(&key, out)),
                 None => return Ok(None),
             },
             UIPropertyId::SELECTED_KEYS => {
-                let keys: Vec<UICollectionKey> = presentation_selected_keys(state, element)?
+                let keys: Vec<UICollectionKey> = presentation_selected_keys(world, state, element)?
                     .iter()
                     .map(|key| collection_key(key, out))
                     .collect();
                 Data::CollectionKeyList(out.push_slice(&keys))
             }
             UIPropertyId::FILES => {
-                let node = element_of(state, element)?;
-                if !file::is_file(state.view(), node) {
+                let node = element_of(world, state, element)?;
+                if !file::is_file(view, node) {
                     return Err(UICommandError::WrongValueKind);
                 }
-                let keys: Vec<UICollectionKey> = file::files(state.view(), node)
+                let keys: Vec<UICollectionKey> = file::files(view, node)
                     .iter()
                     .map(|path| UICollectionKey::text(out.push_str(&path.to_string_lossy())))
                     .collect();
@@ -131,7 +133,7 @@ fn state_value(
             }
             UIPropertyId::RECT => Data::Rect(presentation_element_rect(world, state, element)?),
             UIPropertyId::TEXT_SELECTION => {
-                let (anchor, focus) = presentation_text_selection(state, element)?;
+                let (anchor, focus) = presentation_text_selection(world, state, element)?;
                 let offset = |at: usize| u32::try_from(at).map_err(|_| UICommandError::PropertyNotReadable);
                 Data::Range(UITextRange {
                     start: offset(anchor)?,
@@ -148,6 +150,7 @@ fn state_value(
 
 /// Write one control property of `element`, reporting whether anything changed.
 pub(super) fn set(
+    world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
     element: UIElementId,
@@ -156,11 +159,12 @@ pub(super) fn set(
     arena: &[u8],
 ) -> Result<bool, UICommandError> {
     let state_row = row(property, UIPropertyAccess::WRITE, UICommandError::PropertyNotWritable)?;
-    set_state(store, stream, element, state_row, value, arena)
+    set_state(world, store, stream, element, state_row, value, arena)
 }
 
 /// Write one piece of element state.
 fn set_state(
+    world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
     element: UIElementId,
@@ -177,17 +181,17 @@ fn set_state(
             return Err(UICommandError::WrongValueKind);
         };
         let offset = [local_pixels(offset.x)?, local_pixels(offset.y)?];
-        let canvas = owner(store, element)?;
+        let canvas = owner(world, store, element)?;
         let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
-        return try_presentation_set_scroll_offset(state, stream, canvas, element, offset);
+        return try_presentation_set_scroll_offset(world, state, stream, canvas, element, offset);
     }
     if property == UIPropertyId::TEXT_RANGES {
         let Ok(UIPropertyValueData::RangeList(list)) = value.data() else {
             return Err(UICommandError::WrongValueKind);
         };
         let ranges = text_ranges(arena, list).ok_or(UICommandError::WrongValueKind)?;
-        return write(store, element, |state| {
-            set_presentation_text_ranges(state, element, &ranges)
+        return write(world, store, element, |world, state| {
+            set_presentation_text_ranges(world, state, element, &ranges)
         });
     }
     if property == UIPropertyId::TEXT_SELECTION {
@@ -198,8 +202,8 @@ fn set_state(
         if range.class.byte_len != 0 {
             return Err(UICommandError::WrongValueKind);
         }
-        return write(store, element, |state| {
-            set_presentation_text_selection(state, element, range.start as usize, range.end as usize)
+        return write(world, store, element, |world, state| {
+            set_presentation_text_selection(world, state, element, range.start as usize, range.end as usize)
         });
     }
     // Every other piece of state holds what a binding slot can hold, so the
@@ -208,53 +212,64 @@ fn set_state(
     if let Some(refused) = value.unwritable() {
         return Err(refused);
     }
-    write(store, element, |state| match (property, &value) {
-        (UIPropertyId::TEXT, UIBindingValue::Value(Value::String(text))) => set_presentation_text(state, element, text),
+    write(world, store, element, |world, state| match (property, &value) {
+        (UIPropertyId::TEXT, UIBindingValue::Value(Value::String(text))) => {
+            set_presentation_text(world, state, element, text)
+        }
         (UIPropertyId::VALUE, UIBindingValue::Value(Value::String(text))) => {
-            let node = element_of(state, element)?;
-            if picker::picks_for(state.view(), node) {
-                return Ok(picker::set_value(state, node, text));
+            let node = element_of(world, state, element)?;
+            let (picks, is_file_el, is_text_el) = {
+                let views = acacia_ui_mount::ecs_dom::UIWorldViews::new(world);
+                let view = views.tree(state);
+                (
+                    picker::picks_for(view, node),
+                    file::is_file(view, node),
+                    is_text_input(view, node),
+                )
+            };
+            if picks {
+                return Ok(picker::set_value(world, state, node, text));
             }
-            if file::is_file(state.view(), node) {
-                return file::set_value(state, node, text);
+            if is_file_el {
+                return file::set_value(world, state, node, text);
             }
-            if !is_text_input(state, node) {
+            if !is_text_el {
                 return Err(UICommandError::WrongValueKind);
             }
-            set_presentation_text(state, element, text)
+            set_presentation_text(world, state, element, text)
         }
         (UIPropertyId::VALUE, UIBindingValue::Value(Value::Float(number))) => {
-            set_presentation_number(state, element, *number)
+            set_presentation_number(world, state, element, *number)
         }
         (UIPropertyId::VALUE_AS_NUMBER, UIBindingValue::Value(Value::Float(number))) => {
-            set_presentation_value_as_number(state, element, Some(*number))
+            set_presentation_value_as_number(world, state, element, Some(*number))
         }
         (UIPropertyId::CHECKED, UIBindingValue::Value(Value::Bool(checked))) => {
-            set_presentation_checked(state, element, *checked)
+            set_presentation_checked(world, state, element, *checked)
         }
         (UIPropertyId::ENABLED, UIBindingValue::Value(Value::Bool(enabled))) => {
-            set_presentation_enabled(state, element, *enabled)
+            set_presentation_enabled(world, state, element, *enabled)
         }
         (UIPropertyId::HIDDEN, UIBindingValue::Value(Value::Bool(hidden))) => {
-            set_presentation_hidden(state, element, *hidden)
+            set_presentation_hidden(world, state, element, *hidden)
         }
         (UIPropertyId::SELECTED_INDEX, UIBindingValue::Value(Value::Int(index))) => {
-            set_presentation_selected_index(state, element, Some(*index))
+            set_presentation_selected_index(world, state, element, Some(*index))
         }
         (UIPropertyId::SELECTED_KEY, UIBindingValue::CollectionKey(key)) => {
-            set_presentation_selected_key(state, element, Some(key.clone()))
+            set_presentation_selected_key(world, state, element, Some(key.clone()))
         }
         (UIPropertyId::SELECTED_KEYS, UIBindingValue::CollectionKeys(keys)) => {
-            set_presentation_selected_keys(state, element, keys)
+            set_presentation_selected_keys(world, state, element, keys)
         }
         // What is left has no facet command of its own: it is state only a
         // binding drove until now, so it is written the way a binding writes
         // it, after the same question about whether the element offers it.
         _ => {
-            let node = element_of(state, element)?;
+            let node = element_of(world, state, element)?;
             let target = CompiledBindingTarget::Property(property);
-            writable(state, node, target)?;
-            Ok(drive(state, node, target, &value, None))
+            writable(world, state, node, target)?;
+            Ok(drive(world, state, node, target, &value, None))
         }
     })
 }
@@ -266,16 +281,17 @@ fn set_state(
 /// its row does not allow clearing and the request is refused before the
 /// element is looked at.
 pub(super) fn clear(
+    world: &mut World,
     store: &mut UIDocumentStore,
     element: UIElementId,
     property: UIPropertyId,
 ) -> Result<bool, UICommandError> {
     let _ = row(property, UIPropertyAccess::CLEAR, UICommandError::PropertyNotWritable)?;
-    write(store, element, |state| match property {
-        UIPropertyId::SELECTED_INDEX => set_presentation_selected_index(state, element, None),
-        UIPropertyId::SELECTED_KEY => set_presentation_selected_key(state, element, None),
-        UIPropertyId::SELECTED_KEYS => set_presentation_selected_keys(state, element, &[]),
-        UIPropertyId::VALUE_AS_NUMBER => set_presentation_value_as_number(state, element, None),
+    write(world, store, element, |world, state| match property {
+        UIPropertyId::SELECTED_INDEX => set_presentation_selected_index(world, state, element, None),
+        UIPropertyId::SELECTED_KEY => set_presentation_selected_key(world, state, element, None),
+        UIPropertyId::SELECTED_KEYS => set_presentation_selected_keys(world, state, element, &[]),
+        UIPropertyId::VALUE_AS_NUMBER => set_presentation_value_as_number(world, state, element, None),
         // A row that allows clearing and is not named above was added to
         // the registry without a way to empty it.
         _ => Err(UICommandError::PropertyNotWritable),
@@ -295,8 +311,8 @@ fn text_ranges(arena: &[u8], list: UISliceRef<UITextRange>) -> Option<Vec<(Range
 }
 
 /// Whether `node` is a field that holds text.
-fn is_text_input(state: &acacia_ui_mount::MountedUIInstance, node: u32) -> bool {
-    control_kind(state.view(), node) == Some(ControlKind::TextInput)
+fn is_text_input(view: acacia_ui_mount::ecs_dom::UITreeView<'_, '_>, node: acacia_core::Entity) -> bool {
+    control_kind(view, node) == Some(ControlKind::TextInput)
 }
 
 /// A scroll distance in local pixels.

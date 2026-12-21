@@ -39,7 +39,7 @@ fn pixels(delta: [f32; 2]) -> WindowWheel {
 }
 
 /// This frame's `wheel`s: where each went and what it said.
-fn wheels(world: &World) -> Vec<(u32, UIActionWheel)> {
+fn wheels(world: &World) -> Vec<(Entity, UIActionWheel)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
@@ -52,7 +52,7 @@ fn wheels(world: &World) -> Vec<(u32, UIActionWheel)> {
         .collect()
 }
 
-fn deltas(world: &World) -> Vec<(u32, [f32; 2], UIWheelDeltaMode)> {
+fn deltas(world: &World) -> Vec<(Entity, [f32; 2], UIWheelDeltaMode)> {
     wheels(world)
         .into_iter()
         .map(|(node, wheel)| (node, [wheel.delta_x, wheel.delta_y], wheel.delta_mode))

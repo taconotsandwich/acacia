@@ -2,45 +2,44 @@
 //! and device glyph assets from [`InputResource`]: the name is the prompt's text
 //! and the glyph is an `<img>` child.
 
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_input::InputResource;
 use acacia_input::ui_bridge::{ActionPromptInfo, InputDeviceKind};
 use acacia_ui_layout::DirtyFlags;
+use acacia_ui_mount::ecs_dom::UIWorldViews;
 use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 
 /// Update all mounted `<kbd acacia-input-action>` nodes directly from [`InputResource`].
 pub fn ui_input_prompt_sync_system(world: &mut World) {
-    let resources = world.resources();
-    let Some(input) = resources.borrow::<InputResource>() else {
-        return;
-    };
-    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
-        return;
-    };
-    for (_entity, state) in store.iter_mut() {
-        sync_canvas_prompts(state, &input);
-    }
+    world.resource_scope::<InputResource, _>(|world, input| {
+        UIDocumentStore::for_each_instance_mut(world, |world, _entity, state| {
+            sync_canvas_prompts(world, state, input);
+        });
+    });
 }
 
-fn sync_canvas_prompts(state: &mut MountedUIInstance, input: &InputResource) {
-    state.for_each_live_node_mut(|mut live| {
-        let node_idx = live.index();
-        let (action, scheme) = {
-            let view = live.view();
-            if live.node().tag != "kbd" {
-                return;
-            }
-            let Some(raw_action) = view.value(node_idx, "acacia-input-action") else {
-                return;
-            };
-            let action = raw_action.trim().to_owned();
-            let scheme = view
-                .value(node_idx, "acacia-input-scheme")
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(str::to_owned);
-            (action, scheme)
-        };
+fn sync_canvas_prompts(world: &mut World, state: &mut MountedUIInstance, input: &InputResource) {
+    let prompts: Vec<(Entity, String, Option<String>)> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        view.pre_order()
+            .filter_map(|node| {
+                if view.tag(node) != "kbd" {
+                    return None;
+                }
+                let action = view.value(node, "acacia-input-action")?.trim().to_owned();
+                let scheme = view
+                    .value(node, "acacia-input-scheme")
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned);
+                Some((node, action, scheme))
+            })
+            .collect()
+    };
+
+    for (node, action, scheme) in prompts {
         let resolved: Option<ActionPromptInfo> = (!action.is_empty())
             .then(|| input.resolve_action_prompt(&action, scheme.as_deref()))
             .flatten();
@@ -71,16 +70,16 @@ fn sync_canvas_prompts(state: &mut MountedUIInstance, input: &InputResource) {
         };
 
         let glyph = glyph_key.as_deref().map(|key| (key, display_name.as_str()));
-        let image_shown = live.set_prompt_glyph(glyph);
+        let image_shown = state.sync_prompt_image(world, node, glyph);
         let text_value = (!image_shown && !display_name.is_empty()).then_some(display_name.as_str());
-        if live.set_runtime_text(text_value) {
-            live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+        if state.set_runtime_text_slot(world, node, text_value) {
+            state.mark_dirty_slot(world, node, DirtyFlags::STYLE_DIRTY);
         }
-        live.set_value("data-display-name", &display_name);
-        live.set_value("data-control-path", &control_path);
-        live.set_value("data-device-kind", device_kind);
-        live.set_value("data-glyph", glyph_key.as_deref().unwrap_or(""));
-    });
+        state.set_value_slot(world, node, "data-display-name", &display_name);
+        state.set_value_slot(world, node, "data-control-path", &control_path);
+        state.set_value_slot(world, node, "data-device-kind", device_kind);
+        state.set_value_slot(world, node, "data-glyph", glyph_key.as_deref().unwrap_or(""));
+    }
 }
 
 fn device_kind_slug(kind: InputDeviceKind) -> &'static str {

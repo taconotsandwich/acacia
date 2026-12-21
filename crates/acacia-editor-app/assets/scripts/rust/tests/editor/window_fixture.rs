@@ -43,18 +43,18 @@ impl WindowEditor {
     }
 
     /// Read the window's document back.
-    pub fn read<R>(&self, read: impl FnOnce(&acacia_ui_mount::MountedUIInstance) -> R) -> R {
+    pub fn read<R>(&self, read: impl FnOnce(&acacia_ecs::World, &acacia_ui_mount::MountedUIInstance) -> R) -> R {
         let store = self.app.world.resource::<UIDocumentStore>();
-        read(store.get(self.canvas).unwrap())
+        read(&self.app.world, store.get(self.canvas).unwrap())
     }
 
     pub fn element(&self, id: &str) -> UIElementId {
-        self.read(|document| document.element_handle(id).unwrap())
+        self.read(|world, document| document.element_handle(world, id).unwrap())
     }
 
     pub fn rect(&self, id: &str) -> acacia_ui_api::UIElementRect {
         let element = self.element(id);
-        self.read(|document| acacia_ui_mount::presentation_element_rect(&self.app.world, document, element))
+        self.read(|world, document| acacia_ui_mount::presentation_element_rect(world, document, element))
             .unwrap()
     }
 
@@ -151,7 +151,7 @@ pub(super) fn open_plugin_window(backend: Backend, plugin: &WindowPlugin<'_>, la
         .world
         .resource::<UIDocumentStore>()
         .iter()
-        .find(|(canvas, document)| **canvas != entity && document.element_handle(landmark).is_some())
+        .find(|(canvas, document)| **canvas != entity && document.element_handle(&app.world, landmark).is_some())
         .map(|(canvas, _)| *canvas)
         .unwrap_or_else(|| panic!("no canvas presents {} in its panel", plugin.document_path));
     window_focus(&mut app, true);

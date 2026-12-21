@@ -93,7 +93,7 @@ impl Curve {
     fn line(&self) -> String {
         match self
             .editor
-            .read(|document| presentation_binding(document, UIBindingId::from_name("curve-line")))
+            .read(|_, document| presentation_binding(document, UIBindingId::from_name("curve-line")))
         {
             Ok(Some(value)) => value.as_text().unwrap_or_default().to_owned(),
             _ => String::new(),
@@ -101,9 +101,10 @@ impl Curve {
     }
 
     fn shown(&self, id: &str) -> bool {
+        let element = self.editor.element(id);
         !self
             .editor
-            .read(|document| presentation_hidden(document, self.editor.element(id)))
+            .read(|world, document| presentation_hidden(world, document, element))
             .unwrap()
     }
 
@@ -236,7 +237,7 @@ fn a_press_without_travel_writes_nothing(curve: &mut Curve) {
     assert_eq!(
         curve
             .editor
-            .read(|document| presentation_binding(document, UIBindingId::from_name("curve-readout"))),
+            .read(|_, document| presentation_binding(document, UIBindingId::from_name("curve-readout"))),
         Ok(Some(UIBindingValue::text("2.000 s, 0.250 ".into()))),
         "the press selected the point"
     );

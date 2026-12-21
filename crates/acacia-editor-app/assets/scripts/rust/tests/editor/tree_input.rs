@@ -11,7 +11,8 @@ fn point(app: &App, entity: acacia_core::Entity, tree: &str, key: &str, disclosu
     };
     let element = document
         .collection_item_handle(
-            document.element_handle(tree).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, tree).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )

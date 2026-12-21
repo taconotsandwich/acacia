@@ -1,9 +1,11 @@
+use acacia_core::Entity;
 use acacia_ui_api::UICollectionFieldId;
 use acacia_ui_core::compiled::CompiledUIDocument;
 
 #[derive(Clone, Debug)]
 pub struct UITableColumn {
-    pub header: u32,
+    pub header: Entity,
+    /// Offset of the column's cell inside the row's item template prototype.
     pub cell: u32,
     pub field: UICollectionFieldId,
     pub sortable: bool,
@@ -11,12 +13,12 @@ pub struct UITableColumn {
 
 #[derive(Clone, Debug)]
 pub struct UITable {
-    pub view: u32,
-    pub header: u32,
+    pub view: Entity,
+    pub header: Entity,
     pub columns: Vec<UITableColumn>,
 }
 
-pub fn tables(compiled: &CompiledUIDocument, mounted: &[Option<u32>]) -> Vec<UITable> {
+pub fn tables(compiled: &CompiledUIDocument, mounted: &[Option<Entity>]) -> Vec<UITable> {
     compiled
         .tables()
         .iter()

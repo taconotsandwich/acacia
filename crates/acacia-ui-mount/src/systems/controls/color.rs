@@ -13,13 +13,15 @@
 //! a `color()` value keep at most six significant digits, and a colour
 //! outside the element's colour space is clipped into it.
 
-use acacia_core::{Color, Rect};
+use acacia_core::{Color, Entity, Rect};
+use acacia_ecs::World;
 use acacia_ui_style::{BorderStyle, LengthPercentage, Sides, WideColor, parse_wide_color};
 
 use super::parts::ControlPartBox;
 use super::picker::{self, PickerSection};
 use super::{ControlKind, control_kind};
-use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::ecs_dom::{UITreeView, UIWorldViews};
+use crate::mounted::MountedUIInstance;
 
 /// The attribute a color input holds its value in.
 pub const VALUE: &str = "value";
@@ -44,7 +46,7 @@ impl ColorWellMode {
     /// What `input`'s attributes say. `alpha` is a boolean attribute, so it
     /// is set by being there; `colorspace` is `limited-srgb` when missing or
     /// invalid.
-    pub fn of(view: MountedDom<'_>, input: u32) -> Self {
+    pub fn of(view: UITreeView<'_, '_>, input: Entity) -> Self {
         Self {
             alpha: view.value(input, ALPHA).is_some_and(|value| value != "false"),
             display_p3: view
@@ -159,48 +161,57 @@ fn css_number(value: f64) -> String {
 }
 
 /// Whether `input` is a color input.
-pub fn is_color(view: MountedDom<'_>, input: u32) -> bool {
+pub fn is_color(view: UITreeView<'_, '_>, input: Entity) -> bool {
     control_kind(view, input) == Some(ControlKind::Color)
 }
 
 /// What a write of `value` to `input`'s `name` stores instead, when `input`
 /// is a color input being given a value: the value sanitized.
-pub(crate) fn sanitize_write(view: MountedDom<'_>, input: u32, name: &str, value: &str) -> Option<String> {
+pub(crate) fn sanitize_write(view: UITreeView<'_, '_>, input: Entity, name: &str, value: &str) -> Option<String> {
     (name == VALUE && is_color(view, input)).then(|| sanitize(value, ColorWellMode::of(view, input)))
 }
 
 /// Serialize `input`'s value again after `name` changed what it serializes
 /// to, or took away the value it held.
-pub(crate) fn mode_changed(state: &mut MountedUIInstance, input: u32, name: &str) {
-    if matches!(name, VALUE | ALPHA | COLORSPACE) && is_color(state.view(), input) {
-        initialize_one(state, input);
+pub(crate) fn mode_changed(world: &mut World, state: &mut MountedUIInstance, input: Entity, name: &str) {
+    if !matches!(name, VALUE | ALPHA | COLORSPACE) {
+        return;
+    }
+    let color_input = {
+        let views = UIWorldViews::new(world);
+        is_color(views.tree(state), input)
+    };
+    if color_input {
+        initialize_one(world, state, input);
     }
 }
 
 /// Bring `input`'s value, when it is a color input, to what its attributes
 /// serialize it to.
-pub(crate) fn initialize_one(state: &mut MountedUIInstance, input: u32) {
-    let view = state.view();
-    if !is_color(view, input) {
-        return;
-    }
-    let current = view.value(input, VALUE).unwrap_or_default();
-    let sanitized = sanitize(current, ColorWellMode::of(view, input));
-    if sanitized != current
-        && let Some(mut live) = state.live_node_mut(input)
-    {
-        live.set_value(VALUE, &sanitized);
+pub(crate) fn initialize_one(world: &mut World, state: &mut MountedUIInstance, input: Entity) {
+    let sanitized = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        if !is_color(view, input) {
+            return;
+        }
+        let current = view.value(input, VALUE).unwrap_or_default();
+        let sanitized = sanitize(current, ColorWellMode::of(view, input));
+        (sanitized != current).then_some(sanitized)
+    };
+    if let Some(sanitized) = sanitized {
+        state.set_value_slot(world, input, VALUE, &sanitized);
     }
 }
 
 /// The colour `input`'s face shows.
-pub fn swatch_color(view: MountedDom<'_>, input: u32) -> Color {
+pub fn swatch_color(view: UITreeView<'_, '_>, input: Entity) -> Color {
     let mode = ColorWellMode::of(view, input);
     well_color(view.value(input, VALUE).unwrap_or_default(), mode).draw_color(mode)
 }
 
 /// Built-in colour swatch box for `<input type="color">`.
-pub fn swatch_box(view: MountedDom<'_>, input: u32, content: &Rect, opacity: f32) -> Option<ControlPartBox> {
+pub fn swatch_box(view: UITreeView<'_, '_>, input: Entity, content: &Rect, opacity: f32) -> Option<ControlPartBox> {
     if content.width <= 0.0
         || content.height <= 0.0
         || view.style(input).appearance == acacia_ui_style::Appearance::None
@@ -267,37 +278,41 @@ const READOUT: usize = 7;
 
 /// Make the color section under `root`, appending its nodes to `nodes` in
 /// the order the constants above name them.
-pub(crate) fn build_section(state: &mut MountedUIInstance, root: u32, nodes: &mut Vec<u32>) {
-    let area = state.push_picker_node(Some(root), "area");
-    let area_thumb = state.push_picker_node(Some(area), "area-thumb");
-    let hue = state.push_picker_node(Some(root), "hue");
-    let hue_thumb = state.push_picker_node(Some(hue), "strip-thumb");
-    let alpha = state.push_picker_node(Some(root), "alpha");
-    let alpha_thumb = state.push_picker_node(Some(alpha), "strip-thumb");
-    let readout = state.push_picker_node(Some(root), "value");
+pub(crate) fn build_section(world: &mut World, state: &mut MountedUIInstance, root: Entity, nodes: &mut Vec<Entity>) {
+    let area = state.push_picker_node(world, Some(root), "area");
+    let area_thumb = state.push_picker_node(world, Some(area), "area-thumb");
+    let hue = state.push_picker_node(world, Some(root), "hue");
+    let hue_thumb = state.push_picker_node(world, Some(hue), "strip-thumb");
+    let alpha = state.push_picker_node(world, Some(root), "alpha");
+    let alpha_thumb = state.push_picker_node(world, Some(alpha), "strip-thumb");
+    let readout = state.push_picker_node(world, Some(root), "value");
     nodes.extend([area, area_thumb, hue, hue_thumb, alpha, alpha_thumb, readout]);
 }
 
 /// Read `input`'s colour into the picker as it opens for it.
-pub(crate) fn picker_opened(state: &mut MountedUIInstance, input: u32) {
-    let view = state.view();
-    let mode = ColorWellMode::of(view, input);
-    let color = well_color(view.value(input, VALUE).unwrap_or_default(), mode);
-    let (hue, saturation, value) = rgb_to_hsv(color.rgb.map(|component| component as f32));
+pub(crate) fn picker_opened(world: &mut World, state: &mut MountedUIInstance, input: Entity) {
+    let (hue, saturation, value, alpha) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let mode = ColorWellMode::of(view, input);
+        let color = well_color(view.value(input, VALUE).unwrap_or_default(), mode);
+        let (hue, saturation, value) = rgb_to_hsv(color.rgb.map(|component| component as f32));
+        (hue, saturation, value, color.alpha)
+    };
     if let Some(picker) = state.input_picker.as_mut() {
         picker.color = ColorSession {
             hue,
             saturation,
             value,
-            alpha: color.alpha,
+            alpha,
             grab: None,
         };
     }
-    sync(state, input);
+    sync(world, state, input);
 }
 
 /// Show the session the picker is editing for `input`.
-fn sync(state: &mut MountedUIInstance, input: u32) {
+fn sync(world: &mut World, state: &mut MountedUIInstance, input: Entity) {
     let Some(picker) = state.input_picker.as_ref() else {
         return;
     };
@@ -306,11 +321,19 @@ fn sync(state: &mut MountedUIInstance, input: u32) {
     if nodes.len() <= READOUT {
         return;
     }
-    let mode = ColorWellMode::of(state.view(), input);
+    let (mode, value) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        (
+            ColorWellMode::of(view, input),
+            view.value(input, VALUE).unwrap_or_default().to_owned(),
+        )
+    };
     let opaque = rgb_css(hsv_to_rgb(session.hue, session.saturation, session.value));
     let pure = rgb_css(hsv_to_rgb(session.hue, 1.0, 1.0));
-    state.set_picker_style(nodes[AREA], &format!("background-color: {pure}"));
+    state.set_picker_style(world, nodes[AREA], &format!("background-color: {pure}"));
     state.set_picker_style(
+        world,
         nodes[AREA_THUMB],
         &format!(
             "left: {}%; top: {}%; background-color: {opaque}",
@@ -318,20 +341,23 @@ fn sync(state: &mut MountedUIInstance, input: u32) {
             (1.0 - session.value) * 100.0
         ),
     );
-    state.set_picker_style(nodes[HUE_THUMB], &format!("left: {}%", session.hue / 360.0 * 100.0));
-    state.set_picker_shown(nodes[ALPHA_STRIP], mode.alpha);
     state.set_picker_style(
+        world,
+        nodes[HUE_THUMB],
+        &format!("left: {}%", session.hue / 360.0 * 100.0),
+    );
+    state.set_picker_shown(world, nodes[ALPHA_STRIP], mode.alpha);
+    state.set_picker_style(
+        world,
         nodes[ALPHA_STRIP],
         &format!("background-image: linear-gradient(to right, rgba(0, 0, 0, 0), {opaque})"),
     );
-    state.set_picker_style(nodes[ALPHA_THUMB], &format!("left: {}%", session.alpha * 100.0));
-    let value = state.view().value(input, VALUE).unwrap_or_default().to_owned();
-    state.set_picker_text(nodes[READOUT], &value);
+    state.set_picker_style(world, nodes[ALPHA_THUMB], &format!("left: {}%", session.alpha * 100.0));
+    state.set_picker_text(world, nodes[READOUT], &value);
 }
 
 /// The part of the color picker `node` is in that a pointer can drag.
-pub fn grab_at(state: &MountedUIInstance, node: u32) -> Option<ColorGrab> {
-    let view = state.view();
+pub fn grab_at(view: UITreeView<'_, '_>, node: Entity) -> Option<ColorGrab> {
     let mut current = Some(node);
     while let Some((at, part)) = current.and_then(|node| picker::part_at(view, node)) {
         match part {
@@ -345,11 +371,11 @@ pub fn grab_at(state: &MountedUIInstance, node: u32) -> Option<ColorGrab> {
 }
 
 /// Start dragging `grab` with a pointer pressed at `position`.
-pub fn press(state: &mut MountedUIInstance, grab: ColorGrab, position: [f32; 2]) -> bool {
+pub fn press(world: &mut World, state: &mut MountedUIInstance, grab: ColorGrab, position: [f32; 2]) -> bool {
     if let Some(picker) = state.input_picker.as_mut() {
         picker.color.grab = Some(grab);
     }
-    drag(state, position)
+    drag(world, state, position)
 }
 
 /// Stop dragging.
@@ -369,23 +395,23 @@ pub fn dragging(state: &MountedUIInstance) -> bool {
 
 /// Move what the held pointer drags to `position`, in canvas space,
 /// reporting whether the input's value changed.
-pub fn drag(state: &mut MountedUIInstance, position: [f32; 2]) -> bool {
+pub fn drag(world: &mut World, state: &mut MountedUIInstance, position: [f32; 2]) -> bool {
     let Some(input) = picker::open_owner(state) else {
         return false;
     };
-    let Some(picker) = state.input_picker.as_ref() else {
+    let Some((grab, target, mut session)) = state.input_picker.as_ref().and_then(|picker| {
+        let grab = picker.color.grab?;
+        let nodes = picker.section(PickerSection::Color);
+        let target = match grab {
+            ColorGrab::Area => nodes.get(AREA),
+            ColorGrab::Hue => nodes.get(HUE),
+            ColorGrab::Alpha => nodes.get(ALPHA_STRIP),
+        }?;
+        Some((grab, *target, picker.color))
+    }) else {
         return false;
     };
-    let Some(grab) = picker.color.grab else {
-        return false;
-    };
-    let nodes = picker.section(PickerSection::Color);
-    let target = match grab {
-        ColorGrab::Area => nodes.get(AREA),
-        ColorGrab::Hue => nodes.get(HUE),
-        ColorGrab::Alpha => nodes.get(ALPHA_STRIP),
-    };
-    let Some(rect) = target.and_then(|&node| state.layout_rect(node)) else {
+    let Some(rect) = state.layout_rect(world, target) else {
         return false;
     };
     let fraction = |at: f32, start: f32, length: f32| {
@@ -397,7 +423,6 @@ pub fn drag(state: &mut MountedUIInstance, position: [f32; 2]) -> bool {
     };
     let x = fraction(position[0], rect.x, rect.width);
     let y = fraction(position[1], rect.y, rect.height);
-    let mut session = picker.color;
     match grab {
         ColorGrab::Area => {
             session.saturation = x;
@@ -406,11 +431,11 @@ pub fn drag(state: &mut MountedUIInstance, position: [f32; 2]) -> bool {
         ColorGrab::Hue => session.hue = x * 360.0,
         ColorGrab::Alpha => session.alpha = x,
     }
-    edit(state, input, session)
+    edit(world, state, input, session)
 }
 
 /// Step the colour by `nudge`, reporting whether the input's value changed.
-pub fn nudge(state: &mut MountedUIInstance, nudge: ColorNudge) -> bool {
+pub fn nudge(world: &mut World, state: &mut MountedUIInstance, nudge: ColorNudge) -> bool {
     let Some(input) = picker::open_owner(state) else {
         return false;
     };
@@ -422,16 +447,19 @@ pub fn nudge(state: &mut MountedUIInstance, nudge: ColorNudge) -> bool {
         ColorNudge::Value(by) => session.value = (session.value + by).clamp(0.0, 1.0),
         ColorNudge::Hue(by) => session.hue = (session.hue + by).rem_euclid(360.0),
     }
-    edit(state, input, session)
+    edit(world, state, input, session)
 }
 
 /// Make `session` what the picker edits and write the colour it stands for
 /// as `input`'s value, reporting whether the value changed.
-fn edit(state: &mut MountedUIInstance, input: u32, session: ColorSession) -> bool {
+fn edit(world: &mut World, state: &mut MountedUIInstance, input: Entity, session: ColorSession) -> bool {
     if let Some(picker) = state.input_picker.as_mut() {
         picker.color = session;
     }
-    let mode = ColorWellMode::of(state.view(), input);
+    let mode = {
+        let views = UIWorldViews::new(world);
+        ColorWellMode::of(views.tree(state), input)
+    };
     let rgb = hsv_to_rgb(session.hue, session.saturation, session.value).map(f64::from);
     let wide = if mode.display_p3 {
         WideColor::from_display_p3(rgb, session.alpha)
@@ -439,8 +467,8 @@ fn edit(state: &mut MountedUIInstance, input: u32, session: ColorSession) -> boo
         WideColor::from_srgb(rgb, session.alpha)
     };
     let value = WellColor::new(wide, mode).serialize(mode);
-    let changed = picker::write_value(state, input, &value);
-    sync(state, input);
+    let changed = picker::write_value(world, state, input, &value);
+    sync(world, state, input);
     changed
 }
 

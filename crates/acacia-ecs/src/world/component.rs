@@ -378,4 +378,112 @@ impl World {
             .expect("typed get resolved to a non-typed component column")
             .get_mut(row)
     }
+
+    /// Borrow shared typed slices for `T` across every archetype, enabling
+    /// lock-free `&T` lookups by `Entity` for the lifetime of the view.
+    pub fn component_view<T: 'static>(&self) -> ComponentView<'_, T> {
+        let tables = self
+            .archetypes
+            .tables_slice()
+            .iter()
+            .map(|table| table.borrow_typed_slice::<T>())
+            .collect();
+        ComponentView { world: self, tables }
+    }
+
+    /// Borrow exclusive typed slices for `T` across every archetype, enabling
+    /// `&T` and change-tracked `&mut T` lookups by `Entity` disjointly from
+    /// other component types and resources.
+    pub fn component_view_mut<T: 'static>(&self) -> ComponentViewMut<'_, T> {
+        let tables = self
+            .archetypes
+            .tables_slice()
+            .iter()
+            .map(|table| table.borrow_typed_slice_mut::<T>())
+            .collect();
+        ComponentViewMut {
+            world: self,
+            type_id: ComponentTypeId::of::<T>(),
+            tables,
+        }
+    }
+}
+
+/// Shared column borrows of component `T` across every archetype in a `World`.
+pub struct ComponentView<'w, T: 'static> {
+    world: &'w World,
+    tables: Vec<Option<Borrow<'w, [T]>>>,
+}
+
+impl<'w, T: 'static> ComponentView<'w, T> {
+    #[inline]
+    pub fn get(&self, entity: Entity) -> Option<&T> {
+        let (archetype_id, row) = self.world.entity_location(entity)?;
+        self.tables.get(archetype_id.0 as usize)?.as_deref()?.get(row)
+    }
+
+    #[inline]
+    pub fn as_ref(&self) -> ComponentRef<'_, 'w, T> {
+        ComponentRef::Shared(self)
+    }
+}
+
+/// Exclusive column borrows of component `T` across every archetype in a `World`.
+pub struct ComponentViewMut<'w, T: 'static> {
+    world: &'w World,
+    type_id: ComponentTypeId,
+    tables: Vec<Option<crate::borrow::BorrowMut<'w, [T]>>>,
+}
+
+impl<'w, T: 'static> ComponentViewMut<'w, T> {
+    #[inline]
+    pub fn get(&self, entity: Entity) -> Option<&T> {
+        let (archetype_id, row) = self.world.entity_location(entity)?;
+        self.tables.get(archetype_id.0 as usize)?.as_deref()?.get(row)
+    }
+
+    #[inline]
+    pub fn get_mut(&mut self, entity: Entity) -> Option<&mut T> {
+        let (archetype_id, row) = self.world.entity_location(entity)?;
+        let slice = self.tables.get_mut(archetype_id.0 as usize)?.as_deref_mut()?;
+        if row >= slice.len() {
+            return None;
+        }
+        let cursor = self.world.next_change_cursor();
+        self.world
+            .archetypes
+            .get(archetype_id)
+            .mark_changed(self.type_id, row, cursor);
+        slice.get_mut(row)
+    }
+
+    #[inline]
+    pub fn as_ref(&self) -> ComponentRef<'_, 'w, T> {
+        ComponentRef::Mut(self)
+    }
+}
+
+/// Read-only view handle borrowing either a [`ComponentView`] or [`ComponentViewMut`].
+pub enum ComponentRef<'a, 'w, T: 'static> {
+    Shared(&'a ComponentView<'w, T>),
+    Mut(&'a ComponentViewMut<'w, T>),
+}
+
+impl<T: 'static> Clone for ComponentRef<'_, '_, T> {
+    #[inline]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T: 'static> Copy for ComponentRef<'_, '_, T> {}
+
+impl<'a, T: 'static> ComponentRef<'a, '_, T> {
+    #[inline]
+    pub fn get(self, entity: Entity) -> Option<&'a T> {
+        match self {
+            Self::Shared(view) => view.get(entity),
+            Self::Mut(view) => view.get(entity),
+        }
+    }
 }

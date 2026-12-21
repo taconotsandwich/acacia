@@ -3,7 +3,7 @@
 
 use super::*;
 
-fn frame_events(world: &World) -> Vec<(u32, (UIEventId, UIEventPhase), Option<UIPropertyId>)> {
+fn frame_events(world: &World) -> Vec<(Entity, (UIEventId, UIEventPhase), Option<UIPropertyId>)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
@@ -116,7 +116,10 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
     pointer_frame(&mut world, [20.0, 42.0], &["LeftButton"]);
     pointer_frame(&mut world, [20.0, 42.0], &[]);
     assert_eq!(canvas(&world, entity).focused_node, Some(b));
-    assert_eq!(canvas(&world, entity).direct_text_content(a).as_deref(), Some("seed!"));
+    assert_eq!(
+        canvas(&world, entity).direct_text_content(&world, a).as_deref(),
+        Some("seed!")
+    );
     assert!(
         frame_events(&world).contains(&(a, (UIEventId::Change, UIEventPhase::End), Some(UIPropertyId::TEXT))),
         "the blur reports the typed value"
@@ -180,12 +183,13 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; 
     let (mut world, entity) = input_canvas(doc, 200, 100);
     pointer_frame(&mut world, [80.0, 12.0], &["LeftButton"]);
     pointer_frame(&mut world, [120.0, 12.0], &["LeftButton"]);
-    let handle = canvas(&world, entity).element_handle("s").unwrap();
-    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-    assert_eq!(
-        acacia_ui_mount::set_presentation_enabled(state, handle, false),
-        Ok(true)
-    );
+    let handle = canvas(&world, entity).element_handle(&world, "s").unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        assert_eq!(
+            acacia_ui_mount::set_presentation_enabled(world, state, handle, false),
+            Ok(true)
+        );
+    });
 
     // The release lets go of a slider that can no longer report, and the
     // click on the button after it is the button's alone.
@@ -342,12 +346,13 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
     let (mut world, entity) = input_canvas(doc, 200, 200);
     pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     pointer_frame(&mut world, [20.0, 14.0], &[]);
-    let handle = canvas(&world, entity).element_handle("a").unwrap();
-    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-    assert_eq!(
-        acacia_ui_mount::set_presentation_text(state, handle, "script"),
-        Ok(true)
-    );
+    let handle = canvas(&world, entity).element_handle(&world, "a").unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        assert_eq!(
+            acacia_ui_mount::set_presentation_text(world, state, handle, "script"),
+            Ok(true)
+        );
+    });
 
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     pointer_frame(&mut world, [20.0, 42.0], &["LeftButton"]);

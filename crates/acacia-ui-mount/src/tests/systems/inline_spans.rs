@@ -15,11 +15,12 @@ fn flex_omits_whitespace_only_anonymous_items() {
     let row = node_index(&world, entity, "#row");
     let first = node_index(&world, entity, "#first");
     let second = node_index(&world, entity, "#second");
-    let [_, a, _, b, _] = state.dom().node(row).children.as_slice() else {
+    let views = UIWorldViews::new(&world);
+    let [_, a, _, b, _] = views.tree(&state).children(row) else {
         panic!("the content includes the authored whitespace");
     };
     assert_eq!((*a, *b), (first, second));
-    let first = state.layout_rect(first).unwrap();
-    let second = state.layout_rect(second).unwrap();
+    let first = state.layout_rect(&world, first).unwrap();
+    let second = state.layout_rect(&world, second).unwrap();
     assert_eq!(second.x - first.x - first.width, 8.0);
 }

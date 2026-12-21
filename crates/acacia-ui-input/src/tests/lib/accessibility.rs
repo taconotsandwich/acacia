@@ -28,15 +28,15 @@ fn read_only_bindings_update_platform_state_and_refuse_accessibility_edits() {
         1.0,
     );
     for locked in [true, false] {
-        {
-            let store = world.resource_mut::<UIDocumentStore>();
+        with_canvas_mut(&mut world, entity, |world, state| {
             acacia_ui_mount::set_presentation_binding(
-                store.get_mut(entity).unwrap(),
+                world,
+                state,
                 acacia_ui_api::UIBindingId::from_name("locked"),
                 acacia_ui_mount::UIBindingValue::boolean(locked),
             )
             .unwrap();
-        }
+        });
         let update = publish(&mut world).unwrap();
         let id = platform_id(&world, entity, "field");
         let field = stated(&update, id);
@@ -50,8 +50,9 @@ fn read_only_bindings_update_platform_state_and_refuse_accessibility_edits() {
             WindowAccessibilityRequest::SetText("changed".into()),
         );
         let state = canvas(&world, entity);
+        let field_handle = state.element_handle(&world, "field").unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_text(&state, state.element_handle("field").unwrap()).unwrap(),
+            acacia_ui_mount::presentation_text(&world, &state, field_handle).unwrap(),
             if locked { "node-id" } else { "changed" },
         );
     }
@@ -168,7 +169,7 @@ fn a_value_the_platform_sets_reaches_a_number_field_and_no_control_without_one()
     ask(&mut world, count_id, WindowAccessibilityRequest::SetValue(7.0));
 
     assert_eq!(
-        canvas(&world, entity).direct_text_content(count).as_deref(),
+        canvas(&world, entity).direct_text_content(&world, count).as_deref(),
         Some("7"),
         "a number field shows the number it was set to"
     );
@@ -237,7 +238,7 @@ fn invoking_a_text_input_through_accessibility_focuses_and_selects_all() {
     let state = canvas(&world, entity);
     assert_eq!(state.focused_node, Some(field));
     assert!(state.focus_visible);
-    assert_eq!(state.selection().range(), 0..5);
+    assert_eq!(state.selection(&world).range(), 0..5);
 }
 
 #[test]
@@ -264,41 +265,44 @@ fn action_on_recycled_collection_row_reaches_it_and_stale_id_is_refused() {
     };
 
     let (mut world, entity) = accessible_canvas(markup, 300, 200, 1.0);
-    acacia_ui_mount::replace_presentation_collection(
-        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        collection,
-        vec![make(1, "First"), make(2, "Second")],
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        acacia_ui_mount::replace_presentation_collection(
+            world,
+            state,
+            collection,
+            vec![make(1, "First"), make(2, "Second")],
+        )
+        .unwrap();
+    });
     publish(&mut world).expect("first publish");
 
-    let list_id = canvas(&world, entity).element_handle("list").unwrap();
+    let list_id = canvas(&world, entity).element_handle(&world, "list").unwrap();
     let old_second = canvas(&world, entity)
-        .collection_item_handle(list_id, &key(2), "row")
+        .collection_item_handle(&world, list_id, &key(2), "row")
         .unwrap();
     let old_second_platform = platform_id_for(&world, old_second);
 
     // Release row 2 into the pool, then recycle its slot for row 3 so row 3
     // carries an item generation distinct from the document generation.
-    acacia_ui_mount::replace_presentation_collection(
-        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        collection,
-        vec![make(1, "First")],
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        acacia_ui_mount::replace_presentation_collection(world, state, collection, vec![make(1, "First")]).unwrap();
+    });
     publish(&mut world).expect("shrink publish");
 
-    acacia_ui_mount::replace_presentation_collection(
-        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        collection,
-        vec![make(1, "First"), make(3, "Third")],
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        acacia_ui_mount::replace_presentation_collection(
+            world,
+            state,
+            collection,
+            vec![make(1, "First"), make(3, "Third")],
+        )
+        .unwrap();
+    });
     publish(&mut world).expect("recycled publish");
 
     let doc_gen = canvas(&world, entity).generation();
     let recycled_third = canvas(&world, entity)
-        .collection_item_handle(list_id, &key(3), "row")
+        .collection_item_handle(&world, list_id, &key(3), "row")
         .unwrap();
     assert_eq!(recycled_third.slot, old_second.slot, "slot was reused from the pool");
     assert_ne!(recycled_third.generation, doc_gen, "recycled row carries its own generation");
@@ -369,9 +373,9 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
             },
         }),
     );
-    let field_handle = canvas(&world, entity).element_handle("field").unwrap();
+    let field_handle = canvas(&world, entity).element_handle(&world, "field").unwrap();
     assert_eq!(
-        acacia_ui_mount::presentation_text_selection(&canvas(&world, entity), field_handle).unwrap(),
+        acacia_ui_mount::presentation_text_selection(&world, &canvas(&world, entity), field_handle).unwrap(),
         (6, 11)
     );
     let sel_events: Vec<_> = world
@@ -395,7 +399,7 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
         WindowAccessibilityRequest::ReplaceSelectedText("ru\nst".into()),
     );
     assert_eq!(
-        acacia_ui_mount::presentation_text(&canvas(&world, entity), field_handle).unwrap(),
+        acacia_ui_mount::presentation_text(&world, &canvas(&world, entity), field_handle).unwrap(),
         "hello rust"
     );
     let edit_events: Vec<_> = world
@@ -412,11 +416,14 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
 
     // Undo steps back through the same history recorded by keyboard edits.
     let field_node = node_index(&world, entity, "#field");
-    let undone = acacia_ui_mount::systems::controls::field_edit::edit(
-        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        field_node,
-        acacia_text::TextFieldOp::History(acacia_text::HistoryStep::Back),
-    );
+    let undone = with_canvas_mut(&mut world, entity, |world, state| {
+        acacia_ui_mount::systems::controls::field_edit::edit(
+            world,
+            state,
+            field_node,
+            acacia_text::TextFieldOp::History(acacia_text::HistoryStep::Back),
+        )
+    });
     assert_eq!(undone.as_deref(), Some("hello world"));
 
     // Replacing a non-empty selection with "" deletes only the selection;
@@ -443,7 +450,7 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
         WindowAccessibilityRequest::ReplaceSelectedText(String::new()),
     );
     assert_eq!(
-        acacia_ui_mount::presentation_text(&canvas(&world, entity), field_handle).unwrap(),
+        acacia_ui_mount::presentation_text(&world, &canvas(&world, entity), field_handle).unwrap(),
         "hello"
     );
     ask(
@@ -452,7 +459,7 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
         WindowAccessibilityRequest::ReplaceSelectedText(String::new()),
     );
     assert_eq!(
-        acacia_ui_mount::presentation_text(&canvas(&world, entity), field_handle).unwrap(),
+        acacia_ui_mount::presentation_text(&world, &canvas(&world, entity), field_handle).unwrap(),
         "hello"
     );
 
@@ -472,7 +479,7 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
         }),
     );
     assert_eq!(
-        acacia_ui_mount::presentation_text_selection(&canvas(&world, entity), field_handle).unwrap(),
+        acacia_ui_mount::presentation_text_selection(&world, &canvas(&world, entity), field_handle).unwrap(),
         (5, 5)
     );
 
@@ -491,9 +498,9 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
             },
         }),
     );
-    let locked_handle = canvas(&world, entity).element_handle("locked").unwrap();
+    let locked_handle = canvas(&world, entity).element_handle(&world, "locked").unwrap();
     assert_eq!(
-        acacia_ui_mount::presentation_text_selection(&canvas(&world, entity), locked_handle).unwrap(),
+        acacia_ui_mount::presentation_text_selection(&world, &canvas(&world, entity), locked_handle).unwrap(),
         (0, 5)
     );
     ask(
@@ -502,7 +509,7 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
         WindowAccessibilityRequest::ReplaceSelectedText("nope".into()),
     );
     assert_eq!(
-        acacia_ui_mount::presentation_text(&canvas(&world, entity), locked_handle).unwrap(),
+        acacia_ui_mount::presentation_text(&world, &canvas(&world, entity), locked_handle).unwrap(),
         "fixed"
     );
 
@@ -526,9 +533,9 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
         num_id,
         WindowAccessibilityRequest::ReplaceSelectedText("abc".into()),
     );
-    let num_handle = canvas(&world, entity).element_handle("num").unwrap();
+    let num_handle = canvas(&world, entity).element_handle(&world, "num").unwrap();
     assert_eq!(
-        acacia_ui_mount::presentation_text(&canvas(&world, entity), num_handle).unwrap(),
+        acacia_ui_mount::presentation_text(&world, &canvas(&world, entity), num_handle).unwrap(),
         "12",
         "numeric filter rejects non-numeric text"
     );
@@ -539,7 +546,7 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
         WindowAccessibilityRequest::ReplaceSelectedText("42".into()),
     );
     assert_eq!(
-        acacia_ui_mount::presentation_text(&canvas(&world, entity), num_handle).unwrap(),
+        acacia_ui_mount::presentation_text(&world, &canvas(&world, entity), num_handle).unwrap(),
         "42"
     );
     let num_events: Vec<_> = world
@@ -577,9 +584,9 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
         area_id,
         WindowAccessibilityRequest::ReplaceSelectedText("X\nY".into()),
     );
-    let area_handle = canvas(&world, entity).element_handle("area").unwrap();
+    let area_handle = canvas(&world, entity).element_handle(&world, "area").unwrap();
     assert_eq!(
-        acacia_ui_mount::presentation_text(&canvas(&world, entity), area_handle).unwrap(),
+        acacia_ui_mount::presentation_text(&world, &canvas(&world, entity), area_handle).unwrap(),
         "onX\nYwo"
     );
 }
@@ -597,16 +604,19 @@ fn an_already_published_background_control_cannot_be_invoked_after_modal_promoti
     );
     let dialog = node_index(&world, entity, "#dialog");
     let open = |world: &mut World, behavior| {
-        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().open_popup(
-            dialog,
-            UIPopupAnchor::Point([0.0, 0.0]),
-            UIPopupPlacement {
-                side: UIPopupSide::Bottom,
-                alignment: UIPopupAlignment::Start,
-                offset: UILengthPercentage::ZERO,
-            },
-            behavior,
-        );
+        with_canvas_mut(world, entity, |world, state| {
+            state.open_popup(
+                world,
+                dialog,
+                UIPopupAnchor::Point([0.0, 0.0]),
+                UIPopupPlacement {
+                    side: UIPopupSide::Bottom,
+                    alignment: UIPopupAlignment::Start,
+                    offset: UILengthPercentage::ZERO,
+                },
+                behavior,
+            );
+        });
     };
     open(&mut world, UIPopupBehavior::menu());
     publish(&mut world).unwrap();
@@ -614,7 +624,9 @@ fn an_already_published_background_control_cannot_be_invoked_after_modal_promoti
 
     open(&mut world, UIPopupBehavior::modal());
     ask(&mut world, id, WindowAccessibilityRequest::Invoke);
-    world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().close_popup(dialog);
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.close_popup(world, dialog);
+    });
     assert!(publish(&mut world).unwrap().changed.iter().all(|node| node.id != id));
 
     ask(&mut world, id, WindowAccessibilityRequest::Invoke);
@@ -627,13 +639,9 @@ fn an_already_published_control_cannot_be_invoked_once_it_turns_inert() {
     let (mut world, entity) = accessible_canvas(r#"<input id="toggle" type="checkbox">"#, 200, 100, 1.0);
     let toggle = node_index(&world, entity, "#toggle");
     let set_inert = |world: &mut World, value: &str| {
-        world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
-            .unwrap()
-            .live_node_mut(toggle)
-            .unwrap()
-            .set_value("inert", value);
+        with_canvas_mut(world, entity, |world, state| {
+            state.set_value_slot(world, toggle, "inert", value);
+        });
     };
     publish(&mut world).unwrap();
     let id = platform_id(&world, entity, "toggle");

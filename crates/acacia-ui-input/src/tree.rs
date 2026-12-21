@@ -1,21 +1,26 @@
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_api::UIFocusDirection;
 use acacia_ui_mount::MountedUIInstance;
+use acacia_ui_mount::ecs_dom::UIWorldViews;
 
 pub(super) enum Navigation {
-    Focus(Option<u32>),
-    Expanded(u32, bool),
+    Focus(Option<Entity>),
+    Expanded(Entity, bool),
 }
 
-pub(super) fn disclosure(state: &MountedUIInstance, target: u32, point: [f32; 2]) -> Option<u32> {
-    let (view, _) = state.tree_item(target)?;
-    let element = state.collection_views[view].element;
-    let root = super::collection::projected_row_root(state.view(), element, target)?;
-    if super::nearest_interactive_control(state.view(), target).is_some_and(|control| control != root) {
+pub(super) fn disclosure(world: &World, state: &MountedUIInstance, target: Entity, point: [f32; 2]) -> Option<Entity> {
+    let (view_index, _) = state.tree_item(world, target)?;
+    let element = state.collection_views[view_index].element;
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    let root = super::collection::projected_row_root(view, element, target)?;
+    if super::nearest_interactive_control(view, target).is_some_and(|control| control != root) {
         return None;
     }
-    state.view().live_node(root)?.state().item_expanded?;
+    view.item_expanded(root)?;
     let coordinates = acacia_ui_mount::systems::coordinates::absolute_node_coordinates(
-        state.view(),
+        view,
         &state.layout_tree,
         &state.inline_layout,
         root,
@@ -30,36 +35,41 @@ pub(super) fn disclosure(state: &MountedUIInstance, target: u32, point: [f32; 2]
     Some(root)
 }
 
-pub(super) fn invoke(state: &mut MountedUIInstance, root: u32) -> Option<bool> {
-    let (view, _) = state.tree_item(root)?;
+pub(super) fn invoke(world: &mut World, state: &mut MountedUIInstance, root: Entity) -> Option<bool> {
+    let (view_index, _) = state.tree_item(world, root)?;
     let (expanded, key) = {
-        let live = state.view().live_node(root)?;
-        let expanded = live.state().item_expanded?;
-        let key = live.state().item_key.clone().expect("projected row");
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let expanded = view.item_expanded(root)?;
+        let key = view.item_key(root).cloned().expect("projected row");
         (expanded, key)
     };
-    let element = state.collection_views[view].element;
-    acacia_ui_mount::set_presentation_tree_expanded(state, state.identify(element), &key, !expanded)
+    let element = state.collection_views[view_index].element;
+    acacia_ui_mount::set_presentation_tree_expanded(world, state, state.identify(element), &key, !expanded)
         .unwrap_or(false)
         .then_some(!expanded)
 }
 
 /// Tree left/right keys expand a branch or move between child and parent.
-pub(super) fn navigate(state: &mut MountedUIInstance, direction: UIFocusDirection) -> Option<Navigation> {
+pub(super) fn navigate(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    direction: UIFocusDirection,
+) -> Option<Navigation> {
     if !matches!(direction, UIFocusDirection::Left | UIFocusDirection::Right) {
         return None;
     }
     let focused = state.focused_node?;
-    let (view, _) = state.tree_item(focused)?;
-    let element = state.collection_views[view].element;
-    let collection = state.collection_views[view].collection;
-    let root = super::collection::projected_row_root(state.view(), element, focused)?;
-    let (key, expanded) = {
-        let live = state.view().live_node(root)?;
-        (
-            live.state().item_key.clone()?,
-            live.state().item_expanded.unwrap_or(false),
-        )
+    let (view_index, _) = state.tree_item(world, focused)?;
+    let element = state.collection_views[view_index].element;
+    let collection = state.collection_views[view_index].collection;
+    let (root, key, expanded) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let root = super::collection::projected_row_root(view, element, focused)?;
+        let key = view.item_key(root)?.clone();
+        let expanded = view.item_expanded(root).unwrap_or(false);
+        (root, key, expanded)
     };
     let records = state.collection_records(collection)?;
     let child = records
@@ -73,7 +83,7 @@ pub(super) fn navigate(state: &mut MountedUIInstance, direction: UIFocusDirectio
     if (direction == UIFocusDirection::Right && !expanded && child.is_some())
         || (direction == UIFocusDirection::Left && expanded)
     {
-        let _ = acacia_ui_mount::set_presentation_tree_expanded(state, state.identify(element), &key, !expanded);
+        let _ = acacia_ui_mount::set_presentation_tree_expanded(world, state, state.identify(element), &key, !expanded);
         return Some(Navigation::Expanded(root, !expanded));
     }
     let target = if direction == UIFocusDirection::Right {
@@ -81,7 +91,7 @@ pub(super) fn navigate(state: &mut MountedUIInstance, direction: UIFocusDirectio
     } else {
         parent
     };
-    Some(Navigation::Focus(
-        target.and_then(|key| state.materialize_collection_target(view, &key, 0).ok()),
-    ))
+    Some(Navigation::Focus(target.and_then(|key| {
+        state.materialize_collection_target(world, view_index, &key, 0).ok()
+    })))
 }

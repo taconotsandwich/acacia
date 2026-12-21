@@ -14,14 +14,14 @@ pub(super) use backend::Backend;
 fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool) {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let handle = document.element_handle(id).unwrap();
+    let handle = document.element_handle(&app.world, id).unwrap();
     let active = document
-        .classes_at(document.resolve(handle).unwrap())
+        .classes_at(&app.world, document.resolve(&app.world, handle).unwrap())
         .iter()
         .any(|class| class == "active");
     (
-        !acacia_ui_mount::presentation_hidden(document, handle).unwrap(),
-        acacia_ui_mount::presentation_enabled(document, handle).unwrap(),
+        !acacia_ui_mount::presentation_hidden(&app.world, document, handle).unwrap(),
+        acacia_ui_mount::presentation_enabled(&app.world, document, handle).unwrap(),
         active,
     )
 }
@@ -89,8 +89,12 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = |id: &str| {
-            acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap())
-                .unwrap()
+            acacia_ui_mount::presentation_element_rect(
+                &app.world,
+                document,
+                document.element_handle(&app.world, id).unwrap(),
+            )
+            .unwrap()
         };
         let top_bar = rect("top-bar");
         let pill = rect("world-transport");
@@ -99,11 +103,14 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
         let bar_cx = top_bar.x + top_bar.width.get() / 2.0;
         assert!((pill_cx - bar_cx).abs() <= 1.0, "pill {pill_cx} vs top-bar {bar_cx}");
         assert!(pill.y >= top_bar.y && pill.y + pill.height.get() <= top_bar.y + top_bar.height.get());
-        assert!(document.element_handle("game-transport-play").is_some());
-        let halo = document.element_handle("viewport-play-halo").unwrap();
-        assert!(acacia_ui_mount::presentation_hidden(document, halo).unwrap());
-        let mode = document.element_handle("status-mode").unwrap();
-        assert_eq!(acacia_ui_mount::presentation_text(document, mode).unwrap(), "EDIT");
+        assert!(document.element_handle(&app.world, "game-transport-play").is_some());
+        let halo = document.element_handle(&app.world, "viewport-play-halo").unwrap();
+        assert!(acacia_ui_mount::presentation_hidden(&app.world, document, halo).unwrap());
+        let mode = document.element_handle(&app.world, "status-mode").unwrap();
+        assert_eq!(
+            acacia_ui_mount::presentation_text(&app.world, document, mode).unwrap(),
+            "EDIT"
+        );
     }
     assert_eq!(state(&app, entity, "world-transport-play"), (true, true, false));
     assert!(!state(&app, entity, "world-transport-stop").0);
@@ -125,10 +132,13 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let halo = document.element_handle("viewport-play-halo").unwrap();
-        assert!(!acacia_ui_mount::presentation_hidden(document, halo).unwrap());
-        let mode = document.element_handle("status-mode").unwrap();
-        assert_eq!(acacia_ui_mount::presentation_text(document, mode).unwrap(), "PLAY");
+        let halo = document.element_handle(&app.world, "viewport-play-halo").unwrap();
+        assert!(!acacia_ui_mount::presentation_hidden(&app.world, document, halo).unwrap());
+        let mode = document.element_handle(&app.world, "status-mode").unwrap();
+        assert_eq!(
+            acacia_ui_mount::presentation_text(&app.world, document, mode).unwrap(),
+            "PLAY"
+        );
     }
 
     press(&mut app, entity, "world-transport-pause");
@@ -138,8 +148,11 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let mode = document.element_handle("status-mode").unwrap();
-        assert_eq!(acacia_ui_mount::presentation_text(document, mode).unwrap(), "PAUSED");
+        let mode = document.element_handle(&app.world, "status-mode").unwrap();
+        assert_eq!(
+            acacia_ui_mount::presentation_text(&app.world, document, mode).unwrap(),
+            "PAUSED"
+        );
     }
 
     let before = steps.load(Ordering::SeqCst);
@@ -154,10 +167,13 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let halo = document.element_handle("viewport-play-halo").unwrap();
-        assert!(acacia_ui_mount::presentation_hidden(document, halo).unwrap());
-        let mode = document.element_handle("status-mode").unwrap();
-        assert_eq!(acacia_ui_mount::presentation_text(document, mode).unwrap(), "EDIT");
+        let halo = document.element_handle(&app.world, "viewport-play-halo").unwrap();
+        assert!(acacia_ui_mount::presentation_hidden(&app.world, document, halo).unwrap());
+        let mode = document.element_handle(&app.world, "status-mode").unwrap();
+        assert_eq!(
+            acacia_ui_mount::presentation_text(&app.world, document, mode).unwrap(),
+            "EDIT"
+        );
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -172,7 +188,11 @@ fn play_focuses_the_game_view_and_stop_gives_the_keyboard_back() {
     let filter = press_focus::focus_the_filter(&mut app, entity);
     let frame = {
         let store = app.world.resource::<UIDocumentStore>();
-        store.get(entity).unwrap().element_handle("game-input").unwrap()
+        store
+            .get(entity)
+            .unwrap()
+            .element_handle(&app.world, "game-input")
+            .unwrap()
     };
     let game_focused = |thread: &SessionThread| {
         thread

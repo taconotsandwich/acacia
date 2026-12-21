@@ -31,18 +31,19 @@ fn assert_shape_uses_current_atlas(
 fn assert_document_uses_current_atlas(world: &World, entity: acacia_core::Entity) {
     let atlas = world.resource::<GlyphAtlas>();
     let state = canvas(world, entity);
-    for shaped in state.shaped_text.values() {
-        assert_shape_uses_current_atlas(shaped, &atlas, state.atlas_scale);
-    }
-    for live in state.live_nodes() {
-        let owner = live.index();
+    let views = UIWorldViews::new(world);
+    let tree = views.tree(&state);
+    for node in tree.pre_order() {
+        if let Some(shaped) = tree.shaped_text(node) {
+            assert_shape_uses_current_atlas(shaped, &atlas, state.atlas_scale);
+        }
         for slot in [
             acacia_ui_style::PseudoElement::Before,
             acacia_ui_style::PseudoElement::After,
         ] {
             if let Some(shaped) = state
                 .generated
-                .get(owner, slot)
+                .get(node, slot)
                 .and_then(|generated| generated.shaped.as_ref())
             {
                 assert_shape_uses_current_atlas(shaped, &atlas, state.atlas_scale);
@@ -60,6 +61,14 @@ fn world_text_atlas_growth_refreshes_cached_dom_and_generated_glyphs_before_pain
     let label = node_index(&world, entity, "#panel");
     let before = painted_quads(&world, entity, text);
     assert!(!before.is_empty());
+    let collect_shape_keys = |world: &World| -> Vec<(Entity, acacia_ui_mount::canvas_state::TextMeasureKey)> {
+        let state = canvas(world, entity);
+        let views = UIWorldViews::new(world);
+        let tree = views.tree(&state);
+        tree.pre_order()
+            .filter_map(|node| tree.shaped_text_key(node).map(|key| (node, key.clone())))
+            .collect()
+    };
     let (layout, shape_keys, measure_count) = {
         let state = canvas(&world, entity);
         assert!(state
@@ -69,7 +78,7 @@ fn world_text_atlas_growth_refreshes_cached_dom_and_generated_glyphs_before_pain
             .is_some());
         (
             state.last_layout_size,
-            state.shaped_text_keys.clone(),
+            collect_shape_keys(&world),
             state.measure_cache.len(),
         )
     };
@@ -104,18 +113,14 @@ fn world_text_atlas_growth_refreshes_cached_dom_and_generated_glyphs_before_pain
         after, before,
         "cached normalized UVs must change when the atlas grows"
     );
-    let state = canvas(&world, entity);
-    assert_eq!(state.last_layout_size, layout);
-    assert_eq!(state.shaped_text_keys, shape_keys);
-    assert_eq!(state.measure_cache.len(), measure_count);
-    assert!(!state
-        .view()
-        .live_node(text)
-        .unwrap()
-        .state()
-        .dirty
-        .intersects(DirtyFlags::PAINT_DIRTY));
-    drop(state);
+    {
+        let state = canvas(&world, entity);
+        let views = UIWorldViews::new(&world);
+        assert_eq!(state.last_layout_size, layout);
+        assert_eq!(collect_shape_keys(&world), shape_keys);
+        assert_eq!(state.measure_cache.len(), measure_count);
+        assert!(!views.tree(&state).dirty(text).intersects(DirtyFlags::PAINT_DIRTY));
+    }
 
     ui_text_shaping_system(&mut world);
     ui_paint_system(&mut world);

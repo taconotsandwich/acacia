@@ -2,7 +2,10 @@ pub(crate) mod panels {
 use crate::test_support::panels::*;
 
     use super::*;
-    use acacia_ui_mount::{set_presentation_binding, set_presentation_selected_index, set_presentation_selected_key, UIBindingValue, UISelectionKey};
+    use acacia_ui_mount::{
+        UIBindingValue, UISelectionKey, set_presentation_binding, set_presentation_selected_index,
+        set_presentation_selected_key,
+    };
 
     #[test]
     fn tab_home_end_and_disclosure_directions_use_the_canonical_selection() {
@@ -28,15 +31,21 @@ use crate::test_support::panels::*;
         );
         let fold = node_index(&world, entity, "#fold");
         tap_key(&mut world, &[], "ArrowLeft");
-        assert!(!controls::panels::expanded(
-            canvas(&world, entity).view(),
-            fold
-        ));
+        {
+            let views = UIWorldViews::new(&world);
+            assert!(!controls::panels::expanded(
+                views.tree(&canvas(&world, entity)),
+                fold
+            ));
+        }
         tap_key(&mut world, &[], "ArrowRight");
-        assert!(controls::panels::expanded(
-            canvas(&world, entity).view(),
-            fold
-        ));
+        {
+            let views = UIWorldViews::new(&world);
+            assert!(controls::panels::expanded(
+                views.tree(&canvas(&world, entity)),
+                fold
+            ));
+        }
     }
 
     #[test]
@@ -51,33 +60,41 @@ crate::test_support::panels::tabs_seed_one_selection_and_arrows_wrap_while_tab_v
         click(&mut world, entity, "#a");
         let tabs = node_index(&world, entity, "#tabs");
         let a = node_index(&world, entity, "#a");
-        assert!(canvas(&world, entity).view().is_selected(a));
-        let count = canvas(&world, entity).node_count();
-        let state = world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
-        let handle = state.element_handle("tabs").unwrap();
-        assert!(set_presentation_selected_index(state, handle, Some(2)).unwrap());
-        assert_eq!(
-            state.selection_at(tabs).keys,
-            vec![UISelectionKey::Text("b".into())]
-        );
-        assert!(set_presentation_selected_key(
-            state,
-            handle,
-            Some(UISelectionKey::Text("missing".into()))
-        )
-        .is_err());
-        assert!(set_presentation_binding(
-            state,
-            acacia_ui_api::UIBindingId::from_name("chosen"),
-            UIBindingValue::CollectionKey(UISelectionKey::Text("a".into()))
-        )
-        .unwrap());
-        assert_eq!(state.selection_at(tabs).index, Some(0));
-        assert_eq!(state.node_count(), count);
-        assert_eq!(state.dom().node(tabs).attribute("value"), Some("b"));
+        {
+            let views = UIWorldViews::new(&world);
+            assert!(views.tree(&canvas(&world, entity)).is_selected(a));
+        }
+        let count = canvas(&world, entity).node_count(&world);
+        with_canvas_mut(&mut world, entity, |world, state| {
+            let handle = state.element_handle(world, "tabs").unwrap();
+            assert!(set_presentation_selected_index(world, state, handle, Some(2)).unwrap());
+            assert_eq!(
+                state.selection_at(world, tabs).keys,
+                vec![UISelectionKey::Text("b".into())]
+            );
+            assert!(
+                set_presentation_selected_key(world, state, handle, Some(UISelectionKey::Text("missing".into())))
+                    .is_err()
+            );
+            assert!(
+                set_presentation_binding(
+                    world,
+                    state,
+                    acacia_ui_api::UIBindingId::from_name("chosen"),
+                    UIBindingValue::CollectionKey(UISelectionKey::Text("a".into()))
+                )
+                .unwrap()
+            );
+            assert_eq!(state.selection_at(world, tabs).index, Some(0));
+            assert_eq!(state.node_count(world), count);
+            assert_eq!(
+                world
+                    .get::<acacia_ui_mount::components::UIElement>(tabs)
+                    .unwrap()
+                    .authored_attribute("value"),
+                Some("b")
+            );
+        });
     }
 
     #[test]
@@ -91,16 +108,14 @@ crate::test_support::panels::tabs_seed_one_selection_and_arrows_wrap_while_tab_v
         );
         let a = node_index(&world, entity, "#a");
         let pa = node_index(&world, entity, "#pa");
-        let state = world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
-        state.live_node_mut(pa).unwrap().set_hidden(true);
-        let handle = state.element_handle("tabs").unwrap();
-        set_presentation_selected_index(state, handle, Some(0)).unwrap();
-        assert_eq!(state.focused_node, Some(a));
+        with_canvas_mut(&mut world, entity, |world, state| {
+            state.set_hidden_slot(world, pa, true);
+            let handle = state.element_handle(world, "tabs").unwrap();
+            set_presentation_selected_index(world, state, handle, Some(0)).unwrap();
+            assert_eq!(state.focused_node, Some(a));
+        });
         settle_documents(&mut world);
-        assert_eq!(canvas(&world, entity).style(pa).display, Display::None);
+        assert_eq!(canvas(&world, entity).style(&world, pa).display, Display::None);
     }
 
     #[test]
@@ -133,15 +148,16 @@ summary, p { height: 15px; }
         let c = node_index(&world, entity, "#c");
         let default_sum = {
             let state = canvas(&world, entity);
-            let view = state.view();
+            let views = UIWorldViews::new(&world);
+            let view = views.tree(&state);
             view.children(c)
                 .iter()
                 .copied()
-                .find(|&n| view.node(n).tag == "summary")
+                .find(|&n| view.tag(n) == "summary")
                 .expect("default summary exists")
         };
 
-        let toggles = |world: &acacia_ecs::World| -> Vec<(u32, UIEventPhase)> {
+        let toggles = |world: &acacia_ecs::World| -> Vec<(Entity, UIEventPhase)> {
             acacia_ui_mount::UIActionQueueExt::ui_actions(&*world.resource::<acacia_events::EngineEventQueue>())
                 .into_iter()
                 .filter(|action| action.event.event == UIEventId::Popup)
@@ -151,24 +167,34 @@ summary, p { height: 15px; }
 
         // Clicking a second `<summary>` inside `<details>` does not toggle `<details>`.
         click(&mut world, entity, "#sa2");
-        assert!(controls::panels::expanded(canvas(&world, entity).view(), a));
+        {
+            let views = UIWorldViews::new(&world);
+            assert!(controls::panels::expanded(views.tree(&canvas(&world, entity)), a));
+        }
         assert!(toggles(&world).is_empty());
 
         // Clicking `<details name="grp">` B opens B, closes A, and fires `toggle` End on A and Start on B.
         click(&mut world, entity, "#sb");
-        assert!(!controls::panels::expanded(canvas(&world, entity).view(), a));
-        assert!(controls::panels::expanded(canvas(&world, entity).view(), b));
+        {
+            let views = UIWorldViews::new(&world);
+            let st = canvas(&world, entity);
+            assert!(!controls::panels::expanded(views.tree(&st), a));
+            assert!(controls::panels::expanded(views.tree(&st), b));
+        }
         assert_eq!(toggles(&world), vec![(a, UIEventPhase::End), (b, UIEventPhase::Start)]);
 
         // Clicking the default `<summary>` opens C and fires `toggle` Start on C.
         settle_documents(&mut world);
-        let default_rect = canvas(&world, entity).layout_rect(default_sum).unwrap();
+        let default_rect = canvas(&world, entity).layout_rect(&world, default_sum).unwrap();
         let point = [
             default_rect.x + default_rect.width * 0.5,
             default_rect.y + default_rect.height * 0.5,
         ];
         click_at(&mut world, point);
-        assert!(controls::panels::expanded(canvas(&world, entity).view(), c));
+        {
+            let views = UIWorldViews::new(&world);
+            assert!(controls::panels::expanded(views.tree(&canvas(&world, entity)), c));
+        }
         assert_eq!(
             toggles(&world),
             vec![

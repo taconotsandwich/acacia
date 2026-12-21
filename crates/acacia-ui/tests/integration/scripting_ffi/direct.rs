@@ -130,7 +130,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
                 .resource::<acacia_ui_mount::UIDocumentStore>()
                 .get(canvas)
                 .unwrap()
-                .element_handle("label")
+                .element_handle(world, "label")
                 .unwrap()
         });
         for followup in [
@@ -193,6 +193,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
             scope.with_mut(|world| {
                 assert_eq!(
                     acacia_ui_mount::presentation_text(
+                        world,
                         world
                             .resource::<acacia_ui_mount::UIDocumentStore>()
                             .get(canvas)
@@ -268,11 +269,16 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
         let document = acacia_ui_core::CompiledUIDocumentLoader
             .load(&compiled_document(markup), &mut context)
             .unwrap();
-        let state =
-            acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(&document, None, canvas_build_config());
-        let view = state.element_handle("pick").unwrap();
-        let instance = state.document_instance();
         let canvas = world.spawn();
+        let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(
+            &mut world,
+            canvas,
+            &document,
+            None,
+            canvas_build_config(),
+        );
+        let view = state.element_handle(&world, "pick").unwrap();
+        let instance = state.document_instance();
         world
             .resource_mut::<acacia_ui_mount::UIDocumentStore>()
             .insert(canvas, state);
@@ -392,7 +398,7 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
         .resource::<acacia_ui_mount::UIDocumentStore>()
         .get(canvas)
         .unwrap()
-        .element_handle("label")
+        .element_handle(&world, "label")
         .unwrap();
     let unpresented = world.spawn();
     let mut forwarder = acacia_ui_script::UIPresentationForwarder::default();
@@ -440,10 +446,10 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     assert_eq!(execute(&read).0, StatusCode::Unsupported, "a live read needs the world");
     drop(binding);
 
-    acacia_ui_script::apply_presentation_messages(&world, &proxy.take_recorded());
+    acacia_ui_script::apply_presentation_messages(&mut world, &proxy.take_recorded());
     let store = world.resource::<acacia_ui_mount::UIDocumentStore>();
     assert_eq!(
-        acacia_ui_mount::presentation_text(store.get(canvas).unwrap(), label).unwrap(),
+        acacia_ui_mount::presentation_text(&world, store.get(canvas).unwrap(), label).unwrap(),
         "proxied"
     );
 }

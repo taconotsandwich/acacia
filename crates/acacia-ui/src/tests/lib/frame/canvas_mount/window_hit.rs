@@ -23,8 +23,8 @@ const PAST_INNER: [f32; 2] = [650.0, 120.0];
 /// What a press binds to.
 #[derive(Debug, PartialEq)]
 enum Binding {
-    Element(acacia_core::Entity, u32),
-    Scrollbar(acacia_core::Entity, u32),
+    Element(acacia_core::Entity, acacia_core::Entity),
+    Scrollbar(acacia_core::Entity, acacia_core::Entity),
     Nothing,
 }
 
@@ -74,11 +74,12 @@ fn over_a_back_canvas(world: &mut World, host: acacia_core::Entity) {
     let panel = element(world, host, "panel");
     let child = mount_controls(world, host, panel);
     let field = element(world, child, "field");
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(child).expect("the controls are mounted");
-        assert_eq!(acacia_ui_mount::set_presentation_enabled(state, field, false), Ok(true));
-    }
+    with_canvas_mut(world, child, |world, state| {
+        assert_eq!(
+            acacia_ui_mount::set_presentation_enabled(world, state, field, false),
+            Ok(true)
+        );
+    });
     settle(world);
 }
 
@@ -90,13 +91,9 @@ fn open_menu(world: &mut World, host: acacia_core::Entity, modal: bool) {
         modal,
         ..acacia_ui_mount::UIPopupBehavior::default()
     };
-    assert!(
-        world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(host)
-            .expect("the host is mounted")
-            .open_popup(menu, UIPopupAnchor::Element(cover), BELOW, behavior)
-    );
+    assert!(with_canvas_mut(world, host, |world, state| {
+        state.open_popup(world, menu, UIPopupAnchor::Element(cover), BELOW, behavior)
+    }));
     settle(world);
 }
 
@@ -117,10 +114,11 @@ fn named(world: &World, at: [f32; 2]) -> (Option<UICanvasTarget>, Binding) {
     let Some(hit) = hit_test_window(world, &store, PRIMARY_WINDOW_ID, at) else {
         return (None, Binding::Nothing);
     };
+    let views = acacia_ui_mount::UIWorldViews::new(world);
     let binding = match &hit.target {
         UICanvasTarget::Element(node) => {
             let state = store.get(hit.canvas).expect("the hit canvas is mounted");
-            if is_within_disabled_control(state.view(), *node) {
+            if is_within_disabled_control(views.tree(state), *node) {
                 Binding::Nothing
             } else {
                 Binding::Element(hit.canvas, *node)
@@ -132,17 +130,17 @@ fn named(world: &World, at: [f32; 2]) -> (Option<UICanvasTarget>, Binding) {
 }
 
 /// Every box's scroll offset on every canvas.
-fn offsets(world: &World) -> Vec<(acacia_core::Entity, u32, [f32; 2])> {
+fn offsets(world: &World) -> Vec<(acacia_core::Entity, acacia_core::Entity, [f32; 2])> {
     let store = world.resource::<UIDocumentStore>();
-    store
-        .iter()
-        .flat_map(|(&canvas, state)| {
-            state
-                .view()
-                .live_nodes()
-                .map(move |node| (canvas, node.index(), node.state().scroll_offset))
-        })
-        .collect()
+    let views = acacia_ui_mount::UIWorldViews::new(world);
+    let mut out = Vec::new();
+    for (&canvas, state) in store.iter() {
+        let view = views.tree(state);
+        for node in view.pre_order() {
+            out.push((canvas, node, view.scroll_offset(node)));
+        }
+    }
+    out
 }
 
 /// What a press at `at` binds to once input has routed it: the element it

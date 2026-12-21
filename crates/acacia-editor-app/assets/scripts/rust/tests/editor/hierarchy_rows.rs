@@ -75,7 +75,8 @@ fn item(app: &App, entity: acacia_core::Entity, key: &str, local: &str) -> UIEle
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
-            document.element_handle("hierarchy").unwrap(),
+            &app.world,
+            document.element_handle(&app.world, "hierarchy").unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
@@ -84,7 +85,7 @@ fn item(app: &App, entity: acacia_core::Entity, key: &str, local: &str) -> UIEle
 
 fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
-    store.get(entity).unwrap().element_handle(id).unwrap()
+    store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
 
 fn rect(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32; 4] {
@@ -105,7 +106,9 @@ fn row(app: &App, entity: acacia_core::Entity, key: &str) -> [f32; 4] {
 fn fill(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let color = document.style(document.resolve(element).unwrap()).background_color;
+    let color = document
+        .style(&app.world, document.resolve(&app.world, element).unwrap())
+        .background_color;
     [color.r, color.g, color.b, color.a]
 }
 
@@ -131,12 +134,12 @@ fn assert_fill(app: &App, entity: acacia_core::Entity, element: UIElementId, col
 
 fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
-    !acacia_ui_mount::presentation_hidden(store.get(entity).unwrap(), element).unwrap()
+    !acacia_ui_mount::presentation_hidden(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
 
 fn text(app: &App, entity: acacia_core::Entity, element: UIElementId) -> String {
     let store = app.world.resource::<UIDocumentStore>();
-    acacia_ui_mount::presentation_text(store.get(entity).unwrap(), element).unwrap()
+    acacia_ui_mount::presentation_text(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
 
 fn focused(app: &App) -> Option<UIElementId> {
@@ -334,14 +337,21 @@ fn hierarchy_panel_lays_out_like_the_slint_panel() {
     ));
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let view = views.tree(document);
     let style = |selector: &str| {
-        let node = document.dom().query_selector(selector).unwrap();
-        let style = document.style(node);
+        let node = view.query_selector(selector).unwrap();
+        let style = view.style(node);
         (style.font_size, style.font_weight)
     };
-    assert_eq!(document.style(document.resolve(parent_label).unwrap()).font_size, 12.0);
+    assert_eq!(
+        view.style(document.resolve(&app.world, parent_label).unwrap())
+            .font_size,
+        12.0
+    );
     assert_eq!(style(".new-project-dialog > .panel-title").1, 600);
     assert_eq!(style("#structure-panel > .panel-footer > label").0, 11.0);
+    drop(views);
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -448,7 +458,8 @@ fn releasing_a_drag_on_its_own_row_changes_nothing() {
     assert!(
         document
             .collection_item_handle(
-                document.element_handle("notifications").unwrap(),
+                &app.world,
+                document.element_handle(&app.world, "notifications").unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text("0".into()),
                 "notification",
             )
@@ -492,7 +503,8 @@ fn dropping_a_node_onto_its_own_child_changes_nothing() {
     assert!(
         document
             .collection_item_handle(
-                document.element_handle("notifications").unwrap(),
+                &app.world,
+                document.element_handle(&app.world, "notifications").unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text("0".into()),
                 "notification",
             )
@@ -520,8 +532,8 @@ fn a_filtered_hierarchy_selects_on_release_but_does_not_drag() {
     let field = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let field = document.element_handle("hierarchy-filter").unwrap();
-        acacia_ui_mount::UIActionSource::new(document, document.resolve(field).unwrap())
+        let field = document.element_handle(&app.world, "hierarchy-filter").unwrap();
+        acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, field).unwrap())
     };
     type_field(&mut app, entity, &field, &filter);
     assert_eq!(world_hierarchy_rows(&thread.handle().read().snapshot).len(), 2);
@@ -559,17 +571,23 @@ fn nested_hierarchy_rows_indent_guides_disclosure_and_row_tip_by_depth() {
 
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let view = views.tree(document);
     let measure = |key: &str| {
-        let row_node = document.resolve(item(&app, entity, key, "hierarchy-row")).unwrap();
-        let mut children = document.dom().element_children(row_node);
+        let row_node = document
+            .resolve(&app.world, item(&app, entity, key, "hierarchy-row"))
+            .unwrap();
+        let mut children = view.element_children(row_node);
         let guides = children.next().unwrap();
         let disclosure = children.next().unwrap();
-        let tip = document.resolve(item(&app, entity, key, "hierarchy-row-tip")).unwrap();
+        let tip = document
+            .resolve(&app.world, item(&app, entity, key, "hierarchy-row-tip"))
+            .unwrap();
         (
-            document.layout_rect(guides).unwrap().width,
-            document.style(disclosure).margin.left,
-            document.layout_rect(disclosure).unwrap().x,
-            document.style(tip).padding.left,
+            document.layout_rect(&app.world, guides).unwrap().width,
+            view.style(disclosure).margin.left,
+            document.layout_rect(&app.world, disclosure).unwrap().x,
+            view.style(tip).padding.left,
         )
     };
     let (g0, m0, x0, p0) = measure(root);
@@ -583,6 +601,7 @@ fn nested_hierarchy_rows_indent_guides_disclosure_and_row_tip_by_depth() {
     assert_eq!(p0, acacia_ui_style::LengthPercentage::Px(10.0));
     assert_eq!(p1, acacia_ui_style::LengthPercentage::Px(22.0));
     assert_eq!(p2, acacia_ui_style::LengthPercentage::Px(34.0));
+    drop(views);
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();

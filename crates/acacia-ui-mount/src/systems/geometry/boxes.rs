@@ -1,6 +1,7 @@
 use super::resolve_lp;
 use super::stacking::{establishes_abs_containing_block, establishes_fixed_containing_block};
-use crate::mounted::MountedDom;
+use crate::ecs_dom::UITreeView;
+use acacia_core::Entity;
 use acacia_ui_layout::LayoutTree;
 use acacia_ui_style::{BackgroundBox, ComputedStyle, LengthPercentage, Position, Sides};
 
@@ -181,15 +182,19 @@ pub fn inset_elliptical_box(
 }
 
 /// Containing-block width for percentage padding/border resolution on `idx`.
-pub fn containing_block_width(view: MountedDom<'_>, layout_tree: &LayoutTree, idx: u32, fallback_width: f32) -> f32 {
+pub fn containing_block_width(
+    view: UITreeView<'_, '_>,
+    layout_tree: &LayoutTree,
+    idx: Entity,
+    fallback_width: f32,
+) -> f32 {
     containing_block_width_from_parent(view, layout_tree, view.parent(idx), view.style(idx), fallback_width)
 }
 
-/// Containing-block width for a generated pseudo-element owned by `owner`.
 pub fn generated_containing_block_width(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
-    owner: u32,
+    owner: Entity,
     style: &ComputedStyle,
     fallback_width: f32,
 ) -> f32 {
@@ -197,15 +202,14 @@ pub fn generated_containing_block_width(
 }
 
 fn containing_block_width_from_parent(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
-    first_parent: Option<u32>,
+    first_parent: Option<Entity>,
     style: &ComputedStyle,
     fallback_width: f32,
 ) -> f32 {
     let root_width = view
-        .live_node(view.root())
-        .and_then(|node| node.state().taffy_node)
+        .taffy_node(view.root())
         .map_or(fallback_width, |node| layout_tree.layout(node).width);
 
     let mut cursor = first_parent;
@@ -213,7 +217,7 @@ fn containing_block_width_from_parent(
         Position::Fixed => {
             while let Some(anc) = cursor {
                 if establishes_fixed_containing_block(view.style(anc))
-                    && let Some(node) = view.live_node(anc).and_then(|n| n.state().taffy_node)
+                    && let Some(node) = view.taffy_node(anc)
                 {
                     let anc_cb = containing_block_width(view, layout_tree, anc, root_width);
                     let bw = effective_border_widths(view.style(anc), anc_cb);
@@ -226,7 +230,7 @@ fn containing_block_width_from_parent(
         Position::Absolute => {
             while let Some(anc) = cursor {
                 if establishes_abs_containing_block(view.style(anc))
-                    && let Some(node) = view.live_node(anc).and_then(|n| n.state().taffy_node)
+                    && let Some(node) = view.taffy_node(anc)
                 {
                     let anc_cb = containing_block_width(view, layout_tree, anc, root_width);
                     let bw = effective_border_widths(view.style(anc), anc_cb);
@@ -238,7 +242,7 @@ fn containing_block_width_from_parent(
         }
         Position::Static | Position::Relative | Position::Sticky => {
             while let Some(anc) = cursor {
-                if let Some(node) = view.live_node(anc).and_then(|n| n.state().taffy_node) {
+                if let Some(node) = view.taffy_node(anc) {
                     return layout_tree.content_box(node).0;
                 }
                 cursor = view.parent(anc);

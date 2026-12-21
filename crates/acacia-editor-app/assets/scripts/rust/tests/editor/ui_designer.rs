@@ -9,7 +9,7 @@ fn mounted_designer_canvas(app: &App, host: acacia_core::Entity) -> acacia_core:
         let store = app.world.resource::<UIDocumentStore>();
         let has_el = store
             .get(host)
-            .and_then(|d| d.element_handle("ui-designer-canvas"))
+            .and_then(|d| d.element_handle(&app.world, "ui-designer-canvas"))
             .is_some();
         panic!(
             "embedded UI designer canvas should be mounted; hooks={}, frontends={}, has_el={}, bridge={:?}",
@@ -26,25 +26,30 @@ fn mounted_designer_canvas(app: &App, host: acacia_core::Entity) -> acacia_core:
     assert_eq!(mount.host, host);
     let store = app.world.resource::<UIDocumentStore>();
     let host_doc = store.get(host).unwrap();
-    assert_eq!(mount.element, host_doc.element_handle("ui-designer-canvas").unwrap());
+    assert_eq!(
+        mount.element,
+        host_doc.element_handle(&app.world, "ui-designer-canvas").unwrap()
+    );
     canvas
 }
 
 fn designer_element_canvas_rect(app: &App, designer_canvas: acacia_core::Entity, id: &str) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let doc = store.get(designer_canvas).unwrap();
-    let idx = doc
-        .live_nodes()
-        .find_map(|live| (live.node().local_id.as_deref() == Some(id)).then_some(live.index()))
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let view = views.tree(doc);
+    let idx = view
+        .pre_order()
+        .find(|&entity| view.local_id(entity) == Some(id))
         .unwrap_or_else(|| panic!("missing element '{id}' in designer canvas"));
-    let rect = doc.layout_rect(idx).expect("element should be laid out");
+    let rect = doc.layout_rect(&app.world, idx).expect("element should be laid out");
     [rect.x, rect.y, rect.width, rect.height]
 }
 
 fn host_element_window_rect(app: &App, host: acacia_core::Entity, name: &str) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let doc = store.get(host).unwrap();
-    let el = doc.element_handle(name).unwrap();
+    let el = doc.element_handle(&app.world, name).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, doc, el).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }

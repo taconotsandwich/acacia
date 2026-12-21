@@ -381,7 +381,7 @@ fn element_id(world: &World, canvas: acacia_core::Entity, id: &str) -> UIElement
         .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
-        .element_handle(id)
+        .element_handle(world, id)
         .unwrap()
 }
 

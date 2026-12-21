@@ -125,16 +125,18 @@ impl crate::MountedUIInstance {
     /// unknown-size fallback. Runtime placement overrides remain authoritative.
     pub fn image_position(
         &self,
+        world: &acacia_ecs::World,
         element: acacia_ui_api::UIElementId,
         background: bool,
         metrics: Option<&acacia_ui_paint::UIImageMetrics>,
     ) -> Result<[f32; 2], crate::UIHandleRefusal> {
-        let index = self.resolve(element)?;
+        let index = self.resolve(world, element)?;
         let [width, height] = self
-            .layout_size(index)
+            .layout_size(world, index)
             .ok_or(crate::UIHandleRefusal::UnsupportedValue)?;
-        let style = self.style(index);
-        let view = self.view();
+        let views = crate::ecs_dom::UIWorldViews::new(world);
+        let view = views.tree(self);
+        let style = view.style(index);
         let cb_width = containing_block_width(view, &self.layout_tree, index, width);
         let bounds = acacia_core::Rect {
             x: 0.,
@@ -158,7 +160,7 @@ impl crate::MountedUIInstance {
         } else {
             let natural = if let Some(source) = view.image_source(index) {
                 metrics.and_then(|m| m.source_size(source))
-            } else if view.node(index).tag == "img" {
+            } else if view.tag(index) == "img" {
                 view.value(index, "src")
                     .and_then(|key| metrics.and_then(|m| m.asset_size(key)))
             } else {

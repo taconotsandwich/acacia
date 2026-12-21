@@ -33,13 +33,13 @@ fn ready(world: &World, id: WindowId) -> bool {
         if document.target_window != id || document.render_mode != RenderMode::ScreenSpaceOverlay {
             return false;
         }
-        let Some(root) = document.element_handle("editor") else {
+        let Some(root) = document.element_handle(world, "editor") else {
             return false;
         };
-        let Ok(node) = document.resolve(root) else {
+        let Ok(node) = document.resolve(world, root) else {
             return false;
         };
-        if document.style(node).visibility != Visibility::Visible {
+        if document.style(world, node).visibility != Visibility::Visible {
             return false;
         }
         let scale = native.scale_factor as f32;
@@ -51,7 +51,7 @@ fn ready(world: &World, id: WindowId) -> bool {
             return false;
         }
         let Some(area) = document
-            .element_handle("dock-area")
+            .element_handle(world, "dock-area")
             .and_then(|area| presentation_element_rect(world, document, area).ok())
         else {
             return false;

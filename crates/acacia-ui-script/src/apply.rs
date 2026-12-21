@@ -56,7 +56,7 @@ use acacia_ui_mount::presentation::{
 /// the listener is refused.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn apply_commands(
-    world: &World,
+    world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
     order: &[(WindowId, Vec<Entity>)],
@@ -88,6 +88,7 @@ pub(super) fn apply_commands(
     // do not turn that intermediate empty selection into an authoring action.
     for (&canvas, state) in store.iter_mut() {
         acacia_ui_mount::systems::selection_actions::flush(
+            world,
             state,
             stream.as_deref_mut(),
             canvas,
@@ -117,7 +118,7 @@ pub(super) fn reads_layout(command: &UIPresentationCommand) -> bool {
 /// presentation surface rather than a place where behaviour accumulates.
 #[allow(clippy::too_many_arguments)]
 fn apply_one(
-    world: &World,
+    world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
     order: &[(WindowId, Vec<Entity>)],
@@ -130,6 +131,7 @@ fn apply_one(
     match data {
         Command::ReadControlProperty(args) => property::get(world, store, args.element, args.property, out),
         Command::WriteControlProperty(args) => changed(property::set(
+            world,
             store,
             stream,
             args.element,
@@ -137,59 +139,85 @@ fn apply_one(
             &args.value,
             arena,
         )),
-        Command::ClearControlProperty(args) => changed(property::clear(store, args.element, args.property)),
-        Command::TryFocusCollectionItem(args) => collection_focus::focus(store, stream, args, arena),
-        Command::TryReplaceSelection(args) => text_selection::replace(store, stream, args, arena),
-        Command::TryGetTreeExpanded(args) => boolean_value(read(store, args.element, |state| {
-            super::tree::expanded(state, args, arena)
+        Command::ClearControlProperty(args) => changed(property::clear(world, store, args.element, args.property)),
+        Command::TryFocusCollectionItem(args) => collection_focus::focus(world, store, stream, args, arena),
+        Command::TryReplaceSelection(args) => text_selection::replace(world, store, stream, args, arena),
+        Command::TryGetTreeExpanded(args) => boolean_value(read(world, store, args.element, |world, state| {
+            super::tree::expanded(world, state, args, arena)
         })),
-        Command::TrySetTreeExpanded(args) => changed(write(store, args.element, |state| {
-            super::tree::set_expanded(state, args, arena)
+        Command::TrySetTreeExpanded(args) => changed(write(world, store, args.element, |world, state| {
+            super::tree::set_expanded(world, state, args, arena)
         })),
-        Command::ReplaceDrawList(args) => changed(write(store, args.element, |state| {
-            super::draw::replace(state, args, arena)
+        Command::ReplaceDrawList(args) => changed(write(world, store, args.element, |world, state| {
+            super::draw::replace(world, state, args, arena)
         })),
         Command::TryGetDocumentInstance(_)
         | Command::TryFindElement(_)
         | Command::TryFindCollectionItem(_)
         | Command::TryGetCollectionCount(_)
-        | Command::ResolveState(_) => super::query::apply(store, arena, data),
-        Command::FindAll(args) => super::query::find_all(store, arena, out, args),
-        Command::TryGetState(args) => boolean_value(read(store, args.element, |state| {
-            state.custom_state(args.element, args.state).map_err(refusal)
+        | Command::ResolveState(_) => super::query::apply(world, store, arena, data),
+        Command::FindAll(args) => super::query::find_all(world, store, arena, out, args),
+        Command::TryGetState(args) => boolean_value(read(world, store, args.element, |world, state| {
+            state.custom_state(world, args.element, args.state).map_err(refusal)
         })),
-        Command::TrySetState(args) => changed(write(store, args.element, |state| {
+        Command::TrySetState(args) => changed(write(world, store, args.element, |world, state| {
             state
-                .write_custom_state(args.element, args.state, args.enabled.get())
+                .write_custom_state(world, args.element, args.state, args.enabled.get())
                 .map_err(refusal)
         })),
-        Command::TrySetClass(args) => changed(write(store, args.element, |state| {
-            set_presentation_class(state, args.element, arena_text(arena, args.class)?, args.enabled.get())
+        Command::TrySetClass(args) => changed(write(world, store, args.element, |world, state| {
+            set_presentation_class(
+                world,
+                state,
+                args.element,
+                arena_text(arena, args.class)?,
+                args.enabled.get(),
+            )
         })),
-        Command::TryFocus(args) => focus_element(store, stream, args.element),
-        Command::ClearFocus(args) => clear_window_focus(store, stream, window_canvases(order, args.window)),
-        Command::MoveFocus(args) => {
-            move_window_focus(store, stream, window_canvases(order, args.window), args.direction)
+        Command::TryFocus(args) => focus_element(world, store, stream, args.element),
+        Command::ClearFocus(args) => clear_window_focus(world, store, stream, window_canvases(order, args.window)),
+        Command::MoveFocus(args) => move_window_focus(
+            world,
+            store,
+            stream,
+            window_canvases(order, args.window),
+            args.direction,
+        ),
+        Command::TrySetBinding(args) => {
+            set_binding(world, store, args.document_instance, args.binding, args.value, arena)
         }
-        Command::TrySetBinding(args) => set_binding(store, args.document_instance, args.binding, args.value, arena),
         Command::TryGetBinding(args) => get_binding(store, args.document_instance, args.binding, out),
-        Command::ApplyBindings(args) => apply_binding_batch(store, args.document_instance, args.updates, arena),
+        Command::ApplyBindings(args) => apply_binding_batch(world, store, args.document_instance, args.updates, arena),
         Command::HitTestWindow(args) => hit_value(hit_test(world, store, args.window, [args.window_x, args.window_y])),
-        Command::TryOpenPopup(args) => open_popup(store, stream, args.popup, args.anchor.get()),
-        Command::TryOpenModal(args) => open_modal(store, stream, args.popup, args.anchor.get()),
-        Command::TryClosePopup(args) => close_popup(store, stream, args.element),
-        Command::ReplaceCollection(args) => {
-            replace_collection(store, args.document_instance, args.collection, args.records, arena)
-        }
-        Command::ApplyCollectionDiff(args) => {
-            apply_collection_diff(store, args.document_instance, args.collection, args.changes, arena)
-        }
-        Command::AddEventListener(args) => add_event_listener(store, arena, args, callbacks),
-        Command::RemoveEventListener(args) => boolean_value(store.remove_event_listener(args)),
+        Command::TryOpenPopup(args) => open_popup(world, store, stream, args.popup, args.anchor.get()),
+        Command::TryOpenModal(args) => open_modal(world, store, stream, args.popup, args.anchor.get()),
+        Command::TryClosePopup(args) => close_popup(world, store, stream, args.element),
+        Command::ReplaceCollection(args) => replace_collection(
+            world,
+            store,
+            args.document_instance,
+            args.collection,
+            args.records,
+            arena,
+        ),
+        Command::ApplyCollectionDiff(args) => apply_collection_diff(
+            world,
+            store,
+            args.document_instance,
+            args.collection,
+            args.changes,
+            arena,
+        ),
+        Command::AddEventListener(args) => add_event_listener(world, store, arena, args, callbacks),
+        Command::RemoveEventListener(args) => boolean_value(write(world, store, args.element, |world, state| {
+            state.resolve(world, args.element)?;
+            Ok(state.remove_event_listener(world, args.element, args.listener))
+        })),
         Command::TryScrollIntoView(args) => {
-            let canvas = owner(store, args.element)?;
+            let canvas = owner(world, store, args.element)?;
             let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
             changed(try_presentation_scroll_into_view(
+                world,
                 state,
                 stream,
                 canvas,
@@ -208,19 +236,21 @@ fn refusal(handle: UIHandleRefusal) -> UICommandError {
 
 /// Read one facet of the instance that owns `element`.
 fn read<T>(
+    world: &World,
     store: &UIDocumentStore,
     element: UIElementId,
-    read: impl FnOnce(&MountedUIInstance) -> Result<T, UICommandError>,
+    read: impl FnOnce(&World, &MountedUIInstance) -> Result<T, UICommandError>,
 ) -> Result<T, UICommandError> {
-    let canvas = owner(store, element)?;
+    let canvas = owner(world, store, element)?;
     let state = store.get(canvas).ok_or(UICommandError::UnknownElement)?;
-    read(state)
+    read(world, state)
 }
 
 /// Put a listener on the element `args` names, its callable resolved from
 /// `args.callback` only once the element and event are known to take it: from
 /// then on the slot owns the callable, so the add cannot fail after it.
 fn add_event_listener(
+    world: &mut World,
     store: &mut UIDocumentStore,
     arena: &[u8],
     args: UICommandListener,
@@ -230,24 +260,25 @@ fn add_event_listener(
     if !acacia_ui_api::is_dom_event_name(event_type) {
         return Err(UICommandError::TransactionRejected);
     }
-    write(store, args.element, |state| {
-        state.resolve(args.element)?;
+    write(world, store, args.element, |world, state| {
+        state.resolve(world, args.element)?;
         let callback = callbacks(args.callback).ok_or(UICommandError::TransactionRejected)?;
         state
-            .add_event_listener(args.element, event_type, args.options, callback)
+            .add_event_listener(world, args.element, event_type, args.options, callback)
             .map(|listener| UICommandResultValue::new(UICommandResultValueData::Listener(listener)))
     })
 }
 
 /// Write one facet of the instance that owns `element`.
 fn write<T>(
+    world: &mut World,
     store: &mut UIDocumentStore,
     element: UIElementId,
-    write: impl FnOnce(&mut MountedUIInstance) -> Result<T, UICommandError>,
+    write: impl FnOnce(&mut World, &mut MountedUIInstance) -> Result<T, UICommandError>,
 ) -> Result<T, UICommandError> {
-    let canvas = owner(store, element)?;
+    let canvas = owner(world, store, element)?;
     let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
-    write(state)
+    write(world, state)
 }
 
 /// The canvases `window` holds in `order`, topmost first.
@@ -264,48 +295,52 @@ fn window_canvases(order: &[(WindowId, Vec<Entity>)], window: u64) -> &[Entity] 
 
 /// Focus the element, publishing the focus change on the stream.
 fn focus_element(
+    world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
     element: UIElementId,
 ) -> Result<UICommandResultValue, UICommandError> {
-    let canvas = owner(store, element)?;
+    let canvas = owner(world, store, element)?;
     let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
-    try_presentation_focus(state, stream, canvas, element).map(|_| UICommandResultValue::none())
+    try_presentation_focus(world, state, stream, canvas, element).map(|_| UICommandResultValue::none())
 }
 
 /// Open a popup, publishing the open on the stream.
 fn open_popup(
+    world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
     element: UIElementId,
     anchor: Option<UIElementId>,
 ) -> Result<UICommandResultValue, UICommandError> {
-    let canvas = owner(store, element)?;
+    let canvas = owner(world, store, element)?;
     let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
-    try_presentation_open_popup(state, stream, canvas, element, anchor).map(|_| UICommandResultValue::none())
+    try_presentation_open_popup(world, state, stream, canvas, element, anchor).map(|_| UICommandResultValue::none())
 }
 
 /// Open a popup modally, publishing the open on the stream.
 fn open_modal(
+    world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
     element: UIElementId,
     anchor: Option<UIElementId>,
 ) -> Result<UICommandResultValue, UICommandError> {
-    let canvas = owner(store, element)?;
+    let canvas = owner(world, store, element)?;
     let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
-    try_presentation_open_modal(state, stream, canvas, element, anchor).map(|_| UICommandResultValue::none())
+    try_presentation_open_modal(world, state, stream, canvas, element, anchor).map(|_| UICommandResultValue::none())
 }
 
 /// Close a popup and everything it opened, publishing each close on the stream.
 fn close_popup(
+    world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
     element: UIElementId,
 ) -> Result<UICommandResultValue, UICommandError> {
-    let canvas = owner(store, element)?;
+    let canvas = owner(world, store, element)?;
     let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
-    try_presentation_close_popup(state, stream, canvas, element).map(|_| UICommandResultValue::none())
+    try_presentation_close_popup(world, state, stream, canvas, element).map(|_| UICommandResultValue::none())
 }
 
 /// Clear focus on each of a window's `canvases`.
@@ -313,6 +348,7 @@ fn close_popup(
 /// A window holds its canvases together: focus is seated on one of them, and
 /// clearing the window's focus is clearing it wherever it sits.
 fn clear_window_focus(
+    world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
     canvases: &[Entity],
@@ -323,7 +359,7 @@ fn clear_window_focus(
     let mut stream = stream;
     for &canvas in canvases {
         if let Some(state) = store.get_mut(canvas) {
-            clear_presentation_focus(state, stream.as_deref_mut(), canvas);
+            clear_presentation_focus(world, state, stream.as_deref_mut(), canvas);
         }
     }
     Ok(UICommandResultValue::none())
@@ -332,6 +368,7 @@ fn clear_window_focus(
 /// Move focus on the first of a window's `canvases`, topmost first, that has
 /// somewhere to move it to, answering the element that now holds it.
 fn move_window_focus(
+    world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
     canvases: &[Entity],
@@ -345,7 +382,7 @@ fn move_window_focus(
         let Some(state) = store.get_mut(canvas) else {
             continue;
         };
-        if let Some(element) = move_presentation_focus(state, stream.as_deref_mut(), canvas, direction) {
+        if let Some(element) = move_presentation_focus(world, state, stream.as_deref_mut(), canvas, direction) {
             return Ok(UICommandResultValue::new(UICommandResultValueData::Element(element)));
         }
     }
@@ -380,6 +417,7 @@ fn binding_owner(
 
 /// Write one binding slot.
 fn set_binding(
+    world: &mut World,
     store: &mut UIDocumentStore,
     document_instance: UIDocumentInstanceId,
     binding: UIBindingId,
@@ -389,7 +427,7 @@ fn set_binding(
     let canvas = binding_owner(store, document_instance, binding)?;
     let value = binding_value(value, arena)?;
     let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
-    set_presentation_binding(state, binding, value).map(|_| UICommandResultValue::none())
+    set_presentation_binding(world, state, binding, value).map(|_| UICommandResultValue::none())
 }
 
 /// Read what one binding slot holds.
@@ -414,6 +452,7 @@ fn get_binding(
 /// batch the presentation surface refuses is rejected: nothing is applied and
 /// the caller is told that nothing was.
 fn apply_binding_batch(
+    world: &mut World,
     store: &mut UIDocumentStore,
     document_instance: UIDocumentInstanceId,
     updates: UISliceRef<UIBindingUpdate>,
@@ -432,7 +471,7 @@ fn apply_binding_batch(
         });
     }
     let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
-    apply_presentation_bindings(state, &writes).map(|_| UICommandResultValue::none())
+    apply_presentation_bindings(world, state, &writes).map(|_| UICommandResultValue::none())
 }
 
 /// A write's result: whether it changed anything is not what the command asked,

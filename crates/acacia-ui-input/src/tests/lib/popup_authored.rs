@@ -12,7 +12,7 @@ use crate::test_support::popup_authored::*;
             let node = node_index(&world, canvas, selector);
             assert!(!state.popups.is_open(node));
             assert_eq!(
-                state.view().style(node).display,
+                state.style(&world, node).display,
                 acacia_ui_style::Display::None
             );
         }
@@ -22,20 +22,17 @@ use crate::test_support::popup_authored::*;
     fn popup_reconciliation_preserves_explicit_hidden() {
         let (mut world, canvas) = page();
         let dialog = node_index(&world, canvas, "#dialog");
-        {
-            let store = world.resource_mut::<UIDocumentStore>();
-            let state = store.get_mut(canvas).unwrap();
-            let mut node = state.live_node_mut(dialog).unwrap();
-            node.set_hidden(true);
-            node.set_value("open", "true");
-        }
+        with_canvas_mut(&mut world, canvas, |world, state| {
+            state.set_hidden_slot(world, dialog, true);
+            state.set_value_slot(world, dialog, "open", "true");
+        });
         settle(&mut world);
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert!(state.popups.is_open(dialog));
-        assert!(state.is_hidden_at(dialog));
+        assert!(state.is_hidden_at(&world, dialog));
         assert_eq!(
-            state.view().style(dialog).display,
+            state.style(&world, dialog).display,
             acacia_ui_style::Display::None
         );
     }
@@ -222,38 +219,34 @@ crate::test_support::popup_authored::authored_dialog_submission_closes_and_resto
         let menu = node_index(&world, canvas, "#menu");
         let dialog = node_index(&world, canvas, "#dialog");
         let accept = node_index(&world, canvas, "#accept");
-        {
-            let store = world.resource_mut::<UIDocumentStore>();
-            let state = store.get_mut(canvas).unwrap();
+        with_canvas_mut(&mut world, canvas, |world, state| {
             state.open_popup(
+                world,
                 dialog,
                 acacia_ui_mount::UIPopupAnchor::Point([60.0, 20.0]),
                 BELOW,
                 UIPopupBehavior::modal(),
             );
             state.open_popup(
+                world,
                 menu,
                 acacia_ui_mount::UIPopupAnchor::Element(accept),
                 BELOW,
                 UIPopupBehavior::menu(),
             );
-        }
+        });
         settle(&mut world);
-        world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(canvas)
-            .unwrap()
-            .live_node_mut(dialog)
-            .unwrap()
-            .remove_value("open");
+        with_canvas_mut(&mut world, canvas, |world, state| {
+            state.clear_value_slot(world, dialog, "open");
+        });
         settle(&mut world);
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         for node in [menu, dialog] {
             assert!(!state.popups.is_open(node));
-            assert_eq!(state.view().value(node, "open"), None);
+            assert_eq!(state.value_at(&world, node, "open"), None);
             assert_eq!(
-                state.view().style(node).display,
+                state.style(&world, node).display,
                 acacia_ui_style::Display::None
             );
         }
@@ -282,7 +275,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         let t0 = world.resource::<acacia_app::Time>().total_secs();
         {
             let store = world.resource::<UIDocumentStore>();
-            let wait_start = crate::popup::tooltip_wait(store.get(canvas).unwrap(), t0 + 0.05).unwrap();
+            let wait_start = crate::popup::tooltip_wait(&world, store.get(canvas).unwrap(), t0 + 0.05).unwrap();
             assert!((wait_start - 0.075).abs() < 1e-6);
         }
         wait(&mut world, 0.125, [20.0, 10.0]);
@@ -295,10 +288,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         {
             let store = world.resource::<UIDocumentStore>();
             let state = store.get(canvas).unwrap();
-            let rem = crate::popup::tooltip_wait(state, t_leave + 0.125).unwrap();
+            let rem = crate::popup::tooltip_wait(&world, state, t_leave + 0.125).unwrap();
             assert!((rem - 0.125).abs() < 1e-6);
-            assert_eq!(crate::popup::tooltip_wait(state, t_leave + 0.25), None);
-            assert_eq!(crate::popup::tooltip_wait(state, t_leave + 0.35), None);
+            assert_eq!(crate::popup::tooltip_wait(&world, state, t_leave + 0.25), None);
+            assert_eq!(crate::popup::tooltip_wait(&world, state, t_leave + 0.35), None);
         }
         wait(&mut world, 0.125, [180.0, 90.0]);
         assert!(up(&world, canvas, hint_a));
@@ -349,9 +342,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         let pop = node_index(&world, canvas, "#pop");
 
         // Open non-modal dialog; right-clicking #t1 opens #m1 without closing dialog.
-        {
-            let store = world.resource_mut::<UIDocumentStore>();
-            store.get_mut(canvas).unwrap().open_popup(
+        with_canvas_mut(&mut world, canvas, |world, state| {
+            state.open_popup(
+                world,
                 non_modal,
                 acacia_ui_mount::UIPopupAnchor::Point([10.0, 40.0]),
                 BELOW,
@@ -361,7 +354,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     dismiss_on_escape: false,
                 },
             );
-        }
+        });
         settle(&mut world);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &["RightButton"]);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
@@ -551,7 +544,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
             .resource::<UIDocumentStore>()
             .get(canvas)
             .unwrap()
-            .layout_rect(any_dlg)
+            .layout_rect(&world, any_dlg)
             .unwrap();
         assert_eq!([rect.x, rect.y, rect.width, rect.height], [70.0, 35.0, 60.0, 30.0]);
 
@@ -582,13 +575,11 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
             .resource::<UIDocumentStore>()
             .get(canvas)
             .unwrap()
-            .element_handle("req-dlg")
+            .element_handle(&world, "req-dlg")
             .unwrap();
-        {
-            let store = world.resource_mut::<UIDocumentStore>();
-            let state = store.get_mut(canvas).unwrap();
-            acacia_ui_mount::try_presentation_open_modal(state, None, canvas, req_id, None).unwrap();
-        }
+        with_canvas_mut(&mut world, canvas, |world, state| {
+            acacia_ui_mount::try_presentation_open_modal(world, state, None, canvas, req_id, None).unwrap();
+        });
         settle(&mut world);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &["LeftButton"]);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);

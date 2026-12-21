@@ -80,10 +80,10 @@ fn rows(editor: &Documents) -> Vec<String> {
     };
     let store = editor.app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
-    let view = document.element_handle(ROWS).unwrap();
+    let view = document.element_handle(&editor.app.world, ROWS).unwrap();
     (0..)
-        .map_while(|key| document.collection_item_handle(view, &UISelectionKey::Integer(key), ROW))
-        .map(|row| acacia_ui_mount::presentation_text(document, row).unwrap_or_default())
+        .map_while(|key| document.collection_item_handle(&editor.app.world, view, &UISelectionKey::Integer(key), ROW))
+        .map(|row| acacia_ui_mount::presentation_text(&editor.app.world, document, row).unwrap_or_default())
         .collect()
 }
 
@@ -96,12 +96,11 @@ fn settle_rows(editor: &mut Documents, expected: &[&str]) {
 fn click_row(editor: &mut Documents, key: i64) {
     let canvas = editor.canvas(ROWS).unwrap();
     let item = UISelectionKey::Integer(key);
-    {
-        let store = editor.app.world.resource_mut::<UIDocumentStore>();
-        let document = store.get_mut(canvas).unwrap();
-        let view = document.element_handle(ROWS).unwrap();
-        let row = document.collection_item_handle(view, &item, ROW).unwrap();
+    UIDocumentStore::with_instance_mut(&mut editor.app.world, canvas, |world, document| {
+        let view = document.element_handle(world, ROWS).unwrap();
+        let row = document.collection_item_handle(world, view, &item, ROW).unwrap();
         acacia_ui_mount::try_presentation_scroll_into_view(
+            world,
             document,
             None,
             canvas,
@@ -110,13 +109,16 @@ fn click_row(editor: &mut Documents, key: i64) {
             UIScrollAlignment::Nearest,
         )
         .unwrap();
-    }
+    })
+    .unwrap();
     run_until_idle(&mut editor.app);
     let center = {
         let store = editor.app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
-        let view = document.element_handle(ROWS).unwrap();
-        let row = document.collection_item_handle(view, &item, ROW).unwrap();
+        let view = document.element_handle(&editor.app.world, ROWS).unwrap();
+        let row = document
+            .collection_item_handle(&editor.app.world, view, &item, ROW)
+            .unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&editor.app.world, document, row).unwrap();
         [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };

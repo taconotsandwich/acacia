@@ -362,26 +362,26 @@ mod ecs_ports {
             world: &World,
             canvas: Entity,
             clock: ClockId,
-            node: u32,
+            node: Entity,
             motion: UIScrollMotion,
         ) {
             let _ = (world, canvas, clock, node, motion);
         }
 
-        fn stop_scroll_motion(&self, world: &World, canvas: Entity, node: u32) {
+        fn stop_scroll_motion(&self, world: &World, canvas: Entity, node: Entity) {
             let _ = (world, canvas, node);
         }
 
-        fn scroll_motion(&self, world: &World, canvas: Entity, node: u32) -> Option<UIScrollMotion> {
+        fn scroll_motion(&self, world: &World, canvas: Entity, node: Entity) -> Option<UIScrollMotion> {
             let _ = (world, canvas, node);
             None
         }
 
-        fn set_scroll_motion_wrote(&self, world: &World, canvas: Entity, node: u32, wrote: [f32; 2]) {
+        fn set_scroll_motion_wrote(&self, world: &World, canvas: Entity, node: Entity, wrote: [f32; 2]) {
             let _ = (world, canvas, node, wrote);
         }
 
-        fn disable_scroll_motion_merge(&self, world: &World, canvas: Entity, node: u32) {
+        fn disable_scroll_motion_merge(&self, world: &World, canvas: Entity, node: Entity) {
             let _ = (world, canvas, node);
         }
 
@@ -390,7 +390,7 @@ mod ecs_ports {
             world: &World,
             canvas: Entity,
             only_smooth: bool,
-            out: &mut Vec<(u32, UIScrollMotion)>,
+            out: &mut Vec<(Entity, UIScrollMotion)>,
         ) {
             let _ = (world, canvas, only_smooth);
             out.clear();

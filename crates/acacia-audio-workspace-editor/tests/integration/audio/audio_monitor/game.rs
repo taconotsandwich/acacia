@@ -31,7 +31,7 @@ pub(super) fn laid_out_size(editor: &mut Documents, id: &str) -> [f32; 2] {
     let canvas = shown_canvas(editor, id);
     let store = editor.app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
-    let element = document.element_handle(id).unwrap();
+    let element = document.element_handle(&editor.app.world, id).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&editor.app.world, document, element).unwrap();
     [rect.width.get(), rect.height.get()]
 }

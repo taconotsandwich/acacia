@@ -2,8 +2,9 @@
 //! what resetting it restores (HTML §4.10.6, §4.10.21).
 
 use crate::UIDocumentStore;
+use crate::ecs_dom::UIWorldViews;
 use crate::systems::controls::form::{self, ImplicitSubmission};
-use crate::test_support::systems::navigation_world;
+use crate::test_support::systems::{navigation_world, with_canvas_mut};
 
 const PAGE: &str = r#"<!DOCTYPE html><html><body>
 <form id="signin">
@@ -39,8 +40,9 @@ fn a_button_submits_unless_its_type_says_reset_or_button() {
     let (world, canvas) = navigation_world(PAGE);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    let view = state.view();
-    let id = |selector: &str| state.find_authored_node(selector).expect(selector);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(state);
+    let id = |selector: &str| state.find_authored_node(&world, selector).expect(selector);
     for (selector, submits, resets) in [
         ("go", true, false),
         ("clear", false, true),
@@ -65,8 +67,9 @@ fn enter_submits_through_the_default_button_or_a_lone_field() {
     let (world, canvas) = navigation_world(PAGE);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    let view = state.view();
-    let id = |selector: &str| state.find_authored_node(selector).expect(selector);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(state);
+    let id = |selector: &str| state.find_authored_node(&world, selector).expect(selector);
     assert_eq!(
         form::implicit_submission(view, id("secret")),
         Some(ImplicitSubmission::Activate(id("go")))
@@ -84,35 +87,41 @@ fn enter_submits_through_the_default_button_or_a_lone_field() {
 #[test]
 fn a_reset_restores_what_each_control_was_written_with() {
     let (mut world, canvas) = navigation_world(PAGE);
-    let store = world.resource_mut::<UIDocumentStore>();
-    let state = store.get_mut(canvas).unwrap();
-    let id =
-        |state: &crate::mounted::MountedUIInstance, selector: &str| state.find_authored_node(selector).expect(selector);
-    let [on, off, a, b, level, mid, label, notes, settings] =
-        ["on", "off-box", "a", "b", "level", "mid", "label", "notes", "settings"].map(|selector| id(state, selector));
-    crate::systems::controls::set_checked(state, on, false);
-    crate::systems::controls::set_checked(state, off, true);
-    crate::systems::controls::set_checked(state, b, true);
-    crate::systems::controls::set_control_value(state, level, 80.0);
-    crate::systems::controls::set_control_value(state, mid, 2.0);
-    for (field, typed) in [(label, "second"), (notes, "three")] {
-        state.live_node_mut(field).unwrap().write_text(typed).unwrap();
-    }
-    assert!(!state.is_checked(a));
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        let id = |world: &acacia_ecs::World, state: &crate::mounted::MountedUIInstance, selector: &str| {
+            state.find_authored_node(world, selector).expect(selector)
+        };
+        let [on, off, a, b, level, mid, label, notes, settings] =
+            ["on", "off-box", "a", "b", "level", "mid", "label", "notes", "settings"]
+                .map(|selector| id(world, state, selector));
+        crate::systems::controls::set_checked(world, state, on, false);
+        crate::systems::controls::set_checked(world, state, off, true);
+        crate::systems::controls::set_checked(world, state, b, true);
+        crate::systems::controls::set_control_value(world, state, level, 80.0);
+        crate::systems::controls::set_control_value(world, state, mid, 2.0);
+        for (field, typed) in [(label, "second"), (notes, "three")] {
+            state.write_text_slot(world, field, typed).unwrap();
+        }
+        assert!(!state.is_checked(world, a));
 
-    assert!(form::reset(state, settings));
-    assert_eq!(
-        [on, off, a, b].map(|toggle| state.is_checked(toggle)),
-        [true, false, true, false]
-    );
-    assert_eq!(crate::systems::controls::control_value(state.view(), level), 30.0);
-    assert_eq!(crate::systems::controls::control_value(state.view(), mid), 5.0);
-    assert_eq!(state.direct_text_content(label).as_deref(), Some("first"));
-    assert_eq!(state.direct_text_content(notes).as_deref(), Some("one\ntwo"));
-    assert!(
-        !form::reset(state, settings),
-        "a form already as written does not change"
-    );
+        assert!(form::reset(world, state, settings));
+        assert_eq!(
+            [on, off, a, b].map(|toggle| state.is_checked(world, toggle)),
+            [true, false, true, false]
+        );
+        {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            assert_eq!(crate::systems::controls::control_value(view, level), 30.0);
+            assert_eq!(crate::systems::controls::control_value(view, mid), 5.0);
+        }
+        assert_eq!(state.direct_text_content(world, label).as_deref(), Some("first"));
+        assert_eq!(state.direct_text_content(world, notes).as_deref(), Some("one\ntwo"));
+        assert!(
+            !form::reset(world, state, settings),
+            "a form already as written does not change"
+        );
+    });
 }
 
 /// HTML §4.10.18.3: a `form` attribute names a control's form wherever the
@@ -134,60 +143,67 @@ fn a_form_attribute_names_the_form_a_control_belongs_to() {
 <button id="send" form="right">Send</button>
 </body></html>"#;
     let (mut world, canvas) = navigation_world(page);
-    let store = world.resource_mut::<UIDocumentStore>();
-    let state = store.get_mut(canvas).unwrap();
-    let id =
-        |state: &crate::mounted::MountedUIInstance, selector: &str| state.find_authored_node(selector).expect(selector);
-    let [left, right, inside, away, lost, not_a_form, kept, out, r1, r2, r3, send] = [
-        "left",
-        "right",
-        "inside",
-        "away",
-        "lost",
-        "not-a-form",
-        "kept",
-        "out",
-        "r1",
-        "r2",
-        "r3",
-        "send",
-    ]
-    .map(|selector| id(state, selector));
-    let view = state.view();
-    assert_eq!(form::owner(view, inside), Some(left));
-    assert_eq!(form::owner(view, away), Some(right));
-    assert_eq!(form::owner(view, out), Some(left));
-    assert_eq!(form::owner(view, lost), None, "an id no element has names no form");
-    assert_eq!(
-        form::owner(view, not_a_form),
-        None,
-        "an id of something else names no form"
-    );
-    assert_eq!(
-        form::implicit_submission(view, kept),
-        Some(ImplicitSubmission::Activate(send)),
-        "the default button may stand outside its form"
-    );
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        let id = |world: &acacia_ecs::World, state: &crate::mounted::MountedUIInstance, selector: &str| {
+            state.find_authored_node(world, selector).expect(selector)
+        };
+        let [left, right, inside, away, lost, not_a_form, kept, out, r1, r2, r3, send] = [
+            "left",
+            "right",
+            "inside",
+            "away",
+            "lost",
+            "not-a-form",
+            "kept",
+            "out",
+            "r1",
+            "r2",
+            "r3",
+            "send",
+        ]
+        .map(|selector| id(world, state, selector));
+        {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            assert_eq!(form::owner(view, inside), Some(left));
+            assert_eq!(form::owner(view, away), Some(right));
+            assert_eq!(form::owner(view, out), Some(left));
+            assert_eq!(form::owner(view, lost), None, "an id no element has names no form");
+            assert_eq!(
+                form::owner(view, not_a_form),
+                None,
+                "an id of something else names no form"
+            );
+            assert_eq!(
+                form::implicit_submission(view, kept),
+                Some(ImplicitSubmission::Activate(send)),
+                "the default button may stand outside its form"
+            );
+        }
 
-    assert!(crate::systems::controls::set_checked(state, r2, true));
-    assert!(!state.is_checked(r1), "radios a form attribute joins are one group");
-    assert!(crate::systems::controls::set_checked(state, r3, true));
-    assert!(
-        state.is_checked(r2),
-        "a radio with no form owner is in a group of its own"
-    );
+        assert!(crate::systems::controls::set_checked(world, state, r2, true));
+        assert!(
+            !state.is_checked(world, r1),
+            "radios a form attribute joins are one group"
+        );
+        assert!(crate::systems::controls::set_checked(world, state, r3, true));
+        assert!(
+            state.is_checked(world, r2),
+            "a radio with no form owner is in a group of its own"
+        );
 
-    for (field, typed) in [(inside, "x"), (away, "y"), (out, "z")] {
-        state.live_node_mut(field).unwrap().write_text(typed).unwrap();
-    }
-    assert!(form::reset(state, left));
-    assert_eq!(state.direct_text_content(inside).as_deref(), Some("i"));
-    assert_eq!(state.direct_text_content(out).as_deref(), Some("o"));
-    assert_eq!(
-        state.direct_text_content(away).as_deref(),
-        Some("y"),
-        "a control another form owns is not reset"
-    );
+        for (field, typed) in [(inside, "x"), (away, "y"), (out, "z")] {
+            state.write_text_slot(world, field, typed).unwrap();
+        }
+        assert!(form::reset(world, state, left));
+        assert_eq!(state.direct_text_content(world, inside).as_deref(), Some("i"));
+        assert_eq!(state.direct_text_content(world, out).as_deref(), Some("o"));
+        assert_eq!(
+            state.direct_text_content(world, away).as_deref(),
+            Some("y"),
+            "a control another form owns is not reset"
+        );
+    });
 }
 
 /// HTML §4.10.21.4: a reset gives every select back the options written
@@ -206,31 +222,42 @@ fn a_reset_restores_each_select_to_its_default_selection() {
 </select>
 </form></body></html>"#;
     let (mut world, canvas) = navigation_world(page);
-    let store = world.resource_mut::<UIDocumentStore>();
-    let state = store.get_mut(canvas).unwrap();
-    let id =
-        |state: &crate::mounted::MountedUIInstance, selector: &str| state.find_authored_node(selector).expect(selector);
-    let [f, size, plain, many, m, l, first, second, x, y, z] =
-        ["f", "size", "plain", "many", "m", "l", "first", "second", "x", "y", "z"].map(|selector| id(state, selector));
-    let chosen = |state: &crate::mounted::MountedUIInstance, select: u32| {
-        let view = state.view();
-        select::options(view, select)
-            .into_iter()
-            .filter(|&option| view.is_selected(option))
-            .collect::<Vec<_>>()
-    };
-    let defaults = [(size, vec![m]), (plain, vec![first]), (many, vec![x, z])];
-    for (select, default) in &defaults {
-        assert_eq!(&chosen(state, *select), default, "a select mounts with its default");
-    }
-    for (select, option) in [(size, l), (plain, second), (many, x), (many, y)] {
-        assert!(select::choose(state, select, option));
-    }
-    assert_eq!(chosen(state, many), [y, z]);
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        let id = |world: &acacia_ecs::World, state: &crate::mounted::MountedUIInstance, selector: &str| {
+            state.find_authored_node(world, selector).expect(selector)
+        };
+        let [f, size, plain, many, m, l, first, second, x, y, z] =
+            ["f", "size", "plain", "many", "m", "l", "first", "second", "x", "y", "z"]
+                .map(|selector| id(world, state, selector));
+        let chosen =
+            |world: &acacia_ecs::World, state: &crate::mounted::MountedUIInstance, select: acacia_core::Entity| {
+                let views = UIWorldViews::new(world);
+                let view = views.tree(state);
+                select::options(view, select)
+                    .into_iter()
+                    .filter(|&option| view.is_selected(option))
+                    .collect::<Vec<_>>()
+            };
+        let defaults = [(size, vec![m]), (plain, vec![first]), (many, vec![x, z])];
+        for (select, default) in &defaults {
+            assert_eq!(
+                &chosen(world, state, *select),
+                default,
+                "a select mounts with its default"
+            );
+        }
+        for (select, option) in [(size, l), (plain, second), (many, x), (many, y)] {
+            assert!(select::choose(world, state, select, option));
+        }
+        assert_eq!(chosen(world, state, many), [y, z]);
 
-    assert!(form::reset(state, f));
-    for (select, default) in &defaults {
-        assert_eq!(&chosen(state, *select), default, "a reset restores the default");
-    }
-    assert!(!form::reset(state, f), "selects already at their default do not change");
+        assert!(form::reset(world, state, f));
+        for (select, default) in &defaults {
+            assert_eq!(&chosen(world, state, *select), default, "a reset restores the default");
+        }
+        assert!(
+            !form::reset(world, state, f),
+            "selects already at their default do not change"
+        );
+    });
 }

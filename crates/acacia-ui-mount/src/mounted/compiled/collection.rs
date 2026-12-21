@@ -1,33 +1,41 @@
 //! The collection half of a mounted document.
 //!
-//! An item template reaches the runtime as a tree of its own rather than as
-//! part of the document's: a mounted instance copies it once per record, so
-//! what it needs is a self-contained subgraph with its own node indices, its
-//! own bindings and its own text slots. Translating it here is the same
-//! copying the document itself goes through, done from a second root.
+//! An item template reaches the runtime as a prototype tree of its own rather
+//! than as part of the document's: a mounted instance spawns fresh ECS entities
+//! from it for each projected record, using the template's own offsets for
+//! bindings and writable text slots.
 
+use acacia_core::Entity;
 use acacia_ui_api::{UICollectionFieldId, UICollectionId};
-
 use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget, CompiledItemSource, CompiledUIDocument};
 use acacia_ui_core::dom::{DomNode, DomTree};
 
-use super::{UITextSlot, derived_text_slots, push_compiled_node};
+use super::{derived_text_slots, push_compiled_node};
+
+/// One element offset inside an item template whose text may be replaced.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UITemplateTextSlot {
+    /// The element offset inside the template prototype.
+    pub element: u32,
+    /// The authored text child offset, or `None` when authored empty.
+    pub text: Option<u32>,
+}
 
 /// One item template a collection projects.
 #[derive(Clone)]
 pub struct UIItemTemplate {
-    /// The template's own tree, rooted at index zero.
+    /// The template's own prototype tree, rooted at index zero.
     pub dom: DomTree,
     pub compiled_nodes: Vec<acacia_ui_core::compiled::CompiledNodeId>,
-    /// Every binding inside it, over that tree's own indices.
+    /// Every binding inside it, over that prototype tree's own offsets.
     pub bindings: Vec<UIItemBinding>,
     /// Every element of it whose text a projection may write.
-    pub text_slots: Vec<UITextSlot>,
+    pub text_slots: Vec<UITemplateTextSlot>,
 }
 
 impl UIItemTemplate {
     /// The writable text slot of `element` within this template.
-    pub fn text_slot(&self, element: u32) -> Option<UITextSlot> {
+    pub fn text_slot(&self, element: u32) -> Option<UITemplateTextSlot> {
         self.text_slots.iter().find(|slot| slot.element == element).copied()
     }
 }
@@ -35,7 +43,7 @@ impl UIItemTemplate {
 /// One binding inside an item template.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UIItemBinding {
-    /// The element inside the template's own tree.
+    /// The element offset inside the template's own prototype tree.
     pub element: u32,
     /// The typed property or inline custom property target it drives.
     pub target: CompiledBindingTarget,
@@ -45,11 +53,11 @@ pub struct UIItemBinding {
     pub inverted: bool,
 }
 
-/// One element that projects a collection.
+/// One element entity that projects a collection.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UICollectionView {
-    /// The mounted element the records are projected into.
-    pub element: u32,
+    /// The mounted element entity the records are projected into.
+    pub element: Entity,
     /// The identity the collection's name derives.
     pub collection: UICollectionId,
     /// The authored collection name.
@@ -71,7 +79,7 @@ pub struct UICollectionField {
     pub kind: CompiledBindingKind,
 }
 
-/// Every item template `compiled` declares, as trees of their own.
+/// Every item template `compiled` declares, as prototype trees of their own.
 pub fn item_templates(compiled: &CompiledUIDocument, base: Option<&str>) -> Vec<UIItemTemplate> {
     compiled
         .item_templates()

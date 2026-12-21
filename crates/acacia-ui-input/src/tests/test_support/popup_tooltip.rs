@@ -18,8 +18,9 @@ pub(crate) fn rect(world: &World, canvas: acacia_core::Entity, selector: &str) -
     let node = node_index(world, canvas, selector);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
+    let views = UIWorldViews::new(world);
     let rect = acacia_ui_mount::systems::coordinates::absolute_layout_rect(
-        state.view(),
+        views.tree(state),
         &state.layout_tree,
         &state.inline_layout,
         node,

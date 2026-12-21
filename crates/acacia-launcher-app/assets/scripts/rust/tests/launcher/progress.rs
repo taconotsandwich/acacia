@@ -51,13 +51,16 @@ fn follow_until(fixture: &mut Fixture, project: &Path, done: impl Fn(&OpeningPro
 
 fn number(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> f64 {
     let store = fixture.app.world.resource::<UIDocumentStore>();
-    acacia_ui_mount::presentation_number(store.get(fixture.canvas).unwrap(), element).unwrap()
+    acacia_ui_mount::presentation_number(&fixture.app.world, store.get(fixture.canvas).unwrap(), element).unwrap()
 }
 
 fn enabled(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
-    !document.view().is_disabled(document.resolve(element).unwrap())
+    let views = acacia_ui_mount::UIWorldViews::new(&fixture.app.world);
+    !views
+        .tree(document)
+        .is_disabled(document.resolve(&fixture.app.world, element).unwrap())
 }
 
 fn text(fixture: &Fixture, id: &str) -> String {
@@ -75,10 +78,12 @@ fn segment(fixture: &Fixture, index: usize, id: &str) -> acacia_ui_api::UIElemen
 fn segment_grow_and_width(fixture: &Fixture, index: usize) -> (f32, f32) {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
-    let node = document.resolve(segment(fixture, index, "segment")).unwrap();
+    let node = document
+        .resolve(&fixture.app.world, segment(fixture, index, "segment"))
+        .unwrap();
     (
-        document.style(node).flex_grow,
-        document.layout_rect(node).unwrap().width,
+        document.style(&fixture.app.world, node).flex_grow,
+        document.layout_rect(&fixture.app.world, node).unwrap().width,
     )
 }
 
@@ -114,8 +119,10 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
     let bar_width = {
         let store = fixture.app.world.resource::<UIDocumentStore>();
         let document = store.get(fixture.canvas).unwrap();
-        let node = document.resolve(fixture.element("opening-segments")).unwrap();
-        document.layout_rect(node).unwrap().width
+        let node = document
+            .resolve(&fixture.app.world, fixture.element("opening-segments"))
+            .unwrap();
+        document.layout_rect(&fixture.app.world, node).unwrap().width
     };
     let mut widths = Vec::new();
     for index in 0..9 {

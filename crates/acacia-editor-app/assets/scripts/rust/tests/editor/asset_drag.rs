@@ -12,7 +12,8 @@ fn point(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &
     let document = store.get(entity).unwrap();
     let element = document
         .collection_item_handle(
-            document.element_handle(view).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, view).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
@@ -196,7 +197,7 @@ fn canvas_field(app: &mut App, thread: &SessionThread, entity: acacia_core::Enti
         .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
-        .element_handle("inspector-fields")
+        .element_handle(&app.world, "inspector-fields")
         .unwrap();
     app.world
         .resource_mut::<acacia_ui_script::UIPresentationCommands>()
@@ -292,8 +293,8 @@ fn an_asset_drag_selects_nothing_lights_rows_and_drops_during_play() {
     let world = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let input = document.element_handle("world-input").unwrap();
-        document.view().classes(document.resolve(input).unwrap()).to_vec()
+        let input = document.element_handle(&app.world, "world-input").unwrap();
+        document.classes_at(&app.world, document.resolve(&app.world, input).unwrap())
     };
     assert!(!world.iter().any(|class| class == "asset-drop-hover"));
     let row = point(&app, entity, "hierarchy", &parent, "hierarchy-row");

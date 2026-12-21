@@ -21,7 +21,7 @@ fn padded_box(sizing: BoxSizing) -> (Rect, Rect) {
         box_sizing: sizing,
         ..Default::default()
     };
-    let outer = tree.add_node(computed_to_taffy(&outer), 0);
+    let outer = tree.add_test_node(computed_to_taffy(&outer), 0);
 
     let inner = ComputedStyle {
         display: Display::Flex,
@@ -29,7 +29,7 @@ fn padded_box(sizing: BoxSizing) -> (Rect, Rect) {
         height: LengthPercentageAuto::Percent(100.0),
         ..Default::default()
     };
-    let inner = tree.add_node(computed_to_taffy(&inner), 1);
+    let inner = tree.add_test_node(computed_to_taffy(&inner), 1);
 
     tree.add_child(outer, inner);
     tree.compute(800.0, 600.0);
@@ -74,7 +74,7 @@ fn constrained_width(sizing: BoxSizing, style: ComputedStyle) -> f32 {
         box_sizing: sizing,
         ..style
     };
-    let node = tree.add_node(computed_to_taffy(&node), 0);
+    let node = tree.add_test_node(computed_to_taffy(&node), 0);
     tree.compute(800.0, 600.0);
     tree.layout(node).width
 }
@@ -103,7 +103,7 @@ fn the_min_and_max_bounds_measure_the_box_box_sizing_names() {
 /// The size a lone box settles on.
 fn lone_box(style: ComputedStyle) -> Rect {
     let mut tree = LayoutTree::new();
-    let node = tree.add_node(
+    let node = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Flex,
             ..style
@@ -205,7 +205,7 @@ fn the_two_longhands_are_the_only_source_of_a_sizing_mode_or_ratio() {
 #[test]
 fn border_style_none_or_hidden_contributes_zero_layout_border() {
     let mut tree = LayoutTree::new();
-    let box_node = tree.add_node(
+    let box_node = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(100.0),

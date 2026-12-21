@@ -18,11 +18,12 @@
 //! order a pointer is taken in where it reaches several mounted canvases.
 
 use acacia_core::{Color, Entity, Rect};
-use acacia_ui_layout::{DirtyFlags, LayoutTree};
+use acacia_ui_layout::LayoutTree;
 use acacia_ui_paint::ClipShape;
 use acacia_ui_style::{ComputedStyle, Display, PseudoElement, Transform, Visibility};
 
-use acacia_ui_mount::mounted::{MountedDom, MountedUIInstance, UIDocumentStore};
+use acacia_ui_mount::ecs_dom::{UITreeView, UIWorldViews};
+use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 use acacia_ui_mount::systems::coordinates::{ChildSpace, NodeCoordinates, content_rect};
 use acacia_ui_mount::systems::mount::MountLayers;
 
@@ -56,7 +57,7 @@ pub(super) struct Mounts<'s> {
 
 struct Pending<'s> {
     host: Entity,
-    node: u32,
+    node: Entity,
     entity: Entity,
     /// `None` only while it is being drawn.
     state: Option<&'s mut MountedUIInstance>,
@@ -120,13 +121,15 @@ enum Part {
 /// Draw a canvas a window holds into `builder`: its document, then its open
 /// popups over it, then the open popups of the canvases mounted in it.
 pub(super) fn paint_canvas(
+    views: &UIWorldViews<'_>,
     entity: Entity,
     state: &mut MountedUIInstance,
     mounts: &mut Mounts<'_>,
     builder: &mut DrawListBuilder,
+    painted_roots: &mut Vec<Entity>,
 ) {
-    paint_part(entity, state, Part::Document, mounts, builder);
-    paint_part(entity, state, Part::Popups, mounts, builder);
+    paint_part(views, entity, state, Part::Document, mounts, builder);
+    paint_part(views, entity, state, Part::Popups, mounts, builder);
     // A popup of a mounted canvas can hold an element another canvas is
     // mounted at, whose popups then join the end of the list.
     let mut next = 0;
@@ -141,11 +144,9 @@ pub(super) fn paint_canvas(
         }
         let scope = builder.enter_mount(base);
         let entity = mounts.pending[index].entity;
-        paint_part(entity, mounted, Part::Popups, mounts, builder);
+        paint_part(views, entity, mounted, Part::Popups, mounts, builder);
         builder.leave_mount(scope);
-        mounted.for_each_live_node_mut(|mut live| {
-            live.clear_dirty(DirtyFlags::PAINT_DIRTY);
-        });
+        painted_roots.push(mounted.root());
         mounts.pending[index].state = Some(mounted);
     }
     mounts.drawn.clear();
@@ -157,6 +158,7 @@ pub(super) fn paint_canvas(
 /// decided where the box is, and a popup is not confined by the boxes it was
 /// written among.
 fn paint_part(
+    views: &UIWorldViews<'_>,
     entity: Entity,
     state: &mut MountedUIInstance,
     part: Part,
@@ -168,39 +170,36 @@ fn paint_part(
     let caret_shown = focused_node.is_none_or(|node| state.caret_blink.shown(node));
     let root = state.root();
     let viewport = state.popup_viewport();
-    let paint = state.paint_view();
+    let (view, layout_tree, inline_layout, generated, geometry_cache) = state.paint_parts(views);
     // What the focused field is doing is what a caret, a highlight and a
     // preedit are drawn from; no other field has any of the three on screen.
-    let focused_field = focused_node.and_then(|node| paint.view.text_fields.get(&node));
-    let roots: Vec<u32> = match part {
+    let focused_field = focused_node.and_then(|node| view.field(node));
+    let roots: Vec<Entity> = match part {
         Part::Document => vec![root],
-        Part::Popups => paint
-            .view
+        Part::Popups => view
             .popups
             .iter()
             .map(|popup| popup.node)
-            .filter(|&node| paint.view.is_displayed(node))
+            .filter(|&node| view.is_displayed(node))
             .collect(),
     };
     for node in roots {
         if part == Part::Popups {
             builder.clip_to_root();
-            if acacia_ui_mount::popup::authored::has_modal_backdrop(paint.view, node) {
-                paint_dialog_backdrop(paint.view, node, viewport, builder);
+            if acacia_ui_mount::popup::authored::has_modal_backdrop(view, node) {
+                paint_dialog_backdrop(view, node, viewport, builder);
             }
         }
         paint_node_cached(
-            paint.view,
-            paint.layout_tree,
-            paint.inline_layout,
-            paint.shaped_text,
-            paint.shaped_text_keys,
-            paint.geometry_cache,
-            paint.compositor_opacity,
+            views,
+            view,
+            layout_tree,
+            inline_layout,
+            geometry_cache,
             focused_node,
             focused_field,
             caret_shown,
-            paint.generated,
+            generated,
             node,
             ChildSpace::root(),
             mounts,
@@ -213,8 +212,9 @@ fn paint_part(
 /// Draw the document of every canvas mounted at `node` of the canvas being
 /// walked, in the content box of the element laid out at `coordinates`.
 pub(super) fn paint_at(
+    views: &UIWorldViews<'_>,
     mounts: &mut Mounts<'_>,
-    node: u32,
+    node: Entity,
     layout_tree: &LayoutTree,
     taffy_node: Option<taffy::NodeId>,
     coordinates: NodeCoordinates,
@@ -251,7 +251,7 @@ pub(super) fn paint_at(
                 popups: layer,
             });
         }
-        paint_part(entity, state, Part::Document, mounts, builder);
+        paint_part(views, entity, state, Part::Document, mounts, builder);
         builder.leave_mount(scope);
         builder.pop_clip();
         mounts.pending[index].state = Some(state);
@@ -260,7 +260,7 @@ pub(super) fn paint_at(
 
 /// Draw the `::backdrop` pseudo-element of a modal `<dialog>` over `viewport`,
 /// immediately behind the dialog itself.
-fn paint_dialog_backdrop(view: MountedDom<'_>, dialog: u32, viewport: [f32; 4], builder: &mut DrawListBuilder) {
+fn paint_dialog_backdrop(view: UITreeView<'_, '_>, dialog: Entity, viewport: [f32; 4], builder: &mut DrawListBuilder) {
     let rect = Rect {
         x: viewport[0],
         y: viewport[1],
@@ -271,7 +271,7 @@ fn paint_dialog_backdrop(view: MountedDom<'_>, dialog: u32, viewport: [f32; 4], 
         return;
     }
     let default_style;
-    let style = match view.parts.get(dialog, PseudoElement::Backdrop) {
+    let style = match view.part_style(dialog, PseudoElement::Backdrop) {
         Some(authored) => {
             if authored.display == Display::None
                 || authored.visibility != Visibility::Visible

@@ -1,5 +1,6 @@
 use super::*;
 use acacia_ui_api::UIAuthoringEntryKind::{Attribute, Element, PseudoClass, PseudoElement, Selector};
+use acacia_ui_mount::UIWorldViews;
 
 pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
@@ -101,7 +102,7 @@ fn basic() {
         let (world, entity) = input_canvas(&markup, 300, 100);
         let node = node_index(&world, entity, target);
         assert_eq!(
-            canvas(&world, entity).layout_rect(node).unwrap().width,
+            canvas(&world, entity).layout_rect(&world, node).unwrap().width,
             73.0,
             "{selector}"
         );
@@ -111,14 +112,14 @@ fn basic() {
 /// `:dir()` matches the direction an element's `dir` gives it, found in its
 /// text for `dir=auto`, and `:lang()` the language its nearest `lang` states.
 fn direction_and_language() {
-    let state = resolved(concat!(
+    let (world, state) = resolved(concat!(
         "<!DOCTYPE html>\
         <html><head><style>p:dir(rtl) { opacity: 0.5; } span:lang(fr) { opacity: 0.25; }</style></head><body>",
         "<p id=\"auto\" dir=\"auto\">\u{05d0}\u{05d1}</p><p id=\"latin\" dir=\"auto\">abc</p>",
         "<div lang=\"fr-CA\"><span id=\"french\">bonjour</span></div><span id=\"english\" lang=\"en\"></span>",
         "</body></html>",
     ));
-    let style = |query: &str| state.style(state.dom().query_selector(query).unwrap());
+    let style = |query: &str| state.style(&world, state.query_selector(&world, query).unwrap());
     assert_eq!(style("#auto").opacity, 0.5);
     assert_eq!(style("#auto").direction, acacia_text::Direction::Rtl);
     assert_eq!(style("#latin").opacity, 1.0);
@@ -137,25 +138,22 @@ fn states() {
     let (mut world, entity) = input_canvas(markup, 200, 100);
     let target = node_index(&world, entity, "#target");
     pointer_frame(&mut world, [10.0, 10.0], &[]);
-    assert!(is_green(canvas(&world, entity).style(target)));
+    assert!(is_green(&canvas(&world, entity).style(&world, target)));
     pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
-    assert!(canvas(&world, entity).style(target).color.b > 0.99);
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .live_node_mut(target)
-        .unwrap()
-        .write_custom_state(acacia_ui_style::intern_custom_state("alert"), true);
+    assert!(canvas(&world, entity).style(&world, target).color.b > 0.99);
+    UIDocumentStore::with_instance_mut(&mut world, entity, |world, state| {
+        state.write_custom_state_slot(world, target, acacia_ui_style::intern_custom_state("alert"), true);
+    })
+    .unwrap();
     ui_style_resolution_system(&mut world);
-    assert_eq!(canvas(&world, entity).style(target).opacity, 0.25);
+    assert_eq!(canvas(&world, entity).style(&world, target).opacity, 0.25);
     focus_from_the_pointer_is_advertised_only_by_a_control_that_takes_typing();
     focus_within_is_answered_by_every_element_the_focus_is_inside();
     native_checked_toggle_restyles_with_checked_rule();
     an_indeterminate_control_is_neither_checked_nor_unchecked();
     a_selected_rule_follows_the_selection_the_parent_holds();
     a_placeholder_shown_rule_lasts_exactly_as_long_as_the_hint_does();
-    let state = resolved(
+    let (state_world, state) = resolved(
         r#"<!DOCTYPE html><html><head><style>
             button:disabled { opacity: 0.25; }
             button:enabled { z-index: 2; }
@@ -174,32 +172,51 @@ fn states() {
             <input id="def" type="checkbox" checked>
         </body></html>"#,
     );
-    assert_eq!(state.style(state.dom().query_selector("#off").unwrap()).opacity, 0.25);
     assert_eq!(
-        state.style(state.dom().query_selector("#on").unwrap()).z_index,
+        state
+            .style(&state_world, state.query_selector(&state_world, "#off").unwrap())
+            .opacity,
+        0.25
+    );
+    assert_eq!(
+        state
+            .style(&state_world, state.query_selector(&state_world, "#on").unwrap())
+            .z_index,
         acacia_ui_style::ZIndex::Integer(2)
     );
     assert_eq!(
-        state.style(state.dom().query_selector("#rw").unwrap()).z_index,
+        state
+            .style(&state_world, state.query_selector(&state_world, "#rw").unwrap())
+            .z_index,
         acacia_ui_style::ZIndex::Integer(3)
     );
-    assert_eq!(state.style(state.dom().query_selector("#ro").unwrap()).opacity, 0.4);
     assert_eq!(
-        state.style(state.dom().query_selector("#in").unwrap()).border_width.top,
+        state
+            .style(&state_world, state.query_selector(&state_world, "#ro").unwrap())
+            .opacity,
+        0.4
+    );
+    assert_eq!(
+        state
+            .style(&state_world, state.query_selector(&state_world, "#in").unwrap())
+            .border_width
+            .top,
         acacia_ui_style::LengthPercentage::Px(2.0)
     );
     assert_eq!(
         state
-            .style(state.dom().query_selector("#out").unwrap())
+            .style(&state_world, state.query_selector(&state_world, "#out").unwrap())
             .border_width
             .top,
         acacia_ui_style::LengthPercentage::Px(5.0)
     );
     assert_eq!(
-        state.style(state.dom().query_selector("#def").unwrap()).z_index,
+        state
+            .style(&state_world, state.query_selector(&state_world, "#def").unwrap())
+            .z_index,
         acacia_ui_style::ZIndex::Integer(6)
     );
-    let open_state = resolved(
+    let (open_world, open_state) = resolved(
         r#"<!DOCTYPE html><html><head><style>
             details:open { opacity: 0.7; }
         </style></head><body>
@@ -208,7 +225,7 @@ fn states() {
     );
     assert_eq!(
         open_state
-            .style(open_state.dom().query_selector("#det").unwrap())
+            .style(&open_world, open_state.query_selector(&open_world, "#det").unwrap())
             .opacity,
         0.7
     );
@@ -232,25 +249,34 @@ fn states() {
             alignment: UIPopupAlignment::Start,
             offset: UILengthPercentage::ZERO,
         };
-        let store = pop_world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(pop_entity).unwrap();
-        state.open_popup(
-            pop,
-            UIPopupAnchor::Point([0.0, 0.0]),
-            placement,
-            UIPopupBehavior::menu(),
-        );
-        state.open_popup(
-            dlg,
-            UIPopupAnchor::Point([0.0, 0.0]),
-            placement,
-            UIPopupBehavior::modal(),
-        );
+        UIDocumentStore::with_instance_mut(&mut pop_world, pop_entity, |world, state| {
+            state.open_popup(
+                world,
+                pop,
+                UIPopupAnchor::Point([0.0, 0.0]),
+                placement,
+                UIPopupBehavior::menu(),
+            );
+            state.open_popup(
+                world,
+                dlg,
+                UIPopupAnchor::Point([0.0, 0.0]),
+                placement,
+                UIPopupBehavior::modal(),
+            );
+        })
+        .unwrap();
     }
     ui_style_resolution_system(&mut pop_world);
     let pop_canvas = canvas(&pop_world, pop_entity);
-    assert_eq!(pop_canvas.style(pop).z_index, acacia_ui_style::ZIndex::Integer(8));
-    assert_eq!(pop_canvas.style(dlg).z_index, acacia_ui_style::ZIndex::Integer(9));
+    assert_eq!(
+        pop_canvas.style(&pop_world, pop).z_index,
+        acacia_ui_style::ZIndex::Integer(8)
+    );
+    assert_eq!(
+        pop_canvas.style(&pop_world, dlg).z_index,
+        acacia_ui_style::ZIndex::Integer(9)
+    );
 }
 
 fn generated() {
@@ -300,12 +326,12 @@ fn generated() {
     ui_text_shaping_system(&mut world);
     ui_paint_system(&mut world);
     let field = node_index(&world, entity, "#f");
+    let views = UIWorldViews::new(&world);
     assert_eq!(
-        canvas(&world, entity)
-            .view()
-            .live_node(field)
+        views
+            .tree(&canvas(&world, entity))
+            .style_component(field)
             .unwrap()
-            .state()
             .placeholder_color,
         Some(acacia_core::Color::GREEN)
     );
@@ -342,13 +368,10 @@ fn a_disclosure_draws_its_marker_and_body_from_their_parts() {
         assert!((fill.size[1] - 20.0).abs() < 0.5);
         assert!((fill.size[0] - 120.0).abs() < 0.5);
     }
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .live_node_mut(details)
-        .unwrap()
-        .remove_value("open");
+    UIDocumentStore::with_instance_mut(&mut world, entity, |world, state| {
+        state.clear_value_slot(world, details, "open");
+    })
+    .unwrap();
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     ui_text_shaping_system(&mut world);
@@ -388,29 +411,31 @@ fn a_select_draws_its_parts_and_mirrors_its_selection() {
     ui_paint_system(&mut world);
     {
         let state = canvas(&world, entity);
-        let picker = controls::select::popup(state.view(), select).unwrap();
-        assert_eq!(state.style(picker).z_index, acacia_ui_style::ZIndex::Integer(9));
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&state);
+        let picker = controls::select::popup(view, select).unwrap();
+        assert_eq!(state.style(&world, picker).z_index, acacia_ui_style::ZIndex::Integer(9));
         let arrow = &state.geometry_cache.get(select).unwrap().control_rects;
         assert!(arrow.iter().any(|rect| near(rect.color, [1.0, 0.0, 0.0, 1.0])));
-        let check = state
-            .parts
-            .get(alpha, acacia_ui_style::PseudoElement::Checkmark)
+        let check = view
+            .part_style(alpha, acacia_ui_style::PseudoElement::Checkmark)
             .expect("an option resolves its ::checkmark");
         assert!((check.color.g - 1.0).abs() < 1e-3);
-        assert_eq!(state.direct_text_content(shown).as_deref(), Some("Beta"));
+        assert_eq!(state.direct_text_content(&world, shown).as_deref(), Some("Beta"));
     }
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .live_node_mut(select)
-        .unwrap()
-        .set_selection(acacia_ui_mount::MountedSelection {
-            index: None,
-            keys: vec![acacia_ui_mount::UISelectionKey::Text("Alpha".to_owned())],
-        });
+    UIDocumentStore::with_instance_mut(&mut world, entity, |world, state| {
+        state.set_selection_slot(
+            world,
+            select,
+            acacia_ui_mount::MountedSelection {
+                index: None,
+                keys: vec![acacia_ui_mount::UISelectionKey::Text("Alpha".to_owned())],
+            },
+        );
+    })
+    .unwrap();
     assert_eq!(
-        canvas(&world, entity).direct_text_content(shown).as_deref(),
+        canvas(&world, entity).direct_text_content(&world, shown).as_deref(),
         Some("Alpha")
     );
 }
@@ -430,8 +455,8 @@ fn an_anchor_with_an_href_matches_link_and_any_link() {
         let (world, entity) = input_canvas(&markup, 300, 100);
         let [link, plain] = ["#link", "#plain"].map(|id| node_index(&world, entity, id));
         let state = canvas(&world, entity);
-        assert_eq!(state.layout_rect(link).unwrap().width, 73.0, "{pseudo}");
-        assert_eq!(state.layout_rect(plain).unwrap().width, 40.0, "{pseudo}");
+        assert_eq!(state.layout_rect(&world, link).unwrap().width, 73.0, "{pseudo}");
+        assert_eq!(state.layout_rect(&world, plain).unwrap().width, 40.0, "{pseudo}");
     }
 }
 
@@ -446,11 +471,12 @@ fn a_title_shows_its_text_in_a_hint_popover() {
     );
     let save = node_index(&world, entity, "#save");
     let plain = node_index(&world, entity, "#plain");
-    let store = world.resource_mut::<UIDocumentStore>();
-    let state = store.get_mut(entity).unwrap();
-    let hint = state.tooltip_node(save).expect("a title owns a hint");
-    assert_eq!(state.tooltip_node(plain), None, "no title, no hint");
-    assert_eq!(state.view().text(hint), Some("Save the scene"));
-    assert!(state.live_node_mut(save).unwrap().set_value("title", "Store the scene"));
-    assert_eq!(state.view().text(hint), Some("Store the scene"));
+    UIDocumentStore::with_instance_mut(&mut world, entity, |world, state| {
+        let hint = state.tooltip_node(world, save).expect("a title owns a hint");
+        assert_eq!(state.tooltip_node(world, plain), None, "no title, no hint");
+        assert_eq!(UIWorldViews::new(world).tree(state).text(hint), Some("Save the scene"));
+        assert!(state.set_value_slot(world, save, "title", "Store the scene"));
+        assert_eq!(UIWorldViews::new(world).tree(state).text(hint), Some("Store the scene"));
+    })
+    .unwrap();
 }

@@ -30,7 +30,7 @@ pub fn laid_out_width(world: &World, entity: acacia_core::Entity, selector: &str
         .unwrap()
         .get(entity)
         .unwrap()
-        .layout_rect(node)
+        .layout_rect(world, node)
         .expect("a mounted element is laid out")
         .width
 }

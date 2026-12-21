@@ -38,14 +38,19 @@ impl SkeletalClipFixture {
 
     fn named(&self, id: &str) -> UIElementId {
         let store = self.app.world.resource::<UIDocumentStore>();
-        store.get(self.entity).unwrap().element_handle(id).unwrap()
+        store
+            .get(self.entity)
+            .unwrap()
+            .element_handle(&self.app.world, id)
+            .unwrap()
     }
 
     fn item(&self, view: &str, key: &str, local: &str) -> Option<UIElementId> {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document.collection_item_handle(
-            document.element_handle(view).unwrap(),
+            &self.app.world,
+            document.element_handle(&self.app.world, view).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
@@ -58,7 +63,8 @@ impl SkeletalClipFixture {
     fn source(&self, element: UIElementId) -> acacia_ui_mount::UIActionSource {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui_mount::UIActionSource::new(document, document.resolve(element).unwrap())
+        let node = document.resolve(&self.app.world, element).unwrap();
+        acacia_ui_mount::UIActionSource::new(&self.app.world, document, node)
     }
 
     fn scroll_panel(&mut self, offset: f32) {
@@ -146,13 +152,13 @@ impl SkeletalClipFixture {
     fn cell_text(&self, view: &str, row: usize, local: &str) -> String {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui_mount::presentation_text(document, self.cell(view, row, local)).unwrap()
+        acacia_ui_mount::presentation_text(&self.app.world, document, self.cell(view, row, local)).unwrap()
     }
 
     fn diagnostic(&self, key: &str) -> Option<String> {
         let row = self.item("retarget-diagnostics", key, "retarget-diagnostic")?;
         let store = self.app.world.resource::<UIDocumentStore>();
-        acacia_ui_mount::presentation_text(store.get(self.entity).unwrap(), row).ok()
+        acacia_ui_mount::presentation_text(&self.app.world, store.get(self.entity).unwrap(), row).ok()
     }
 
     /// Reimport a rig from the inspector, with the map still open.

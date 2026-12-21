@@ -1,8 +1,14 @@
-use super::absolute_layout_rect;
-use crate::mounted::{MountedDom, MountedUIInstance};
+use acacia_core::Entity;
+use acacia_ecs::World;
+use acacia_text::TextFieldState;
 use acacia_ui_layout::DirtyFlags;
 
-fn parse_value_f32(view: MountedDom<'_>, idx: u32, name: &str, default: f32) -> f32 {
+use super::absolute_layout_rect;
+use crate::components::UIControlState;
+use crate::ecs_dom::{UITreeView, UIWorldViews};
+use crate::mounted::MountedUIInstance;
+
+fn parse_value_f32(view: UITreeView<'_, '_>, idx: Entity, name: &str, default: f32) -> f32 {
     view.value(idx, name)
         .and_then(acacia_ui_controls::parse_value)
         .unwrap_or(default)
@@ -12,7 +18,7 @@ fn parse_value_f32(view: MountedDom<'_>, idx: u32, name: &str, default: f32) -> 
 /// for numeric text fields, `0.0..=100.0` for `<input type="range">` per HTML,
 /// and `0.0..=1.0` otherwise. A `max` below `min` collapses to a zero-width
 /// range.
-pub(crate) fn control_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
+pub(crate) fn control_range(view: UITreeView<'_, '_>, idx: Entity) -> (f32, f32) {
     if super::progress::is_progress(view, idx) {
         return (0.0, super::progress::max(view, idx));
     }
@@ -38,7 +44,7 @@ pub(crate) fn control_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
 /// `0.5` for split views, `0.0` for numeric text inputs and indeterminate
 /// `<progress>`, and `min` otherwise. A range input's value then lands on its
 /// step, as [`sanitize_slider_value`] says.
-pub fn control_value(view: MountedDom<'_>, idx: u32) -> f32 {
+pub fn control_value(view: UITreeView<'_, '_>, idx: Entity) -> f32 {
     if super::progress::is_progress(view, idx) {
         return super::progress::value(view, idx).unwrap_or(0.0);
     }
@@ -66,7 +72,7 @@ pub fn control_value(view: MountedDom<'_>, idx: u32) -> f32 {
 /// `value` as a range input holds it (HTML §4.10.5.1.13): clamped into
 /// `min..=max` and, unless `step="any"`, moved to the nearest `min + n * step`
 /// that is not past `max`, the larger of two equally near.
-fn sanitize_slider_value(view: MountedDom<'_>, idx: u32, value: f32, min: f32, max: f32) -> f32 {
+fn sanitize_slider_value(view: UITreeView<'_, '_>, idx: Entity, value: f32, min: f32, max: f32) -> f32 {
     match control_step(view, idx) {
         Some(step) => acacia_ui_controls::snap_step(value, min, max, step),
         None => value.clamp(min, max),
@@ -74,7 +80,7 @@ fn sanitize_slider_value(view: MountedDom<'_>, idx: u32, value: f32, min: f32, m
 }
 
 /// The slider's fill fraction in `0.0..=1.0`.
-pub(crate) fn slider_fraction(view: MountedDom<'_>, idx: u32) -> f32 {
+pub(crate) fn slider_fraction(view: UITreeView<'_, '_>, idx: Entity) -> f32 {
     let (min, max) = control_range(view, idx);
     acacia_ui_controls::fraction_of_value(min, max, control_value(view, idx))
 }
@@ -86,15 +92,20 @@ pub(crate) fn slider_fraction(view: MountedDom<'_>, idx: u32) -> f32 {
 /// Reports the value it wrote, and `None` when the slider already held it, so a
 /// caller publishes one change action per actual change rather than one per
 /// frame the pointer is held still.
-fn write_control_value(state: &mut MountedUIInstance, idx: u32, value: f32) -> Option<f32> {
+fn write_control_value(world: &mut World, state: &mut MountedUIInstance, idx: Entity, value: f32) -> Option<f32> {
+    if !world.is_alive(idx) {
+        return None;
+    }
     let formatted = acacia_ui_controls::format_canonical(value);
-    let is_numeric = super::field_variant::is_numeric(state.view(), idx);
-    let mut live = state.live_node_mut(idx)?;
-    let mut changed = live.set_value("value", &formatted);
+    let is_numeric = {
+        let views = UIWorldViews::new(world);
+        super::field_variant::is_numeric(views.tree(state), idx)
+    };
+    let mut changed = state.set_value_slot(world, idx, "value", &formatted);
     if is_numeric {
-        let text_changed = live.write_text(&formatted).unwrap_or(false);
-        if text_changed {
-            let field = live.text_field_mut();
+        let text_changed = state.write_text_slot(world, idx, &formatted).unwrap_or(false);
+        if text_changed && let Some(control) = world.get_component_mut::<UIControlState>(idx) {
+            let field = control.text_field.get_or_insert_with(TextFieldState::default);
             field.seat_after(&formatted);
             field.seal();
         }
@@ -103,13 +114,13 @@ fn write_control_value(state: &mut MountedUIInstance, idx: u32, value: f32) -> O
     if !changed {
         return None;
     }
-    live.mark_dirty(DirtyFlags::PAINT_DIRTY);
+    state.mark_dirty_slot(world, idx, DirtyFlags::PAINT_DIRTY);
     Some(value)
 }
 
 /// A range input's allowed value step (HTML §4.10.5.1.13): `step` when it
 /// names a positive number, none for `step="any"`, and 1 otherwise.
-fn control_step(view: MountedDom<'_>, idx: u32) -> Option<f32> {
+fn control_step(view: UITreeView<'_, '_>, idx: Entity) -> Option<f32> {
     acacia_ui_controls::parse_step(view.value(idx, "step"), Some(1.0))
 }
 
@@ -117,52 +128,76 @@ fn control_step(view: MountedDom<'_>, idx: u32) -> Option<f32> {
 /// write the resulting value back to the `value` attribute, on the slider's
 /// step. Pointer positions past either end clamp to `min`/`max`, which is what
 /// gives click-on-track and drag-past-the-edge their expected behaviour.
-pub fn set_slider_value_from_pointer(state: &mut MountedUIInstance, idx: u32, pointer_x: f32) -> Option<f32> {
-    let rect = absolute_layout_rect(state, idx)?;
-    let node = state.view().live_node(idx)?.state().taffy_node?;
-    let content = crate::systems::coordinates::content_rect(&state.layout_tree, node, rect);
-    let view = state.view();
-    let track = super::parts::slider_track_rect(view, idx, &content);
-    let knob = super::parts::slider_thumb_size(view, idx, &content).map_or(0.0, |(width, _)| width);
-    let (start, length) = super::parts::slider_travel(view, idx, &track, knob);
-    let mapped_x = if view.style(idx).direction == acacia_text::Direction::Rtl {
-        2.0 * start + length - pointer_x
-    } else {
-        pointer_x
+pub fn set_slider_value_from_pointer(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    idx: Entity,
+    pointer_x: f32,
+) -> Option<f32> {
+    let rect = absolute_layout_rect(world, state, idx)?;
+    let value = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let node = view.taffy_node(idx)?;
+        let content = crate::systems::coordinates::content_rect(&state.layout_tree, node, rect);
+        let track = super::parts::slider_track_rect(view, idx, &content);
+        let knob = super::parts::slider_thumb_size(view, idx, &content).map_or(0.0, |(width, _)| width);
+        let (start, length) = super::parts::slider_travel(view, idx, &track, knob);
+        let mapped_x = if view.style(idx).direction == acacia_text::Direction::Rtl {
+            2.0 * start + length - pointer_x
+        } else {
+            pointer_x
+        };
+        let (min, max) = control_range(view, idx);
+        let step = control_step(view, idx);
+        acacia_ui_controls::value_from_pointer(mapped_x, start, length, 0.0, min, max, step)
     };
-    let (min, max) = control_range(view, idx);
-    let step = control_step(view, idx);
-    let value = acacia_ui_controls::value_from_pointer(mapped_x, start, length, 0.0, min, max, step);
-    write_control_value(state, idx, value)
+    write_control_value(world, state, idx, value)
 }
 
 /// Set a slider's value directly, clamped into its range and, for a range
 /// input, onto its step, through the same write a pointer drag and a keyboard
 /// step end in. Reports the value it wrote,
 /// and `None` when the slider already held it.
-pub fn set_control_value(state: &mut MountedUIInstance, idx: u32, value: f32) -> Option<f32> {
+pub fn set_control_value(world: &mut World, state: &mut MountedUIInstance, idx: Entity, value: f32) -> Option<f32> {
     if !value.is_finite() {
         return None;
     }
-    if super::split::is_split(state.view(), idx) {
-        return super::split::set_value(state, idx, value);
-    }
-    let view = state.view();
-    let (min, max) = control_range(view, idx);
-    let value = if super::control_kind(view, idx) == Some(super::ControlKind::Slider) {
-        sanitize_slider_value(view, idx, value, min, max)
-    } else {
-        value.clamp(min, max)
+    let (is_split, clamped) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        if super::split::is_split(view, idx) {
+            (true, value)
+        } else {
+            let (min, max) = control_range(view, idx);
+            let value = if super::control_kind(view, idx) == Some(super::ControlKind::Slider) {
+                sanitize_slider_value(view, idx, value, min, max)
+            } else {
+                value.clamp(min, max)
+            };
+            (false, value)
+        }
     };
-    write_control_value(state, idx, value)
+    if is_split {
+        return super::split::set_value(world, state, idx, value);
+    }
+    write_control_value(world, state, idx, clamped)
 }
 
 /// Nudge a focused slider's value by a keyboard step and write the clamped
 /// result back through the same streaming path as the pointer driver.
-pub fn step_slider_value(state: &mut MountedUIInstance, idx: u32, op: acacia_ui_controls::StepOp) -> Option<f32> {
-    let view = state.view();
-    let (min, max) = control_range(view, idx);
-    let step = control_step(view, idx);
-    let stepped = acacia_ui_controls::step_value(control_value(view, idx), min, max, step, op);
-    write_control_value(state, idx, stepped)
+pub fn step_slider_value(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    idx: Entity,
+    op: acacia_ui_controls::StepOp,
+) -> Option<f32> {
+    let stepped = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let (min, max) = control_range(view, idx);
+        let step = control_step(view, idx);
+        acacia_ui_controls::step_value(control_value(view, idx), min, max, step, op)
+    };
+    write_control_value(world, state, idx, stepped)
 }

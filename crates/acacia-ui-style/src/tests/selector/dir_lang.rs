@@ -7,6 +7,7 @@ use super::{DomAccess, SelectorMatch, match_selector_text, parse_selector_list};
 use crate::cascade::{StyleContext, StyleResolver};
 use crate::media::MediaEnvironment;
 use crate::pseudo::PseudoState;
+use acacia_core::Entity;
 use acacia_text::Direction;
 
 /// Elements with attributes, each stating outright the direction its text
@@ -19,14 +20,19 @@ struct Tree {
 struct Node {
     tag: &'static str,
     attributes: Vec<(&'static str, &'static str)>,
-    parent: Option<u32>,
-    children: Vec<u32>,
+    parent: Option<Entity>,
+    children: Vec<Entity>,
     text: Option<Direction>,
 }
 
 impl Tree {
-    fn add(&mut self, parent: Option<u32>, tag: &'static str, attributes: &[(&'static str, &'static str)]) -> u32 {
-        let node = self.nodes.len() as u32;
+    fn add(
+        &mut self,
+        parent: Option<Entity>,
+        tag: &'static str,
+        attributes: &[(&'static str, &'static str)],
+    ) -> Entity {
+        let node = Entity::new(self.nodes.len() as u32, 1);
         self.nodes.push(Node {
             tag,
             attributes: attributes.to_vec(),
@@ -35,17 +41,17 @@ impl Tree {
             text: None,
         });
         if let Some(parent) = parent {
-            self.nodes[parent as usize].children.push(node);
+            self.nodes[parent.index() as usize].children.push(node);
         }
         node
     }
 
-    fn holding(&mut self, node: u32, text: Direction) {
-        self.nodes[node as usize].text = Some(text);
+    fn holding(&mut self, node: Entity, text: Direction) {
+        self.nodes[node.index() as usize].text = Some(text);
     }
 
     /// Whether `selector` matches `node`, and with what specificity.
-    fn matched(&self, node: u32, selector: &str) -> Option<[usize; 3]> {
+    fn matched(&self, node: Entity, selector: &str) -> Option<[usize; 3]> {
         match_selector_text(self, node, selector)
             .unwrap_or_else(|_| panic!("`{selector}` parses"))
             .map(|SelectorMatch { specificity }| specificity)
@@ -53,40 +59,40 @@ impl Tree {
 }
 
 impl DomAccess for Tree {
-    fn tag(&self, idx: u32) -> &str {
-        self.nodes[idx as usize].tag
+    fn tag(&self, idx: Entity) -> &str {
+        self.nodes[idx.index() as usize].tag
     }
-    fn id(&self, _idx: u32) -> Option<&str> {
+    fn id(&self, _idx: Entity) -> Option<&str> {
         None
     }
-    fn classes(&self, _idx: u32) -> &[String] {
+    fn classes(&self, _idx: Entity) -> &[String] {
         &[]
     }
-    fn pseudo_state(&self, _idx: u32) -> PseudoState {
+    fn pseudo_state(&self, _idx: Entity) -> PseudoState {
         PseudoState::empty()
     }
-    fn parent_idx(&self, idx: u32) -> Option<u32> {
-        self.nodes[idx as usize].parent
+    fn parent_idx(&self, idx: Entity) -> Option<Entity> {
+        self.nodes[idx.index() as usize].parent
     }
-    fn child_count(&self, idx: u32) -> usize {
-        self.nodes[idx as usize].children.len()
+    fn child_count(&self, idx: Entity) -> usize {
+        self.nodes[idx.index() as usize].children.len()
     }
-    fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
-        self.nodes[idx as usize].children.get(position).copied()
+    fn child_at(&self, idx: Entity, position: usize) -> Option<Entity> {
+        self.nodes[idx.index() as usize].children.get(position).copied()
     }
-    fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
-        self.nodes[idx as usize]
+    fn attribute(&self, idx: Entity, name: &str) -> Option<&str> {
+        self.nodes[idx.index() as usize]
             .attributes
             .iter()
             .find(|(attribute, _)| attribute.eq_ignore_ascii_case(name))
             .map(|(_, value)| *value)
     }
-    fn auto_directionality(&self, idx: u32) -> Option<Direction> {
-        self.nodes[idx as usize].text
+    fn auto_directionality(&self, idx: Entity) -> Option<Direction> {
+        self.nodes[idx.index() as usize].text
     }
 }
 
-fn direction_of(tree: &Tree, node: u32) -> Direction {
+fn direction_of(tree: &Tree, node: Entity) -> Direction {
     StyleResolver::resolve(tree, node, None, &[], StyleContext::on(MediaEnvironment::default())).direction
 }
 

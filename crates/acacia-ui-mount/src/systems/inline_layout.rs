@@ -1,9 +1,14 @@
-use acacia_ui_layout::{InlineContext, InlineLayoutDelegate, InlineOutput, InlineWidth, LayoutTree};
-use acacia_ui_style::{Display, Float, Position};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use acacia_core::Entity;
+use acacia_ecs::World;
+use acacia_ui_layout::{InlineContext, InlineLayoutDelegate, InlineOutput, InlineWidth, LayoutTree};
+use acacia_ui_style::{Display, Float, Position};
+
 use crate::canvas_state::{BlockChildSlot, InlineContextState, InlineLayoutState, SplitBlockRuns};
-use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::components::UILayoutState;
+use crate::ecs_dom::{UITreeView, UIWorldViews, ui_children};
+use crate::mounted::MountedUIInstance;
 
 mod bidi;
 pub(crate) mod cache;
@@ -25,11 +30,11 @@ use format::InlineItem;
 pub(crate) use inputs::style_changed;
 pub(crate) use install::InstalledContext;
 
-pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut LayoutTree) -> InlineLayoutState {
+pub(crate) fn build_inline_layout_state(view: UITreeView<'_, '_>, layout_tree: &mut LayoutTree) -> InlineLayoutState {
     let mut discovery = Discovery::default();
     discover_subtree(view, view.root(), &mut discovery);
 
-    let mut roots: Vec<u32> = discovery.roots.iter().copied().collect();
+    let mut roots: Vec<Entity> = discovery.roots.iter().copied().collect();
     roots.sort_unstable();
     let mut contexts = HashMap::with_capacity(roots.len());
     let mut splits = HashMap::new();
@@ -40,11 +45,11 @@ pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut 
             for _ in 1..plan.run_children.len() {
                 extra_contexts.push(context_box(layout_tree, root));
             }
-            if let Some(parent) = view.live_node(root).and_then(|n| n.state().taffy_node) {
+            if let Some(parent) = view.taffy_node(root) {
                 for slot in &plan.slots {
                     match *slot {
                         BlockChildSlot::Node(child) => {
-                            if let Some(taffy) = view.live_node(child).and_then(|n| n.state().taffy_node) {
+                            if let Some(taffy) = view.taffy_node(child) {
                                 layout_tree.add_child(parent, taffy);
                             }
                         }
@@ -64,13 +69,13 @@ pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut 
                     extra_contexts,
                 },
             );
-        } else if let Some(parent) = view.live_node(root).and_then(|n| n.state().taffy_node) {
+        } else if let Some(parent) = view.taffy_node(root) {
             layout_tree.add_child(parent, context.taffy_node);
         }
         contexts.insert(root, context);
     }
 
-    let mut boxes: Vec<(u32, u32)> = discovery.box_owner.iter().map(|(node, root)| (*node, *root)).collect();
+    let mut boxes: Vec<(Entity, Entity)> = discovery.box_owner.iter().map(|(node, root)| (*node, *root)).collect();
     boxes.sort_unstable();
     for (node, root) in boxes {
         let run_idx = splits
@@ -85,17 +90,16 @@ pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut 
                 .and_then(|split| split.extra_contexts.get(run_idx - 1))
                 .map(|state| state.taffy_node)
         };
-        if let (Some(context), Some(child)) = (target_taffy, view.live_node(node).and_then(|n| n.state().taffy_node)) {
+        if let (Some(context), Some(child)) = (target_taffy, view.taffy_node(node)) {
             layout_tree.add_child(context, child);
         }
     }
 
-    for live in view.live_nodes() {
-        let parent = live.index();
+    for parent in view.pre_order() {
         if discovery.splits.contains_key(&parent) {
             continue;
         }
-        let Some(parent_taffy) = live.state().taffy_node else {
+        let Some(parent_taffy) = view.taffy_node(parent) else {
             continue;
         };
         for &child in view.children(parent) {
@@ -105,7 +109,7 @@ pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut 
             {
                 continue;
             }
-            if let Some(child_taffy) = view.live_node(child).and_then(|n| n.state().taffy_node) {
+            if let Some(child_taffy) = view.taffy_node(child) {
                 layout_tree.add_child(parent_taffy, child_taffy);
             }
         }
@@ -131,14 +135,11 @@ pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut 
     }
 }
 
-/// Reserve first-write ownership immediately; its child list is attached with
-/// the rest of the batch at the frame boundary.
-pub(crate) fn stage_context(state: &mut MountedUIInstance, element: u32) {
-    if state
-        .view()
-        .live_node(element)
-        .is_some_and(|n| n.state().taffy_node.is_some())
-        && state.view().children(element).is_empty()
+pub(crate) fn stage_context(world: &World, state: &mut MountedUIInstance, element: Entity) {
+    if world
+        .get::<UILayoutState>(element)
+        .is_some_and(|l| l.taffy_node.is_some())
+        && ui_children(world, element).is_empty()
     {
         let context = state
             .inline_layout
@@ -151,16 +152,14 @@ pub(crate) fn stage_context(state: &mut MountedUIInstance, element: u32) {
     }
 }
 
-/// A new anonymous context box for `root`: a block box whose content is
-/// lines (CSS 2.1 §9.2.1.1), which the layout sizes through [`CanvasInline`].
-fn context_box(layout_tree: &mut LayoutTree, root: u32) -> InlineContextState {
+fn context_box(layout_tree: &mut LayoutTree, root: Entity) -> InlineContextState {
     #[cfg(any(test, feature = "test-support"))]
     crate::test_support::record(crate::test_support::Work::LayoutNode(root));
     let style = taffy::Style {
         display: taffy::Display::Block,
         ..taffy::Style::default()
     };
-    let taffy_node = layout_tree.add_node(style, root);
+    let taffy_node = layout_tree.add_anonymous_node(style, root);
     layout_tree.set_inline_context(taffy_node, true);
     InlineContextState {
         taffy_node,
@@ -169,13 +168,8 @@ fn context_box(layout_tree: &mut LayoutTree, root: u32) -> InlineContextState {
     }
 }
 
-/// Take what the formatter owns out of the box tree before it is laid out:
-/// the text and inline elements it puts on lines make no box of their own.
-pub(super) fn prepare_inline_layout(state: &mut MountedUIInstance) {
-    inputs::refresh_order(state);
-    // The layout keeps what it laid a box out to until the box changes, and
-    // what a context holds is not part of its box: one whose content changed
-    // is marked, with every box around it, so the layout asks it again.
+pub(super) fn prepare_inline_layout(world: &World, state: &mut MountedUIInstance) {
+    inputs::refresh_order(world, state);
     for root in std::mem::take(&mut state.inline_layout.relayout) {
         if !state.inline_layout.contexts.contains_key(&root) {
             continue;
@@ -187,35 +181,28 @@ pub(super) fn prepare_inline_layout(state: &mut MountedUIInstance) {
                 .mark_dirty(node, acacia_ui_layout::DirtyFlags::LAYOUT_DIRTY);
         }
     }
-    let mut cursor = 0u32;
-    while let Some(index) = state.next_live_index(cursor) {
-        cursor = index + 1;
-        let taffy_node = {
-            let view = state.view();
-            let Some(live) = view.live_node(index) else {
-                continue;
-            };
-            let hidden = state.inline_layout.manages(index)
-                || (live.node().is_text() && !whitespace::text_contributes(view, index));
-            hidden.then(|| live.state().taffy_node).flatten()
+    let hidden_nodes: Vec<taffy::NodeId> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        view.pre_order()
+            .filter_map(|index| {
+                let hidden = state.inline_layout.manages(index)
+                    || (view.is_text(index) && !whitespace::text_contributes(view, index));
+                hidden.then(|| view.taffy_node(index)).flatten()
+            })
+            .collect()
+    };
+    for taffy_node in hidden_nodes {
+        let style = taffy::Style {
+            display: taffy::Display::None,
+            ..taffy::Style::default()
         };
-        if let Some(taffy_node) = taffy_node {
-            let style = taffy::Style {
-                display: taffy::Display::None,
-                ..taffy::Style::default()
-            };
-            state.layout_tree.set_style(taffy_node, style);
-        }
+        state.layout_tree.set_style(taffy_node, style);
     }
 }
 
-/// What lays out a canvas's text leaves and the lines of its inline
-/// formatting contexts while its box tree is laid out.
-///
-/// The box tree is out of `state` while it is laid out (the layout holds
-/// it), so nothing here reads `state.layout_tree`: a box between the lines
-/// is sized through the [`InlineContext`] instead.
 pub(super) struct CanvasInline<'a> {
+    pub(super) world: &'a World,
     pub(super) state: &'a mut MountedUIInstance,
     pub(super) font_system: Option<&'a mut acacia_text::FontSystem>,
 }
@@ -229,11 +216,18 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
         data: Option<&mut acacia_ui_layout::UINodeData>,
         _style: &taffy::Style,
     ) -> taffy::Size<f32> {
-        let (view, _, measure_cache, generated) = self.state.layout_measure_split_mut();
+        let views = UIWorldViews::new(self.world);
+        let view = views.tree_parts(
+            self.state.root(),
+            &self.state.visual_order,
+            &self.state.popups,
+            &self.state.font_metrics,
+            self.state.device_ratio,
+        );
         super::layout::measure_text_node(
             view,
-            generated,
-            measure_cache,
+            &self.state.generated,
+            &mut self.state.measure_cache,
             self.font_system.as_deref_mut(),
             known,
             available,
@@ -243,18 +237,20 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
     }
 
     fn layout_inline(&mut self, context: &mut InlineContext<'_, '_, '_>) -> InlineOutput {
-        let root = context.dom_index();
+        let root = context.entity();
         let Some(run_index) = self.state.inline_layout.run_of(root, context.node()) else {
             return InlineOutput::default();
         };
         if self.font_system.is_none() {
-            // Without fonts there are no lines yet; ask again once there are.
             self.state.inline_layout.relayout.insert(root);
             return InlineOutput::default();
         }
         let width = context.width();
         let line_width = width.line_width();
-        let mut items = collect::collect_context_run(self.state, root, run_index);
+        let mut items = {
+            let views = UIWorldViews::new(self.world);
+            collect::collect_context_run(views.tree(self.state), self.state, root, run_index)
+        };
         for item in &mut items {
             let InlineItem::Box {
                 node,
@@ -268,11 +264,7 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
             };
             let Some(taffy_node) = (match *pseudo {
                 Some(slot) => self.state.generated.get(*node, slot).map(|boxed| boxed.taffy_node),
-                None => self
-                    .state
-                    .view()
-                    .live_node(*node)
-                    .and_then(|live| live.state().taffy_node),
+                None => self.world.get::<UILayoutState>(*node).and_then(|l| l.taffy_node),
             }) else {
                 continue;
             };
@@ -287,7 +279,8 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
         };
         let slack = match width {
             InlineWidth::Definite(_) if !context.beside_floats() => {
-                cache::break_width(self.state, root, run_index, line_width, &items) - line_width
+                let views = UIWorldViews::new(self.world);
+                cache::break_width(views.tree(self.state), self.state, root, run_index, line_width, &items) - line_width
             }
             _ => 0.0,
         };
@@ -298,18 +291,14 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
             container_height: context.containing_block().height.unwrap_or(f32::INFINITY),
             floats: context.beside_floats().then_some(&floats as format::FloatBands<'_>),
         };
-        let boxes: Vec<(u32, Option<acacia_ui_style::PseudoElement>, taffy::NodeId)> = if context.performs_layout() {
+        let boxes: Vec<(Entity, Option<acacia_ui_style::PseudoElement>, taffy::NodeId)> = if context.performs_layout() {
             items
                 .iter()
                 .filter_map(|item| match item {
                     InlineItem::Box { node, pseudo, .. } => {
                         let taffy_node = match *pseudo {
                             Some(slot) => self.state.generated.get(*node, slot).map(|boxed| boxed.taffy_node),
-                            None => self
-                                .state
-                                .view()
-                                .live_node(*node)
-                                .and_then(|live| live.state().taffy_node),
+                            None => self.world.get::<UILayoutState>(*node).and_then(|l| l.taffy_node),
                         }?;
                         Some((*node, *pseudo, taffy_node))
                     }
@@ -320,7 +309,7 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
             Vec::new()
         };
         let font_system = self.font_system.as_deref_mut().expect("checked above");
-        let entry = cache::formatted(self.state, root, run_index, slot, space, items, font_system);
+        let entry = cache::formatted(self.world, self.state, root, run_index, slot, space, items, font_system);
         let formatted = &entry.formatted;
         for (node, pseudo, taffy_node) in boxes {
             let rect = match pseudo {
@@ -341,13 +330,11 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
     }
 }
 
-/// Put what each context's lines were laid out into into the document, at
-/// where the layout put the context's box.
-pub(super) fn install_inline_layout(state: &mut MountedUIInstance) {
+pub(super) fn install_inline_layout(world: &mut World, state: &mut MountedUIInstance) {
     let roots = std::mem::take(&mut state.inline_layout.order);
     for &root in &roots {
-        if hidden(state, root) {
-            install::discard_context(state, root);
+        if hidden(world, state, root) {
+            install::discard_context(world, state, root);
             continue;
         }
         for run_index in 0..state.inline_layout.run_count(root) {
@@ -359,22 +346,22 @@ pub(super) fn install_inline_layout(state: &mut MountedUIInstance) {
             let revision = entry.revision;
             if !install::is_current(state, root, run_index, revision, context_layout) {
                 let formatted = entry.formatted.clone();
-                install::install_context(state, root, run_index, revision, context_layout, formatted);
+                install::install_context(world, state, root, run_index, revision, context_layout, formatted);
             }
         }
     }
     state.inline_layout.order = roots;
 }
 
-/// Whether `node` or an ancestor is not displayed, which leaves its lines
-/// out of the layout.
-fn hidden(state: &MountedUIInstance, node: u32) -> bool {
+fn hidden(world: &World, state: &MountedUIInstance, node: Entity) -> bool {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
     let mut ancestor = Some(node);
     while let Some(node) = ancestor {
-        if state.style(node).display == Display::None {
+        if view.try_style(node).is_none_or(|s| s.display == Display::None) {
             return true;
         }
-        ancestor = state.view().parent(node);
+        ancestor = view.parent(node);
     }
     false
 }
@@ -382,27 +369,29 @@ fn hidden(state: &MountedUIInstance, node: u32) -> bool {
 #[derive(Default)]
 pub(super) struct SplitPlan {
     pub(super) slots: Vec<BlockChildSlot>,
-    pub(super) run_children: Vec<Vec<u32>>,
-    pub(super) box_runs: HashMap<u32, usize>,
+    pub(super) run_children: Vec<Vec<Entity>>,
+    pub(super) box_runs: HashMap<Entity, usize>,
 }
 
 #[derive(Default)]
 struct Discovery {
-    roots: HashSet<u32>,
-    splits: HashMap<u32, SplitPlan>,
-    managed_by: HashMap<u32, u32>,
-    box_owner: HashMap<u32, u32>,
-    boxed_generated: HashSet<u32>,
-    inline_atomic_generated: HashSet<u32>,
-    /// Elements holding no paragraph with a restyle still ahead of them.
-    unresolved: HashSet<u32>,
+    roots: HashSet<Entity>,
+    splits: HashMap<Entity, SplitPlan>,
+    managed_by: HashMap<Entity, Entity>,
+    box_owner: HashMap<Entity, Entity>,
+    boxed_generated: HashSet<Entity>,
+    inline_atomic_generated: HashSet<Entity>,
+    unresolved: HashSet<Entity>,
 }
 
-fn discovery_for(state: &MountedUIInstance, nodes: impl IntoIterator<Item = u32>) -> Discovery {
+fn discovery_for(
+    view: UITreeView<'_, '_>,
+    state: &MountedUIInstance,
+    nodes: impl IntoIterator<Item = Entity>,
+) -> Discovery {
     let mut discovery = Discovery::default();
     for node in nodes {
-        let owner_in_flex_grid =
-            crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(state.view(), node);
+        let owner_in_flex_grid = crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(view, node);
         for slot in acacia_ui_style::PseudoElement::BOXES {
             let Some(generated) = state.generated.get(node, slot) else {
                 continue;
@@ -419,10 +408,7 @@ fn discovery_for(state: &MountedUIInstance, nodes: impl IntoIterator<Item = u32>
                 discovery.boxed_generated.insert(node);
             }
         }
-        if state
-            .view()
-            .live_node(node)
-            .is_some_and(|live| live.state().dirty.contains(acacia_ui_layout::DirtyFlags::STYLE_DIRTY))
+        if view.dirty(node).contains(acacia_ui_layout::DirtyFlags::STYLE_DIRTY)
             && !state.inline_layout.contexts.contains_key(&node)
         {
             discovery.unresolved.insert(node);
@@ -431,37 +417,34 @@ fn discovery_for(state: &MountedUIInstance, nodes: impl IntoIterator<Item = u32>
     discovery
 }
 
-/// Queue what the styles of `resolved` moved in or out of owning a paragraph,
-/// reporting whether anything moved.
-///
-/// Owning one reads the styles of an element and of its element children, so
-/// only a resolved node and its parent can have moved.
-pub(super) fn queue_moved_ownership(state: &mut MountedUIInstance, resolved: &[u32]) -> bool {
-    let view = state.view();
-    let candidates: BTreeSet<_> = resolved
-        .iter()
-        .flat_map(|&node| {
-            [
-                Some(node),
-                view.parent(node),
-                inputs::nearest_layout_ancestor(state, node),
-                state.inline_layout.context_root(node),
-            ]
-        })
-        .flatten()
-        .collect();
-    let moved: Vec<_> = candidates
-        .into_iter()
-        .filter(|&node| ownership_moved(state, node))
-        .collect();
+pub(super) fn queue_moved_ownership(world: &World, state: &mut MountedUIInstance, resolved: &[Entity]) -> bool {
+    let moved: Vec<Entity> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let candidates: BTreeSet<Entity> = resolved
+            .iter()
+            .flat_map(|&node| {
+                [
+                    Some(node),
+                    view.parent(node),
+                    inputs::nearest_layout_ancestor(view, node),
+                    state.inline_layout.context_root(node),
+                ]
+            })
+            .flatten()
+            .collect();
+        candidates
+            .into_iter()
+            .filter(|&node| ownership_moved(world, view, state, node))
+            .collect()
+    };
     state.pending_layout_structure.extend(&moved);
     let contents_moved = std::mem::take(&mut state.inline_layout.pending_contents_structure);
     !moved.is_empty() || contents_moved
 }
 
-fn ownership_moved(state: &MountedUIInstance, node: u32) -> bool {
-    let view = state.view();
-    if view.node(node).is_text() {
+fn ownership_moved(world: &World, view: UITreeView<'_, '_>, state: &MountedUIInstance, node: Entity) -> bool {
+    if view.is_text(node) {
         return false;
     }
     if state.inline_layout.manages(node) {
@@ -473,11 +456,11 @@ fn ownership_moved(state: &MountedUIInstance, node: u32) -> bool {
     if !attached(view, node) {
         return false;
     }
-    if crate::systems::layout::anonymous_tables::moved(state, node) {
+    if crate::systems::layout::anonymous_tables::moved(world, state, node) {
         return true;
     }
     let read = std::iter::once(node).chain(view.element_children(node));
-    let discovery = discovery_for(state, read);
+    let discovery = discovery_for(view, state, read);
     let plan = partition_block_container(view, node, &discovery);
     let split_matches = match (&plan, state.inline_layout.splits.get(&node)) {
         (Some(plan), Some(current)) => plan.slots == current.slots && plan.run_children == current.run_children,
@@ -488,23 +471,21 @@ fn ownership_moved(state: &MountedUIInstance, node: u32) -> bool {
     should_have_context != state.inline_layout.contexts.contains_key(&node) || !split_matches
 }
 
-/// A freed copy keeps its contexts for the record it is projected through next
-/// and is reconciled when it is attached again.
-fn attached(view: MountedDom<'_>, mut node: u32) -> bool {
+fn attached(view: UITreeView<'_, '_>, mut node: Entity) -> bool {
     while let Some(parent) = view.parent(node) {
         node = parent;
     }
     node == view.root()
 }
 
-fn discover_subtree(view: MountedDom<'_>, node: u32, discovery: &mut Discovery) {
-    if view.node(node).is_text() {
+fn discover_subtree(view: UITreeView<'_, '_>, node: Entity, discovery: &mut Discovery) {
+    if view.is_text(node) {
         return;
     }
     if let Some(plan) = partition_block_container(view, node, discovery) {
         discovery.roots.insert(node);
         let run_children = plan.run_children.clone();
-        let slot_children: Vec<u32> = plan
+        let slot_children: Vec<Entity> = plan
             .slots
             .iter()
             .filter_map(|slot| match *slot {
@@ -533,22 +514,21 @@ fn discover_subtree(view: MountedDom<'_>, node: u32, discovery: &mut Discovery) 
     }
 }
 
-fn collect_context_content(view: MountedDom<'_>, element: u32, root: u32, discovery: &mut Discovery) {
+fn collect_context_content(view: UITreeView<'_, '_>, element: Entity, root: Entity, discovery: &mut Discovery) {
     for &child in view.children(element) {
         collect_context_child(view, child, root, None, discovery);
     }
 }
 
-fn is_replaced_or_control(view: MountedDom<'_>, idx: u32) -> bool {
-    let tag = view.node(idx).tag.as_str();
+fn is_replaced_or_control(view: UITreeView<'_, '_>, idx: Entity) -> bool {
     matches!(
-        tag,
+        view.tag(idx),
         "img" | "video" | "svg" | "canvas" | "button" | "input" | "select" | "textarea" | "progress" | "meter"
     )
 }
 
-fn should_manage(view: MountedDom<'_>, child: u32) -> bool {
-    if view.node(child).is_text() {
+fn should_manage(view: UITreeView<'_, '_>, child: Entity) -> bool {
+    if view.is_text(child) {
         return true;
     }
     let style = view.style(child);
@@ -559,15 +539,15 @@ fn should_manage(view: MountedDom<'_>, child: u32) -> bool {
 }
 
 fn collect_context_child(
-    view: MountedDom<'_>,
-    child: u32,
-    root: u32,
+    view: UITreeView<'_, '_>,
+    child: Entity,
+    root: Entity,
     run_idx: Option<usize>,
     discovery: &mut Discovery,
 ) {
     if should_manage(view, child) {
         discovery.managed_by.insert(child, root);
-        if !view.node(child).is_text() {
+        if !view.is_text(child) {
             for &grand in view.children(child) {
                 collect_context_child(view, grand, root, run_idx, discovery);
             }
@@ -597,8 +577,8 @@ fn is_block_container_for_split(display: Display) -> bool {
     )
 }
 
-fn child_is_block_or_float(view: MountedDom<'_>, child: u32) -> bool {
-    if view.node(child).is_text() {
+fn child_is_block_or_float(view: UITreeView<'_, '_>, child: Entity) -> bool {
+    if view.is_text(child) {
         return false;
     }
     let style = view.style(child);
@@ -636,8 +616,8 @@ fn child_is_block_or_float(view: MountedDom<'_>, child: u32) -> bool {
     }
 }
 
-fn child_has_significant_inline(view: MountedDom<'_>, child: u32) -> bool {
-    if view.node(child).is_text() {
+fn child_has_significant_inline(view: UITreeView<'_, '_>, child: Entity) -> bool {
+    if view.is_text(child) {
         return whitespace::text_contributes(view, child);
     }
     let style = view.style(child);
@@ -653,12 +633,12 @@ fn child_has_significant_inline(view: MountedDom<'_>, child: u32) -> bool {
     true
 }
 
-fn is_virtual_collection_container(view: MountedDom<'_>, node: u32) -> bool {
-    matches!(view.node(node).tag.as_str(), "acacia-list-view" | "acacia-tree-view")
-        || (view.node(node).tag == "table" && view.value(node, "acacia-items").is_some())
+fn is_virtual_collection_container(view: UITreeView<'_, '_>, node: Entity) -> bool {
+    matches!(view.tag(node), "acacia-list-view" | "acacia-tree-view")
+        || (view.tag(node) == "table" && view.value(node, "acacia-items").is_some())
 }
 
-fn partition_block_container(view: MountedDom<'_>, node: u32, discovery: &Discovery) -> Option<SplitPlan> {
+fn partition_block_container(view: UITreeView<'_, '_>, node: Entity, discovery: &Discovery) -> Option<SplitPlan> {
     if discovery.unresolved.contains(&node)
         || is_virtual_collection_container(view, node)
         || !is_block_container_for_split(view.style(node).display)
@@ -670,14 +650,14 @@ fn partition_block_container(view: MountedDom<'_>, node: u32, discovery: &Discov
         return None;
     }
     let mut plan = SplitPlan::default();
-    let mut pending_inline: Vec<u32> = Vec::new();
-    let mut pending_oof: Vec<u32> = Vec::new();
-    let flush_inline = |plan: &mut SplitPlan, inline: &mut Vec<u32>, oof: &mut Vec<u32>| {
-        let is_ws = |&c: &u32| view.node(c).is_text() && !whitespace::text_contributes(view, c);
+    let mut pending_inline: Vec<Entity> = Vec::new();
+    let mut pending_oof: Vec<Entity> = Vec::new();
+    let flush_inline = |plan: &mut SplitPlan, inline: &mut Vec<Entity>, oof: &mut Vec<Entity>| {
+        let is_ws = |&c: &Entity| view.is_text(c) && !whitespace::text_contributes(view, c);
         let start = inline.iter().position(|c| !is_ws(c));
         let end = inline.iter().rposition(|c| !is_ws(c));
         if let (Some(s), Some(e)) = (start, end) {
-            let trimmed: Vec<u32> = inline[s..=e].to_vec();
+            let trimmed: Vec<Entity> = inline[s..=e].to_vec();
             if trimmed.iter().any(|&c| child_has_significant_inline(view, c)) {
                 let run_idx = plan.run_children.len();
                 plan.slots.push(BlockChildSlot::InlineRun(run_idx));
@@ -690,7 +670,7 @@ fn partition_block_container(view: MountedDom<'_>, node: u32, discovery: &Discov
         }
     };
     for &child in children {
-        if view.node(child).is_text() {
+        if view.is_text(child) {
             pending_inline.push(child);
         } else if matches!(view.style(child).position, Position::Absolute | Position::Fixed) {
             if pending_inline.is_empty() {
@@ -712,12 +692,10 @@ fn partition_block_container(view: MountedDom<'_>, node: u32, discovery: &Discov
     Some(plan)
 }
 
-fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Discovery) -> bool {
+fn establishes_inline_context(view: UITreeView<'_, '_>, node: Entity, discovery: &Discovery) -> bool {
     if crate::systems::controls::is_text_input(view, node) {
         return false;
     }
-    // A run held on an initially empty element uses the same anonymous
-    // formatting context as authored text children, without adding DOM nodes.
     if view.text(node).is_some() && !crate::systems::controls::select::is_select(view, node) {
         return true;
     }
@@ -734,11 +712,6 @@ fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Disco
         return true;
     }
 
-    // A block's paragraph may consist entirely of styled or bound spans sized
-    // by their text. Explicitly sized elements remain boxes, as do flex/grid
-    // items; moving their contents into a paragraph would discard those sizes.
-    // Only a resolved style can say an element is a block, so one still waiting
-    // for its restyle starts nothing yet.
     let has_inline_content = span_paragraph_candidate(view, node)
         || (discovery.inline_atomic_generated.contains(&node)
             && !is_virtual_collection_container(view, node)
@@ -755,7 +728,7 @@ fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Disco
             .all(|child| !discovery.boxed_generated.contains(&child))
 }
 
-pub(super) fn span_paragraph_candidate(view: MountedDom<'_>, node: u32) -> bool {
+pub(super) fn span_paragraph_candidate(view: UITreeView<'_, '_>, node: Entity) -> bool {
     if is_virtual_collection_container(view, node)
         || !is_block_container_for_split(view.style(node).display)
         || view.text(node).is_some()
@@ -779,12 +752,12 @@ pub(super) fn span_paragraph_candidate(view: MountedDom<'_>, node: u32) -> bool 
     any_in_flow && all_inline
 }
 
-fn in_flow_element(view: MountedDom<'_>, node: u32) -> bool {
+fn in_flow_element(view: UITreeView<'_, '_>, node: Entity) -> bool {
     let style = view.style(node);
     style.display != Display::None && !matches!(style.position, Position::Absolute | Position::Fixed)
 }
 
-fn child_fits_inline_context(view: MountedDom<'_>, child: u32) -> bool {
+fn child_fits_inline_context(view: UITreeView<'_, '_>, child: Entity) -> bool {
     let style = view.style(child);
     if style.float != Float::None {
         return false;
@@ -800,20 +773,18 @@ fn child_fits_inline_context(view: MountedDom<'_>, child: u32) -> bool {
             .children(child)
             .iter()
             .filter(|&&grand| {
-                if view.node(grand).is_text() {
+                if view.is_text(grand) {
                     return whitespace::text_contributes(view, grand);
                 }
                 in_flow_element(view, grand)
             })
-            .all(|&grand| view.node(grand).is_text() || child_fits_inline_context(view, grand)),
+            .all(|&grand| view.is_text(grand) || child_fits_inline_context(view, grand)),
         Display::Inline => true,
         Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable => true,
         _ => false,
     }
 }
 
-/// Whether a `::before`/`::after` `GeneratedBox` is an in-flow atomic inline
-/// box laid out on its owner's inline formatting context lines.
 pub(super) fn pseudo_is_inline_atomic(style: &acacia_ui_style::ComputedStyle, in_flex_or_grid: bool) -> bool {
     !in_flex_or_grid
         && matches!(
@@ -824,7 +795,7 @@ pub(super) fn pseudo_is_inline_atomic(style: &acacia_ui_style::ComputedStyle, in
         && style.float == Float::None
 }
 
-fn node_depth(view: MountedDom<'_>, mut node: u32) -> usize {
+fn node_depth(view: UITreeView<'_, '_>, mut node: Entity) -> usize {
     let mut depth = 0;
     while let Some(parent) = view.parent(node) {
         depth += 1;

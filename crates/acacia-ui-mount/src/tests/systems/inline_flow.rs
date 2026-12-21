@@ -19,17 +19,19 @@ fn display_inline_on_div_and_inline_block_elements_participate_in_ifc() {
 
     let wrap = node_index(&world, entity, "#wrap");
     assert!(state.inline_layout.contexts.contains_key(&wrap));
-    let r1 = state.layout_rect(node_index(&world, entity, "#d1")).unwrap();
-    let r2 = state.layout_rect(node_index(&world, entity, "#d2")).unwrap();
+    let r1 = state.layout_rect(&world, node_index(&world, entity, "#d1")).unwrap();
+    let r2 = state.layout_rect(&world, node_index(&world, entity, "#d2")).unwrap();
     assert!((r1.y - r2.y).abs() < 1.0 && r2.x > r1.x, "r1={r1:?} r2={r2:?}");
 
     let ibs = node_index(&world, entity, "#ibs");
     assert!(state.inline_layout.contexts.contains_key(&ibs));
-    let ib1 = state.layout_rect(node_index(&world, entity, "#ib1")).unwrap();
-    let ib2 = state.layout_rect(node_index(&world, entity, "#ib2")).unwrap();
+    let ib1 = state.layout_rect(&world, node_index(&world, entity, "#ib1")).unwrap();
+    let ib2 = state.layout_rect(&world, node_index(&world, entity, "#ib2")).unwrap();
     assert!((ib1.y - ib2.y).abs() < 0.5 && (ib2.x - (ib1.x + ib1.width)).abs() < 0.5);
 
-    let blk_span = state.layout_rect(node_index(&world, entity, "#blk-span")).unwrap();
+    let blk_span = state
+        .layout_rect(&world, node_index(&world, entity, "#blk-span"))
+        .unwrap();
     assert!(blk_span.y >= 19.5, "span with display:block starts below line: {blk_span:?}");
 }
 
@@ -66,8 +68,12 @@ fn inline_horizontal_edges_and_box_decoration_break_slice_vs_clone() {
     let (world, entity) = input_canvas(html, 400, 300);
     let state = canvas(&world, entity);
 
-    let edge_rect = state.layout_rect(node_index(&world, entity, "#edge")).unwrap();
-    let after_rect = state.layout_rect(node_index(&world, entity, "#after")).unwrap();
+    let edge_rect = state
+        .layout_rect(&world, node_index(&world, entity, "#edge"))
+        .unwrap();
+    let after_rect = state
+        .layout_rect(&world, node_index(&world, entity, "#after"))
+        .unwrap();
     assert!(
         after_rect.x >= edge_rect.x + edge_rect.width + 11.5,
         "after starts after edge margin-right: edge={edge_rect:?} after={after_rect:?}"
@@ -114,22 +120,28 @@ fn inline_pseudo_elements_and_br_wbr_behave_per_css() {
     let tag = node_index(&world, entity, "#tag");
     assert!(state.generated.get(para, acacia_ui_style::PseudoElement::Before).is_none());
     assert!(state.generated.get(tag, acacia_ui_style::PseudoElement::After).is_none());
-    assert!(state.shaped_text.contains_key(&para));
-    assert!(state.shaped_text.contains_key(&tag));
-    let tag_rect = state.layout_rect(tag).unwrap();
+    assert!(state.shaped_text(&world, para).is_some());
+    assert!(state.shaped_text(&world, tag).is_some());
+    let tag_rect = state.layout_rect(&world, tag).unwrap();
     assert!(tag_rect.x > 20.0, "para::before text shifted #tag right: {tag_rect:?}");
 
-    let trail_h = state.layout_rect(node_index(&world, entity, "#br-trail")).unwrap().height;
-    let double_h = state.layout_rect(node_index(&world, entity, "#br-double")).unwrap().height;
+    let trail_h = state
+        .layout_rect(&world, node_index(&world, entity, "#br-trail"))
+        .unwrap()
+        .height;
+    let double_h = state
+        .layout_rect(&world, node_index(&world, entity, "#br-double"))
+        .unwrap()
+        .height;
     assert!((trail_h - 20.0).abs() < 1.0, "trailing <br> adds no extra line: {trail_h}");
     assert!(double_h >= 58.0, "double <br> inserts blank line (3 lines): {double_h}");
 
     let wbr_box = node_index(&world, entity, "#wbr-box");
-    let wbr_rect = state.layout_rect(wbr_box).unwrap();
+    let wbr_rect = state.layout_rect(&world, wbr_box).unwrap();
     assert!(wbr_rect.height >= 39.0, "<wbr> allowed wrapping in narrow box: {wbr_rect:?}");
-    let wbr_node = state.dom().node(wbr_box).children[1];
+    let wbr_node = UIWorldViews::new(&world).tree(&state).children(wbr_box)[1];
     assert!(
-        !state.shaped_text.contains_key(&wbr_node),
+        state.shaped_text(&world, wbr_node).is_none(),
         "<wbr> emits no visible glyph shapes"
     );
 }
@@ -148,7 +160,10 @@ fn a_br_inside_an_inline_box_breaks_a_line_as_tall_as_that_box_says() {
     let (world, entity) = input_canvas(html, 400, 300);
     let state = canvas(&world, entity);
 
-    let height = state.layout_rect(node_index(&world, entity, "#para")).unwrap().height;
+    let height = state
+        .layout_rect(&world, node_index(&world, entity, "#para"))
+        .unwrap()
+        .height;
     assert!(
         (height - 100.0).abs() < 1.0,
         "lines of 20, 60 and 20: the blank line the span breaks takes the span's height, got {height}"
@@ -169,8 +184,12 @@ fn a_box_wraps_when_the_padding_of_the_span_around_it_does_not_fit() {
     let (world, entity) = input_canvas(html, 400, 300);
     let state = canvas(&world, entity);
 
-    let lead = state.layout_rect(node_index(&world, entity, "#lead")).unwrap();
-    let boxed = state.layout_rect(node_index(&world, entity, "#box")).unwrap();
+    let lead = state
+        .layout_rect(&world, node_index(&world, entity, "#lead"))
+        .unwrap();
+    let boxed = state
+        .layout_rect(&world, node_index(&world, entity, "#box"))
+        .unwrap();
     assert!(
         lead.width < 20.0,
         "the box alone fits after the lead, so only the padding can push it on: {lead:?}"
@@ -211,27 +230,37 @@ fn flex_baseline_and_inline_vertical_align_position_items_accurately() {
     "#;
     let (world, entity) = input_canvas(html, 500, 400);
     let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
 
     let big_id = node_index(&world, entity, "#big");
     let small_id = node_index(&world, entity, "#small");
-    let big_rect = state.layout_rect(big_id).unwrap();
-    let small_rect = state.layout_rect(small_id).unwrap();
+    let big_rect = state.layout_rect(&world, big_id).unwrap();
+    let small_rect = state.layout_rect(&world, small_id).unwrap();
     assert!(
         small_rect.y > big_rect.y + 5.0,
         "small flex item shifted down to align baselines: big={big_rect:?} small={small_rect:?}"
     );
     // A text's lines sit in its own rect, the content area of its font.
-    let baseline = |text: u32| state.layout_rect(text).unwrap().y + state.shaped_text[&text].lines[0].y;
-    let big_line_y = baseline(state.dom().node(big_id).children[0]);
-    let small_line_y = baseline(state.dom().node(small_id).children[0]);
+    let baseline = |text: Entity| {
+        state.layout_rect(&world, text).unwrap().y + view.shaped_text(text).unwrap().lines[0].y
+    };
+    let big_line_y = baseline(view.children(big_id)[0]);
+    let small_line_y = baseline(view.children(small_id)[0]);
     assert!(
         (big_line_y - small_line_y).abs() < 1.5,
         "flex align-items:baseline aligns actual text baselines: big={big_line_y} small={small_line_y}"
     );
 
-    let line_rect = state.layout_rect(node_index(&world, entity, "#line")).unwrap();
-    let top_rect = state.layout_rect(node_index(&world, entity, "#top-box")).unwrap();
-    let bottom_rect = state.layout_rect(node_index(&world, entity, "#bottom-box")).unwrap();
+    let line_rect = state
+        .layout_rect(&world, node_index(&world, entity, "#line"))
+        .unwrap();
+    let top_rect = state
+        .layout_rect(&world, node_index(&world, entity, "#top-box"))
+        .unwrap();
+    let bottom_rect = state
+        .layout_rect(&world, node_index(&world, entity, "#bottom-box"))
+        .unwrap();
     assert!((top_rect.y - line_rect.y).abs() < 0.5, "top-aligned box at line top: {top_rect:?}");
     assert!(
         ((bottom_rect.y + bottom_rect.height) - (line_rect.y + line_rect.height)).abs() < 0.5,
@@ -239,12 +268,12 @@ fn flex_baseline_and_inline_vertical_align_position_items_accurately() {
     );
     let sup_node = node_index(&world, entity, "#sup");
     let sub_node = node_index(&world, entity, "#sub");
-    let sup_text = state.dom().node(sup_node).children[0];
-    let sub_text = state.dom().node(sub_node).children[0];
-    let sup_rect = state.layout_rect(sup_node).unwrap();
-    let sub_rect = state.layout_rect(sub_node).unwrap();
-    let sup_base = sup_rect.y + state.shaped_text[&sup_text].lines[0].y;
-    let sub_base = sub_rect.y + state.shaped_text[&sub_text].lines[0].y;
+    let sup_text = view.children(sup_node)[0];
+    let sub_text = view.children(sub_node)[0];
+    let sup_rect = state.layout_rect(&world, sup_node).unwrap();
+    let sub_rect = state.layout_rect(&world, sub_node).unwrap();
+    let sup_base = sup_rect.y + view.shaped_text(sup_text).unwrap().lines[0].y;
+    let sub_base = sub_rect.y + view.shaped_text(sub_text).unwrap().lines[0].y;
     assert!(
         sup_base < sub_base - 4.0,
         "super sits visibly higher than sub: sup_base={sup_base} sub_base={sub_base}"
@@ -284,10 +313,10 @@ fn a_normal_line_height_is_the_first_fonts_ascent_descent_and_line_gap() {
         let state = canvas(&world, entity);
         let height = |selector| {
             let node = node_index(&world, entity, selector);
-            state.layout_rect(node).unwrap().height
+            state.layout_rect(&world, node).unwrap().height
         };
 
-        let style = state.style(node_index(&world, entity, "#normal"));
+        let style = state.style(&world, node_index(&world, entity, "#normal"));
         let font = state
             .font_metrics
             .unit_metrics(&style.font_family, style.font_weight, style.font_style);
@@ -332,11 +361,15 @@ fn css21_10_8_1_inline_boxes_align_against_the_box_they_are_in_by_its_font() {
     "#;
     let (world, entity) = input_canvas(html, 500, 400);
     let state = canvas(&world, entity);
-    let text_of = |selector| state.dom().node(node_index(&world, entity, selector)).children[0];
-    let baseline = |text: u32| state.layout_rect(text).unwrap().y + state.shaped_text[&text].lines[0].y;
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
+    let text_of = |selector| view.children(node_index(&world, entity, selector))[0];
+    let baseline = |text: Entity| {
+        state.layout_rect(&world, text).unwrap().y + view.shaped_text(text).unwrap().lines[0].y
+    };
     let plain = baseline(text_of("#plain"));
 
-    let style = state.style(node_index(&world, entity, "#line"));
+    let style = state.style(&world, node_index(&world, entity, "#line"));
     let font = state
         .font_metrics
         .unit_metrics(&style.font_family, style.font_weight, style.font_style);
@@ -361,7 +394,7 @@ fn css21_10_8_1_inline_boxes_align_against_the_box_they_are_in_by_its_font() {
     );
 
     // The text's box is its font's content area, not the 40px line.
-    let plain_rect = state.layout_rect(text_of("#plain")).unwrap();
+    let plain_rect = state.layout_rect(&world, text_of("#plain")).unwrap();
     assert!(
         (plain_rect.height - (ascent + descent) * 16.0).abs() < 0.5,
         "content area of 16px text: {plain_rect:?}"
@@ -392,16 +425,26 @@ fn inline_relative_position_and_definite_percentage_height() {
     let (world, entity) = input_canvas(html, 400, 300);
     let state = canvas(&world, entity);
 
-    let fill_rect = state.layout_rect(node_index(&world, entity, "#fill")).unwrap();
+    let fill_rect = state
+        .layout_rect(&world, node_index(&world, entity, "#fill"))
+        .unwrap();
     assert!(
         (fill_rect.width - 120.0).abs() < 0.5 && (fill_rect.height - 20.0).abs() < 0.5,
         "percentage-sized inline-block resolves against definite parent dimensions: {fill_rect:?}"
     );
 
-    let rel_box = state.layout_rect(node_index(&world, entity, "#rel-box")).unwrap();
-    let span_rect = state.layout_rect(node_index(&world, entity, "#rel-span")).unwrap();
-    let static_rect = state.layout_rect(node_index(&world, entity, "#static-span")).unwrap();
-    let btn_rect = state.layout_rect(node_index(&world, entity, "#rel-btn")).unwrap();
+    let rel_box = state
+        .layout_rect(&world, node_index(&world, entity, "#rel-box"))
+        .unwrap();
+    let span_rect = state
+        .layout_rect(&world, node_index(&world, entity, "#rel-span"))
+        .unwrap();
+    let static_rect = state
+        .layout_rect(&world, node_index(&world, entity, "#static-span"))
+        .unwrap();
+    let btn_rect = state
+        .layout_rect(&world, node_index(&world, entity, "#rel-btn"))
+        .unwrap();
     // An inline box's rect is its content area, which a span of the same
     // font beside it shares in static flow (CSS 2.1 §10.6.1).
     assert!(
@@ -437,30 +480,32 @@ fn inline_spans_ignore_width_height_in_block_but_blockify_in_flex_float_and_absp
     let state = canvas(&world, entity);
 
     let in_block = node_index(&world, entity, "#in-block");
-    assert_eq!(state.style(in_block).display, Display::Inline);
-    let r_block = state.layout_rect(in_block).unwrap();
+    assert_eq!(state.style(&world, in_block).display, Display::Inline);
+    let r_block = state.layout_rect(&world, in_block).unwrap();
     assert!(
         r_block.width < 100.0 && r_block.height < 30.0,
         "in-flow inline span ignores width/height: {r_block:?}"
     );
-    let block_rect = state.layout_rect(node_index(&world, entity, "#block")).unwrap();
+    let block_rect = state
+        .layout_rect(&world, node_index(&world, entity, "#block"))
+        .unwrap();
     assert!(
         block_rect.height < 30.0,
         "in-flow inline span ignores vertical margins: {block_rect:?}"
     );
 
     let in_flex = node_index(&world, entity, "#in-flex");
-    assert_eq!(state.style(in_flex).display, Display::Block);
-    let r_flex = state.layout_rect(in_flex).unwrap();
+    assert_eq!(state.style(&world, in_flex).display, Display::Block);
+    let r_flex = state.layout_rect(&world, in_flex).unwrap();
     assert!((r_flex.width - 120.0).abs() < 0.5 && (r_flex.height - 40.0).abs() < 0.5, "{r_flex:?}");
 
     let abs = node_index(&world, entity, "#abs-span");
-    assert_eq!(state.style(abs).display, Display::Block);
-    let r_abs = state.layout_rect(abs).unwrap();
+    assert_eq!(state.style(&world, abs).display, Display::Block);
+    let r_abs = state.layout_rect(&world, abs).unwrap();
     assert!((r_abs.width - 75.0).abs() < 0.5 && (r_abs.height - 25.0).abs() < 0.5, "{r_abs:?}");
 
     let flt = node_index(&world, entity, "#float-span");
-    assert_eq!(state.style(flt).display, Display::Block);
-    let r_flt = state.layout_rect(flt).unwrap();
+    assert_eq!(state.style(&world, flt).display, Display::Block);
+    let r_flt = state.layout_rect(&world, flt).unwrap();
     assert!((r_flt.width - 65.0).abs() < 0.5 && (r_flt.height - 35.0).abs() < 0.5, "{r_flt:?}");
 }

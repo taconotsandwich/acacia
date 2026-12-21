@@ -62,21 +62,19 @@ pub(crate) fn raise(
     selector: &str,
     anchor: &str,
     behavior: UIPopupBehavior,
-) -> u32 {
+) -> Entity {
     let node = node_index(world, canvas, selector);
     let against = node_index(world, canvas, anchor);
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(canvas)
-        .expect("the canvas is mounted")
-        .open_popup(node, UIPopupAnchor::Element(against), BELOW, behavior);
+    with_canvas_mut(world, canvas, |world, state| {
+        state.open_popup(world, node, UIPopupAnchor::Element(against), BELOW, behavior);
+    });
     settle_documents(world);
     ui_popup_placement_system(world);
     node
 }
 
 /// Whether `node` is still projected on `canvas`.
-pub(crate) fn up(world: &World, canvas: acacia_core::Entity, node: u32) -> bool {
+pub(crate) fn up(world: &World, canvas: acacia_core::Entity, node: Entity) -> bool {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
@@ -86,7 +84,7 @@ pub(crate) fn up(world: &World, canvas: acacia_core::Entity, node: u32) -> bool 
 }
 
 /// Every popup this frame said had closed, and why.
-pub(crate) fn closed(world: &World) -> Vec<(u32, acacia_ui_api::UIPopupReason)> {
+pub(crate) fn closed(world: &World) -> Vec<(Entity, acacia_ui_api::UIPopupReason)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()

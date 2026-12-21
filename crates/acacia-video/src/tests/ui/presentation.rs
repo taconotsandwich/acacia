@@ -37,7 +37,9 @@ fn css_fit_and_position_reach_a_surface_and_survive_unchanged_reload() {
     let style = {
         let store = world.resource::<UIDocumentStore>();
         let canvas = store.get(entity).unwrap();
-        canvas.image_style(canvas.element_handle("intro").unwrap()).unwrap()
+        canvas
+            .image_style(&world, canvas.element_handle(&world, "intro").unwrap())
+            .unwrap()
     };
     let layout = world.resource::<VideoState>().presentation(&id).image_layout(style);
     assert_eq!(layout.fit, UIObjectFit::Cover);
@@ -60,7 +62,9 @@ fn css_fit_and_position_reach_a_surface_and_survive_unchanged_reload() {
     let style = {
         let store = world.resource::<UIDocumentStore>();
         let canvas = store.get(entity).unwrap();
-        canvas.image_style(canvas.element_handle("intro").unwrap()).unwrap()
+        canvas
+            .image_style(&world, canvas.element_handle(&world, "intro").unwrap())
+            .unwrap()
     };
     assert_eq!(
         world
@@ -91,7 +95,9 @@ fn css_fit_reverts_when_rule_is_removed() {
     let style = {
         let store = world.resource::<UIDocumentStore>();
         let canvas = store.get(entity).unwrap();
-        canvas.image_style(canvas.element_handle("intro").unwrap()).unwrap()
+        canvas
+            .image_style(&world, canvas.element_handle(&world, "intro").unwrap())
+            .unwrap()
     };
     assert_eq!(
         world
@@ -107,7 +113,9 @@ fn css_fit_reverts_when_rule_is_removed() {
     let style = {
         let store = world.resource::<UIDocumentStore>();
         let canvas = store.get(entity).unwrap();
-        canvas.image_style(canvas.element_handle("intro").unwrap()).unwrap()
+        canvas
+            .image_style(&world, canvas.element_handle(&world, "intro").unwrap())
+            .unwrap()
     };
     assert_eq!(
         world
@@ -124,7 +132,8 @@ fn css_fit_reverts_when_rule_is_removed() {
 fn content(world: &World, entity: acacia_core::Entity) -> Option<UIImageSource> {
     let store = world.resource::<UIDocumentStore>();
     let canvas = store.get(entity).expect("canvas");
-    canvas.view().image_source(video_index(canvas)).cloned()
+    let views = UIWorldViews::new(world);
+    views.tree(canvas).image_source(video_index(world, canvas)).cloned()
 }
 
 /// The poster is what the element shows for as long as there is no picture, and
@@ -366,7 +375,7 @@ fn css_fitting_reaches_video_and_explicit_controls_override_one_field() {
         let store = world.resource::<UIDocumentStore>();
         let canvas = store.get(entity).unwrap();
         canvas
-            .image_style(canvas.element_handle("clip").unwrap())
+            .image_style(&world, canvas.element_handle(&world, "clip").unwrap())
             .unwrap()
     };
     assert_eq!(style.fit, UIObjectFit::ScaleDown);

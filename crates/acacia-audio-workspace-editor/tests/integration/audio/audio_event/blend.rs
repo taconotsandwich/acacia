@@ -102,10 +102,10 @@ fn handles_on_the_edges_of_the_range_show_whole_and_press_at_their_centre() {
         let center = editor.revealed_center(id);
         let store = editor.app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
-        let element = document.element_handle(id).unwrap();
+        let element = document.element_handle(&editor.app.world, id).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&editor.app.world, document, element).unwrap();
         let surface = {
-            let surface = document.element_handle("blend-surface").unwrap();
+            let surface = document.element_handle(&editor.app.world, "blend-surface").unwrap();
             acacia_ui_mount::presentation_element_rect(&editor.app.world, document, surface).unwrap()
         };
         if rect.width.get() <= 0.0 {

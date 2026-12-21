@@ -27,7 +27,7 @@ fn pressed(origin: [f32; 2], menu: Option<UIPointerButton>) -> UIPointerCapture 
         PRIMARY_WINDOW_ID,
         &at(origin),
         canvas(),
-        7,
+        Entity::new(7, 1),
         UIElementId::new(7, 1),
         press,
     );

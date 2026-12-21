@@ -13,8 +13,10 @@ macro_rules! rects {
         let store = $world.resource::<UIDocumentStore>();
         let state = store.get($entity).unwrap();
         let $rect = |id: &str| {
-            let handle = state.element_handle(id).unwrap();
-            state.layout_rect(state.resolve(handle).unwrap()).unwrap()
+            let handle = state.element_handle(&$world, id).unwrap();
+            state
+                .layout_rect(&$world, state.resolve(&$world, handle).unwrap())
+                .unwrap()
         };
     };
 }

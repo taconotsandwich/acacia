@@ -5,10 +5,10 @@ use acacia_value::Value;
 fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners_and_immediate_suppression() {
     use std::sync::{Arc, Mutex};
 
-    type HeardEvents = Arc<Mutex<Vec<(u32, UIEventId, UIEventPhase, u32)>>>;
+    type HeardEvents = Arc<Mutex<Vec<(Entity, UIEventId, UIEventPhase, u32)>>>;
 
     struct MotionListener {
-        node: u32,
+        node: Entity,
         stop: bool,
         log: HeardEvents,
     }
@@ -58,28 +58,31 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
     let muted_node = h.node("#muted");
     let blocked_node = h.node("#blocked");
     let heard: HeardEvents = Arc::default();
-    let add = |h: &mut UIAppHarness, node: u32, events: &[&str], stop: bool| {
-        let store = h.app.world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(h.canvas).unwrap();
-        let el = state.identify(node);
-        for &event_type in events {
-            state
-                .add_event_listener(
-                    el,
-                    event_type,
-                    acacia_ui_api::UIListenerOptions {
-                        capture: false.into(),
-                        passive: true.into(),
-                        once: false.into(),
-                    },
-                    Arc::new(MotionListener {
-                        node,
-                        stop,
-                        log: Arc::clone(&heard),
-                    }),
-                )
-                .unwrap();
-        }
+    let add = |h: &mut UIAppHarness, node: Entity, events: &[&str], stop: bool| {
+        let canvas = h.canvas;
+        UIDocumentStore::with_instance_mut(&mut h.app.world, canvas, |world, state| {
+            let el = state.identify(node);
+            for &event_type in events {
+                state
+                    .add_event_listener(
+                        world,
+                        el,
+                        event_type,
+                        acacia_ui_api::UIListenerOptions {
+                            capture: false.into(),
+                            passive: true.into(),
+                            once: false.into(),
+                        },
+                        Arc::new(MotionListener {
+                            node,
+                            stop,
+                            log: Arc::clone(&heard),
+                        }),
+                    )
+                    .unwrap();
+            }
+        })
+        .unwrap();
     };
     let transition_events = &["transitionstart", "transitionend", "transitioncancel"];
     let animation_events = &[
@@ -256,8 +259,10 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
     let opacity_of = |entity| {
         let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
-        let node = state.element_handle("box").unwrap();
-        state.style(state.resolve(node).unwrap()).opacity
+        let node = state.element_handle(&app.world, "box").unwrap();
+        state
+            .style(&app.world, state.resolve(&app.world, node).unwrap())
+            .opacity
     };
     assert_close(opacity_of(world_e), 0.0);
     assert_close(opacity_of(screen_e), 0.25);
@@ -305,27 +310,6 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
         #t:checked { background-color: red; }
         </style></head><body><input id="t" type="checkbox"></body></html>"#,
     );
-    let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
-        Arc::new(doc),
-        None,
-        acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
-            mode: RenderMode::ScreenSpaceOverlay,
-            scale_mode: CanvasScaleMode::ConstantPixelSize,
-            target_window: PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [200.0, 200.0],
-            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [2.0, 2.0],
-            depth_test: false,
-            face_camera: false,
-            clock: ClockId::REAL,
-        },
-    );
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,
@@ -348,6 +332,29 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
             clock: None,
         },
     );
+    let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
+        &mut app.world,
+        canvas,
+        Arc::new(doc),
+        None,
+        acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
+            mode: RenderMode::ScreenSpaceOverlay,
+            scale_mode: CanvasScaleMode::ConstantPixelSize,
+            target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [200.0, 200.0],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [2.0, 2.0],
+            depth_test: false,
+            face_camera: false,
+            clock: ClockId::REAL,
+        },
+    );
     app.world.resource_mut::<UIDocumentStore>().insert(canvas, state);
     app.update();
 
@@ -363,9 +370,9 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
     let bg = {
         let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
-        let node = state.dom().query_selector("#t").unwrap();
-        assert!(state.is_checked(node));
-        state.style(node).background_color
+        let node = state.query_selector(&app.world, "#t").unwrap();
+        assert!(state.is_checked(&app.world, node));
+        state.style(&app.world, node).background_color
     };
     assert!(
         bg.a < 0.01,
@@ -380,8 +387,8 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
     let halfway = {
         let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
-        let node = state.dom().query_selector("#t").unwrap();
-        state.style(node).background_color
+        let node = state.query_selector(&app.world, "#t").unwrap();
+        state.style(&app.world, node).background_color
     };
     assert!(
         (halfway.r - 0.5).abs() < 0.02 && (halfway.a - 0.5).abs() < 0.02,
@@ -429,9 +436,7 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
     let frac_node = h.node("#frac");
     let single_node = h.node("#single");
     let neg_node = h.node("#neg");
-    {
-        let store = h.app.world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(h.canvas).unwrap();
+    UIDocumentStore::with_instance_mut(&mut h.app.world, h.canvas, |world, state| {
         let options = acacia_ui_api::UIListenerOptions {
             capture: false.into(),
             passive: true.into(),
@@ -440,7 +445,7 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
         let tr_el = state.identify(tr_node);
         for event_type in ["transitionstart", "transitionend", "transitioncancel"] {
             state
-                .add_event_listener(tr_el, event_type, options, Arc::new(NoopListener))
+                .add_event_listener(world, tr_el, event_type, options, Arc::new(NoopListener))
                 .unwrap();
         }
         for node in [multi_node, frac_node, single_node, neg_node] {
@@ -452,11 +457,12 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
                 "animationcancel",
             ] {
                 state
-                    .add_event_listener(el, event_type, options, Arc::new(NoopListener))
+                    .add_event_listener(world, el, event_type, options, Arc::new(NoopListener))
                     .unwrap();
             }
         }
-    }
+    })
+    .unwrap();
     let op_subj = opacity_id().value();
     let pulse_subj = UIActionId::from_name("pulse").value();
 
@@ -543,7 +549,7 @@ fn css_material_transitions_and_keyframes_restore() {
             .resource::<UIDocumentStore>()
             .get(h.canvas)
             .unwrap()
-            .style(node)
+            .style(h.world(), node)
             .material_properties
             .get("mix")
             .cloned()

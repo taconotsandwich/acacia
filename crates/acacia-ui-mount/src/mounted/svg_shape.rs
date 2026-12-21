@@ -1,11 +1,11 @@
-use super::{MountedDom, MountedUIInstance};
+use acacia_core::Entity;
+use acacia_ecs::World;
+
+use super::MountedUIInstance;
+use crate::components::{UIElement, UILayoutState};
+use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order};
 
 /// Parses an SVG `viewBox="min-x min-y width height"` attribute.
-///
-/// Commas and ASCII whitespace separate the four numbers per SVG 2. Returns
-/// `Some([min_x, min_y, width, height])` when all four numbers are finite and
-/// `width` / `height` are nonnegative (`0.0` signals an empty viewBox that
-/// disables rendering).
 pub fn parse_svg_view_box(raw: &str) -> Option<[f32; 4]> {
     let mut parts = raw
         .split(|c: char| c == ',' || c.is_ascii_whitespace())
@@ -28,8 +28,8 @@ pub fn parse_svg_view_box(raw: &str) -> Option<[f32; 4]> {
 }
 
 /// Computes `[width, height]` from explicit positive SVG attributes or `viewBox`.
-pub(crate) fn svg_intrinsic_size(view: MountedDom<'_>, idx: u32) -> Option<[f32; 2]> {
-    if let (Some(w_raw), Some(h_raw)) = (view.value(idx, "width"), view.value(idx, "height"))
+pub(crate) fn svg_intrinsic_size(view: UITreeView<'_, '_>, entity: Entity) -> Option<[f32; 2]> {
+    if let (Some(w_raw), Some(h_raw)) = (view.value(entity, "width"), view.value(entity, "height"))
         && let (Ok(w), Ok(h)) = (
             w_raw.trim().strip_suffix("px").unwrap_or(w_raw.trim()).parse::<f32>(),
             h_raw.trim().strip_suffix("px").unwrap_or(h_raw.trim()).parse::<f32>(),
@@ -41,12 +41,12 @@ pub(crate) fn svg_intrinsic_size(view: MountedDom<'_>, idx: u32) -> Option<[f32;
     {
         return Some([w, h]);
     }
-    let vb = parse_svg_view_box(view.value(idx, "viewBox")?)?;
+    let vb = parse_svg_view_box(view.value(entity, "viewBox")?)?;
     (vb[2] > 0.0 && vb[3] > 0.0).then_some([vb[2], vb[3]])
 }
 
-fn attr_f32(view: MountedDom<'_>, idx: u32, name: &str, default: f32) -> Option<f32> {
-    match view.value(idx, name) {
+fn attr_f32(view: UITreeView<'_, '_>, entity: Entity, name: &str, default: f32) -> Option<f32> {
+    match view.value(entity, name) {
         None => Some(default),
         Some(raw) => {
             let trimmed = raw.trim();
@@ -57,10 +57,10 @@ fn attr_f32(view: MountedDom<'_>, idx: u32, name: &str, default: f32) -> Option<
     }
 }
 
-fn has_svg_ancestor(view: MountedDom<'_>, idx: u32) -> bool {
-    let mut current = view.parent(idx);
+fn has_svg_ancestor(view: UITreeView<'_, '_>, entity: Entity) -> bool {
+    let mut current = view.parent(entity);
     while let Some(anc) = current {
-        if view.node(anc).tag == "svg" {
+        if view.tag(anc) == "svg" {
             return true;
         }
         current = view.parent(anc);
@@ -70,16 +70,16 @@ fn has_svg_ancestor(view: MountedDom<'_>, idx: u32) -> bool {
 
 /// Converts `<circle>`, `<line>`, and `<rect>` elements inside `<svg>` into
 /// equivalent SVG path `d` strings at mount time.
-pub(crate) fn synthesize_svg_shape_path(view: MountedDom<'_>, idx: u32) -> Option<String> {
-    let tag = view.node(idx).tag.as_str();
-    if !matches!(tag, "circle" | "line" | "rect") || !has_svg_ancestor(view, idx) {
+pub(crate) fn synthesize_svg_shape_path(view: UITreeView<'_, '_>, entity: Entity) -> Option<String> {
+    let tag = view.tag(entity);
+    if !matches!(tag, "circle" | "line" | "rect") || !has_svg_ancestor(view, entity) {
         return None;
     }
     match tag {
         "circle" => {
-            let cx = attr_f32(view, idx, "cx", 0.0)?;
-            let cy = attr_f32(view, idx, "cy", 0.0)?;
-            let r = attr_f32(view, idx, "r", 0.0)?;
+            let cx = attr_f32(view, entity, "cx", 0.0)?;
+            let cy = attr_f32(view, entity, "cy", 0.0)?;
+            let r = attr_f32(view, entity, "r", 0.0)?;
             if r <= 0.0 {
                 return None;
             }
@@ -91,21 +91,21 @@ pub(crate) fn synthesize_svg_shape_path(view: MountedDom<'_>, idx: u32) -> Optio
             ))
         }
         "line" => {
-            let x1 = attr_f32(view, idx, "x1", 0.0)?;
-            let y1 = attr_f32(view, idx, "y1", 0.0)?;
-            let x2 = attr_f32(view, idx, "x2", 0.0)?;
-            let y2 = attr_f32(view, idx, "y2", 0.0)?;
+            let x1 = attr_f32(view, entity, "x1", 0.0)?;
+            let y1 = attr_f32(view, entity, "y1", 0.0)?;
+            let x2 = attr_f32(view, entity, "x2", 0.0)?;
+            let y2 = attr_f32(view, entity, "y2", 0.0)?;
             Some(format!("M {x1} {y1} L {x2} {y2}"))
         }
         "rect" => {
-            let x = attr_f32(view, idx, "x", 0.0)?;
-            let y = attr_f32(view, idx, "y", 0.0)?;
-            let width = attr_f32(view, idx, "width", 0.0)?;
-            let height = attr_f32(view, idx, "height", 0.0)?;
+            let x = attr_f32(view, entity, "x", 0.0)?;
+            let y = attr_f32(view, entity, "y", 0.0)?;
+            let width = attr_f32(view, entity, "width", 0.0)?;
+            let height = attr_f32(view, entity, "height", 0.0)?;
             if width <= 0.0 || height <= 0.0 {
                 return None;
             }
-            let rx_raw = attr_f32(view, idx, "rx", 0.0)?;
+            let rx_raw = attr_f32(view, entity, "rx", 0.0)?;
             if rx_raw <= 0.0 {
                 return Some(format!("M {x} {y} H {} V {} H {x} Z", x + width, y + height));
             }
@@ -132,20 +132,28 @@ pub(crate) fn synthesize_svg_shape_path(view: MountedDom<'_>, idx: u32) -> Optio
 }
 
 impl MountedUIInstance {
-    pub(crate) fn refresh_svg_shape_path(&mut self, idx: u32) {
-        let path = synthesize_svg_shape_path(self.view(), idx);
-        self.nodes[idx as usize].svg_path = path;
+    pub(crate) fn refresh_svg_shape_path(&self, world: &mut World, entity: Entity) {
+        let path = {
+            let views = UIWorldViews::new(world);
+            synthesize_svg_shape_path(views.tree(self), entity)
+        };
+        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+            layout.svg_path = path;
+        }
     }
 
-    pub(crate) fn mark_svg_descendants_paint_dirty(&mut self, svg_idx: u32) {
-        let mut stack = self.dom.nodes[svg_idx as usize].children.clone();
-        while let Some(child) = stack.pop() {
-            let tag = self.dom.nodes[child as usize].tag.as_str();
-            if matches!(tag, "path" | "circle" | "line" | "rect") {
-                self.nodes[child as usize].mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+    pub(crate) fn mark_svg_descendants_paint_dirty(&mut self, world: &mut World, svg: Entity) {
+        let descendants = collect_pre_order(world, svg);
+        for child in descendants.into_iter().skip(1) {
+            let is_shape = world
+                .get::<UIElement>(child)
+                .is_some_and(|el| matches!(el.tag.as_str(), "path" | "circle" | "line" | "rect"));
+            if is_shape {
+                if let Some(layout) = world.get_component_mut::<UILayoutState>(child) {
+                    layout.mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+                }
                 self.geometry_cache.remove(child);
             }
-            stack.extend_from_slice(&self.dom.nodes[child as usize].children);
         }
     }
 }

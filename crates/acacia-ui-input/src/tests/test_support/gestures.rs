@@ -73,11 +73,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     drive_contacts(&mut world, &[(1, [20.0, 40.0], true)]);
     route_frame(&mut world);
 
-    let offset = canvas(&world, entity)
-        .view()
-        .live_node(scroller)
+    let offset = world
+        .get::<acacia_ui_mount::components::UILayoutState>(scroller)
         .unwrap()
-        .state()
         .scroll_offset;
     assert_eq!(offset[0], 0.0, "`touch-action: pan-y` scrolls nothing horizontally");
     assert!(

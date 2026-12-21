@@ -14,7 +14,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
     let high = node_index(&world, entity, "#high");
     assert_eq!(
-        hit_test_canvas_at(&canvas(&world, entity), [10.0, 10.0]),
+        hit_test_canvas_at(&world, &canvas(&world, entity), [10.0, 10.0]),
         Some(high),
         "the highest z-index sibling should receive the hit"
     );
@@ -94,15 +94,15 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let pos0 = node_index(&world, entity, "#pos0");
     let pos1 = node_index(&world, entity, "#pos1");
     // (35, 35) overlaps #pos1 (z:5), #pos0 (auto), #neg (-1), #sc: #pos1 wins.
-    assert_eq!(hit_test_canvas_at(&state, [35.0, 35.0]), Some(pos1));
+    assert_eq!(hit_test_canvas_at(&world, &state, [35.0, 35.0]), Some(pos1));
     // (22, 22) overlaps #pos0 (auto), #neg (-1), #sc (outside #pos1): #pos0 wins.
-    assert_eq!(hit_test_canvas_at(&state, [22.0, 22.0]), Some(pos0));
+    assert_eq!(hit_test_canvas_at(&world, &state, [22.0, 22.0]), Some(pos0));
     // (12, 12) overlaps #block (Step 3) and #neg (Step 2): in-flow block wins over negative z-index.
-    assert_eq!(hit_test_canvas_at(&state, [12.0, 12.0]), Some(block));
+    assert_eq!(hit_test_canvas_at(&world, &state, [12.0, 12.0]), Some(block));
     // (85, 15) is outside #block (w:80) and #pos0/#pos1, inside #neg (Step 2) and #sc (Step 1): #neg wins.
-    assert_eq!(hit_test_canvas_at(&state, [85.0, 15.0]), Some(neg));
+    assert_eq!(hit_test_canvas_at(&world, &state, [85.0, 15.0]), Some(neg));
     // Outside children, inside #sc.
-    assert_eq!(hit_test_canvas_at(&state, [150.0, 150.0]), Some(sc));
+    assert_eq!(hit_test_canvas_at(&world, &state, [150.0, 150.0]), Some(sc));
 }
 
 #[test]
@@ -134,17 +134,17 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let s_second = node_index(&world, entity, "#s_second");
     let f_first = node_index(&world, entity, "#f_first");
     let g_first = node_index(&world, entity, "#g_first");
-    let r1 = state.layout_rect(s_first).expect("s1");
-    let r2 = state.layout_rect(s_second).expect("s2");
+    let r1 = state.layout_rect(&world, s_first).expect("s1");
+    let r2 = state.layout_rect(&world, s_second).expect("s2");
     assert_eq!(
         r2.y, r1.y,
         "negative margin overlaps s_first and s_second: r1={r1:?} r2={r2:?}"
     );
     // Static non-flex/grid ignores z-index: source-order later #s_second stays on top of #s_first.
-    assert_eq!(hit_test_canvas_at(&state, [10.0, 10.0]), Some(s_second));
+    assert_eq!(hit_test_canvas_at(&world, &state, [10.0, 10.0]), Some(s_second));
     // Flex and grid items honor z-index without explicit position != static.
-    assert_eq!(hit_test_canvas_at(&state, [30.0, 50.0]), Some(f_first));
-    assert_eq!(hit_test_canvas_at(&state, [30.0, 90.0]), Some(g_first));
+    assert_eq!(hit_test_canvas_at(&world, &state, [30.0, 50.0]), Some(f_first));
+    assert_eq!(hit_test_canvas_at(&world, &state, [30.0, 90.0]), Some(g_first));
 }
 
 #[test]
@@ -174,9 +174,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let piercer = node_index(&world, entity, "#piercer");
     let cover = node_index(&world, entity, "#cover");
     // #plain_parent does NOT establish a stacking context (z-index: auto), so #piercer competes at root -> beats #mid.
-    assert_eq!(hit_test_canvas_at(&state, [20.0, 20.0]), Some(piercer));
+    assert_eq!(hit_test_canvas_at(&world, &state, [20.0, 20.0]), Some(piercer));
     // #trapped_parent has `isolation: isolate`, trapping #trapped (z:99) beneath sibling #cover (z:1).
-    assert_eq!(hit_test_canvas_at(&state, [120.0, 20.0]), Some(cover));
+    assert_eq!(hit_test_canvas_at(&world, &state, [120.0, 20.0]), Some(cover));
 }
 
 #[test]

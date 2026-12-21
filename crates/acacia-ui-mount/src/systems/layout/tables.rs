@@ -1,22 +1,28 @@
-use crate::MountedUIInstance;
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_layout::computed_to_taffy;
 use acacia_ui_style::LengthPercentageAuto;
+
+use crate::MountedUIInstance;
+use crate::components::UILayoutState;
+use crate::ecs_dom::UIWorldViews;
 
 enum ResolvedColumnWidth {
     Fixed(f32),
     Auto,
 }
 
-fn col_nodes(state: &MountedUIInstance, table_view: u32) -> Vec<u32> {
-    let view = state.view();
+fn col_nodes(world: &World, state: &MountedUIInstance, table_view: Entity) -> Vec<Entity> {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
     let mut cols = Vec::new();
     for &child in view.children(table_view) {
-        let tag = view.node(child).tag.as_str();
+        let tag = view.tag(child);
         if tag == "col" {
             cols.push(child);
         } else if tag == "colgroup" {
             for &col in view.children(child) {
-                if view.node(col).tag == "col" {
+                if view.tag(col) == "col" {
                     cols.push(col);
                 }
             }
@@ -39,15 +45,15 @@ fn resolved_width(style_width: LengthPercentageAuto, table_width: f32) -> Option
     }
 }
 
-pub fn prepare(state: &mut MountedUIInstance) {
-    super::table_boxes::sync(state);
+pub fn prepare(world: &World, state: &mut MountedUIInstance) {
+    super::table_boxes::sync(world, state);
     for table_index in 0..state.tables.len() {
         let table_view = state.tables[table_index].view;
-        let Some(parent) = state.view().live_node(table_view).and_then(|n| n.state().taffy_node) else {
+        let Some(parent) = world.get::<UILayoutState>(table_view).and_then(|l| l.taffy_node) else {
             continue;
         };
         let width = state.layout_tree.layout(parent).width;
-        let cols = col_nodes(state, table_view);
+        let cols = col_nodes(world, state, table_view);
         let widths: Vec<ResolvedColumnWidth> = state.tables[table_index]
             .columns
             .iter()
@@ -55,8 +61,8 @@ pub fn prepare(state: &mut MountedUIInstance) {
             .map(|(col_idx, column)| {
                 let col_w = cols
                     .get(col_idx)
-                    .and_then(|&col| resolved_width(state.style(col).width, width));
-                let header_w = resolved_width(state.style(column.header).width, width);
+                    .and_then(|&col| resolved_width(state.style(world, col).width, width));
+                let header_w = resolved_width(state.style(world, column.header).width, width);
                 match col_w.or(header_w) {
                     Some(px) => ResolvedColumnWidth::Fixed(px),
                     None => ResolvedColumnWidth::Auto,
@@ -88,6 +94,8 @@ pub fn prepare(state: &mut MountedUIInstance) {
             continue;
         }
         let updates = {
+            let views = UIWorldViews::new(world);
+            let tree = views.tree(state);
             let projection = state.collections.projection(view).expect("checked projection");
             let mut updates = Vec::new();
             for (column, col_width) in state.tables[table_index].columns.iter().zip(widths) {
@@ -95,15 +103,18 @@ pub fn prepare(state: &mut MountedUIInstance) {
                     ResolvedColumnWidth::Fixed(value) => value,
                     ResolvedColumnWidth::Auto => available / auto_count.max(1) as f32,
                 };
-                let cells = projection.mounted.iter().map(|(_, item)| item.root + column.cell);
+                let cells = projection
+                    .mounted
+                    .iter()
+                    .filter_map(|(_, item)| item.nodes.get(column.cell as usize).copied());
                 for node in std::iter::once(column.header).chain(cells) {
-                    let Some(live) = state.view().live_node(node) else {
+                    let Some(id) = tree.taffy_node(node) else {
                         continue;
                     };
-                    let Some(id) = live.state().taffy_node else {
+                    let Some(computed) = tree.try_style(node) else {
                         continue;
                     };
-                    let mut style = computed_to_taffy(live.style());
+                    let mut style = computed_to_taffy(computed);
                     style.box_sizing = taffy::BoxSizing::BorderBox;
                     style.size.width = taffy::Dimension::length(width);
                     style.min_size.width = taffy::LengthPercentageAuto::length(width);
@@ -122,7 +133,7 @@ pub fn prepare(state: &mut MountedUIInstance) {
     }
 }
 
-pub fn settle(state: &MountedUIInstance) -> bool {
+pub fn settle(world: &World, state: &MountedUIInstance) -> bool {
     state.tables.iter().any(|table| {
         let Some(view) = state
             .collection_views
@@ -134,7 +145,7 @@ pub fn settle(state: &MountedUIInstance) -> bool {
         let Some(projection) = state.collections.projection(view) else {
             return false;
         };
-        let Some(parent) = state.view().live_node(table.view).and_then(|n| n.state().taffy_node) else {
+        let Some(parent) = world.get::<UILayoutState>(table.view).and_then(|l| l.taffy_node) else {
             return false;
         };
         (state.layout_tree.layout(parent).width - projection.table_width).abs() > 0.01

@@ -71,7 +71,10 @@ fn asymmetric_windows_lay_out_and_resolve_media_queries_independently() {
     let mut world = two_display_world();
     let doc = crate::test_support::document(multi_window_responsive_doc());
     let mut mount_scaled = |window| {
+        let entity = world.spawn();
         let state = build_canvas_state_from_doc(
+            &mut world,
+            entity,
             &doc,
             None,
             UICanvasBuildConfig {
@@ -92,7 +95,6 @@ fn asymmetric_windows_lay_out_and_resolve_media_queries_independently() {
                 clock: acacia_core::ClockId::REAL,
             },
         );
-        let entity = world.spawn();
         world.resource_mut::<UIDocumentStore>().insert(entity, state);
         entity
     };

@@ -114,7 +114,7 @@ impl Rig {
     /// The shell element `id`, if the shell has one.
     pub fn element(&self, id: &str) -> Option<UIElementId> {
         let store = self.app.world.resource::<UIDocumentStore>();
-        store.get(self.canvas)?.element_handle(id)
+        store.get(self.canvas)?.element_handle(&self.app.world, id)
     }
 
     /// The center of `element`, where a pointer aims at it.

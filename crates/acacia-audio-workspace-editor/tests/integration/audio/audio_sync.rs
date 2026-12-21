@@ -144,7 +144,8 @@ impl EventDocument {
         };
         let store = editor.app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
-        !presentation_hidden(document, document.element_handle(id).unwrap()).unwrap_or(true)
+        let element = document.element_handle(&editor.app.world, id).unwrap();
+        !presentation_hidden(&editor.app.world, document, element).unwrap_or(true)
     }
 
     /// The line the mounted document draws.

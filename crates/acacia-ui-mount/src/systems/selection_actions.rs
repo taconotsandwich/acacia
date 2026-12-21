@@ -7,26 +7,38 @@ use acacia_ui_api::{
 };
 
 pub fn publish(
+    world: &World,
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: u32,
-    selection: &MountedSelection,
-    modifiers: UIActionModifiers,
-) {
-    publish_with_key(state, stream, canvas, element, selection, modifiers, UIEventKey::change);
-}
-
-/// Publish `<select>` selection edits: `input` followed immediately by `change`.
-pub fn publish_select(
-    state: &MountedUIInstance,
-    mut stream: Option<&mut UIActionSink<'_>>,
-    canvas: Entity,
-    element: u32,
+    element: Entity,
     selection: &MountedSelection,
     modifiers: UIActionModifiers,
 ) {
     publish_with_key(
+        world,
+        state,
+        stream,
+        canvas,
+        element,
+        selection,
+        modifiers,
+        UIEventKey::change,
+    );
+}
+
+/// Publish `<select>` selection edits: `input` followed immediately by `change`.
+pub fn publish_select(
+    world: &World,
+    state: &MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
+    canvas: Entity,
+    element: Entity,
+    selection: &MountedSelection,
+    modifiers: UIActionModifiers,
+) {
+    publish_with_key(
+        world,
         state,
         stream.as_deref_mut(),
         canvas,
@@ -35,14 +47,25 @@ pub fn publish_select(
         modifiers,
         UIEventKey::input,
     );
-    publish_with_key(state, stream, canvas, element, selection, modifiers, UIEventKey::change);
+    publish_with_key(
+        world,
+        state,
+        stream,
+        canvas,
+        element,
+        selection,
+        modifiers,
+        UIEventKey::change,
+    );
 }
 
+#[allow(clippy::too_many_arguments)]
 fn publish_with_key(
+    world: &World,
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: u32,
+    element: Entity,
     selection: &MountedSelection,
     modifiers: UIActionModifiers,
     make_key: fn(UIPropertyId) -> UIEventKey,
@@ -65,16 +88,13 @@ fn publish_with_key(
     let Some(keys) = stream.push_slice(&keys) else {
         return;
     };
-    // A selection is two properties, and each one that moved is its own
-    // change: the position when there is one, and the keys when there are any.
-    // A selection that holds neither still reports its keys, so clearing one
-    // is not silent.
     let mut emit = |property: UIPropertyId, value: UIValue| {
         super::push_ui_event(
+            world,
             state,
             Some(&mut *stream),
             canvas,
-            super::UIActionSource::new(state, element),
+            super::UIActionSource::new(world, state, element),
             state.target_window,
             make_key(property),
             modifiers,
@@ -93,6 +113,7 @@ fn publish_with_key(
 }
 
 pub fn flush(
+    world: &World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
@@ -102,10 +123,11 @@ pub fn flush(
         return;
     };
     for pending in std::mem::take(&mut state.pending_selections) {
-        let Ok(element) = state.resolve(pending.id) else {
+        let Ok(element) = state.resolve(world, pending.id) else {
             continue;
         };
         publish(
+            world,
             state,
             Some(&mut *stream),
             canvas,
@@ -114,34 +136,33 @@ pub fn flush(
             modifiers,
         );
     }
-    flush_text(state, stream, canvas, modifiers);
+    flush_text(world, state, stream, canvas, modifiers);
 }
 
-/// Publish each text field whose selection ended somewhere other than where it
-/// started. The change names the property and carries no value: a range is
-/// read back as `text-selection`, which is where it stands now.
+/// Publish each text field whose selection ended somewhere other than where it started.
 fn flush_text(
+    world: &World,
     state: &mut MountedUIInstance,
     stream: &mut UIActionSink<'_>,
     canvas: Entity,
     modifiers: UIActionModifiers,
 ) {
     for pending in std::mem::take(&mut state.pending_text_selections) {
-        let Ok(control) = state.resolve(pending.id) else {
+        let Ok(control) = state.resolve(world, pending.id) else {
             continue;
         };
-        // A field recycled since it moved has nothing left to report.
-        let Some(field) = state.text_field(control) else {
+        let Some(field) = state.text_field(world, control) else {
             continue;
         };
         if pending.edited || field.selection() == pending.before {
             continue;
         }
         super::push_ui_event(
+            world,
             state,
             Some(&mut *stream),
             canvas,
-            super::UIActionSource::new(state, control),
+            super::UIActionSource::new(world, state, control),
             state.target_window,
             UIEventKey::change(UIPropertyId::TEXT_SELECTION),
             modifiers,
@@ -160,7 +181,7 @@ pub fn flush_world(world: &World) {
     };
     let mut stream = crate::action_events::UIActionSink::new(&mut stream_queue);
     for (&canvas, state) in store.iter_mut() {
-        super::focus_actions::flush(state, &mut stream, canvas);
-        flush(state, Some(&mut stream), canvas, UIActionModifiers::EMPTY);
+        super::focus_actions::flush(world, state, &mut stream, canvas);
+        flush(world, state, Some(&mut stream), canvas, UIActionModifiers::EMPTY);
     }
 }

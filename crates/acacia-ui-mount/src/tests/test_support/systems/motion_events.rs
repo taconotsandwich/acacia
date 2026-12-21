@@ -17,9 +17,9 @@ html, body { margin: 0; padding: 0; }
 </div>
 </body></html>"#;
 
-pub type Heard = (u32, UIEventId, UIEventPhase, u32);
+pub type Heard = (Entity, UIEventId, UIEventPhase, u32);
 
-pub fn moving(_outer: &str, _inner: &str) -> (World, Entity, [u32; 3]) {
+pub fn moving(_outer: &str, _inner: &str) -> (World, Entity, [Entity; 3]) {
     let (mut world, entity) = input_canvas(PAGE, 200, 200);
     crate::motion::ensure_property_port(&mut world);
     world.insert_resource(acacia_app::Time::new());
@@ -44,7 +44,7 @@ pub fn fade() -> u32 {
     UIActionId::from_name("fade").value()
 }
 
-pub fn publish_motion(world: &mut World, entity: Entity, node: u32, key: UIEventKey) -> Vec<Heard> {
+pub fn publish_motion(world: &mut World, entity: Entity, node: Entity, key: UIEventKey) -> Vec<Heard> {
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     let element = state(world, entity).identify(node);
     let backend: &'static dyn UIPropertyBackend = world.resource::<UIPropertyPort>().backend();
@@ -69,8 +69,8 @@ pub fn listener_delivery_and_suppression() {
     use std::sync::{Arc, Mutex};
 
     struct MotionRecorder {
-        received: Arc<Mutex<Vec<u32>>>,
-        node: u32,
+        received: Arc<Mutex<Vec<Entity>>>,
+        node: Entity,
         stop: bool,
     }
 
@@ -93,11 +93,12 @@ pub fn listener_delivery_and_suppression() {
 
     let opacity_id = acacia_ui_style::longhand_id("opacity").expect("a canonical longhand");
     let (mut world, entity, [_, boxed, spin]) = moving("", "");
-    let received: Arc<Mutex<Vec<u32>>> = Arc::default();
+    let received: Arc<Mutex<Vec<Entity>>> = Arc::default();
     for node in [boxed, spin] {
-        let el = state(&mut world, entity).identify(node);
-        state(&mut world, entity)
-            .add_event_listener(
+        with_canvas_mut(&mut world, entity, |world, st| {
+            let el = st.identify(node);
+            st.add_event_listener(
+                world,
                 el,
                 "transitionstart",
                 acacia_ui_api::UIListenerOptions {
@@ -112,6 +113,7 @@ pub fn listener_delivery_and_suppression() {
                 }),
             )
             .unwrap();
+        });
     }
     assert_eq!(
         publish_motion(
@@ -146,11 +148,12 @@ pub fn listener_delivery_and_suppression() {
 
     // Stop propagation blocks ancestor listeners for the stopped phase only.
     let (mut world, entity, [outer, boxed, _]) = moving("", "");
-    let received: Arc<Mutex<Vec<u32>>> = Arc::default();
-    let outer_el = state(&mut world, entity).identify(outer);
-    let box_el = state(&mut world, entity).identify(boxed);
-    state(&mut world, entity)
-        .add_event_listener(
+    let received: Arc<Mutex<Vec<Entity>>> = Arc::default();
+    with_canvas_mut(&mut world, entity, |world, st| {
+        let outer_el = st.identify(outer);
+        let box_el = st.identify(boxed);
+        st.add_event_listener(
+            world,
             outer_el,
             "animationstart",
             acacia_ui_api::UIListenerOptions {
@@ -165,8 +168,8 @@ pub fn listener_delivery_and_suppression() {
             }),
         )
         .unwrap();
-    state(&mut world, entity)
-        .add_event_listener(
+        st.add_event_listener(
+            world,
             box_el,
             "animationstart",
             acacia_ui_api::UIListenerOptions {
@@ -181,6 +184,7 @@ pub fn listener_delivery_and_suppression() {
             }),
         )
         .unwrap();
+    });
     assert_eq!(
         publish_motion(
             &mut world,
@@ -279,7 +283,7 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
     let mut world = World::new();
     let entity = world.spawn();
     let mut store = UIDocumentStore::new();
-    store.insert(entity, build_test_state(&doc, None));
+    store.insert(entity, build_test_state_on(&mut world, entity, &doc, None));
     world.insert_resource(store);
     world.insert_resource(UIMotionPort::new(&HOST));
     ui_style_resolution_system(&mut world);
@@ -297,8 +301,12 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
     );
     drop(rec);
 
-    let box_el = state(&mut world, entity).element_handle("box").unwrap();
-    let idx = state(&mut world, entity).resolve(box_el).unwrap();
+    let (box_el, idx) = {
+        let st = canvas(&world, entity);
+        let box_el = st.element_handle(&world, "box").unwrap();
+        let idx = st.resolve(&world, box_el).unwrap();
+        (box_el, idx)
+    };
     let backend = world.resource::<UIPropertyPort>().backend();
     backend.apply_track_writes(
         &mut world,
@@ -313,9 +321,11 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
         }],
         &[],
     );
-    assert_eq!(state(&mut world, entity).style(idx).opacity, 0.25);
+    assert_eq!(canvas(&world, entity).style(&world, idx).opacity, 0.25);
     assert_eq!(
-        state(&mut world, entity).compositor_opacity.get(&idx).copied(),
+        world
+            .get::<crate::components::UIComputedStyle>(idx)
+            .and_then(|s| s.compositor_opacity),
         Some(0.25)
     );
 }

@@ -36,7 +36,8 @@ fn item(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, id:
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
-            document.element_handle(collection).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, collection).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             id,
         )
@@ -53,10 +54,12 @@ fn focused(app: &App, entity: acacia_core::Entity) -> Option<UIElementId> {
 }
 
 fn focus(app: &mut App, entity: acacia_core::Entity, element: UIElementId) {
-    {
-        let store = app.world.resource_mut::<UIDocumentStore>();
-        acacia_ui_mount::try_presentation_focus(store.get_mut(entity).unwrap(), None, entity, element).unwrap();
-    }
+    app.world
+        .resource_scope::<UIDocumentStore, _>(|world, store| {
+            acacia_ui_mount::try_presentation_focus(world, store.get_mut(entity).unwrap(), None, entity, element)
+                .unwrap();
+        })
+        .unwrap();
     run_until_idle(app);
     assert_eq!(focused(app, entity), Some(element));
 }
@@ -71,7 +74,11 @@ fn window_shortcuts_follow_keyboard_focus_instead_of_the_last_press() {
     assert_eq!(notifications::toasts(&app, entity).len(), 1);
     let world = {
         let store = app.world.resource::<UIDocumentStore>();
-        store.get(entity).unwrap().element_handle("world-input").unwrap()
+        store
+            .get(entity)
+            .unwrap()
+            .element_handle(&app.world, "world-input")
+            .unwrap()
     };
 
     focus(&mut app, entity, world);
@@ -271,7 +278,11 @@ fn native_menu_accelerators_follow_the_focused_declared_binding() {
     );
     let world = {
         let store = app.world.resource::<UIDocumentStore>();
-        store.get(entity).unwrap().element_handle("world-input").unwrap()
+        store
+            .get(entity)
+            .unwrap()
+            .element_handle(&app.world, "world-input")
+            .unwrap()
     };
     focus(&mut app, entity, world);
     assert!(accelerator(&app).is_some());
@@ -325,7 +336,7 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
     run_until_idle(&mut app);
     let deep = {
         let store = app.world.resource::<UIDocumentStore>();
-        store.get(child).unwrap().element_handle("deep").unwrap()
+        store.get(child).unwrap().element_handle(&app.world, "deep").unwrap()
     };
     focus(&mut app, child, deep);
     assert_eq!(

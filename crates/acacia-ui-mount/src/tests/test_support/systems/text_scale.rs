@@ -15,10 +15,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #label { display: flex; color: #ffffff; font-size: 16px; line-height: 20px; }
 </style></head><body><div id="label">Ag</div></body></html>"#;
 
-/// DOM index of the text child under `#label`, which is where its shape lives.
-pub fn scaled_text_node(world: &World, entity: acacia_core::Entity) -> u32 {
+/// Entity of the text child under `#label`, which is where its shape lives.
+pub fn scaled_text_node(world: &World, entity: acacia_core::Entity) -> acacia_core::Entity {
     let label = node_index(world, entity, "#label");
-    canvas(world, entity).dom()
+    let state = canvas(world, entity);
+    let views = crate::ecs_dom::UIWorldViews::new(world);
+    views
+        .tree(&state)
         .direct_text_nodes(label)
         .next()
         .expect("#label should carry a text child")
@@ -27,11 +30,10 @@ pub fn scaled_text_node(world: &World, entity: acacia_core::Entity) -> u32 {
 pub fn shaped_glyphs(
     world: &World,
     entity: acacia_core::Entity,
-    node: u32,
+    node: acacia_core::Entity,
 ) -> Vec<acacia_text::ShapedGlyph> {
     canvas(world, entity)
-        .shaped_text
-        .get(&node)
+        .shaped_text(world, node)
         .map(|shape| {
             shape
                 .lines
@@ -42,10 +44,9 @@ pub fn shaped_glyphs(
         .unwrap_or_default()
 }
 
-pub fn shaped_line_heights(world: &World, entity: acacia_core::Entity, node: u32) -> Vec<f32> {
+pub fn shaped_line_heights(world: &World, entity: acacia_core::Entity, node: acacia_core::Entity) -> Vec<f32> {
     canvas(world, entity)
-        .shaped_text
-        .get(&node)
+        .shaped_text(world, node)
         .map(|shape| shape.lines.iter().map(|line| line.line_height).collect())
         .unwrap_or_default()
 }
@@ -71,9 +72,10 @@ pub fn text_rendering_selects_sdf_for_geometric_precision_and_world_space() {
     let (screen_world, screen_entity) = input_canvas(screen_small_doc, 200, 100);
     let is_sdf = |world: &World, entity: acacia_core::Entity, selector: &str| {
         let el = node_index(world, entity, selector);
-        let text_node = canvas(world, entity).dom().direct_text_nodes(el).next().unwrap();
         let instance = canvas(world, entity);
-        let shape = instance.shaped_text.get(&text_node).unwrap();
+        let views = crate::ecs_dom::UIWorldViews::new(world);
+        let text_node = views.tree(&instance).direct_text_nodes(el).next().unwrap();
+        let shape = instance.shaped_text(world, text_node).unwrap();
         (shape.sdf, shape.lines[0].glyphs[0].sdf_px_range)
     };
     assert_eq!(is_sdf(&screen_world, screen_entity, "#auto"), (false, 0.0));

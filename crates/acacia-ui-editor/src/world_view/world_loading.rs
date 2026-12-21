@@ -27,28 +27,32 @@ pub(super) fn apply_runtime_ui_snapshots(
         }
 
         acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system(world);
-        let store = world
-            .get_resource_mut::<acacia_ui_mount::UIDocumentStore>()
-            .ok_or(acacia_editor_host::world_view::WorldViewError::MissingUIDocumentStore)?;
-        for (entity, snapshot) in resolved {
-            let restored = match store.get_mut(entity) {
-                Some(state) => acacia_ui_mount::snapshot::restore(state, &snapshot.presentation).map_err(|error| {
-                    format!(
-                        "runtime UICanvas node {} has an invalid document snapshot: {error}",
-                        snapshot.node_id
-                    )
-                }),
-                None => Err(format!(
-                    "runtime UICanvas node {} is not mounted in the Game View renderer",
-                    snapshot.node_id
-                )),
-            };
-            if let Err(error) = restored
-                && skipped_runtime_nodes.insert(snapshot.node_id)
-            {
-                errors.push(error);
-            }
+        if world.get_resource::<acacia_ui_mount::UIDocumentStore>().is_none() {
+            return Err(acacia_editor_host::world_view::WorldViewError::MissingUIDocumentStore);
         }
+        world.resource_scope::<acacia_ui_mount::UIDocumentStore, _>(|world, store| {
+            for (entity, snapshot) in resolved {
+                let restored = match store.get_mut(entity) {
+                    Some(state) => {
+                        acacia_ui_mount::snapshot::restore(world, state, &snapshot.presentation).map_err(|error| {
+                            format!(
+                                "runtime UICanvas node {} has an invalid document snapshot: {error}",
+                                snapshot.node_id
+                            )
+                        })
+                    }
+                    None => Err(format!(
+                        "runtime UICanvas node {} is not mounted in the Game View renderer",
+                        snapshot.node_id
+                    )),
+                };
+                if let Err(error) = restored
+                    && skipped_runtime_nodes.insert(snapshot.node_id)
+                {
+                    errors.push(error);
+                }
+            }
+        });
         reported(errors)
     }
 }

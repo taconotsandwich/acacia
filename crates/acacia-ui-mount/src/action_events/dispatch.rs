@@ -1,30 +1,24 @@
-//! Listener slots backed by `acacia-events::ListenerSlots`, and DOM
-//! propagation routed through `acacia-events::propagate`.
+//! UI event listener registration and DOM propagation backed directly by
+//! `acacia_events::EventListeners` and `acacia_events::dispatch_on_parent_chain`.
 
+use std::any::Any;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use acacia_ecs::{Entity, World};
 use acacia_events::{
-    DispatchPhase, EngineEventQueue, ListenerId, ListenerOptions, ListenerSlot, ListenerSlots, PropagationOutcome,
-    propagate,
+    DispatchPhase, EngineEventQueue, EntityEventCallback, EntityEventContext, EventListeners, ListenerId,
+    ListenerOptions, PropagationOutcome, ancestor_chain, dispatch_on_parent_chain, propagate,
 };
 use acacia_ui_api::{
-    AbiType, UIBool, UICommandError, UIDispatchOutcome, UIDispatchPhase, UIElementId, UIEventKey, UIEventRecord,
-    UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, dom_event_name,
-    is_dom_event_name,
+    AbiType, UIBool, UICommandError, UIDispatchOutcome, UIDispatchPhase, UIElementId, UIEventKey, UIListenerCall,
+    UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, dom_event_name, is_dom_event_name,
 };
 
 use super::{BorrowedSource, DeliveryTarget, UIAction, UIActionSource, action_for_delivery};
+use crate::components::{element_id_to_entity, entity_to_element_id};
 use crate::{MountedUIInstance, UIDocumentStore};
-
-type SlotKey = (u64, u32);
-type UIListenerSlot = ListenerSlot<Arc<dyn UIListenerCallback>>;
-
-fn slot_key(element: UIElementId) -> SlotKey {
-    (element.slot, element.generation)
-}
 
 fn to_listener_id(id: UIListenerId) -> Option<ListenerId> {
     ListenerId::from_raw(id.value())
@@ -58,176 +52,264 @@ const fn to_ui_dispatch_phase(phase: DispatchPhase) -> UIDispatchPhase {
     }
 }
 
-/// The listener slots of one mounted instance, keyed by the element they
-/// were registered on and stored in `acacia-events::ListenerSlots`.
-#[derive(Default)]
-pub(crate) struct ListenerTable {
-    slots: ListenerSlots<SlotKey, Arc<dyn UIListenerCallback>>,
+/// Payload carried through [`dispatch_on_parent_chain`] for UI events.
+struct UIDispatchPayload {
+    action: UIAction,
+    target_source: UIActionSource,
+    arena: Vec<u8>,
+    frame: u64,
 }
 
-impl ListenerTable {
-    pub(crate) fn has_any_on(&self, element: UIElementId) -> bool {
-        !self.slots.on(slot_key(element)).is_empty()
+/// Adapter storing a [`UIListenerCallback`] inside [`EventListeners`].
+struct UIEntityListenerCallback {
+    canvas: Entity,
+    inner: Arc<dyn UIListenerCallback>,
+}
+
+impl EntityEventCallback for UIEntityListenerCallback {
+    fn call(&self, world: &mut World, event: &dyn Any, context: EntityEventContext, outcome: &mut PropagationOutcome) {
+        let Some(payload) = event.downcast_ref::<UIDispatchPayload>() else {
+            return;
+        };
+        if self.canvas != payload.action.canvas {
+            return;
+        }
+        let current_element = entity_to_element_id(context.current_target);
+        let Some((record, arena)) = action_for_delivery(
+            DeliveryTarget {
+                frame: payload.frame,
+                sequence: 0,
+                current_target: current_element,
+                target: BorrowedSource::from(&payload.target_source),
+                dispatch_phase: to_ui_dispatch_phase(context.phase),
+            },
+            &payload.action,
+            &payload.arena,
+            Vec::new(),
+        ) else {
+            return;
+        };
+        let mut ui_outcome = UIDispatchOutcome {
+            default_prevented: outcome.default_prevented,
+            propagation_stopped: outcome.propagation_stopped,
+            immediate_propagation_stopped: outcome.immediate_propagation_stopped,
+        };
+        self.inner.call(
+            world,
+            UIListenerCall {
+                canvas: payload.action.canvas,
+                options: to_ui_options(context.options),
+                action: record,
+                arena: &arena,
+            },
+            &mut ui_outcome,
+        );
+        outcome.default_prevented = ui_outcome.default_prevented;
+        outcome.propagation_stopped = ui_outcome.propagation_stopped;
+        outcome.immediate_propagation_stopped = ui_outcome.immediate_propagation_stopped;
     }
 
-    pub(crate) fn contains(&self, element: UIElementId, listener: UIListenerId) -> bool {
-        let Some(id) = to_listener_id(listener) else {
+    fn as_any(&self) -> Option<&dyn Any> {
+        Some(self)
+    }
+}
+
+/// Remove `listener` from `entity` in `world`'s [`EventListeners`].
+pub(crate) fn remove_entity_listener(world: &mut World, entity: Entity, listener: UIListenerId) -> bool {
+    let Some(id) = to_listener_id(listener) else {
+        return false;
+    };
+    world
+        .get_resource_mut::<EventListeners>()
+        .is_some_and(|listeners| listeners.remove(entity, id))
+}
+
+/// Whether `entity` holds `listener` in `world`'s [`EventListeners`].
+pub(crate) fn has_entity_listener(world: &World, entity: Entity, listener: UIListenerId) -> bool {
+    let Some(id) = to_listener_id(listener) else {
+        return false;
+    };
+    world
+        .get_resource::<EventListeners>()
+        .is_some_and(|listeners| listeners.contains(entity, id))
+}
+
+/// Whether `entity` holds any listener slot in `world`'s [`EventListeners`].
+pub(crate) fn has_any_entity_listener(world: &World, entity: Entity) -> bool {
+    world
+        .get_resource::<EventListeners>()
+        .is_some_and(|listeners| listeners.has_any_on(entity))
+}
+
+/// Remove every UI listener owned by `owner` (or only `instance`) from
+/// `world`'s [`EventListeners`].
+pub(crate) fn remove_listeners_of(world: &mut World, owner: UIListenerHostKind, instance: Option<u64>) {
+    let Some(listeners) = world.get_resource_mut::<EventListeners>() else {
+        return;
+    };
+    listeners.remove_where(|slot| {
+        let Some(ui_cb) = slot
+            .callback
+            .as_any()
+            .and_then(|any| any.downcast_ref::<UIEntityListenerCallback>())
+        else {
             return false;
         };
-        self.slots.on(slot_key(element)).iter().any(|entry| entry.id == id)
-    }
-
-    fn add(
-        &mut self,
-        element: UIElementId,
-        event_type: &str,
-        options: UIListenerOptions,
-        callback: Arc<dyn UIListenerCallback>,
-    ) -> UIListenerId {
-        let id = self
-            .slots
-            .add(slot_key(element), event_type, to_event_options(options), 0, callback);
-        to_ui_listener_id(id)
-    }
-
-    fn remove(&mut self, element: UIElementId, listener: UIListenerId) -> bool {
-        let Some(id) = to_listener_id(listener) else {
-            return false;
-        };
-        self.slots.remove(slot_key(element), id)
-    }
-
-    /// Drop every slot on `element`, which is leaving the tree.
-    pub(crate) fn remove_element(&mut self, element: UIElementId) {
-        self.slots.remove_target(slot_key(element));
-    }
-
-    fn remove_owned_by(&mut self, owner: UIListenerHostKind, instance: Option<u64>) {
-        self.slots.remove_where(|entry| {
-            entry.callback.owner() == owner
-                && instance.is_none_or(|instance| entry.callback.owner_instance() == Some(instance))
-        });
-    }
-
-    fn has_any_for_type(&self, event_type: &str) -> bool {
-        !self.slots.is_empty() && self.slots.has_any_for_type(event_type)
-    }
-
-    fn has_listener(&self, element: UIElementId, event_type: &str, capture: Option<bool>, active_only: bool) -> bool {
-        self.slots
-            .has_listener(slot_key(element), event_type, capture, active_only)
-    }
-
-    fn snapshot(&self, element: UIElementId, event_type: &str, capture: bool) -> Vec<UIListenerSlot> {
-        self.slots
-            .on(slot_key(element))
-            .iter()
-            .filter(|entry| entry.hears(event_type) && entry.options.capture == capture)
-            .cloned()
-            .collect()
-    }
-
-    fn take_if_live(&mut self, element: UIElementId, id: ListenerId, once: bool) -> bool {
-        self.slots.take_if_live(slot_key(element), id, once)
-    }
+        ui_cb.inner.owner() == owner && instance.is_none_or(|wanted| ui_cb.inner.owner_instance() == Some(wanted))
+    });
 }
 
 impl MountedUIInstance {
-    /// Install `callback` for DOM `event_type` on a live element and return
-    /// the id of its slot. The slot owns the callback from here; a refused
-    /// listener drops it.
+    /// Install `callback` for DOM `event_type` on a live element in `world`'s
+    /// [`EventListeners`] and return its slot id.
     pub fn add_event_listener(
         &mut self,
+        world: &mut World,
         element: UIElementId,
         event_type: &str,
         options: UIListenerOptions,
         callback: Arc<dyn UIListenerCallback>,
     ) -> Result<UIListenerId, UICommandError> {
-        self.resolve(element)?;
+        let entity = self.resolve(world, element)?;
         if !is_dom_event_name(event_type) {
             return Err(UICommandError::TransactionRejected);
         }
-        Ok(self.code_listeners.add(element, event_type, options, callback))
+        let wrapped: Arc<dyn EntityEventCallback> = Arc::new(UIEntityListenerCallback {
+            canvas: self.canvas,
+            inner: callback,
+        });
+        let id = EventListeners::ensure_mut(world).add(entity, event_type, to_event_options(options), 0, wrapped);
+        Ok(to_ui_listener_id(id))
     }
 
-    /// Remove the listener `listener` from `element`, dropping its slot and
-    /// with it the callable, once no call of it is in flight.
-    pub fn remove_event_listener(&mut self, element: UIElementId, listener: UIListenerId) -> bool {
-        self.code_listeners.remove(element, listener)
+    /// Install `callback` for DOM `event_type` on a live element using shared
+    /// [`World`] access when [`EventListeners`] is already installed.
+    pub fn add_event_listener_in_world(
+        &self,
+        world: &World,
+        element: UIElementId,
+        event_type: &str,
+        options: UIListenerOptions,
+        callback: Arc<dyn UIListenerCallback>,
+    ) -> Result<UIListenerId, UICommandError> {
+        let entity = self.resolve(world, element)?;
+        if !is_dom_event_name(event_type) {
+            return Err(UICommandError::TransactionRejected);
+        }
+        let Some(mut listeners) = world.resources().borrow_mut::<EventListeners>() else {
+            return Err(UICommandError::TransactionRejected);
+        };
+        let wrapped: Arc<dyn EntityEventCallback> = Arc::new(UIEntityListenerCallback {
+            canvas: self.canvas,
+            inner: callback,
+        });
+        let id = listeners.add(entity, event_type, to_event_options(options), 0, wrapped);
+        Ok(to_ui_listener_id(id))
     }
 
-    /// Remove every listener `owner` owns, or only those of its `instance`.
-    pub(crate) fn remove_listeners_of(&mut self, owner: UIListenerHostKind, instance: Option<u64>) {
-        self.code_listeners.remove_owned_by(owner, instance);
+    /// Remove `listener` from `element` in `world`'s [`EventListeners`].
+    pub fn remove_event_listener(&mut self, world: &mut World, element: UIElementId, listener: UIListenerId) -> bool {
+        let Ok(entity) = self.resolve(world, element) else {
+            return false;
+        };
+        remove_entity_listener(world, entity, listener)
     }
 
-    pub(crate) fn has_code_listener(&self, source: &UIActionSource, key: UIEventKey, active_only: bool) -> bool {
+    /// Remove `listener` from `element` using shared [`World`] access.
+    pub fn remove_event_listener_in_world(&self, world: &World, element: UIElementId, listener: UIListenerId) -> bool {
+        let Ok(entity) = self.resolve(world, element) else {
+            return false;
+        };
+        let Some(id) = to_listener_id(listener) else {
+            return false;
+        };
+        world
+            .resources()
+            .borrow_mut::<EventListeners>()
+            .is_some_and(|mut listeners| listeners.remove(entity, id))
+    }
+
+    pub(crate) fn has_code_listener(
+        &self,
+        world: &World,
+        source: &UIActionSource,
+        key: UIEventKey,
+        active_only: bool,
+    ) -> bool {
         let Some(event_type) = dom_event_name(key.id, key.phase) else {
             return false;
         };
-        if !self.code_listeners.has_any_for_type(event_type) {
-            return false;
-        }
-        for &ancestor in source.ancestors.iter().rev() {
-            if self
-                .code_listeners
-                .has_listener(ancestor, event_type, Some(true), active_only)
-            {
-                return true;
-            }
-        }
-        if self
-            .code_listeners
-            .has_listener(source.element, event_type, None, active_only)
-        {
-            return true;
-        }
-        if !key.id.bubbles(key.phase) {
-            return false;
-        }
-        for &ancestor in &source.ancestors {
-            if self
-                .code_listeners
-                .has_listener(ancestor, event_type, Some(false), active_only)
-            {
-                return true;
-            }
-        }
-        false
-    }
-
-    pub(crate) fn has_code_listener_on_node(&self, node: u32, key: UIEventKey, active_only: bool) -> bool {
-        let Some(event_type) = dom_event_name(key.id, key.phase) else {
+        let Some(listeners) = world.get_resource::<EventListeners>() else {
             return false;
         };
-        if !self.code_listeners.has_any_for_type(event_type) {
+        if !listeners.has_any_for_type(event_type) {
             return false;
         }
-        let target = self.identify(node);
-        if self.code_listeners.has_listener(target, event_type, None, active_only) {
-            return true;
+        if world.is_alive(source.node) {
+            return has_entity_path_listener(world, &listeners, source.node, event_type, key, active_only);
         }
         let bubbles = key.id.bubbles(key.phase);
-        let view = self.view();
-        let mut ancestor = view.live_node(node).and_then(|live| live.parent());
-        while let Some(index) = ancestor {
-            let Some(live) = view.live_node(index) else {
-                break;
+        for &ancestor_id in source.ancestors.iter().rev() {
+            let Some(ancestor) = element_id_to_entity(ancestor_id) else {
+                continue;
             };
-            if !live.node().is_select_picker {
-                let element = self.identify(index);
-                let capture = if bubbles { None } else { Some(true) };
-                if self
-                    .code_listeners
-                    .has_listener(element, event_type, capture, active_only)
-                {
-                    return true;
-                }
+            if world.is_alive(ancestor) && listeners.has_listener(ancestor, event_type, Some(true), active_only) {
+                return true;
             }
-            ancestor = live.parent();
+        }
+        if !bubbles {
+            return false;
+        }
+        for &ancestor_id in &source.ancestors {
+            let Some(ancestor) = element_id_to_entity(ancestor_id) else {
+                continue;
+            };
+            if world.is_alive(ancestor) && listeners.has_listener(ancestor, event_type, Some(false), active_only) {
+                return true;
+            }
         }
         false
     }
+
+    pub(crate) fn has_code_listener_on_node(
+        &self,
+        world: &World,
+        node: Entity,
+        key: UIEventKey,
+        active_only: bool,
+    ) -> bool {
+        let Some(event_type) = dom_event_name(key.id, key.phase) else {
+            return false;
+        };
+        let Some(listeners) = world.get_resource::<EventListeners>() else {
+            return false;
+        };
+        if !listeners.has_any_for_type(event_type) {
+            return false;
+        }
+        has_entity_path_listener(world, &listeners, node, event_type, key, active_only)
+    }
+}
+
+fn has_entity_path_listener(
+    world: &World,
+    listeners: &EventListeners,
+    node: Entity,
+    event_type: &str,
+    key: UIEventKey,
+    active_only: bool,
+) -> bool {
+    if listeners.has_listener(node, event_type, None, active_only) {
+        return true;
+    }
+    let bubbles = key.id.bubbles(key.phase);
+    let capture = if bubbles { None } else { Some(true) };
+    for ancestor in ancestor_chain(world, node) {
+        if listeners.has_listener(ancestor, event_type, capture, active_only) {
+            return true;
+        }
+    }
+    false
 }
 
 pub(super) struct PendingEvent {
@@ -276,150 +358,100 @@ pub fn dispatch_next(world: &mut World) -> Option<(Entity, u64, UIDispatchOutcom
 }
 
 fn dispatch(world: &mut World, mut pending: PendingEvent) -> UIDispatchOutcome {
-    let PendingEvent { action, source, arena } = &mut pending;
-    if let Some(store) = world.get_resource::<UIDocumentStore>()
-        && let Some(state) = store.get(action.canvas)
-        && let Ok(node) = state.resolve(source.element)
-    {
-        source.ancestors = UIActionSource::ancestors_of(state, node);
-    }
-    let Some(event_type) = dom_event_name(action.key.id, action.key.phase) else {
+    let Some(event_type) = dom_event_name(pending.action.key.id, pending.action.key.phase) else {
         return UIDispatchOutcome::default();
     };
-    let ancestors = source.ancestors.clone();
-    let target = source.element;
-    let bubbles = action.key.id.bubbles(action.key.phase);
-    let step_ctx = DispatchStep {
-        action,
-        target_source: source,
-        event_type,
-        arena,
+    let Some(frame) = world.get_resource::<EngineEventQueue>().map(|queue| queue.frame()) else {
+        return UIDispatchOutcome::default();
     };
-    let prop_outcome = propagate(
-        &ancestors,
-        target,
-        bubbles,
-        |current_element, phase, capture, outcome| {
-            deliver(
+    let target = pending.source.node;
+    let bubbles = pending.action.key.id.bubbles(pending.action.key.phase);
+    if world.is_alive(target) {
+        if let Some(store) = world.get_resource::<UIDocumentStore>()
+            && let Some(state) = store.get(pending.action.canvas)
+        {
+            pending.source.ancestors = UIActionSource::ancestors_of(world, state, target);
+        }
+        let payload = UIDispatchPayload {
+            action: pending.action,
+            target_source: pending.source,
+            arena: pending.arena,
+            frame,
+        };
+        let prop_outcome = dispatch_on_parent_chain(world, target, event_type, bubbles, &payload);
+        return UIDispatchOutcome {
+            default_prevented: prop_outcome.default_prevented,
+            propagation_stopped: prop_outcome.propagation_stopped,
+            immediate_propagation_stopped: prop_outcome.immediate_propagation_stopped,
+        };
+    }
+
+    // Target was despawned after capture; still propagate across any captured
+    // ancestors that remain alive.
+    let captured_ancestors: Vec<Entity> = pending
+        .source
+        .ancestors
+        .iter()
+        .filter_map(|&id| element_id_to_entity(id))
+        .filter(|&entity| world.is_alive(entity))
+        .collect();
+    if captured_ancestors.is_empty() {
+        return UIDispatchOutcome::default();
+    }
+    let payload = UIDispatchPayload {
+        action: pending.action,
+        target_source: pending.source,
+        arena: pending.arena,
+        frame,
+    };
+    let prop_outcome = propagate(&captured_ancestors, target, bubbles, |node, phase, capture, outcome| {
+        if !world.is_alive(node) {
+            return;
+        }
+        let matching: Vec<(ListenerId, ListenerOptions, Arc<dyn EntityEventCallback>)> = {
+            let Some(listeners) = world.get_resource::<EventListeners>() else {
+                return;
+            };
+            listeners
+                .on(node)
+                .iter()
+                .filter(|slot| slot.hears(event_type) && slot.options.capture == capture)
+                .map(|slot| (slot.id, slot.options, Arc::clone(&slot.callback)))
+                .collect()
+        };
+        for (id, options, callback) in matching {
+            if outcome.immediate_propagation_stopped {
+                break;
+            }
+            if !world.is_alive(node) {
+                return;
+            }
+            let live = world.get_resource_mut::<EventListeners>().is_some_and(|listeners| {
+                let exists = listeners.contains(node, id);
+                if exists && options.once {
+                    listeners.remove(node, id);
+                }
+                exists
+            });
+            if !live {
+                continue;
+            }
+            callback.call(
                 world,
-                &step_ctx,
-                current_element,
-                to_ui_dispatch_phase(phase),
-                capture,
+                &payload,
+                EntityEventContext {
+                    target,
+                    current_target: node,
+                    phase,
+                    options,
+                },
                 outcome,
             );
-        },
-    );
+        }
+    });
     UIDispatchOutcome {
         default_prevented: prop_outcome.default_prevented,
         propagation_stopped: prop_outcome.propagation_stopped,
         immediate_propagation_stopped: prop_outcome.immediate_propagation_stopped,
     }
-}
-
-struct DispatchStep<'a> {
-    action: &'a UIAction,
-    target_source: &'a UIActionSource,
-    event_type: &'a str,
-    arena: &'a [u8],
-}
-
-fn deliver(
-    world: &mut World,
-    step: &DispatchStep<'_>,
-    current_element: UIElementId,
-    phase: UIDispatchPhase,
-    capture: bool,
-    outcome: &mut PropagationOutcome,
-) {
-    let listeners = {
-        let Some(store) = world.get_resource::<UIDocumentStore>() else {
-            return;
-        };
-        let Some(state) = store.get(step.action.canvas) else {
-            return;
-        };
-        if state.resolve(current_element).is_err() {
-            return;
-        }
-        state.code_listeners.snapshot(current_element, step.event_type, capture)
-    };
-    if listeners.is_empty() {
-        return;
-    }
-    let Some(frame) = world.get_resource::<EngineEventQueue>().map(|queue| queue.frame()) else {
-        return;
-    };
-    let Some((event, arena)) = action_for_delivery(
-        DeliveryTarget {
-            frame,
-            sequence: 0,
-            current_target: current_element,
-            target: BorrowedSource::from(step.target_source),
-            dispatch_phase: phase,
-        },
-        step.action,
-        step.arena,
-        Vec::new(),
-    ) else {
-        return;
-    };
-    dispatch_calls(world, step.action, current_element, listeners, event, &arena, outcome);
-}
-
-/// Call the listeners collected when dispatch reached `element`, in order.
-///
-/// Each is called only while its slot is still on the node, so a listener an
-/// earlier one removed is skipped; a `once` slot is removed before its call.
-/// The call holds its own clone of the callback and no store borrow, so a
-/// listener may remove itself, its node or the whole document.
-fn dispatch_calls(
-    world: &mut World,
-    action: &UIAction,
-    element: UIElementId,
-    listeners: Vec<UIListenerSlot>,
-    event: UIEventRecord,
-    arena: &[u8],
-    outcome: &mut PropagationOutcome,
-) {
-    let mut ui_outcome = UIDispatchOutcome {
-        default_prevented: outcome.default_prevented,
-        propagation_stopped: outcome.propagation_stopped,
-        immediate_propagation_stopped: outcome.immediate_propagation_stopped,
-    };
-    for listener in listeners {
-        if ui_outcome.immediate_propagation_stopped {
-            break;
-        }
-        {
-            let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
-                break;
-            };
-            let Some(state) = store.get_mut(action.canvas) else {
-                break;
-            };
-            if state.resolve(element).is_err() {
-                break;
-            }
-            if !state
-                .code_listeners
-                .take_if_live(element, listener.id, listener.options.once)
-            {
-                continue;
-            }
-        }
-        listener.callback.call(
-            world,
-            UIListenerCall {
-                canvas: action.canvas,
-                options: to_ui_options(listener.options),
-                action: event,
-                arena,
-            },
-            &mut ui_outcome,
-        );
-    }
-    outcome.default_prevented = ui_outcome.default_prevented;
-    outcome.propagation_stopped = ui_outcome.propagation_stopped;
-    outcome.immediate_propagation_stopped = ui_outcome.immediate_propagation_stopped;
 }

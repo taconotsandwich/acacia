@@ -92,23 +92,28 @@ impl SkeletalClipFixture {
 
     fn element(&self, id: &str) -> acacia_ui_api::UIElementId {
         let store = self.app.world.resource::<UIDocumentStore>();
-        store.get(self.entity).unwrap().element_handle(id).unwrap()
+        store
+            .get(self.entity)
+            .unwrap()
+            .element_handle(&self.app.world, id)
+            .unwrap()
     }
 
     fn text(&self, id: &str) -> String {
         let store = self.app.world.resource::<UIDocumentStore>();
-        acacia_ui_mount::presentation_text(store.get(self.entity).unwrap(), self.element(id)).unwrap()
+        acacia_ui_mount::presentation_text(&self.app.world, store.get(self.entity).unwrap(), self.element(id)).unwrap()
     }
 
     fn output(&self, row: &str) -> Option<String> {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         let value = document.collection_item_handle(
-            document.element_handle("animation-outputs").unwrap(),
+            &self.app.world,
+            document.element_handle(&self.app.world, "animation-outputs").unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(row.into()),
             "animation-output-value",
         )?;
-        acacia_ui_mount::presentation_text(document, value).ok()
+        acacia_ui_mount::presentation_text(&self.app.world, document, value).ok()
     }
 
     fn lanes(&self) -> Vec<String> {

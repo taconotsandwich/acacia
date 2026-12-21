@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
 use acacia_ui_layout::LayoutTree;
@@ -20,8 +21,9 @@ use super::geometry::stacking::{
 };
 use super::inert::is_inert;
 use super::{authoring_screen_camera_target, canvas_layout_size, screen_camera_viewport_for_state, ui_frame_context};
+use crate::ecs_dom::{UITreeView, UIWorldViews};
+use crate::mounted::MountedUIInstance;
 use crate::mounted::generated::GeneratedBoxes;
-use crate::mounted::{MountedDom, MountedUIInstance};
 
 #[derive(Clone, Copy)]
 struct HitTestRect {
@@ -47,8 +49,8 @@ impl HitTestRect {
     }
 }
 
-struct HitTestContext<'a> {
-    tree: MountedDom<'a>,
+struct HitTestContext<'a, 'w> {
+    tree: UITreeView<'a, 'w>,
     layout_tree: &'a LayoutTree,
     inline_layout: &'a crate::canvas_state::InlineLayoutState,
     generated: &'a GeneratedBoxes,
@@ -64,15 +66,14 @@ fn push_clip_shapes(clips: &mut ClipTree, mut parent: ClipId, shapes: &[ClipShap
 }
 
 fn hit_test_placement(
-    context: &HitTestContext<'_>,
+    context: &HitTestContext<'_, '_>,
     clips: &mut ClipTree,
     sc_clip: ClipId,
     placement: &NodePlacement,
-    hit: &mut impl FnMut(u32, bool),
+    hit: &mut impl FnMut(Entity, bool),
 ) {
     let idx = placement.idx;
-    let node = context.tree.node(idx);
-    if !node.is_element() {
+    if !context.tree.is_element(idx) {
         return;
     }
     let Some(inverse) = placement.coordinates.transform.inverse() else {
@@ -126,7 +127,12 @@ fn hit_test_placement(
 /// Whether `point` is on an inline box the generated content of `idx` forms
 /// in its lines, which hits `idx` as the rest of its content does; `layout`
 /// is the box the fragments of those boxes are relative to.
-fn on_inline_generated_box(context: &HitTestContext<'_>, idx: u32, layout: acacia_core::Rect, point: [f32; 2]) -> bool {
+fn on_inline_generated_box(
+    context: &HitTestContext<'_, '_>,
+    idx: Entity,
+    layout: acacia_core::Rect,
+    point: [f32; 2],
+) -> bool {
     PseudoElement::BOXES.into_iter().any(|slot| {
         context
             .inline_layout
@@ -149,11 +155,11 @@ fn on_inline_generated_box(context: &HitTestContext<'_>, idx: u32, layout: acaci
 }
 
 fn hit_test_generated(
-    context: &HitTestContext<'_>,
+    context: &HitTestContext<'_, '_>,
     clips: &mut ClipTree,
     sc_clip: ClipId,
     placed: &GeneratedBoxPlacement,
-    hit: &mut impl FnMut(u32, bool),
+    hit: &mut impl FnMut(Entity, bool),
 ) {
     let Some(box_) = context.generated.get(placed.owner, placed.slot) else {
         return;
@@ -189,11 +195,11 @@ fn hit_test_generated(
 }
 
 fn hit_test_inline(
-    context: &HitTestContext<'_>,
+    context: &HitTestContext<'_, '_>,
     clips: &mut ClipTree,
     sc_clip: ClipId,
     entry: &InlineEntry,
-    hit: &mut impl FnMut(u32, bool),
+    hit: &mut impl FnMut(Entity, bool),
 ) {
     match entry {
         InlineEntry::OwnerDirectText(_) | InlineEntry::TextNode(_) => {}
@@ -209,22 +215,22 @@ fn hit_test_inline(
 }
 
 fn hit_test_scope(
-    context: &HitTestContext<'_>,
+    context: &HitTestContext<'_, '_>,
     clips: &mut ClipTree,
     sc_clip: ClipId,
     scope: &PaintScope,
-    hit: &mut impl FnMut(u32, bool),
+    hit: &mut impl FnMut(Entity, bool),
 ) {
     hit_test_placement(context, clips, sc_clip, &scope.root, hit);
     hit_test_scope_contents(context, clips, sc_clip, scope, hit);
 }
 
 fn hit_test_scope_contents(
-    context: &HitTestContext<'_>,
+    context: &HitTestContext<'_, '_>,
     clips: &mut ClipTree,
     sc_clip: ClipId,
     scope: &PaintScope,
-    hit: &mut impl FnMut(u32, bool),
+    hit: &mut impl FnMut(Entity, bool),
 ) {
     for block in &scope.blocks {
         match block {
@@ -250,14 +256,12 @@ fn hit_test_scope_contents(
     }
 }
 
-/// Walk `plan` in CSS 2.1 Appendix E 7-step paint order, handing `hit` every
-/// box holding the context's point bottom-first.
 fn hit_test_stacking_context(
-    context: &HitTestContext<'_>,
+    context: &HitTestContext<'_, '_>,
     clips: &mut ClipTree,
     base_clip: ClipId,
     plan: &StackingContextPlan,
-    hit: &mut impl FnMut(u32, bool),
+    hit: &mut impl FnMut(Entity, bool),
 ) {
     let mut sc_clip = push_clip_shapes(clips, base_clip, &plan.parent_clips);
     if let Some(shape) = &plan.clip_path {
@@ -279,9 +283,9 @@ fn hit_test_stacking_context(
     }
 }
 
-pub fn hit_test_canvas_at(state: &MountedUIInstance, canvas_position: [f32; 2]) -> Option<u32> {
+pub fn hit_test_canvas_at(world: &World, state: &MountedUIInstance, canvas_position: [f32; 2]) -> Option<Entity> {
     let mut hovered_node = None;
-    walk_boxes_at(state, canvas_position, |idx, hittable| {
+    walk_boxes_at(world, state, canvas_position, |idx, hittable| {
         if hittable {
             hovered_node = Some(idx);
         }
@@ -289,10 +293,10 @@ pub fn hit_test_canvas_at(state: &MountedUIInstance, canvas_position: [f32; 2]) 
     hovered_node
 }
 
-/// Whether `canvas_position` is on one of `state`'s open popups.
-pub fn on_open_popup(state: &MountedUIInstance, canvas_position: [f32; 2]) -> bool {
-    let view = state.view();
-    let mut walked = hit_test_canvas_at(state, canvas_position);
+pub fn on_open_popup(world: &World, state: &MountedUIInstance, canvas_position: [f32; 2]) -> bool {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    let mut walked = hit_test_canvas_at(world, state, canvas_position);
     while let Some(node) = walked {
         if view.is_open_popup(node) {
             return true;
@@ -302,19 +306,17 @@ pub fn on_open_popup(state: &MountedUIInstance, canvas_position: [f32; 2]) -> bo
     false
 }
 
-/// Whether `popup`'s `::backdrop` accepts pointer hit-testing.
-fn backdrop_is_hittable(view: MountedDom<'_>, popup: u32) -> bool {
-    view.parts.get(popup, PseudoElement::Backdrop).is_none_or(|style| {
+fn backdrop_is_hittable(view: UITreeView<'_, '_>, popup: Entity) -> bool {
+    view.part_style(popup, PseudoElement::Backdrop).is_none_or(|style| {
         style.display != Display::None
             && style.visibility == Visibility::Visible
             && style.pointer_events != PointerEvents::None
     })
 }
 
-/// Whether `canvas_position` lands inside `popup`'s own rendered box (or one of
-/// its descendants), excluding its `::backdrop`.
-pub fn on_popup_box(state: &MountedUIInstance, popup: u32, canvas_position: [f32; 2]) -> bool {
-    let view = state.view();
+pub fn on_popup_box(world: &World, state: &MountedUIInstance, popup: Entity, canvas_position: [f32; 2]) -> bool {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
     if !view.is_displayed(popup) {
         return false;
     }
@@ -331,7 +333,6 @@ pub fn on_popup_box(state: &MountedUIInstance, popup: u32, canvas_position: [f32
         layout_tree: context.layout_tree,
         inline_layout: context.inline_layout,
         generated: Some(&state.generated),
-        compositor_opacity: Some(&state.compositor_opacity),
     };
     let Some(plan) = collect_stacking_context(sources, popup, crate::systems::coordinates::ChildSpace::root(), true)
     else {
@@ -347,14 +348,17 @@ pub fn on_popup_box(state: &MountedUIInstance, popup: u32, canvas_position: [f32
     hit_box
 }
 
-/// Hand `hit` every box that holds `canvas_position`, bottom first. A box in
-/// an inert subtree is handed as one the pointer cannot reach, so a hit falls
-/// through it to what lies beneath (HTML §6.3).
-pub fn walk_boxes_at(state: &MountedUIInstance, canvas_position: [f32; 2], mut reach: impl FnMut(u32, bool)) {
-    let view = state.view();
-    let mut hit = |node: u32, reachable: bool| reach(node, reachable && !is_inert(view, node));
+pub fn walk_boxes_at(
+    world: &World,
+    state: &MountedUIInstance,
+    canvas_position: [f32; 2],
+    mut reach: impl FnMut(Entity, bool),
+) {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    let mut hit = |node: Entity, reachable: bool| reach(node, reachable && !is_inert(view, node));
     let context = HitTestContext {
-        tree: state.view(),
+        tree: view,
         layout_tree: &state.layout_tree,
         inline_layout: &state.inline_layout,
         generated: &state.generated,
@@ -367,7 +371,6 @@ pub fn walk_boxes_at(state: &MountedUIInstance, canvas_position: [f32; 2], mut r
         layout_tree: context.layout_tree,
         inline_layout: context.inline_layout,
         generated: Some(&state.generated),
-        compositor_opacity: Some(&state.compositor_opacity),
     };
     if let Some(plan) = collect_stacking_context(
         sources(),
@@ -377,12 +380,6 @@ pub fn walk_boxes_at(state: &MountedUIInstance, canvas_position: [f32; 2], mut r
     ) {
         hit_test_stacking_context(&context, &mut clips, ClipId::ROOT, &plan, &mut hit);
     }
-    // The open popups, over the document and over each other in the order they
-    // opened. Each starts a walk of its own: a popup is placed in canvas
-    // coordinates rather than in its parent's, and it is outside every clip its
-    // ancestors impose, so neither an origin nor a clip carries into it. A
-    // modal `<dialog>`'s `::backdrop` covers the viewport immediately behind
-    // its dialog and targets the dialog element, as on the web.
     let viewport = HitTestRect::of(state.popup_viewport());
     for popup in state.popups.iter() {
         if !context.tree.is_displayed(popup.node) {
@@ -416,6 +413,7 @@ pub fn canvas_position_from_window(
     }
     let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context);
     canvas_pointer_position(
+        world,
         state,
         window_position,
         &frame_context.window_sizes,
@@ -545,9 +543,13 @@ fn intersect_world_ray_canvas(
     Some([canvas_point.x, canvas_point.y])
 }
 
-pub fn hit_test_canvas_from_window(world: &World, state: &MountedUIInstance, window_position: [f32; 2]) -> Option<u32> {
+pub fn hit_test_canvas_from_window(
+    world: &World,
+    state: &MountedUIInstance,
+    window_position: [f32; 2],
+) -> Option<Entity> {
     canvas_position_from_window(world, state, window_position)
-        .and_then(|canvas_position| hit_test_canvas_at(state, canvas_position))
+        .and_then(|canvas_position| hit_test_canvas_at(world, state, canvas_position))
 }
 
 /// Where a canvas position is presented in its window, in logical window units:
@@ -619,21 +621,19 @@ pub fn window_position_from_canvas(
 }
 
 pub fn canvas_pointer_position(
+    world: &World,
     state: &MountedUIInstance,
     window_position: [f32; 2],
     sizes: &HashMap<WindowId, (f32, f32)>,
     preview: Option<&UIScreenCameraAuthoringPreview>,
     runtime_viewport: Option<[f32; 4]>,
 ) -> Option<[f32; 2]> {
-    // A mounted canvas is the content box of its element, wherever that is on
-    // the window, and its popups, which are the window's. A point outside both
-    // is not on it.
     if let Some(mount) = &state.mount {
         let placement = mount.placement?;
         let [x, y] = placement.to_window?.inverse()?.project(window_position)?;
         let [width, height] = placement.size;
         let inside = (0.0..=width).contains(&x) && (0.0..=height).contains(&y);
-        return (inside || on_open_popup(state, [x, y])).then_some([x, y]);
+        return (inside || on_open_popup(world, state, [x, y])).then_some([x, y]);
     }
     if state.render_mode == crate::canvas::RenderMode::WorldSpace {
         return None;

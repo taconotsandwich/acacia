@@ -39,7 +39,7 @@ struct Atom {
     level: u8,
 }
 
-impl LineResolver<'_> {
+impl LineResolver<'_, '_> {
     /// Put every line in visual order, with each inline box's edges on the
     /// sides it has there.
     pub(super) fn reorder_lines(&mut self, bidi: &BidiText) {

@@ -275,7 +275,7 @@ fn a_cleared_source_blanks_the_surface_without_ending_it() {
 
     let store = world.resource::<UIDocumentStore>();
     let canvas = store.get(entity).expect("canvas");
-    assert!(canvas.dynamic_image_at(video_index(canvas)).is_none());
+    assert!(canvas.dynamic_image_at(&world, video_index(&world, canvas)).is_none());
 
     std::fs::remove_file(video).ok();
 }

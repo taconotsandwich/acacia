@@ -4,13 +4,12 @@
 
 use acacia_ui_api::{UIActionModifiers, UICommandError, UIPopupReason};
 
-use crate::UIDocumentStore;
-use crate::mounted::MountedUIInstance;
+use crate::ecs_dom::UIWorldViews;
 use crate::systems::controls::calendar::{self, CalendarClick, CalendarMove};
 use crate::systems::controls::date_field::{self, Segment};
 use crate::systems::controls::date_time::{self, DateKind, DateRange};
 use crate::systems::controls::{ControlKind, control_kind, picker};
-use crate::test_support::systems::{input_canvas, node_index, settle_documents};
+use crate::test_support::systems::{canvas, input_canvas, node_index, settle_documents, with_canvas_mut};
 
 const DAY: f64 = 86_400_000.0;
 
@@ -28,10 +27,6 @@ html, body { margin: 0; padding: 0; width: 600px; height: 600px; }
 <input type="range" id="range" value="20">
 <input type="text" id="text" value="words">
 </body></html>"##;
-
-fn state(world: &mut acacia_ecs::World, canvas: acacia_core::Entity) -> &mut MountedUIInstance {
-    world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap()
-}
 
 #[test]
 fn each_kind_keeps_a_valid_string_and_empties_any_other() {
@@ -121,44 +116,46 @@ fn each_kind_reads_its_value_as_the_number_html_says() {
 fn min_max_and_step_decide_what_an_input_allows() {
     let (mut world, canvas) = input_canvas(PAGE, 600, 600);
     let [date, month, week, time] = ["#date", "#month", "#week", "#time"].map(|id| node_index(&world, canvas, id));
-    let state = state(&mut world, canvas);
-    let view = state.view();
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
 
-    let dates = DateRange::of(view, date, DateKind::Date);
-    assert_eq!(dates.step, Some(DAY));
-    assert!(!dates.allows(DateKind::Date.parse("2024-05-09").unwrap()));
-    assert!(dates.allows(DateKind::Date.parse("2024-05-10").unwrap()));
+            let dates = DateRange::of(view, date, DateKind::Date);
+            assert_eq!(dates.step, Some(DAY));
+            assert!(!dates.allows(DateKind::Date.parse("2024-05-09").unwrap()));
+            assert!(dates.allows(DateKind::Date.parse("2024-05-10").unwrap()));
 
-    let months = DateRange::of(view, month, DateKind::Month);
-    assert!(months.allows(DateKind::Month.parse("2024-08").unwrap()));
-    assert!(!months.allows(DateKind::Month.parse("2024-09").unwrap()));
+            let months = DateRange::of(view, month, DateKind::Month);
+            assert!(months.allows(DateKind::Month.parse("2024-08").unwrap()));
+            assert!(!months.allows(DateKind::Month.parse("2024-09").unwrap()));
 
-    let weeks = DateRange::of(view, week, DateKind::Week);
-    assert_eq!(weeks.step, Some(7.0 * DAY));
-    assert_eq!(
-        weeks.base,
-        DateKind::Week.parse("2020-W53").unwrap(),
-        "steps count from the written value"
-    );
+            let weeks = DateRange::of(view, week, DateKind::Week);
+            assert_eq!(weeks.step, Some(7.0 * DAY));
+            assert_eq!(
+                weeks.base,
+                DateKind::Week.parse("2020-W53").unwrap(),
+                "steps count from the written value"
+            );
 
-    let times = DateRange::of(view, time, DateKind::Time);
-    assert_eq!(times.step, Some(900_000.0));
-    assert!(times.allows(DateKind::Time.parse("09:45").unwrap()));
-    assert!(!times.allows(DateKind::Time.parse("09:40").unwrap()));
+            let times = DateRange::of(view, time, DateKind::Time);
+            assert_eq!(times.step, Some(900_000.0));
+            assert!(times.allows(DateKind::Time.parse("09:45").unwrap()));
+            assert!(!times.allows(DateKind::Time.parse("09:40").unwrap()));
+        }
 
-    let state = self::state(&mut world, canvas);
-    let mut live = state.live_node_mut(time).unwrap();
-    live.set_value("min", "22:00");
-    live.set_value("max", "02:00");
-    live.set_value("step", "Any");
-    let wrapped = DateRange::of(state.view(), time, DateKind::Time);
-    assert_eq!(wrapped.step, None);
-    assert!(wrapped.allows(DateKind::Time.parse("23:17").unwrap()));
-    assert!(wrapped.allows(DateKind::Time.parse("01:00").unwrap()));
-    assert!(
-        !wrapped.allows(DateKind::Time.parse("12:00").unwrap()),
-        "a time's max before its min wraps past midnight"
-    );
+        state.set_value_slot(world, time, "min", "22:00");
+        state.set_value_slot(world, time, "max", "02:00");
+        state.set_value_slot(world, time, "step", "Any");
+        let wrapped = DateRange::of(UIWorldViews::new(world).tree(state), time, DateKind::Time);
+        assert_eq!(wrapped.step, None);
+        assert!(wrapped.allows(DateKind::Time.parse("23:17").unwrap()));
+        assert!(wrapped.allows(DateKind::Time.parse("01:00").unwrap()));
+        assert!(
+            !wrapped.allows(DateKind::Time.parse("12:00").unwrap()),
+            "a time's max before its min wraps past midnight"
+        );
+    });
 }
 
 #[test]
@@ -166,87 +163,106 @@ fn a_date_like_input_shows_its_value_in_segments() {
     let (mut world, canvas) = input_canvas(PAGE, 600, 600);
     let [date, bad, week, seconds, local] =
         ["#date", "#bad", "#week", "#seconds", "#local"].map(|id| node_index(&world, canvas, id));
-    let state = state(&mut world, canvas);
-    let view = state.view();
-    assert_eq!(control_kind(view, date), Some(ControlKind::DateTime));
-    assert_eq!(picker::value(view, bad), "", "a date that does not exist is no value");
-    assert_eq!(view.text(bad), Some("yyyy-mm-dd"));
-    assert_eq!(view.text(date), Some("2024-05-17"));
-    assert_eq!(view.text(week), Some("2020-W53"));
-    assert_eq!(view.text(seconds), Some("09:30:00"), "a step of a second shows seconds");
-    assert_eq!(picker::value(view, local), "2024-05-17T10:30");
-    assert_eq!(view.text(local), Some("2024-05-17 10:30"));
-    assert_eq!(date_field::active_range(view, date), Some(0..4));
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            assert_eq!(control_kind(view, date), Some(ControlKind::DateTime));
+            assert_eq!(picker::value(view, bad), "", "a date that does not exist is no value");
+            assert_eq!(view.text(bad), Some("yyyy-mm-dd"));
+            assert_eq!(view.text(date), Some("2024-05-17"));
+            assert_eq!(view.text(week), Some("2020-W53"));
+            assert_eq!(view.text(seconds), Some("09:30:00"), "a step of a second shows seconds");
+            assert_eq!(picker::value(view, local), "2024-05-17T10:30");
+            assert_eq!(view.text(local), Some("2024-05-17 10:30"));
+            assert_eq!(date_field::active_range(view, date), Some(0..4));
+        }
 
-    assert!(picker::set_value(state, bad, "2024-01-31"));
-    assert_eq!(state.view().text(bad), Some("2024-01-31"));
-    assert!(picker::set_value(state, bad, "not a date"));
-    assert_eq!(picker::value(state.view(), bad), "");
-    assert_eq!(state.view().text(bad), Some("yyyy-mm-dd"));
+        assert!(picker::set_value(world, state, bad, "2024-01-31"));
+        assert_eq!(UIWorldViews::new(world).tree(state).text(bad), Some("2024-01-31"));
+        assert!(picker::set_value(world, state, bad, "not a date"));
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        assert_eq!(picker::value(view, bad), "");
+        assert_eq!(view.text(bad), Some("yyyy-mm-dd"));
+    });
 }
 
 #[test]
 fn the_keyboard_edits_one_segment_at_a_time() {
     let (mut world, canvas) = input_canvas(PAGE, 600, 600);
     let [bad, date, time] = ["#bad", "#date", "#time"].map(|id| node_index(&world, canvas, id));
-    let state = state(&mut world, canvas);
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        for digit in [2, 0, 2, 4, 3] {
+            assert!(!date_field::edit(world, state, bad, |field| field.type_digit(digit)));
+        }
+        {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            assert_eq!(view.text(bad), Some("2024-03-dd"), "a 3 cannot start a two-digit month");
+            assert_eq!(date_field::field(view, bad).unwrap().active(), 2);
+        }
+        assert!(
+            date_field::edit(world, state, bad, |field| field.type_digit(1)),
+            "the 1st of March is a date"
+        );
+        assert!(date_field::edit(world, state, bad, |field| field.type_digit(5)));
+        {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            assert_eq!(picker::value(view, bad), "2024-03-15");
+            assert_eq!(view.text(bad), Some("2024-03-15"));
+        }
 
-    for digit in [2, 0, 2, 4, 3] {
-        assert!(!date_field::edit(state, bad, |field| field.type_digit(digit)));
-    }
-    let view = state.view();
-    assert_eq!(view.text(bad), Some("2024-03-dd"), "a 3 cannot start a two-digit month");
-    assert_eq!(date_field::field(view, bad).unwrap().active(), 2);
-    assert!(
-        date_field::edit(state, bad, |field| field.type_digit(1)),
-        "the 1st of March is a date"
-    );
-    assert!(date_field::edit(state, bad, |field| field.type_digit(5)));
-    assert_eq!(picker::value(state.view(), bad), "2024-03-15");
-    assert_eq!(state.view().text(bad), Some("2024-03-15"));
+        assert!(date_field::edit(world, state, bad, |field| field.step(1, None)));
+        assert_eq!(picker::value(UIWorldViews::new(world).tree(state), bad), "2024-03-16");
+        assert!(date_field::edit(world, state, bad, |field| {
+            field.move_active(-1);
+            field.step(-3, None);
+        }));
+        assert_eq!(
+            picker::value(UIWorldViews::new(world).tree(state), bad),
+            "2024-12-16",
+            "a month wraps around the year"
+        );
+        assert!(date_field::edit(world, state, bad, |field| field.clear()));
+        {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            assert_eq!(picker::value(view, bad), "");
+            assert_eq!(
+                view.text(bad),
+                Some("2024-mm-16"),
+                "the other segments keep what they hold"
+            );
+            assert_eq!(date_field::active_range(view, bad), Some(5..7));
+        }
+        assert!(date_field::edit(world, state, bad, |field| field.step(-1, None)));
+        assert_eq!(
+            picker::value(UIWorldViews::new(world).tree(state), bad),
+            "2024-12-16",
+            "an empty segment stepped down starts at its end"
+        );
 
-    assert!(date_field::edit(state, bad, |field| field.step(1, None)));
-    assert_eq!(picker::value(state.view(), bad), "2024-03-16");
-    assert!(date_field::edit(state, bad, |field| {
-        field.move_active(-1);
-        field.step(-3, None);
-    }));
-    assert_eq!(
-        picker::value(state.view(), bad),
-        "2024-12-16",
-        "a month wraps around the year"
-    );
-    assert!(date_field::edit(state, bad, |field| field.clear()));
-    assert_eq!(picker::value(state.view(), bad), "");
-    assert_eq!(
-        state.view().text(bad),
-        Some("2024-mm-16"),
-        "the other segments keep what they hold"
-    );
-    assert_eq!(date_field::active_range(state.view(), bad), Some(5..7));
-    assert!(date_field::edit(state, bad, |field| field.step(-1, None)));
-    assert_eq!(
-        picker::value(state.view(), bad),
-        "2024-12-16",
-        "an empty segment stepped down starts at its end"
-    );
-
-    assert!(date_field::edit(state, date, |field| {
-        field.move_active(1);
-        field.type_digit(0);
-        field.type_digit(2);
-        field.type_digit(3);
-        field.type_digit(0);
-    }));
-    assert_eq!(picker::value(state.view(), date), "", "February has no 30th");
-    assert_eq!(state.view().text(date), Some("2024-02-30"));
-    let segments: Vec<Segment> = date_field::field(state.view(), time)
-        .unwrap()
-        .segments()
-        .iter()
-        .map(|(segment, _)| *segment)
-        .collect();
-    assert_eq!(segments, [Segment::Hour, Segment::Minute]);
+        assert!(date_field::edit(world, state, date, |field| {
+            field.move_active(1);
+            field.type_digit(0);
+            field.type_digit(2);
+            field.type_digit(3);
+            field.type_digit(0);
+        }));
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        assert_eq!(picker::value(view, date), "", "February has no 30th");
+        assert_eq!(view.text(date), Some("2024-02-30"));
+        let segments: Vec<Segment> = date_field::field(view, time)
+            .unwrap()
+            .segments()
+            .iter()
+            .map(|(segment, _)| *segment)
+            .collect();
+        assert_eq!(segments, [Segment::Hour, Segment::Minute]);
+    });
 }
 
 #[test]
@@ -254,80 +270,93 @@ fn the_calendar_shows_the_month_of_the_value_and_what_the_input_allows() {
     let (mut world, canvas) = input_canvas(PAGE, 600, 600);
     let date = node_index(&world, canvas, "#date");
     let modifiers = UIActionModifiers::default();
-    assert!(picker::open(state(&mut world, canvas), None, canvas, date, modifiers));
+    assert!(with_canvas_mut(&mut world, canvas, |world, state| {
+        picker::open(world, state, None, canvas, date, modifiers)
+    }));
     settle_documents(&mut world);
-    let state = state(&mut world, canvas);
-    let nodes = state
-        .input_picker
-        .as_ref()
-        .unwrap()
-        .section(picker::PickerSection::Calendar)
-        .to_vec();
-    let view = state.view();
-    assert!(!view.is_hidden(nodes[0]));
-    assert_eq!(view.text(nodes[3]), Some("May 2024"));
-    assert_eq!(view.text(nodes[7]), Some("Mo"));
-    // May 2024 begins on a Wednesday, so its first row starts on Monday
-    // April 29, and the 17th is the Friday of the third row.
-    let first_row = &nodes[14..22];
-    assert_eq!(view.text(first_row[1]), Some("29"));
-    assert!(view.value(first_row[1], "data-outside").is_some());
-    assert_eq!(view.text(first_row[0]), Some("18"), "the ISO week number");
-    let seventeenth = nodes[14 + 2 * 8 + 5];
-    assert_eq!(view.text(seventeenth), Some("17"));
-    assert_eq!(view.value(seventeenth, "aria-selected"), Some("true"));
-    let ninth = nodes[14 + 8 + 4];
-    assert_eq!(view.text(ninth), Some("9"));
-    assert_eq!(view.value(ninth, "aria-disabled"), Some("true"), "before min");
-    let fill = view.style(seventeenth).background_color;
-    assert!(
-        fill.a == 1.0 && (fill.b - 237.0 / 255.0).abs() < 1e-4,
-        "the user-agent picker sheet reads what a cell says, got {fill:?}"
-    );
-    assert_eq!(view.style(nodes[14 + 2 * 8 + 4]).background_color.a, 0.0);
-
-    assert_eq!(
-        calendar::click(state, ninth),
-        CalendarClick::Nothing,
-        "a disabled day cannot be picked"
-    );
-    let twentieth = nodes[14 + 3 * 8 + 1];
-    assert_eq!(
-        calendar::click(state, twentieth),
-        CalendarClick::Picked {
-            changed: true,
-            close: true
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        let nodes = state
+            .input_picker
+            .as_ref()
+            .unwrap()
+            .section(picker::PickerSection::Calendar)
+            .to_vec();
+        let ninth = nodes[14 + 8 + 4];
+        {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            assert!(!view.is_hidden(nodes[0]));
+            assert_eq!(view.text(nodes[3]), Some("May 2024"));
+            assert_eq!(view.text(nodes[7]), Some("Mo"));
+            // May 2024 begins on a Wednesday, so its first row starts on Monday
+            // April 29, and the 17th is the Friday of the third row.
+            let first_row = &nodes[14..22];
+            assert_eq!(view.text(first_row[1]), Some("29"));
+            assert!(view.value(first_row[1], "data-outside").is_some());
+            assert_eq!(view.text(first_row[0]), Some("18"), "the ISO week number");
+            let seventeenth = nodes[14 + 2 * 8 + 5];
+            assert_eq!(view.text(seventeenth), Some("17"));
+            assert_eq!(view.value(seventeenth, "aria-selected"), Some("true"));
+            assert_eq!(view.text(ninth), Some("9"));
+            assert_eq!(view.value(ninth, "aria-disabled"), Some("true"), "before min");
+            let fill = view.style(seventeenth).background_color;
+            assert!(
+                fill.a == 1.0 && (fill.b - 237.0 / 255.0).abs() < 1e-4,
+                "the user-agent picker sheet reads what a cell says, got {fill:?}"
+            );
+            assert_eq!(view.style(nodes[14 + 2 * 8 + 4]).background_color.a, 0.0);
         }
-    );
-    assert_eq!(picker::value(state.view(), date), "2024-05-20");
-    assert_eq!(
-        calendar::click(state, nodes[4]),
-        CalendarClick::Shown,
-        "the next button shows June"
-    );
-    assert_eq!(state.view().text(nodes[3]), Some("June 2024"));
 
-    assert!(!calendar::move_active(state, CalendarMove::Rows(1)));
-    assert!(!calendar::move_active(state, CalendarMove::Cells(-1)));
-    assert_eq!(calendar::choose_active(state), Some(true));
-    assert_eq!(
-        picker::value(state.view(), date),
-        "2024-06-26",
-        "June 20, a week on and a day back"
-    );
-    assert!(!calendar::move_active(state, CalendarMove::Pages(-2)));
-    assert_eq!(state.view().text(nodes[3]), Some("April 2024"));
-    assert_eq!(
-        calendar::choose_active(state),
-        None,
-        "April 26 is before min, so nothing is picked"
-    );
-    assert!(picker::close(state, None, canvas, UIPopupReason::Escape, modifiers));
-    assert_eq!(
-        picker::value(state.view(), date),
-        "2024-06-26",
-        "a date-like input committed each pick as it was made"
-    );
+        assert_eq!(
+            calendar::click(world, state, ninth),
+            CalendarClick::Nothing,
+            "a disabled day cannot be picked"
+        );
+        let twentieth = nodes[14 + 3 * 8 + 1];
+        assert_eq!(
+            calendar::click(world, state, twentieth),
+            CalendarClick::Picked {
+                changed: true,
+                close: true
+            }
+        );
+        assert_eq!(picker::value(UIWorldViews::new(world).tree(state), date), "2024-05-20");
+        assert_eq!(
+            calendar::click(world, state, nodes[4]),
+            CalendarClick::Shown,
+            "the next button shows June"
+        );
+        assert_eq!(UIWorldViews::new(world).tree(state).text(nodes[3]), Some("June 2024"));
+
+        assert!(!calendar::move_active(world, state, CalendarMove::Rows(1)));
+        assert!(!calendar::move_active(world, state, CalendarMove::Cells(-1)));
+        assert_eq!(calendar::choose_active(world, state), Some(true));
+        assert_eq!(
+            picker::value(UIWorldViews::new(world).tree(state), date),
+            "2024-06-26",
+            "June 20, a week on and a day back"
+        );
+        assert!(!calendar::move_active(world, state, CalendarMove::Pages(-2)));
+        assert_eq!(UIWorldViews::new(world).tree(state).text(nodes[3]), Some("April 2024"));
+        assert_eq!(
+            calendar::choose_active(world, state),
+            None,
+            "April 26 is before min, so nothing is picked"
+        );
+        assert!(picker::close(
+            world,
+            state,
+            None,
+            canvas,
+            UIPopupReason::Escape,
+            modifiers
+        ));
+        assert_eq!(
+            picker::value(UIWorldViews::new(world).tree(state), date),
+            "2024-06-26",
+            "a date-like input committed each pick as it was made"
+        );
+    });
 }
 
 #[test]
@@ -335,108 +364,122 @@ fn the_month_week_and_time_pickers_pick_their_parts() {
     let (mut world, canvas) = input_canvas(PAGE, 600, 600);
     let [month, week, time, local] = ["#month", "#week", "#time", "#local"].map(|id| node_index(&world, canvas, id));
     let modifiers = UIActionModifiers::default();
-    let state = state(&mut world, canvas);
-
-    assert!(picker::open(state, None, canvas, month, modifiers));
-    let picker_state = state.input_picker.as_ref().unwrap();
-    let months = picker_state.section(picker::PickerSection::Months).to_vec();
-    assert!(picker_state.section(picker::PickerSection::Calendar).is_empty());
-    let view = state.view();
-    assert_eq!(view.text(months[3]), Some("2024"));
-    assert_eq!(view.text(months[6 + 4]), Some("May"));
-    assert_eq!(view.value(months[6 + 4], "aria-selected"), Some("true"));
-    assert_eq!(
-        view.value(months[6 + 8], "aria-disabled"),
-        Some("true"),
-        "September is past max"
-    );
-    assert_eq!(
-        calendar::click(state, months[6 + 1]),
-        CalendarClick::Picked {
-            changed: true,
-            close: true
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        assert!(picker::open(world, state, None, canvas, month, modifiers));
+        let months = {
+            let picker_state = state.input_picker.as_ref().unwrap();
+            assert!(picker_state.section(picker::PickerSection::Calendar).is_empty());
+            picker_state.section(picker::PickerSection::Months).to_vec()
+        };
+        {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            assert_eq!(view.text(months[3]), Some("2024"));
+            assert_eq!(view.text(months[6 + 4]), Some("May"));
+            assert_eq!(view.value(months[6 + 4], "aria-selected"), Some("true"));
+            assert_eq!(
+                view.value(months[6 + 8], "aria-disabled"),
+                Some("true"),
+                "September is past max"
+            );
         }
-    );
-    assert_eq!(picker::value(state.view(), month), "2024-02");
+        assert_eq!(
+            calendar::click(world, state, months[6 + 1]),
+            CalendarClick::Picked {
+                changed: true,
+                close: true
+            }
+        );
+        assert_eq!(picker::value(UIWorldViews::new(world).tree(state), month), "2024-02");
 
-    assert!(picker::open(state, None, canvas, week, modifiers));
-    let calendar_nodes = state
-        .input_picker
-        .as_ref()
-        .unwrap()
-        .section(picker::PickerSection::Calendar)
-        .to_vec();
-    let view = state.view();
-    assert!(view.value(calendar_nodes[5], "data-weeks").is_some());
-    assert!(view.is_hidden(months[0]), "a week does not pick with the month grid");
-    // December 2020 begins on a Tuesday, so its last row runs from Monday
-    // January 4 to Sunday January 10.
-    let january_7 = calendar_nodes[14 + 5 * 8 + 4];
-    assert_eq!(state.view().text(january_7), Some("7"));
-    assert_eq!(
-        calendar::click(state, january_7),
-        CalendarClick::Picked {
-            changed: true,
-            close: true
+        assert!(picker::open(world, state, None, canvas, week, modifiers));
+        let calendar_nodes = state
+            .input_picker
+            .as_ref()
+            .unwrap()
+            .section(picker::PickerSection::Calendar)
+            .to_vec();
+        // December 2020 begins on a Tuesday, so its last row runs from Monday
+        // January 4 to Sunday January 10.
+        let january_7 = calendar_nodes[14 + 5 * 8 + 4];
+        {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            assert!(view.value(calendar_nodes[5], "data-weeks").is_some());
+            assert!(view.is_hidden(months[0]), "a week does not pick with the month grid");
+            assert_eq!(view.text(january_7), Some("7"));
         }
-    );
-    assert_eq!(
-        picker::value(state.view(), week),
-        "2021-W01",
-        "a day picks the week it is in"
-    );
+        assert_eq!(
+            calendar::click(world, state, january_7),
+            CalendarClick::Picked {
+                changed: true,
+                close: true
+            }
+        );
+        assert_eq!(
+            picker::value(UIWorldViews::new(world).tree(state), week),
+            "2021-W01",
+            "a day picks the week it is in"
+        );
 
-    assert!(picker::open(state, None, canvas, time, modifiers));
-    let clock = state
-        .input_picker
-        .as_ref()
-        .unwrap()
-        .section(picker::PickerSection::Clock)
-        .to_vec();
-    let view = state.view();
-    let (hours, minutes, seconds) = (1, 26, 87);
-    assert!(view.is_hidden(clock[seconds]), "no seconds at a step of 15 minutes");
-    assert_eq!(view.value(clock[hours + 1 + 9], "aria-selected"), Some("true"));
-    assert_eq!(view.value(clock[minutes + 1 + 30], "aria-selected"), Some("true"));
-    assert_eq!(
-        view.value(clock[minutes + 1 + 40], "aria-disabled"),
-        Some("true"),
-        "off the step"
-    );
-    assert_eq!(
-        calendar::click(state, clock[hours + 1 + 14]),
-        CalendarClick::Picked {
-            changed: true,
-            close: false
+        assert!(picker::open(world, state, None, canvas, time, modifiers));
+        let clock = state
+            .input_picker
+            .as_ref()
+            .unwrap()
+            .section(picker::PickerSection::Clock)
+            .to_vec();
+        let (hours, minutes, seconds) = (1, 26, 87);
+        {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            assert!(view.is_hidden(clock[seconds]), "no seconds at a step of 15 minutes");
+            assert_eq!(view.value(clock[hours + 1 + 9], "aria-selected"), Some("true"));
+            assert_eq!(view.value(clock[minutes + 1 + 30], "aria-selected"), Some("true"));
+            assert_eq!(
+                view.value(clock[minutes + 1 + 40], "aria-disabled"),
+                Some("true"),
+                "off the step"
+            );
         }
-    );
-    assert_eq!(picker::value(state.view(), time), "14:30");
-    assert!(!calendar::move_active(state, CalendarMove::Unit(1)));
-    assert!(calendar::move_active(state, CalendarMove::Time(-2)));
-    assert_eq!(
-        picker::value(state.view(), time),
-        "14:28",
-        "the arrows step the active column"
-    );
+        assert_eq!(
+            calendar::click(world, state, clock[hours + 1 + 14]),
+            CalendarClick::Picked {
+                changed: true,
+                close: false
+            }
+        );
+        assert_eq!(picker::value(UIWorldViews::new(world).tree(state), time), "14:30");
+        assert!(!calendar::move_active(world, state, CalendarMove::Unit(1)));
+        assert!(calendar::move_active(world, state, CalendarMove::Time(-2)));
+        assert_eq!(
+            picker::value(UIWorldViews::new(world).tree(state), time),
+            "14:28",
+            "the arrows step the active column"
+        );
 
-    assert!(picker::open(state, None, canvas, local, modifiers));
-    let picker_state = state.input_picker.as_ref().unwrap();
-    let view = state.view();
-    assert!(!view.is_hidden(picker_state.section(picker::PickerSection::Calendar)[0]));
-    assert!(!view.is_hidden(picker_state.section(picker::PickerSection::Clock)[0]));
-    let day = picker_state.section(picker::PickerSection::Calendar)[14 + 8 + 1];
-    assert_eq!(
-        calendar::click(state, day),
-        CalendarClick::Picked {
-            changed: true,
-            close: false
-        }
-    );
-    assert_eq!(
-        picker::value(state.view(), local),
-        "2024-05-06T10:30",
-        "a day keeps the time already held"
-    );
+        assert!(picker::open(world, state, None, canvas, local, modifiers));
+        let day = {
+            let picker_state = state.input_picker.as_ref().unwrap();
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            assert!(!view.is_hidden(picker_state.section(picker::PickerSection::Calendar)[0]));
+            assert!(!view.is_hidden(picker_state.section(picker::PickerSection::Clock)[0]));
+            picker_state.section(picker::PickerSection::Calendar)[14 + 8 + 1]
+        };
+        assert_eq!(
+            calendar::click(world, state, day),
+            CalendarClick::Picked {
+                changed: true,
+                close: false
+            }
+        );
+        assert_eq!(
+            picker::value(UIWorldViews::new(world).tree(state), local),
+            "2024-05-06T10:30",
+            "a day keeps the time already held"
+        );
+    });
 }
 
 #[test]
@@ -446,56 +489,63 @@ fn value_as_number_reads_and_writes_the_number_an_input_holds() {
     let (mut world, canvas) = input_canvas(PAGE, 600, 600);
     let [date, bad, number, range, text] =
         ["#date", "#bad", "#number", "#range", "#text"].map(|id| node_index(&world, canvas, id));
-    let state = state(&mut world, canvas);
-    let [date, bad, number, range, text] = [date, bad, number, range, text].map(|node| state.identify(node));
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        let [date, bad, number, range, text] = [date, bad, number, range, text].map(|node| state.identify(node));
 
-    assert_eq!(presentation_value_as_number(state, date), Ok(Some(DAY * 19_860.0)));
-    assert_eq!(
-        presentation_value_as_number(state, bad),
-        Ok(None),
-        "no date is no number"
-    );
-    assert_eq!(presentation_value_as_number(state, number), Ok(Some(2.5)));
-    assert_eq!(presentation_value_as_number(state, range), Ok(Some(20.0)));
-    assert_eq!(
-        presentation_value_as_number(state, text),
-        Err(UICommandError::WrongValueKind)
-    );
+        assert_eq!(
+            presentation_value_as_number(world, state, date),
+            Ok(Some(DAY * 19_860.0))
+        );
+        assert_eq!(
+            presentation_value_as_number(world, state, bad),
+            Ok(None),
+            "no date is no number"
+        );
+        assert_eq!(presentation_value_as_number(world, state, number), Ok(Some(2.5)));
+        assert_eq!(presentation_value_as_number(world, state, range), Ok(Some(20.0)));
+        assert_eq!(
+            presentation_value_as_number(world, state, text),
+            Err(UICommandError::WrongValueKind)
+        );
 
-    let node = element_of(state, date).unwrap();
-    assert_eq!(
-        set_presentation_value_as_number(state, date, Some(DAY * 19_861.25)),
-        Ok(true)
-    );
-    assert_eq!(
-        picker::value(state.view(), node),
-        "2024-05-18",
-        "the day the number falls in"
-    );
-    assert_eq!(set_presentation_value_as_number(state, date, None), Ok(true));
-    assert_eq!(picker::value(state.view(), node), "");
-    assert_eq!(
-        set_presentation_value_as_number(state, date, Some(f64::INFINITY)),
-        Err(UICommandError::WrongValueKind)
-    );
-    assert_eq!(
-        set_presentation_value_as_number(state, date, Some(f64::NAN)),
-        Err(UICommandError::WrongValueKind)
-    );
-    assert_eq!(set_presentation_value_as_number(state, number, Some(7.0)), Ok(true));
-    assert_eq!(presentation_value_as_number(state, number), Ok(Some(7.0)));
-    assert_eq!(set_presentation_value_as_number(state, number, None), Ok(true));
-    assert_eq!(presentation_value_as_number(state, number), Ok(None));
-    assert_eq!(set_presentation_value_as_number(state, range, None), Ok(true));
-    assert_eq!(
-        presentation_value_as_number(state, range),
-        Ok(Some(50.0)),
-        "an emptied range holds its default"
-    );
-    assert_eq!(
-        set_presentation_value_as_number(state, text, Some(1.0)),
-        Err(UICommandError::PropertyNotWritable)
-    );
+        let node = element_of(world, state, date).unwrap();
+        assert_eq!(
+            set_presentation_value_as_number(world, state, date, Some(DAY * 19_861.25)),
+            Ok(true)
+        );
+        assert_eq!(
+            picker::value(UIWorldViews::new(world).tree(state), node),
+            "2024-05-18",
+            "the day the number falls in"
+        );
+        assert_eq!(set_presentation_value_as_number(world, state, date, None), Ok(true));
+        assert_eq!(picker::value(UIWorldViews::new(world).tree(state), node), "");
+        assert_eq!(
+            set_presentation_value_as_number(world, state, date, Some(f64::INFINITY)),
+            Err(UICommandError::WrongValueKind)
+        );
+        assert_eq!(
+            set_presentation_value_as_number(world, state, date, Some(f64::NAN)),
+            Err(UICommandError::WrongValueKind)
+        );
+        assert_eq!(
+            set_presentation_value_as_number(world, state, number, Some(7.0)),
+            Ok(true)
+        );
+        assert_eq!(presentation_value_as_number(world, state, number), Ok(Some(7.0)));
+        assert_eq!(set_presentation_value_as_number(world, state, number, None), Ok(true));
+        assert_eq!(presentation_value_as_number(world, state, number), Ok(None));
+        assert_eq!(set_presentation_value_as_number(world, state, range, None), Ok(true));
+        assert_eq!(
+            presentation_value_as_number(world, state, range),
+            Ok(Some(50.0)),
+            "an emptied range holds its default"
+        );
+        assert_eq!(
+            set_presentation_value_as_number(world, state, text, Some(1.0)),
+            Err(UICommandError::PropertyNotWritable)
+        );
+    });
 }
 
 #[test]
@@ -507,21 +557,23 @@ html, body { margin: 0; padding: 0; width: 300px; height: 100px; }
 </style></head><body>
 <input type="date" id="plain" value="2024-05-17"><input type="date" id="bare">
 </body></html>"#;
-    let (mut world, canvas) = input_canvas(page, 300, 100);
-    let [plain, bare] = ["#plain", "#bare"].map(|id| node_index(&world, canvas, id));
+    let (mut world, canvas_entity) = input_canvas(page, 300, 100);
+    let [plain, bare] = ["#plain", "#bare"].map(|id| node_index(&world, canvas_entity, id));
     settle_documents(&mut world);
-    let state = state(&mut world, canvas);
+    let state = canvas(&world, canvas_entity);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     let layout = acacia_core::Rect {
         x: 0.0,
         y: 0.0,
         width: 120.0,
         height: 20.0,
     };
-    let paint = |input: u32, focused: bool| {
+    let paint = |input: acacia_core::Entity, focused: bool| {
         let mut geo = crate::geometry_cache::NodeGeometry::default();
         let paint_state = crate::systems::controls::TextInputPaintState {
             shaped: None,
-            display_shaped: state.shaped_text.get(&input),
+            display_shaped: view.shaped_text(input),
             text: "",
             focused,
             caret: 0,
@@ -530,21 +582,10 @@ html, body { margin: 0; padding: 0; width: 300px; height: 100px; }
             composition_range: None,
             clip: None,
         };
-        crate::systems::controls::append_control_parts(
-            &mut geo,
-            state.view(),
-            input,
-            &layout,
-            &layout,
-            paint_state,
-            1.0,
-        );
+        crate::systems::controls::append_control_parts(&mut geo, view, input, &layout, &layout, paint_state, 1.0);
         geo.control_rects
     };
-    assert!(
-        state.shaped_text.contains_key(&plain),
-        "the face is the input's own run"
-    );
+    assert!(view.shaped_text(plain).is_some(), "the face is the input's own run");
     let icon = paint(plain, false);
     assert_eq!(icon.len(), 7, "a calendar's outline, bar and rings");
     assert!(
@@ -569,19 +610,21 @@ fn clock_picker_enables_hours_inside_min_max_range() {
     );
     let (mut world, canvas) = input_canvas(html, 300, 300);
     let bounded = node_index(&world, canvas, "#bounded");
-    let state = state(&mut world, canvas);
-    let modifiers = UIActionModifiers::default();
-    assert!(picker::open(state, None, canvas, bounded, modifiers));
-    let clock = state
-        .input_picker
-        .as_ref()
-        .unwrap()
-        .section(picker::PickerSection::Clock)
-        .to_vec();
-    let view = state.view();
-    let hours = 1;
-    assert_eq!(view.value(clock[hours + 1 + 9], "aria-disabled"), Some("true"));
-    assert_eq!(view.value(clock[hours + 1 + 11], "aria-disabled"), None);
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        let modifiers = UIActionModifiers::default();
+        assert!(picker::open(world, state, None, canvas, bounded, modifiers));
+        let clock = state
+            .input_picker
+            .as_ref()
+            .unwrap()
+            .section(picker::PickerSection::Clock)
+            .to_vec();
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let hours = 1;
+        assert_eq!(view.value(clock[hours + 1 + 9], "aria-disabled"), Some("true"));
+        assert_eq!(view.value(clock[hours + 1 + 11], "aria-disabled"), None);
+    });
 }
 
 #[test]
@@ -593,18 +636,20 @@ fn clock_picker_enables_minutes_inside_min_max_range_of_the_held_hour() {
     );
     let (mut world, canvas) = input_canvas(html, 300, 300);
     let bounded = node_index(&world, canvas, "#bounded");
-    let state = state(&mut world, canvas);
-    let modifiers = UIActionModifiers::default();
-    assert!(picker::open(state, None, canvas, bounded, modifiers));
-    let clock = state
-        .input_picker
-        .as_ref()
-        .unwrap()
-        .section(picker::PickerSection::Clock)
-        .to_vec();
-    let view = state.view();
-    let minutes = 26;
-    assert_eq!(view.value(clock[minutes + 1 + 10], "aria-disabled"), Some("true"));
-    assert_eq!(view.value(clock[minutes + 1 + 30], "aria-disabled"), None);
-    assert_eq!(view.value(clock[minutes + 1 + 50], "aria-disabled"), Some("true"));
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        let modifiers = UIActionModifiers::default();
+        assert!(picker::open(world, state, None, canvas, bounded, modifiers));
+        let clock = state
+            .input_picker
+            .as_ref()
+            .unwrap()
+            .section(picker::PickerSection::Clock)
+            .to_vec();
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let minutes = 26;
+        assert_eq!(view.value(clock[minutes + 1 + 10], "aria-disabled"), Some("true"));
+        assert_eq!(view.value(clock[minutes + 1 + 30], "aria-disabled"), None);
+        assert_eq!(view.value(clock[minutes + 1 + 50], "aria-disabled"), Some("true"));
+    });
 }

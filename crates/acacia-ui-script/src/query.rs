@@ -1,8 +1,10 @@
 use super::arena::UIMessageArena;
 use super::value::{arena_text, selection_key};
+use acacia_ecs::World;
 use acacia_ui_api::*;
 use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 pub(super) fn apply(
+    world: &World,
     store: &UIDocumentStore,
     arena: &[u8],
     command: UIPresentationCommandData,
@@ -19,17 +21,17 @@ pub(super) fn apply(
         Command::TryFindElement(args) => {
             let state = document(store, args.document_instance)?;
             let id = arena_text(arena, args.authored_id)?;
-            ResultValue::Element(state.element_handle(id).ok_or(UICommandError::UnknownElement)?)
+            ResultValue::Element(state.element_handle(world, id).ok_or(UICommandError::UnknownElement)?)
         }
         Command::TryFindCollectionItem(args) => {
             let state = store
-                .get(super::apply::owner(store, args.view)?)
+                .get(super::apply::owner(world, store, args.view)?)
                 .ok_or(UICommandError::UnknownElement)?;
             let key = selection_key(args.key, arena)?;
             let id = arena_text(arena, args.authored_id)?;
             ResultValue::Element(
                 state
-                    .collection_item_handle(args.view, &key, id)
+                    .collection_item_handle(world, args.view, &key, id)
                     .ok_or(UICommandError::UnknownElement)?,
             )
         }
@@ -48,6 +50,7 @@ pub(super) fn apply(
 /// matches, in document order. A selector that matches nothing answers an
 /// empty list; a source that is not a selector list is refused.
 pub(super) fn find_all(
+    world: &World,
     store: &UIDocumentStore,
     arena: &[u8],
     out: &mut UIMessageArena,
@@ -56,7 +59,7 @@ pub(super) fn find_all(
     let state = document(store, args.document_instance)?;
     let selector = arena_text(arena, args.selector)?;
     let nodes = state
-        .find_all_selector(selector)
+        .find_all_selector(world, selector)
         .ok_or(UICommandError::WrongValueKind)?;
     let elements: Vec<UIElementId> = nodes.into_iter().map(|node| state.identify(node)).collect();
     Ok(UICommandResultValue::new(UICommandResultValueData::Elements(

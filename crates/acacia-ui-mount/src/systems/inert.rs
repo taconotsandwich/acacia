@@ -1,19 +1,15 @@
-//! Inert subtrees (HTML §6.3). An element written `inert` and everything
-//! under it take no hit testing, as if `pointer-events` were `none`, take no
-//! focus, and leave the accessibility tree. Nothing under it can undo that.
+//! Inert subtrees (HTML §6.3).
 
-use crate::mounted::MountedDom;
+use acacia_core::Entity;
 
-/// The global attribute that makes an element's subtree inert.
+use crate::ecs_dom::UITreeView;
+
 const INERT: &str = "inert";
 
-/// Whether `node` is written `inert`. A bare attribute is on, the way
-/// `disabled` is, and only an explicit `false` turns it off.
-pub(crate) fn written_inert(view: MountedDom<'_>, node: u32) -> bool {
+pub(crate) fn written_inert(view: UITreeView<'_, '_>, node: Entity) -> bool {
     view.value(node, INERT).is_some_and(|value| value.trim() != "false")
 }
 
-/// Whether `node` is inert: written `inert` itself or under an element that is.
-pub fn is_inert(view: MountedDom<'_>, node: u32) -> bool {
+pub fn is_inert(view: UITreeView<'_, '_>, node: Entity) -> bool {
     std::iter::successors(Some(node), |&node| view.parent(node)).any(|node| written_inert(view, node))
 }

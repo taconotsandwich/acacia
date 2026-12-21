@@ -14,7 +14,7 @@ fn writing_the_start_angle_turns_the_filled_sector() {
     assert_eq!(filled_quarters(&world.resource::<UIDrawList>()), ["top right"]);
 
     for (class, filled) in [("from-180", "bottom left"), ("from-90", "bottom right")] {
-        set_quarter_fill_class(&world, entity, class);
+        set_quarter_fill_class(&mut world, entity, class);
         ui_frame_context_system(&mut world);
         ui_style_resolution_system(&mut world);
         ui_layout_system(&mut world);
@@ -30,7 +30,7 @@ fn writing_the_start_angle_turns_the_filled_sector() {
 
 /// Toggle an authored gradient-mask class on `#outer` through the canonical
 /// presentation command batch.
-fn set_quarter_fill_class(world: &World, canvas: acacia_core::Entity, class_name: &str) {
+fn set_quarter_fill_class(world: &mut World, canvas: acacia_core::Entity, class_name: &str) {
     use acacia_ui_api::{
         UIBool, UICommandId, UICommandTargetClass, UIMessageRootKind, UIMessageWriter, UIPresentationCommand,
         UIPresentationCommandData, UIPresentationCommands,
@@ -39,7 +39,7 @@ fn set_quarter_fill_class(world: &World, canvas: acacia_core::Entity, class_name
         .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("the canvas is mounted")
-        .element_handle("outer")
+        .element_handle(world, "outer")
         .expect("the document authors `#outer`");
     let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
     let class = writer.push_str(class_name).expect("the class name fits");

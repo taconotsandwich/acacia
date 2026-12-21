@@ -15,7 +15,7 @@ use acacia_ui_mount::systems::controls::field_edit::{apply_op, clear_text_compos
 /// that frame -- a script deciding whether a key belongs to a field -- reads
 /// the focus the press just gave.
 /// Infer semantic [`TextInputPurpose`] from HTML `<input>`/`<textarea>` `type` or `inputmode`.
-pub fn element_text_input_purpose(view: acacia_ui_mount::mounted::MountedDom<'_>, control: u32) -> TextInputPurpose {
+pub fn element_text_input_purpose(view: UITreeView<'_, '_>, control: Entity) -> TextInputPurpose {
     if view
         .value(control, "type")
         .is_some_and(|v| v.trim().eq_ignore_ascii_case("password"))
@@ -68,14 +68,15 @@ pub(super) fn sync_window_text_input(
 /// geometry is the one the last paint used, which is the caret the person
 /// composing is looking at.
 pub(super) fn candidate_area(
+    world: &World,
     state: &MountedUIInstance,
-    control: u32,
+    control: Entity,
     scale: f32,
     sizes: &HashMap<WindowId, (f32, f32)>,
     preview: Option<&UIScreenCameraAuthoringPreview>,
     runtime_viewport: Option<[f32; 4]>,
 ) -> Option<acacia_core::Rect> {
-    let caret = controls::text_input_caret_rect(state, control)?;
+    let caret = controls::text_input_caret_rect(world, state, control)?;
     let corner = |x: f32, y: f32| window_position_from_canvas(state, [x, y], sizes, preview, runtime_viewport);
     let top_left = corner(caret.x, caret.y)?;
     let bottom_right = corner(caret.x + caret.width, caret.y + caret.height)?;
@@ -96,8 +97,9 @@ pub(super) fn candidate_area(
 /// caret and never grows a range out of it, `all` takes the whole value on the
 /// press, and the rest select by pointer as written.
 pub(super) fn place_caret(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    control: u32,
+    control: Entity,
     position: [f32; 2],
     extend: bool,
     select: UserSelect,
@@ -111,7 +113,7 @@ pub(super) fn place_caret(
         UserSelect::All if extend => return,
         UserSelect::All => TextFieldOp::SelectAll,
         _ => {
-            let Some(hit) = controls::text_input_hit(state, control, position) else {
+            let Some(hit) = controls::text_input_hit(world, state, control, position) else {
                 return;
             };
             TextFieldOp::Place {
@@ -121,7 +123,7 @@ pub(super) fn place_caret(
             }
         }
     };
-    apply_op(state, control, op);
+    apply_op(world, state, control, op);
 }
 
 /// Reports the control's new committed text when this step changed it. An
@@ -130,53 +132,62 @@ pub(super) fn place_caret(
 ///
 /// The step's text arrived before its key, so the text goes in first.
 pub(super) fn apply_text_input_frame(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    focused: u32,
+    focused: Entity,
     events: &[UIInputTextEvent],
     composition: &UIInputComposition,
     keys: TextEditKeys,
     cancel_composition: bool,
 ) -> Option<String> {
-    let before = state.direct_text_content(focused);
+    let before = state.direct_text_content(world, focused);
     for event in events {
         match event {
             UIInputTextEvent::Committed(text) | UIInputTextEvent::KeyText(text) => {
-                apply_op(state, focused, TextFieldOp::Commit(text));
+                apply_op(world, state, focused, TextFieldOp::Commit(text));
             }
-            UIInputTextEvent::CompositionEnded => clear_text_composition(state, focused),
+            UIInputTextEvent::CompositionEnded => clear_text_composition(world, state, focused),
             UIInputTextEvent::CompositionStarted | UIInputTextEvent::CompositionUpdated { .. } => {}
         }
     }
 
     if cancel_composition {
-        clear_text_composition(state, focused);
-        let after = state.direct_text_content(focused);
+        clear_text_composition(world, state, focused);
+        let after = state.direct_text_content(world, focused);
         return (after != before).then(|| after.unwrap_or_default());
     }
 
     // A composition still open is not also a time for editing keys: the
     // preedit owns the field, and the field cannot know that until it is
     // told.
-    let composing =
-        state.text_field(focused).is_some_and(TextFieldState::is_composing) || !composition.preedit.is_empty();
+    let composing = state
+        .text_field(world, focused)
+        .as_deref()
+        .is_some_and(TextFieldState::is_composing)
+        || !composition.preedit.is_empty();
     if !composing {
-        apply_edit_keys(state, focused, keys);
+        apply_edit_keys(world, state, focused, keys);
     }
 
-    sync_text_composition(state, focused, composition);
+    sync_text_composition(world, state, focused, composition);
 
-    let after = state.direct_text_content(focused);
+    let after = state.direct_text_content(world, focused);
     (after != before).then(|| after.unwrap_or_default())
 }
 
 /// Make the edits `keys` ask for at `focused`'s caret: Up and Down move it a
 /// line in a multi-line field, to where it stands on the next line.
-fn apply_edit_keys(state: &mut MountedUIInstance, focused: u32, mut keys: TextEditKeys) {
-    if controls::field_variant::is_multiline(state.view(), focused)
+fn apply_edit_keys(world: &mut World, state: &mut MountedUIInstance, focused: Entity, mut keys: TextEditKeys) {
+    let multiline = {
+        let views = UIWorldViews::new(world);
+        controls::field_variant::is_multiline(views.tree(state), focused)
+    };
+    if multiline
         && (keys.up || keys.down)
-        && let Some(hit) = controls::vertical_text_hit(state, focused, keys.down)
+        && let Some(hit) = controls::vertical_text_hit(world, state, focused, keys.down)
     {
         apply_op(
+            world,
             state,
             focused,
             TextFieldOp::Place {
@@ -188,16 +199,21 @@ fn apply_edit_keys(state: &mut MountedUIInstance, focused: u32, mut keys: TextEd
         keys.up = false;
         keys.down = false;
     }
-    apply_op(state, focused, TextFieldOp::Keys(keys));
+    apply_op(world, state, focused, TextFieldOp::Keys(keys));
 }
 
 /// Hand the platform's composition state to the field, which is the only place
 /// a preedit is kept.
-fn sync_text_composition(state: &mut MountedUIInstance, focused: u32, composition: &UIInputComposition) {
+fn sync_text_composition(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    focused: Entity,
+    composition: &UIInputComposition,
+) {
     if !composition.active || composition.preedit.is_empty() {
-        clear_text_composition(state, focused);
+        clear_text_composition(world, state, focused);
         return;
     }
     let next = TextComposition::new(composition.preedit.clone(), composition.selection);
-    apply_op(state, focused, TextFieldOp::Compose(Some(&next)));
+    apply_op(world, state, focused, TextFieldOp::Compose(Some(&next)));
 }

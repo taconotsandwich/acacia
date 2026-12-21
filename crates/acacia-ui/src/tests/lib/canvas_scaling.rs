@@ -13,6 +13,8 @@ fn ui_layout_recomputes_when_screen_space_viewport_changes() {
     store.insert(
         entity,
         build_canvas_state_from_doc(
+            &mut world,
+            entity,
             &document,
             None,
             UICanvasBuildConfig {
@@ -53,7 +55,8 @@ fn ui_layout_recomputes_when_screen_space_viewport_changes() {
             .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .expect("canvas should exist");
-        state.geometry_cache.insert(0, NodeGeometry::default());
+        let root = state.root();
+        state.geometry_cache.insert(root, NodeGeometry::default());
     }
     {
         let window = world.resource_mut::<WindowState>();
@@ -68,7 +71,7 @@ fn ui_layout_recomputes_when_screen_space_viewport_changes() {
     let state = store.get(entity).expect("canvas should exist");
     assert_eq!(state.last_layout_size, Some([1024.0, 768.0]));
     assert!(
-        state.geometry_cache.get(0).is_none(),
+        state.geometry_cache.get(state.root()).is_none(),
         "viewport resize should clear cached geometry"
     );
 }
@@ -84,6 +87,8 @@ fn scale_with_screen_size_uses_reference_resolution_for_same_aspect_viewport() {
     store.insert(
         entity,
         build_canvas_state_from_doc(
+            &mut world,
+            entity,
             &document,
             None,
             UICanvasBuildConfig {
@@ -135,6 +140,8 @@ fn layout_size_for_screen_match_mode(
     store.insert(
         entity,
         build_canvas_state_from_doc(
+            &mut world,
+            entity,
             &document,
             None,
             UICanvasBuildConfig {
@@ -204,6 +211,8 @@ fn screen_space_camera_scaled_canvas_uses_full_target_without_authoring_rect() {
     store.insert(
         entity,
         build_canvas_state_from_doc(
+            &mut world,
+            entity,
             &document,
             None,
             UICanvasBuildConfig {
@@ -259,6 +268,8 @@ fn screen_space_overlay_scaled_canvas_uses_authoring_preview_rect() {
     store.insert(
         entity,
         build_canvas_state_from_doc(
+            &mut world,
+            entity,
             &document,
             None,
             UICanvasBuildConfig {
@@ -323,6 +334,8 @@ fn screen_space_camera_scaled_canvas_uses_authoring_preview_rect() {
     store.insert(
         entity,
         build_canvas_state_from_doc(
+            &mut world,
+            entity,
             &document,
             None,
             UICanvasBuildConfig {
@@ -381,6 +394,8 @@ fn screen_space_camera_authoring_preview_layout_uses_target_size() {
     store.insert(
         entity,
         build_canvas_state_from_doc(
+            &mut world,
+            entity,
             &document,
             None,
             UICanvasBuildConfig {

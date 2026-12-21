@@ -253,6 +253,16 @@ impl World {
         super::dynamic::entity_location_in(&self.entities, &self.next_index, entity).is_some()
     }
 
+    /// Whether `entity`'s slot index was previously allocated in this world
+    /// (with a different generation or now despawned), as opposed to an
+    /// unallocated or placeholder index.
+    pub fn is_stale_entity(&self, entity: Entity) -> bool {
+        if entity == Entity::PLACEHOLDER || self.is_alive(entity) {
+            return false;
+        }
+        (entity.index() as usize) < self.entities.len() || entity.index() < self.next_index.load(Ordering::Relaxed)
+    }
+
     pub(crate) fn is_despawning(&self, entity: Entity) -> bool {
         self.despawn_in_progress.contains(&entity)
     }

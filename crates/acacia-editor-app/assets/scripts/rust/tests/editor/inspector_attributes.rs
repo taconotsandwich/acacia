@@ -125,8 +125,8 @@ fn a_ranged_fields_slider_sets_its_value() {
         let element = fields::element(&app, entity, &hp, "field-range");
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let node = document.resolve(element).unwrap();
-        acacia_ui_mount::systems::controls::slider_thumb_rect(document, node).unwrap()
+        let node = document.resolve(&app.world, element).unwrap();
+        acacia_ui_mount::systems::controls::slider_thumb_rect(&app.world, document, node).unwrap()
     };
     let centre = knob.x + knob.width / 2.0;
     let expected = track[0] + track[1] * set as f32 / 200.0;
@@ -164,8 +164,8 @@ fn a_ranged_fields_knob_sits_at_the_number_its_text_rounds() {
         let element = fields::element(&app, entity, &speed, "field-range");
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let node = document.resolve(element).unwrap();
-        acacia_ui_mount::systems::controls::slider_thumb_rect(document, node).unwrap()
+        let node = document.resolve(&app.world, element).unwrap();
+        acacia_ui_mount::systems::controls::slider_thumb_rect(&app.world, document, node).unwrap()
     };
     let centre = knob.x + knob.width / 2.0;
     let expected = track[0] + track[1] * 0.4;
@@ -211,7 +211,7 @@ fn a_ranged_arrays_elements_slide_their_values() {
     let range = part(&app, "field-range");
     {
         let store = app.world.resource::<UIDocumentStore>();
-        let shown = !acacia_ui_mount::presentation_hidden(store.get(entity).unwrap(), range).unwrap();
+        let shown = !acacia_ui_mount::presentation_hidden(&app.world, store.get(entity).unwrap(), range).unwrap();
         assert!(shown, "the element row shows a slider");
     }
     let slider = rect(&app, entity, range);

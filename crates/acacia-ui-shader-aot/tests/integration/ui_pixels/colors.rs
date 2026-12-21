@@ -77,7 +77,25 @@ img {{ object-fit: fill; image-rendering: pixelated; }}
     );
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let compiled = acacia_ui_compiler::compile_ui_document("colors.html", &markup, &manifest).unwrap();
+    let mut world = World::new();
+    world.insert_resource(WindowState {
+        width: SIZE,
+        height: SIZE,
+        scale_factor: 1.0,
+        ..Default::default()
+    });
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
+    world.insert_resource(acacia_text::FontSystem::new());
+    world.insert_resource(acacia_text::GlyphAtlas::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
+    let entity = world.spawn();
     let mut state = build_canvas_state_from_doc(
+        &mut world,
+        entity,
         &compiled,
         None,
         UICanvasBuildConfig {
@@ -98,27 +116,13 @@ img {{ object-fit: fill; image-rendering: pixelated; }}
             clock: acacia_core::ClockId::REAL,
         },
     );
-    let handle = state.element_handle("dynamic").unwrap();
-    state
-        .resolve_live_node_mut(handle)
-        .unwrap()
-        .set_dynamic_image(Some(UIDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)));
-    let mut world = World::new();
-    world.insert_resource(WindowState {
-        width: SIZE,
-        height: SIZE,
-        scale_factor: 1.0,
-        ..Default::default()
-    });
-    world.insert_resource(UIFrameContext::default());
-    world.insert_resource(UIDocumentStore::new());
-    world.insert_resource(acacia_text::FontSystem::new());
-    world.insert_resource(acacia_text::GlyphAtlas::new());
-    world.insert_resource(UIDrawList::new());
-    world.insert_resource(UIOverlayDrawList::new());
-    world.insert_resource(UIScreenCameraDrawList::new());
-    world.insert_resource(UIWorldSpaceDrawList::new());
-    let entity = world.spawn();
+    let handle = state.element_handle(&world, "dynamic").unwrap();
+    let node = state.resolve(&world, handle).unwrap();
+    state.set_dynamic_image_slot(
+        &mut world,
+        node,
+        Some(UIDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)),
+    );
     world.resource_mut::<UIDocumentStore>().insert(entity, state);
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);

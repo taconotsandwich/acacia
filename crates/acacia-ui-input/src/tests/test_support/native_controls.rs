@@ -30,21 +30,19 @@ pub fn key_frame(world: &mut World, position: [f32; 2], keys: &[&str]) {
 pub fn native_toggle_click_flips_checked_state() {
     let (mut world, entity) = input_canvas(TOGGLE_DOC, 200, 200);
     let t = node_index(&world, entity, "#t");
-    assert!(!canvas(&world, entity).is_checked(t));
+    assert!(!canvas(&world, entity).is_checked(&world, t));
 
     // A click is press then release on the same node.
     pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(
-        canvas(&world, entity).is_checked(t),
+        canvas(&world, entity).is_checked(&world, t),
         "click should flip the toggle on"
     );
     assert!(
-        canvas(&world, entity)
-            .view()
-            .live_node(t)
+        world
+            .get::<acacia_ui_mount::components::UILayoutState>(t)
             .unwrap()
-            .state()
             .dirty
             .contains(DirtyFlags::PAINT_DIRTY),
         "flipping the toggle should repaint it"
@@ -53,7 +51,7 @@ pub fn native_toggle_click_flips_checked_state() {
     pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(
-        !canvas(&world, entity).is_checked(t),
+        !canvas(&world, entity).is_checked(&world, t),
         "a second click should flip the toggle back off"
     );
 }
@@ -69,7 +67,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(
-        !canvas(&world, entity).is_checked(t),
+        !canvas(&world, entity).is_checked(&world, t),
         "a disabled toggle must not respond to clicks"
     );
     assert!(
@@ -97,7 +95,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // Unchecked: the `:checked` rule does not apply, so the toggle keeps its
     // default (transparent) background.
     assert!(
-        canvas(&world, entity).style(t).background_color.a < 0.01,
+        canvas(&world, entity).style(&world, t).background_color.a < 0.01,
         "unchecked toggle should not carry the :checked background"
     );
 
@@ -105,8 +103,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // newly dirty node, so the `:checked` rule is visible in this same frame.
     pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
-    assert!(canvas(&world, entity).is_checked(t));
-    let bg = canvas(&world, entity).style(t).background_color;
+    assert!(canvas(&world, entity).is_checked(&world, t));
+    let bg = canvas(&world, entity).style(&world, t).background_color;
     assert!(
         (bg.r - 1.0).abs() < 0.01 && bg.a > 0.99,
         "checked toggle should restyle to the :checked red background, got {bg:?}"
@@ -115,9 +113,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // Unchecking restyles back to the default (transparent) background.
     pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
-    assert!(!canvas(&world, entity).is_checked(t));
+    assert!(!canvas(&world, entity).is_checked(&world, t));
     assert!(
-        canvas(&world, entity).style(t).background_color.a < 0.01,
+        canvas(&world, entity).style(&world, t).background_color.a < 0.01,
         "unchecking should drop the :checked background"
     );
 }

@@ -22,12 +22,12 @@ const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 const TEAL: [f32; 4] = [0.0, 1.0, 1.0, 1.0];
 const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 
-fn field() -> (World, acacia_core::Entity, u32) {
+fn field() -> (World, Entity, Entity) {
     let (mut world, entity) = input_canvas(DOC, 400, 100);
     placeholder_frame(&mut world);
     let input = node_index(&world, entity, "#f");
     assert_eq!(
-        canvas(&world, entity).direct_text_content(input).as_deref(),
+        canvas(&world, entity).direct_text_content(&world, input).as_deref(),
         Some("abcd")
     );
     (world, entity, input)
@@ -35,16 +35,17 @@ fn field() -> (World, acacia_core::Entity, u32) {
 
 /// Put `ranges` on the field, then run one frame and say what that frame
 /// shaped.
-fn put(world: &mut World, entity: acacia_core::Entity, ranges: &[(Range<usize>, &str)]) -> Result<u64, UICommandError> {
-    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-    let target = state.element_handle("f").unwrap();
-    acacia_ui_mount::set_presentation_text_ranges(state, target, ranges)?;
+fn put(world: &mut World, entity: Entity, ranges: &[(Range<usize>, &str)]) -> Result<u64, UICommandError> {
+    with_canvas_mut(world, entity, |world, state| {
+        let target = state.element_handle(world, "f").unwrap();
+        acacia_ui_mount::set_presentation_text_ranges(world, state, target, ranges)
+    })?;
     take_counters();
     placeholder_frame(world);
     Ok(take_counters().get("ui.shape").copied().unwrap_or(0))
 }
 
-fn glyph_colors(world: &World, entity: acacia_core::Entity, input: u32) -> Vec<[f32; 4]> {
+fn glyph_colors(world: &World, entity: Entity, input: Entity) -> Vec<[f32; 4]> {
     canvas(world, entity)
         .geometry_cache
         .get(input)
@@ -55,9 +56,9 @@ fn glyph_colors(world: &World, entity: acacia_core::Entity, input: u32) -> Vec<[
         .collect()
 }
 
-fn glyph_advances(world: &World, entity: acacia_core::Entity, input: u32) -> Vec<f32> {
+fn glyph_advances(world: &World, entity: Entity, input: Entity) -> Vec<f32> {
     let state = canvas(world, entity);
-    state.shaped_text[&input].lines[0]
+    state.shaped_text(world, input).expect("the field is shaped").lines[0]
         .glyphs
         .iter()
         .map(|glyph| glyph.advance_width)

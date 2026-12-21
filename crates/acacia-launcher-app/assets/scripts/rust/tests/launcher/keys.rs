@@ -50,8 +50,9 @@ fn selection(fixture: &Fixture) -> Option<String> {
 fn focus_within(fixture: &Fixture, container: acacia_ui_api::UIElementId) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
-    let container = document.resolve(container).unwrap();
-    let view = document.view();
+    let container = document.resolve(&fixture.app.world, container).unwrap();
+    let views = acacia_ui_mount::UIWorldViews::new(&fixture.app.world);
+    let view = views.tree(document);
     std::iter::successors(document.focused_node, |&node| view.parent(node)).any(|node| node == container)
 }
 
@@ -59,8 +60,10 @@ fn focus_within(fixture: &Fixture, container: acacia_ui_api::UIElementId) -> boo
 fn ring(fixture: &Fixture) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
+    let views = acacia_ui_mount::UIWorldViews::new(&fixture.app.world);
+    let view = views.tree(document);
     document.focused_node.is_some_and(|node| {
-        let style = document.view().style(node);
+        let style = view.style(node);
         style.outline_width > 0.0 || !style.box_shadow.is_empty()
     })
 }

@@ -1,3 +1,5 @@
+use acacia_core::Entity;
+
 use crate::{DomAccess, PseudoElement, Stylesheet};
 /// Individual selector answers that depend on child lists or sibling order.
 /// Kept separately even within a grouped rule: a changed matching specificity
@@ -5,7 +7,7 @@ use crate::{DomAccess, PseudoElement, Stylesheet};
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StructuralMatches(Vec<[usize; 3]>);
 
-pub fn structural_matches(dom: &dyn DomAccess, stylesheets: &[Stylesheet], node: u32) -> StructuralMatches {
+pub fn structural_matches(dom: &dyn DomAccess, stylesheets: &[Stylesheet], node: Entity) -> StructuralMatches {
     let mut matched = Vec::new();
     let picker_owner = dom.select_picker_owner(node);
     for (sheet, stylesheet) in super::user_agent::ua_stylesheets()

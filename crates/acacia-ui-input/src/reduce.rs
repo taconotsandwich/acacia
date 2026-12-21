@@ -17,7 +17,7 @@ use super::*;
 /// panes rather than being made of them, so what they hold is no part of it.
 /// A popup is a top-layer boundary, so a press inside one or on its backdrop
 /// never clicks an ancestor behind it when released outside or after dismissal.
-pub(crate) fn click_owner_requiring_containment(view: MountedDom<'_>, from: u32) -> Option<u32> {
+pub(crate) fn click_owner_requiring_containment(view: UITreeView<'_, '_>, from: Entity) -> Option<Entity> {
     if let Some(owner) = controls::nearest_activatable_ancestor(view, from)
         .filter(|&owner| control_kind(view, owner) != Some(ControlKind::SplitView))
     {
@@ -35,18 +35,18 @@ pub(crate) fn click_owner_requiring_containment(view: MountedDom<'_>, from: u32)
 
 /// The lowest common element ancestor containing both `a` and `b` in the
 /// mounted DOM, if both share an element ancestor.
-pub(crate) fn lowest_common_ancestor(view: MountedDom<'_>, a: u32, b: u32) -> Option<u32> {
+pub(crate) fn lowest_common_ancestor(view: UITreeView<'_, '_>, a: Entity, b: Entity) -> Option<Entity> {
     let mut ancestors = Vec::new();
     let mut current = Some(a);
     while let Some(node) = current {
-        if view.node(node).is_element() {
+        if view.is_element(node) {
             ancestors.push(node);
         }
         current = view.parent(node);
     }
     let mut current = Some(b);
     while let Some(node) = current {
-        if view.node(node).is_element() && ancestors.contains(&node) {
+        if view.is_element(node) && ancestors.contains(&node) {
             return Some(node);
         }
         current = view.parent(node);
@@ -58,7 +58,7 @@ pub(crate) fn lowest_common_ancestor(view: MountedDom<'_>, a: u32, b: u32) -> Op
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PressFocus {
     /// Focus this element with pointer modality.
-    Focus(u32),
+    Focus(Entity),
     /// Preserve existing focus (explicit `acacia-focusable="false"` or inside an open
     /// popup, so toolbar buttons and popup items do not steal focus).
     Preserve,
@@ -76,7 +76,7 @@ pub(crate) enum PressFocus {
 ///   the walk and preserves the current focus.
 /// - Reaching the root without encountering a focusable or focus-preserving
 ///   element blurs focus on a primary press.
-pub(crate) fn press_focus(view: MountedDom<'_>, from: u32) -> PressFocus {
+pub(crate) fn press_focus(view: UITreeView<'_, '_>, from: Entity) -> PressFocus {
     if let Some(labeled) = controls::label::activatable_target(view, from) {
         return press_focus(view, labeled);
     }
@@ -110,12 +110,19 @@ pub(crate) fn press_focus(view: MountedDom<'_>, from: u32) -> PressFocus {
 /// node it sits inside, which is how HTML's "Pseudo-classes" defines each of
 /// them: a row is hovered while the pointer is on its label, and pressed
 /// while the label is.
-pub(crate) fn refresh_pseudo_states(state: &mut MountedUIInstance, hovered: Option<u32>, pressed: Option<u32>) {
+pub(crate) fn refresh_pseudo_states(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    hovered: Option<Entity>,
+    pressed: Option<Entity>,
+) {
     // Each line of ancestors is walked once here rather than asked about node
     // by node below.
-    let mut lines = vec![PseudoState::empty(); state.node_count()];
+    let mut lines: HashMap<Entity, PseudoState> = HashMap::new();
+    let mut changed_nodes: Vec<(Entity, PseudoState, PseudoState)> = Vec::new();
     {
-        let view = state.view();
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
         let hovered_label = hovered.and_then(|node| controls::label::activatable_target(view, node));
         let pressed_label = pressed.and_then(|node| controls::label::activatable_target(view, node));
         for (from, flag) in [
@@ -127,20 +134,18 @@ pub(crate) fn refresh_pseudo_states(state: &mut MountedUIInstance, hovered: Opti
         ] {
             let mut climb = from;
             while let Some(node) = climb {
-                lines[node as usize] |= flag;
-                climb = view.live_node(node).and_then(|live| live.parent());
+                *lines.entry(node).or_insert_with(PseudoState::empty) |= flag;
+                climb = view.parent(node);
             }
         }
-    }
 
-    let mut changed_nodes: Vec<(u32, PseudoState, PseudoState)> = Vec::new();
-    {
-        let view = state.view();
         let focused = state.focused_node;
         let focus_visible = state.focus_visible;
-        for live in view.live_nodes() {
-            let idx = live.index();
-            let mut new_state = lines[idx as usize];
+        for idx in view.pre_order() {
+            if !view.is_element(idx) {
+                continue;
+            }
+            let mut new_state = lines.get(&idx).copied().unwrap_or_else(PseudoState::empty);
             if controls::select::is_active(view, idx) {
                 new_state |= PseudoState::ACTIVE;
             }
@@ -150,7 +155,7 @@ pub(crate) fn refresh_pseudo_states(state: &mut MountedUIInstance, hovered: Opti
                     new_state |= PseudoState::FOCUS_VISIBLE;
                 }
             }
-            let current = live.state().pseudo_state;
+            let current = view.pseudo_state(idx);
             if current != new_state {
                 changed_nodes.push((idx, new_state, current ^ new_state));
             }
@@ -158,21 +163,21 @@ pub(crate) fn refresh_pseudo_states(state: &mut MountedUIInstance, hovered: Opti
     }
 
     for (idx, new_state, changed) in changed_nodes {
-        if let Some(mut node) = state.live_node_mut(idx) {
-            node.set_pseudo_state(new_state);
-        }
-        let reach = acacia_ui_style::state_flip_reach(&state.view(), &state.stylesheets, idx, changed);
-        let from = match reach {
-            StateReach::Nowhere => None,
-            StateReach::Itself | StateReach::Within => Some(idx),
-            // The siblings after it share its parent, the nearest node
-            // holding all of them.
-            StateReach::Beside => Some(state.view().live_node(idx).and_then(|n| n.parent()).unwrap_or(idx)),
+        state.set_pseudo_state(world, idx, new_state);
+        let from = {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            let reach = acacia_ui_style::state_flip_reach(&view, &state.stylesheets, idx, changed);
+            match reach {
+                StateReach::Nowhere => None,
+                StateReach::Itself | StateReach::Within => Some(idx),
+                // The siblings after it share its parent, the nearest node
+                // holding all of them.
+                StateReach::Beside => Some(view.parent(idx).unwrap_or(idx)),
+            }
         };
-        if let Some(from) = from
-            && let Some(mut target) = state.live_node_mut(from)
-        {
-            target.mark_dirty(DirtyFlags::STYLE_DIRTY);
+        if let Some(from) = from {
+            state.mark_dirty_slot(world, from, DirtyFlags::STYLE_DIRTY);
         }
     }
 }
@@ -183,14 +188,20 @@ pub(crate) fn refresh_pseudo_states(state: &mut MountedUIInstance, hovered: Opti
 /// This is the write committed platform text already takes, so a control with
 /// no writable text slot keeps what it was authored with here too. An open
 /// composition is uncommitted text about to be replaced, so it is dropped.
-pub(crate) fn replace_text(state: &mut MountedUIInstance, control: u32, text: &str) -> Option<String> {
-    if state.direct_text_content(control).as_deref() == Some(text) {
+pub(crate) fn replace_text(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    control: Entity,
+    text: &str,
+) -> Option<String> {
+    if state.direct_text_content(world, control).as_deref() == Some(text) {
         return None;
     }
-    field_edit::clear_text_composition(state, control);
-    field_edit::apply_op(state, control, TextFieldOp::SelectAll);
+    field_edit::clear_text_composition(world, state, control);
+    field_edit::apply_op(world, state, control, TextFieldOp::SelectAll);
     if text.is_empty() {
         field_edit::edit(
+            world,
             state,
             control,
             TextFieldOp::Keys(TextEditKeys {
@@ -199,20 +210,22 @@ pub(crate) fn replace_text(state: &mut MountedUIInstance, control: u32, text: &s
             }),
         )
     } else {
-        field_edit::edit(state, control, TextFieldOp::Commit(text))
+        field_edit::edit(world, state, control, TextFieldOp::Commit(text))
     }
 }
 
 /// Move a text input's selection to `(anchor, focus)` through the field edit
 /// path, clearing any open composition first.
 pub(crate) fn set_text_selection(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    control: u32,
+    control: Entity,
     anchor: (usize, TextAffinity),
     focus: (usize, TextAffinity),
 ) {
-    field_edit::clear_text_composition(state, control);
+    field_edit::clear_text_composition(world, state, control);
     field_edit::apply_op(
+        world,
         state,
         control,
         TextFieldOp::Place {
@@ -222,6 +235,7 @@ pub(crate) fn set_text_selection(
         },
     );
     field_edit::apply_op(
+        world,
         state,
         control,
         TextFieldOp::Place {
@@ -237,18 +251,25 @@ pub(crate) fn set_text_selection(
 ///
 /// Runs through the same field edit path as keyboard input so undo history,
 /// read-only checks, length limits and input filters match typing.
-pub(crate) fn replace_selected_text(state: &mut MountedUIInstance, control: u32, text: &str) -> Option<String> {
-    field_edit::clear_text_composition(state, control);
+pub(crate) fn replace_selected_text(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    control: Entity,
+    text: &str,
+) -> Option<String> {
+    field_edit::clear_text_composition(world, state, control);
     if text.is_empty() {
-        let value = state.direct_text_content(control).unwrap_or_default();
+        let value = state.direct_text_content(world, control).unwrap_or_default();
         let selection = state
-            .text_field(control)
+            .text_field(world, control)
+            .as_deref()
             .map_or_else(TextSelection::default, TextFieldState::selection)
             .clamped(&value);
         if selection.is_empty() {
             return None;
         }
         return field_edit::edit(
+            world,
             state,
             control,
             TextFieldOp::Keys(TextEditKeys {
@@ -257,5 +278,5 @@ pub(crate) fn replace_selected_text(state: &mut MountedUIInstance, control: u32,
             }),
         );
     }
-    field_edit::edit(state, control, TextFieldOp::Commit(text))
+    field_edit::edit(world, state, control, TextFieldOp::Commit(text))
 }

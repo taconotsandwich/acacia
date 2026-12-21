@@ -34,9 +34,9 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relati
 }
 
 /// One node's canvas-space rect, as `[x, y, width, height]`.
-pub fn canvas_rect(world: &World, entity: acacia_core::Entity, node: u32) -> [f32; 4] {
+pub fn canvas_rect(world: &World, entity: acacia_core::Entity, node: acacia_core::Entity) -> [f32; 4] {
     let rect = canvas(world, entity)
-        .layout_rect(node)
+        .layout_rect(world, node)
         .expect("a laid-out node");
     [rect.x, rect.y, rect.width, rect.height]
 }
@@ -59,12 +59,12 @@ pub fn a_transformed_box_is_pointed_at_where_it_is_drawn() {
 
     let state = canvas(&world, entity);
     assert_eq!(
-        hit_test_canvas_at(&state, [250.0, 130.0]),
+        hit_test_canvas_at(&world, &state, [250.0, 130.0]),
         Some(node),
         "the box is where the transform put it"
     );
     assert_ne!(
-        hit_test_canvas_at(&state, [50.0, 30.0]),
+        hit_test_canvas_at(&world, &state, [50.0, 30.0]),
         Some(node),
         "and is no longer where it was laid out"
     );

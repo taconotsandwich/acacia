@@ -34,7 +34,7 @@ pub fn presentation_element_rect(
     state: &MountedUIInstance,
     element: UIElementId,
 ) -> Result<UIElementRect, UICommandError> {
-    let node = element_of(state, element)?;
+    let node = element_of(world, state, element)?;
     let [x, y, width, height] = node_window_rect(world, state, node).ok_or(UICommandError::WrongValueKind)?;
     let (Some(width), Some(height)) = (UIExtent::new(width), UIExtent::new(height)) else {
         return Err(UICommandError::WrongValueKind);

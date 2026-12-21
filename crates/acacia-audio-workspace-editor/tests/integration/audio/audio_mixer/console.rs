@@ -140,13 +140,15 @@ fn bus_volume_at(editor: &Documents, fraction: f32) -> f32 {
     let canvas = editor.canvas(FADER).expect("the bus fader is mounted");
     let store = editor.app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
-    let index = document.resolve(document.element_handle(FADER).unwrap()).unwrap();
-    let view = document.view();
-    let layout = controls::absolute_layout_rect(document, index).unwrap();
-    let node = view.live_node(index).unwrap().state().taffy_node.unwrap();
+    let fader = document.element_handle(&editor.app.world, FADER).unwrap();
+    let index = document.resolve(&editor.app.world, fader).unwrap();
+    let views = acacia_ui_mount::UIWorldViews::new(&editor.app.world);
+    let view = views.tree(document);
+    let layout = controls::absolute_layout_rect(&editor.app.world, document, index).unwrap();
+    let node = view.taffy_node(index).unwrap();
     // The console fader's unstyled track fills its content box.
     let track = coordinates::content_rect(&document.layout_tree, node, layout);
-    let thumb = controls::slider_thumb_rect(document, index).unwrap();
+    let thumb = controls::slider_thumb_rect(&editor.app.world, document, index).unwrap();
     let pointer_x = layout.x + layout.width * fraction;
     let start = track.x + thumb.width * 0.5;
     let travel = track.width - thumb.width;

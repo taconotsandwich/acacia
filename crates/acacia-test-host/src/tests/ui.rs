@@ -3,20 +3,22 @@ use acacia_ecs::World;
 use acacia_ui_mount::{UIDocumentStore, systems::*};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState};
 
-fn fixture(scale_factor: f64) -> (World, BTreeMap<String, NodeRef>) {
-    fixture_markup(
-        scale_factor,
-        r#"<!DOCTYPE html><html><head><style>
+const CHOICE_MARKUP: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 input { position: absolute; margin: 0; left: 8px; top: 8px; width: 32px; height: 32px; }
-</style></head><body><input id="choice" type="checkbox"></body></html>"#,
-    )
+</style></head><body><input id="choice" type="checkbox"></body></html>"#;
+
+fn fixture(scale_factor: f64) -> (World, BTreeMap<String, NodeRef>) {
+    fixture_markup(scale_factor, CHOICE_MARKUP)
 }
 
-fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, NodeRef>) {
+fn mount_canvas_in(world: &mut World, markup: &str) -> acacia_core::Entity {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let document = acacia_ui_compiler::compile_ui_document("test.html", markup, &manifest).unwrap();
+    let canvas = world.spawn();
     let mounted = build_canvas_state_from_doc(
+        world,
+        canvas,
         &document,
         None,
         UICanvasBuildConfig {
@@ -37,6 +39,11 @@ fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, N
             clock: acacia_ui_mount::ClockId::REAL,
         },
     );
+    world.resource_mut::<UIDocumentStore>().insert(canvas, mounted);
+    canvas
+}
+
+fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, NodeRef>) {
     let mut world = World::new();
     world.insert_resource(WindowState {
         width: 200,
@@ -50,9 +57,8 @@ fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, N
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_text::FontSystem::new());
-    let canvas = world.spawn();
+    let canvas = mount_canvas_in(&mut world, markup);
     let node = NodeRef::from_uuid(world.assign_id(canvas));
-    world.resource_mut::<UIDocumentStore>().insert(canvas, mounted);
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -108,12 +114,11 @@ fn semantic_click_uses_production_window_routing_and_reports_real_state() {
 fn semantic_click_refuses_disabled_hidden_and_stale_elements() {
     let (mut world, aliases) = fixture(1.0);
     let canvas = world.lookup_by_id(aliases["Hud"].value()).unwrap();
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let document = store.get_mut(canvas).unwrap();
-        let target = document.element_handle("choice").unwrap();
-        acacia_ui_mount::set_presentation_enabled(document, target, false).unwrap();
-    }
+    UIDocumentStore::with_instance_mut(&mut world, canvas, |world, document| {
+        let target = document.element_handle(world, "choice").unwrap();
+        acacia_ui_mount::set_presentation_enabled(world, document, target, false).unwrap();
+    })
+    .unwrap();
     assert!(
         resolve(
             &world,
@@ -123,13 +128,12 @@ fn semantic_click_refuses_disabled_hidden_and_stale_elements() {
         )
         .is_err()
     );
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let document = store.get_mut(canvas).unwrap();
-        let target = document.element_handle("choice").unwrap();
-        acacia_ui_mount::set_presentation_enabled(document, target, true).unwrap();
-        acacia_ui_mount::set_presentation_hidden(document, target, true).unwrap();
-    }
+    UIDocumentStore::with_instance_mut(&mut world, canvas, |world, document| {
+        let target = document.element_handle(world, "choice").unwrap();
+        acacia_ui_mount::set_presentation_enabled(world, document, target, true).unwrap();
+        acacia_ui_mount::set_presentation_hidden(world, document, target, true).unwrap();
+    })
+    .unwrap();
     acacia_ui_mount::systems::style::ui_style_resolution_system(&mut world);
     assert!(
         resolve(
@@ -244,14 +248,13 @@ button { width: 40px; height: 20px; }
     // `hidden` stays `false` (`presentation_hidden`), while `ExpectVisible`
     // reports `false` once styles resolve.
     let canvas = world.lookup_by_id(aliases["Hud"].value()).unwrap();
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let document = store.get_mut(canvas).unwrap();
-        let parent = document.element_handle("gate-parent").unwrap();
-        let child = document.element_handle("gate-child").unwrap();
-        acacia_ui_mount::set_presentation_hidden(document, parent, true).unwrap();
-        assert_eq!(acacia_ui_mount::presentation_hidden(document, child), Ok(false));
-    }
+    UIDocumentStore::with_instance_mut(&mut world, canvas, |world, document| {
+        let parent = document.element_handle(world, "gate-parent").unwrap();
+        let child = document.element_handle(world, "gate-child").unwrap();
+        acacia_ui_mount::set_presentation_hidden(world, document, parent, true).unwrap();
+        assert_eq!(acacia_ui_mount::presentation_hidden(world, document, child), Ok(false));
+    })
+    .unwrap();
     acacia_ui_mount::systems::style::ui_style_resolution_system(&mut world);
     expect_vis(&world, "gate-child", false).unwrap();
     assert!(expect_vis(&world, "gate-child", true).is_err());

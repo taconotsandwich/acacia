@@ -130,7 +130,7 @@ fn the_pointer_stops_where_the_scissor_does() {
             && point[1] > scissor[1] as f32
             && point[1] < (scissor[1] + scissor[3]) as f32;
         assert_eq!(
-            hit_test_canvas_at(&state, point) == Some(inner),
+            hit_test_canvas_at(&world, &state, point) == Some(inner),
             painted,
             "{point:?} against scissor {scissor:?}"
         );

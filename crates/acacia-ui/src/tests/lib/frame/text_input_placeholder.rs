@@ -9,7 +9,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 240px; height: 28px; color: #ff0000; }
 </style></head><body><input id="f" type="text"></input></body></html>"#;
 
-fn caret_x(world: &World, entity: acacia_core::Entity, node: u32) -> f32 {
+fn caret_x(world: &World, entity: acacia_core::Entity, node: acacia_core::Entity) -> f32 {
     let state = canvas(world, entity);
     let rects = &state
         .geometry_cache
@@ -45,8 +45,8 @@ fn focusing_an_empty_field_keeps_the_hint_and_leaves_the_caret_alone() {
     {
         let state = canvas(&world, entity);
         assert_eq!(state.focused_node, Some(input));
-        assert_eq!(state.selection().caret(), 0);
-        assert_eq!(state.direct_text_content(input), None);
+        assert_eq!(state.selection(&world).caret(), 0);
+        assert_eq!(state.direct_text_content(&world, input), None);
     }
     let glyphs = node_glyphs(&world, entity, input);
     assert!(!glyphs.is_empty(), "focus must not clear the hint");
@@ -82,7 +82,7 @@ fn typing_a_value_takes_the_display_back_from_the_placeholder() {
     placeholder_frame(&mut world);
 
     assert_eq!(
-        canvas(&world, entity).direct_text_content(input).as_deref(),
+        canvas(&world, entity).direct_text_content(&world, input).as_deref(),
         Some("Ada")
     );
     assert_eq!(
@@ -124,12 +124,12 @@ fn clearing_a_value_brings_the_placeholder_back() {
         let state = canvas(&world, entity);
         assert!(
             state
-                .direct_text_content(input)
+                .direct_text_content(&world, input)
                 .unwrap_or_default()
                 .is_empty(),
             "backspacing the last character empties the committed value"
         );
-        assert_eq!(state.selection().caret(), 0);
+        assert_eq!(state.selection(&world).caret(), 0);
     }
     assert_eq!(derived_text(&world, entity, input).as_deref(), Some("NAME"));
     let glyphs = node_glyphs(&world, entity, input);
@@ -158,7 +158,7 @@ fn an_ime_preedit_takes_the_display_and_cancelling_it_restores_the_hint() {
     placeholder_frame(&mut world);
 
     assert_eq!(derived_text(&world, entity, input).as_deref(), Some("ni"));
-    assert_eq!(canvas(&world, entity).direct_text_content(input), None);
+    assert_eq!(canvas(&world, entity).direct_text_content(&world, input), None);
     let glyphs = node_glyphs(&world, entity, input);
     assert!(!glyphs.is_empty());
     assert!(
@@ -175,8 +175,8 @@ fn an_ime_preedit_takes_the_display_and_cancelling_it_restores_the_hint() {
 
     {
         let state = canvas(&world, entity);
-        assert!(state.composition().is_none());
-        assert_eq!(state.direct_text_content(input), None);
+        assert!(state.composition(&world).is_none());
+        assert_eq!(state.direct_text_content(&world, input), None);
     }
     assert_eq!(derived_text(&world, entity, input).as_deref(), Some("NAME"));
     let glyphs = node_glyphs(&world, entity, input);

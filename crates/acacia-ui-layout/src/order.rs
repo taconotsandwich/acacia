@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 
+use acacia_core::Entity;
 use acacia_ui_style::{ComputedStyle, Display};
 
 /// Whether a box lays its children out as flex or grid items, which is what
@@ -26,7 +27,7 @@ pub fn orders_children(style: &ComputedStyle) -> bool {
 /// writes `order` carries no table at all.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct VisualOrder {
-    reordered: HashMap<u32, Vec<u32>>,
+    reordered: HashMap<Entity, Vec<Entity>>,
 }
 
 impl VisualOrder {
@@ -37,10 +38,10 @@ impl VisualOrder {
     /// source positions and the traversal is `(order, source index)`.
     pub fn record(
         &mut self,
-        parent: u32,
+        parent: Entity,
         parent_style: &ComputedStyle,
-        children: &[u32],
-        order_of: impl Fn(u32) -> i32,
+        children: &[Entity],
+        order_of: impl Fn(Entity) -> i32,
     ) -> bool {
         match derive(parent_style, children, order_of) {
             Some(order) => {
@@ -54,7 +55,7 @@ impl VisualOrder {
 
     /// Record an explicit visual child order for `parent`, reporting whether
     /// it differs from the traversal recorded before.
-    pub fn record_explicit(&mut self, parent: u32, order: Option<Vec<u32>>) -> bool {
+    pub fn record_explicit(&mut self, parent: Entity, order: Option<Vec<Entity>>) -> bool {
         match order {
             Some(order) => {
                 let changed = self.reordered.get(&parent) != Some(&order);
@@ -67,7 +68,7 @@ impl VisualOrder {
 
     /// `parent`'s children in visual order: its derived traversal when it has
     /// one, otherwise the source order it was handed.
-    pub fn children<'a>(&'a self, parent: u32, source: &'a [u32]) -> &'a [u32] {
+    pub fn children<'a>(&'a self, parent: Entity, source: &'a [Entity]) -> &'a [Entity] {
         match self.reordered.get(&parent) {
             Some(order) => order,
             None => source,
@@ -90,7 +91,7 @@ impl VisualOrder {
 ///
 /// A sequence whose `order` values never decrease is its own stable sort, so
 /// the common case answers without building a list.
-fn derive(parent_style: &ComputedStyle, children: &[u32], order_of: impl Fn(u32) -> i32) -> Option<Vec<u32>> {
+fn derive(parent_style: &ComputedStyle, children: &[Entity], order_of: impl Fn(Entity) -> i32) -> Option<Vec<Entity>> {
     if !orders_children(parent_style) || children.len() < 2 {
         return None;
     }

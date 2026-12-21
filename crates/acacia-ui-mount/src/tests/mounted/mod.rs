@@ -8,6 +8,7 @@
 mod compiled;
 
 use acacia_ui_api::{UIElementId, UIStateId};
+use acacia_ui_core::DomTree;
 
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
@@ -27,115 +28,128 @@ const MARKUP: &str =
     r#"<!DOCTYPE html><html><body><div id="panel"><span id="label">authored</span></div></body></html>"#;
 
 /// The node an authored id names.
-fn node(state: &MountedUIInstance, authored_id: &str) -> u32 {
+fn node(world: &World, state: &MountedUIInstance, authored_id: &str) -> Entity {
     state
-        .find_authored_node(authored_id)
+        .find_authored_node(world, authored_id)
         .expect("test document authors this id")
 }
 
 /// One mount of a document the runtime built itself, so a tag the authoring
 /// surface does not publish can still be mounted.
-fn mount_built(dom: DomTree) -> MountedUIInstance {
-    MountedUIInstance::new(Arc::new(crate::test_support::from_dom(dom, Vec::new())), None)
+fn mount_built(dom: DomTree) -> (World, MountedUIInstance) {
+    let mut world = World::new();
+    let canvas = world.spawn();
+    let state = MountedUIInstance::mount(
+        &mut world,
+        canvas,
+        Arc::new(crate::test_support::from_dom(dom, Vec::new())),
+        None,
+    );
+    (world, state)
 }
 
 #[test]
 fn two_mounts_of_one_document_keep_their_own_runtime_state() {
     let document = Arc::new(crate::test_support::document(MARKUP));
-    let mut first = MountedUIInstance::new(Arc::clone(&document), None);
-    let second = MountedUIInstance::new(Arc::clone(&document), None);
-    let panel = node(&first, "panel");
-    let label = node(&first, "label");
+    let mut world = World::new();
+    let canvas_a = world.spawn();
+    let canvas_b = world.spawn();
+    let mut first = MountedUIInstance::mount(&mut world, canvas_a, Arc::clone(&document), None);
+    let second = MountedUIInstance::mount(&mut world, canvas_b, Arc::clone(&document), None);
+    let panel = node(&world, &first, "panel");
+    let label = node(&world, &first, "label");
+    let panel_b = node(&world, &second, "panel");
+    let label_b = node(&world, &second, "label");
 
     first.hovered_node = Some(panel);
-    first.nodes[panel as usize].pseudo_state.insert(PseudoState::HOVER);
-    first.nodes[panel as usize].scroll_offset = [0.0, 24.0];
-    assert_eq!(first.live_node_mut(label).unwrap().write_text("written"), Ok(true));
-    assert!(first.live_node_mut(panel).unwrap().write_class("active", true));
-    assert!(
-        first
-            .live_node_mut(panel)
-            .unwrap()
-            .write_custom_state(intern_custom_state("expanded"), true)
-    );
-    assert!(first.live_node_mut(panel).unwrap().set_value("data-open", "true"));
+    first.set_pseudo_state(&mut world, panel, PseudoState::HOVER);
+    world.get_component_mut::<UILayoutState>(panel).unwrap().scroll_offset = [0.0, 24.0];
+    assert_eq!(first.write_text_slot(&mut world, label, "written"), Ok(true));
+    assert!(first.write_class_slot(&mut world, panel, "active", true));
+    assert!(first.write_custom_state_slot(&mut world, panel, intern_custom_state("expanded"), true));
+    assert!(first.set_value_slot(&mut world, panel, "data-open", "true"));
 
     // The other canvas mounted the same document and sees none of it.
     assert_eq!(second.hovered_node, None);
-    assert_eq!(second.nodes[panel as usize].pseudo_state, PseudoState::empty());
-    assert_eq!(second.nodes[panel as usize].scroll_offset, [0.0, 0.0]);
-    assert_eq!(second.direct_text_content(label).as_deref(), Some("authored"));
-    assert!(!second.classes_at(panel).iter().any(|class| class == "active"));
-    assert!(second.custom_states_at(panel).is_empty());
-    assert_eq!(second.value_at(panel, "data-open"), None);
+    assert_eq!(
+        world.get::<UIControlState>(panel_b).unwrap().pseudo_state,
+        PseudoState::empty()
+    );
+    assert_eq!(world.get::<UILayoutState>(panel_b).unwrap().scroll_offset, [0.0, 0.0]);
+    assert_eq!(second.direct_text_content(&world, label_b).as_deref(), Some("authored"));
+    assert!(!second.classes_at(&world, panel_b).iter().any(|class| class == "active"));
+    assert!(second.custom_states_at(&world, panel_b).is_empty());
+    assert_eq!(second.value_at(&world, panel_b, "data-open"), None);
 
     // And the document itself still says what the author wrote.
-    assert_eq!(
-        crate::test_support::fixture_dom(&document)
-            .direct_text_content(label)
-            .as_deref(),
-        Some("authored")
-    );
-    assert!(
-        crate::test_support::fixture_dom(&document).nodes[panel as usize]
-            .classes
-            .is_empty()
-    );
-    assert!(
-        crate::test_support::fixture_dom(&document).nodes[panel as usize]
-            .inline_style
-            .is_empty()
-    );
-    assert_eq!(
-        crate::test_support::fixture_dom(&document)
-            .node(panel)
-            .attribute("data-open"),
-        None
-    );
+    let doc_dom = crate::test_support::fixture_dom(&document);
+    let doc_panel = doc_dom.query_selector("#panel").unwrap();
+    let doc_label = doc_dom.query_selector("#label").unwrap();
+    assert_eq!(doc_dom.direct_text_content(doc_label).as_deref(), Some("authored"));
+    assert!(doc_dom.nodes[doc_panel as usize].classes.is_empty());
+    assert!(doc_dom.nodes[doc_panel as usize].inline_style.is_empty());
+    assert_eq!(doc_dom.node(doc_panel).attribute("data-open"), None);
 }
 
 #[test]
 fn a_handle_from_before_a_remount_is_stale_and_the_new_one_resolves() {
-    let first = MountedUIInstance::new(Arc::new(crate::test_support::document(MARKUP)), None);
-    let panel = node(&first, "panel");
+    let mut world = World::new();
+    let canvas = world.spawn();
+    let first = MountedUIInstance::mount(
+        &mut world,
+        canvas,
+        Arc::new(crate::test_support::document(MARKUP)),
+        None,
+    );
+    let panel = node(&world, &first, "panel");
     let before = first.identify(panel);
-    assert_eq!(first.resolve(before), Ok(panel));
+    assert_eq!(first.resolve(&world, before), Ok(panel));
 
-    let mut second = MountedUIInstance::new(Arc::new(crate::test_support::document(MARKUP)), None);
+    first.unmount(&mut world);
+    let mut second = MountedUIInstance::mount(
+        &mut world,
+        canvas,
+        Arc::new(crate::test_support::document(MARKUP)),
+        None,
+    );
     second.adopt_identity_of(&first);
 
     assert_eq!(
-        second.resolve(before),
+        second.resolve(&world, before),
         Err(UIHandleRefusal::Stale),
         "a handle from the mount this one replaced names nothing here"
     );
-    let after = second.identify(panel);
+    let panel_after = node(&world, &second, "panel");
+    let after = second.identify(panel_after);
     assert_ne!(after, before, "the remount hands out a new generation");
-    assert_eq!(second.resolve(after), Ok(panel));
+    assert_eq!(second.resolve(&world, after), Ok(panel_after));
     assert_eq!(second.generation(), first.generation() + 1);
 }
 
 #[test]
 fn a_handle_from_another_canvas_is_refused_as_foreign() {
     let document = Arc::new(crate::test_support::document(MARKUP));
-    let first = MountedUIInstance::new(Arc::clone(&document), None);
-    let second = MountedUIInstance::new(Arc::clone(&document), None);
-    let panel = node(&first, "panel");
+    let mut world = World::new();
+    let canvas_a = world.spawn();
+    let canvas_b = world.spawn();
+    let first = MountedUIInstance::mount(&mut world, canvas_a, Arc::clone(&document), None);
+    let second = MountedUIInstance::mount(&mut world, canvas_b, Arc::clone(&document), None);
+    let panel = node(&world, &first, "panel");
     let handle = first.identify(panel);
 
     assert_eq!(
-        second.resolve(handle),
+        second.resolve(&world, handle),
         Err(UIHandleRefusal::ForeignInstance),
         "the same document mounted twice is two sets of elements"
     );
-    assert_eq!(first.resolve(handle), Ok(panel));
+    assert_eq!(first.resolve(&world, handle), Ok(panel));
     assert_eq!(
-        first.resolve(UIElementId::NONE),
+        first.resolve(&world, UIElementId::NONE),
         Err(UIHandleRefusal::ForeignInstance),
         "the reserved empty identity names nothing anywhere"
     );
-    assert_eq!(first.element_handle("panel"), Some(handle));
-    assert_eq!(first.element_handle("absent"), None);
+    assert_eq!(first.element_handle(&world, "panel"), Some(handle));
+    assert_eq!(first.element_handle(&world, "absent"), None);
 }
 
 #[test]
@@ -143,10 +157,15 @@ fn a_text_write_changes_the_mount_and_leaves_the_document_untouched() {
     let document = Arc::new(crate::test_support::document(
         r#"<!DOCTYPE html><html><body><span id="label">authored</span><div id="empty"></div></body></html>"#,
     ));
-    let mut state = MountedUIInstance::new(Arc::clone(&document), None);
-    let label = node(&state, "label");
-    let empty = node(&state, "empty");
-    let node_count = crate::test_support::fixture_dom(&document).nodes.len();
+    let mut world = World::new();
+    let canvas = world.spawn();
+    let mut state = MountedUIInstance::mount(&mut world, canvas, Arc::clone(&document), None);
+    let label = node(&world, &state, "label");
+    let empty = node(&world, &state, "empty");
+    let doc_dom = crate::test_support::fixture_dom(&document);
+    let node_count = doc_dom.nodes.len();
+    let doc_label = doc_dom.query_selector("#label").unwrap();
+    let doc_empty = doc_dom.query_selector("#empty").unwrap();
 
     // The compiler states the slots: an element with one text run writes that
     // run, an element authored empty holds its text itself.
@@ -165,32 +184,24 @@ fn a_text_write_changes_the_mount_and_leaves_the_document_untouched() {
             .is_none()
     );
 
-    assert_eq!(state.live_node_mut(label).unwrap().write_text("written"), Ok(true));
+    assert_eq!(state.write_text_slot(&mut world, label, "written"), Ok(true));
     assert_eq!(
-        state.live_node_mut(label).unwrap().write_text("written"),
+        state.write_text_slot(&mut world, label, "written"),
         Ok(false),
         "writing what is already there is not a change"
     );
-    assert_eq!(state.live_node_mut(empty).unwrap().write_text("grown"), Ok(true));
+    assert_eq!(state.write_text_slot(&mut world, empty, "grown"), Ok(true));
 
-    assert_eq!(state.direct_text_content(label).as_deref(), Some("written"));
-    assert_eq!(state.direct_text_content(empty).as_deref(), Some("grown"));
+    assert_eq!(state.direct_text_content(&world, label).as_deref(), Some("written"));
+    assert_eq!(state.direct_text_content(&world, empty).as_deref(), Some("grown"));
+    assert_eq!(doc_dom.direct_text_content(doc_label).as_deref(), Some("authored"));
+    assert_eq!(doc_dom.direct_text_content(doc_empty), None);
     assert_eq!(
-        crate::test_support::fixture_dom(&document)
-            .direct_text_content(label)
-            .as_deref(),
-        Some("authored")
-    );
-    assert_eq!(
-        crate::test_support::fixture_dom(&document).direct_text_content(empty),
-        None
-    );
-    assert_eq!(
-        crate::test_support::fixture_dom(&document).nodes.len(),
+        doc_dom.nodes.len(),
         node_count,
         "a text write adds no node to the shared tree"
     );
-    assert_eq!(state.nodes.len(), node_count);
+    assert_eq!(state.node_count(&world), node_count);
 }
 
 #[test]
@@ -203,11 +214,14 @@ fn a_written_toggle_matches_checked_while_the_document_keeps_what_was_authored()
     dom.nodes[switch as usize]
         .attributes
         .push(("checked".to_owned(), "false".to_owned()));
-    let mut state = mount_built(dom);
+    let (mut world, mut state) = mount_built(dom);
+    let switch = state.query_selector(&world, "input").unwrap();
     let sheet = parse_stylesheet("input:checked { opacity: 0.5; }").expect("test css must parse");
-    let opacity = |state: &MountedUIInstance| {
+    let opacity = |world: &World, state: &MountedUIInstance| {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
         StyleResolver::resolve(
-            &state.view(),
+            &view,
             switch,
             None,
             std::slice::from_ref(&sheet),
@@ -216,19 +230,19 @@ fn a_written_toggle_matches_checked_while_the_document_keeps_what_was_authored()
         .opacity
     };
 
-    assert!(!state.is_checked(switch));
-    assert_eq!(opacity(&state), 1.0);
+    assert!(!state.is_checked(&world, switch));
+    assert_eq!(opacity(&world, &state), 1.0);
 
-    assert!(state.live_node_mut(switch).unwrap().set_value("checked", "true"));
+    assert!(state.set_value_slot(&mut world, switch, "checked", "true"));
 
-    assert!(state.is_checked(switch));
+    assert!(state.is_checked(&world, switch));
     assert_eq!(
-        opacity(&state),
+        opacity(&world, &state),
         0.5,
         "the selector engine reads the mounted value, not the authored one"
     );
     assert_eq!(
-        state.dom().node(switch).attribute("checked"),
+        world.get::<UIElement>(switch).unwrap().authored_attribute("checked"),
         Some("false"),
         "the authored attribute is never rewritten"
     );
@@ -237,12 +251,15 @@ fn a_written_toggle_matches_checked_while_the_document_keeps_what_was_authored()
 #[test]
 fn a_state_a_surface_set_matches_while_the_document_authors_none() {
     let mut dom = DomTree::new();
-    let panel = dom.add_node(dom.root, "div");
-    let mut state = mount_built(dom);
+    let _panel = dom.add_node(dom.root, "div");
+    let (mut world, mut state) = mount_built(dom);
+    let panel = state.query_selector(&world, "div").unwrap();
     let sheet = parse_stylesheet("div:state(expanded) { opacity: 0.5; }").expect("test css must parse");
-    let opacity = |state: &MountedUIInstance| {
+    let opacity = |world: &World, state: &MountedUIInstance| {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
         StyleResolver::resolve(
-            &state.view(),
+            &view,
             panel,
             None,
             std::slice::from_ref(&sheet),
@@ -252,87 +269,113 @@ fn a_state_a_surface_set_matches_while_the_document_authors_none() {
     };
     let expanded = intern_custom_state("expanded");
 
-    assert_eq!(opacity(&state), 1.0);
+    assert_eq!(opacity(&world, &state), 1.0);
 
-    assert!(state.live_node_mut(panel).unwrap().write_custom_state(expanded, true));
-    assert!(state.custom_state_at(panel, expanded));
-    assert_eq!(opacity(&state), 0.5, "the rule matches the state the surface set");
+    assert!(state.write_custom_state_slot(&mut world, panel, expanded, true));
+    assert!(state.custom_state_at(&world, panel, expanded));
+    assert_eq!(
+        opacity(&world, &state),
+        0.5,
+        "the rule matches the state the surface set"
+    );
     assert!(
-        state.dom().node(panel).attributes.is_empty(),
+        world.get::<UIElement>(panel).unwrap().authored_attributes.is_empty(),
         "a custom state is never an authored attribute"
     );
 
-    assert!(state.live_node_mut(panel).unwrap().write_custom_state(expanded, false));
-    assert_eq!(opacity(&state), 1.0, "clearing the state unmatches the rule");
+    assert!(state.write_custom_state_slot(&mut world, panel, expanded, false));
+    assert_eq!(opacity(&world, &state), 1.0, "clearing the state unmatches the rule");
 }
 
 #[test]
 fn setting_a_state_restyles_the_element_and_what_inherits_from_it() {
     let mut dom = DomTree::new();
     let panel = dom.add_node(dom.root, "div");
-    let label = dom.add_node(panel, "span");
-    let mut state = mount_built(dom);
+    dom.add_node(panel, "span");
+    let (mut world, mut state) = mount_built(dom);
+    let panel = state.query_selector(&world, "div").unwrap();
+    let label = state.query_selector(&world, "span").unwrap();
     let expanded = intern_custom_state("expanded");
-    for node in &mut state.nodes {
-        node.dirty = DirtyFlags::empty();
+    for entity in collect_pre_order(&world, state.root()) {
+        state.clear_dirty(&mut world, entity, DirtyFlags::all());
     }
 
-    assert!(state.live_node_mut(panel).unwrap().write_custom_state(expanded, true));
+    assert!(state.write_custom_state_slot(&mut world, panel, expanded, true));
 
-    assert!(state.nodes[panel as usize].dirty.contains(DirtyFlags::STYLE_DIRTY));
     assert!(
-        state.nodes[label as usize].dirty.contains(DirtyFlags::STYLE_DIRTY),
+        world
+            .get::<UILayoutState>(panel)
+            .unwrap()
+            .dirty
+            .contains(DirtyFlags::STYLE_DIRTY)
+    );
+    assert!(
+        world
+            .get::<UILayoutState>(label)
+            .unwrap()
+            .dirty
+            .contains(DirtyFlags::STYLE_DIRTY),
         "a rule the state matches inherits into the subtree"
     );
     assert!(
-        !state.nodes[panel as usize].dirty.contains(DirtyFlags::LAYOUT_DIRTY),
+        !world
+            .get::<UILayoutState>(panel)
+            .unwrap()
+            .dirty
+            .contains(DirtyFlags::LAYOUT_DIRTY),
         "a state costs a restyle, and what the restyle finds decides the rest"
     );
 
-    for node in &mut state.nodes {
-        node.dirty = DirtyFlags::empty();
+    for entity in collect_pre_order(&world, state.root()) {
+        state.clear_dirty(&mut world, entity, DirtyFlags::all());
     }
     assert!(
-        !state.live_node_mut(panel).unwrap().write_custom_state(expanded, true),
+        !state.write_custom_state_slot(&mut world, panel, expanded, true),
         "setting a state that is already set is not a change"
     );
-    assert!(state.nodes[panel as usize].dirty.is_empty());
+    assert!(world.get::<UILayoutState>(panel).unwrap().dirty.is_empty());
 }
 
 #[test]
 fn a_state_write_through_a_handle_is_refused_when_the_handle_names_nothing() {
     let document = Arc::new(crate::test_support::document(MARKUP));
-    let mut first = MountedUIInstance::new(Arc::clone(&document), None);
-    let mut second = MountedUIInstance::new(Arc::clone(&document), None);
-    let panel = node(&first, "panel");
+    let mut world = World::new();
+    let canvas_a = world.spawn();
+    let canvas_b = world.spawn();
+    let mut first = MountedUIInstance::mount(&mut world, canvas_a, Arc::clone(&document), None);
+    let mut second = MountedUIInstance::mount(&mut world, canvas_b, Arc::clone(&document), None);
+    let panel = node(&world, &first, "panel");
     let handle = first.identify(panel);
     let expanded = intern_custom_state("expanded");
 
-    assert_eq!(first.write_custom_state(handle, expanded, true), Ok(true));
-    assert_eq!(first.custom_state(handle, expanded), Ok(true));
+    assert_eq!(first.write_custom_state(&mut world, handle, expanded, true), Ok(true));
+    assert_eq!(first.custom_state(&world, handle, expanded), Ok(true));
     assert_eq!(
-        second.write_custom_state(handle, expanded, true),
+        first.custom_state(&world, handle, UIStateId::NONE),
+        Ok(false),
+        "the reserved identity names no state anywhere"
+    );
+    assert_eq!(
+        second.write_custom_state(&mut world, handle, expanded, true),
         Err(UIHandleRefusal::ForeignInstance)
     );
     assert_eq!(
-        second.custom_state(handle, expanded),
+        second.custom_state(&world, handle, expanded),
         Err(UIHandleRefusal::ForeignInstance)
     );
 
-    let mut remounted = MountedUIInstance::new(Arc::clone(&document), None);
+    first.unmount(&mut world);
+    let mut remounted = MountedUIInstance::mount(&mut world, canvas_a, Arc::clone(&document), None);
     remounted.adopt_identity_of(&first);
     assert_eq!(
-        remounted.write_custom_state(handle, expanded, true),
+        remounted.write_custom_state(&mut world, handle, expanded, true),
         Err(UIHandleRefusal::Stale)
     );
     assert!(
-        remounted.nodes.iter().all(|node| node.custom_states.is_empty()),
+        collect_pre_order(&world, remounted.root())
+            .into_iter()
+            .all(|entity| remounted.custom_states_at(&world, entity).is_empty()),
         "a refused write stores nothing"
-    );
-    assert_eq!(
-        first.custom_state(handle, UIStateId::NONE),
-        Ok(false),
-        "the reserved identity names no state anywhere"
     );
 }
 
@@ -341,17 +384,19 @@ fn mounted_dom_attributes_merges_authored_and_written_values() {
     let document = Arc::new(crate::test_support::document(
         r#"<!DOCTYPE html><html><body><div id="panel" data-a="one"></div></body></html>"#,
     ));
-    let mut state = MountedUIInstance::new(document, None);
-    let panel = node(&state, "panel");
+    let mut world = World::new();
+    let canvas = world.spawn();
+    let mut state = MountedUIInstance::mount(&mut world, canvas, document, None);
+    let panel = node(&world, &state, "panel");
     assert_eq!(
-        state.view().attributes(panel),
+        UIWorldViews::new(&world).tree(&state).attributes(panel),
         vec![("data-a".to_owned(), "one".to_owned())]
     );
 
-    assert!(state.live_node_mut(panel).unwrap().set_value("data-a", "two"));
-    assert!(state.live_node_mut(panel).unwrap().set_value("data-b", "three"));
+    assert!(state.set_value_slot(&mut world, panel, "data-a", "two"));
+    assert!(state.set_value_slot(&mut world, panel, "data-b", "three"));
     assert_eq!(
-        state.view().attributes(panel),
+        UIWorldViews::new(&world).tree(&state).attributes(panel),
         vec![
             ("data-a".to_owned(), "two".to_owned()),
             ("data-b".to_owned(), "three".to_owned()),

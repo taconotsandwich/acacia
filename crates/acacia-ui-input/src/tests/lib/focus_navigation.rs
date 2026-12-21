@@ -395,7 +395,7 @@ fn tab_into_a_field_selects_its_whole_text() {
     tap_key(&mut world, &["ShiftLeft"], "Tab");
     assert_eq!(focused(&world, entity), Some(field));
     assert_eq!(
-        canvas(&world, entity).selection().range(),
+        canvas(&world, entity).selection(&world).range(),
         0.."ab".len(),
         "a field reached by Tab should have its whole text selected"
     );
@@ -416,5 +416,5 @@ fn tab_into_a_textarea_keeps_its_caret() {
     click_at(&mut world, AT_TEXT_FIELD);
     tab_key(&mut world);
     assert_eq!(focused(&world, entity), Some(notes));
-    assert_eq!(canvas(&world, entity).selection().range(), 0..0);
+    assert_eq!(canvas(&world, entity).selection(&world).range(), 0..0);
 }

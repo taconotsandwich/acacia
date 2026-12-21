@@ -28,6 +28,8 @@ use acacia_ecs::World;
 use acacia_ui_api::motion::{UIMotionHost, UIMotionPort, UIScrollAxisCurve, UIScrollMotion};
 use acacia_window::WindowWheelPhase;
 
+use crate::components::UILayoutState;
+use crate::ecs_dom::UIWorldViews;
 use crate::mounted::{MountedUIInstance, UIDocumentStore};
 
 use super::{AXES, ScrollArea, area, behavior, scroll_to};
@@ -60,13 +62,13 @@ const SAMPLES: usize = 5;
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum PendingScrollMotion {
     Start {
-        node: u32,
+        node: Entity,
         motion: UIScrollMotion,
         /// Target offset to jump to immediately if no `UIMotionPort` is installed.
         jump_if_no_host: Option<[f32; 2]>,
     },
     Stop {
-        node: u32,
+        node: Entity,
     },
 }
 
@@ -84,12 +86,12 @@ pub struct WheelTurn {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Reach {
     pub canvas: Entity,
-    pub node: u32,
+    pub node: Entity,
     pub position: [f32; 2],
 }
 
 /// What the boxes on one canvas remember between wheel reports, by node.
-pub(crate) type WheelBoxes = BTreeMap<u32, WheelBox>;
+pub(crate) type WheelBoxes = BTreeMap<Entity, WheelBox>;
 
 /// What one box remembers between wheel reports and touch pans.
 #[derive(Clone, Debug, Default)]
@@ -184,7 +186,7 @@ fn fling_curve(velocity: f32) -> UIScrollAxisCurve {
 
 /// Flush any queued scroll motion commands on `state` into `UIMotionPort`,
 /// falling back to immediate `scroll_to` when no motion host is installed.
-pub fn flush_pending(world: &World, canvas: Entity, state: &mut MountedUIInstance) -> Vec<(u32, [f32; 2])> {
+pub fn flush_pending(world: &mut World, canvas: Entity, state: &mut MountedUIInstance) -> Vec<(Entity, [f32; 2])> {
     let mut moved = Vec::new();
     if state.pending_scroll_motions.is_empty() {
         return moved;
@@ -202,7 +204,7 @@ pub fn flush_pending(world: &World, canvas: Entity, state: &mut MountedUIInstanc
                 if let Some(host) = host {
                     host.start_scroll_motion(world, canvas, clock, node, motion);
                 } else if let Some(target) = jump_if_no_host {
-                    put(state, node, target, &mut moved);
+                    put(world, state, node, target, &mut moved);
                 }
             }
             PendingScrollMotion::Stop { node } => {
@@ -215,7 +217,7 @@ pub fn flush_pending(world: &World, canvas: Entity, state: &mut MountedUIInstanc
     moved
 }
 
-pub(crate) fn has_motion(world: &World, canvas: Entity, state: &MountedUIInstance, node: u32) -> bool {
+pub(crate) fn has_motion(world: &World, canvas: Entity, state: &MountedUIInstance, node: Entity) -> bool {
     for command in state.pending_scroll_motions.iter().rev() {
         match *command {
             PendingScrollMotion::Start { node: n, .. } if n == node => return true,
@@ -226,7 +228,7 @@ pub(crate) fn has_motion(world: &World, canvas: Entity, state: &MountedUIInstanc
     motion_host(world).is_some_and(|host| host.scroll_motion(world, canvas, node).is_some())
 }
 
-fn queue_start(state: &mut MountedUIInstance, node: u32, motion: UIScrollMotion, jump_if_no_host: Option<[f32; 2]>) {
+fn queue_start(state: &mut MountedUIInstance, node: Entity, motion: UIScrollMotion, jump_if_no_host: Option<[f32; 2]>) {
     state.pending_scroll_motions.push(PendingScrollMotion::Start {
         node,
         motion,
@@ -234,13 +236,13 @@ fn queue_start(state: &mut MountedUIInstance, node: u32, motion: UIScrollMotion,
     });
 }
 
-fn queue_stop(state: &mut MountedUIInstance, node: u32) {
+fn queue_stop(state: &mut MountedUIInstance, node: Entity) {
     state.pending_scroll_motions.push(PendingScrollMotion::Stop { node });
 }
 
 /// Carry every gliding or flung box on `state` to where its tween track has
 /// reached at `now`, and report the pixels each moved by.
-pub fn tick(world: &World, canvas: Entity, state: &mut MountedUIInstance, now: f64) -> Vec<(u32, [f32; 2])> {
+pub fn tick(world: &mut World, canvas: Entity, state: &mut MountedUIInstance, now: f64) -> Vec<(Entity, [f32; 2])> {
     let mut moved = flush_pending(world, canvas, state);
     tick_matching(world, canvas, state, now, false, &mut moved);
     moved
@@ -248,34 +250,33 @@ pub fn tick(world: &World, canvas: Entity, state: &mut MountedUIInstance, now: f
 
 /// Step active CSS `scroll-behavior: smooth` tween tracks during `ui_motion_frame_system`.
 pub(crate) fn tick_smooth(
-    world: &World,
+    world: &mut World,
     canvas: Entity,
     state: &mut MountedUIInstance,
     now: f64,
-) -> Vec<(u32, [f32; 2])> {
+) -> Vec<(Entity, [f32; 2])> {
     let mut moved = flush_pending(world, canvas, state);
     tick_matching(world, canvas, state, now, true, &mut moved);
     moved
 }
 
 fn tick_matching(
-    world: &World,
+    world: &mut World,
     canvas: Entity,
     state: &mut MountedUIInstance,
     now: f64,
     only_smooth: bool,
-    moved: &mut Vec<(u32, [f32; 2])>,
+    moved: &mut Vec<(Entity, [f32; 2])>,
 ) {
     if let Some(host) = motion_host(world) {
         let mut running = Vec::new();
         host.collect_scroll_motions(world, canvas, only_smooth, &mut running);
         for (node, motion) in running {
-            let goes_on = advance(state, node, &motion, now, moved);
+            let goes_on = advance(world, state, node, &motion, now, moved);
             if goes_on {
-                let wrote = state
-                    .view()
-                    .live_node(node)
-                    .map_or(motion.wrote, |live| live.state().scroll_offset);
+                let wrote = world
+                    .get::<UILayoutState>(node)
+                    .map_or(motion.wrote, |layout| layout.scroll_offset);
                 host.set_scroll_motion_wrote(world, canvas, node, wrote);
             } else {
                 host.stop_scroll_motion(world, canvas, node);
@@ -289,14 +290,14 @@ fn tick_matching(
 }
 
 /// Mark `node` as needing scroll-snap settlement once any active drag/pan ends.
-pub(crate) fn mark_needs_snap(state: &mut MountedUIInstance, node: u32) {
-    if super::snap::snap_axes(state.view().style(node)).is_some() {
+pub(crate) fn mark_needs_snap(world: &World, state: &mut MountedUIInstance, node: Entity) {
+    if super::snap::snap_axes(&state.style(world, node)).is_some() {
         state.wheel_boxes.entry(node).or_default().needs_snap = true;
     }
 }
 
 /// Queue a CSS `scroll-behavior: smooth` tween on `node` from `from` to `wanted`.
-pub(crate) fn start_smooth(state: &mut MountedUIInstance, node: u32, from: [f32; 2], wanted: [f32; 2]) {
+pub(crate) fn start_smooth(state: &mut MountedUIInstance, node: Entity, from: [f32; 2], wanted: [f32; 2]) {
     let curves = AXES.map(|axis| {
         let distance = wanted[axis] - from[axis];
         (distance.abs() > 0.01).then_some(smooth_curve(distance))
@@ -311,9 +312,9 @@ pub(crate) fn start_smooth(state: &mut MountedUIInstance, node: u32, from: [f32;
 }
 
 /// Snap any box whose drag/pan/trackpad gesture has ended and is no longer held.
-pub(crate) fn snap_idle(world: &World, canvas: Entity, state: &mut MountedUIInstance) -> Vec<(u32, [f32; 2])> {
+pub(crate) fn snap_idle(world: &mut World, canvas: Entity, state: &mut MountedUIInstance) -> Vec<(Entity, [f32; 2])> {
     let grabbed = state.scrollbar_grab.map(|grab| grab.node);
-    let pending: Vec<u32> = state
+    let pending: Vec<Entity> = state
         .wheel_boxes
         .iter()
         .filter_map(|(&node, held)| {
@@ -327,21 +328,22 @@ pub(crate) fn snap_idle(world: &World, canvas: Entity, state: &mut MountedUIInst
         if let Some(held) = state.wheel_boxes.get_mut(&node) {
             held.needs_snap = false;
         }
-        let Some(area) = area(state.scroll_view(), node) else {
+        let Some((area, snapped, smooth)) = ({
+            let views = UIWorldViews::new(world);
+            let view = state.scroll_view(&views);
+            area(view, node).map(|area| {
+                let snapped = super::snap::snap_offset(view, node, &area, area.offset, super::snap::SnapIntent::ReSnap);
+                let smooth = view.dom.style(node).scroll_behavior == acacia_ui_style::ScrollBehavior::Smooth;
+                (area, snapped, smooth)
+            })
+        }) else {
             continue;
         };
-        let snapped = super::snap::snap_offset(
-            state.scroll_view(),
-            node,
-            &area,
-            area.offset,
-            super::snap::SnapIntent::ReSnap,
-        );
         if snapped != area.offset {
-            if state.view().style(node).scroll_behavior == acacia_ui_style::ScrollBehavior::Smooth {
+            if smooth {
                 start_smooth(state, node, area.offset, snapped);
             } else {
-                put(state, node, snapped, &mut moved);
+                put(world, state, node, snapped, &mut moved);
             }
         }
     }
@@ -352,24 +354,27 @@ pub(crate) fn snap_idle(world: &World, canvas: Entity, state: &mut MountedUIInst
 /// Put `node` where `motion` has reached at `now`, and say whether the motion
 /// goes on.
 fn advance(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    node: u32,
+    node: Entity,
     motion: &UIScrollMotion,
     now: f64,
-    moved: &mut Vec<(u32, [f32; 2])>,
+    moved: &mut Vec<(Entity, [f32; 2])>,
 ) -> bool {
-    let Some(area) = area(state.scroll_view(), node) else {
+    let Some(area) = ({
+        let views = UIWorldViews::new(world);
+        area(state.scroll_view(&views), node)
+    }) else {
         return false;
     };
     if area.offset != motion.wrote {
         return false;
     }
     let wanted = motion.sample(now, area.offset);
-    put(state, node, wanted, moved);
-    let wrote = state
-        .view()
-        .live_node(node)
-        .map_or(motion.wrote, |live| live.state().scroll_offset);
+    put(world, state, node, wanted, moved);
+    let wrote = world
+        .get::<UILayoutState>(node)
+        .map_or(motion.wrote, |layout| layout.scroll_offset);
     let blocked = AXES
         .iter()
         .all(|&axis| motion.curves[axis].is_none() || wrote[axis] != wanted[axis]);
@@ -389,8 +394,9 @@ pub fn moving(world: &World, canvas: Entity, state: &MountedUIInstance, now: f64
 
 /// Stop every box holding `from` where its glide, fling, or smooth scroll has
 /// got to.
-pub fn stop(world: &World, canvas: Entity, state: &mut MountedUIInstance, from: u32) {
-    for node in boxes(state, from) {
+pub fn stop(world: &mut World, canvas: Entity, state: &mut MountedUIInstance, from: Entity) {
+    let nodes = boxes(world, state, from);
+    for node in nodes {
         queue_stop(state, node);
         if let Some(held) = state.wheel_boxes.get_mut(&node) {
             held.recent.clear();
@@ -404,14 +410,13 @@ pub fn stop(world: &World, canvas: Entity, state: &mut MountedUIInstance, from: 
 /// starts moves nothing yet when `UIMotionPort` is installed: [`tick`] carries
 /// it from the next frame on.
 pub fn turn(
-    world: &World,
-    store: &mut UIDocumentStore,
+    world: &mut World,
     reach: &[Reach],
     bar: Option<usize>,
     turn: WheelTurn,
     swapped: [f32; 2],
     now: f64,
-) -> Vec<(Entity, u32, [f32; 2])> {
+) -> Vec<(Entity, Entity, [f32; 2])> {
     let mut moved = Vec::new();
     let Some(&landed) = reach.first() else {
         return moved;
@@ -424,24 +429,30 @@ pub fn turn(
         position: at.position,
         now,
     };
-    let path: Vec<Reach> = reach
-        .iter()
-        .flat_map(|at| {
-            let nodes = store.get(at.canvas).map(|state| boxes(state, at.node));
-            nodes.into_iter().flatten().map(move |node| Reach { node, ..*at })
-        })
-        .collect();
+    let path: Vec<Reach> = {
+        let Some(store) = world.get_resource::<UIDocumentStore>() else {
+            return moved;
+        };
+        reach
+            .iter()
+            .flat_map(|at| {
+                let nodes = store.get(at.canvas).map(|state| boxes(world, state, at.node));
+                nodes.into_iter().flatten().map(move |node| Reach { node, ..*at })
+            })
+            .collect()
+    };
     let first = usize::from(bar.is_some()).min(path.len());
     let keeper = (first..path.len()).rev().find(|&index| {
         let at = path[index];
-        store
-            .get_mut(at.canvas)
-            .is_some_and(|state| intercepts(state, at.node, report(at, swapped)))
+        UIDocumentStore::with_instance_mut(world, at.canvas, |world, state| {
+            intercepts(world, state, at.node, report(at, swapped))
+        })
+        .unwrap_or(false)
     });
     if let (None, Some(axis)) = (keeper, bar)
         && turn.travel[axis] != 0.0
     {
-        if let Some(state) = store.get_mut(landed.canvas) {
+        UIDocumentStore::with_instance_mut(world, landed.canvas, |world, state| {
             let mut here = Vec::new();
             jump(
                 world,
@@ -453,35 +464,35 @@ pub fn turn(
                 &mut here,
             );
             moved.extend(here.into_iter().map(|(node, took)| (landed.canvas, node, took)));
-        }
+        });
         return moved;
     }
     let mut travel = swapped;
     for &at in &path[keeper.unwrap_or(0)..] {
-        let Some(state) = store.get_mut(at.canvas) else {
-            continue;
-        };
-        let mut here = Vec::new();
-        let target = Target {
-            world,
-            canvas: at.canvas,
-            node: at.node,
-        };
-        let taken = take(target, state, report(at, travel), opens, &mut here);
-        moved.extend(here.into_iter().map(|(node, took)| (at.canvas, node, took)));
-        if taken {
-            break;
-        }
-        let asked = travel;
-        let view = state.scroll_view();
-        let overflow = view.dom.style(at.node).overflow();
-        let scrolls = [overflow.x.scrolls(), overflow.y.scrolls()];
-        for axis in AXES {
-            if scrolls[axis] && !behavior(view, at.node, axis).chains() {
-                travel[axis] = 0.0;
+        let mut stop_here = false;
+        UIDocumentStore::with_instance_mut(world, at.canvas, |world, state| {
+            let mut here = Vec::new();
+            let taken = take(world, at.canvas, at.node, state, report(at, travel), opens, &mut here);
+            moved.extend(here.into_iter().map(|(node, took)| (at.canvas, node, took)));
+            if taken {
+                stop_here = true;
+                return;
             }
-        }
-        if asked != [0.0, 0.0] && travel == [0.0, 0.0] {
+            let asked = travel;
+            let views = UIWorldViews::new(world);
+            let view = state.scroll_view(&views);
+            let overflow = view.dom.style(at.node).overflow();
+            let scrolls = [overflow.x.scrolls(), overflow.y.scrolls()];
+            for axis in AXES {
+                if scrolls[axis] && !behavior(view, at.node, axis).chains() {
+                    travel[axis] = 0.0;
+                }
+            }
+            if asked != [0.0, 0.0] && travel == [0.0, 0.0] {
+                stop_here = true;
+            }
+        });
+        if stop_here {
             break;
         }
     }
@@ -489,8 +500,9 @@ pub fn turn(
 }
 
 /// The boxes that scroll from `from` outwards, `from` itself included.
-fn boxes(state: &MountedUIInstance, from: u32) -> Vec<u32> {
-    let view = state.view();
+fn boxes(world: &World, state: &MountedUIInstance, from: Entity) -> Vec<Entity> {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
     let mut path = Vec::new();
     let mut current = Some(from);
     while let Some(node) = current {
@@ -503,8 +515,11 @@ fn boxes(state: &MountedUIInstance, from: u32) -> Vec<u32> {
     path
 }
 
-fn intercepts(state: &mut MountedUIInstance, node: u32, report: Report) -> bool {
-    let Some(area) = area(state.scroll_view(), node) else {
+fn intercepts(world: &World, state: &mut MountedUIInstance, node: Entity, report: Report) -> bool {
+    let Some(area) = ({
+        let views = UIWorldViews::new(world);
+        area(state.scroll_view(&views), node)
+    }) else {
         return false;
     };
     let Some(held) = state.wheel_boxes.get_mut(&node) else {
@@ -524,46 +539,46 @@ fn intercepts(state: &mut MountedUIInstance, node: u32, report: Report) -> bool 
     }
 }
 
-#[derive(Clone, Copy)]
-struct Target<'a> {
-    world: &'a World,
-    canvas: Entity,
-    node: u32,
-}
-
 fn take(
-    target: Target<'_>,
+    world: &mut World,
+    canvas: Entity,
+    node: Entity,
     state: &mut MountedUIInstance,
     report: Report,
     opens: bool,
-    moved: &mut Vec<(u32, [f32; 2])>,
+    moved: &mut Vec<(Entity, [f32; 2])>,
 ) -> bool {
-    let Some(area) = area(state.scroll_view(), target.node) else {
+    let Some(area) = ({
+        let views = UIWorldViews::new(world);
+        area(state.scroll_view(&views), node)
+    }) else {
         return false;
     };
-    let mut held = state.wheel_boxes.remove(&target.node).unwrap_or_default();
-    let taken = offer(target, state, &area, &mut held, report, moved);
+    let mut held = state.wheel_boxes.remove(&node).unwrap_or_default();
+    let taken = offer(world, canvas, node, state, &area, &mut held, report, moved);
     if taken && opens {
         held.captured = true;
         held.recent.clear();
         held.latch = Some((report.now, report.position));
     }
     if !held.idle() {
-        state.wheel_boxes.insert(target.node, held);
+        state.wheel_boxes.insert(node, held);
     }
-    moved.extend(flush_pending(target.world, target.canvas, state));
+    moved.extend(flush_pending(world, canvas, state));
     taken
 }
 
+#[allow(clippy::too_many_arguments)]
 fn offer(
-    target: Target<'_>,
+    world: &mut World,
+    canvas: Entity,
+    node: Entity,
     state: &mut MountedUIInstance,
     area: &ScrollArea,
     held: &mut WheelBox,
     report: Report,
-    moved: &mut Vec<(u32, [f32; 2])>,
+    moved: &mut Vec<(Entity, [f32; 2])>,
 ) -> bool {
-    let Target { world, canvas, node } = target;
     let Report {
         phase,
         travel,
@@ -601,15 +616,18 @@ fn offer(
     }
     match phase {
         WindowWheelPhase::Cancelled => {
-            let snapped = super::snap::snap_offset(
-                state.scroll_view(),
-                node,
-                area,
-                wanted,
-                super::snap::SnapIntent::Directional { origin: current },
-            );
+            let snapped = {
+                let views = UIWorldViews::new(world);
+                super::snap::snap_offset(
+                    state.scroll_view(&views),
+                    node,
+                    area,
+                    wanted,
+                    super::snap::SnapIntent::Directional { origin: current },
+                )
+            };
             held.needs_snap = false;
-            put(state, node, snapped, moved);
+            put(world, state, node, snapped, moved);
         }
         WindowWheelPhase::Started => {
             held.recent.clear();
@@ -618,17 +636,20 @@ fn offer(
         }
         WindowWheelPhase::Moved if held.captured => {
             held.sample(now, delta);
-            held.needs_snap = super::snap::snap_axes(state.view().style(node)).is_some();
-            put(state, node, wanted, moved);
+            held.needs_snap = super::snap::snap_axes(&state.style(world, node)).is_some();
+            put(world, state, node, wanted, moved);
         }
         WindowWheelPhase::Moved => {
-            let snapped = super::snap::snap_offset(
-                state.scroll_view(),
-                node,
-                area,
-                wanted,
-                super::snap::SnapIntent::Directional { origin: current },
-            );
+            let snapped = {
+                let views = UIWorldViews::new(world);
+                super::snap::snap_offset(
+                    state.scroll_view(&views),
+                    node,
+                    area,
+                    wanted,
+                    super::snap::SnapIntent::Directional { origin: current },
+                )
+            };
             let glide_delta = [snapped[0] - current[0], snapped[1] - current[1]];
             let curves = glide_delta.map(|distance| (distance != 0.0).then_some(glide_curve(distance)));
             if let Some(motion) = UIScrollMotion::new(now, current, curves, true, false) {
@@ -639,20 +660,23 @@ fn offer(
         WindowWheelPhase::Ended => {
             let mut started_fling = false;
             if held.captured {
-                started_fling = fling(state, node, area, held, current, now);
+                started_fling = fling(world, state, node, area, held, current, now);
             }
             held.captured = false;
             if !started_fling && held.needs_snap {
                 held.needs_snap = false;
-                let snapped = super::snap::snap_offset(
-                    state.scroll_view(),
-                    node,
-                    area,
-                    current,
-                    super::snap::SnapIntent::ReSnap,
-                );
+                let snapped = {
+                    let views = UIWorldViews::new(world);
+                    super::snap::snap_offset(
+                        state.scroll_view(&views),
+                        node,
+                        area,
+                        current,
+                        super::snap::SnapIntent::ReSnap,
+                    )
+                };
                 if snapped != current {
-                    put(state, node, snapped, moved);
+                    put(world, state, node, snapped, moved);
                 }
             }
             return held.holds(HOLD, position, now);
@@ -671,8 +695,9 @@ fn offer(
 /// Queue a fling tween on `node` from `from` at the speed the gesture last
 /// moved, snapping the projected landing spot when `scroll-snap-type` is active.
 fn fling(
+    world: &World,
     state: &mut MountedUIInstance,
-    node: u32,
+    node: Entity,
     area: &ScrollArea,
     held: &mut WheelBox,
     from: [f32; 2],
@@ -686,15 +711,18 @@ fn fling(
         return false;
     }
     let mut curves = velocity.map(|speed| (speed != 0.0).then_some(fling_curve(speed)));
-    if super::snap::snap_axes(state.view().style(node)).is_some() {
+    if super::snap::snap_axes(&state.style(world, node)).is_some() {
         let projected = AXES.map(|axis| from[axis] + curves[axis].map_or(0.0, |c| c.distance));
-        let snapped = super::snap::snap_offset(
-            state.scroll_view(),
-            node,
-            area,
-            projected,
-            super::snap::SnapIntent::Directional { origin: from },
-        );
+        let snapped = {
+            let views = UIWorldViews::new(world);
+            super::snap::snap_offset(
+                state.scroll_view(&views),
+                node,
+                area,
+                projected,
+                super::snap::SnapIntent::Directional { origin: from },
+            )
+        };
         for axis in AXES {
             let delta = snapped[axis] - from[axis];
             curves[axis] = if delta.abs() > 0.01 {
@@ -719,36 +747,47 @@ fn allowed(area: &ScrollArea, delta: [f32; 2]) -> bool {
 }
 
 fn jump(
-    world: &World,
+    world: &mut World,
     canvas: Entity,
     state: &mut MountedUIInstance,
-    node: u32,
+    node: Entity,
     axis: usize,
     travel: f32,
-    moved: &mut Vec<(u32, [f32; 2])>,
+    moved: &mut Vec<(Entity, [f32; 2])>,
 ) {
-    let Some(area) = area(state.scroll_view(), node) else {
+    let Some(snapped) = ({
+        let views = UIWorldViews::new(world);
+        let view = state.scroll_view(&views);
+        area(view, node).map(|area| {
+            let mut wanted = area.offset;
+            wanted[axis] -= travel;
+            super::snap::snap_offset(
+                view,
+                node,
+                &area,
+                wanted,
+                super::snap::SnapIntent::Directional { origin: area.offset },
+            )
+        })
+    }) else {
         return;
     };
     queue_stop(state, node);
     if let Some(held) = state.wheel_boxes.get_mut(&node) {
         held.needs_snap = false;
     }
-    let mut wanted = area.offset;
-    wanted[axis] -= travel;
-    let snapped = super::snap::snap_offset(
-        state.scroll_view(),
-        node,
-        &area,
-        wanted,
-        super::snap::SnapIntent::Directional { origin: area.offset },
-    );
-    put(state, node, snapped, moved);
+    put(world, state, node, snapped, moved);
     let _ = flush_pending(world, canvas, state);
 }
 
-fn put(state: &mut MountedUIInstance, node: u32, wanted: [f32; 2], moved: &mut Vec<(u32, [f32; 2])>) {
-    if let Some(took) = scroll_to(state, node, wanted) {
+fn put(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    node: Entity,
+    wanted: [f32; 2],
+    moved: &mut Vec<(Entity, [f32; 2])>,
+) {
+    if let Some(took) = scroll_to(world, state, node, wanted) {
         moved.push((node, took));
     }
 }

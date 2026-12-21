@@ -1,4 +1,5 @@
 use acacia_binary::typed_payload;
+use acacia_core::Entity;
 use acacia_ui_style::{
     ContainerBox, ContainerCondition, ContainerType, MediaCondition, MediaEnvironment, MediaFacts, QueryContainers,
     Viewport, parse_container_condition, parse_media_condition,
@@ -9,7 +10,7 @@ use crate::compiled::CompiledStyleRule;
 
 struct BoxQuery(ContainerBox);
 impl QueryContainers for BoxQuery {
-    fn query_container(&self, _: u32, name: Option<&str>) -> Option<ContainerBox> {
+    fn query_container(&self, _: Entity, name: Option<&str>) -> Option<ContainerBox> {
         (name == Some("card")).then_some(self.0)
     }
 }
@@ -56,10 +57,10 @@ fn compiled_conditions_preserve_evaluation_and_dependencies() {
         height: 300.0,
         kind: ContainerType::Size,
     });
-    assert!(container.matches(&boxes, 0));
+    assert!(container.matches(&boxes, Entity::new(0, 1)));
     boxes.0.kind = ContainerType::InlineSize;
     assert!(
-        !container.matches(&boxes, 0),
+        !container.matches(&boxes, Entity::new(0, 1)),
         "deserialization must restore block-axis dependencies"
     );
 }

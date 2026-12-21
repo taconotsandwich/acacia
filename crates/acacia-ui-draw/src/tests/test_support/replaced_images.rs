@@ -45,14 +45,9 @@ pub fn an_attached_surface_is_replaced_content_and_outranks_an_authored_src() {
         PRIMARY_WINDOW_ID,
         acacia_ui_api::UIElementId::new(4, 1),
     );
-    world
-        .get_resource_mut::<UIDocumentStore>()
-        .unwrap()
-        .get_mut(entity)
-        .unwrap()
-        .live_node_mut(photo)
-        .unwrap()
-        .set_dynamic_image(Some(attached));
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.set_dynamic_image_slot(world, photo, Some(attached));
+    });
 
     ui_paint_system(&mut world);
 

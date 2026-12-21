@@ -11,7 +11,8 @@ fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &s
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
-            document.element_handle(list).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, list).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
@@ -20,7 +21,7 @@ fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &s
 
 fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
-    store.get(entity).unwrap().element_handle(id).unwrap()
+    store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
 
 fn rect(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32; 4] {
@@ -33,7 +34,7 @@ fn rect(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32; 4
 fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    !document.is_hidden_at(document.resolve(element).unwrap())
+    !document.is_hidden_at(&app.world, document.resolve(&app.world, element).unwrap())
 }
 
 fn near(a: f32, b: f32) -> bool {
@@ -125,7 +126,10 @@ fn a_dragged_tab_shows_its_panel_at_the_pointer_until_the_drag_ends() {
 fn red(app: &App, entity: acacia_core::Entity, element: UIElementId) -> f32 {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.style(document.resolve(element).unwrap()).background_color.r
+    document
+        .style(&app.world, document.resolve(&app.world, element).unwrap())
+        .background_color
+        .r
 }
 
 fn set_avatar(app: &mut App, avatar: Option<DockAvatar>) {
@@ -213,7 +217,7 @@ fn a_narrow_leaf_keeps_its_active_tab_marked_while_its_titles_shrink() {
     let title = item(&app, entity, "dock-tabs", &panel, "dock-tab-title");
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let style = |element| document.style(document.resolve(element).unwrap());
+    let style = |element| document.style(&app.world, document.resolve(&app.world, element).unwrap());
     let panel_r = f32::from(acacia_editor_theme::PANEL_BG.red) / 255.0;
     assert!((style(tab).background_color.r - panel_r).abs() < 0.002);
     assert_eq!(style(title).font_size, 10.0);

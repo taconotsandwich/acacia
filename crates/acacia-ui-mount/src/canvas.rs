@@ -395,6 +395,7 @@ fn is_canvas(world: &World, entity: Entity) -> bool {
 /// Register the canvas components on `world`, a mount going with the canvas
 /// it places whenever that canvas is removed.
 pub fn register_canvas_components(world: &mut World) {
+    crate::components::register_ui_element_components(world);
     let canvas = world.register_component::<UICanvas>("UICanvas");
     let mount = world.register_component::<UICanvasMount>("UICanvasMount");
     let placed = world.component_registry().get(mount).is_some_and(|info| {

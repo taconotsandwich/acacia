@@ -71,11 +71,10 @@ fn the_measure_key_records_the_tracking() {
     let mut keys = Vec::new();
     for selector in ["#a", "#b"] {
         let element = node_index(&world, entity, selector);
-        let text_node = state.dom().node(element).children[0];
+        let text_node = world.get::<acacia_ecs::Children>(element).unwrap().0[0];
         keys.push(
             state
-                .shaped_text_keys
-                .get(&text_node)
+                .shaped_text_key(&world, text_node)
                 .unwrap_or_else(|| panic!("{selector} should have a shape key"))
                 .clone(),
         );
@@ -107,13 +106,12 @@ fn an_inline_span_tracks_on_its_own() {
 
     let mixed = node_index(&world, entity, "#mixed");
     let span = node_index(&world, entity, "#tracked");
-    let plain_text = state.dom().node(mixed).children[0];
-    let tracked_text = state.dom().node(span).children[0];
+    let plain_text = world.get::<acacia_ecs::Children>(mixed).unwrap().0[0];
+    let tracked_text = world.get::<acacia_ecs::Children>(span).unwrap().0[0];
 
-    let advance = |node: u32| -> f32 {
+    let advance = |node: Entity| -> f32 {
         state
-            .shaped_text
-            .get(&node)
+            .shaped_text(&world, node)
             .expect("both runs should be shaped")
             .lines
             .iter()

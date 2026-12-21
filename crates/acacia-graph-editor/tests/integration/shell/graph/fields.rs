@@ -64,11 +64,11 @@ pub(super) fn control(app: &App, entity: acacia_core::Entity, row: &str, id: &st
 pub(super) fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.view().is_open_popup(
-        document
-            .resolve(document.element_handle("field-picker-popup").unwrap())
-            .unwrap(),
-    )
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let popup = document.element_handle(&app.world, "field-picker-popup").unwrap();
+    views
+        .tree(document)
+        .is_open_popup(document.resolve(&app.world, popup).unwrap())
 }
 
 fn open_picker(app: &mut App, entity: acacia_core::Entity, row: &str) {
@@ -82,12 +82,13 @@ pub(super) fn open_filtered_picker(app: &mut App, entity: acacia_core::Entity, r
     let source = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::UIActionSource::new(
-            document,
-            document
-                .resolve(document.element_handle("picker-filter").unwrap())
-                .unwrap(),
-        )
+        let node = document
+            .resolve(
+                &app.world,
+                document.element_handle(&app.world, "picker-filter").unwrap(),
+            )
+            .unwrap();
+        acacia_ui_mount::UIActionSource::new(&app.world, document, node)
     };
     type_field(app, entity, &source, filter);
 }
@@ -109,7 +110,7 @@ fn reference_label(app: &App, entity: acacia_core::Entity, row: &str) -> String 
         "graph-property-reference",
     );
     let store = app.world.resource::<UIDocumentStore>();
-    acacia_ui_mount::presentation_text(store.get(entity).unwrap(), element).unwrap()
+    acacia_ui_mount::presentation_text(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
 
 /// The element values the rows of `sequence` show, in row order.
@@ -120,16 +121,17 @@ fn shown_sequence(app: &App, entity: acacia_core::Entity) -> Vec<String> {
 fn shown_list(app: &App, entity: acacia_core::Entity, list: &str) -> Vec<String> {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let view = document.element_handle("graph-items").unwrap();
+    let view = document.element_handle(&app.world, "graph-items").unwrap();
     (0..)
         .map_while(|index| {
             document.collection_item_handle(
+                &app.world,
                 view,
                 &acacia_ui_mount::UISelectionKey::Text(format!("{ROW}:{list}\n{index}")),
                 "graph-property-value",
             )
         })
-        .map(|element| acacia_ui_mount::presentation_text(document, element).unwrap())
+        .map(|element| acacia_ui_mount::presentation_text(&app.world, document, element).unwrap())
         .collect()
 }
 

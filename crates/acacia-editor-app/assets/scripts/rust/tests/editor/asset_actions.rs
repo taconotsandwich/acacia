@@ -22,12 +22,15 @@ pub(super) fn context(app: &mut App, entity: acacia_core::Entity, asset: Option<
     run_until_idle(app);
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let popup = document
+        .resolve(
+            &app.world,
+            document.element_handle(&app.world, "asset-context").unwrap(),
+        )
+        .unwrap();
     assert_eq!(
-        document.view().is_open_popup(
-            document
-                .resolve(document.element_handle("asset-context").unwrap())
-                .unwrap()
-        ),
+        views.tree(document).is_open_popup(popup),
         !app.world.resource::<acacia_window::WindowMenus>().native()
     );
 }
@@ -311,8 +314,13 @@ fn an_item_clicked_while_a_sibling_submenu_is_open_runs() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let data = document.element_handle("asset-context-data").unwrap();
-        assert!(document.view().is_open_popup(document.resolve(data).unwrap()));
+        let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+        let data = document.element_handle(&app.world, "asset-context-data").unwrap();
+        assert!(
+            views
+                .tree(document)
+                .is_open_popup(document.resolve(&app.world, data).unwrap())
+        );
     }
     command(&mut app, entity, "asset-context-create", "asset:material");
     handle.with_session(|_| ()).unwrap();

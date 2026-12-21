@@ -8,10 +8,21 @@ use acacia_ui_api::{
 use acacia_ui_mount::UIActionQueueExt;
 use acacia_window::WindowInputFrames;
 
-pub(crate) type Delivered = Arc<Mutex<Vec<(u32, UIElementId, UIElementId, UIDispatchPhase, UIEventId, UIEventPhase)>>>;
+pub(crate) type Delivered = Arc<
+    Mutex<
+        Vec<(
+            Entity,
+            UIElementId,
+            UIElementId,
+            UIDispatchPhase,
+            UIEventId,
+            UIEventPhase,
+        )>,
+    >,
+>;
 
 struct TestListener {
-    node: u32,
+    node: Entity,
     stop: bool,
     log: Delivered,
 }
@@ -36,26 +47,28 @@ impl UIListenerCallback for TestListener {
     }
 }
 
-pub(crate) fn listen(world: &mut World, node: u32, event_type: &str, capture: bool, stop: bool, log: &Delivered) {
-    let store = world.resource_mut::<UIDocumentStore>();
-    let (_, state) = store.iter_mut().next().unwrap();
-    let target = state.identify(node);
-    state
-        .add_event_listener(
-            target,
-            event_type,
-            UIListenerOptions {
-                capture: capture.into(),
-                passive: true.into(),
-                once: false.into(),
-            },
-            Arc::new(TestListener {
-                node,
-                stop,
-                log: Arc::clone(log),
-            }),
-        )
-        .unwrap();
+pub(crate) fn listen(world: &mut World, node: Entity, event_type: &str, capture: bool, stop: bool, log: &Delivered) {
+    let canvas = *world.resource::<UIDocumentStore>().iter().next().unwrap().0;
+    with_canvas_mut(world, canvas, |world, state| {
+        let target = state.identify(node);
+        state
+            .add_event_listener(
+                world,
+                target,
+                event_type,
+                UIListenerOptions {
+                    capture: capture.into(),
+                    passive: true.into(),
+                    once: false.into(),
+                },
+                Arc::new(TestListener {
+                    node,
+                    stop,
+                    log: Arc::clone(log),
+                }),
+            )
+            .unwrap();
+    });
 }
 
 pub fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
@@ -99,7 +112,7 @@ pub fn an_element_an_event_stops_at_hears_it_and_ends_the_way_up() {
 }
 
 /// Mount three nested elements (`#outer > #middle > #inner`), outermost first.
-pub(crate) fn nested() -> (World, [u32; 3]) {
+pub(crate) fn nested() -> (World, [Entity; 3]) {
     let markup = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #outer, #middle, #inner { width: 200px; height: 200px; }
@@ -111,7 +124,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 /// Click the innermost element and answer where each target record of `event`
 /// was written in `EngineEventQueue`.
-pub(crate) fn click(world: &mut World, event: UIEventId) -> Vec<(u32, UIElementId, UIElementId)> {
+pub(crate) fn click(world: &mut World, event: UIEventId) -> Vec<(Entity, UIElementId, UIElementId)> {
     for pressed in [true, false] {
         world.resource_mut::<WindowInputFrames>().drive_pointer(
             PRIMARY_WINDOW_ID,
@@ -129,7 +142,7 @@ pub(crate) fn click(world: &mut World, event: UIEventId) -> Vec<(u32, UIElementI
         .collect()
 }
 
-pub(crate) fn element(world: &World, node: u32) -> UIElementId {
+pub(crate) fn element(world: &World, node: Entity) -> UIElementId {
     let store = world.resource::<UIDocumentStore>();
     let (_, state) = store.iter().next().unwrap();
     state.identify(node)

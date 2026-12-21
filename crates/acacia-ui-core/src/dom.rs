@@ -154,7 +154,11 @@ impl DomTree {
         let mut stack = vec![self.root];
         while let Some(idx) = stack.pop() {
             let node = &self.nodes[idx as usize];
-            if node.is_element() && selectors.iter().any(|selector| selector.matches(self, idx)) {
+            if node.is_element()
+                && selectors
+                    .iter()
+                    .any(|selector| selector.matches(self, acacia_core::Entity::new(idx, 1)))
+            {
                 return Some(idx);
             }
             // Push children in reverse so we process left-to-right

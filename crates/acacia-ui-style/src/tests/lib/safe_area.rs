@@ -27,7 +27,7 @@ fn on_safe_area(
         },
         ..Default::default()
     };
-    StyleResolver::resolve_with_diagnostics(&dom, 0, None, &[sheet], StyleContext::on(media))
+    StyleResolver::resolve_with_diagnostics(&dom, ent(0), None, &[sheet], StyleContext::on(media))
 }
 
 #[test]
@@ -186,12 +186,12 @@ fn only_the_elements_a_flipped_safe_area_rule_matches_are_read_again() {
     };
 
     assert_eq!(
-        condition_flip_readers(&dom, 0..3, &sheets, bare, notched),
-        vec![1],
+        condition_flip_readers(&dom, (0..3).map(ent), &sheets, bare, notched),
+        vec![ent(1)],
         "the element the flipped rule matches, and no other"
     );
     assert!(
-        condition_flip_readers(&dom, 0..3, &sheets, bare, bare).is_empty(),
+        condition_flip_readers(&dom, (0..3).map(ent), &sheets, bare, bare).is_empty(),
         "a surface that reported the same insets asks nothing again"
     );
 }

@@ -28,7 +28,7 @@ fn generated_content_paints_its_background_on_each_fragment_of_its_box() {
     let tag = node_index(&world, entity, "#tag");
     let fragments: Vec<acacia_core::Rect> = {
         let state = canvas(&world, entity);
-        let owner = state.layout_rect(tag).unwrap();
+        let owner = state.layout_rect(&world, tag).unwrap();
         state
             .inline_layout
             .generated_fragments(tag, PseudoElement::Before)

@@ -16,9 +16,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let child = node_index(&world, entity, "#child");
     let state = canvas(&world, entity);
 
-    assert_eq!(hit_test_canvas_at(&state, [50.0, 50.0]), Some(child));
+    assert_eq!(hit_test_canvas_at(&world, &state, [50.0, 50.0]), Some(child));
     assert_ne!(
-        hit_test_canvas_at(&state, [150.0, 50.0]),
+        hit_test_canvas_at(&world, &state, [150.0, 50.0]),
         Some(child),
         "a box that scrolls one axis cannot spill out of the other"
     );
@@ -36,9 +36,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let escapee = node_index(&world, entity, "#escapee");
     let state = canvas(&world, entity);
 
-    assert_eq!(hit_test_canvas_at(&state, [20.0, 20.0]), Some(escapee));
+    assert_eq!(hit_test_canvas_at(&world, &state, [20.0, 20.0]), Some(escapee));
     assert_eq!(
-        hit_test_canvas_at(&state, [100.0, 100.0]),
+        hit_test_canvas_at(&world, &state, [100.0, 100.0]),
         Some(escapee),
         "the box it is laid out against is outside the clip, so the clip does not cut it"
     );

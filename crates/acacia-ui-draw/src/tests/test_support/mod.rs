@@ -9,8 +9,10 @@ use acacia_ui_api::UIBlendMode;
 use acacia_ui_paint::UIColorMatrix;
 use acacia_ui_paint::{UIEffect, UIMaskMode};
 
+use acacia_core::Entity;
 use acacia_ecs::World;
 
+use acacia_ui_mount::UIWorldViews;
 use acacia_ui_mount::mounted::MountedUIInstance;
 
 use acacia_ui_mount::mounted::UIDocumentStore;

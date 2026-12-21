@@ -1,8 +1,10 @@
-use acacia_core::Rect;
-use acacia_text::{ShapedLine, ShapedText};
-use acacia_ui_style::{ComputedStyle, LengthPercentage, LengthPercentageAuto};
 use std::collections::HashMap;
 
+use acacia_core::{Entity, Rect};
+use acacia_text::{ShapedLine, ShapedText};
+use acacia_ui_style::{ComputedStyle, LengthPercentage, LengthPercentageAuto};
+
+use crate::ecs_dom::UITreeView;
 use crate::mounted::MountedUIInstance;
 use crate::systems::geometry::stacking::BoxKey;
 
@@ -10,7 +12,6 @@ pub(super) fn resolve_dimension(value: LengthPercentageAuto, basis: f32) -> Opti
     match value {
         LengthPercentageAuto::Px(value) => Some(value),
         LengthPercentageAuto::Percent(value) => basis.is_finite().then_some(basis * value / 100.0),
-        // No `anchor()` is measured here: one is its fallback, or `auto`.
         LengthPercentageAuto::Calc(id) => basis
             .is_finite()
             .then(|| id.evaluate_anchored(basis, &mut |_, _| None))
@@ -54,8 +55,6 @@ pub(super) fn expand_inline_edges(rect: Rect, style: &ComputedStyle, basis: f32,
     }
 }
 
-/// Grow the bound of the stretch `key` names, (box, line, stretch of the
-/// box on that line), to cover `rect`.
 pub(super) fn extend_bound(
     bounds: &mut HashMap<(BoxKey, usize, usize), Rect>,
     key: (BoxKey, usize, usize),
@@ -85,12 +84,13 @@ fn union(left: Rect, right: Rect) -> Rect {
 }
 
 pub(super) fn inline_parent_origin(
+    view: UITreeView<'_, '_>,
     state: &MountedUIInstance,
-    root: u32,
-    node: u32,
-    global_boxes: &HashMap<u32, Rect>,
+    root: Entity,
+    node: Entity,
+    global_boxes: &HashMap<Entity, Rect>,
 ) -> [f32; 2] {
-    let Some(parent) = state.dom().node(node).parent else {
+    let Some(parent) = view.parent(node) else {
         return [0.0, 0.0];
     };
     if parent != root && state.inline_layout.context_root(parent) == Some(root) {
@@ -107,10 +107,6 @@ pub(super) fn translate_shape(shape: &mut ShapedText, x: f32, y: f32) {
     }
 }
 
-/// Put the baseline of every line of `shape` where a line box built on whole
-/// device pixels, at `device_ratio` device pixels per layout pixel, holds
-/// it: as far below the line's top as [`crate::mounted::line_span`] reaches
-/// above it, the place an inline formatting context gives the same text.
 pub(in crate::systems) fn place_baselines_on_device_pixels(shape: &mut ShapedText, device_ratio: f32) {
     for line in &mut shape.lines {
         let [above, _] = crate::mounted::line_span(line.ascent, line.descent, line.line_height, device_ratio);
@@ -119,8 +115,6 @@ pub(in crate::systems) fn place_baselines_on_device_pixels(shape: &mut ShapedTex
     }
 }
 
-/// Move what `line` draws -- its baseline, its glyphs and its rules -- by `x`
-/// and `y`, leaving its top where it is.
 fn move_line_content(line: &mut ShapedLine, x: f32, y: f32) {
     line.y += y;
     for glyph in &mut line.glyphs {
@@ -128,8 +122,6 @@ fn move_line_content(line: &mut ShapedLine, x: f32, y: f32) {
         glyph.x += x;
         glyph.y += y;
     }
-    // The rules are placed against the same origin as the glyphs they mark,
-    // so a line that moves takes them with it.
     for rule in &mut line.decorations {
         rule.x += x;
         rule.underline_top += y;

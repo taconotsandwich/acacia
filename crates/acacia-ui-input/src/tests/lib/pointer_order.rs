@@ -21,7 +21,7 @@ fn two_clicks_in_one_frame_activate_twice_in_arrival_order() {
     }
     route_frame(&mut world);
 
-    assert!(!canvas(&world, entity).is_checked(toggle));
+    assert!(!canvas(&world, entity).is_checked(&world, toggle));
     let stream = world.resource::<acacia_events::EngineEventQueue>();
     let edges: Vec<_> = stream
         .current_frame_ui_actions()
@@ -115,9 +115,9 @@ input { width: 160px; height: 40px; }
     }
     window_text(&mut world, PRIMARY_WINDOW_ID, WindowTextEvent::Committed("once".into()));
     route_frame(&mut world);
-    assert_eq!(canvas(&world, entity).direct_text_content(top), None);
+    assert_eq!(canvas(&world, entity).direct_text_content(&world, top), None);
     assert_eq!(
-        canvas(&world, entity).direct_text_content(bottom).as_deref(),
+        canvas(&world, entity).direct_text_content(&world, bottom).as_deref(),
         Some("once")
     );
 }

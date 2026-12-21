@@ -24,12 +24,13 @@ pub(super) fn source(
     let document = store.get(entity).unwrap();
     let element = document
         .collection_item_handle(
-            document.element_handle("hierarchy").unwrap(),
+            &app.world,
+            document.element_handle(&app.world, "hierarchy").unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap();
-    acacia_ui_mount::UIActionSource::new(document, document.resolve(element).unwrap())
+    acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, element).unwrap())
 }
 
 pub(super) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 2] {
@@ -57,11 +58,15 @@ pub(super) fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
 pub(super) fn menu_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.view().is_open_popup(
-        document
-            .resolve(document.element_handle("hierarchy-menu").unwrap())
-            .unwrap(),
-    )
+    let menu = document
+        .resolve(
+            &app.world,
+            document.element_handle(&app.world, "hierarchy-menu").unwrap(),
+        )
+        .unwrap();
+    acacia_ui_mount::UIWorldViews::new(&app.world)
+        .tree(document)
+        .is_open_popup(menu)
 }
 
 fn command(app: &mut App, entity: acacia_core::Entity, id: &str) {
@@ -97,12 +102,16 @@ fn native_hierarchy_menu_uses_the_captured_selection_and_rejects_stale_results()
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        assert!(
-            !document.view().is_open_popup(
-                document
-                    .resolve(document.element_handle("hierarchy-menu").unwrap())
-                    .unwrap()
+        let menu = document
+            .resolve(
+                &app.world,
+                document.element_handle(&app.world, "hierarchy-menu").unwrap(),
             )
+            .unwrap();
+        assert!(
+            !acacia_ui_mount::UIWorldViews::new(&app.world)
+                .tree(document)
+                .is_open_popup(menu)
         );
     }
     assert!(app.world.resource_mut::<acacia_window::WindowMenus>().finish_context(
@@ -473,9 +482,10 @@ fn hierarchy_creation_submenu_uses_registered_node_declarations() {
     let point = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let menu = document.element_handle("hierarchy-create-menu").unwrap();
+        let menu = document.element_handle(&app.world, "hierarchy-create-menu").unwrap();
         let preset = document
             .collection_item_handle(
+                &app.world,
                 menu,
                 &acacia_ui_mount::UISelectionKey::Text("node:test-node".into()),
                 "menu-command",
@@ -511,7 +521,9 @@ fn a_hierarchy_row_fills_while_the_pointer_rests_on_its_label() {
     let fill = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let color = document.style(document.resolve(row.element).unwrap()).background_color;
+        let color = document
+            .style(&app.world, document.resolve(&app.world, row.element).unwrap())
+            .background_color;
         [color.r, color.g, color.b, color.a]
     };
     let (label, height) = {
@@ -532,7 +544,7 @@ fn a_hierarchy_row_fills_while_the_pointer_rests_on_its_label() {
         let document = store.get(entity).unwrap();
         assert_eq!(
             document.hovered_node,
-            Some(document.resolve(label.element).unwrap()),
+            Some(document.resolve(&app.world, label.element).unwrap()),
             "the pointer rests on the label"
         );
     }

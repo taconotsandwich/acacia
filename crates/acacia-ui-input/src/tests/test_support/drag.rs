@@ -64,7 +64,7 @@ pub(crate) fn start_drag(world: &mut World) {
 }
 
 /// The node and drag state of this frame's first action of `kind`.
-pub(crate) fn drag_action(world: &World, kind: (UIEventId, UIEventPhase)) -> (u32, acacia_ui_api::UIActionDrag) {
+pub(crate) fn drag_action(world: &World, kind: (UIEventId, UIEventPhase)) -> (Entity, acacia_ui_api::UIActionDrag) {
     let stream = world.resource::<acacia_events::EngineEventQueue>();
     let actions = stream.current_frame_ui_actions();
     let record = actions

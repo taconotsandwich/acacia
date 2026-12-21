@@ -94,13 +94,10 @@ fn visibility_binding_reload_hides_until_the_new_source_is_written() {
                 .replace("plain", plain),
         );
         assert!(
-            acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
-                world
-                    .resource_mut::<UIDocumentStore>()
-                    .get_mut(canvas)
-                    .unwrap(),
-                &replacement,
-            ),
+            UIDocumentStore::with_instance_mut(&mut world, canvas, |world, state| {
+                acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(world, state, &replacement)
+            })
+            .unwrap(),
             "the replacement document differs"
         );
         let screen = element(&world, canvas, "screen");

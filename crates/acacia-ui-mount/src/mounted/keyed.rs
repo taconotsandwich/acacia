@@ -1,9 +1,13 @@
-use super::{MountedSelection, MountedUIInstance, UISelectionKey};
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_api::{UICommandError, UIElementId, UIPropertyId, UISelectionMode};
+
+use super::{MountedSelection, MountedUIInstance, UISelectionKey};
+use crate::ecs_dom::UIWorldViews;
 
 #[derive(Clone, Debug)]
 pub(crate) struct PendingSelection {
-    pub element: u32,
+    pub element: Entity,
     pub id: UIElementId,
     pub selection: MountedSelection,
 }
@@ -11,7 +15,8 @@ pub(crate) struct PendingSelection {
 impl MountedUIInstance {
     pub(crate) fn validate_selection_binding(
         &self,
-        element: u32,
+        world: &World,
+        element: Entity,
         target: UIPropertyId,
         value: &crate::UIBindingValue,
     ) -> Result<(), UICommandError> {
@@ -32,21 +37,22 @@ impl MountedUIInstance {
             },
             _ => return Ok(()),
         };
-        self.normalized_selection(element, selection).map(|_| ())
+        self.normalized_selection(world, element, selection).map(|_| ())
     }
-    pub fn keyed_view(&self, element: u32) -> Option<usize> {
+
+    pub fn keyed_view(&self, element: Entity) -> Option<usize> {
         self.collection_views
             .iter()
             .position(|view| view.element == element && view.overscan.is_some())
     }
 
-    pub fn logical_keys(&self, view: usize) -> Vec<UISelectionKey> {
+    pub fn logical_keys(&self, world: &World, view: usize) -> Vec<UISelectionKey> {
         let definition = &self.collection_views[view];
         let records = self.collection_records(definition.collection).unwrap_or_default();
         let Some(projection) = self.collections.projection(view) else {
             return Vec::new();
         };
-        let order = if self.tree_view_index(definition.element).is_some() {
+        let order = if self.tree_view_index(world, definition.element).is_some() {
             super::tree::order(records, &projection.expanded)
         } else {
             super::table::order(records, projection.sort)
@@ -56,25 +62,32 @@ impl MountedUIInstance {
 
     pub(crate) fn normalized_selection(
         &self,
-        element: u32,
+        world: &World,
+        element: Entity,
         mut selection: MountedSelection,
     ) -> Result<MountedSelection, UICommandError> {
-        if crate::systems::controls::select::is_select(self.view(), element) {
-            return crate::systems::controls::select::normalize(self.view(), element, selection);
-        }
-        crate::systems::controls::panels::validate_selection(self.view(), element, &selection)?;
-        let Some(view) = self.keyed_view(element) else {
-            return Ok(selection);
+        let mode = {
+            let views = UIWorldViews::new(world);
+            let tree = views.tree(self);
+            if crate::systems::controls::select::is_select(tree, element) {
+                return crate::systems::controls::select::normalize(tree, element, selection);
+            }
+            crate::systems::controls::panels::validate_selection(tree, element, &selection)?;
+            let Some(view) = self.keyed_view(element) else {
+                return Ok(selection);
+            };
+            let mode = UISelectionMode::for_element(
+                tree.tag(element),
+                tree.value(element, acacia_ui_api::SELECTION_MODE_ATTRIBUTE),
+                tree.value(element, "multiple"),
+            );
+            (view, mode)
         };
-        let mode = UISelectionMode::for_element(
-            &self.view().node(element).tag,
-            self.value_at(element, acacia_ui_api::SELECTION_MODE_ATTRIBUTE),
-            self.value_at(element, "multiple"),
-        );
+        let (view, mode) = mode;
         if mode == UISelectionMode::None {
             return Err(UICommandError::PropertyNotWritable);
         }
-        let keys = self.logical_keys(view);
+        let keys = self.logical_keys(world, view);
         let records = self
             .collection_records(self.collection_views[view].collection)
             .unwrap_or_default();
@@ -109,19 +122,19 @@ impl MountedUIInstance {
         Ok(selection)
     }
 
-    pub(crate) fn refresh_collection_selection(&mut self, element: u32) {
+    pub(crate) fn refresh_collection_selection(&mut self, world: &mut World, element: Entity) {
         let Some(view) = self.keyed_view(element) else {
             return;
         };
         let records = self
             .collection_records(self.collection_views[view].collection)
             .unwrap_or_default();
-        let mut selection = self.selection_at(element).clone();
+        let mut selection = self.selection_at(world, element);
         selection
             .keys
             .retain(|key| records.iter().any(|record| &record.key == key));
         selection.index = None;
-        self.set_selection_slot(element, selection);
-        self.sync_selection_aria(element);
+        self.set_selection_slot(world, element, selection);
+        self.sync_selection_aria(world, element);
     }
 }

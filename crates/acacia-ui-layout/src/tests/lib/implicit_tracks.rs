@@ -12,12 +12,12 @@ fn grid_tree(
     children: &[ComputedStyle],
 ) -> (LayoutTree, Vec<taffy::NodeId>) {
     let mut tree = LayoutTree::new();
-    let root = tree.add_node(computed_to_taffy(container), 0);
+    let root = tree.add_test_node(computed_to_taffy(container), 0);
     let nodes: Vec<taffy::NodeId> = children
         .iter()
         .enumerate()
         .map(|(index, child)| {
-            let node = tree.add_node(computed_to_taffy(child), index as u32 + 1);
+            let node = tree.add_test_node(computed_to_taffy(child), index as u32 + 1);
             tree.add_child(root, node);
             node
         })
@@ -165,7 +165,7 @@ fn an_implicit_column_sizes_to_the_text_it_measures() {
         };
         let (mut tree, nodes) = grid_tree(&container, &[at(2, 1)]);
         tree.compute_with_measure(800.0, 600.0, |_known, available, _id, ctx, _style| {
-            if ctx.map(|data| data.dom_index) != Some(1) {
+            if ctx.map(|data| data.entity.index()) != Some(1) {
                 return taffy::Size::ZERO;
             }
             measured_text(available)

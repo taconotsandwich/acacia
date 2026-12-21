@@ -22,17 +22,19 @@ fn mixed_text_and_inline_element_share_source_order() {
     {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
-        let children = &state.dom().node(mixed).children;
+        let views = UIWorldViews::new(&world);
+        let tree = views.tree(state);
+        let children = tree.children(mixed);
         assert_eq!(children.len(), 3);
         let before = children[0];
         let after = children[2];
-        let middle_text = state.dom().node(middle).children[0];
-        assert!(state.dom().node(before).is_text());
-        assert!(state.dom().node(after).is_text());
+        let middle_text = tree.children(middle)[0];
+        assert!(tree.is_text(before));
+        assert!(tree.is_text(after));
 
-        let before_rect = state.layout_rect(before).unwrap();
-        let middle_rect = state.layout_rect(middle_text).unwrap();
-        let after_rect = state.layout_rect(after).unwrap();
+        let before_rect = state.layout_rect(&world, before).unwrap();
+        let middle_rect = state.layout_rect(&world, middle_text).unwrap();
+        let after_rect = state.layout_rect(&world, after).unwrap();
         // The loose text of the flex container is a flex item as tall as
         // its line; the span's text is in an inline formatting context, as
         // tall as its font's content area (CSS 2.1 §10.6.1). Half-leading
@@ -43,11 +45,8 @@ fn mixed_text_and_inline_element_share_source_order() {
         assert!(before_rect.x + before_rect.width <= middle_rect.x + 0.5);
         assert!(middle_rect.x + middle_rect.width <= after_rect.x + 0.5);
 
-        assert_eq!(
-            state.view().live_node(middle_text).unwrap().style().font_weight,
-            700
-        );
-        let middle_shape = state.shaped_text.get(&middle_text).unwrap();
+        assert_eq!(tree.style(middle_text).font_weight, 700);
+        let middle_shape = state.shaped_text(&world, middle_text).unwrap();
         assert_eq!(middle_shape.lines.len(), 1);
         assert_close(middle_shape.width, middle_rect.width, "middle shape width");
     }
@@ -86,7 +85,7 @@ fn wrapping_inline_element_uses_exact_fragments_for_layout_paint_and_hit_test() 
     let (middle_rect, fragments) = {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
-        let middle_rect = state.layout_rect(middle).unwrap();
+        let middle_rect = state.layout_rect(&world, middle).unwrap();
         let fragments = state.inline_layout.fragments(middle).to_vec();
         assert!(
             fragments.len() > 1,
@@ -118,7 +117,7 @@ fn wrapping_inline_element_uses_exact_fragments_for_layout_paint_and_hit_test() 
             middle_rect.x + first.x + first.width * 0.5,
             middle_rect.y + first.y + first.height * 0.5,
         ];
-        assert_eq!(hit_test_canvas_at(state, point), Some(middle));
+        assert_eq!(hit_test_canvas_at(&world, state, point), Some(middle));
         (middle_rect, fragments)
     };
 

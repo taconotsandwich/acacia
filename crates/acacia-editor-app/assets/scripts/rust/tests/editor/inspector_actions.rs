@@ -208,8 +208,11 @@ fn named_source(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_m
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui_mount::UIActionSource::new(
+        &app.world,
         document,
-        document.resolve(document.element_handle(id).unwrap()).unwrap(),
+        document
+            .resolve(&app.world, document.element_handle(&app.world, id).unwrap())
+            .unwrap(),
     )
 }
 
@@ -259,7 +262,7 @@ fn inspector_offers_the_enable_check_only_on_enableable_components() {
         let check = fields::element(&app, entity, &row, "field-section-enabled");
         let store = app.world.resource::<UIDocumentStore>();
         assert_eq!(
-            !acacia_ui_mount::presentation_hidden(store.get(entity).unwrap(), check).unwrap(),
+            !acacia_ui_mount::presentation_hidden(&app.world, store.get(entity).unwrap(), check).unwrap(),
             offered,
             "{component}"
         );
@@ -366,7 +369,7 @@ fn inspector_override_menu_reverts_applies_and_unpacks_the_displayed_instance() 
         let handle = fields::element(&app, entity, &row, "field-value");
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::UIActionSource::new(document, document.resolve(handle).unwrap())
+        acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, handle).unwrap())
     };
     type_field(&mut app, entity, &source, "9");
     submit_field(&mut app, entity, source);
@@ -430,7 +433,7 @@ fn a_modified_section_header_keeps_its_mark_clear_of_the_enable_toggle() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let element = |id| fields::element(app, entity, &header, id);
-        let visible = |element| !acacia_ui_mount::presentation_hidden(document, element).unwrap();
+        let visible = |element| !acacia_ui_mount::presentation_hidden(&app.world, document, element).unwrap();
         let bounds = |element| {
             let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
             (rect.x, rect.x + rect.width.get())

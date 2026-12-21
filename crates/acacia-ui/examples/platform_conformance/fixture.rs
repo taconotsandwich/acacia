@@ -103,12 +103,12 @@ impl Fixture {
     }
 
     pub fn handle(&self, name: &str) -> UIElementId {
-        self.state().element_handle(name).unwrap()
+        self.state().element_handle(&self.app.world, name).unwrap()
     }
 
     pub fn text(&self) -> String {
         self.state()
-            .read_text(self.handle("field"))
+            .read_text(&self.app.world, self.handle("field"))
             .unwrap()
             .unwrap_or_default()
     }
@@ -118,7 +118,12 @@ impl Fixture {
         let primary = store.get(self.primary).unwrap();
         assert!(primary.focused_node.is_none());
         assert_eq!(
-            primary.read_text(primary.element_handle("field").unwrap()).unwrap(),
+            primary
+                .read_text(
+                    &self.app.world,
+                    primary.element_handle(&self.app.world, "field").unwrap()
+                )
+                .unwrap(),
             None
         );
     }

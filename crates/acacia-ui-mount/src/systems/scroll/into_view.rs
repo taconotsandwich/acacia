@@ -19,8 +19,11 @@
 //! goes through, so a box refuses, clamps and reports a movement here exactly
 //! as it does there.
 
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_api::UIScrollAlignment;
 
+use crate::ecs_dom::{UIWorldViews, ui_parent};
 use crate::mounted::MountedUIInstance;
 
 use super::snap::{SnapIntent, resolved_snapport, snap_area_rect};
@@ -30,22 +33,24 @@ use super::{AXES, ScrollAdvance, ScrollArea, area, navigate_scroll, rect_within}
 /// report the pixels each one took immediately plus whether any scroll changed
 /// (including starting a smooth scroll).
 pub(crate) fn into_view(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    node: u32,
+    node: Entity,
     block: UIScrollAlignment,
     inline: UIScrollAlignment,
-) -> (Vec<(u32, [f32; 2])>, bool) {
+) -> (Vec<(Entity, [f32; 2])>, bool) {
     // The inline axis runs across the page and the block axis down it, which is
     // the order every pair here is written in.
     let alignment = [inline, block];
     let mut moved = Vec::new();
     let mut changed = false;
     let mut target = node;
-    let mut current = state.view().parent(node);
+    let mut current = ui_parent(world, state.root(), node);
     while let Some(container) = current {
-        current = state.view().parent(container);
+        current = ui_parent(world, state.root(), container);
         let wanted = {
-            let view = state.scroll_view();
+            let views = UIWorldViews::new(world);
+            let view = state.scroll_view(&views);
             let overflow = view.dom.style(container).overflow();
             if !overflow.x.scrolls() && !overflow.y.scrolls() {
                 continue;
@@ -65,7 +70,7 @@ pub(crate) fn into_view(
                 )
             })
         };
-        match navigate_scroll(state, container, wanted, SnapIntent::ReSnap) {
+        match navigate_scroll(world, state, container, wanted, SnapIntent::ReSnap) {
             Some(ScrollAdvance::Moved(took)) => {
                 moved.push((container, took));
                 changed = true;

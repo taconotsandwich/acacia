@@ -30,7 +30,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 fn drag_between(
     world: &mut World,
     entity: acacia_core::Entity,
-    input: u32,
+    input: acacia_core::Entity,
     from: usize,
     to: usize,
 ) -> acacia_text::TextSelection {
@@ -38,14 +38,14 @@ fn drag_between(
     let end = caret_x_at(world, entity, input, to);
     pointer_frame(world, [start, 14.0], &["LeftButton"]);
     pointer_frame(world, [end, 14.0], &["LeftButton"]);
-    canvas(world, entity).selection()
+    canvas(world, entity).selection(world)
 }
 
 #[test]
 fn a_field_that_refuses_selection_still_takes_text_and_seats_a_caret() {
     let (mut world, entity, input) = field_holding(NO_SELECT_DOC, "abcdef");
     assert_eq!(
-        canvas(&world, entity).direct_text_content(input).as_deref(),
+        canvas(&world, entity).direct_text_content(&world, input).as_deref(),
         Some("abcdef"),
         "refusing selection is not refusing editing"
     );
@@ -79,7 +79,7 @@ fn one_press_takes_the_whole_value_where_selection_is_all() {
     let start = caret_x_at(&mut world, entity, input, 1);
     pointer_frame(&mut world, [start, 14.0], &["LeftButton"]);
     assert_eq!(
-        canvas(&world, entity).selection().range(),
+        canvas(&world, entity).selection(&world).range(),
         0..6,
         "one press takes everything the field holds"
     );
@@ -87,7 +87,7 @@ fn one_press_takes_the_whole_value_where_selection_is_all() {
     let end = caret_x_at(&mut world, entity, input, 5);
     pointer_frame(&mut world, [end, 14.0], &["LeftButton"]);
     assert_eq!(
-        canvas(&world, entity).selection().range(),
+        canvas(&world, entity).selection(&world).range(),
         0..6,
         "holding the button does not whittle it back down"
     );

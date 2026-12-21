@@ -50,7 +50,7 @@ fn a_scroll_container_takes_its_automatic_minimum_size_from_nothing() {
     // A flex item that scrolls may shrink below its content, which is what
     // makes a scrolling box hold a longer child at all.
     let mut tree = LayoutTree::new();
-    let row = tree.add_node(
+    let row = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Flex,
             width: LengthPercentageAuto::Px(100.0),
@@ -59,7 +59,7 @@ fn a_scroll_container_takes_its_automatic_minimum_size_from_nothing() {
         }),
         0,
     );
-    let scroller = tree.add_node(
+    let scroller = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             overflow_y: Overflow::Scroll,
             flex_shrink: 1.0,
@@ -67,7 +67,7 @@ fn a_scroll_container_takes_its_automatic_minimum_size_from_nothing() {
         }),
         1,
     );
-    let tall = tree.add_node(
+    let tall = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             width: LengthPercentageAuto::Px(400.0),
             height: LengthPercentageAuto::Px(400.0),
@@ -89,7 +89,7 @@ fn a_scroll_container_takes_its_automatic_minimum_size_from_nothing() {
 #[test]
 fn scrollbar_gutter_and_width_reserve_space_only_when_requested() {
     let mut tree = LayoutTree::new();
-    let root = tree.add_node(
+    let root = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(200.0),
@@ -110,7 +110,7 @@ fn scrollbar_gutter_and_width_reserve_space_only_when_requested() {
         ..Default::default()
     };
 
-    let auto_g = tree.add_node(
+    let auto_g = tree.add_test_node(
         computed_to_taffy(&make_scroller(
             acacia_ui_style::ScrollbarGutter::Auto,
             acacia_ui_style::ScrollbarWidth::Auto,
@@ -118,7 +118,7 @@ fn scrollbar_gutter_and_width_reserve_space_only_when_requested() {
         )),
         1,
     );
-    let stable_g = tree.add_node(
+    let stable_g = tree.add_test_node(
         computed_to_taffy(&make_scroller(
             acacia_ui_style::ScrollbarGutter::Stable,
             acacia_ui_style::ScrollbarWidth::Auto,
@@ -126,7 +126,7 @@ fn scrollbar_gutter_and_width_reserve_space_only_when_requested() {
         )),
         2,
     );
-    let thin_g = tree.add_node(
+    let thin_g = tree.add_test_node(
         computed_to_taffy(&make_scroller(
             acacia_ui_style::ScrollbarGutter::Stable,
             acacia_ui_style::ScrollbarWidth::Thin,
@@ -134,7 +134,7 @@ fn scrollbar_gutter_and_width_reserve_space_only_when_requested() {
         )),
         3,
     );
-    let none_g = tree.add_node(
+    let none_g = tree.add_test_node(
         computed_to_taffy(&make_scroller(
             acacia_ui_style::ScrollbarGutter::Stable,
             acacia_ui_style::ScrollbarWidth::None,
@@ -142,7 +142,7 @@ fn scrollbar_gutter_and_width_reserve_space_only_when_requested() {
         )),
         4,
     );
-    let both_g = tree.add_node(
+    let both_g = tree.add_test_node(
         computed_to_taffy(&make_scroller(
             acacia_ui_style::ScrollbarGutter::StableBothEdges,
             acacia_ui_style::ScrollbarWidth::Thin,
@@ -156,11 +156,11 @@ fn scrollbar_gutter_and_width_reserve_space_only_when_requested() {
         height: LengthPercentageAuto::Px(20.0),
         ..Default::default()
     });
-    let c_auto = tree.add_node(child_style.clone(), 10);
-    let c_stable = tree.add_node(child_style.clone(), 11);
-    let c_thin = tree.add_node(child_style.clone(), 12);
-    let c_none = tree.add_node(child_style.clone(), 13);
-    let c_both = tree.add_node(child_style, 14);
+    let c_auto = tree.add_test_node(child_style.clone(), 10);
+    let c_stable = tree.add_test_node(child_style.clone(), 11);
+    let c_thin = tree.add_test_node(child_style.clone(), 12);
+    let c_none = tree.add_test_node(child_style.clone(), 13);
+    let c_both = tree.add_test_node(child_style, 14);
 
     for (p, c) in [
         (auto_g, c_auto),
@@ -213,7 +213,7 @@ fn a_both_edges_gutter_mirrors_onto_the_inline_start_padding() {
 fn a_both_edges_gutter_adds_to_a_calc_inline_start_padding() {
     let content_box = |direction, css: &str| {
         let mut tree = LayoutTree::new();
-        let root = tree.add_node(
+        let root = tree.add_test_node(
             computed_to_taffy(&ComputedStyle {
                 display: Display::Block,
                 width: LengthPercentageAuto::Px(400.0),
@@ -233,8 +233,8 @@ fn a_both_edges_gutter_adds_to_a_calc_inline_start_padding() {
             ..Default::default()
         };
         apply_inline_css(&mut scroller_style, css);
-        let scroller = tree.add_node(computed_to_taffy(&scroller_style), 1);
-        let content = tree.add_node(
+        let scroller = tree.add_test_node(computed_to_taffy(&scroller_style), 1);
+        let content = tree.add_test_node(
             computed_to_taffy(&ComputedStyle {
                 display: Display::Block,
                 height: LengthPercentageAuto::Px(10.0),
@@ -272,14 +272,14 @@ fn a_calc_row_gap_resolves_inside_the_horizontal_scrollbar_gutter() {
     };
     apply_inline_css(&mut grid_style, "row-gap: calc(50% - 4px);");
     let mut tree = LayoutTree::new();
-    let grid = tree.add_node(computed_to_taffy(&grid_style), 0);
+    let grid = tree.add_test_node(computed_to_taffy(&grid_style), 0);
     let row_style = ComputedStyle {
         display: Display::Block,
         height: LengthPercentageAuto::Px(20.0),
         ..Default::default()
     };
-    let first = tree.add_node(computed_to_taffy(&row_style), 1);
-    let second = tree.add_node(computed_to_taffy(&row_style), 2);
+    let first = tree.add_test_node(computed_to_taffy(&row_style), 1);
+    let second = tree.add_test_node(computed_to_taffy(&row_style), 2);
     tree.set_children(grid, &[first, second]);
     tree.compute(400.0, 400.0);
 

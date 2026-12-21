@@ -14,8 +14,8 @@ use tracing::{Event, Subscriber};
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::{Context, SubscriberExt};
 
+use crate::DomTree;
 use crate::MountedUIInstance;
-use crate::dom::DomTree;
 use crate::mounted::compiled::{UIBinding, UIBindingSlot, UITextSlot};
 use acacia_ui_core::CompiledUIDocumentLoader;
 use acacia_ui_core::authoring::core_authoring_fragment;
@@ -239,31 +239,38 @@ fn capture_errors() -> (ErrorCapture, DefaultGuard) {
 #[test]
 fn the_projected_dom_carries_the_identity_the_compiler_resolved() {
     let compiled = document(parts());
-    let projected = mount(&compiled);
+    let (world, projected) = mount(&compiled);
+    let views = crate::ecs_dom::UIWorldViews::new(&world);
+    let tree = views.tree(&projected);
 
-    assert_eq!(projected.dom.node(0).tag, "body");
-    let panel = projected.dom.node(1);
+    let body_entity = projected.root();
+    assert_eq!(tree.tag(body_entity), "body");
+    let panel_entity = tree.children(body_entity)[0];
+    let panel = world.get::<crate::components::UIElement>(panel_entity).unwrap();
     assert_eq!(panel.tag, "div");
     assert_eq!(panel.id.as_deref(), Some("panel"));
-    assert_eq!(panel.classes, vec!["a".to_owned(), "b".to_owned()]);
+    assert_eq!(panel.authored_classes, vec!["a".to_owned(), "b".to_owned()]);
     assert_eq!(panel.local_id.as_deref(), Some("panel"));
-    assert_eq!(panel.attribute("command"), Some("--play"));
+    assert_eq!(panel.authored_attribute("command"), Some("--play"));
     // The structural attributes are the typed slots above, not attributes a
     // consumer has to split or reparse.
-    assert_eq!(panel.attribute("class"), None);
-    assert_eq!(panel.attribute("style"), None);
-    assert_eq!(panel.attributes.len(), 1);
-    assert_eq!(projected.dom.node(2).text(), Some("hi"));
-    assert_eq!(projected.dom.nodes[1].children, vec![2]);
-    assert_eq!(projected.dom.nodes[2].parent, Some(1));
+    assert_eq!(panel.authored_attribute("class"), None);
+    assert_eq!(panel.authored_attribute("style"), None);
+    assert_eq!(panel.authored_attributes.len(), 1);
+    let text_entity = tree.children(panel_entity)[0];
+    assert_eq!(tree.text(text_entity), Some("hi"));
+    assert_eq!(tree.children(panel_entity), &[text_entity]);
+    assert_eq!(tree.parent(text_entity), Some(panel_entity));
 }
 
 #[test]
 fn inline_declarations_reach_the_cascade_without_being_reparsed() {
     let compiled = document(parts());
-    let projected = mount(&compiled);
+    let (world, projected) = mount(&compiled);
+    let panel_entity = projected.find_authored_node(&world, "panel").unwrap();
+    let panel = world.get::<crate::components::UIElement>(panel_entity).unwrap();
 
-    let inline = &projected.dom.nodes[1].inline_style;
+    let inline = &panel.authored_inline_style;
     assert_eq!(inline.len(), 1);
     assert!(matches!(inline[0].parsed(), Some(CssProperty::Color(_))));
 }
@@ -271,7 +278,7 @@ fn inline_declarations_reach_the_cascade_without_being_reparsed() {
 #[test]
 fn compiled_rules_rebuild_the_stylesheet_the_author_wrote() {
     let compiled = document(parts());
-    let projected = mount(&compiled);
+    let (_world, projected) = mount(&compiled);
 
     let expected = parse_stylesheet(RULE).expect("the fixture parses");
     let empty = parse_stylesheet("").expect("nothing parses");
@@ -299,7 +306,7 @@ fn inline_styles_split_into_runs_at_each_stylesheet_link() {
         "<link rel=\"stylesheet\" href=\"late.css\">",
         "</head><body></body></html>"
     ));
-    let projected = mount(&compiled);
+    let (_world, projected) = mount(&compiled);
 
     let runs: Vec<(usize, usize, usize)> = projected
         .stylesheets
@@ -320,7 +327,7 @@ fn a_compiled_rule_is_rebuilt_under_the_condition_it_was_written_in() {
     let fixture = fixture();
     let mut parts = fixture.parts;
     parts.rules[0].condition = Some(parse_media_condition(CONDITION).unwrap());
-    let projected = mount(&document(parts));
+    let (_world, projected) = mount(&document(parts));
 
     let rule = &projected.stylesheets[0].rules[0];
     assert!(rule.applies_in(MediaEnvironment {
@@ -341,7 +348,7 @@ fn a_compiled_rule_is_rebuilt_under_the_container_it_was_written_in() {
     let fixture = fixture();
     let mut parts = fixture.parts;
     parts.rules[0].containers = vec![parse_container_condition(CONTAINER).unwrap()];
-    let projected = mount(&document(parts));
+    let (_world, projected) = mount(&document(parts));
 
     let rule = &projected.stylesheets[0].rules[0];
     assert_eq!(
@@ -361,7 +368,7 @@ fn a_document_carries_the_packages_a_runtime_must_have_registered() {
         runtime_extension: Some(fixture.extension),
     }];
 
-    let projected = mount(&document(parts));
+    let (_world, projected) = mount(&document(parts));
     let compiled = projected.document();
     let package = &compiled.packages()[0];
     assert_eq!(compiled.string(package.owner), "acacia-video");
@@ -479,29 +486,33 @@ fn the_projection_keeps_node_indices_and_the_text_slots_that_name_them() {
         element: PANEL,
         text: Some(TEXT),
     }];
-    let projected = mount(&document(parts));
+    let (world, projected) = mount(&document(parts));
+    let nodes = crate::ecs_dom::collect_pre_order(&world, projected.root());
+    assert_eq!(nodes.len(), 3);
+    let [body_entity, panel_entity, text_entity] = [nodes[0], nodes[1], nodes[2]];
+    let views = crate::ecs_dom::UIWorldViews::new(&world);
+    let tree = views.tree(&projected);
 
-    assert_eq!(projected.dom.nodes.len(), 3);
-    assert_eq!(projected.dom.nodes[BODY.value() as usize].tag, "body");
-    assert_eq!(projected.dom.nodes[PANEL.value() as usize].id.as_deref(), Some("panel"));
-    assert_eq!(projected.dom.nodes[TEXT.value() as usize].text(), Some("hi"));
+    assert_eq!(tree.tag(body_entity), "body");
+    assert_eq!(tree.id(panel_entity), Some("panel"));
+    assert_eq!(tree.text(text_entity), Some("hi"));
 
     let slot = UITextSlot {
-        element: PANEL.value(),
-        text: Some(TEXT.value()),
+        element: panel_entity,
+        text: Some(text_entity),
     };
     assert_eq!(projected.text_slots, vec![slot]);
-    assert_eq!(projected.text_slot(PANEL.value()), Some(slot));
+    assert_eq!(projected.text_slot(panel_entity), Some(slot));
     assert_eq!(
-        projected.text_slot(BODY.value()),
+        projected.text_slot(body_entity),
         None,
         "an element the compiler wrote no slot for has none here either"
     );
 }
 
 /// A binding reaches the element it drives the same way: the slot table is
-/// carried over as it was compiled, and each binding names the node the
-/// projection put the compiled element at.
+/// carried over as it was compiled, and each binding names the entity the
+/// projection spawned the compiled element as.
 #[test]
 fn the_projection_carries_the_binding_slots_and_what_they_drive() {
     let fixture = fixture();
@@ -517,7 +528,8 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
         slot: 0,
         inverted: false,
     }];
-    let projected = mount(&document(parts));
+    let (world, projected) = mount(&document(parts));
+    let panel_entity = projected.find_authored_node(&world, "panel").unwrap();
 
     let slot = UIBindingSlot {
         id: UIBindingId::from_name("tone"),
@@ -534,12 +546,12 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
     assert_eq!(
         projected.bindings_of(0).collect::<Vec<_>>(),
         [&UIBinding {
-            element: PANEL.value(),
+            element: panel_entity,
             target: acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::CLASS),
             slot: 0,
             inverted: false,
         }],
-        "the binding names the node the projection put the element at"
+        "the binding names the entity the projection spawned the element as"
     );
     assert_eq!(projected.bindings_of(1).count(), 0);
 }
@@ -552,40 +564,51 @@ fn compiled_fixtures_mount_the_declared_writable_slots() {
     let mut dom = DomTree::new();
     let root = dom.root;
     let label = dom.add_node(root, "span");
-    let run = dom.add_text(label, "hi");
-    let empty = dom.add_node(root, "div");
+    dom.add_text(label, "hi");
+    dom.add_node(root, "div");
     let mixed = dom.add_node(root, "div");
     dom.add_text(mixed, "before");
     dom.add_node(mixed, "span");
 
-    let built = mount(&crate::test_support::from_dom(dom, Vec::new()));
+    let (world, built) = mount(&crate::test_support::from_dom(dom, Vec::new()));
+    let views = crate::ecs_dom::UIWorldViews::new(&world);
+    let tree = views.tree(&built);
+    let root_entity = built.root();
+    let root_children = tree.children(root_entity);
+    let label_entity = root_children[0];
+    let run_entity = tree.children(label_entity)[0];
+    let empty_entity = root_children[1];
+    let mixed_entity = root_children[2];
 
     assert_eq!(
-        built.text_slot(label),
+        built.text_slot(label_entity),
         Some(UITextSlot {
-            element: label,
-            text: Some(run)
+            element: label_entity,
+            text: Some(run_entity)
         })
     );
     assert_eq!(
-        built.text_slot(empty),
+        built.text_slot(empty_entity),
         Some(UITextSlot {
-            element: empty,
+            element: empty_entity,
             text: None
         }),
         "an element authored empty holds its text itself"
     );
     assert_eq!(
-        built.text_slot(mixed),
+        built.text_slot(mixed_entity),
         None,
         "an element with mixed content has no single run a write could replace"
     );
-    assert_eq!(built.text_slot(root), None);
-    assert_eq!(built.text_slot(run), None, "a text node is not an element");
+    assert_eq!(built.text_slot(root_entity), None);
+    assert_eq!(built.text_slot(run_entity), None, "a text node is not an element");
 }
 
-fn mount(compiled: &CompiledUIDocument) -> MountedUIInstance {
-    MountedUIInstance::new(Arc::new(compiled.clone()), None)
+fn mount(compiled: &CompiledUIDocument) -> (acacia_ecs::World, MountedUIInstance) {
+    let mut world = acacia_ecs::World::new();
+    let canvas = world.spawn();
+    let instance = MountedUIInstance::mount(&mut world, canvas, Arc::new(compiled.clone()), None);
+    (world, instance)
 }
 
 #[test]
@@ -606,16 +629,21 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
         inverted: false,
     });
     let before = document(parts.clone());
-    let mut mounted = mount(&before);
-    let handle = mounted.identify(1);
-    crate::set_presentation_binding(&mut mounted, old, crate::UIBindingValue::boolean(false)).unwrap();
+    let (mut world, mut mounted) = mount(&before);
+    let panel = mounted.find_authored_node(&world, "panel").unwrap();
+    let handle = mounted.identify(panel);
+    crate::set_presentation_binding(&mut world, &mut mounted, old, crate::UIBindingValue::boolean(false)).unwrap();
     parts.binding_slots[0].id = new;
     parts.binding_slots[0].name = fixture.owner;
     let after = document(parts);
     assert_eq!(before.nodes(), after.nodes());
     assert_eq!(before.rules(), after.rules());
-    let _ = crate::systems::replace_canvas_state_document(&mut mounted, &after);
-    assert!(mounted.resolve(handle).is_err());
-    assert!(crate::set_presentation_binding(&mut mounted, old, crate::UIBindingValue::boolean(true)).is_err());
-    assert!(crate::set_presentation_binding(&mut mounted, new, crate::UIBindingValue::boolean(false)).unwrap());
+    let _ = crate::systems::replace_canvas_state_document(&mut world, &mut mounted, &after);
+    assert!(mounted.resolve(&world, handle).is_err());
+    assert!(
+        crate::set_presentation_binding(&mut world, &mut mounted, old, crate::UIBindingValue::boolean(true)).is_err()
+    );
+    assert!(
+        crate::set_presentation_binding(&mut world, &mut mounted, new, crate::UIBindingValue::boolean(false)).unwrap()
+    );
 }

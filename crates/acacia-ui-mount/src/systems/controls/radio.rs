@@ -6,9 +6,14 @@
 //! that disagrees with what was written. What a press does to the members once
 //! they are known is the shared reducer's rule, not this module's.
 
+use std::collections::HashSet;
+
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_controls::{RadioMember, RadioPress};
 
-use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order};
+use crate::mounted::MountedUIInstance;
 
 use super::{ControlKind, control_kind, is_within_disabled_control};
 
@@ -17,7 +22,7 @@ use super::{ControlKind, control_kind, is_within_disabled_control};
 /// A group is the radios that carry the same non-empty `name` and have the
 /// same form owner, one `<form>` or none (HTML §4.10.5.1.18). Nameless radios
 /// do not group.
-pub fn members(view: MountedDom<'_>, radio: u32) -> Vec<u32> {
+pub fn members(view: UITreeView<'_, '_>, radio: Entity) -> Vec<Entity> {
     let Some(name) = view.value(radio, "name").filter(|name| !name.is_empty()) else {
         return vec![radio];
     };
@@ -31,27 +36,34 @@ pub fn members(view: MountedDom<'_>, radio: u32) -> Vec<u32> {
         .collect()
 }
 
-pub fn initialize(state: &mut MountedUIInstance) {
-    let mut visited = vec![false; state.node_count()];
-    let mut cursor = 0u32;
-    while let Some(radio) = state.next_live_index(cursor) {
-        cursor = radio + 1;
-        if visited[radio as usize] || control_kind(state.view(), radio) != Some(ControlKind::Radio) {
+pub fn initialize(world: &mut World, state: &mut MountedUIInstance) {
+    let mut visited: HashSet<Entity> = HashSet::new();
+    for radio in collect_pre_order(world, state.root()) {
+        if visited.contains(&radio) {
             continue;
         }
-        let group = members(state.view(), radio);
-        let held: Vec<RadioMember> = group
-            .iter()
-            .map(|&node| RadioMember {
-                checked: state.is_checked(node),
-                disabled: state.is_disabled(node),
-            })
-            .collect();
-        if let Some(selected) = acacia_ui_controls::radio::selected(&held) {
-            super::set_checked(state, group[selected], true);
+        let (group, chosen) = {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            if control_kind(view, radio) != Some(ControlKind::Radio) {
+                continue;
+            }
+            let group = members(view, radio);
+            let held: Vec<RadioMember> = group
+                .iter()
+                .map(|&node| RadioMember {
+                    checked: view.is_checked(node),
+                    disabled: view.is_disabled(node),
+                })
+                .collect();
+            let chosen = acacia_ui_controls::radio::selected(&held).map(|idx| group[idx]);
+            (group, chosen)
+        };
+        if let Some(selected) = chosen {
+            super::set_checked(world, state, selected, true);
         }
         for node in group {
-            visited[node as usize] = true;
+            visited.insert(node);
         }
     }
 }
@@ -64,22 +76,26 @@ pub fn initialize(state: &mut MountedUIInstance) {
 /// other member is off -- so what a press produces is the newly selected
 /// `<input type="radio">` in its `name` group (and only among radios of the
 /// same form owner). Nameless radios act individually.
-pub fn select(state: &mut MountedUIInstance, radio: u32) -> Option<(u32, String)> {
-    let view = state.view();
-    let members = members(view, radio);
-    let pressed = members.iter().position(|&member| member == radio)?;
-    let held: Vec<RadioMember> = members
-        .iter()
-        .map(|&member| RadioMember {
-            checked: view.is_checked(member),
-            disabled: is_within_disabled_control(view, member),
-        })
-        .collect();
-    let RadioPress::Selected(index) = acacia_ui_controls::radio::press(&held, pressed) else {
-        return None;
+pub fn select(world: &mut World, state: &mut MountedUIInstance, radio: Entity) -> Option<(Entity, String)> {
+    let (chosen, value) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let members = members(view, radio);
+        let pressed = members.iter().position(|&member| member == radio)?;
+        let held: Vec<RadioMember> = members
+            .iter()
+            .map(|&member| RadioMember {
+                checked: view.is_checked(member),
+                disabled: is_within_disabled_control(view, member),
+            })
+            .collect();
+        let RadioPress::Selected(index) = acacia_ui_controls::radio::press(&held, pressed) else {
+            return None;
+        };
+        let chosen = members[index];
+        let value = view.value(chosen, "value").unwrap_or("on").to_owned();
+        (chosen, value)
     };
-    let chosen = members[index];
-    let value = view.value(chosen, "value").unwrap_or("on").to_owned();
-    super::set_checked(state, chosen, true);
+    super::set_checked(world, state, chosen, true);
     Some((chosen, value))
 }

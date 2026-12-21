@@ -11,15 +11,15 @@ use acacia_ui_mount::systems::coordinates::{NodeCoordinates, field_clip_rect, fi
 /// A package's attached surface outranks an authored `src`: the element was
 /// given that surface at runtime precisely to stand in for whatever it was
 /// authored with.
-fn replaced_image<'a>(view: MountedDom<'a>, idx: u32) -> ReplacedImage<'a> {
+fn replaced_image<'a>(view: UITreeView<'a, '_>, idx: Entity) -> ReplacedImage<'a> {
     if let Some(source) = view.image_source(idx) {
         return ReplacedImage::Package(source, view.image_placement(idx));
     }
     // A `src` naming a vector image is filled as paths, never sampled.
-    if view.node(idx).tag != "img"
+    if view.tag(idx) != "img"
         || view
-            .live_node(idx)
-            .is_some_and(|live| live.state().vector_image.is_some())
+            .layout_component(idx)
+            .is_some_and(|layout| layout.vector_image.is_some())
     {
         return ReplacedImage::None;
     }
@@ -99,8 +99,8 @@ fn mask_effect(style: &ComputedStyle, gradient_size: [f32; 2]) -> Option<UIEffec
 /// blur reads is a fact about the operation and not about the walk: paint is
 /// handed the distance already, and carries the radius only to blur by it.
 pub(super) fn material_effect(
-    view: MountedDom<'_>,
-    idx: u32,
+    view: UITreeView<'_, '_>,
+    idx: Entity,
     style: &ComputedStyle,
     element_rect: [f32; 4],
     opacity: f32,
@@ -266,7 +266,7 @@ fn sliced_fragment_style(
 fn append_inline_generated_boxes(
     geometry: &mut NodeGeometry,
     inline_layout: &acacia_ui_mount::canvas_state::InlineLayoutState,
-    idx: u32,
+    idx: Entity,
     absolute_layout: &acacia_core::Rect,
     cb_width: f32,
     opacity: f32,
@@ -305,18 +305,16 @@ fn append_inline_generated_boxes(
 
 #[allow(clippy::too_many_arguments)]
 fn emit_cached_node_geometry(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
     inline_layout: &acacia_ui_mount::canvas_state::InlineLayoutState,
-    shaped_text: &HashMap<u32, ShapedText>,
-    idx: u32,
+    idx: Entity,
     absolute_layout: &acacia_core::Rect,
     opacity: f32,
     text_color: Option<Color>,
     selected: Option<&SelectedRun>,
     scroll: [f32; 2],
 ) -> NodeGeometry {
-    let node = view.node(idx);
     let replaced = replaced_image(view, idx);
     let positioned = if inline_layout.manages(idx) || inline_layout.contexts.contains_key(&idx) {
         TextPositioning::Positioned
@@ -325,7 +323,7 @@ fn emit_cached_node_geometry(
     };
     let cb_width = containing_block_width(view, layout_tree, idx, absolute_layout.width);
     let fragments = inline_layout.fragments(idx);
-    if node.is_element() && inline_layout.manages(idx) && !fragments.is_empty() {
+    if view.is_element(idx) && inline_layout.manages(idx) && !fragments.is_empty() {
         let mut geometry = NodeGeometry {
             cb_width,
             ..NodeGeometry::default()
@@ -353,7 +351,7 @@ fn emit_cached_node_geometry(
             ));
         }
         append_inline_generated_boxes(&mut geometry, inline_layout, idx, absolute_layout, cb_width, opacity);
-        if let Some(shaped) = shaped_text.get(&idx) {
+        if let Some(shaped) = view.shaped_text(idx) {
             super::geometry::append_shaped_text(
                 &mut geometry,
                 view.style(idx),
@@ -369,7 +367,7 @@ fn emit_cached_node_geometry(
     } else {
         let own_text = acacia_ui_mount::systems::controls::is_text_input(view, idx)
             || acacia_ui_mount::systems::controls::select::is_select(view, idx);
-        let shaped = shaped_text.get(&idx);
+        let shaped = view.shaped_text(idx);
         let table = super::table::table_paint(view, layout_tree, idx, absolute_layout, opacity);
         let paint_style = table
             .as_ref()
@@ -399,11 +397,7 @@ fn emit_cached_node_geometry(
         super::path::append_path(&mut geometry, view, layout_tree, idx, absolute_layout, opacity);
         super::draw::append_draw_list(&mut geometry, view, idx, absolute_layout, opacity);
         super::vector::append_vector_image(&mut geometry, view, layout_tree, idx, absolute_layout, opacity);
-        if let (true, Some(shaped), Some(node)) = (
-            own_text,
-            shaped,
-            view.live_node(idx).and_then(|live| live.state().taffy_node),
-        ) {
+        if let (true, Some(shaped), Some(node)) = (own_text, shaped, view.taffy_node(idx)) {
             let content = field_text_rect(view, layout_tree, idx, node, *absolute_layout);
             let content = field_scroll::scrolled(&content, scroll);
             super::geometry::append_shaped_text(
@@ -425,18 +419,18 @@ fn emit_cached_node_geometry(
 /// at `1.0` opacity whenever compositor promotion, materials, or CSS opacity
 /// could isolate or rescale the node on replay.
 pub(super) fn prepare_node_geometry(
-    ctx: &mut super::stacking::PaintContext<'_, '_>,
-    idx: u32,
+    ctx: &mut super::stacking::PaintContext<'_, '_, '_>,
+    idx: Entity,
     absolute_layout: acacia_core::Rect,
     has_material: bool,
     promoted: Option<f32>,
     hidden: bool,
 ) {
     let cb_width = containing_block_width(ctx.view, ctx.layout_tree, idx, absolute_layout.width);
-    let Some(live) = ctx.view.live_node(idx) else {
+    if !ctx.view.is_live(idx) {
         return;
-    };
-    if !live.state().dirty.intersects(DirtyFlags::PAINT_DIRTY)
+    }
+    if !ctx.view.dirty(idx).intersects(DirtyFlags::PAINT_DIRTY)
         && ctx
             .cache
             .get(idx)
@@ -447,8 +441,6 @@ pub(super) fn prepare_node_geometry(
     let view = ctx.view;
     let layout_tree = ctx.layout_tree;
     let inline_layout = ctx.inline_layout;
-    let shaped_text = ctx.shaped_text;
-    let shaped_text_keys = ctx.shaped_text_keys;
     let style = view.style(idx);
 
     let geometry = if hidden {
@@ -456,21 +448,23 @@ pub(super) fn prepare_node_geometry(
     } else {
         let direct_text = view.direct_text_nodes(idx).next();
         let placeholder = acacia_ui_mount::systems::controls::placeholder_display_text(view, idx);
-        let placeholder_color = placeholder
-            .map(|_| acacia_ui_mount::systems::controls::placeholder_color(style, live.state().placeholder_color));
+        let placeholder_color = placeholder.map(|_| {
+            let authored = view.style_component(idx).and_then(|s| s.placeholder_color);
+            acacia_ui_mount::systems::controls::placeholder_color(style, authored)
+        });
         let field = ctx.focused_field.filter(|_| ctx.focused_node == Some(idx));
         let selection = field.map_or_else(TextSelection::default, |field| field.selection());
         let active_composition = field.and_then(TextFieldState::composition);
         let control_shape_node = if !acacia_ui_mount::systems::controls::is_text_input(view, idx) {
             direct_text
-        } else if placeholder.is_none() && shaped_text.contains_key(&idx) {
+        } else if placeholder.is_none() && view.shaped_text(idx).is_some() {
             Some(idx)
         } else {
             None
         };
-        let control_shaped = control_shape_node.and_then(|text_node| shaped_text.get(&text_node));
+        let control_shaped = control_shape_node.and_then(|text_node| view.shaped_text(text_node));
         let control_text = control_shape_node
-            .and_then(|text_node| shaped_text_keys.get(&text_node))
+            .and_then(|text_node| view.shaped_text_key(text_node))
             .map_or("", |key| key.text.as_str());
         let composed_from = selection.range().start;
         let mut control_caret =
@@ -493,9 +487,9 @@ pub(super) fn prepare_node_geometry(
             control_selection = mapped(control_selection.start)..mapped(control_selection.end);
             composition_range = composition_range.map(|range| mapped(range.start)..mapped(range.end));
         }
-        let selected_run = live
-            .state()
-            .selection_style
+        let selected_run = view
+            .style_component(idx)
+            .and_then(|s| s.selection_style)
             .and_then(|fragment| fragment.color)
             .filter(|_| {
                 acacia_ui_mount::systems::controls::is_text_input(view, idx)
@@ -508,16 +502,15 @@ pub(super) fn prepare_node_geometry(
             });
         let text_input_paint = acacia_ui_mount::systems::controls::TextInputPaintState {
             shaped: control_shaped,
-            display_shaped: shaped_text.get(&idx).or(control_shaped),
+            display_shaped: view.shaped_text(idx).or(control_shaped),
             text: control_text,
             focused: ctx.focused_node == Some(idx),
             caret: control_caret,
             caret_shown: ctx.caret_shown,
             selection: control_selection,
             composition_range,
-            clip: live
-                .state()
-                .taffy_node
+            clip: view
+                .taffy_node(idx)
                 .and_then(|node| field_clip_rect(view, layout_tree, idx, node, absolute_layout)),
         };
 
@@ -526,7 +519,7 @@ pub(super) fn prepare_node_geometry(
         } else {
             style.opacity
         };
-        let text_layout = live.state().taffy_node.map_or(absolute_layout, |node| {
+        let text_layout = view.taffy_node(idx).map_or(absolute_layout, |node| {
             field_text_rect(view, layout_tree, idx, node, absolute_layout)
         });
         let scroll = field_scroll::paint_scroll(view, idx, &text_layout, &text_input_paint);
@@ -534,7 +527,6 @@ pub(super) fn prepare_node_geometry(
             view,
             layout_tree,
             inline_layout,
-            shaped_text,
             idx,
             &absolute_layout,
             emitted_at,
@@ -600,30 +592,26 @@ pub(super) fn prepare_node_geometry(
 /// geometry cache for incremental updates.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn paint_node_cached(
-    view: MountedDom<'_>,
+    views: &UIWorldViews<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
     inline_layout: &acacia_ui_mount::canvas_state::InlineLayoutState,
-    shaped_text: &HashMap<u32, ShapedText>,
-    shaped_text_keys: &HashMap<u32, TextMeasureKey>,
     cache: &mut GeometryCache,
-    compositor_opacity: &HashMap<u32, f32>,
-    focused_node: Option<u32>,
+    focused_node: Option<Entity>,
     focused_field: Option<&TextFieldState>,
     caret_shown: bool,
     generated: &GeneratedBoxes,
-    idx: u32,
+    idx: Entity,
     space: ChildSpace,
     mounts: &mut super::mount::Mounts<'_>,
     builder: &mut DrawListBuilder,
 ) {
     let mut ctx = super::stacking::PaintContext {
+        views,
         view,
         layout_tree,
         inline_layout,
-        shaped_text,
-        shaped_text_keys,
         cache,
-        compositor_opacity,
         focused_node,
         focused_field,
         caret_shown,

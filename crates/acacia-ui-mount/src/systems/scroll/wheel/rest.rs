@@ -11,15 +11,15 @@ use acacia_ecs::World;
 use crate::mounted::MountedUIInstance;
 
 /// Remember that `node` moved, so it says when it comes to rest.
-pub fn moved(state: &mut MountedUIInstance, node: u32) {
+pub fn moved(state: &mut MountedUIInstance, node: Entity) {
     state.wheel_boxes.entry(node).or_default().unsettled = true;
 }
 
 /// Settle every unsettled box on `state` that nothing holds any more, and
 /// answer them, so the caller says each came to rest.
-pub fn settle(world: &World, canvas: Entity, state: &mut MountedUIInstance) -> Vec<u32> {
+pub fn settle(world: &World, canvas: Entity, state: &mut MountedUIInstance) -> Vec<Entity> {
     let grabbed = state.scrollbar_grab.map(|grab| grab.node);
-    let active: Vec<u32> = state
+    let active: Vec<Entity> = state
         .wheel_boxes
         .iter()
         .filter_map(|(&node, held)| {

@@ -1,4 +1,5 @@
 use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_gpu::{RenderTextureRegistry, RuntimeTextureRegistry};
 use acacia_loader::AssetServer;
 use acacia_rhi::Handle;
@@ -10,8 +11,10 @@ use acacia_ui_style::{
     BoxSizing, ComputedStyle, Display, GeneratedContent, LengthPercentage, LengthPercentageAuto, PseudoElement,
 };
 
+use crate::components::UILayoutState;
+use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order};
 use crate::element_image::{UIElementImage, UIElementImages};
-use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::mounted::MountedUIInstance;
 
 const DEFAULT_CANVAS_WIDTH: f32 = 300.0;
 const DEFAULT_CANVAS_HEIGHT: f32 = 150.0;
@@ -21,40 +24,42 @@ const DEFAULT_TEXTAREA_ROWS: u32 = 2;
 /// Horizontal room reserved inside `<select>` for its `::picker-icon` arrow.
 const SELECT_ARROW_RESERVE: f32 = 16.0;
 
-pub(crate) fn is_replaced_node(view: MountedDom<'_>, idx: u32) -> bool {
-    let Some(live) = view.live_node(idx) else {
+pub(crate) fn is_replaced_node(view: UITreeView<'_, '_>, idx: Entity) -> bool {
+    let Some(layout) = view.layout_component(idx) else {
         return false;
     };
-    matches!(live.node().tag.as_str(), "img" | "video" | "svg" | "canvas")
-        || live.state().image_source.is_some()
-        || live.state().vector_image.is_some()
+    matches!(view.tag(idx), "img" | "video" | "svg" | "canvas")
+        || layout.image_source.is_some()
+        || layout.vector_image.is_some()
 }
 
-pub(crate) fn is_atomic_inline(view: MountedDom<'_>, idx: u32) -> bool {
-    let Some(live) = view.live_node(idx) else {
+pub(crate) fn is_atomic_inline(view: UITreeView<'_, '_>, idx: Entity) -> bool {
+    let Some(style) = view.try_style(idx) else {
         return false;
     };
     matches!(
-        live.style().display,
+        style.display,
         Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable
-    ) || (live.style().display == Display::Inline && is_replaced_node(view, idx))
+    ) || (style.display == Display::Inline && is_replaced_node(view, idx))
 }
 
-pub(crate) fn sync_node_taffy_style(state: &mut MountedUIInstance, idx: u32) {
+pub(crate) fn sync_node_taffy_style(world: &World, state: &mut MountedUIInstance, idx: Entity) {
     let (taffy_id, taffy_style, fixed_cb, top_layer) = {
-        let view = state.view();
-        let Some(live) = view.live_node(idx) else {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let Some(layout) = view.layout_component(idx) else {
             return;
         };
-        let Some(taffy_id) = live.state().taffy_node else {
+        let Some(taffy_id) = layout.taffy_node else {
             return;
         };
         let is_replaced = is_replaced_node(view, idx);
-        let style = live.style();
+        let style = view.style(idx);
         let mut taffy_style = computed_to_taffy_for_element(style, is_replaced);
-        center_button_content(&live.node().tag, &mut taffy_style);
-        if live.node().tag == "svg"
-            && let Some([iw, ih]) = live.state().last_replaced_size
+        let tag = view.tag(idx);
+        center_button_content(tag, &mut taffy_style);
+        if tag == "svg"
+            && let Some([iw, ih]) = layout.last_replaced_size
             && iw > 0.0
             && ih > 0.0
             && !view.children(idx).is_empty()
@@ -69,7 +74,7 @@ pub(crate) fn sync_node_taffy_style(state: &mut MountedUIInstance, idx: u32) {
                 };
             }
         }
-        if let Some([cw, ch]) = live.state().last_control_size {
+        if let Some([cw, ch]) = layout.last_control_size {
             let (ew, eh) = if style.box_sizing == BoxSizing::BorderBox {
                 control_border_padding_px(style)
             } else {
@@ -93,61 +98,58 @@ pub(crate) fn sync_node_taffy_style(state: &mut MountedUIInstance, idx: u32) {
     state.layout_tree.set_top_layer(taffy_id, top_layer);
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn sync_replaced_intrinsic_sizes(
-    state: &mut MountedUIInstance,
-    canvas: Entity,
-    asset_server: Option<&AssetServer>,
-    image_metrics: Option<&UIImageMetrics>,
-    element_images: Option<&UIElementImages>,
-    render_targets: Option<&RenderTextureRegistry>,
-    textures: Option<&RuntimeTextureRegistry>,
-) {
-    let fallback_metrics = UIImageMetrics::default();
-    let metrics = image_metrics.unwrap_or(&fallback_metrics);
-    let mut cursor = 0u32;
-    while let Some(idx) = state.next_live_index(cursor) {
-        cursor = idx + 1;
-        let next = {
-            let view = state.view();
-            let Some(live) = view.live_node(idx) else {
-                continue;
-            };
-            if !is_replaced_node(view, idx) && live.state().last_replaced_size.is_none() {
-                continue;
-            }
-            let element = state.identify(idx);
-            let next = resolve_replaced_size(
-                view,
-                idx,
-                canvas,
-                element,
-                asset_server,
-                metrics,
-                element_images,
-                render_targets,
-                textures,
-            );
-            if next == live.state().last_replaced_size {
-                continue;
-            }
-            next
-        };
-        let (auto_sized, is_svg, taffy_node) = {
-            let mut live = state.live_node_mut(idx).expect("live replaced node");
-            live.state_mut().last_replaced_size = next;
-            let style = live.style();
-            let auto_sized =
-                matches!(style.width, LengthPercentageAuto::Auto) || matches!(style.height, LengthPercentageAuto::Auto);
-            (auto_sized, live.node().tag == "svg", live.state().taffy_node)
-        };
+pub(crate) fn sync_replaced_intrinsic_sizes(world: &mut World, state: &mut MountedUIInstance, canvas: Entity) {
+    let nodes = collect_pre_order(world, state.root());
+    let updates: Vec<(Entity, Option<[f32; 2]>, bool, bool, Option<taffy::NodeId>)> = {
+        let resources = world.resources();
+        let asset_server = resources.borrow::<AssetServer>();
+        let image_metrics = resources.borrow::<UIImageMetrics>();
+        let element_images = resources.borrow::<UIElementImages>();
+        let render_targets = resources.borrow::<RenderTextureRegistry>();
+        let textures = resources.borrow::<RuntimeTextureRegistry>();
+        let fallback_metrics = UIImageMetrics::default();
+        let metrics = image_metrics.as_deref().unwrap_or(&fallback_metrics);
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        nodes
+            .into_iter()
+            .filter_map(|idx| {
+                let layout = view.layout_component(idx)?;
+                if !is_replaced_node(view, idx) && layout.last_replaced_size.is_none() {
+                    return None;
+                }
+                let element = state.identify(idx);
+                let next = resolve_replaced_size(
+                    view,
+                    idx,
+                    canvas,
+                    element,
+                    asset_server.as_deref(),
+                    metrics,
+                    element_images.as_deref(),
+                    render_targets.as_deref(),
+                    textures.as_deref(),
+                );
+                if next == layout.last_replaced_size {
+                    return None;
+                }
+                let style = view.style(idx);
+                let auto_sized = matches!(style.width, LengthPercentageAuto::Auto)
+                    || matches!(style.height, LengthPercentageAuto::Auto);
+                Some((idx, next, auto_sized, view.tag(idx) == "svg", layout.taffy_node))
+            })
+            .collect()
+    };
+
+    for (idx, next, auto_sized, is_svg, taffy_node) in updates {
+        if let Some(layout) = world.get_component_mut::<UILayoutState>(idx) {
+            layout.last_replaced_size = next;
+        }
         if auto_sized {
             if is_svg {
-                sync_node_taffy_style(state, idx);
+                sync_node_taffy_style(world, state, idx);
             }
-            if let Some(mut live) = state.live_node_mut(idx) {
-                live.mark_dirty(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-            }
+            state.mark_dirty_slot(world, idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
             if let Some(taffy_id) = taffy_node {
                 state.layout_tree.mark_dirty(taffy_id, DirtyFlags::LAYOUT_DIRTY);
             }
@@ -160,8 +162,8 @@ pub(crate) fn sync_replaced_intrinsic_sizes(
 
 #[allow(clippy::too_many_arguments)]
 fn resolve_replaced_size(
-    view: MountedDom<'_>,
-    idx: u32,
+    view: UITreeView<'_, '_>,
+    idx: Entity,
     canvas: Entity,
     element: crate::UIElementId,
     asset_server: Option<&AssetServer>,
@@ -170,8 +172,7 @@ fn resolve_replaced_size(
     render_targets: Option<&RenderTextureRegistry>,
     textures: Option<&RuntimeTextureRegistry>,
 ) -> Option<[f32; 2]> {
-    let live = view.live_node(idx)?;
-    let node = live.state();
+    let node = view.layout_component(idx)?;
     let size = if let Some(source) = node.image_source.as_ref() {
         match source {
             UIImageSource::Asset(key) => metrics.resolve_asset_size(asset_server, key),
@@ -180,7 +181,7 @@ fn resolve_replaced_size(
                 .or_else(|| element_image_size(canvas, element, element_images, render_targets, textures)),
         }
     } else {
-        match live.node().tag.as_str() {
+        match view.tag(idx) {
             "img" => {
                 let vector_size = node
                     .vector_image
@@ -217,9 +218,7 @@ fn resolve_replaced_size(
     (size[0].is_finite() && size[0] > 0.0 && size[1].is_finite() && size[1] > 0.0).then_some(size)
 }
 
-/// HTML Living Standard §4.12.5: `<canvas>` intrinsic width/height default to
-/// 300×150 and parse HTML `width`/`height` as non-negative integers.
-fn canvas_intrinsic_size(view: MountedDom<'_>, idx: u32) -> [f32; 2] {
+fn canvas_intrinsic_size(view: UITreeView<'_, '_>, idx: Entity) -> [f32; 2] {
     let w = view
         .value(idx, "width")
         .and_then(parse_html_non_negative_int)
@@ -272,10 +271,6 @@ fn element_image_size(
     }
 }
 
-/// A non-flex, non-grid `<button>` centres its content vertically, as the web
-/// does (HTML § 15.5.4): its box lays out as a column whose one item, the
-/// anonymous content box, sits in the middle of whatever height the button has
-/// and never above its top edge.
 pub(crate) fn center_button_content(tag: &str, style: &mut taffy::Style) {
     if tag == "button" && style.display == taffy::Display::Block {
         style.display = taffy::Display::Flex;
@@ -284,10 +279,7 @@ pub(crate) fn center_button_content(tag: &str, style: &mut taffy::Style) {
     }
 }
 
-/// The content size of a text `<input>` or `<textarea>`:
-/// - `<input>`: `size` characters wide (HTML § 4.10.5.1.2, default 20) by 1 line tall.
-/// - `<textarea>`: `cols` characters wide (HTML § 15.5.10, default 20) by `rows` lines tall (default 2).
-pub(crate) fn text_field_size(view: MountedDom<'_>, idx: u32) -> Option<taffy::Size<f32>> {
+pub(crate) fn text_field_size(view: UITreeView<'_, '_>, idx: Entity) -> Option<taffy::Size<f32>> {
     use crate::systems::controls::{ControlKind, control_kind};
 
     if control_kind(view, idx) != Some(ControlKind::TextInput) {
@@ -296,7 +288,7 @@ pub(crate) fn text_field_size(view: MountedDom<'_>, idx: u32) -> Option<taffy::S
     let style = view.style(idx);
     let ch = view.character_width(style, style.font_size);
     let lh = view.line_height(style, style.font_size);
-    match view.node(idx).tag.as_str() {
+    match view.tag(idx) {
         "input" => {
             let cols = view
                 .value(idx, "size")
@@ -325,41 +317,41 @@ pub(crate) fn text_field_size(view: MountedDom<'_>, idx: u32) -> Option<taffy::S
     }
 }
 
-/// Sync intrinsic content sizes for container controls (`<select>` without a
-/// leading `<button>`, and `<textarea>` with authored text children) whose
-/// `taffy` child list keeps them out of `taffy`'s leaf measure callback.
-pub(crate) fn sync_control_intrinsic_sizes(state: &mut MountedUIInstance, mut font_system: Option<&mut FontSystem>) {
-    let mut cursor = 0u32;
-    while let Some(idx) = state.next_live_index(cursor) {
-        cursor = idx + 1;
-        let next = {
-            let view = state.view();
-            let Some(live) = view.live_node(idx) else {
-                continue;
-            };
-            let tag = live.node().tag.as_str();
-            let desired = match tag {
-                "select" if crate::systems::controls::select::button(view, idx).is_none() => {
-                    Some(select_intrinsic_size(view, idx, font_system.as_deref_mut()))
-                }
-                "textarea" if !view.children(idx).is_empty() => {
-                    text_field_size(view, idx).map(|size| [size.width, size.height])
-                }
-                _ => None,
-            };
-            if desired == live.state().last_control_size {
-                continue;
-            }
-            desired
-        };
-        if let Some(mut live) = state.live_node_mut(idx) {
-            live.state_mut().last_control_size = next;
+pub(crate) fn sync_control_intrinsic_sizes(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    mut font_system: Option<&mut FontSystem>,
+) {
+    let nodes = collect_pre_order(world, state.root());
+    let updates: Vec<(Entity, Option<[f32; 2]>)> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        nodes
+            .into_iter()
+            .filter_map(|idx| {
+                let layout = view.layout_component(idx)?;
+                let desired = match view.tag(idx) {
+                    "select" if crate::systems::controls::select::button(view, idx).is_none() => {
+                        Some(select_intrinsic_size(view, idx, font_system.as_deref_mut()))
+                    }
+                    "textarea" if !view.children(idx).is_empty() => {
+                        text_field_size(view, idx).map(|size| [size.width, size.height])
+                    }
+                    _ => None,
+                };
+                (desired != layout.last_control_size).then_some((idx, desired))
+            })
+            .collect()
+    };
+    for (idx, next) in updates {
+        if let Some(layout) = world.get_component_mut::<UILayoutState>(idx) {
+            layout.last_control_size = next;
         }
-        sync_node_taffy_style(state, idx);
+        sync_node_taffy_style(world, state, idx);
     }
 }
 
-fn select_intrinsic_size(view: MountedDom<'_>, idx: u32, font_system: Option<&mut FontSystem>) -> [f32; 2] {
+fn select_intrinsic_size(view: UITreeView<'_, '_>, idx: Entity, font_system: Option<&mut FontSystem>) -> [f32; 2] {
     let style = view.style(idx);
     let line_height = view.line_height(style, style.font_size);
     let options = crate::systems::controls::select::options(view, idx);
@@ -394,7 +386,7 @@ fn select_intrinsic_size(view: MountedDom<'_>, idx: u32, font_system: Option<&mu
             max_label_w = max_label_w.max(label.chars().count() as f32 * ch);
         }
     }
-    let icon = view.parts.get(idx, PseudoElement::PickerIcon).unwrap_or(style);
+    let icon = view.part_style(idx, PseudoElement::PickerIcon).unwrap_or(style);
     let arrow = if matches!(icon.content, GeneratedContent::None) {
         0.0
     } else {

@@ -1,14 +1,4 @@
 //! Text groups shaped a piece at a time.
-//!
-//! Text shapes as one run across the edges of the inline boxes it is in,
-//! so kerning, ligatures and joining hold there, unless the edge breaks
-//! shaping (CSS Text 3 §7.3): a box with horizontal margin, border or
-//! padding there, or a change of font, font size or letter spacing.
-//! Cosmic Text splits its runs where the font family, weight or style
-//! changes but shapes a change of size or letter spacing within one run,
-//! so a group whose text changes either, or that crosses an edged box, is
-//! shaped in pieces between those boundaries. Each piece places its lines
-//! with the edges of the boxes it opens and closes.
 
 use acacia_core::Rect;
 use acacia_text::{FontSystem, PreparedText};
@@ -20,27 +10,19 @@ use super::format::{Formatter, InlineItem, LineEdgeSpan, shaped_line_width};
 use super::lines::EmptyFragment;
 use super::wrapping::{can_wrap_between, item_owners, prepared_of, split_items_after_line, trim_leading_space};
 
-/// What has to match on both sides of a boundary between two items for
-/// their text to shape as one run there.
 #[derive(PartialEq)]
 pub(super) struct ShapingRun {
-    /// The inline boxes the item is in that have horizontal margin,
-    /// border or padding at their edges.
     edged: Vec<BoxKey>,
     font_size: f32,
     letter_spacing: f32,
 }
 
 impl ShapingRun {
-    /// Whether text in this run can shape with no inline-box edges to
-    /// place.
     pub(super) fn unedged(&self) -> bool {
         self.edged.is_empty()
     }
 }
 
-/// Where the piece of a group whose items run under `runs` that starts at
-/// `start` ends.
 pub(super) fn piece_end(runs: &[ShapingRun], start: usize) -> usize {
     let mut end = start + 1;
     while end < runs.len() && runs[end] == runs[start] {
@@ -49,21 +31,20 @@ pub(super) fn piece_end(runs: &[ShapingRun], start: usize) -> usize {
     end
 }
 
-impl Formatter<'_> {
-    /// The run each of `items` shapes in.
+impl Formatter<'_, '_> {
     pub(super) fn shaping_runs(&self, items: &[InlineItem]) -> Vec<ShapingRun> {
         items
             .iter()
             .map(|item| {
                 let style = match item {
                     InlineItem::Text { node, pseudo, .. } | InlineItem::Box { node, pseudo, .. } => {
-                        item_style(self.state, *node, *pseudo)
+                        item_style(self.view, self.state, *node, *pseudo)
                     }
-                    InlineItem::Break { node, .. } | InlineItem::Wbr { node, .. } => self.state.style(*node),
+                    InlineItem::Break { node, .. } | InlineItem::Wbr { node, .. } => self.view.style(*node),
                 };
                 ShapingRun {
                     edged: item
-                        .effective_owners(self.state, self.root)
+                        .effective_owners(self.view, self.root)
                         .into_iter()
                         .filter(|&owner| self.owner_edge(owner).has_horizontal())
                         .collect(),
@@ -74,11 +55,10 @@ impl Formatter<'_> {
             .collect()
     }
 
-    /// Every inline box the items of `piece` are in, each once.
     pub(super) fn piece_owners(&self, piece: &[InlineItem]) -> Vec<BoxKey> {
         let mut owners = Vec::new();
         for item in piece {
-            for owner in item.effective_owners(self.state, self.root) {
+            for owner in item.effective_owners(self.view, self.root) {
                 if !owners.contains(&owner) {
                     owners.push(owner);
                 }
@@ -87,7 +67,6 @@ impl Formatter<'_> {
         owners
     }
 
-    /// Place a text group whose items run under `runs` a piece at a time.
     pub(super) fn place_pieces(
         &mut self,
         items: &mut [InlineItem],
@@ -104,7 +83,7 @@ impl Formatter<'_> {
                 allow_leading_break
             } else {
                 can_wrap_between(
-                    self.state,
+                    self.view,
                     self.root,
                     item_owners(&items[idx - 1]),
                     item_owners(&items[idx]),

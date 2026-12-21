@@ -72,14 +72,10 @@ pub(crate) fn focus_world(html: &str, hidden: &str) -> (World, acacia_core::Enti
 /// Show or hide one element, settle the canvas so layout and hit-testing have
 /// caught up, and route the frame that follows. The window starts a frame of
 /// its own so a press an earlier frame reported is not delivered twice.
-pub(crate) fn show(world: &mut World, canvas: acacia_core::Entity, node: u32, visible: bool) {
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(canvas)
-        .expect("the canvas should still be mounted")
-        .live_node_mut(node)
-        .expect("node should be live")
-        .set_hidden(!visible);
+pub(crate) fn show(world: &mut World, canvas: acacia_core::Entity, node: Entity, visible: bool) {
+    with_canvas_mut(world, canvas, |world, state| {
+        state.set_hidden_slot(world, node, !visible);
+    });
     settle_documents(world);
     world
         .resource_mut::<acacia_window::WindowInputFrames>()

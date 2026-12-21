@@ -1,12 +1,14 @@
 //! Laid-out part boxes for built-in native form controls (`appearance: auto`).
 
-use acacia_core::{Color, Rect};
+use acacia_core::{Color, Entity, Rect};
+use acacia_ecs::World;
 use acacia_text::Direction;
 use acacia_ui_controls::ProgressDisplay;
 use acacia_ui_style::{Appearance, ComputedStyle, Corners, LengthPercentage};
 
+use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::geometry_cache::NodeGeometry;
-use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::mounted::MountedUIInstance;
 
 use super::{
     CONTROL_KNOB, ControlKind, absolute_layout_rect, control_accent, control_kind, fill_rect, paint_color,
@@ -32,13 +34,13 @@ fn set_uniform_radius(style: &mut ComputedStyle, radius: LengthPercentage) {
 }
 
 /// The groove rectangle of a range input inside its content box `content`.
-pub(crate) fn slider_track_rect(_view: MountedDom<'_>, _idx: u32, content: &Rect) -> Rect {
+pub(crate) fn slider_track_rect(_view: UITreeView<'_, '_>, _idx: Entity, content: &Rect) -> Rect {
     *content
 }
 
 /// The `(width, height)` of range input `idx`'s thumb, or `None` when it
 /// shows no thumb.
-pub(crate) fn slider_thumb_size(view: MountedDom<'_>, idx: u32, content: &Rect) -> Option<(f32, f32)> {
+pub(crate) fn slider_thumb_size(view: UITreeView<'_, '_>, idx: Entity, content: &Rect) -> Option<(f32, f32)> {
     if view.style(idx).appearance == Appearance::None {
         return None;
     }
@@ -47,13 +49,13 @@ pub(crate) fn slider_thumb_size(view: MountedDom<'_>, idx: u32, content: &Rect) 
 }
 
 /// Where the thumb's centre travels as `(start, length)` along x.
-pub(crate) fn slider_travel(_view: MountedDom<'_>, _idx: u32, track: &Rect, knob: f32) -> (f32, f32) {
+pub(crate) fn slider_travel(_view: UITreeView<'_, '_>, _idx: Entity, track: &Rect, knob: f32) -> (f32, f32) {
     let start = track.x + knob * 0.5;
     (start, (track.width - knob).max(0.0))
 }
 
 /// The x of the thumb's centre for the slider's current value.
-fn slider_thumb_center(view: MountedDom<'_>, idx: u32, track: &Rect, knob: f32) -> f32 {
+fn slider_thumb_center(view: UITreeView<'_, '_>, idx: Entity, track: &Rect, knob: f32) -> f32 {
     let (start, length) = slider_travel(view, idx, track, knob);
     let fraction = slider_fraction(view, idx);
     if view.style(idx).direction == Direction::Rtl {
@@ -63,7 +65,7 @@ fn slider_thumb_center(view: MountedDom<'_>, idx: u32, track: &Rect, knob: f32) 
     }
 }
 
-fn slider_thumb_rect_in(view: MountedDom<'_>, idx: u32, content: &Rect, track: &Rect) -> Option<Rect> {
+fn slider_thumb_rect_in(view: UITreeView<'_, '_>, idx: Entity, content: &Rect, track: &Rect) -> Option<Rect> {
     let (width, height) = slider_thumb_size(view, idx, content)?;
     let center_x = slider_thumb_center(view, idx, track, width);
     let center_y = track.y + track.height * 0.5;
@@ -77,20 +79,21 @@ fn slider_thumb_rect_in(view: MountedDom<'_>, idx: u32, content: &Rect, track: &
 
 /// The laid-out `::slider-thumb` rectangle of range input `idx` in canvas
 /// coordinates, or `None` when the node is not a range input or hides its thumb.
-pub fn slider_thumb_rect(state: &MountedUIInstance, idx: u32) -> Option<Rect> {
-    let view = state.view();
+pub fn slider_thumb_rect(world: &World, state: &MountedUIInstance, idx: Entity) -> Option<Rect> {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
     if control_kind(view, idx) != Some(ControlKind::Slider) {
         return None;
     }
-    let rect = absolute_layout_rect(state, idx)?;
-    let node = view.live_node(idx)?.state().taffy_node?;
+    let rect = absolute_layout_rect(world, state, idx)?;
+    let node = view.taffy_node(idx)?;
     let content = crate::systems::coordinates::content_rect(&state.layout_tree, node, rect);
     let track = slider_track_rect(view, idx, &content);
     slider_thumb_rect_in(view, idx, &content, &track)
 }
 
 /// Build the laid-out fill and thumb boxes for `<input type="range">` in paint order.
-pub(crate) fn slider_parts(view: MountedDom<'_>, idx: u32, content: &Rect, opacity: f32) -> Vec<ControlPartBox> {
+pub(crate) fn slider_parts(view: UITreeView<'_, '_>, idx: Entity, content: &Rect, opacity: f32) -> Vec<ControlPartBox> {
     let owner = view.style(idx);
     if owner.appearance == Appearance::None {
         return Vec::new();
@@ -146,8 +149,8 @@ pub(crate) fn slider_parts(view: MountedDom<'_>, idx: u32, content: &Rect, opaci
 }
 
 fn checkmark_box_part(
-    view: MountedDom<'_>,
-    idx: u32,
+    view: UITreeView<'_, '_>,
+    idx: Entity,
     kind: ControlKind,
     content: &Rect,
     opacity: f32,
@@ -181,8 +184,8 @@ fn checkmark_box_part(
 /// Append indeterminate dashes or `auto` inset fills for `<input type="checkbox">`.
 pub(crate) fn append_checkbox_mark(
     geo: &mut NodeGeometry,
-    view: MountedDom<'_>,
-    idx: u32,
+    view: UITreeView<'_, '_>,
+    idx: Entity,
     layout: &Rect,
     content: &Rect,
     opacity: f32,
@@ -230,7 +233,7 @@ pub(crate) fn append_checkbox_mark(
 }
 
 /// Build the laid-out fill box for `<progress>` in paint order.
-fn progress_parts(view: MountedDom<'_>, idx: u32, content: &Rect, opacity: f32) -> Vec<ControlPartBox> {
+fn progress_parts(view: UITreeView<'_, '_>, idx: Entity, content: &Rect, opacity: f32) -> Vec<ControlPartBox> {
     let Some(display) = super::progress::display(view, idx) else {
         return Vec::new();
     };
@@ -270,8 +273,8 @@ fn progress_parts(view: MountedDom<'_>, idx: u32, content: &Rect, opacity: f32) 
 
 /// All full-box styled pseudo-element parts a control emits for `acacia-ui-draw`.
 pub fn control_part_boxes(
-    view: MountedDom<'_>,
-    idx: u32,
+    view: UITreeView<'_, '_>,
+    idx: Entity,
     _layout: &Rect,
     text_layout: &Rect,
     opacity: f32,

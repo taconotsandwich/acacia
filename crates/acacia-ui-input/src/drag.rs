@@ -18,11 +18,11 @@
 //! travel is never also a pan -- and the drag ends when that pointer lifts,
 //! wherever it is, or is cancelled when the platform cancels its press.
 
+use acacia_input::gesture::GestureRecognizer;
 use acacia_ui_api::{
     UIActionDrag, UIActionPayloadData, UIOptionElementId, UIPointerButton, UIPointerFacts, UIPointerId, UIValue,
 };
 
-use super::frame_builder::GestureHost;
 use super::publish::pointer_facts;
 use super::routing::RoutedFrame;
 use super::*;
@@ -44,12 +44,12 @@ const DROP_ATTRIBUTE: &str = "acacia-drop";
 /// One drag action: who it is addressed to, and the drag state it reports.
 struct Report {
     /// Element the action is addressed to.
-    addressee: u32,
+    addressee: Entity,
     key: UIEventKey,
     /// Element the drag started from.
-    source: u32,
+    source: Entity,
     /// Compatible drop target under the pointer, when there is one.
-    target: Option<u32>,
+    target: Option<Entity>,
     facts: UIPointerFacts,
 }
 
@@ -59,15 +59,16 @@ struct Report {
 /// carried something did not click what it let go of, so routing publishes no
 /// activation behind a completed drag.
 pub(super) fn recognize(
+    world: &World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
-    gestures: &mut GestureHost<'_>,
+    gestures: &mut GestureRecognizer,
 ) -> Option<UIPointerId> {
     if state.drag == DragState::Resting {
-        press(state, frame);
+        press(world, state, frame);
     }
-    let started = start(state, stream.as_deref_mut(), frame, gestures);
+    let started = start(world, state, stream.as_deref_mut(), frame, gestures);
     let DragState::Dragging { source, target, facts } = state.drag else {
         return None;
     };
@@ -77,9 +78,9 @@ pub(super) fn recognize(
     // last seen.
     let Some(pointer) = frame
         .pointer(facts.pointer)
-        .filter(|pointer| pointer.cancel.is_none() && node_accepts_input(state, source))
+        .filter(|pointer| pointer.cancel.is_none() && node_accepts_input(world, state, source))
     else {
-        cancel(state, stream, frame, source, target, facts);
+        cancel(world, state, stream, frame, source, target, facts);
         return None;
     };
     let moved = pointer_facts(&pointer, UIPointerButton::None, pointer.delta);
@@ -89,6 +90,7 @@ pub(super) fn recognize(
     // the source should follow, so the frame a drag opens on reports none.
     if !started && pointer.delta != [0.0, 0.0] {
         publish(
+            world,
             stream.as_deref_mut(),
             frame,
             state,
@@ -102,14 +104,14 @@ pub(super) fn recognize(
         );
     }
     let previous = target;
-    let target = retarget(state, stream.as_deref_mut(), frame, &pointer, source, previous);
+    let target = retarget(world, state, stream.as_deref_mut(), frame, &pointer, source, previous);
     state.drag = DragState::Dragging {
         source,
         target,
         facts: pointer_facts(&pointer, UIPointerButton::None, [0.0, 0.0]),
     };
     if !pointer.any_held {
-        finish(state, stream, frame, &pointer, source, target);
+        finish(world, state, stream, frame, &pointer, source, target);
         return Some(pointer.pointer);
     }
     // The target a held drag is over hears `dragover` as the drag arrives
@@ -117,6 +119,7 @@ pub(super) fn recognize(
     // nothing, so it never keeps a frame loop that waits for input awake.
     if let Some(current) = target.filter(|_| target != previous || pointer.delta != [0.0, 0.0]) {
         publish(
+            world,
             stream,
             frame,
             state,
@@ -134,15 +137,17 @@ pub(super) fn recognize(
 
 /// Follow a pointer that pressed on a drag source. A canvas follows one drag,
 /// so a press while one is already followed is not one.
-fn press(state: &mut MountedUIInstance, frame: &RoutedFrame<'_>) {
+fn press(world: &World, state: &mut MountedUIInstance, frame: &RoutedFrame<'_>) {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
     for pointer in frame.pointers {
         if pointer.down.is_none() {
             continue;
         }
         let Some(source) = frame
             .target(pointer.pointer)
-            .filter(|&node| node_accepts_input(state, node))
-            .and_then(|node| drag_source(state.view(), node))
+            .filter(|&node| node_accepts_input(world, state, node))
+            .and_then(|node| drag_source(view, node))
         else {
             continue;
         };
@@ -159,10 +164,11 @@ fn press(state: &mut MountedUIInstance, frame: &RoutedFrame<'_>) {
 /// whether it opened this frame. A press that lifts first, or whose source
 /// stops accepting input, was never a drag and is forgotten silently.
 fn start(
+    world: &World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
-    gestures: &mut GestureHost<'_>,
+    gestures: &mut GestureRecognizer,
 ) -> bool {
     let DragState::Pressed {
         pointer,
@@ -173,7 +179,7 @@ fn start(
         return false;
     };
     let held = frame.pointer(pointer).filter(|frame| frame.any_held);
-    let (Some(pointer), true) = (held, node_accepts_input(state, source)) else {
+    let (Some(pointer), true) = (held, node_accepts_input(world, state, source)) else {
         state.drag = DragState::Resting;
         return false;
     };
@@ -189,8 +195,9 @@ fn start(
     };
     // The pointer carries something now, so the gesture reading of the same
     // travel gives it up: it will not also tap or pan.
-    gestures.with_recognizer(|rec| rec.release_to_drag(canvas_key(frame.canvas), facts.pointer.value()));
+    gestures.release_to_drag(canvas_key(frame.canvas), facts.pointer.value());
     publish(
+        world,
         stream,
         frame,
         state,
@@ -212,27 +219,31 @@ fn start(
 /// hears `dragleave`, as the drag-and-drop processing model orders them. A
 /// target that stopped accepting input still hears the drag left it.
 fn retarget(
+    world: &World,
     state: &MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     pointer: &UIInputPointerFrame,
-    source: u32,
-    previous: Option<u32>,
-) -> Option<u32> {
+    source: Entity,
+    previous: Option<Entity>,
+) -> Option<Entity> {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
     let next = frame
         .target(pointer.pointer)
-        .and_then(|node| drop_target(state.view(), node, source))
-        .filter(|&node| node_accepts_input(state, node));
+        .and_then(|node| drop_target(view, node, source))
+        .filter(|&node| node_accepts_input(world, state, node));
     if next == previous {
         return previous;
     }
     let facts = pointer_facts(pointer, UIPointerButton::None, [0.0, 0.0]);
     let enter = next.map(|node| (node, UIEventId::DragOver.at(UIEventPhase::Start)));
     let leave = previous
-        .filter(|&node| is_addressable(state, node))
+        .filter(|&node| is_addressable(world, state, node))
         .map(|node| (node, UIEventId::DragOver.at(UIEventPhase::Cancel)));
     for (addressee, key) in enter.into_iter().chain(leave) {
         publish(
+            world,
             stream.as_deref_mut(),
             frame,
             state,
@@ -252,16 +263,18 @@ fn retarget(
 /// at the source. A drag let go over nothing drops on nothing and still closes,
 /// so the source always learns the drag is over.
 fn finish(
+    world: &World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     pointer: &UIInputPointerFrame,
-    source: u32,
-    target: Option<u32>,
+    source: Entity,
+    target: Option<Entity>,
 ) {
     let facts = pointer_facts(pointer, pointer.up.unwrap_or(UIPointerButton::None), [0.0, 0.0]);
     if let Some(target) = target {
         publish(
+            world,
             stream.as_deref_mut(),
             frame,
             state,
@@ -275,6 +288,7 @@ fn finish(
         );
     }
     publish(
+        world,
         stream,
         frame,
         state,
@@ -295,28 +309,30 @@ fn finish(
 /// A drag that is giving up reports to whoever is still there to hear it, an
 /// element that stopped accepting input included -- that is usually why it is
 /// giving up, and the source that started a drag always learns it is over.
-fn is_addressable(state: &MountedUIInstance, node: u32) -> bool {
-    (node as usize) < state.node_count()
+fn is_addressable(world: &World, state: &MountedUIInstance, node: Entity) -> bool {
+    state.resolve_entity(world, node).is_ok()
 }
 
 /// Give up the drag, telling whoever is still there to hear it. The target
 /// learns the drag left it before the source learns the drag is off.
 fn cancel(
+    world: &World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
-    source: u32,
-    target: Option<u32>,
+    source: Entity,
+    target: Option<Entity>,
     facts: UIPointerFacts,
 ) {
     for (addressee, key, named) in [
         (target, UIEventId::DragOver.at(UIEventPhase::Cancel), target),
         (Some(source), UIEventId::Drag.at(UIEventPhase::Cancel), target),
     ] {
-        let Some(addressee) = addressee.filter(|&node| is_addressable(state, node)) else {
+        let Some(addressee) = addressee.filter(|&node| is_addressable(world, state, node)) else {
             continue;
         };
         publish(
+            world,
             stream.as_deref_mut(),
             frame,
             state,
@@ -333,20 +349,27 @@ fn cancel(
 }
 
 /// Publish one drag action, carrying the value its source holds.
-fn publish(stream: Option<&mut UIActionSink<'_>>, frame: &RoutedFrame<'_>, state: &MountedUIInstance, report: Report) {
+fn publish(
+    world: &World,
+    stream: Option<&mut UIActionSink<'_>>,
+    frame: &RoutedFrame<'_>,
+    state: &MountedUIInstance,
+    report: Report,
+) {
     let Some(stream) = stream else {
         return;
     };
-    let value = dragged_value(stream, state, report.source);
+    let value = dragged_value(world, stream, state, report.source);
     let target = match report.target {
         Some(node) => UIOptionElementId::some(state.identify(node)),
         None => UIOptionElementId::none(),
     };
     push_ui_event(
+        world,
         state,
         Some(stream),
         frame.canvas,
-        UIActionSource::new(state, report.addressee),
+        UIActionSource::new(world, state, report.addressee),
         frame.window,
         report.key,
         frame.modifiers,
@@ -361,11 +384,11 @@ fn publish(stream: Option<&mut UIActionSink<'_>>, frame: &RoutedFrame<'_>, state
 
 /// What the drag carries: the value its source holds, as text. A source
 /// holding no value carries none rather than something invented for it.
-fn dragged_value(stream: &mut UIActionSink<'_>, state: &MountedUIInstance, source: u32) -> UIValue {
-    let Some(text) = state.value_at(source, "value") else {
+fn dragged_value(world: &World, stream: &mut UIActionSink<'_>, state: &MountedUIInstance, source: Entity) -> UIValue {
+    let Some(text) = state.value_at(world, source, "value") else {
         return UIValue::none();
     };
-    match stream.push_text(text) {
+    match stream.push_text(&text) {
         Some(text) => UIValue::text(text),
         None => UIValue::none(),
     }
@@ -373,7 +396,7 @@ fn dragged_value(stream: &mut UIActionSink<'_>, state: &MountedUIInstance, sourc
 
 /// The drag source a press on `node` starts: the nearest `acacia-drag` at or
 /// above it, so a press anywhere inside a draggable element carries it.
-fn drag_source(view: MountedDom<'_>, node: u32) -> Option<u32> {
+fn drag_source(view: UITreeView<'_, '_>, node: Entity) -> Option<Entity> {
     let mut current = Some(node);
     while let Some(index) = current {
         if view.value(index, DRAG_ATTRIBUTE).is_some() {
@@ -386,7 +409,7 @@ fn drag_source(view: MountedDom<'_>, node: u32) -> Option<u32> {
 
 /// The drop target under `node` for a drag out of `source`: the nearest
 /// ancestor whose accepted kinds hold the kind the source carries.
-fn drop_target(view: MountedDom<'_>, node: u32, source: u32) -> Option<u32> {
+fn drop_target(view: UITreeView<'_, '_>, node: Entity, source: Entity) -> Option<Entity> {
     let kind = view.value(source, DRAG_ATTRIBUTE)?;
     let mut current = Some(node);
     while let Some(index) = current {

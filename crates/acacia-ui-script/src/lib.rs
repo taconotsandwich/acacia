@@ -26,8 +26,8 @@ pub use acacia_ui_api::{
     UIEvent, WheelEvent,
 };
 pub use direct::{
-    apply_presentation_messages, canvas_owns_element, canvas_owns_listener, execute_presentation_message,
-    remove_listeners_of,
+    add_canvas_event_listener, apply_presentation_messages, canvas_owns_element, canvas_owns_listener,
+    execute_presentation_message, remove_canvas_event_listener, remove_listeners_of,
 };
 pub use proxy::{
     ForwardedUIEvent, UIPresentationForward, UIPresentationForwarder, UIPresentationProxy, UIPresentationProxyBinding,

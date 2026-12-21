@@ -54,7 +54,7 @@ pub fn platform_id(
     let store = world.resource::<UIDocumentStore>();
     let handle = store
         .get(entity)
-        .and_then(|state| state.element_handle(authored_id))
+        .and_then(|state| state.element_handle(world, authored_id))
         .unwrap_or_else(|| panic!("the document addresses {authored_id}"));
     crate::systems::accessibility::accessibility_node_id(&store, handle)
         .unwrap_or_else(|| panic!("the platform was never told about {authored_id} ({handle:?})"))

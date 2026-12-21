@@ -8,8 +8,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Installs the UI resources, asset loaders, node component descriptors
-  and every UI system in its phase and set.
+- Installs the UI resources, element components, asset loaders, node
+  component descriptors and every UI system in its phase and set.
 - Re-exports the public UI surface of `acacia-ui-api`, `acacia-ui-core`,
   `acacia-ui-mount`, `acacia-ui-style`, `acacia-ui-input` and
   `acacia-ui-script` under one name.

@@ -4,14 +4,19 @@
 
 /// A field holding "aéb", a read-only one, a number field, and an element
 /// that is not a field.
-fn selection_state() -> MountedUIInstance {
-    mounted(
-        r#"<!DOCTYPE html><html><body><input id="f" type="text" value="aéb"></input><input id="ro" type="text" value="aéb" readonly></input><input id="digits" type="number" value="12"></input><div id="plain">aéb</div></body></html>"#,
-    )
+fn selection_state() -> (World, MountedUIInstance) {
+    mounted(concat!(
+        r#"<!DOCTYPE html><html><body>"#,
+        r#"<input id="f" type="text" value="aéb"></input>"#,
+        r#"<input id="ro" type="text" value="aéb" readonly></input>"#,
+        r#"<input id="digits" type="number" value="12"></input>"#,
+        r#"<div id="plain">aéb</div>"#,
+        r#"</body></html>"#,
+    ))
 }
 
 /// The text-selection changes waiting to be published, as their fields.
-fn pending_selection_fields(state: &MountedUIInstance) -> Vec<u32> {
+fn pending_selection_fields(state: &MountedUIInstance) -> Vec<Entity> {
     state
         .pending_text_selections
         .iter()
@@ -24,23 +29,29 @@ fn pending_selection_fields(state: &MountedUIInstance) -> Vec<u32> {
 /// selected leftwards ends before it starts.
 #[test]
 fn a_text_selection_reads_back_as_its_anchor_and_focus() {
-    let mut state = selection_state();
-    let field = handle(&state, "f");
-    assert_eq!(presentation_text_selection(&state, field), Ok((0, 0)));
+    let (mut world, mut state) = selection_state();
+    let field = handle(&world, &state, "f");
+    assert_eq!(presentation_text_selection(&world, &state, field), Ok((0, 0)));
 
-    assert_eq!(set_presentation_text_selection(&mut state, field, 4, 1), Ok(true));
-    assert_eq!(presentation_text_selection(&state, field), Ok((4, 1)));
-    let node = element_of(&state, field).unwrap();
-    assert_eq!(state.text_field(node).unwrap().selection().range(), 1..4);
+    assert_eq!(
+        set_presentation_text_selection(&mut world, &mut state, field, 4, 1),
+        Ok(true)
+    );
+    assert_eq!(presentation_text_selection(&world, &state, field), Ok((4, 1)));
+    let node = element_of(&world, &state, field).unwrap();
+    assert_eq!(state.text_field(&world, node).unwrap().selection().range(), 1..4);
     assert_eq!(pending_selection_fields(&state), [node]);
 
     assert_eq!(
-        set_presentation_text_selection(&mut state, field, 4, 1),
+        set_presentation_text_selection(&mut world, &mut state, field, 4, 1),
         Ok(false),
         "the same selection moves nothing"
     );
-    assert_eq!(set_presentation_text_selection(&mut state, field, 3, 3), Ok(true));
-    assert_eq!(presentation_text_selection(&state, field), Ok((3, 3)));
+    assert_eq!(
+        set_presentation_text_selection(&mut world, &mut state, field, 3, 3),
+        Ok(true)
+    );
+    assert_eq!(presentation_text_selection(&world, &state, field), Ok((3, 3)));
     assert_eq!(
         pending_selection_fields(&state),
         [node],
@@ -52,25 +63,25 @@ fn a_text_selection_reads_back_as_its_anchor_and_focus() {
 /// holds a selection.
 #[test]
 fn a_text_selection_off_the_value_or_on_no_field_is_refused() {
-    let mut state = selection_state();
-    let field = handle(&state, "f");
-    let plain = handle(&state, "plain");
+    let (mut world, mut state) = selection_state();
+    let field = handle(&world, &state, "f");
+    let plain = handle(&world, &state, "plain");
     assert_eq!(
-        set_presentation_text_selection(&mut state, field, 0, 5),
+        set_presentation_text_selection(&mut world, &mut state, field, 0, 5),
         Err(UICommandError::WrongValueKind)
     );
     assert_eq!(
-        set_presentation_text_selection(&mut state, field, 2, 0),
+        set_presentation_text_selection(&mut world, &mut state, field, 2, 0),
         Err(UICommandError::WrongValueKind),
         "byte 2 is inside the é"
     );
-    assert_eq!(presentation_text_selection(&state, field), Ok((0, 0)));
+    assert_eq!(presentation_text_selection(&world, &state, field), Ok((0, 0)));
     assert_eq!(
-        set_presentation_text_selection(&mut state, plain, 0, 1),
+        set_presentation_text_selection(&mut world, &mut state, plain, 0, 1),
         Err(UICommandError::PropertyNotWritable)
     );
     assert_eq!(
-        presentation_text_selection(&state, plain),
+        presentation_text_selection(&world, &state, plain),
         Err(UICommandError::WrongValueKind)
     );
 }
@@ -79,27 +90,28 @@ fn a_text_selection_off_the_value_or_on_no_field_is_refused() {
 /// reads, so a value made shorter never answers a selection past its end.
 #[test]
 fn a_text_selection_reads_inside_a_value_written_since() {
-    let mut state = selection_state();
-    let field = handle(&state, "f");
-    set_presentation_text_selection(&mut state, field, 0, 4).unwrap();
-    set_presentation_text(&mut state, field, "a").unwrap();
-    assert_eq!(presentation_text_selection(&state, field), Ok((0, 1)));
+    let (mut world, mut state) = selection_state();
+    let field = handle(&world, &state, "f");
+    set_presentation_text_selection(&mut world, &mut state, field, 0, 4).unwrap();
+    set_presentation_text(&mut world, &mut state, field, "a").unwrap();
+    assert_eq!(presentation_text_selection(&world, &state, field), Ok((0, 1)));
 }
 
 /// Replacing the selection types over it: the value changes, the caret lands
 /// after what was put in, and the change is published as typing's is.
 #[test]
 fn replacing_the_selection_types_over_it_and_publishes_the_text() {
-    let mut state = selection_state();
-    let field = handle(&state, "f");
-    let node = element_of(&state, field).unwrap();
+    let (mut world, mut state) = selection_state();
+    let field = handle(&world, &state, "f");
+    let node = element_of(&world, &state, field).unwrap();
     let mut queue = acacia_events::EngineEventQueue::new();
-    let canvas = acacia_core::Entity::new(1, 0);
-    set_presentation_text_selection(&mut state, field, 1, 3).unwrap();
+    let canvas = state.canvas();
+    set_presentation_text_selection(&mut world, &mut state, field, 1, 3).unwrap();
     state.pending_text_selections.clear();
 
     assert_eq!(
         try_presentation_replace_selection(
+            &mut world,
             &mut state,
             Some(&mut crate::action_events::UIActionSink::new(&mut queue)),
             canvas,
@@ -108,8 +120,8 @@ fn replacing_the_selection_types_over_it_and_publishes_the_text() {
         ),
         Ok(true)
     );
-    assert_eq!(presentation_text(&state, field).unwrap(), "aeeb");
-    assert_eq!(presentation_text_selection(&state, field), Ok((3, 3)));
+    assert_eq!(presentation_text(&world, &state, field).unwrap(), "aeeb");
+    assert_eq!(presentation_text_selection(&world, &state, field), Ok((3, 3)));
     let edits: Vec<_> = queue
         .ui_actions()
         .iter()
@@ -136,27 +148,27 @@ fn replacing_the_selection_types_over_it_and_publishes_the_text() {
 /// refused.
 #[test]
 fn replacing_the_selection_keeps_the_field_rules() {
-    let mut state = selection_state();
-    let canvas = acacia_core::Entity::new(1, 0);
-    let read_only = handle(&state, "ro");
-    let digits = handle(&state, "digits");
-    let plain = handle(&state, "plain");
+    let (mut world, mut state) = selection_state();
+    let canvas = state.canvas();
+    let read_only = handle(&world, &state, "ro");
+    let digits = handle(&world, &state, "digits");
+    let plain = handle(&world, &state, "plain");
     assert_eq!(
-        try_presentation_replace_selection(&mut state, None, canvas, read_only, "x"),
+        try_presentation_replace_selection(&mut world, &mut state, None, canvas, read_only, "x"),
         Ok(false)
     );
-    assert_eq!(presentation_text(&state, read_only).unwrap(), "aéb");
+    assert_eq!(presentation_text(&world, &state, read_only).unwrap(), "aéb");
     assert_eq!(
-        try_presentation_replace_selection(&mut state, None, canvas, digits, "x"),
+        try_presentation_replace_selection(&mut world, &mut state, None, canvas, digits, "x"),
         Ok(false)
     );
     assert_eq!(
-        try_presentation_replace_selection(&mut state, None, canvas, digits, "3"),
+        try_presentation_replace_selection(&mut world, &mut state, None, canvas, digits, "3"),
         Ok(true)
     );
-    assert_eq!(presentation_text(&state, digits).unwrap(), "312");
+    assert_eq!(presentation_text(&world, &state, digits).unwrap(), "312");
     assert_eq!(
-        try_presentation_replace_selection(&mut state, None, canvas, plain, "x"),
+        try_presentation_replace_selection(&mut world, &mut state, None, canvas, plain, "x"),
         Err(UICommandError::PropertyNotWritable)
     );
 }
@@ -164,19 +176,19 @@ fn replacing_the_selection_keeps_the_field_rules() {
 /// The verb fills a field only to its `maxlength`, as typing does.
 #[test]
 fn replacing_the_selection_fills_a_field_only_to_its_maxlength() {
-    let mut state = mounted(
+    let (mut world, mut state) = mounted(
         r#"<!DOCTYPE html><html><body><input id="short" type="text" value="ab" maxlength="3"></input></body></html>"#,
     );
-    let short = handle(&state, "short");
-    let canvas = acacia_core::Entity::new(1, 0);
-    set_presentation_text_selection(&mut state, short, 2, 2).unwrap();
+    let short = handle(&world, &state, "short");
+    let canvas = state.canvas();
+    set_presentation_text_selection(&mut world, &mut state, short, 2, 2).unwrap();
     assert_eq!(
-        try_presentation_replace_selection(&mut state, None, canvas, short, "cde"),
+        try_presentation_replace_selection(&mut world, &mut state, None, canvas, short, "cde"),
         Ok(true)
     );
-    assert_eq!(presentation_text(&state, short).unwrap(), "abc");
+    assert_eq!(presentation_text(&world, &state, short).unwrap(), "abc");
     assert_eq!(
-        try_presentation_replace_selection(&mut state, None, canvas, short, "d"),
+        try_presentation_replace_selection(&mut world, &mut state, None, canvas, short, "d"),
         Ok(false),
         "a full field takes nothing more"
     );

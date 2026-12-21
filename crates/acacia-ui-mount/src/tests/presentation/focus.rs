@@ -3,12 +3,20 @@ use crate::action_events::UIActionQueueExt;
 // Focus: who may hold it, where it goes next, and what that publishes.
 // -----------------------------------------------------------------------
 
+const FOCUS_HTML: &str = concat!(
+    r#"<!DOCTYPE html><html><body>"#,
+    r#"<input id="first" type="text">"#,
+    r#"<input id="dial" type="range" min="0" max="10" value="4">"#,
+    r#"<input id="second" type="text">"#,
+    r#"<button id="press">Press</button>"#,
+    r#"<input id="off" type="text" disabled="true">"#,
+    r#"</body></html>"#,
+);
+
 /// A document with a known focus order: two text inputs around a slider, a
 /// button, and a disabled input, which holds no keyboard focus at all.
-fn focus_state() -> MountedUIInstance {
-    mounted(
-        r#"<!DOCTYPE html><html><body><input id="first" type="text"><input id="dial" type="range" min="0" max="10" value="4"><input id="second" type="text"><button id="press">Press</button><input id="off" type="text" disabled="true"></body></html>"#,
-    )
+fn focus_state() -> (World, MountedUIInstance) {
+    mounted(FOCUS_HTML)
 }
 
 /// The canvas these tests publish actions for. Focus publishes a blur/focus
@@ -24,15 +32,16 @@ fn published(queue: &acacia_events::EngineEventQueue) -> Vec<(UIEventId, UIEvent
 
 #[test]
 fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
-    let mut state = focus_state();
+    let (mut world, mut state) = focus_state();
     let mut queue = acacia_events::EngineEventQueue::new();
-    let first = node(&state, "first");
-    let second = node(&state, "second");
-    let first_handle = handle(&state, "first");
-    let second_handle = handle(&state, "second");
+    let first = node(&world, &state, "first");
+    let second = node(&world, &state, "second");
+    let first_handle = handle(&world, &state, "first");
+    let second_handle = handle(&world, &state, "second");
 
     assert_eq!(
         try_presentation_focus(
+            &mut world,
             &mut state,
             Some(&mut crate::action_events::UIActionSink::new(&mut queue)),
             focus_canvas(),
@@ -53,6 +62,7 @@ fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
     // nothing more is published.
     assert_eq!(
         try_presentation_focus(
+            &mut world,
             &mut state,
             Some(&mut crate::action_events::UIActionSink::new(&mut queue)),
             focus_canvas(),
@@ -70,6 +80,7 @@ fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
 
     assert_eq!(
         try_presentation_focus(
+            &mut world,
             &mut state,
             Some(&mut crate::action_events::UIActionSink::new(&mut queue)),
             focus_canvas(),
@@ -94,17 +105,17 @@ fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
 
 #[test]
 fn an_element_that_holds_no_keyboard_focus_is_refused_and_focus_stays_put() {
-    let mut state = focus_state();
-    let first = node(&state, "first");
-    let first_handle = handle(&state, "first");
+    let (mut world, mut state) = focus_state();
+    let first = node(&world, &state, "first");
+    let first_handle = handle(&world, &state, "first");
     assert_eq!(
-        try_presentation_focus(&mut state, None, focus_canvas(), first_handle),
+        try_presentation_focus(&mut world, &mut state, None, focus_canvas(), first_handle),
         Ok(true)
     );
 
-    let refused = handle(&state, "off");
+    let refused = handle(&world, &state, "off");
     assert_eq!(
-        try_presentation_focus(&mut state, None, focus_canvas(), refused),
+        try_presentation_focus(&mut world, &mut state, None, focus_canvas(), refused),
         Err(UICommandError::PropertyNotWritable),
         "a disabled control holds no keyboard focus"
     );
@@ -117,13 +128,16 @@ fn an_element_that_holds_no_keyboard_focus_is_refused_and_focus_stays_put() {
 
 #[test]
 fn a_stale_handle_is_refused_before_focus_moves() {
-    let state = focus_state();
-    let stale = handle(&state, "first");
-    let mut remounted = focus_state();
+    let mut world = World::new();
+    let canvas = world.spawn();
+    let state = mounted_on(&mut world, canvas, FOCUS_HTML);
+    let stale = handle(&world, &state, "first");
+    state.unmount(&mut world);
+    let mut remounted = mounted_on(&mut world, canvas, FOCUS_HTML);
     remounted.adopt_identity_of(&state);
 
     assert_eq!(
-        try_presentation_focus(&mut remounted, None, focus_canvas(), stale),
+        try_presentation_focus(&mut world, &mut remounted, None, focus_canvas(), stale),
         Err(UICommandError::StaleGeneration)
     );
     assert_eq!(remounted.focused_node, None);
@@ -131,15 +145,16 @@ fn a_stale_handle_is_refused_before_focus_moves() {
 
 #[test]
 fn clearing_focus_publishes_one_blur_and_is_idempotent() {
-    let mut state = focus_state();
+    let (mut world, mut state) = focus_state();
     let mut queue = acacia_events::EngineEventQueue::new();
-    let dial = handle(&state, "dial");
+    let dial = handle(&world, &state, "dial");
     assert_eq!(
-        try_presentation_focus(&mut state, None, focus_canvas(), dial),
+        try_presentation_focus(&mut world, &mut state, None, focus_canvas(), dial),
         Ok(true)
     );
 
     assert!(clear_presentation_focus(
+        &mut world,
         &mut state,
         Some(&mut crate::action_events::UIActionSink::new(&mut queue)),
         focus_canvas()
@@ -155,6 +170,7 @@ fn clearing_focus_publishes_one_blur_and_is_idempotent() {
 
     assert!(
         !clear_presentation_focus(
+            &mut world,
             &mut state,
             Some(&mut crate::action_events::UIActionSink::new(&mut queue)),
             focus_canvas(),
@@ -172,18 +188,18 @@ fn clearing_focus_publishes_one_blur_and_is_idempotent() {
 
 #[test]
 fn sequential_movement_walks_authored_order_and_wraps() {
-    let mut state = focus_state();
+    let (mut world, mut state) = focus_state();
     let canvas = focus_canvas();
-    let order = ["first", "dial", "second", "press"].map(|id| node(&state, id));
+    let order = ["first", "dial", "second", "press"].map(|id| node(&world, &state, id));
 
     // Focus that is nowhere enters at the end the direction comes from.
     assert_eq!(
-        move_presentation_focus(&mut state, None, canvas, UIFocusDirection::Next),
+        move_presentation_focus(&mut world, &mut state, None, canvas, UIFocusDirection::Next),
         Some(state.identify(order[0]))
     );
     for expected in [order[1], order[2], order[3], order[0]] {
         assert_eq!(
-            move_presentation_focus(&mut state, None, canvas, UIFocusDirection::Next),
+            move_presentation_focus(&mut world, &mut state, None, canvas, UIFocusDirection::Next),
             Some(state.identify(expected))
         );
         assert_eq!(state.focused_node, Some(expected));
@@ -191,14 +207,14 @@ fn sequential_movement_walks_authored_order_and_wraps() {
 
     for expected in [order[3], order[2], order[1], order[0]] {
         assert_eq!(
-            move_presentation_focus(&mut state, None, canvas, UIFocusDirection::Previous),
+            move_presentation_focus(&mut world, &mut state, None, canvas, UIFocusDirection::Previous),
             Some(state.identify(expected))
         );
     }
 
-    clear_presentation_focus(&mut state, None, canvas);
+    clear_presentation_focus(&mut world, &mut state, None, canvas);
     assert_eq!(
-        move_presentation_focus(&mut state, None, canvas, UIFocusDirection::Previous),
+        move_presentation_focus(&mut world, &mut state, None, canvas, UIFocusDirection::Previous),
         Some(state.identify(order[3])),
         "moving backwards from nowhere enters at the end"
     );
@@ -206,18 +222,22 @@ fn sequential_movement_walks_authored_order_and_wraps() {
 
 #[test]
 fn sequential_movement_takes_the_place_an_element_named() {
-    let mut state = mounted(
-        r#"<!DOCTYPE html><html><body><input id="first" type="text"></input><input id="skipped" type="text" tabindex="-1"></input><button id="last" tabindex="1">Press</button></body></html>"#,
-    );
+    let (mut world, mut state) = mounted(concat!(
+        r#"<!DOCTYPE html><html><body>"#,
+        r#"<input id="first" type="text"></input>"#,
+        r#"<input id="skipped" type="text" tabindex="-1"></input>"#,
+        r#"<button id="last" tabindex="1">Press</button>"#,
+        r#"</body></html>"#,
+    ));
     let canvas = focus_canvas();
-    let first = node(&state, "first");
-    let skipped = node(&state, "skipped");
-    let last = node(&state, "last");
-    let out_of_the_walk = handle(&state, "skipped");
+    let first = node(&world, &state, "first");
+    let skipped = node(&world, &state, "skipped");
+    let last = node(&world, &state, "last");
+    let out_of_the_walk = handle(&world, &state, "skipped");
 
-    let walked: Vec<Option<u32>> = (0..3)
+    let walked: Vec<Option<Entity>> = (0..3)
         .map(|_| {
-            move_presentation_focus(&mut state, None, canvas, UIFocusDirection::Next);
+            move_presentation_focus(&mut world, &mut state, None, canvas, UIFocusDirection::Next);
             state.focused_node
         })
         .collect();
@@ -231,7 +251,7 @@ fn sequential_movement_takes_the_place_an_element_named() {
         "an element written out of the walk should never be moved to"
     );
     assert_eq!(
-        try_presentation_focus(&mut state, None, canvas, out_of_the_walk),
+        try_presentation_focus(&mut world, &mut state, None, canvas, out_of_the_walk),
         Ok(true),
         "an element out of the walk still holds focus when it is asked for by name"
     );
@@ -239,17 +259,20 @@ fn sequential_movement_takes_the_place_an_element_named() {
 
 #[test]
 fn a_document_with_one_focusable_element_reports_no_move_from_it() {
-    let mut state = mounted(
-        r#"<!DOCTYPE html><html><body><input id="only" type="text"></input><div id="plain"></div></body></html>"#,
-    );
+    let (mut world, mut state) = mounted(concat!(
+        r#"<!DOCTYPE html><html><body>"#,
+        r#"<input id="only" type="text"></input>"#,
+        r#"<div id="plain"></div>"#,
+        r#"</body></html>"#,
+    ));
     let canvas = focus_canvas();
-    let only = handle(&state, "only");
+    let only = handle(&world, &state, "only");
     assert_eq!(
-        move_presentation_focus(&mut state, None, canvas, UIFocusDirection::Next),
+        move_presentation_focus(&mut world, &mut state, None, canvas, UIFocusDirection::Next),
         Some(only)
     );
     assert_eq!(
-        move_presentation_focus(&mut state, None, canvas, UIFocusDirection::Next),
+        move_presentation_focus(&mut world, &mut state, None, canvas, UIFocusDirection::Next),
         None,
         "wrapping onto the element that already holds focus is not a move"
     );

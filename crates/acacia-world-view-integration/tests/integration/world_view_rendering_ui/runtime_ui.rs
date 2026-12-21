@@ -52,18 +52,23 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
         .expect("UI document store");
     let state = store.get(entity).expect("mounted canvas");
     let node = state
-        .resolve(state.element_handle("state").expect("state node"))
+        .resolve(
+            &renderer.app.world,
+            state.element_handle(&renderer.app.world, "state").expect("state node"),
+        )
         .unwrap();
     assert_eq!(
-        state.direct_text_content(node).as_deref(),
+        state.direct_text_content(&renderer.app.world, node).as_deref(),
         Some("runtime composed document")
     );
 }
 
 fn play_ui_canvas_snapshot(node_id: Uuid, document: acacia_ui_core::CompiledUIDocument) -> PlayUICanvasSnapshot {
-    let state = acacia_ui_mount::MountedUIInstance::new(std::sync::Arc::new(document), None);
+    let mut world = acacia_ecs::World::new();
+    let canvas = world.spawn();
+    let state = acacia_ui_mount::MountedUIInstance::mount(&mut world, canvas, std::sync::Arc::new(document), None);
     PlayUICanvasSnapshot {
         node_id,
-        presentation: acacia_ui_mount::snapshot::capture(&state).expect("capture compiled presentation"),
+        presentation: acacia_ui_mount::snapshot::capture(&world, &state).expect("capture compiled presentation"),
     }
 }

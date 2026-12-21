@@ -19,23 +19,37 @@ fn css_of(declaration: &acacia_ui_style::Declaration) -> &str {
 
 #[test]
 fn page_urls_resolve_against_the_page() {
-    let seed = MountSeed::from_compiled(&document(PAGE), Some("ui/menu/page.html"));
-    let image = |id: &str| {
-        seed.dom
-            .nodes
+    let mut world = acacia_ecs::World::new();
+    let canvas = world.spawn();
+    let seed = MountSeed::spawn_from_compiled(&mut world, canvas, &document(PAGE), Some("ui/menu/page.html"));
+    let element = |id: &str| {
+        seed.authored_nodes
             .iter()
-            .find(|node| node.id.as_deref() == Some(id))
+            .copied()
+            .find(|&entity| {
+                world
+                    .get::<crate::components::UIElement>(entity)
+                    .is_some_and(|el| el.id.as_deref() == Some(id))
+            })
             .expect("node")
     };
-    assert_eq!(image("pic").attribute("src"), Some("ui/menu/art/pic.png"));
-    assert_eq!(image("abs").attribute("src"), Some("pic.png"));
-    assert_eq!(image("own").attribute("src"), Some("assets://pic.png"));
-    assert!(css_of(&image("inline").inline_style[0]).contains("ui/menu/art/i.png"));
+    let attr = |id: &str, name: &str| {
+        world
+            .get::<crate::components::UIElement>(element(id))
+            .and_then(|el| el.authored_attribute(name).map(str::to_owned))
+    };
+    assert_eq!(attr("pic", "src").as_deref(), Some("ui/menu/art/pic.png"));
+    assert_eq!(attr("abs", "src").as_deref(), Some("pic.png"));
+    assert_eq!(attr("own", "src").as_deref(), Some("assets://pic.png"));
+    let inline = world.get::<crate::components::UIElement>(element("inline")).unwrap();
+    assert!(css_of(&inline.authored_inline_style[0]).contains("ui/menu/art/i.png"));
 }
 
 #[test]
 fn stylesheet_urls_resolve_against_the_page_that_holds_them() {
-    let seed = MountSeed::from_compiled(&document(PAGE), Some("ui/menu/page.html"));
+    let mut world = acacia_ecs::World::new();
+    let canvas = world.spawn();
+    let seed = MountSeed::spawn_from_compiled(&mut world, canvas, &document(PAGE), Some("ui/menu/page.html"));
     let urls: Vec<String> = seed
         .stylesheets
         .iter()
@@ -64,14 +78,31 @@ fn stylesheet_urls_resolve_against_the_page_that_holds_them() {
 
 #[test]
 fn an_asset_keyed_page_leaves_relative_urls_as_written() {
-    let seed = MountSeed::from_compiled(&document(PAGE), Some("asset:00000000-0000-0000-0000-000000000002"));
+    let mut world = acacia_ecs::World::new();
+    let canvas = world.spawn();
+    let seed = MountSeed::spawn_from_compiled(
+        &mut world,
+        canvas,
+        &document(PAGE),
+        Some("asset:00000000-0000-0000-0000-000000000002"),
+    );
     let pic = seed
-        .dom
-        .nodes
+        .authored_nodes
         .iter()
-        .find(|node| node.id.as_deref() == Some("pic"))
+        .copied()
+        .find(|&entity| {
+            world
+                .get::<crate::components::UIElement>(entity)
+                .is_some_and(|el| el.id.as_deref() == Some("pic"))
+        })
         .expect("node");
-    assert_eq!(pic.attribute("src"), Some("art/pic.png"));
+    assert_eq!(
+        world
+            .get::<crate::components::UIElement>(pic)
+            .and_then(|el| el.authored_attribute("src").map(str::to_owned))
+            .as_deref(),
+        Some("art/pic.png")
+    );
 }
 
 #[test]

@@ -5,6 +5,7 @@
 //! that identifier, and matching asks the tree for it instead of comparing
 //! strings.
 
+use acacia_core::Entity;
 use acacia_ui_api::UIStateId;
 
 use crate::custom_state::{custom_state_id, custom_state_name, intern_custom_state};
@@ -41,28 +42,28 @@ impl StateDom {
 }
 
 impl DomAccess for StateDom {
-    fn tag(&self, _idx: u32) -> &str {
+    fn tag(&self, _idx: Entity) -> &str {
         &self.tag
     }
-    fn id(&self, _idx: u32) -> Option<&str> {
+    fn id(&self, _idx: Entity) -> Option<&str> {
         None
     }
-    fn classes(&self, _idx: u32) -> &[String] {
+    fn classes(&self, _idx: Entity) -> &[String] {
         &self.classes
     }
-    fn pseudo_state(&self, _idx: u32) -> PseudoState {
+    fn pseudo_state(&self, _idx: Entity) -> PseudoState {
         PseudoState::empty()
     }
-    fn parent_idx(&self, _idx: u32) -> Option<u32> {
+    fn parent_idx(&self, _idx: Entity) -> Option<Entity> {
         None
     }
-    fn child_count(&self, _idx: u32) -> usize {
+    fn child_count(&self, _idx: Entity) -> usize {
         0
     }
-    fn child_at(&self, _idx: u32, _position: usize) -> Option<u32> {
+    fn child_at(&self, _idx: Entity, _position: usize) -> Option<Entity> {
         None
     }
-    fn has_custom_state(&self, _idx: u32, state: UIStateId) -> bool {
+    fn has_custom_state(&self, _idx: Entity, state: UIStateId) -> bool {
         self.states.contains(&state)
     }
 }
@@ -70,7 +71,7 @@ impl DomAccess for StateDom {
 /// Whether one selector matches the element, refusing a selector the engine
 /// does not implement.
 fn matches(dom: &StateDom, selector: &str) -> bool {
-    match_selector_text(dom, 0, selector)
+    match_selector_text(dom, Entity::new(0, 1), selector)
         .expect("test selector must be one the engine implements")
         .is_some()
 }
@@ -139,10 +140,10 @@ fn a_state_selector_is_written_back_as_the_name_the_author_wrote() {
 fn a_state_weighs_the_same_as_a_class() {
     let dom = StateDom::new("div").with_class("open").with_state("open");
 
-    let by_state = match_selector_text(&dom, 0, "div:state(open)")
+    let by_state = match_selector_text(&dom, Entity::new(0, 1), "div:state(open)")
         .expect("supported selector")
         .expect("the element carries the state");
-    let by_class = match_selector_text(&dom, 0, "div.open")
+    let by_class = match_selector_text(&dom, Entity::new(0, 1), "div.open")
         .expect("supported selector")
         .expect("the element carries the class");
 
@@ -153,11 +154,11 @@ fn a_state_weighs_the_same_as_a_class() {
 fn a_state_selector_that_names_no_identifier_is_refused() {
     let dom = StateDom::new("div").with_state("open");
 
-    assert!(match_selector_text(&dom, 0, ":state()").is_err());
-    assert!(match_selector_text(&dom, 0, ":state(\"open\")").is_err());
-    assert!(match_selector_text(&dom, 0, ":state(2)").is_err());
+    assert!(match_selector_text(&dom, Entity::new(0, 1), ":state()").is_err());
+    assert!(match_selector_text(&dom, Entity::new(0, 1), ":state(\"open\")").is_err());
+    assert!(match_selector_text(&dom, Entity::new(0, 1), ":state(2)").is_err());
     assert!(
-        match_selector_text(&dom, 0, ":unknown(open)").is_err(),
+        match_selector_text(&dom, Entity::new(0, 1), ":unknown(open)").is_err(),
         "`state` is the only functional pseudo-class the engine has"
     );
 }

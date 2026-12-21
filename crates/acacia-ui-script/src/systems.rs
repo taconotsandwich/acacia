@@ -41,24 +41,26 @@ pub fn ui_script_command_system(world: &mut World) {
         .map(UIScriptCommandResults::take)
         .unwrap_or_default();
     let order = routing_order(world);
-    let applied = {
-        let resources = world.resources();
-        let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
-            return;
-        };
-        let mut queue = resources.borrow_mut::<EngineEventQueue>();
-        let mut actions = queue.as_deref_mut().map(UIActionSink::new);
-        apply_commands(
-            world,
-            &mut store,
-            actions.as_mut(),
-            &order,
-            &now,
-            arena.bytes(),
-            &mut out,
-            &mut |_| None,
-        )
-    };
+    if !world.resources().contains::<UIDocumentStore>() {
+        return;
+    }
+    let applied = world
+        .resource_scope::<UIDocumentStore, _>(|world, store| {
+            super::direct::with_optional_queue(world, |world, queue| {
+                let mut actions = queue.map(UIActionSink::new);
+                apply_commands(
+                    world,
+                    store,
+                    actions.as_mut(),
+                    &order,
+                    &now,
+                    arena.bytes(),
+                    &mut out,
+                    &mut |_| None,
+                )
+            })
+        })
+        .expect("UIDocumentStore presence checked before resource_scope");
     held_reads.extend(
         reads
             .into_iter()
@@ -100,7 +102,7 @@ fn defer_reads(
 /// empty one. It sees every command its frame applied, including the ones
 /// written after it: they all shape the one layout the frame produces.
 fn answer_reads(
-    world: &World,
+    world: &mut World,
     results: Vec<UICommandResult>,
     reads: Vec<(usize, UIPresentationCommand)>,
     arena: &mut UIMessageArena,
@@ -110,24 +112,26 @@ fn answer_reads(
     }
     let (positions, commands): (Vec<usize>, Vec<UIPresentationCommand>) = reads.into_iter().unzip();
     let order = routing_order(world);
-    let answers = {
-        let resources = world.resources();
-        let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
-            return results;
-        };
-        let mut queue = resources.borrow_mut::<EngineEventQueue>();
-        let mut actions = queue.as_deref_mut().map(UIActionSink::new);
-        apply_commands(
-            world,
-            &mut store,
-            actions.as_mut(),
-            &order,
-            &commands,
-            &[],
-            arena,
-            &mut |_| None,
-        )
-    };
+    if !world.resources().contains::<UIDocumentStore>() {
+        return results;
+    }
+    let answers = world
+        .resource_scope::<UIDocumentStore, _>(|world, store| {
+            super::direct::with_optional_queue(world, |world, queue| {
+                let mut actions = queue.map(UIActionSink::new);
+                apply_commands(
+                    world,
+                    store,
+                    actions.as_mut(),
+                    &order,
+                    &commands,
+                    &[],
+                    arena,
+                    &mut |_| None,
+                )
+            })
+        })
+        .expect("UIDocumentStore presence checked before resource_scope");
     let mut answers = positions.into_iter().zip(answers).peekable();
     let mut merged = Vec::with_capacity(results.len() + commands.len());
     for (index, result) in results.into_iter().enumerate() {

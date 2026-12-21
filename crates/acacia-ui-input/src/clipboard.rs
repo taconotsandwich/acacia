@@ -20,8 +20,9 @@ use super::*;
 /// to the field twice: the request made this frame is still outstanding when it
 /// is recorded.
 pub(super) fn apply_clipboard_frame(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    control: u32,
+    control: Entity,
     window: WindowId,
     intent: Option<UIInputClipboardIntent>,
     frames: Option<&mut WindowInputFrames>,
@@ -35,26 +36,30 @@ pub(super) fn apply_clipboard_frame(
     };
     // An open composition owns the field's display and its caret, so there is
     // no committed range for the clipboard to name yet.
-    if state.text_field(control).is_some_and(TextFieldState::is_composing) {
+    if state
+        .text_field(world, control)
+        .as_deref()
+        .is_some_and(TextFieldState::is_composing)
+    {
         state.pending_paste = None;
         return None;
     }
 
     let mut changed = answered_paste(state, control, window, frames)
-        .and_then(|pasted| exchange(state, control, ClipboardAction::Paste(&pasted)).1);
+        .and_then(|pasted| exchange(world, state, control, ClipboardAction::Paste(&pasted)).1);
 
     match intent {
         Some(UIInputClipboardIntent::Copy) => {
-            hand_over(state, control, ClipboardAction::Copy, window, frames, commands);
+            hand_over(world, state, control, ClipboardAction::Copy, window, frames, commands);
         }
         Some(UIInputClipboardIntent::Cut) => {
-            if let Some(text) = hand_over(state, control, ClipboardAction::Cut, window, frames, commands) {
+            if let Some(text) = hand_over(world, state, control, ClipboardAction::Cut, window, frames, commands) {
                 changed = Some(text);
             }
         }
         // A field that cannot be changed has nothing to ask the platform for,
         // so it never opens a request it would have to throw away.
-        Some(UIInputClipboardIntent::Paste) if !controls::text_field_policy(state, control).read_only => {
+        Some(UIInputClipboardIntent::Paste) if !controls::text_field_policy(world, state, control).read_only => {
             let request = frames.read_clipboard_text(window, commands);
             state.pending_paste = Some(UIPendingPaste { control, request });
         }
@@ -67,7 +72,7 @@ pub(super) fn apply_clipboard_frame(
 /// was answered. An answer that carries no text still ends the wait.
 fn answered_paste(
     state: &mut MountedUIInstance,
-    control: u32,
+    control: Entity,
     window: WindowId,
     frames: &WindowInputFrames,
 ) -> Option<String> {
@@ -89,14 +94,15 @@ fn answered_paste(
 /// removed nothing either and the clipboard and the field never disagree about
 /// what happened.
 fn hand_over(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    control: u32,
+    control: Entity,
     action: ClipboardAction<'_>,
     window: WindowId,
     frames: &mut WindowInputFrames,
     commands: &mut WindowCommands,
 ) -> Option<String> {
-    let (copied, changed) = exchange(state, control, action);
+    let (copied, changed) = exchange(world, state, control, action);
     frames.write_clipboard_text(window, commands, copied?);
     changed
 }
@@ -104,10 +110,11 @@ fn hand_over(
 /// Ask the field for one clipboard exchange: what it hands over, and the text
 /// it is left holding when the exchange changed it.
 fn exchange(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    control: u32,
+    control: Entity,
     action: ClipboardAction<'_>,
 ) -> (Option<String>, Option<String>) {
-    let change = field_edit::apply_op(state, control, TextFieldOp::Clipboard(action));
+    let change = field_edit::apply_op(world, state, control, TextFieldOp::Clipboard(action));
     (change.copied, change.value)
 }

@@ -43,11 +43,12 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     run_until_idle(&mut app);
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let tree = document.element_handle("asset-structure").unwrap();
+    let tree = document.element_handle(&app.world, "asset-structure").unwrap();
     for index in 0..3 {
         assert!(
             document
                 .collection_item_handle(
+                    &app.world,
                     tree,
                     &acacia_ui_mount::UISelectionKey::Text(format!("unidentified:{index}")),
                     "structure-row"
@@ -55,7 +56,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
                 .is_some()
         );
     }
-    let view = document.element_handle("inspector-fields").unwrap();
+    let view = document.element_handle(&app.world, "inspector-fields").unwrap();
     let records = acacia_ui_mount::presentation_collection(
         document,
         acacia_ui_api::UICollectionId::from_name("inspector-fields"),
@@ -73,6 +74,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
         .unwrap();
     let button = document
         .collection_item_handle(
+            &app.world,
             view,
             &acacia_ui_mount::UISelectionKey::Text(row.key.clone()),
             "field-ui-prepare",
@@ -113,11 +115,12 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     let panel = AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot);
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let tree = document.element_handle("asset-structure").unwrap();
+    let tree = document.element_handle(&app.world, "asset-structure").unwrap();
     for row in &panel.rows {
         assert!(
             document
                 .collection_item_handle(
+                    &app.world,
                     tree,
                     &acacia_ui_mount::UISelectionKey::Text(row.id.clone()),
                     "structure-row"
@@ -167,7 +170,8 @@ fn elements_without_ids_fold_one_at_a_time() {
         let document = store.get(entity).unwrap();
         document
             .collection_item_handle(
-                document.element_handle("asset-structure").unwrap(),
+                &app.world,
+                document.element_handle(&app.world, "asset-structure").unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text("unidentified:1".into()),
                 "structure-disclosure",
             )

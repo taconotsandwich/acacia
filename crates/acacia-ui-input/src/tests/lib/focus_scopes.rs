@@ -26,23 +26,26 @@ const ON_CANCEL: [f32; 2] = [20.0, 40.0];
 
 /// Select from `anchor` to `caret` in `field`'s text, the way a drag across it
 /// would.
-fn select_text(world: &mut World, canvas: acacia_core::Entity, field: u32, anchor: usize, caret: usize) {
-    let store = world.resource_mut::<UIDocumentStore>();
-    let state = store
-        .get_mut(canvas)
-        .expect("the canvas should still be mounted");
-    let value = state.direct_text_content(field).unwrap_or_default();
-    for (offset, extend) in [(anchor, false), (caret, true)] {
-        state.live_node_mut(field).unwrap().text_field_mut().apply(
-            &value,
-            acacia_text::TextFieldPolicy::default(),
-            acacia_text::TextFieldOp::Place {
-                offset,
-                affinity: acacia_text::TextAffinity::Downstream,
-                extend,
-            },
-        );
-    }
+fn select_text(world: &mut World, canvas: acacia_core::Entity, field: Entity, anchor: usize, caret: usize) {
+    with_canvas_mut(world, canvas, |world, state| {
+        let value = state.direct_text_content(world, field).unwrap_or_default();
+        for (offset, extend) in [(anchor, false), (caret, true)] {
+            world
+                .get_component_mut::<acacia_ui_mount::components::UIControlState>(field)
+                .unwrap()
+                .text_field
+                .get_or_insert_with(acacia_text::TextFieldState::default)
+                .apply(
+                    &value,
+                    acacia_text::TextFieldPolicy::default(),
+                    acacia_text::TextFieldOp::Place {
+                        offset,
+                        affinity: acacia_text::TextAffinity::Downstream,
+                        extend,
+                    },
+                );
+        }
+    });
 }
 
 /// What the field focused on `canvas` has selected, and where its caret is.
@@ -51,7 +54,7 @@ fn focused_selection(world: &World, canvas: acacia_core::Entity) -> acacia_text:
         .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("the canvas should still be mounted")
-        .selection()
+        .selection(world)
 }
 
 /// What moved focus to where it is on `canvas`.
@@ -240,17 +243,13 @@ fn a_dialog_that_is_only_hidden_traps_nothing() {
 /// focused by an earlier frame or by an assistive client is.
 fn stacked_with_focus_behind(
     dialog_on_top: bool,
-) -> (World, acacia_core::Entity, acacia_core::Entity, u32) {
+) -> (World, acacia_core::Entity, acacia_core::Entity, Entity) {
     let (mut world, on_top, underneath) = stacked_canvases(DIALOG_PAGE);
     for canvas in [underneath, on_top] {
         let dialog = node_index(&world, canvas, "#dialog");
-        world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(canvas)
-            .expect("the canvas should still be mounted")
-            .live_node_mut(dialog)
-            .expect("dialog should be live")
-            .set_hidden(!(dialog_on_top && canvas == on_top));
+        with_canvas_mut(&mut world, canvas, |world, state| {
+            state.set_hidden_slot(world, dialog, !(dialog_on_top && canvas == on_top));
+        });
     }
     settle_documents(&mut world);
     let under_page = node_index(&world, underneath, "#page");

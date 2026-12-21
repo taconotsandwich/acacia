@@ -55,7 +55,12 @@ fn script_tree_parent_records_and_expansion_use_the_canonical_command_arena() {
         Some(acacia_ui_mount::UISelectionKey::Text("parent".into()))
     );
     let child = state
-        .collection_item_handle(list, &acacia_ui_mount::UISelectionKey::Text("child".into()), "label")
+        .collection_item_handle(
+            &world,
+            list,
+            &acacia_ui_mount::UISelectionKey::Text("child".into()),
+            "label",
+        )
         .unwrap();
-    assert_eq!(state.read_text(child), Ok(Some("Child".into())));
+    assert_eq!(state.read_text(&world, child), Ok(Some("Child".into())));
 }

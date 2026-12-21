@@ -110,12 +110,10 @@ fn a_mounted_canvas_is_clipped_by_what_clips_its_element() {
     assert_eq!(fill[0].transform, Some([1.0, 0.0, 0.0, 1.0, 600.0, 80.0]));
     assert_eq!(fill[0].clip, Some([600.0, 80.0, 100.0, 20.0]));
 
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(host).expect("host mounted");
-        let scroller = state.dom().query_selector("#scroller").expect("scroller");
-        acacia_ui_mount::systems::scroll::scroll_to(state, scroller, [0.0, 30.0]);
-    }
+    with_canvas_mut(&mut world, host, |world, state| {
+        let scroller = state.query_selector(world, "#scroller").expect("scroller");
+        acacia_ui_mount::systems::scroll::scroll_to(world, state, scroller, [0.0, 30.0]);
+    });
     frame(&mut world);
     let fill = fills(&world, FILL);
     assert_eq!(fill[0].transform, Some([1.0, 0.0, 0.0, 1.0, 600.0, 50.0]));

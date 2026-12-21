@@ -13,7 +13,6 @@ fn push_click(world: &mut World, canvas: Entity, source: UIElementId) {
     let pushed = world.resource_mut::<acacia_events::EngineEventQueue>().push_ui_action(
         canvas,
         acacia_ui_mount::UIActionSource {
-            node: 0,
             element: source,
             ..Default::default()
         },
@@ -33,7 +32,6 @@ fn push_text(world: &mut World, canvas: Entity, source: UIElementId, text: &str)
     let pushed = sink.push(
         canvas,
         acacia_ui_mount::UIActionSource {
-            node: 0,
             element: source,
             ..Default::default()
         },
@@ -66,7 +64,6 @@ fn row_context_survives_retirement_of_the_producing_frame() {
     assert!(sink.push(
         canvas,
         acacia_ui_mount::UIActionSource {
-            node: 0,
             element: source,
             authored_id: "field-value".to_owned(),
             collection: Some((

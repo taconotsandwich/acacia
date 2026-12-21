@@ -179,7 +179,7 @@ fn keyframes_discrete_flip_author_important_and_reduced_motion_reconcile() {
             .resource::<UIDocumentStore>()
             .get(h.canvas)
             .unwrap()
-            .style(h.node(sel))
+            .style(h.world(), h.node(sel))
             .clone()
     };
 

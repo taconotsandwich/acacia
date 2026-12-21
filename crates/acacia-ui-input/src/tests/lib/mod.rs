@@ -76,10 +76,12 @@ include!("accessibility.rs");
 include!("panels.rs");
 include!("on_screen_keyboard.rs");
 
+use acacia_core::Entity;
 use acacia_ecs::World;
 
 use acacia_ui_api::{UIActionPayloadData, UIEventId, UIEventPhase, UIPropertyId};
 
+use acacia_ui_mount::UIWorldViews;
 use acacia_ui_mount::mounted::UIDocumentStore;
 
 use acacia_loader::AssetServer;
@@ -115,7 +117,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relat
     }
     route_frame(&mut world);
 
-    let clicked_nodes: Vec<u32> = world
+    let clicked_nodes: Vec<Entity> = world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()

@@ -114,7 +114,7 @@ fn sync_designer_canvas(world: &mut World) {
         let store = world.resource::<UIDocumentStore>();
         store
             .get(host)
-            .and_then(|doc| doc.element_handle("ui-designer-canvas"))
+            .and_then(|doc| doc.element_handle(world, "ui-designer-canvas"))
             .map(|element| UICanvasMount { host, element })
     };
     let Some(target) = target else {
@@ -228,7 +228,7 @@ fn sync_designer_canvas(world: &mut World) {
         state.last_layout_size?;
         Some((
             canvas,
-            extract_designer_elements(state)
+            extract_designer_elements(world, state)
                 .iter()
                 .map(element_box_from_designer)
                 .collect::<Vec<_>>(),
@@ -287,14 +287,17 @@ fn present_preview_document(
         let switched = component.document_id.id() != asset;
         component.document_id = handle.clone();
         component.reference_resolution = reference_resolution;
-        let replaced = match world.resource_mut::<UIDocumentStore>().get_mut(canvas) {
-            Some(state) if switched => Some(state.document_instance()),
-            Some(state) => {
-                replace_canvas_state_document(state, &handle.get().expect("the handle was loaded above"));
-                None
-            }
-            None => None,
-        };
+        let loaded_doc = handle.get().expect("the handle was loaded above");
+        let replaced = world
+            .resource_scope::<UIDocumentStore, _>(|world, store| match store.get_mut(canvas) {
+                Some(state) if switched => Some(state.document_instance()),
+                Some(state) => {
+                    replace_canvas_state_document(world, state, &loaded_doc);
+                    None
+                }
+                None => None,
+            })
+            .flatten();
         return (canvas, replaced);
     }
     let canvas = world.spawn();

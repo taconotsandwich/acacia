@@ -37,20 +37,22 @@ fn secondary(app: &mut App, point: [f32; 2]) {
 
 fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
-    !acacia_ui_mount::presentation_hidden(store.get(entity).unwrap(), element).unwrap()
+    !acacia_ui_mount::presentation_hidden(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
 
 fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
-    store.get(entity).unwrap().element_handle(id).unwrap()
+    store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
 
 fn popup_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document
-        .view()
-        .is_open_popup(document.resolve(document.element_handle(popup).unwrap()).unwrap())
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let element = document.element_handle(&app.world, popup).unwrap();
+    views
+        .tree(document)
+        .is_open_popup(document.resolve(&app.world, element).unwrap())
 }
 
 fn panel(thread: &SessionThread) -> InspectorPanel {
@@ -63,7 +65,8 @@ fn element(app: &App, entity: acacia_core::Entity, row: &InspectorRow, local: &s
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
-            document.element_handle("inspector-fields").unwrap(),
+            &app.world,
+            document.element_handle(&app.world, "inspector-fields").unwrap(),
             &UISelectionKey::Text(row.key.clone()),
             local,
         )
@@ -76,7 +79,7 @@ fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
         .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
-        .element_handle("inspector-fields")
+        .element_handle(&app.world, "inspector-fields")
         .unwrap();
     app.world
         .resource_mut::<acacia_ui_script::UIPresentationCommands>()
@@ -96,11 +99,11 @@ fn center(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32;
 fn menu_point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let element = document.element_handle(popup).unwrap();
+    let element = document.element_handle(&app.world, popup).unwrap();
     let element = item
         .map(|key| {
             document
-                .collection_item_handle(element, &UISelectionKey::Text(key.into()), "menu-command")
+                .collection_item_handle(&app.world, element, &UISelectionKey::Text(key.into()), "menu-command")
                 .unwrap()
         })
         .unwrap_or(element);

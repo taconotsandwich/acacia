@@ -3,15 +3,17 @@
 
 use std::sync::OnceLock;
 
-use acacia_core::Rect;
-use acacia_ui_core::{DomNodeKind, PseudoState};
+use acacia_core::{Entity, Rect};
+use acacia_ecs::World;
+use acacia_ui_core::PseudoState;
 use acacia_ui_style::property::registry::longhands;
 use acacia_ui_style::{ComputedStyle, Display, PointerEvents, Visibility};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::canvas::{CanvasScaleMode, RenderMode};
-use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::ecs_dom::{UITreeView, UIWorldViews};
+use crate::mounted::MountedUIInstance;
 use crate::systems::controls::control_kind;
 use crate::systems::coordinates::{absolute_node_coordinates, content_rect};
 use crate::systems::focus::is_focusable;
@@ -186,7 +188,7 @@ pub struct UICanvasSnapshotContext {
     pub sort_order: i16,
     pub document_asset: Option<Uuid>,
     pub document_path: Option<String>,
-    pub pressed_node: Option<u32>,
+    pub pressed_node: Option<Entity>,
 }
 
 fn initial_style() -> &'static ComputedStyle {
@@ -255,12 +257,14 @@ pub fn decode_ui_canvas(payload: &[u8]) -> Result<UICanvasInspection, UIInspecti
 
 /// Captures a structured [`UICanvasInspection`] snapshot for a single mounted canvas.
 pub fn snapshot_mounted_canvas(
+    world: &World,
     canvas_entity: Uuid,
     instance: &MountedUIInstance,
     context: &UICanvasSnapshotContext,
     query: &UIInspectionQuery,
 ) -> UICanvasInspection {
-    let view = instance.view();
+    let views = UIWorldViews::new(world);
+    let view = views.tree(instance);
     let root_node = view.root();
     let filter_lower = query
         .style_property_filter
@@ -270,9 +274,10 @@ pub fn snapshot_mounted_canvas(
         .map(str::to_ascii_lowercase);
 
     let mut elements = Vec::new();
-    let mut selected_target: Option<u32> = None;
+    let mut selected_target: Option<Entity> = None;
 
     collect_element(
+        world,
         instance,
         view,
         root_node,
@@ -286,11 +291,11 @@ pub fn snapshot_mounted_canvas(
         &mut elements,
     );
 
-    let selected_computed_styles = selected_target.map(|idx| {
-        let style = view.style(idx);
-        let id = instance.identify(idx);
+    let selected_computed_styles = selected_target.map(|entity| {
+        let style = view.style(entity);
+        let id = instance.identify(entity);
         UIElementStyleDetail {
-            node_index: idx,
+            node_index: entity.index(),
             element_id: UIElementIdSnapshot {
                 slot: id.slot,
                 generation: id.generation,
@@ -312,10 +317,10 @@ pub fn snapshot_mounted_canvas(
         document_path: context.document_path.clone().or_else(|| instance.document_key.clone()),
         reference_resolution: instance.reference_resolution,
         viewport_size: instance.last_layout_size,
-        root_node,
-        focused_node: instance.focused_node,
-        hovered_node: instance.hovered_node,
-        pressed_node: context.pressed_node,
+        root_node: root_node.index(),
+        focused_node: instance.focused_node.map(Entity::index),
+        hovered_node: instance.hovered_node.map(Entity::index),
+        pressed_node: context.pressed_node.map(Entity::index),
         elements,
         selected_computed_styles,
     }
@@ -323,24 +328,24 @@ pub fn snapshot_mounted_canvas(
 
 #[allow(clippy::too_many_arguments)]
 fn collect_element(
+    world: &World,
     instance: &MountedUIInstance,
-    view: MountedDom<'_>,
-    idx: u32,
+    view: UITreeView<'_, '_>,
+    entity: Entity,
     parent_node: Option<u32>,
     inherited_clip: Option<[f32; 4]>,
     depth: u32,
-    pressed_node: Option<u32>,
+    pressed_node: Option<Entity>,
     query: &UIInspectionQuery,
     property_filter: Option<&str>,
-    selected_target: &mut Option<u32>,
+    selected_target: &mut Option<Entity>,
     out: &mut Vec<UIElementInspection>,
 ) -> bool {
-    let node = view.node(idx);
-    if !matches!(node.kind, DomNodeKind::Element) {
+    let Some(el) = view.element(entity) else {
         return false;
-    }
+    };
 
-    let style = view.style(idx);
+    let style = view.style(entity);
     let display_none = style.display == Display::None;
     if display_none && !query.include_hidden {
         return false;
@@ -350,11 +355,11 @@ fn collect_element(
     let layout_rect = if display_none {
         None
     } else {
-        absolute_node_coordinates(view, &instance.layout_tree, &instance.inline_layout, idx)
+        absolute_node_coordinates(view, &instance.layout_tree, &instance.inline_layout, entity)
             .map(|coords| coords.canvas_border_box())
     };
     let content_rect_box = layout_rect.and_then(|border| {
-        let taffy_node = view.live_node(idx)?.state().taffy_node?;
+        let taffy_node = view.taffy_node(entity)?;
         let rect = content_rect(
             &instance.layout_tree,
             taffy_node,
@@ -375,36 +380,35 @@ fn collect_element(
         (prev, None) => prev,
     };
 
-    if matches_selection(idx, node.local_id.as_deref(), node.id.as_deref(), query) {
-        *selected_target = Some(idx);
+    if matches_selection(entity.index(), el.local_id.as_deref(), el.id.as_deref(), query) {
+        *selected_target = Some(entity);
     }
 
     let out_pos = out.len();
-    let elem_id = instance.identify(idx);
-    let mounted_node = view.live_node(idx).expect("live inspected node");
-    let mounted_node = mounted_node.state();
+    let elem_id = instance.identify(entity);
+    let pseudo = view.pseudo_state(entity);
     let interactive = style.pointer_events != PointerEvents::None
-        && (control_kind(view, idx).is_some()
-            || is_focusable(view, idx)
-            || instance.code_listeners.has_any_on(elem_id)
-            || node.attribute("command").is_some());
-    let focused = mounted_node.pseudo_state.contains(PseudoState::FOCUS) || instance.focused_node == Some(idx);
-    let hovered = mounted_node.pseudo_state.contains(PseudoState::HOVER) || instance.hovered_node == Some(idx);
-    let pressed = mounted_node.pseudo_state.contains(PseudoState::ACTIVE) || pressed_node == Some(idx);
-    let disabled = view.is_disabled(idx);
-    let text_preview = view.direct_text_content(idx).and_then(|text| trim_preview(&text));
+        && (control_kind(view, entity).is_some()
+            || is_focusable(view, entity)
+            || crate::action_events::dispatch::has_any_entity_listener(world, entity)
+            || el.authored_attribute("command").is_some());
+    let focused = pseudo.contains(PseudoState::FOCUS) || instance.focused_node == Some(entity);
+    let hovered = pseudo.contains(PseudoState::HOVER) || instance.hovered_node == Some(entity);
+    let pressed = pseudo.contains(PseudoState::ACTIVE) || pressed_node == Some(entity);
+    let disabled = view.is_disabled(entity);
+    let text_preview = view.direct_text_content(entity).and_then(|text| trim_preview(&text));
     let computed_styles = extract_styles(style, query.style_mode, property_filter);
 
     out.push(UIElementInspection {
-        node_index: idx,
+        node_index: entity.index(),
         element_id: UIElementIdSnapshot {
             slot: elem_id.slot,
             generation: elem_id.generation,
         },
-        authored_id: node.local_id.clone(),
-        id_attr: node.id.clone(),
-        tag: node.tag.clone(),
-        classes: view.classes(idx).to_vec(),
+        authored_id: el.local_id.clone(),
+        id_attr: el.id.clone(),
+        tag: el.tag.clone(),
+        classes: view.classes(entity).to_vec(),
         parent_node,
         children: Vec::new(),
         depth,
@@ -423,12 +427,13 @@ fn collect_element(
     });
 
     let mut kept_children = Vec::new();
-    for &child in view.children(idx) {
+    for &child in view.children(entity) {
         if collect_element(
+            world,
             instance,
             view,
             child,
-            Some(idx),
+            Some(entity.index()),
             clip_rect,
             depth + 1,
             pressed_node,
@@ -437,7 +442,7 @@ fn collect_element(
             selected_target,
             out,
         ) {
-            kept_children.push(child);
+            kept_children.push(child.index());
         }
     }
     out[out_pos].children = kept_children;

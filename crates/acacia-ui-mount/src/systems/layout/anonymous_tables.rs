@@ -1,31 +1,27 @@
-//! Anonymous table boxes (CSS 2.1 §17.2.1): each run of consecutive table
-//! parts whose parent is no table box is wrapped in an anonymous table,
-//! which lays the run out as a table and paints nothing of its own. Table
-//! layout then supplies the anonymous rows and cells the run is missing.
+//! Anonymous table boxes (CSS 2.1 §17.2.1).
 
-use crate::MountedUIInstance;
-use acacia_core::Rect;
-use acacia_ui_layout::{TableBox, TableFormat, TableRole};
-use acacia_ui_style::{BorderStyle, Display, TableLayout};
 use std::collections::HashMap;
 
-/// The anonymous tables a document's layout tree holds.
+use acacia_core::{Entity, Rect};
+use acacia_ecs::World;
+use acacia_ui_layout::{TableBox, TableFormat, TableRole};
+use acacia_ui_style::{BorderStyle, Display, TableLayout};
+
+use crate::MountedUIInstance;
+use crate::ecs_dom::UIWorldViews;
+
 #[derive(Default)]
 pub struct AnonymousTables {
     tables: Vec<AnonymousTable>,
 }
 
 struct AnonymousTable {
-    /// The element whose children the run is.
-    parent: u32,
-    /// The run's first part, which names the table across rebuilds.
-    first: u32,
+    parent: Entity,
+    first: Entity,
     node: taffy::NodeId,
-    /// The parts the table wraps.
-    parts: Vec<u32>,
+    parts: Vec<Entity>,
 }
 
-/// Whether a box of `display` belongs inside a table box.
 fn is_table_part(display: Display) -> bool {
     matches!(
         display,
@@ -40,8 +36,6 @@ fn is_table_part(display: Display) -> bool {
     )
 }
 
-/// Whether table layout already places the table parts among the children
-/// of a box of `display`.
 fn holds_table_parts(display: Display) -> bool {
     matches!(
         display,
@@ -55,11 +49,8 @@ fn holds_table_parts(display: Display) -> bool {
     )
 }
 
-/// The anonymous table around parts of `parent`: it inherits the table
-/// longhands that inherit and takes the initial value of the rest, so it
-/// has no borders of its own.
-fn table_box(state: &MountedUIInstance, parent: u32) -> TableBox {
-    let style = state.style(parent);
+fn table_box(world: &World, state: &MountedUIInstance, parent: Entity) -> TableBox {
+    let style = state.style(world, parent);
     TableBox {
         role: TableRole::Table(TableFormat {
             layout: TableLayout::default(),
@@ -71,13 +62,10 @@ fn table_box(state: &MountedUIInstance, parent: u32) -> TableBox {
     }
 }
 
-/// Replace each run of table parts in `children`, the layout children of
-/// `parent`, with an anonymous table holding the run, whose own child list
-/// goes into `lists`. A run keeps the table it had while its first part
-/// stays first.
 pub(crate) fn wrap(
+    world: &World,
     state: &mut MountedUIInstance,
-    parent: u32,
+    parent: Entity,
     children: Vec<taffy::NodeId>,
     lists: &mut HashMap<taffy::NodeId, Vec<taffy::NodeId>>,
 ) -> Vec<taffy::NodeId> {
@@ -85,7 +73,7 @@ pub(crate) fn wrap(
     let mut index = 0;
     while index < state.anonymous_tables.tables.len() {
         let table = &state.anonymous_tables.tables[index];
-        if table.parent == parent || !state.is_live(table.parent) {
+        if table.parent == parent || !world.is_alive(table.parent) {
             old.push(state.anonymous_tables.tables.swap_remove(index));
         } else {
             index += 1;
@@ -99,20 +87,20 @@ pub(crate) fn wrap(
 
     let mut wrapped = Vec::with_capacity(children.len());
     let mut run: Vec<taffy::NodeId> = Vec::new();
-    let wraps = !holds_table_parts(state.style(parent).display);
+    let wraps = !holds_table_parts(state.style(world, parent).display);
     for child in children.into_iter().map(Some).chain(std::iter::once(None)) {
         let part = child.filter(|&child| {
-            let dom = state.layout_tree.node_data(child).dom_index;
-            wraps && dom != parent && is_table_part(state.style(dom).display)
+            let dom = state.layout_tree.node_data(child).entity;
+            wraps && dom != parent && is_table_part(state.style(world, dom).display)
         });
         if let Some(part) = part {
             run.push(part);
             continue;
         }
         if !run.is_empty() {
-            let parts: Vec<u32> = run
+            let parts: Vec<Entity> = run
                 .iter()
-                .map(|&node| state.layout_tree.node_data(node).dom_index)
+                .map(|&node| state.layout_tree.node_data(node).entity)
                 .collect();
             let node = match old
                 .iter()
@@ -120,7 +108,7 @@ pub(crate) fn wrap(
             {
                 Some(reused) => old.swap_remove(reused).node,
                 None => {
-                    let node = state.layout_tree.add_node(
+                    let node = state.layout_tree.add_anonymous_node(
                         taffy::Style {
                             display: taffy::Display::FlowRoot,
                             item_is_table: true,
@@ -128,7 +116,7 @@ pub(crate) fn wrap(
                         },
                         parent,
                     );
-                    let part = table_box(state, parent);
+                    let part = table_box(world, state, parent);
                     state.layout_tree.set_table_box(node, Some(part));
                     node
                 }
@@ -150,11 +138,10 @@ pub(crate) fn wrap(
     wrapped
 }
 
-/// Whether the table parts among the children of `parent` are no longer
-/// the ones its anonymous tables wrap, after a restyle changed a display.
-pub(crate) fn moved(state: &MountedUIInstance, parent: u32) -> bool {
-    let view = state.view();
-    let mut parts: Vec<u32> = if holds_table_parts(view.style(parent).display) {
+pub(crate) fn moved(world: &World, state: &MountedUIInstance, parent: Entity) -> bool {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    let mut parts: Vec<Entity> = if holds_table_parts(view.style(parent).display) {
         Vec::new()
     } else {
         view.element_children(parent)
@@ -165,7 +152,7 @@ pub(crate) fn moved(state: &MountedUIInstance, parent: u32) -> bool {
             })
             .collect()
     };
-    let mut wrapped: Vec<u32> = state
+    let mut wrapped: Vec<Entity> = state
         .anonymous_tables
         .tables
         .iter()
@@ -177,13 +164,12 @@ pub(crate) fn moved(state: &MountedUIInstance, parent: u32) -> bool {
     parts != wrapped
 }
 
-/// Keep each anonymous table's longhands in step with its parent's.
-pub(super) fn sync(state: &mut MountedUIInstance) {
+pub(super) fn sync(world: &World, state: &mut MountedUIInstance) {
     let changes: Vec<_> = state
         .anonymous_tables
         .tables
         .iter()
-        .map(|table| (table.node, table_box(state, table.parent)))
+        .map(|table| (table.node, table_box(world, state, table.parent)))
         .filter(|&(node, part)| state.layout_tree.table_box(node) != Some(part))
         .collect();
     for (node, part) in changes {
@@ -191,16 +177,13 @@ pub(super) fn sync(state: &mut MountedUIInstance) {
     }
 }
 
-/// Give each wrapped part its box relative to the element it is a child
-/// of: where table layout put it inside its anonymous table, moved by
-/// where the table sits.
 pub(super) fn place(state: &mut MountedUIInstance) {
     for table in &state.anonymous_tables.tables {
         let origin = state.layout_tree.layout(table.node);
         for child in state.layout_tree.children(table.node) {
             let local = state.layout_tree.layout(child);
             state.inline_layout.node_boxes.insert(
-                state.layout_tree.node_data(child).dom_index,
+                state.layout_tree.node_data(child).entity,
                 Rect {
                     x: origin.x + local.x,
                     y: origin.y + local.y,

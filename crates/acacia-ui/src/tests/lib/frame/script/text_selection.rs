@@ -13,8 +13,8 @@ const SELECTABLE: &str = concat!(
 fn field_value(world: &World, canvas: Entity, field: UIElementId) -> String {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    let node = state.resolve(field).unwrap();
-    state.direct_text_content(node).unwrap_or_default()
+    let node = state.resolve(world, field).unwrap();
+    state.direct_text_content(world, node).unwrap_or_default()
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn replacing_the_selection_types_over_it() {
 /// class is not a selection.
 #[test]
 fn a_text_selection_naming_a_class_is_refused() {
-    let (world, canvas) = world(SELECTABLE);
+    let (mut world, canvas) = world(SELECTABLE);
     let field = element(&world, canvas, "field");
     let write = batch(|writer| {
         let class = writer.push_str("kw").unwrap();
@@ -104,16 +104,16 @@ fn a_text_selection_naming_a_class_is_refused() {
             },
         )]
     });
-    let answer = crate::execute_presentation_message(&world, &write, &mut |_| None).expect("the batch decodes");
+    let answer = crate::execute_presentation_message(&mut world, &write, &mut |_| None).expect("the batch decodes");
     let message = acacia_ui_api::UIMessage::parse(&answer).expect("the answer is a message");
     let root: acacia_ui_api::UIDirectResult = message.root().expect("a direct result");
     let result = message.element(root.results, 0).expect("one result");
     assert_eq!(result.error.get(), Some(UICommandError::WrongValueKind));
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    let node = state.resolve(field).unwrap();
+    let node = state.resolve(&world, field).unwrap();
     assert_eq!(
-        state.text_field(node).map(|field| field.selection().range()),
+        state.text_field(&world, node).map(|field| field.selection().range()),
         None,
         "the refused write placed no caret"
     );

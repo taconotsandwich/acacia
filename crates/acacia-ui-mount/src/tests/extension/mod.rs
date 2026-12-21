@@ -87,9 +87,9 @@ impl UIMountedExtension for Fixture {
                 Action::Nothing => continue,
                 Action::Attach => frame
                     .elements
-                    .attach_dynamic_image(element, UIDynamicSourceFormat::Rgba8)
+                    .attach_dynamic_image(frame.world, element, UIDynamicSourceFormat::Rgba8)
                     .map(|_| ()),
-                Action::Detach => frame.elements.detach_dynamic_image(element).map(|_| ()),
+                Action::Detach => frame.elements.detach_dynamic_image(frame.world, element).map(|_| ()),
             };
             if let Err(refusal) = outcome {
                 self.log
@@ -105,7 +105,7 @@ impl UIMountedExtension for Fixture {
         // A departing element's handle no longer resolves, which is the whole
         // point of retiring it: reads through it are refused rather than
         // addressing whatever now sits at that index.
-        if let Ok(value) = frame.elements.value(element, "src") {
+        if let Ok(value) = frame.elements.value(frame.world, element, "src") {
             let _ = value;
         }
         self.record(Call::Unmount(element));
@@ -180,25 +180,23 @@ impl Harness {
         canvas
     }
 
-    /// Replace what `canvas` mounted, the way a document reload does: the slot
-    /// range is kept and the generation moves on.
+    /// Replace what `canvas` mounted, the way a document reload does: the
+    /// previous ECS subtree is despawned and the generation moves on.
     fn remount(&mut self, canvas: Entity, tags: &[&str]) {
-        let mut instance = MountedUIInstance::new(built(tags), None);
-        let store = self.store_mut();
-        if let Some(previous) = store.get(canvas) {
-            instance.adopt_identity_of(previous);
+        let prev_gen = self
+            .world
+            .get_resource::<UIDocumentStore>()
+            .and_then(|store| store.get(canvas).map(MountedUIInstance::generation));
+        UIDocumentStore::unmount(&mut self.world, canvas);
+        let mut instance = MountedUIInstance::mount(&mut self.world, canvas, built(tags), None);
+        if let Some(generation) = prev_gen {
+            instance.generation = generation + 1;
         }
-        store.insert(canvas, instance);
+        UIDocumentStore::mount(&mut self.world, canvas, instance);
     }
 
     fn unmount(&mut self, canvas: Entity) {
-        self.store_mut().remove(canvas);
-    }
-
-    fn store_mut(&mut self) -> &mut UIDocumentStore {
-        self.world
-            .get_resource_mut::<UIDocumentStore>()
-            .expect("the harness installs the store")
+        UIDocumentStore::unmount(&mut self.world, canvas);
     }
 
     fn run(&mut self) {
@@ -223,18 +221,32 @@ impl Harness {
             .map_or(0, |sources| sources.len())
     }
 
+    /// Mounted element entities of `canvas` carrying `tag`, in tree order.
+    fn nodes_with_tag(&self, canvas: Entity, tag: &str) -> Vec<Entity> {
+        let store = self
+            .world
+            .get_resource::<UIDocumentStore>()
+            .expect("the harness installs the store");
+        let Some(instance) = store.get(canvas) else {
+            return Vec::new();
+        };
+        let views = crate::ecs_dom::UIWorldViews::new(&self.world);
+        let tree = views.tree(instance);
+        tree.pre_order().filter(|&node| tree.tag(node) == tag).collect()
+    }
+
     /// The dynamic source attached to one node of one canvas.
-    fn attached(&self, canvas: Entity, node: u32) -> Option<UIDynamicSourceId> {
+    fn attached(&self, canvas: Entity, node: Entity) -> Option<UIDynamicSourceId> {
         self.world
             .get_resource::<UIDocumentStore>()
             .expect("the harness installs the store")
             .get(canvas)?
-            .dynamic_image_at(node)
+            .dynamic_image_at(&self.world, node)
     }
 }
 
-/// The elements one `Call::Update` was given, as node indices.
-fn updated(call: &Call) -> Vec<u32> {
+/// The elements one `Call::Update` was given, as entities.
+fn updated(call: &Call) -> Vec<Entity> {
     match call {
         Call::Update(live) => live.iter().map(|element| element.node).collect(),
         other => panic!("expected an update, got {other:?}"),
@@ -244,15 +256,16 @@ fn updated(call: &Call) -> Vec<u32> {
 #[test]
 fn a_mount_hands_every_owned_element_to_its_package_once() {
     let mut harness = Harness::new();
-    // html, body, then the authored children: 2 and 4 are the fixture's.
     let canvas = harness.mount(&[FIXTURE_TAG, "div", FIXTURE_TAG]);
+    let surfaces = harness.nodes_with_tag(canvas, FIXTURE_TAG);
+    assert_eq!(surfaces.len(), 2);
     harness.run();
 
     let calls = harness.take_calls();
     assert_eq!(calls.len(), 3, "two mounts and one update, got {calls:?}");
-    assert!(matches!(calls[0], Call::Mount(element) if element.node == 2));
-    assert!(matches!(calls[1], Call::Mount(element) if element.node == 4));
-    assert_eq!(updated(&calls[2]), vec![2, 4]);
+    assert!(matches!(calls[0], Call::Mount(element) if element.node == surfaces[0]));
+    assert!(matches!(calls[1], Call::Mount(element) if element.node == surfaces[1]));
+    assert_eq!(updated(&calls[2]), surfaces);
     let Call::Mount(first) = calls[0] else {
         unreachable!("just asserted")
     };
@@ -267,13 +280,14 @@ fn an_unclaimed_tag_and_a_text_run_are_never_handed_over() {
 
     let calls = harness.take_calls();
     assert_eq!(calls.len(), 1, "only the update runs, got {calls:?}");
-    assert_eq!(updated(&calls[0]), Vec::<u32>::new());
+    assert_eq!(updated(&calls[0]), Vec::<Entity>::new());
 }
 
 #[test]
 fn a_mount_that_did_not_change_is_not_attached_again() {
     let mut harness = Harness::new();
-    harness.mount(&[FIXTURE_TAG]);
+    let canvas = harness.mount(&[FIXTURE_TAG]);
+    let surfaces = harness.nodes_with_tag(canvas, FIXTURE_TAG);
     harness.run();
     assert_eq!(harness.take_calls().len(), 2);
 
@@ -281,14 +295,16 @@ fn a_mount_that_did_not_change_is_not_attached_again() {
     harness.run();
     let calls = harness.take_calls();
     assert_eq!(calls.len(), 2, "a steady mount only updates, got {calls:?}");
-    assert_eq!(updated(&calls[0]), vec![2]);
-    assert_eq!(updated(&calls[1]), vec![2]);
+    assert_eq!(updated(&calls[0]), surfaces);
+    assert_eq!(updated(&calls[1]), surfaces);
 }
 
 #[test]
 fn unmounting_a_canvas_retires_the_elements_it_held() {
     let mut harness = Harness::new();
     let canvas = harness.mount(&[FIXTURE_TAG, FIXTURE_TAG]);
+    let surfaces = harness.nodes_with_tag(canvas, FIXTURE_TAG);
+    assert_eq!(surfaces.len(), 2);
     harness.run();
     let _ = harness.take_calls();
 
@@ -297,9 +313,9 @@ fn unmounting_a_canvas_retires_the_elements_it_held() {
 
     let calls = harness.take_calls();
     assert_eq!(calls.len(), 3, "two unmounts and one update, got {calls:?}");
-    assert!(matches!(calls[0], Call::Unmount(element) if element.node == 2));
-    assert!(matches!(calls[1], Call::Unmount(element) if element.node == 3));
-    assert_eq!(updated(&calls[2]), Vec::<u32>::new());
+    assert!(matches!(calls[0], Call::Unmount(element) if element.node == surfaces[0]));
+    assert!(matches!(calls[1], Call::Unmount(element) if element.node == surfaces[1]));
+    assert_eq!(updated(&calls[2]), Vec::<Entity>::new());
 }
 
 #[test]
@@ -316,7 +332,7 @@ fn during_an_unmount_the_departing_element_is_not_in_the_live_list() {
     // answered, because the mount that issued it is gone.
     let calls = harness.take_calls();
     assert!(matches!(calls[0], Call::Unmount(_)));
-    assert_eq!(updated(&calls[1]), Vec::<u32>::new());
+    assert_eq!(updated(&calls[1]), Vec::<Entity>::new());
 }
 
 #[test]
@@ -338,10 +354,10 @@ fn a_remount_departs_the_old_elements_and_arrives_new_ones() {
     let Call::Mount(after) = calls[1] else {
         panic!("expected the new element, got {:?}", calls[1])
     };
-    assert_eq!(after.node, before.node);
+    assert_ne!(after.node, before.node);
     assert_ne!(
         after.element, before.element,
-        "a remount issues a different handle for the same node"
+        "a remount issues a different handle for the remounted element"
     );
 }
 
@@ -349,16 +365,18 @@ fn a_remount_departs_the_old_elements_and_arrives_new_ones() {
 fn each_package_is_handed_only_the_elements_it_claims() {
     let mut harness = Harness::new();
     let other = harness.install("acacia-ui-fixture-other.ui", &["panel"]);
-    harness.mount(&[FIXTURE_TAG, "panel", "div"]);
+    let canvas = harness.mount(&[FIXTURE_TAG, "panel", "div"]);
+    let surfaces = harness.nodes_with_tag(canvas, FIXTURE_TAG);
+    let panels = harness.nodes_with_tag(canvas, "panel");
     harness.run();
 
     let mine = harness.take_calls();
-    assert!(matches!(mine[0], Call::Mount(element) if element.node == 2));
-    assert_eq!(updated(&mine[1]), vec![2]);
+    assert!(matches!(mine[0], Call::Mount(element) if element.node == surfaces[0]));
+    assert_eq!(updated(&mine[1]), surfaces);
 
     let theirs = std::mem::take(&mut other.lock().expect("readable").calls);
-    assert!(matches!(theirs[0], Call::Mount(element) if element.node == 3));
-    assert_eq!(updated(&theirs[1]), vec![3]);
+    assert!(matches!(theirs[0], Call::Mount(element) if element.node == panels[0]));
+    assert_eq!(updated(&theirs[1]), panels);
 }
 
 #[test]
@@ -382,8 +400,9 @@ fn registering_a_key_twice_keeps_one_package() {
 fn a_world_with_no_packages_leaves_the_mount_alone() {
     let mut world = World::new();
     let canvas = world.spawn();
+    let instance = MountedUIInstance::mount(&mut world, canvas, built(&[FIXTURE_TAG]), None);
     let mut store = UIDocumentStore::new();
-    store.insert(canvas, MountedUIInstance::new(built(&[FIXTURE_TAG]), None));
+    store.insert(canvas, instance);
     world.insert_resource(store);
     world.insert_resource(UIMountedExtensions::new());
 
@@ -398,20 +417,20 @@ fn attaching_a_source_registers_it_and_repaints_the_element() {
     let mut harness = Harness::new();
     harness.set_action(Action::Attach);
     let canvas = harness.mount(&[FIXTURE_TAG]);
+    let surface = harness.nodes_with_tag(canvas, FIXTURE_TAG)[0];
     harness.run();
 
     assert_eq!(harness.source_count(), 1);
-    let id = harness.attached(canvas, 2).expect("the element presents one");
+    let id = harness.attached(canvas, surface).expect("the element presents one");
     let store = harness.world.get_resource::<UIDocumentStore>().expect("installed");
     let instance = store.get(canvas).expect("mounted");
-    assert_eq!(id.element, instance.identify(2));
+    assert_eq!(id.element, instance.identify(surface));
     assert_eq!(id.window, instance.target_window);
     assert!(
-        instance
-            .view()
-            .live_node(2)
+        harness
+            .world
+            .get::<crate::components::UILayoutState>(surface)
             .unwrap()
-            .state()
             .dirty
             .intersects(DirtyFlags::PAINT_DIRTY)
     );
@@ -436,6 +455,7 @@ fn detaching_gives_the_element_back_to_its_style() {
     let mut harness = Harness::new();
     harness.set_action(Action::Attach);
     let canvas = harness.mount(&[FIXTURE_TAG]);
+    let surface = harness.nodes_with_tag(canvas, FIXTURE_TAG)[0];
     harness.run();
     assert_eq!(harness.source_count(), 1);
 
@@ -443,7 +463,7 @@ fn detaching_gives_the_element_back_to_its_style() {
     harness.run();
 
     assert_eq!(harness.source_count(), 0);
-    assert_eq!(harness.attached(canvas, 2), None);
+    assert_eq!(harness.attached(canvas, surface), None);
     assert!(harness.refusals().is_empty());
 }
 
@@ -469,12 +489,14 @@ fn a_remount_gives_the_same_node_a_different_source() {
     let mut harness = Harness::new();
     harness.set_action(Action::Attach);
     let canvas = harness.mount(&[FIXTURE_TAG]);
+    let before_node = harness.nodes_with_tag(canvas, FIXTURE_TAG)[0];
     harness.run();
-    let before = harness.attached(canvas, 2).expect("attached");
+    let before = harness.attached(canvas, before_node).expect("attached");
 
     harness.remount(canvas, &[FIXTURE_TAG]);
+    let after_node = harness.nodes_with_tag(canvas, FIXTURE_TAG)[0];
     harness.run();
-    let after = harness.attached(canvas, 2).expect("attached again");
+    let after = harness.attached(canvas, after_node).expect("attached again");
 
     assert_ne!(before, after);
     assert_eq!(
@@ -489,21 +511,22 @@ fn a_fresh_mount_with_the_same_generation_replaces_its_attachment_rows() {
     let mut harness = Harness::new();
     harness.set_action(Action::Attach);
     let canvas = harness.mount(&[FIXTURE_TAG]);
+    let before_node = harness.nodes_with_tag(canvas, FIXTURE_TAG)[0];
     harness.run();
-    let before = harness.attached(canvas, 2).unwrap();
+    let before = harness.attached(canvas, before_node).unwrap();
     let _ = harness.take_calls();
-    // A fresh mount, including a document that outgrows the old slot range,
-    // can restart at generation one while owning different slots.
-    harness
-        .store_mut()
-        .insert(canvas, MountedUIInstance::new(built(&["div", FIXTURE_TAG]), None));
+    // Spawn the fresh mount before unmounting the previous one so its entities
+    // start at generation one while occupying distinct slots.
+    let fresh = MountedUIInstance::mount(&mut harness.world, canvas, built(&["div", FIXTURE_TAG]), None);
+    UIDocumentStore::mount(&mut harness.world, canvas, fresh);
+    let after_node = harness.nodes_with_tag(canvas, FIXTURE_TAG)[0];
     harness.run();
-    let after = harness.attached(canvas, 3).unwrap();
+    let after = harness.attached(canvas, after_node).unwrap();
     assert_eq!(before.element.generation, after.element.generation);
     assert_ne!(before.element.slot, after.element.slot);
     assert_eq!(harness.source_count(), 1);
     let calls = harness.take_calls();
     assert!(matches!(calls[0], Call::Unmount(element) if element.element == before.element));
     assert!(matches!(calls[1], Call::Mount(element) if element.element == after.element));
-    assert_eq!(updated(&calls[2]), vec![3]);
+    assert_eq!(updated(&calls[2]), vec![after_node]);
 }

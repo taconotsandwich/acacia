@@ -32,6 +32,7 @@ fn listed(fixture: &Fixture, key: &str) -> bool {
     let document = store.get(fixture.canvas).unwrap();
     document
         .collection_item_handle(
+            &fixture.app.world,
             fixture.element("projects"),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             "project-card",
@@ -42,14 +43,18 @@ fn listed(fixture: &Fixture, key: &str) -> bool {
 fn classes(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> Vec<String> {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
-    let node = document.resolve(element).unwrap();
-    document.view().classes(node).to_vec()
+    let node = document.resolve(&fixture.app.world, element).unwrap();
+    let views = acacia_ui_mount::UIWorldViews::new(&fixture.app.world);
+    views.tree(document).classes(node).to_vec()
 }
 
 fn visible(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
-    !document.is_hidden_at(document.resolve(element).unwrap())
+    !document.is_hidden_at(
+        &fixture.app.world,
+        document.resolve(&fixture.app.world, element).unwrap(),
+    )
 }
 
 #[test]
@@ -76,6 +81,7 @@ fn running_projects_list_above_the_recent_ones_with_their_own_dot() {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     assert_eq!(
         acacia_ui_mount::presentation_text(
+            &fixture.app.world,
             store.get(fixture.canvas).unwrap(),
             fixture.item("projects", second, "card-status")
         )
@@ -87,7 +93,12 @@ fn running_projects_list_above_the_recent_ones_with_their_own_dot() {
 /// The text one row's `id` shows.
 fn row_text(fixture: &Fixture, key: &str, id: &str) -> String {
     let store = fixture.app.world.resource::<UIDocumentStore>();
-    acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.item("projects", key, id)).unwrap()
+    acacia_ui_mount::presentation_text(
+        &fixture.app.world,
+        store.get(fixture.canvas).unwrap(),
+        fixture.item("projects", key, id),
+    )
+    .unwrap()
 }
 
 /// A row names its project over where it is and says when it was last
@@ -104,8 +115,9 @@ fn rows_show_the_path_and_last_open_and_mark_a_missing_folder() {
         let store = fixture.app.world.resource::<UIDocumentStore>();
         let mounted = store.get(fixture.canvas).unwrap();
         let header = fixture.item("projects", "header:Recent", "section-header");
-        let node = mounted.resolve(header).unwrap();
-        assert_eq!(text(mounted.view(), node), "Recent1");
+        let node = mounted.resolve(&fixture.app.world, header).unwrap();
+        let views = acacia_ui_mount::UIWorldViews::new(&fixture.app.world);
+        assert_eq!(text(views.tree(mounted), node), "Recent1");
     }
 
     std::fs::rename(&first, fixture.directory.path().join("gone")).unwrap();

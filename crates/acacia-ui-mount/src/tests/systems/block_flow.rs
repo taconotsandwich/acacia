@@ -14,9 +14,15 @@ fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
     let a = node_index(&world, entity, "#a");
     let mid = node_index(&world, entity, "#mid");
     let b = node_index(&world, entity, "#b");
-    let rect_of = |state: &crate::mounted::MountedUIInstance, idx| {
-        crate::systems::coordinates::absolute_layout_rect(state.view(), &state.layout_tree, &state.inline_layout, idx)
-            .unwrap()
+    let rect_of = |world: &World, state: &crate::mounted::MountedUIInstance, idx| {
+        let views = UIWorldViews::new(world);
+        crate::systems::coordinates::absolute_layout_rect(
+            views.tree(state),
+            &state.layout_tree,
+            &state.inline_layout,
+            idx,
+        )
+        .unwrap()
     };
 
     {
@@ -24,43 +30,39 @@ fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
         assert!(state.inline_layout.contexts.contains_key(&p));
         let split = state.inline_layout.splits.get(&p).expect("mixed block split");
         assert_eq!(split.run_children.len(), 2);
-        let ra = rect_of(&state, a);
-        let rm = rect_of(&state, mid);
-        let rb = rect_of(&state, b);
+        let ra = rect_of(&world, &state, a);
+        let rm = rect_of(&world, &state, mid);
+        let rb = rect_of(&world, &state, b);
         assert!(rm.y >= ra.y + ra.height + 9.0, "a={ra:?} mid={rm:?}");
         assert!(rb.y >= rm.y + rm.height + 9.0, "mid={rm:?} b={rb:?}");
     }
 
     // Changing `#mid` to `inline` collapses `#p` back into a single continuous inline context.
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        assert!(state.live_node_mut(mid).unwrap().write_class("as-inline", true));
-    }
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(state.write_class_slot(world, mid, "as-inline", true));
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     {
         let state = canvas(&world, entity);
         assert!(!state.inline_layout.splits.contains_key(&p));
-        let ra = rect_of(&state, a);
-        let rb = rect_of(&state, b);
+        let ra = rect_of(&world, &state, a);
+        let rb = rect_of(&world, &state, b);
         assert_close(ra.y, rb.y, "inline runs re-merged onto same line");
     }
 
     // Switching `#mid` back to `block` splits `#p` again.
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        assert!(state.live_node_mut(mid).unwrap().write_class("as-inline", false));
-    }
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(state.write_class_slot(world, mid, "as-inline", false));
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     {
         let state = canvas(&world, entity);
         assert_eq!(state.inline_layout.splits.get(&p).unwrap().run_children.len(), 2);
-        let ra = rect_of(&state, a);
-        let rm = rect_of(&state, mid);
-        let rb = rect_of(&state, b);
+        let ra = rect_of(&world, &state, a);
+        let rm = rect_of(&world, &state, mid);
+        let rb = rect_of(&world, &state, b);
         assert!(rm.y >= ra.y + ra.height + 9.0, "re-split a={ra:?} mid={rm:?}");
         assert!(rb.y >= rm.y + rm.height + 9.0, "re-split mid={rm:?} b={rb:?}");
     }
@@ -88,9 +90,10 @@ fn out_of_flow_element_and_floats_interact_cleanly_with_inline_runs() {
     let beside = node_index(&world, entity, "#beside");
     let cleared = node_index(&world, entity, "#cleared");
     let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     let rect_of = |idx| {
-        crate::systems::coordinates::absolute_layout_rect(state.view(), &state.layout_tree, &state.inline_layout, idx)
-            .unwrap()
+        crate::systems::coordinates::absolute_layout_rect(view, &state.layout_tree, &state.inline_layout, idx).unwrap()
     };
 
     assert!(!state.inline_layout.splits.contains_key(&oof_host));
@@ -123,7 +126,7 @@ fn css21_9_5_only_the_lines_beside_a_float_are_shortened() {
     let host = node_index(&world, entity, "#host");
     let text = node_index(&world, entity, "#text");
     let state = canvas(&world, entity);
-    let host_x = state.layout_rect(host).unwrap().x;
+    let host_x = state.layout_rect(&world, host).unwrap().x;
     let lines = state.inline_layout.fragments(text);
     assert!(lines.len() >= 4, "the text wraps onto at least four lines: {lines:?}");
     // The float is 30px tall: it reaches the first line (0..20) and the

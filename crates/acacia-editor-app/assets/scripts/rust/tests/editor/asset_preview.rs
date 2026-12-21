@@ -68,9 +68,10 @@ fn structure_selection_drives_the_inspector_and_preview_modes_use_session_state(
     let point = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let tree = document.element_handle("asset-structure").unwrap();
+        let tree = document.element_handle(&app.world, "asset-structure").unwrap();
         let item = document
             .collection_item_handle(
+                &app.world,
                 tree,
                 &acacia_ui_mount::UISelectionKey::Text(row.id.clone()),
                 "structure-row",
@@ -135,9 +136,12 @@ fn preview_zoom_keeps_render_resolution_stable_and_resets_for_a_new_asset() {
     let (width, height) = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let reset = document.element_handle("preview-scale").unwrap();
-        assert_eq!(acacia_ui_mount::presentation_text(document, reset).unwrap(), "112%");
-        let surface = document.element_handle("asset-preview-surface").unwrap();
+        let reset = document.element_handle(&app.world, "preview-scale").unwrap();
+        assert_eq!(
+            acacia_ui_mount::presentation_text(&app.world, document, reset).unwrap(),
+            "112%"
+        );
+        let surface = document.element_handle(&app.world, "asset-preview-surface").unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, surface).unwrap();
         (rect.width.get(), rect.height.get())
     };
@@ -170,7 +174,12 @@ fn preview_zoom_keeps_render_resolution_stable_and_resets_for_a_new_asset() {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     assert_eq!(
-        acacia_ui_mount::presentation_text(document, document.element_handle("preview-scale").unwrap()).unwrap(),
+        acacia_ui_mount::presentation_text(
+            &app.world,
+            document,
+            document.element_handle(&app.world, "preview-scale").unwrap(),
+        )
+        .unwrap(),
         "100%"
     );
     drop(store);
@@ -208,7 +217,12 @@ fn preview_wheel_zoom_is_owned_by_the_hovered_window() {
     let scale = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::presentation_text(document, document.element_handle("preview-scale").unwrap()).unwrap()
+        acacia_ui_mount::presentation_text(
+            &app.world,
+            document,
+            document.element_handle(&app.world, "preview-scale").unwrap(),
+        )
+        .unwrap()
     };
     wheel(&mut app, acacia_window::WindowId(9));
     assert_eq!(scale(&app), "100%");
@@ -261,8 +275,11 @@ fn stylesheet_preview_displays_read_only_source_without_a_render_surface() {
     );
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let field = document.element_handle("preview-source").unwrap();
-    assert_eq!(acacia_ui_mount::presentation_text(document, field).unwrap(), source);
+    let field = document.element_handle(&app.world, "preview-source").unwrap();
+    assert_eq!(
+        acacia_ui_mount::presentation_text(&app.world, document, field).unwrap(),
+        source
+    );
     assert_eq!(std::fs::read_to_string(&stylesheet).unwrap(), source);
     assert!(
         !app.world

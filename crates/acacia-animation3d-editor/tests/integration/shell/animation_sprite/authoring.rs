@@ -93,8 +93,12 @@ fn durations_repeat_and_direction_feed_the_total_and_the_preview() {
         let store = project.app.world.resource::<UIDocumentStore>();
         let document = store.get(project.entity).unwrap();
         (
-            document.element_handle("animation-direction-forward").unwrap(),
-            document.element_handle("animation-direction-reverse").unwrap(),
+            document
+                .element_handle(&project.app.world, "animation-direction-forward")
+                .unwrap(),
+            document
+                .element_handle(&project.app.world, "animation-direction-reverse")
+                .unwrap(),
         )
     };
     assert!(project.has_class(forward, "active"));

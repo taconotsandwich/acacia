@@ -31,8 +31,8 @@ fn preview_click_selects_authored_element_in_screen_camera_mode() {
     let (alpha, beta) = {
         let state = preview_canvas_state(&renderer.app.world, entity);
         (
-            preview_normalized_center(&state, "alpha"),
-            preview_normalized_center(&state, "beta"),
+            preview_normalized_center(&renderer.app.world, &state, "alpha"),
+            preview_normalized_center(&renderer.app.world, &state, "beta"),
         )
     };
 
@@ -65,7 +65,11 @@ fn preview_selection_highlight_matches_layout_rect_in_screen_camera_mode() {
     );
     drive_preview_ui_systems(&mut renderer.app.world);
 
-    let expected = preview_element_rect(&preview_canvas_state(&renderer.app.world, entity), "alpha");
+    let expected = preview_element_rect(
+        &renderer.app.world,
+        &preview_canvas_state(&renderer.app.world, entity),
+        "alpha",
+    );
     renderer.set_ui_selection_highlight(Some("alpha".to_string()));
     let got = renderer
         .ui_document_selection_highlight_rect()

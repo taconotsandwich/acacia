@@ -1,10 +1,42 @@
-use crate::instance::VideoSurfaceId;
+use acacia_ecs::World;
 use acacia_ui_mount::{UIExtensionElement, UIExtensionElements};
 
-pub(super) fn surface_id(elements: &UIExtensionElements<'_>, element: UIExtensionElement) -> VideoSurfaceId {
-    match elements.authored_id(element).ok().flatten().filter(|id| !id.is_empty()) {
+use crate::instance::VideoSurfaceId;
+
+fn dom_position(world: &World, canvas: acacia_core::Entity, target: acacia_core::Entity) -> u32 {
+    let Some(root) = world
+        .get::<acacia_ecs::Children>(canvas)
+        .and_then(|c| c.0.first().copied())
+    else {
+        return target.index();
+    };
+    let mut stack = vec![root];
+    let mut pos = 0u32;
+    while let Some(node) = stack.pop() {
+        if node == target {
+            return pos;
+        }
+        pos += 1;
+        if let Some(children) = world.get::<acacia_ecs::Children>(node) {
+            stack.extend(children.0.iter().copied().rev());
+        }
+    }
+    target.index()
+}
+
+pub(super) fn surface_id(
+    world: &World,
+    elements: &UIExtensionElements<'_>,
+    element: UIExtensionElement,
+) -> VideoSurfaceId {
+    match elements
+        .authored_id(world, element)
+        .ok()
+        .flatten()
+        .filter(|id| !id.is_empty())
+    {
         Some(id) => VideoSurfaceId::authored(element.canvas, id),
-        None => VideoSurfaceId::positional(element.canvas, element.node),
+        None => VideoSurfaceId::positional(element.canvas, dom_position(world, element.canvas, element.node)),
     }
 }
 
@@ -22,8 +54,12 @@ pub(crate) struct AuthoredSurface {
     pub(super) poster_when_stopped: Option<bool>,
 }
 
-pub(super) fn authored_surface(elements: &UIExtensionElements<'_>, element: UIExtensionElement) -> AuthoredSurface {
-    let attr = |name| elements.value(element, name).ok().flatten();
+pub(super) fn authored_surface(
+    world: &World,
+    elements: &UIExtensionElements<'_>,
+    element: UIExtensionElement,
+) -> AuthoredSurface {
+    let attr = |name| elements.value(world, element, name).ok().flatten();
     AuthoredSurface {
         src: attr("src").unwrap_or("").to_string(),
         looping: attr("loop") == Some("true"),

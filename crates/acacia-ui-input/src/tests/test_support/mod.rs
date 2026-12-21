@@ -10,10 +10,12 @@ use {acacia_window::WindowCommand, acacia_window::WindowCommands};
 
 use acacia_ui_mount::popup::UIPopupBehavior;
 
+use acacia_core::Entity;
 use acacia_ecs::World;
 
 use acacia_ui_api::{UIActionPayloadData, UIEventId, UIEventPhase, UIPropertyId};
 
+use acacia_ui_mount::UIWorldViews;
 use acacia_ui_mount::mounted::UIDocumentStore;
 
 use acacia_ui_layout::DirtyFlags;

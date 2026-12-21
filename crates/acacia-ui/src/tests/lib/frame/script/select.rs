@@ -28,8 +28,9 @@ fn script_select_writes_and_reads_the_same_canonical_option_record() {
     served(&world, opened);
     let state = world.resource::<UIDocumentStore>();
     let state = state.get(canvas).unwrap();
+    let views = UIWorldViews::new(&world);
     assert!(state.popups.is_open(
-        acacia_ui_mount::systems::controls::select::popup(state.view(), state.resolve(pick).unwrap())
+        acacia_ui_mount::systems::controls::select::popup(views.tree(state), state.resolve(&world, pick).unwrap())
             .unwrap()
     ));
 }
@@ -61,7 +62,7 @@ fn collection_options_preserve_key_selection_and_handles_through_script_reorder(
         store
             .get(canvas)
             .unwrap()
-            .collection_item_handle(pick, &acacia_ui_mount::UISelectionKey::Integer(2), "option")
+            .collection_item_handle(&world, pick, &acacia_ui_mount::UISelectionKey::Integer(2), "option")
             .unwrap()
     };
     let reordered = queue(&mut world, |commands| {
@@ -75,16 +76,22 @@ fn collection_options_preserve_key_selection_and_handles_through_script_reorder(
     served(&world, reordered);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(state);
     assert_eq!(
-        state.collection_item_handle(pick, &acacia_ui_mount::UISelectionKey::Integer(2), "option"),
+        state.collection_item_handle(&world, pick, &acacia_ui_mount::UISelectionKey::Integer(2), "option"),
         Some(handle)
     );
-    assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(Some(0)));
-    assert!(state.view().is_selected(state.resolve(handle).unwrap()));
     assert_eq!(
-        acacia_ui_mount::systems::controls::select::display(state.view(), state.resolve(pick).unwrap()),
+        acacia_ui_mount::presentation_selected_index(&world, state, pick),
+        Ok(Some(0))
+    );
+    assert!(view.is_selected(state.resolve(&world, handle).unwrap()));
+    assert_eq!(
+        acacia_ui_mount::systems::controls::select::display(view, state.resolve(&world, pick).unwrap()),
         "second renamed"
     );
+    drop(views);
     drop(store);
     let removed = queue(&mut world, |commands| {
         let records = [wire_record(commands, 1, "first")];
@@ -94,16 +101,24 @@ fn collection_options_preserve_key_selection_and_handles_through_script_reorder(
     served(&world, removed);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
+    let views = UIWorldViews::new(&world);
     assert_eq!(
-        acacia_ui_mount::presentation_selected_key(state, pick),
+        acacia_ui_mount::presentation_selected_key(&world, state, pick),
         Ok(Some(acacia_ui_mount::UISelectionKey::Integer(1)))
     );
-    assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(Some(0)));
     assert_eq!(
-        acacia_ui_mount::systems::controls::select::display(state.view(), state.resolve(pick).unwrap()),
+        acacia_ui_mount::presentation_selected_index(&world, state, pick),
+        Ok(Some(0))
+    );
+    assert_eq!(
+        acacia_ui_mount::systems::controls::select::display(
+            views.tree(state),
+            state.resolve(&world, pick).unwrap()
+        ),
         "first"
     );
-    assert!(state.resolve(handle).is_err());
+    assert!(state.resolve(&world, handle).is_err());
+    drop(views);
     drop(store);
     let cleared = queue(&mut world, |commands| {
         commands.replace_collection(instance, collection, &[])
@@ -112,8 +127,11 @@ fn collection_options_preserve_key_selection_and_handles_through_script_reorder(
     served(&world, cleared);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    assert_eq!(acacia_ui_mount::presentation_selected_key(state, pick), Ok(None));
-    assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(None));
+    assert_eq!(acacia_ui_mount::presentation_selected_key(&world, state, pick), Ok(None));
+    assert_eq!(
+        acacia_ui_mount::presentation_selected_index(&world, state, pick),
+        Ok(None)
+    );
 }
 
 #[test]
@@ -145,11 +163,14 @@ fn live_select_updates_selectedcontent_on_add_relabel_reorder_and_removal() {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_selected_key(state, pick),
+            acacia_ui_mount::presentation_selected_key(&world, state, pick),
             Ok(Some(acacia_ui_mount::UISelectionKey::Integer(1)))
         );
-        assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(Some(0)));
-        assert_eq!(state.read_text(shown).unwrap().as_deref(), Some("Alpha"));
+        assert_eq!(
+            acacia_ui_mount::presentation_selected_index(&world, state, pick),
+            Ok(Some(0))
+        );
+        assert_eq!(state.read_text(&world, shown).unwrap().as_deref(), Some("Alpha"));
     }
 
     let relabelled = queue(&mut world, |commands| {
@@ -164,9 +185,16 @@ fn live_select_updates_selectedcontent_on_add_relabel_reorder_and_removal() {
     {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
-        assert_eq!(state.read_text(shown).unwrap().as_deref(), Some("Alpha Renamed"));
+        let views = UIWorldViews::new(&world);
         assert_eq!(
-            acacia_ui_mount::systems::controls::select::display(state.view(), state.resolve(pick).unwrap()),
+            state.read_text(&world, shown).unwrap().as_deref(),
+            Some("Alpha Renamed")
+        );
+        assert_eq!(
+            acacia_ui_mount::systems::controls::select::display(
+                views.tree(state),
+                state.resolve(&world, pick).unwrap()
+            ),
             "Alpha Renamed"
         );
     }
@@ -183,8 +211,14 @@ fn live_select_updates_selectedcontent_on_add_relabel_reorder_and_removal() {
     {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
-        assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(Some(1)));
-        assert_eq!(state.read_text(shown).unwrap().as_deref(), Some("Alpha Renamed"));
+        assert_eq!(
+            acacia_ui_mount::presentation_selected_index(&world, state, pick),
+            Ok(Some(1))
+        );
+        assert_eq!(
+            state.read_text(&world, shown).unwrap().as_deref(),
+            Some("Alpha Renamed")
+        );
     }
 
     let removed = queue(&mut world, |commands| {
@@ -196,11 +230,14 @@ fn live_select_updates_selectedcontent_on_add_relabel_reorder_and_removal() {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     assert_eq!(
-        acacia_ui_mount::presentation_selected_key(state, pick),
+        acacia_ui_mount::presentation_selected_key(&world, state, pick),
         Ok(Some(acacia_ui_mount::UISelectionKey::Integer(2)))
     );
-    assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(Some(0)));
-    assert_eq!(state.read_text(shown).unwrap().as_deref(), Some("Beta"));
+    assert_eq!(
+        acacia_ui_mount::presentation_selected_index(&world, state, pick),
+        Ok(Some(0))
+    );
+    assert_eq!(state.read_text(&world, shown).unwrap().as_deref(), Some("Beta"));
 }
 
 #[test]
@@ -221,7 +258,7 @@ fn select_reads_live_optgroup_options_and_respects_disabled_optgroup() {
     {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
-        assert_eq!(acacia_ui_mount::presentation_selected_key(state, pick), Ok(None));
+        assert_eq!(acacia_ui_mount::presentation_selected_key(&world, state, pick), Ok(None));
     }
 
     let populated = queue(&mut world, |commands| {
@@ -236,14 +273,19 @@ fn select_reads_live_optgroup_options_and_respects_disabled_optgroup() {
     {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
-        let node = state.resolve(pick).unwrap();
-        assert_eq!(acacia_ui_mount::systems::controls::select::options(state.view(), node).len(), 3);
-        assert_eq!(acacia_ui_mount::systems::controls::select::eligible(state.view(), node).len(), 2);
+        let node = state.resolve(&world, pick).unwrap();
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(state);
+        assert_eq!(acacia_ui_mount::systems::controls::select::options(view, node).len(), 3);
+        assert_eq!(acacia_ui_mount::systems::controls::select::eligible(view, node).len(), 2);
         assert_eq!(
-            acacia_ui_mount::presentation_selected_key(state, pick),
+            acacia_ui_mount::presentation_selected_key(&world, state, pick),
             Ok(Some(acacia_ui_mount::UISelectionKey::Integer(10)))
         );
-        assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(Some(1)));
+        assert_eq!(
+            acacia_ui_mount::presentation_selected_index(&world, state, pick),
+            Ok(Some(1))
+        );
     }
 
     let removed_first = queue(&mut world, |commands| {
@@ -255,10 +297,13 @@ fn select_reads_live_optgroup_options_and_respects_disabled_optgroup() {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     assert_eq!(
-        acacia_ui_mount::presentation_selected_key(state, pick),
+        acacia_ui_mount::presentation_selected_key(&world, state, pick),
         Ok(Some(acacia_ui_mount::UISelectionKey::Integer(20)))
     );
-    assert_eq!(acacia_ui_mount::presentation_selected_index(state, pick), Ok(Some(1)));
+    assert_eq!(
+        acacia_ui_mount::presentation_selected_index(&world, state, pick),
+        Ok(Some(1))
+    );
 }
 
 #[test]
@@ -298,7 +343,7 @@ fn multiple_select_drops_removed_keys_without_fallback_and_direct_relabel_syncs_
     {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
-        assert_eq!(state.read_text(mshown).unwrap().as_deref(), Some("One, Two"));
+        assert_eq!(state.read_text(&world, mshown).unwrap().as_deref(), Some("One, Two"));
     }
 
     let shrink = queue(&mut world, |commands| {
@@ -311,10 +356,10 @@ fn multiple_select_drops_removed_keys_without_fallback_and_direct_relabel_syncs_
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_selected_keys(state, multi),
+            acacia_ui_mount::presentation_selected_keys(&world, state, multi),
             Ok(vec![acacia_ui_mount::UISelectionKey::Integer(2)])
         );
-        assert_eq!(state.read_text(mshown).unwrap().as_deref(), Some("Two"));
+        assert_eq!(state.read_text(&world, mshown).unwrap().as_deref(), Some("Two"));
     }
 
     let drop_selected = queue(&mut world, |commands| {
@@ -326,8 +371,11 @@ fn multiple_select_drops_removed_keys_without_fallback_and_direct_relabel_syncs_
     {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
-        assert_eq!(acacia_ui_mount::presentation_selected_keys(state, multi), Ok(Vec::new()));
-        assert_eq!(state.read_text(mshown).unwrap().as_deref(), Some(""));
+        assert_eq!(
+            acacia_ui_mount::presentation_selected_keys(&world, state, multi),
+            Ok(Vec::new())
+        );
+        assert_eq!(state.read_text(&world, mshown).unwrap().as_deref(), Some(""));
     }
 
     let relabel = queue(&mut world, |commands| commands.set_text(sopt, "Alpha Live"));
@@ -335,7 +383,7 @@ fn multiple_select_drops_removed_keys_without_fallback_and_direct_relabel_syncs_
     served(&world, relabel);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    assert_eq!(state.read_text(sshown).unwrap().as_deref(), Some("Alpha Live"));
+    assert_eq!(state.read_text(&world, sshown).unwrap().as_deref(), Some("Alpha Live"));
 }
 
 #[test]
@@ -353,12 +401,16 @@ fn option_without_authored_value_keeps_its_key_when_bound_display_text_changes()
     served(&world, written);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
+    let views = UIWorldViews::new(&world);
     assert_eq!(
-        acacia_ui_mount::presentation_selected_key(state, pick),
+        acacia_ui_mount::presentation_selected_key(&world, state, pick),
         Ok(Some(acacia_ui_mount::UISelectionKey::Text("Alpha".into())))
     );
     assert_eq!(
-        acacia_ui_mount::systems::controls::select::display(state.view(), state.resolve(pick).unwrap()),
+        acacia_ui_mount::systems::controls::select::display(
+            views.tree(state),
+            state.resolve(&world, pick).unwrap()
+        ),
         "renamed"
     );
 }

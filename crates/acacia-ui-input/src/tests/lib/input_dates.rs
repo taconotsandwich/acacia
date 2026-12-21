@@ -21,7 +21,7 @@ const ON_DAY: [f32; 2] = [60.0, 32.0];
 const INPUT: (UIEventId, UIEventPhase) = (UIEventId::Input, UIEventPhase::End);
 const CHANGE: (UIEventId, UIEventPhase) = (UIEventId::Change, UIEventPhase::End);
 
-fn page() -> (World, acacia_core::Entity, u32, u32) {
+fn page() -> (World, acacia_core::Entity, Entity, Entity) {
     let (world, canvas) = input_canvas(PAGE, 400, 400);
     let day = node_index(&world, canvas, "#day");
     let clock = node_index(&world, canvas, "#clock");
@@ -42,35 +42,34 @@ fn canvas_state(world: &World, canvas: acacia_core::Entity) -> acacia_ecs::Borro
     })
 }
 
-fn open_for(world: &World, canvas: acacia_core::Entity) -> Option<u32> {
+fn open_for(world: &World, canvas: acacia_core::Entity) -> Option<Entity> {
     picker::open_owner(&canvas_state(world, canvas))
 }
 
-fn value(world: &World, canvas: acacia_core::Entity, input: u32) -> String {
-    picker::value(canvas_state(world, canvas).view(), input).to_owned()
+fn value(world: &World, canvas: acacia_core::Entity, input: Entity) -> String {
+    let state = canvas_state(world, canvas);
+    let views = UIWorldViews::new(world);
+    picker::value(views.tree(&state), input).to_owned()
 }
 
-fn face(world: &World, canvas: acacia_core::Entity, input: u32) -> String {
-    canvas_state(world, canvas)
-        .view()
-        .text(input)
-        .unwrap_or_default()
-        .to_owned()
+fn face(world: &World, canvas: acacia_core::Entity, input: Entity) -> String {
+    canvas_state(world, canvas).text_at(world, input).unwrap_or_default()
 }
 
 /// The middle of the cell of the picker part `part` whose `data-value` is
 /// `value`.
 fn centre_of(world: &World, canvas: acacia_core::Entity, part: &str, value: &str) -> [f32; 2] {
     let state = canvas_state(world, canvas);
-    let grid = state.dom().query_selector(&format!(r#"[part="{part}"]"#)).expect(part);
-    let view = state.view();
+    let views = UIWorldViews::new(world);
+    let view = views.tree(&state);
+    let grid = view.query_selector(&format!(r#"[part="{part}"]"#)).expect(part);
     let cell = view
         .children(grid)
         .iter()
         .copied()
         .find(|&cell| view.value(cell, "data-value") == Some(value))
         .expect(value);
-    let rect = state.layout_rect(cell).expect("the cell is laid out");
+    let rect = state.layout_rect(world, cell).expect("the cell is laid out");
     [rect.x + rect.width * 0.5, rect.y + rect.height * 0.5]
 }
 
@@ -180,7 +179,7 @@ fn a_click_opens_the_picker_and_a_click_on_a_cell_picks_it() {
 
     let on_clock = {
         let state = canvas_state(&world, canvas);
-        let rect = state.layout_rect(clock).unwrap();
+        let rect = state.layout_rect(&world, clock).unwrap();
         [rect.x + 20.0, rect.y + rect.height * 0.5]
     };
     click_at(&mut world, on_clock);

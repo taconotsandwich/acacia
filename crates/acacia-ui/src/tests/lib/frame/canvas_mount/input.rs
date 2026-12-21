@@ -73,7 +73,7 @@ pub(super) fn pointer(world: &mut World, position: [f32; 2], buttons: &[&str]) {
 }
 
 /// The canvas and node of every action of `kind` this frame published.
-pub(super) fn sent(world: &World, kind: (UIEventId, UIEventPhase)) -> Vec<(acacia_core::Entity, u32)> {
+pub(super) fn sent(world: &World, kind: (UIEventId, UIEventPhase)) -> Vec<(acacia_core::Entity, acacia_core::Entity)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
@@ -84,7 +84,7 @@ pub(super) fn sent(world: &World, kind: (UIEventId, UIEventPhase)) -> Vec<(acaci
 }
 
 /// Press at `position`, report where the press went, and let go.
-pub(super) fn press(world: &mut World, position: [f32; 2]) -> Vec<(acacia_core::Entity, u32)> {
+pub(super) fn press(world: &mut World, position: [f32; 2]) -> Vec<(acacia_core::Entity, acacia_core::Entity)> {
     pointer(world, position, &["LeftButton"]);
     let pressed = sent(world, (UIEventId::Press, UIEventPhase::Start));
     pointer(world, position, &[]);
@@ -153,16 +153,15 @@ fn a_popup_the_host_opens_over_a_mounted_canvas_takes_the_press_first() {
     let on_menu = [150.0, 175.0];
     assert_eq!(press(&mut world, on_menu), vec![(child, target)]);
 
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(host)
-        .expect("the host is mounted")
-        .open_popup(
+    with_canvas_mut(&mut world, host, |world, state| {
+        state.open_popup(
+            world,
             menu,
             UIPopupAnchor::Element(cover),
             BELOW,
             acacia_ui_mount::UIPopupBehavior::default(),
         );
+    });
     settle(&mut world);
     assert_eq!(
         press(&mut world, on_menu),
@@ -238,15 +237,11 @@ fn a_window_position_is_mapped_into_a_mounted_canvas_through_its_element() {
 
 fn assert_hovered(world: &World, entity: acacia_core::Entity, selector: &str, expected: bool) {
     let state = canvas(world, entity);
-    let node = state.dom().query_selector(selector).unwrap();
+    let views = acacia_ui_mount::UIWorldViews::new(world);
+    let view = views.tree(&state);
+    let node = view.query_selector(selector).unwrap();
     assert_eq!(
-        state
-            .view()
-            .live_node(node)
-            .unwrap()
-            .state()
-            .pseudo_state
-            .contains(acacia_ui_style::PseudoState::HOVER),
+        view.pseudo_state(node).contains(acacia_ui_style::PseudoState::HOVER),
         expected,
         "{selector} on {entity:?}"
     );
@@ -264,8 +259,8 @@ fn a_mount_host_resolves_its_hover_style_over_the_mounted_canvas() {
     assert_hovered(&world, host, "#panel", true);
     {
         let state = canvas(&world, host);
-        let panel = state.dom().query_selector("#panel").unwrap();
-        let color = state.style(panel).background_color;
+        let panel = state.query_selector(&world, "#panel").unwrap();
+        let color = state.style(&world, panel).background_color;
         assert_eq!([color.r, color.g, color.b, color.a], [1.0, 0.0, 0.0, 1.0]);
     }
 
@@ -273,8 +268,8 @@ fn a_mount_host_resolves_its_hover_style_over_the_mounted_canvas() {
     settle(&mut world);
     assert_hovered(&world, host, "#panel", false);
     let state = canvas(&world, host);
-    let panel = state.dom().query_selector("#panel").unwrap();
-    assert_eq!(state.style(panel).background_color.a, 0.0);
+    let panel = state.query_selector(&world, "#panel").unwrap();
+    assert_eq!(state.style(&world, panel).background_color.a, 0.0);
 }
 
 #[test]
@@ -308,12 +303,9 @@ fn a_host_scrollbar_over_a_mount_takes_the_press_before_the_mounted_canvas() {
     );
     let scroller = node_index(&world, host, "#scroller");
     assert!(
-        canvas(&world, host)
-            .view()
-            .live_node(scroller)
-            .unwrap()
-            .state()
-            .scroll_offset[1]
+        acacia_ui_mount::UIWorldViews::new(&world)
+            .tree(&canvas(&world, host))
+            .scroll_offset(scroller)[1]
             > 0.0
     );
 }

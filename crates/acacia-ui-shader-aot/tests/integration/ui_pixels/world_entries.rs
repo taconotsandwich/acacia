@@ -73,6 +73,8 @@ div {{ position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; {effe
             );
             let compiled = acacia_ui_compiler::compile_ui_document("world-entry.html", &html, &manifest).unwrap();
             let state = build_canvas_state_from_doc(
+                &mut app.world,
+                canvas,
                 &compiled,
                 None,
                 UICanvasBuildConfig {
@@ -207,6 +209,8 @@ div {{ width: 100%; height: 100%; background-color: {color}; }}
                         app.world.add_component(e, WorldTransform2D::identity());
                         let sort_layer = layers.lookup_or_warn(layer_name);
                         let state = build_canvas_state_from_doc(
+                            &mut app.world,
+                            e,
                             doc,
                             None,
                             UICanvasBuildConfig {

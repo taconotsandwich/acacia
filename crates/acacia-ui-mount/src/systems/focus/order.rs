@@ -27,12 +27,13 @@
 
 use std::collections::BTreeMap;
 
-use acacia_core::Entity;
-use acacia_core::Rect;
+use acacia_core::{Entity, Rect};
+use acacia_ecs::World;
 use acacia_ui_api::UIFocusDirection;
 use acacia_ui_style::NavTarget;
 
-use crate::mounted::{MountedDom, MountedUIInstance, UIDocumentStore};
+use crate::ecs_dom::{UITreeView, UIWorldViews};
+use crate::mounted::{MountedUIInstance, UIDocumentStore};
 use crate::systems::controls::{self, ControlKind, control_kind};
 
 use super::{active_trap, contains, focus_target, is_focusable, tab_index};
@@ -62,8 +63,9 @@ pub fn is_sequential(step: UIFocusDirection) -> bool {
 ///
 /// Tab from the keys walks the window's order instead, which is this canvas's
 /// own wherever no canvas is mounted in it or around it.
-pub fn focus_step(state: &MountedUIInstance, step: UIFocusDirection) -> Option<u32> {
-    let view = state.view();
+pub fn focus_step(world: &World, state: &MountedUIInstance, step: UIFocusDirection) -> Option<Entity> {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
     let scope = active_trap(view).unwrap_or(view.root());
     let from = state.focused_node.filter(|&node| contains(view, scope, node));
     if is_sequential(step) {
@@ -72,15 +74,15 @@ pub fn focus_step(state: &MountedUIInstance, step: UIFocusDirection) -> Option<u
     let from = from?;
     match override_selector(view, from, step) {
         Some(selector) => {
-            let named = state.find_local_selector(from, selector)?;
+            let named = state.find_local_selector(world, from, selector)?;
             in_scope(view, scope, named)
         }
-        None => spatial(state, scope, from, step),
+        None => spatial(world, view, state, scope, from, step),
     }
 }
 
 /// The element the author named for this direction via CSS `nav-*`, when one is named.
-fn override_selector(view: MountedDom<'_>, from: u32, step: UIFocusDirection) -> Option<&str> {
+fn override_selector<'a>(view: UITreeView<'a, '_>, from: Entity, step: UIFocusDirection) -> Option<&'a str> {
     let target = match step {
         UIFocusDirection::Left => &view.style(from).nav_left,
         UIFocusDirection::Right => &view.style(from).nav_right,
@@ -95,14 +97,14 @@ fn override_selector(view: MountedDom<'_>, from: u32, step: UIFocusDirection) ->
 }
 
 /// `node` where it may hold focus inside `scope`, and nothing otherwise.
-fn in_scope(view: MountedDom<'_>, scope: u32, node: u32) -> Option<u32> {
+fn in_scope(view: UITreeView<'_, '_>, scope: Entity, node: Entity) -> Option<Entity> {
     (is_focusable(view, node) && contains(view, scope, node)).then_some(node)
 }
 
 /// The next or previous element in the authored order, wrapping at the ends of
 /// `scope`. Where focus is outside the order entirely, `Next` starts at its
 /// beginning and `Previous` at its end.
-fn sequential(view: MountedDom<'_>, scope: u32, from: Option<u32>, step: UIFocusDirection) -> Option<u32> {
+fn sequential(view: UITreeView<'_, '_>, scope: Entity, from: Option<Entity>, step: UIFocusDirection) -> Option<Entity> {
     step_through(&tab_order(view, scope, from, step), from, step)
 }
 
@@ -122,23 +124,37 @@ fn step_through<T: Copy + PartialEq>(order: &[T], from: Option<T>, step: UIFocus
 }
 
 /// The authored order within `scope`.
-fn tab_order(view: MountedDom<'_>, scope: u32, focused: Option<u32>, step: UIFocusDirection) -> Vec<u32> {
+fn tab_order(view: UITreeView<'_, '_>, scope: Entity, focused: Option<Entity>, step: UIFocusDirection) -> Vec<Entity> {
     authored_order(view, scope, focused, step, |node| node, |_| Vec::new())
 }
 
 /// Where Tab moves the window's focus from `canvas`, the canvas answering for
 /// it: the canvas it lands on and the element there.
-pub fn window_step(store: &UIDocumentStore, canvas: Entity, step: UIFocusDirection) -> Option<(Entity, u32)> {
+pub fn window_step(
+    world: &World,
+    store: &UIDocumentStore,
+    canvas: Entity,
+    step: UIFocusDirection,
+) -> Option<(Entity, Entity)> {
+    let views = UIWorldViews::new(world);
     let mounted = mounted_at(store);
     let from = store.get(canvas)?.focused_node.map(|node| (canvas, node));
-    let order = canvas_order(store, &mounted, walk_root(store, canvas), from, step, &mut Vec::new());
+    let order = canvas_order(
+        &views,
+        store,
+        &mounted,
+        walk_root(&views, store, canvas),
+        from,
+        step,
+        &mut Vec::new(),
+    );
     step_through(&order, from, step)
 }
 
 /// The placed canvases mounted in each canvas, each with the node of the
 /// element it is at, in the order they are drawn there.
-fn mounted_at(store: &UIDocumentStore) -> BTreeMap<Entity, Vec<(u32, Entity)>> {
-    let mut mounted: BTreeMap<Entity, Vec<(u32, Entity)>> = BTreeMap::new();
+fn mounted_at(store: &UIDocumentStore) -> BTreeMap<Entity, Vec<(Entity, Entity)>> {
+    let mut mounted: BTreeMap<Entity, Vec<(Entity, Entity)>> = BTreeMap::new();
     for (&entity, state) in store.iter() {
         let Some(mount) = state.mount else {
             continue;
@@ -157,11 +173,11 @@ fn mounted_at(store: &UIDocumentStore) -> BTreeMap<Entity, Vec<(u32, Entity)>> {
 /// nearest from it outward that has a modal scope up, since focus may not
 /// leave that, and failing that the one the window holds at the root of its
 /// chain of hosts.
-fn walk_root(store: &UIDocumentStore, canvas: Entity) -> Entity {
+fn walk_root(views: &UIWorldViews<'_>, store: &UIDocumentStore, canvas: Entity) -> Entity {
     let mut current = canvas;
     let mut seen = vec![canvas];
     while let Some(state) = store.get(current) {
-        if active_trap(state.view()).is_some() {
+        if active_trap(views.tree(state)).is_some() {
             break;
         }
         match state.mount.filter(|mount| mount.placement.is_some()) {
@@ -179,18 +195,19 @@ fn walk_root(store: &UIDocumentStore, canvas: Entity) -> Entity {
 /// order of every canvas mounted at an element of it coming where that element
 /// is, after what the element holds -- where the mounted canvas is drawn.
 fn canvas_order(
+    views: &UIWorldViews<'_>,
     store: &UIDocumentStore,
-    mounted: &BTreeMap<Entity, Vec<(u32, Entity)>>,
+    mounted: &BTreeMap<Entity, Vec<(Entity, Entity)>>,
     canvas: Entity,
-    focused: Option<(Entity, u32)>,
+    focused: Option<(Entity, Entity)>,
     step: UIFocusDirection,
     seen: &mut Vec<Entity>,
-) -> Vec<(Entity, u32)> {
+) -> Vec<(Entity, Entity)> {
     let Some(state) = store.get(canvas).filter(|_| !seen.contains(&canvas)) else {
         return Vec::new();
     };
     seen.push(canvas);
-    let view = state.view();
+    let view = views.tree(state);
     let scope = active_trap(view).unwrap_or(view.root());
     let inner = mounted.get(&canvas).map_or(&[][..], Vec::as_slice);
     let canvas_focused = focused.filter(|&(entity, _)| entity == canvas).map(|(_, node)| node);
@@ -203,7 +220,7 @@ fn canvas_order(
         |node| {
             let mut stops = Vec::new();
             for &(_, entity) in inner.iter().filter(|&&(at, _)| at == node) {
-                stops.extend(canvas_order(store, mounted, entity, focused, step, seen));
+                stops.extend(canvas_order(views, store, mounted, entity, focused, step, seen));
             }
             stops
         },
@@ -216,12 +233,12 @@ fn canvas_order(
 /// where that element is, once what it holds is walked, as if written there
 /// naming no place.
 fn authored_order<T>(
-    view: MountedDom<'_>,
-    scope: u32,
-    focused: Option<u32>,
+    view: UITreeView<'_, '_>,
+    scope: Entity,
+    focused: Option<Entity>,
     step: UIFocusDirection,
-    stop: impl Fn(u32) -> T,
-    mut after: impl FnMut(u32) -> Vec<T>,
+    stop: impl Fn(Entity) -> T,
+    mut after: impl FnMut(Entity) -> Vec<T>,
 ) -> Vec<T> {
     let mut order: Vec<((u8, i32, usize), T)> = Vec::new();
     let mut written = 0usize;
@@ -252,7 +269,7 @@ fn authored_order<T>(
     order.into_iter().map(|(_, item)| item).collect()
 }
 
-fn eligible_radios(view: MountedDom<'_>, radio: u32) -> Vec<u32> {
+fn eligible_radios(view: UITreeView<'_, '_>, radio: Entity) -> Vec<Entity> {
     let scope = active_trap(view).unwrap_or(view.root());
     controls::radio::members(view, radio)
         .into_iter()
@@ -260,7 +277,7 @@ fn eligible_radios(view: MountedDom<'_>, radio: u32) -> Vec<u32> {
         .collect()
 }
 
-fn radio_tab_stop(view: MountedDom<'_>, node: u32, focused: Option<u32>, step: UIFocusDirection) -> bool {
+fn radio_tab_stop(view: UITreeView<'_, '_>, node: Entity, focused: Option<Entity>, step: UIFocusDirection) -> bool {
     if control_kind(view, node) != Some(ControlKind::Radio) {
         return true;
     }
@@ -278,7 +295,7 @@ fn radio_tab_stop(view: MountedDom<'_>, node: u32, focused: Option<u32>, step: U
     target == Some(node)
 }
 
-pub fn radio_step(view: MountedDom<'_>, radio: u32, step: UIFocusDirection) -> Option<u32> {
+pub fn radio_step(view: UITreeView<'_, '_>, radio: Entity, step: UIFocusDirection) -> Option<Entity> {
     let members = eligible_radios(view, radio);
     let current = members.iter().position(|&node| node == radio)?;
     let next = match step {
@@ -292,17 +309,23 @@ pub fn radio_step(view: MountedDom<'_>, radio: u32, step: UIFocusDirection) -> O
 /// The nearest element `step`'s way by geometry, preferring the one most in
 /// line with where focus is now. An element that was never laid out is nowhere,
 /// so it is nowhere to go.
-fn spatial(state: &MountedUIInstance, scope: u32, from: u32, step: UIFocusDirection) -> Option<u32> {
-    let view = state.view();
-    let here = state.layout_rect(from)?;
-    let mut best: Option<(f32, u32)> = None;
+fn spatial(
+    world: &World,
+    view: UITreeView<'_, '_>,
+    state: &MountedUIInstance,
+    scope: Entity,
+    from: Entity,
+    step: UIFocusDirection,
+) -> Option<Entity> {
+    let here = state.layout_rect(world, from)?;
+    let mut best: Option<(f32, Entity)> = None;
     let mut stack = vec![scope];
     while let Some(node) = stack.pop() {
         stack.extend(view.children(node).iter().rev().copied());
         if node == from || !is_focusable(view, node) {
             continue;
         }
-        let Some(there) = state.layout_rect(node) else {
+        let Some(there) = state.layout_rect(world, node) else {
             continue;
         };
         let Some(score) = score(step, &here, &there) else {
@@ -334,21 +357,26 @@ fn score(step: UIFocusDirection, here: &Rect, there: &Rect) -> Option<f32> {
     (along >= 0.0).then_some(along + ACROSS_WEIGHT * across)
 }
 
-pub fn collection_focus_step(state: &mut MountedUIInstance, step: UIFocusDirection) -> Option<Option<u32>> {
+pub fn collection_focus_step(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    step: UIFocusDirection,
+) -> Option<Option<Entity>> {
     if !matches!(step, UIFocusDirection::Up | UIFocusDirection::Down) {
         return None;
     }
     let focus = state
         .focused_node
-        .and_then(|node| state.collection_focus_at(node))
+        .and_then(|node| state.collection_focus_at(world, node))
         .or_else(|| state.logical_focus.clone())?;
-    if state
-        .focused_node
-        .is_some_and(|node| override_selector(state.view(), node, step).is_some())
-    {
+    let has_override = state.focused_node.is_some_and(|node| {
+        let views = UIWorldViews::new(world);
+        override_selector(views.tree(state), node, step).is_some()
+    });
+    if has_override {
         return None;
     }
-    let keys = state.logical_keys(focus.view);
+    let keys = state.logical_keys(world, focus.view);
     let at = keys.iter().position(|key| key == &focus.key)?;
     let target = if step == UIFocusDirection::Up {
         at.checked_sub(1)
@@ -356,9 +384,10 @@ pub fn collection_focus_step(state: &mut MountedUIInstance, step: UIFocusDirecti
         (at + 1 < keys.len()).then_some(at + 1)
     };
     Some(target.and_then(|index| {
-        state
-            .materialize_collection_target(focus.view, &keys[index], focus.local)
-            .ok()
-            .and_then(|node| focus_target(state.view(), node))
+        let node = state
+            .materialize_collection_target(world, focus.view, &keys[index], focus.local)
+            .ok()?;
+        let views = UIWorldViews::new(world);
+        focus_target(views.tree(state), node)
     }))
 }

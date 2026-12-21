@@ -27,7 +27,8 @@ fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &s
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
-            document.element_handle(view).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, view).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
@@ -57,7 +58,7 @@ fn open_field(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity
         .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
-        .element_handle("inspector-fields")
+        .element_handle(&app.world, "inspector-fields")
         .unwrap();
     app.world
         .resource_mut::<acacia_ui_script::UIPresentationCommands>()
@@ -73,31 +74,47 @@ pub(super) fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let picker_popup = document
-        .resolve(document.element_handle("field-picker-popup").unwrap())
+        .resolve(
+            &app.world,
+            document.element_handle(&app.world, "field-picker-popup").unwrap(),
+        )
         .unwrap();
     let enum_select = document
-        .resolve(document.element_handle("field-enum-select").unwrap())
+        .resolve(
+            &app.world,
+            document.element_handle(&app.world, "field-enum-select").unwrap(),
+        )
         .unwrap();
-    let enum_popup = acacia_ui_mount::systems::controls::select::popup(document.view(), enum_select).unwrap();
-    document.view().is_open_popup(picker_popup) || document.view().is_open_popup(enum_popup)
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let view = views.tree(document);
+    let enum_popup = acacia_ui_mount::systems::controls::select::popup(view, enum_select).unwrap();
+    view.is_open_popup(picker_popup) || view.is_open_popup(enum_popup)
 }
 
 fn is_enum_select_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let enum_select = document
-        .resolve(document.element_handle("field-enum-select").unwrap())
+        .resolve(
+            &app.world,
+            document.element_handle(&app.world, "field-enum-select").unwrap(),
+        )
         .unwrap();
-    acacia_ui_mount::systems::controls::select::is_open(document.view(), enum_select)
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    acacia_ui_mount::systems::controls::select::is_open(views.tree(document), enum_select)
 }
 
 fn enum_popup_rect(app: &App, entity: acacia_core::Entity) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let enum_select = document
-        .resolve(document.element_handle("field-enum-select").unwrap())
+        .resolve(
+            &app.world,
+            document.element_handle(&app.world, "field-enum-select").unwrap(),
+        )
         .unwrap();
-    let enum_popup = acacia_ui_mount::systems::controls::select::popup(document.view(), enum_select).unwrap();
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let enum_popup = acacia_ui_mount::systems::controls::select::popup(views.tree(document), enum_select).unwrap();
     let handle = document.identify(enum_popup);
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
@@ -113,9 +130,13 @@ pub(super) fn filter(app: &mut App, entity: acacia_core::Entity, value: &str) {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         acacia_ui_mount::UIActionSource::new(
+            &app.world,
             document,
             document
-                .resolve(document.element_handle("picker-filter").unwrap())
+                .resolve(
+                    &app.world,
+                    document.element_handle(&app.world, "picker-filter").unwrap(),
+                )
                 .unwrap(),
         )
     };
@@ -124,7 +145,7 @@ pub(super) fn filter(app: &mut App, entity: acacia_core::Entity, value: &str) {
 
 fn named(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
-    store.get(entity).unwrap().element_handle(id).unwrap()
+    store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
 
 fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 4] {
@@ -363,7 +384,7 @@ fn combo_picker_fits_its_choices_without_a_search_field() {
     let filter = named(&app, entity, "picker-filter");
     let shown = {
         let store = app.world.resource::<UIDocumentStore>();
-        !acacia_ui_mount::presentation_hidden(store.get(entity).unwrap(), filter).unwrap()
+        !acacia_ui_mount::presentation_hidden(&app.world, store.get(entity).unwrap(), filter).unwrap()
     };
     assert!(!shown);
     app.shutdown().unwrap();

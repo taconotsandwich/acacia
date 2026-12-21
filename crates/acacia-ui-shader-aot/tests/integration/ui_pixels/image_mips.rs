@@ -75,7 +75,25 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 fn authored(markup: &str, scale_factor: f64) -> World {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let compiled = acacia_ui_compiler::compile_ui_document("image-mips.html", markup, &manifest).unwrap();
+    let mut world = World::new();
+    world.insert_resource(WindowState {
+        width: SIZE,
+        height: SIZE,
+        scale_factor,
+        ..Default::default()
+    });
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
+    world.insert_resource(acacia_text::FontSystem::new());
+    world.insert_resource(acacia_text::GlyphAtlas::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
+    let entity = world.spawn();
     let state = build_canvas_state_from_doc(
+        &mut world,
+        entity,
         &compiled,
         None,
         UICanvasBuildConfig {
@@ -96,22 +114,6 @@ fn authored(markup: &str, scale_factor: f64) -> World {
             clock: acacia_core::ClockId::REAL,
         },
     );
-    let mut world = World::new();
-    world.insert_resource(WindowState {
-        width: SIZE,
-        height: SIZE,
-        scale_factor,
-        ..Default::default()
-    });
-    world.insert_resource(UIFrameContext::default());
-    world.insert_resource(UIDocumentStore::new());
-    world.insert_resource(acacia_text::FontSystem::new());
-    world.insert_resource(acacia_text::GlyphAtlas::new());
-    world.insert_resource(UIDrawList::new());
-    world.insert_resource(UIOverlayDrawList::new());
-    world.insert_resource(UIScreenCameraDrawList::new());
-    world.insert_resource(UIWorldSpaceDrawList::new());
-    let entity = world.spawn();
     world.resource_mut::<UIDocumentStore>().insert(entity, state);
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);

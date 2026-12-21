@@ -147,5 +147,32 @@ pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUIDocument {
 }
 
 pub fn dom(document: &CompiledUIDocument) -> DomTree {
-    crate::mounted::compiled::MountSeed::from_compiled(document, None).dom
+    let nodes = document
+        .nodes()
+        .iter()
+        .map(|node| match &node.kind {
+            CompiledNodeKind::Text(text) => {
+                let mut out = acacia_ui_core::DomNode::new_text(document.string(*text));
+                out.parent = node.parent.map(CompiledNodeId::value);
+                out
+            }
+            CompiledNodeKind::Element(el) => acacia_ui_core::DomNode {
+                kind: DomNodeKind::Element,
+                tag: document.string(el.tag).to_owned(),
+                id: el.dom_id.map(|id| document.string(id).to_owned()),
+                classes: el.classes.iter().map(|c| document.string(*c).to_owned()).collect(),
+                local_id: el.local_id.map(|id| document.string(id).to_owned()),
+                attributes: el
+                    .attributes
+                    .iter()
+                    .map(|a| (document.string(a.name).to_owned(), document.string(a.value).to_owned()))
+                    .collect(),
+                inline_style: el.inline_style.clone(),
+                is_select_picker: el.is_select_picker,
+                parent: node.parent.map(CompiledNodeId::value),
+                children: el.children.iter().map(|c| c.value()).collect(),
+            },
+        })
+        .collect();
+    DomTree::from_nodes(nodes, document.root().value())
 }

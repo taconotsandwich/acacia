@@ -30,6 +30,10 @@ pub use acacia_ui_mount::canvas::{
     register_canvas_components, set_canvas_mount,
 };
 pub use acacia_ui_mount::canvas_state::{UIDebugHighlight, UIDocumentAssets};
+pub use acacia_ui_mount::components::{
+    UIComputedStyle, UIControlState, UIElement, UIHandleRefusal, UILayoutState, UIPartStyles, UIText, UITextState,
+};
+pub use acacia_ui_mount::ecs_dom::{UITreeView, UIWorldViews};
 pub use acacia_ui_mount::element_image::{
     UIElementImage, UIElementImageRefusal, UIElementImages, set_element_image, ui_element_image_pump,
     ui_element_image_system,
@@ -39,8 +43,7 @@ pub use acacia_ui_mount::extension::{
     UIMountedExtension, UIMountedExtensions, ui_extension_system,
 };
 pub use acacia_ui_mount::mounted::{
-    MountedDom, MountedNode, MountedSelection, MountedUIInstance, UICollectionChange, UICollectionRecord,
-    UIDocumentStore, UIHandleRefusal, UISelectionKey,
+    MountedSelection, MountedUIInstance, UICollectionChange, UICollectionRecord, UIDocumentStore, UISelectionKey,
 };
 pub use acacia_ui_mount::packages::{UIPackageDescriptor, UIPackageRefusal, UIPackageRegistry};
 pub use acacia_ui_mount::popup::{

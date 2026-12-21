@@ -106,13 +106,13 @@ fn shell(handle: &SessionHandle) -> (World, Entity) {
     world.insert_resource(UIDocumentStore::new());
     world.insert_resource(EngineEventQueue::new());
     let canvas = world.spawn();
-    world.resource_mut::<UIDocumentStore>().insert(
+    let instance = acacia_ui_mount::MountedUIInstance::mount(
+        &mut world,
         canvas,
-        acacia_ui_mount::MountedUIInstance::new(
-            Arc::new(acacia_editor_test_support::ui_documents::document(PANEL)),
-            None,
-        ),
+        Arc::new(acacia_editor_test_support::ui_documents::document(PANEL)),
+        None,
     );
+    world.resource_mut::<UIDocumentStore>().insert(canvas, instance);
     let mut forwarder = acacia_ui_script::UIPresentationForwarder::default();
     forwarder.present(canvas);
     world.insert_resource(forwarder);
@@ -124,13 +124,13 @@ fn element(world: &World, canvas: Entity, authored_id: &str) -> UIElementId {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
-        .and_then(|mounted| mounted.element_handle(authored_id))
+        .and_then(|mounted| mounted.element_handle(world, authored_id))
         .expect("the panel authors the id")
 }
 
 fn text(world: &World, canvas: Entity, element: UIElementId) -> String {
     let store = world.resource::<UIDocumentStore>();
-    acacia_ui_mount::presentation_text(store.get(canvas).expect("the canvas mounts"), element)
+    acacia_ui_mount::presentation_text(world, store.get(canvas).expect("the canvas mounts"), element)
         .expect("the element has a text run")
 }
 
@@ -180,7 +180,6 @@ fn click(world: &mut World, canvas: Entity, element: UIElementId) {
     assert!(world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
         acacia_ui_mount::UIActionSource {
-            node: 0,
             element,
             ..Default::default()
         },
@@ -236,7 +235,7 @@ fn what_editor_code_writes_on_the_session_thread_reaches_the_shell_world_with_th
     let batches = next_presentation(&handle).expect("the next frame carries the write");
     assert!(wakes.count() > woken, "a write wakes an idle frontend");
     assert_eq!(batches.len(), 1);
-    apply_presentation_messages(&shell, &batches);
+    apply_presentation_messages(&mut shell, &batches);
     assert_eq!(text(&shell, canvas, note), "written by the session");
     thread.stop().unwrap();
 }
@@ -275,7 +274,7 @@ fn a_write_still_waiting_for_its_frame_cannot_take_back_a_later_one() {
     );
 
     let parked = handle.take_frame().map_or_else(Vec::new, |frame| frame.presentation);
-    apply_presentation_messages(&shell, &parked);
+    apply_presentation_messages(&mut shell, &parked);
     assert_eq!(
         text(&shell, canvas, note),
         "newer",

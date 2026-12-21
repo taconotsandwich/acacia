@@ -232,7 +232,7 @@ fn the_panel_asks_for_the_image_of_the_frame_the_preview_is_on() {
         store
             .get(project.entity)
             .unwrap()
-            .element_handle("animation-preview-image")
+            .element_handle(&project.app.world, "animation-preview-image")
             .unwrap()
     };
     let shown = |project: &SpriteProject| {

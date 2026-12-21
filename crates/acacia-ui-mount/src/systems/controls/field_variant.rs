@@ -1,24 +1,31 @@
-use crate::mounted::{MountedDom, MountedUIInstance};
-pub fn is_numeric(view: MountedDom<'_>, control: u32) -> bool {
-    view.node(control).tag == "input" && view.value(control, "type") == Some("number")
+use acacia_core::Entity;
+use acacia_ecs::World;
+use acacia_text::TextFieldState;
+
+use crate::components::UIControlState;
+use crate::ecs_dom::{UITreeView, UIWorldViews};
+use crate::mounted::MountedUIInstance;
+
+pub fn is_numeric(view: UITreeView<'_, '_>, control: Entity) -> bool {
+    view.tag(control) == "input" && view.value(control, "type") == Some("number")
 }
 
-pub fn is_multiline(view: MountedDom<'_>, control: u32) -> bool {
-    view.node(control).tag == "textarea"
+pub fn is_multiline(view: UITreeView<'_, '_>, control: Entity) -> bool {
+    view.tag(control) == "textarea"
 }
 
-pub fn is_password(view: MountedDom<'_>, control: u32) -> bool {
-    view.node(control).tag == "input" && view.value(control, "type") == Some("password")
+pub fn is_password(view: UITreeView<'_, '_>, control: Entity) -> bool {
+    view.tag(control) == "input" && view.value(control, "type") == Some("password")
 }
 
-pub fn is_search(view: MountedDom<'_>, control: u32) -> bool {
-    view.node(control).tag == "input" && view.value(control, "type") == Some("search")
+pub fn is_search(view: UITreeView<'_, '_>, control: Entity) -> bool {
+    view.tag(control) == "input" && view.value(control, "type") == Some("search")
 }
 
 /// Source text the field displays before the password policy conceals it.
-pub(crate) fn display_source(state: &MountedUIInstance, control: u32) -> String {
-    let value = state.direct_text_content(control).unwrap_or_default();
-    let Some(field) = state.text_field(control) else {
+pub(crate) fn display_source(view: UITreeView<'_, '_>, control: Entity) -> String {
+    let value = view.direct_text_content(control).unwrap_or_default();
+    let Some(field) = view.field(control) else {
         return value;
     };
     field.composition().map_or_else(
@@ -29,63 +36,76 @@ pub(crate) fn display_source(state: &MountedUIInstance, control: u32) -> String 
 
 /// Keep numeric value reads in step with a valid editor draft. An unfinished
 /// sign or exponent remains an edit, and does not replace the last number.
-pub(crate) fn accept_number(state: &mut MountedUIInstance, control: u32, text: &str) {
-    if is_numeric(state.view(), control)
-        && let Some(value) = acacia_ui_controls::parse_value(text)
-    {
-        let (min, max) = super::control_range(state.view(), control);
-        let formatted = acacia_ui_controls::format_canonical(value.clamp(min, max));
-        if let Some(mut live) = state.live_node_mut(control) {
-            live.set_value("value", &formatted);
+pub(crate) fn accept_number(world: &mut World, state: &mut MountedUIInstance, control: Entity, text: &str) {
+    let formatted = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        if is_numeric(view, control)
+            && let Some(value) = acacia_ui_controls::parse_value(text)
+        {
+            let (min, max) = super::control_range(view, control);
+            Some(acacia_ui_controls::format_canonical(value.clamp(min, max)))
+        } else {
+            None
         }
+    };
+    if let Some(formatted) = formatted {
+        state.set_value_slot(world, control, "value", &formatted);
     }
 }
 
 /// Commit a numeric draft by parsing and clamping through the numeric writer.
-pub fn finish_number(state: &mut MountedUIInstance, control: u32) -> Option<f32> {
-    if !is_numeric(state.view(), control) || super::text_field_policy(state, control).read_only {
-        return None;
-    }
-    let value = state
-        .direct_text_content(control)
-        .as_deref()
-        .and_then(acacia_ui_controls::parse_value)
-        .unwrap_or_else(|| super::control_value(state.view(), control));
-    super::set_control_value(state, control, value)
-}
-
-pub fn step_number(state: &mut MountedUIInstance, control: u32, up: bool) -> Option<f32> {
-    if !is_numeric(state.view(), control) || super::text_field_policy(state, control).read_only {
-        return None;
-    }
-    let view = state.view();
-    let current = view
-        .direct_text_content(control)
-        .as_deref()
-        .and_then(acacia_ui_controls::parse_value)
-        .unwrap_or_else(|| super::control_value(view, control));
-    let step = view
-        .value(control, "step")
-        .and_then(acacia_ui_controls::parse_value)
-        .filter(|step| *step > 0.0)
-        .unwrap_or(1.0);
-    let (min, max) = super::control_range(view, control);
-    let next = (f64::from(current) + f64::from(step) * if up { 1.0 } else { -1.0 })
-        .clamp(f64::from(min), f64::from(max)) as f32;
-    let text = state.direct_text_content(control).unwrap_or_default();
-    let formatted = acacia_ui_controls::format_canonical(next);
-    if text != formatted {
-        let policy = super::text_field_policy(state, control);
-        if let Some(mut live) = state.live_node_mut(control) {
-            let field = live.text_field_mut();
-            field.apply(&text, policy, acacia_text::TextFieldOp::SelectAll);
-            field.apply(&text, policy, acacia_text::TextFieldOp::Commit(&formatted));
+pub fn finish_number(world: &mut World, state: &mut MountedUIInstance, control: Entity) -> Option<f32> {
+    let value = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        if !is_numeric(view, control) || super::text_field_policy(world, state, control).read_only {
+            return None;
         }
-    }
-    super::set_control_value(state, control, next)
+        view.direct_text_content(control)
+            .as_deref()
+            .and_then(acacia_ui_controls::parse_value)
+            .unwrap_or_else(|| super::control_value(view, control))
+    };
+    super::set_control_value(world, state, control, value)
 }
 
-pub fn search_clear_rect(view: MountedDom<'_>, control: u32, layout: &acacia_core::Rect) -> Option<acacia_core::Rect> {
+pub fn step_number(world: &mut World, state: &mut MountedUIInstance, control: Entity, up: bool) -> Option<f32> {
+    let (next, text, policy) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let policy = super::text_field_policy(world, state, control);
+        if !is_numeric(view, control) || policy.read_only {
+            return None;
+        }
+        let text = view.direct_text_content(control).unwrap_or_default();
+        let current = acacia_ui_controls::parse_value(&text).unwrap_or_else(|| super::control_value(view, control));
+        let step = view
+            .value(control, "step")
+            .and_then(acacia_ui_controls::parse_value)
+            .filter(|step| *step > 0.0)
+            .unwrap_or(1.0);
+        let (min, max) = super::control_range(view, control);
+        let next = (f64::from(current) + f64::from(step) * if up { 1.0 } else { -1.0 })
+            .clamp(f64::from(min), f64::from(max)) as f32;
+        (next, text, policy)
+    };
+    let formatted = acacia_ui_controls::format_canonical(next);
+    if text != formatted
+        && let Some(c) = world.get_component_mut::<UIControlState>(control)
+    {
+        let field = c.text_field.get_or_insert_with(TextFieldState::default);
+        field.apply(&text, policy, acacia_text::TextFieldOp::SelectAll);
+        field.apply(&text, policy, acacia_text::TextFieldOp::Commit(&formatted));
+    }
+    super::set_control_value(world, state, control, next)
+}
+
+pub fn search_clear_rect(
+    view: UITreeView<'_, '_>,
+    control: Entity,
+    layout: &acacia_core::Rect,
+) -> Option<acacia_core::Rect> {
     if !is_search(view, control)
         || view.style(control).appearance == acacia_ui_style::Appearance::None
         || view.is_disabled(control)

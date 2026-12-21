@@ -7,7 +7,8 @@ fn tab_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
     let document = store.get(entity).unwrap();
     let tab = document
         .collection_item_handle(
-            document.element_handle("dock-tabs").unwrap(),
+            &app.world,
+            document.element_handle(&app.world, "dock-tabs").unwrap(),
             &acacia_ui_mount::UISelectionKey::Text("log".into()),
             "dock-tab",
         )

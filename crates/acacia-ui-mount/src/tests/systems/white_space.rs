@@ -98,14 +98,15 @@ fn the_measure_key_records_the_mode() {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
 
+    let views = UIWorldViews::new(&world);
+    let tree = views.tree(state);
     let mut keys = Vec::new();
     for selector in ["#a", "#b"] {
         let element = node_index(&world, entity, selector);
-        let text_node = state.dom().node(element).children[0];
+        let text_node = tree.children(element)[0];
         keys.push(
             state
-                .shaped_text_keys
-                .get(&text_node)
+                .shaped_text_key(&world, text_node)
                 .unwrap_or_else(|| panic!("{selector} should have a shape key"))
                 .clone(),
         );
@@ -153,9 +154,9 @@ fn nowrap_keeps_inline_blocks_and_replaced_boxes_on_one_line() {
     );
     let (world, entity) = input_canvas(html, 400, 200);
     let state = canvas(&world, entity);
-    let a = state.layout_rect(node_index(&world, entity, "#a")).unwrap();
-    let b = state.layout_rect(node_index(&world, entity, "#b")).unwrap();
-    let c = state.layout_rect(node_index(&world, entity, "#c")).unwrap();
+    let a = state.layout_rect(&world, node_index(&world, entity, "#a")).unwrap();
+    let b = state.layout_rect(&world, node_index(&world, entity, "#b")).unwrap();
+    let c = state.layout_rect(&world, node_index(&world, entity, "#c")).unwrap();
     assert!((a.y - b.y).abs() < 0.5, "a.y={} b.y={}", a.y, b.y);
     assert!((b.y - c.y).abs() < 0.5, "b.y={} c.y={}", b.y, c.y);
     assert!(b.x >= a.x + a.width - 0.5, "b.x={} a.right={}", b.x, a.x + a.width);
@@ -177,15 +178,16 @@ fn nowrap_span_wraps_label_and_box_together_as_one_unit() {
     );
     let (world, entity) = input_canvas(html, 400, 200);
     let state = canvas(&world, entity);
-    let host = state.layout_rect(node_index(&world, entity, "#host")).unwrap();
-    let icon = state.layout_rect(node_index(&world, entity, "#icon")).unwrap();
+    let views = UIWorldViews::new(&world);
+    let host = state.layout_rect(&world, node_index(&world, entity, "#host")).unwrap();
+    let icon = state.layout_rect(&world, node_index(&world, entity, "#icon")).unwrap();
     let unit_node = node_index(&world, entity, "#unit");
-    let label_text = state.dom().node(unit_node).children[0];
+    let label_text = views.tree(&state).children(unit_node)[0];
     let host_node = node_index(&world, entity, "#host");
     assert!(state.inline_layout.contexts.contains_key(&host_node));
-    let label_shape = state.shaped_text.get(&label_text).expect("label text shaped");
+    let label_shape = state.shaped_text(&world, label_text).expect("label text shaped");
     assert_eq!(label_shape.lines.len(), 1, "label should stay on one line");
-    let label_rect = state.layout_rect(label_text).expect("label text rect");
+    let label_rect = state.layout_rect(&world, label_text).expect("label text rect");
     assert!(
         label_rect.y >= host.y + 15.0,
         "nowrap unit should wrap onto the second line: label_rect={label_rect:?}, host={host:?}"
@@ -216,9 +218,9 @@ fn pre_keeps_boxes_on_same_line_until_authored_newline() {
     );
     let (world, entity) = input_canvas(html, 400, 200);
     let state = canvas(&world, entity);
-    let first = state.layout_rect(node_index(&world, entity, "#first")).unwrap();
-    let second = state.layout_rect(node_index(&world, entity, "#second")).unwrap();
-    let host = state.layout_rect(node_index(&world, entity, "#host")).unwrap();
+    let first = state.layout_rect(&world, node_index(&world, entity, "#first")).unwrap();
+    let second = state.layout_rect(&world, node_index(&world, entity, "#second")).unwrap();
+    let host = state.layout_rect(&world, node_index(&world, entity, "#host")).unwrap();
     assert!(
         second.y >= first.y + 15.0,
         "authored newline should place second box on next line: first.y={}, second.y={}",
@@ -258,8 +260,8 @@ fn normal_parent_allows_wrap_between_adjacent_nowrap_spans() {
     );
     let (world, entity) = input_canvas(html, 400, 200);
     let state = canvas(&world, entity);
-    let a = state.layout_rect(node_index(&world, entity, "#a")).unwrap();
-    let b = state.layout_rect(node_index(&world, entity, "#b")).unwrap();
+    let a = state.layout_rect(&world, node_index(&world, entity, "#a")).unwrap();
+    let b = state.layout_rect(&world, node_index(&world, entity, "#b")).unwrap();
     assert!(
         b.y >= a.y + 15.0,
         "normal common ancestor must allow wrapping between nowrap spans: a.y={}, b.y={}",
@@ -286,7 +288,7 @@ fn css_white_space_preserves_whitespace_only_runs_around_block_children() {
         let (world, entity) = input_canvas(&html, 200, 100);
         let node = node_index(&world, entity, "#block");
         let store = world.resource::<UIDocumentStore>();
-        let rect = store.get(entity).unwrap().layout_rect(node).unwrap();
+        let rect = store.get(entity).unwrap().layout_rect(&world, node).unwrap();
         if preserves_break {
             assert!(rect.y >= 20.0, "{mode} preserves the preceding blank line");
         } else {
@@ -306,8 +308,8 @@ fn table_parts_drop_whitespace_only_text_whatever_its_white_space() {
         );
         let (world, entity) = input_canvas(&html, 200, 100);
         let state = canvas(&world, entity);
-        let table = state.layout_rect(node_index(&world, entity, "#table")).unwrap();
-        let cell = state.layout_rect(node_index(&world, entity, "#cell")).unwrap();
+        let table = state.layout_rect(&world, node_index(&world, entity, "#table")).unwrap();
+        let cell = state.layout_rect(&world, node_index(&world, entity, "#cell")).unwrap();
         assert_eq!((cell.x, cell.y), (table.x, table.y), "{mode}: the cell starts the table");
         placements.push((table.width, table.height));
     }
@@ -324,7 +326,7 @@ fn whitespace_between_block_siblings_lays_out_no_line_under_normal_white_space()
         );
         let (world, entity) = input_canvas(&html, 200, 100);
         let state = canvas(&world, entity);
-        let rect = |id| state.layout_rect(node_index(&world, entity, id)).unwrap();
+        let rect = |id| state.layout_rect(&world, node_index(&world, entity, id)).unwrap();
         let (outer, first, second) = (rect("#outer"), rect("#first"), rect("#second"));
         let gap = second.y - (first.y + first.height);
         if preserved {

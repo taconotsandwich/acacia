@@ -55,5 +55,5 @@ fn end_after_home_returns_the_caret_to_the_end() {
         &[tap("Home"), typing("x"), tap("End"), typing("y")],
     );
     assert_eq!(field_text(&world, entity, input), "xabcy");
-    assert_eq!(canvas(&world, entity).selection().caret(), 5);
+    assert_eq!(canvas(&world, entity).selection(&world).caret(), 5);
 }

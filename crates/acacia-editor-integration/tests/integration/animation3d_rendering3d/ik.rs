@@ -146,14 +146,17 @@ impl Panel {
     fn element(&self, id: &str) -> UIElementId {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        document.element_handle(id).unwrap_or_else(|| panic!("no element {id}"))
+        document
+            .element_handle(&self.app.world, id)
+            .unwrap_or_else(|| panic!("no element {id}"))
     }
 
     fn item(&self, view: &str, key: &str, local: &str) -> Option<UIElementId> {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document.collection_item_handle(
-            document.element_handle(view).unwrap(),
+            &self.app.world,
+            document.element_handle(&self.app.world, view).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )

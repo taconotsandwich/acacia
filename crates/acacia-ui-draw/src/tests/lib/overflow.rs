@@ -19,12 +19,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     {
         let state = canvas(&world, entity);
         assert_eq!(
-            hit_test_canvas_at(&state, [25.0, 120.0]),
+            hit_test_canvas_at(&world, &state, [25.0, 120.0]),
             Some(child),
             "the axis left visible spills, so the child is hit below the box"
         );
         assert_ne!(
-            hit_test_canvas_at(&state, [120.0, 25.0]),
+            hit_test_canvas_at(&world, &state, [120.0, 25.0]),
             Some(child),
             "the clipped axis cuts the child at the box's edge"
         );

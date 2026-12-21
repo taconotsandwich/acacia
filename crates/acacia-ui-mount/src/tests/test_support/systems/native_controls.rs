@@ -15,9 +15,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 pub fn node_layout(
     world: &World,
     entity: acacia_core::Entity,
-    idx: u32,
+    idx: acacia_core::Entity,
 ) -> acacia_core::Rect {
     let state = canvas(world, entity);
-    let taffy_id = state.view().live_node(idx).unwrap().state().taffy_node.unwrap();
+    let taffy_id = world
+        .get::<crate::components::UILayoutState>(idx)
+        .unwrap()
+        .taffy_node
+        .unwrap();
     state.layout_tree.layout(taffy_id)
 }

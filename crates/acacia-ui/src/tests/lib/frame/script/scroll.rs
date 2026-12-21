@@ -16,12 +16,10 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
     {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
-        let index = state.resolve(viewport).unwrap();
-        assert_eq!(
-            state.view().live_node(index).unwrap().state().scroll_offset,
-            [0.0, 200.0]
-        );
-        assert_eq!(state.focused_node, Some(state.resolve(input).unwrap()));
+        let index = state.resolve(&world, viewport).unwrap();
+        let views = UIWorldViews::new(&world);
+        assert_eq!(views.tree(state).scroll_offset(index), [0.0, 200.0]);
+        assert_eq!(state.focused_node, Some(state.resolve(&world, input).unwrap()));
     }
     let scrolls = world.resource::<acacia_events::EngineEventQueue>().ui_actions().iter()
         .filter(|record| record.event.what() == (UIEventId::Scroll, UIEventPhase::Update)).count();
@@ -60,11 +58,9 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
     {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
-        let index = state.resolve(viewport).unwrap();
-        assert_eq!(
-            state.view().live_node(index).unwrap().state().scroll_offset,
-            [0.0, 120.0]
-        );
+        let index = state.resolve(&world, viewport).unwrap();
+        let views = UIWorldViews::new(&world);
+        assert_eq!(views.tree(state).scroll_offset(index), [0.0, 120.0]);
     }
     let scrolls = world
         .resource::<acacia_events::EngineEventQueue>()

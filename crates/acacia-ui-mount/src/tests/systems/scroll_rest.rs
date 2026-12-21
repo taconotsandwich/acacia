@@ -10,27 +10,28 @@ use crate::action_events::UIActionQueueExt;
 fn a_programmatic_scroll_nothing_holds_rests_on_the_frame_it_moved() {
     let (mut world, entity, _demand, viewport) = tall();
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
-    {
-        let resources = world.resources();
-        let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-        let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
-        let mut store = resources
-            .borrow_mut::<UIDocumentStore>()
-            .expect("the store is a resource");
-        let state = store.get_mut(entity).expect("the canvas is mounted");
-        let element = state.element_handle("viewport").expect("the page authors the viewport");
-        let moved = crate::presentation::try_presentation_set_scroll_offset(
-            state,
-            stream.as_mut(),
-            entity,
-            element,
-            [0.0, 40.0],
-        );
-        assert_eq!(moved, Ok(true));
-    }
+    world
+        .resource_scope::<acacia_events::EngineEventQueue, _>(|world, queue| {
+            crate::test_support::systems::with_canvas_mut(world, entity, |world, state| {
+                let mut stream = crate::action_events::UIActionSink::new(queue);
+                let element = state
+                    .element_handle(world, "viewport")
+                    .expect("the page authors the viewport");
+                let moved = crate::presentation::try_presentation_set_scroll_offset(
+                    world,
+                    state,
+                    Some(&mut stream),
+                    entity,
+                    element,
+                    [0.0, 40.0],
+                );
+                assert_eq!(moved, Ok(true));
+            });
+        })
+        .expect("EngineEventQueue resource must be installed");
     ui_motion_frame_system(&mut world);
 
-    let scrolls: Vec<(u32, UIEventPhase)> = world
+    let scrolls: Vec<(Entity, UIEventPhase)> = world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()

@@ -33,7 +33,7 @@ fn served_property(world: &World, command: UICommandId) -> UIPropertyValueData {
 fn mounted_text(world: &World, canvas: Entity, element: UIElementId) -> String {
     let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
-    acacia_ui_mount::presentation_text(state, element)
+    acacia_ui_mount::presentation_text(world, state, element)
         .expect("the element holds text")
         .to_owned()
 }
@@ -62,8 +62,9 @@ fn a_date_input_reads_and_takes_its_value_as_a_number_and_clearing_it_empties_it
     let held = |world: &World| {
         let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
         let state = store.get(canvas).expect("the canvas is mounted");
-        let node = acacia_ui_mount::presentation::element_of(state, day).expect("the input is mounted");
-        acacia_ui_mount::systems::controls::picker::value(state.view(), node).to_owned()
+        let node = acacia_ui_mount::presentation::element_of(world, state, day).expect("the input is mounted");
+        let views = acacia_ui_mount::UIWorldViews::new(world);
+        acacia_ui_mount::systems::controls::picker::value(views.tree(state), node).to_owned()
     };
     let (read, write) = queue(&mut world, |commands| {
         (
@@ -149,8 +150,8 @@ fn a_text_selection_is_written_read_and_typed_over() {
     );
     let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
-    let node = state.resolve(field).expect("the handle is live");
-    assert_eq!(state.direct_text_content(node).as_deref(), Some("ly"));
+    let node = state.resolve(&world, field).expect("the handle is live");
+    assert_eq!(state.direct_text_content(&world, node).as_deref(), Some("ly"));
 }
 
 #[test]
@@ -170,11 +171,13 @@ fn text_ranges_are_written_through_their_typed_command() {
     assert_eq!(refused(&world, unknown), UICommandError::WrongValueKind);
     let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
-    let node = state.resolve(field).expect("the handle is live");
-    let view = state.view();
-    let live = view.live_node(node).expect("the handle is live");
-    let ranges: Vec<_> = live
-        .state()
+    let node = state.resolve(&world, field).expect("the handle is live");
+    let views = acacia_ui_mount::UIWorldViews::new(&world);
+    let control = views
+        .tree(state)
+        .control_component(node)
+        .expect("the handle is live");
+    let ranges: Vec<_> = control
         .text_ranges
         .iter()
         .map(|range| (range.source.start, range.source.end))
@@ -312,14 +315,12 @@ const MOUNT_PAGE: &str = concat!(
 /// `at`, to be placed there on the next frame.
 fn mount_at(world: &mut World, page: Entity, host: Entity, at: &str) {
     let element = element(world, host, at);
-    let state = world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(page)
-        .expect("the page is mounted");
-    state.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
-        acacia_ui_mount::UICanvasMount { host, element },
-    ));
-    acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(state);
+    acacia_ui_mount::test_support::systems::with_canvas_mut(world, page, |world, state| {
+        state.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
+            acacia_ui_mount::UICanvasMount { host, element },
+        ));
+        acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(world, state);
+    });
 }
 
 /// What a hit test queued for `at` on the primary window answers after a
@@ -347,11 +348,9 @@ fn hit_test_window_answers_for_a_mounted_canvas_and_a_host_popup_over_it() {
 
     assert_eq!(hit_at(&mut world, [50.0, 50.0]), (Some(target), [30.0, 10.0]));
 
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(host).expect("the host is mounted");
-        let anchor = state.dom().query_selector("#anchor").expect("authored");
-        let menu = state.dom().query_selector("#menu").expect("authored");
+    acacia_ui_mount::test_support::systems::with_canvas_mut(&mut world, host, |world, state| {
+        let anchor = state.query_selector(world, "#anchor").expect("authored");
+        let menu = state.query_selector(world, "#menu").expect("authored");
         let below = acacia_ui_api::UIPopupPlacement {
             side: acacia_ui_api::UIPopupSide::Bottom,
             alignment: acacia_ui_api::UIPopupAlignment::Start,
@@ -361,12 +360,13 @@ fn hit_test_window_answers_for_a_mounted_canvas_and_a_host_popup_over_it() {
             },
         };
         assert!(state.open_popup(
+            world,
             menu,
             acacia_ui_mount::UIPopupAnchor::Element(anchor),
             below,
             acacia_ui_mount::UIPopupBehavior::default(),
         ));
-    }
+    });
     frame(&mut world);
 
     assert_eq!(
@@ -463,7 +463,7 @@ impl Drop for CountedListener {
 /// turns `callback` into a `CountedListener`, answering the command's result
 /// and the release counter of the callable it made, if it made one.
 fn add_listener(
-    world: &World,
+    world: &mut World,
     element: UIElementId,
     callback: u64,
     owner: acacia_ui_api::UIListenerHostKind,
@@ -526,9 +526,9 @@ fn a_direct_batch_registers_a_listener_and_the_command_pass_removes_it() {
     let attached = |world: &World| {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
-        has_listener(state, state.resolve(go).unwrap(), event)
+        has_listener(world, state, state.resolve(world, go).unwrap(), event)
     };
-    let (listener, made) = add_listener(&world, go, 42, UIListenerHostKind::Managed, None);
+    let (listener, made) = add_listener(&mut world, go, 42, UIListenerHostKind::Managed, None);
     let listener = listener.expect("a live element takes the listener");
     let made = made.expect("the resolver made the callable");
     assert_ne!(listener.value(), 0);
@@ -558,10 +558,10 @@ fn the_resolver_is_asked_only_for_a_listener_the_batch_installs() {
     let stale = acacia_ui_api::UIElementId::new(go.slot, go.generation + 1);
     let unknown = acacia_ui_api::UIElementId::new(u64::MAX - 1, 1);
 
-    let (outcome, made) = add_listener(&world, stale, 7, Managed, None);
+    let (outcome, made) = add_listener(&mut world, stale, 7, Managed, None);
     assert_eq!(outcome, Err(UICommandError::StaleGeneration));
     assert!(made.is_none(), "a refused listener leaves its callable with the caller");
-    let (outcome, made) = add_listener(&world, unknown, 7, Managed, None);
+    let (outcome, made) = add_listener(&mut world, unknown, 7, Managed, None);
     assert_eq!(outcome, Err(UICommandError::UnknownElement));
     assert!(made.is_none());
 
@@ -579,7 +579,7 @@ fn the_resolver_is_asked_only_for_a_listener_the_batch_installs() {
             },
         })]
     });
-    let answer = execute_presentation_message(&world, &refusing, &mut |_| None).expect("the batch decodes");
+    let answer = execute_presentation_message(&mut world, &refusing, &mut |_| None).expect("the batch decodes");
     let message = UIMessage::parse(&answer).expect("the answer is a message");
     let root: UIDirectResult = message.root().expect("a direct result");
     let result = message.element(root.results, 0).expect("one result");
@@ -588,14 +588,15 @@ fn the_resolver_is_asked_only_for_a_listener_the_batch_installs() {
         Some(UICommandError::TransactionRejected),
         "a caller that holds no callable for the value is refused"
     );
-    crate::apply_presentation_messages(&world, &[refusing]);
+    crate::apply_presentation_messages(&mut world, &[refusing]);
     frame(&mut world);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     assert!(
         !acacia_ui_mount::action_events::has_listener(
+            &world,
             state,
-            state.resolve(go).unwrap(),
+            state.resolve(&world, go).unwrap(),
             UIEventId::Click.at(UIEventPhase::End)
         ),
         "a batch recorded on another thread installs no listener"
@@ -617,7 +618,7 @@ fn canvas_ownership_helpers_distinguish_canvases_and_elements() {
     assert!(crate::canvas_owns_element(&world, second, go_second));
     assert!(!crate::canvas_owns_element(&world, first, go_second));
 
-    let (listener, _made) = add_listener(&world, go_first, 1, UIListenerHostKind::Rust, Some(3));
+    let (listener, _made) = add_listener(&mut world, go_first, 1, UIListenerHostKind::Rust, Some(3));
     let listener = listener.expect("a live element takes the listener");
     assert!(crate::canvas_owns_listener(&world, first, go_first, listener));
     assert!(!crate::canvas_owns_listener(&world, second, go_first, listener));
@@ -632,9 +633,9 @@ fn removing_an_owners_listeners_releases_only_theirs() {
     let go = element(&world, canvas, "go");
     let card = element(&world, canvas, "card");
     let added = [
-        add_listener(&world, go, 1, Rust, Some(3)),
-        add_listener(&world, card, 2, Rust, Some(4)),
-        add_listener(&world, go, 3, Managed, None),
+        add_listener(&mut world, go, 1, Rust, Some(3)),
+        add_listener(&mut world, card, 2, Rust, Some(4)),
+        add_listener(&mut world, go, 3, Managed, None),
     ];
     let [(first, first_made), (second, second_made), (managed, managed_made)] =
         added.map(|(listener, made)| (listener.expect("a live element takes it"), made.expect("made")));

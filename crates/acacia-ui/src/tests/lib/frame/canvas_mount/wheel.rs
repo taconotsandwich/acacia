@@ -30,11 +30,9 @@ fn mount_scroll_at_its_end(world: &mut World, host: acacia_core::Entity, style: 
     world.add_component(child, UICanvasMount { host, element: inner });
     settle(world);
     let scroll = node_index(world, child, "#scroll");
-    let state = world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(child)
-        .expect("the child is mounted");
-    assert!(acacia_ui_mount::systems::scroll::scroll_to(state, scroll, [0.0, f32::MAX]).is_some());
+    with_canvas_mut(world, child, |world, state| {
+        assert!(acacia_ui_mount::systems::scroll::scroll_to(world, state, scroll, [0.0, f32::MAX]).is_some());
+    });
     settle(world);
     assert_eq!(scrolled(world, child, "#scroll"), 240.0);
     child
@@ -42,7 +40,9 @@ fn mount_scroll_at_its_end(world: &mut World, host: acacia_core::Entity, style: 
 
 #[derive(Default)]
 struct TestScrollTracks(
-    std::sync::Mutex<std::collections::HashMap<(acacia_core::Entity, u32), acacia_ui_api::motion::UIScrollMotion>>,
+    std::sync::Mutex<
+        std::collections::HashMap<(acacia_core::Entity, acacia_core::Entity), acacia_ui_api::motion::UIScrollMotion>,
+    >,
 );
 
 impl acacia_ecs::Resource for TestScrollTracks {}
@@ -97,14 +97,14 @@ impl acacia_ui_api::motion::UIMotionHost for TestScrollMotionHost {
         world: &World,
         canvas: acacia_core::Entity,
         _clock: acacia_core::ClockId,
-        node: u32,
+        node: acacia_core::Entity,
         motion: acacia_ui_api::motion::UIScrollMotion,
     ) {
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>() {
             tracks.0.lock().unwrap().insert((canvas, node), motion);
         }
     }
-    fn stop_scroll_motion(&self, world: &World, canvas: acacia_core::Entity, node: u32) {
+    fn stop_scroll_motion(&self, world: &World, canvas: acacia_core::Entity, node: acacia_core::Entity) {
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>() {
             tracks.0.lock().unwrap().remove(&(canvas, node));
         }
@@ -113,7 +113,7 @@ impl acacia_ui_api::motion::UIMotionHost for TestScrollMotionHost {
         &self,
         world: &World,
         canvas: acacia_core::Entity,
-        node: u32,
+        node: acacia_core::Entity,
     ) -> Option<acacia_ui_api::motion::UIScrollMotion> {
         world
             .resources()
@@ -124,14 +124,20 @@ impl acacia_ui_api::motion::UIMotionHost for TestScrollMotionHost {
             .get(&(canvas, node))
             .copied()
     }
-    fn set_scroll_motion_wrote(&self, world: &World, canvas: acacia_core::Entity, node: u32, wrote: [f32; 2]) {
+    fn set_scroll_motion_wrote(
+        &self,
+        world: &World,
+        canvas: acacia_core::Entity,
+        node: acacia_core::Entity,
+        wrote: [f32; 2],
+    ) {
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>()
             && let Some(motion) = tracks.0.lock().unwrap().get_mut(&(canvas, node))
         {
             motion.wrote = wrote;
         }
     }
-    fn disable_scroll_motion_merge(&self, world: &World, canvas: acacia_core::Entity, node: u32) {
+    fn disable_scroll_motion_merge(&self, world: &World, canvas: acacia_core::Entity, node: acacia_core::Entity) {
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>()
             && let Some(motion) = tracks.0.lock().unwrap().get_mut(&(canvas, node))
         {
@@ -143,7 +149,7 @@ impl acacia_ui_api::motion::UIMotionHost for TestScrollMotionHost {
         world: &World,
         canvas: acacia_core::Entity,
         only_smooth: bool,
-        out: &mut Vec<(u32, acacia_ui_api::motion::UIScrollMotion)>,
+        out: &mut Vec<(acacia_core::Entity, acacia_ui_api::motion::UIScrollMotion)>,
     ) {
         out.clear();
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>() {
@@ -209,7 +215,7 @@ fn scrolled(world: &World, canvas: acacia_core::Entity, selector: &str) -> f32 {
 
 /// The canvas and box of every scroll this frame published, with the pixels
 /// each took.
-fn scrolls(world: &World) -> Vec<(acacia_core::Entity, u32, [f32; 2])> {
+fn scrolls(world: &World) -> Vec<(acacia_core::Entity, acacia_core::Entity, [f32; 2])> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()

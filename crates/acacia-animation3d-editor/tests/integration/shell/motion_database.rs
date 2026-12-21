@@ -103,7 +103,9 @@ impl Panel {
     fn element(&self, id: &str) -> UIElementId {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        document.element_handle(id).unwrap_or_else(|| panic!("no element {id}"))
+        document
+            .element_handle(&self.app.world, id)
+            .unwrap_or_else(|| panic!("no element {id}"))
     }
 
     fn row(&self, collection: &str, key: &str, id: &str) -> UIElementId {
@@ -111,7 +113,8 @@ impl Panel {
         let document = store.get(self.entity).unwrap();
         document
             .collection_item_handle(
-                document.element_handle(collection).unwrap(),
+                &self.app.world,
+                document.element_handle(&self.app.world, collection).unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text(key.into()),
                 id,
             )
@@ -120,7 +123,7 @@ impl Panel {
 
     fn text_of(&self, element: UIElementId) -> String {
         let store = self.app.world.resource::<UIDocumentStore>();
-        acacia_ui_mount::presentation_text(store.get(self.entity).unwrap(), element).unwrap()
+        acacia_ui_mount::presentation_text(&self.app.world, store.get(self.entity).unwrap(), element).unwrap()
     }
 
     fn text(&self, id: &str) -> String {

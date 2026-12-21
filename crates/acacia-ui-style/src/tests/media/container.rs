@@ -5,6 +5,9 @@
 use crate::media::container::{ContainerBox, ContainerCondition, QueryContainers};
 use crate::parser::parse_container_condition;
 use crate::property::ContainerType;
+use acacia_core::Entity;
+
+const NODE0: Entity = Entity::PLACEHOLDER;
 
 /// The container condition `css` states, which these tests expect to read.
 fn container(css: &str) -> ContainerCondition {
@@ -37,7 +40,7 @@ impl OneContainer {
 }
 
 impl QueryContainers for OneContainer {
-    fn query_container(&self, _element: u32, name: Option<&str>) -> Option<ContainerBox> {
+    fn query_container(&self, _element: Entity, name: Option<&str>) -> Option<ContainerBox> {
         match name {
             Some(asked) if Some(asked) != self.name => None,
             _ => Some(self.container),
@@ -49,18 +52,18 @@ impl QueryContainers for OneContainer {
 fn a_size_question_is_answered_by_the_container_box() {
     let condition = container("(min-width: 400px)");
     let containers = OneContainer::sized(ContainerType::InlineSize, 400.0, 100.0);
-    assert!(condition.matches(&containers, 0));
+    assert!(condition.matches(&containers, NODE0));
 
     let narrow = OneContainer::sized(ContainerType::InlineSize, 399.0, 100.0);
-    assert!(!condition.matches(&narrow, 0));
+    assert!(!condition.matches(&narrow, NODE0));
 }
 
 #[test]
 fn a_question_no_box_above_answers_is_not_a_yes() {
     // A query written where nothing is a container reaches nothing: there is
     // no size to compare against, and no size is not a small one.
-    assert!(!container("(min-width: 400px)").matches(&(), 0));
-    assert!(!container("(max-width: 400px)").matches(&(), 0));
+    assert!(!container("(min-width: 400px)").matches(&(), NODE0));
+    assert!(!container("(max-width: 400px)").matches(&(), NODE0));
 }
 
 #[test]
@@ -70,27 +73,27 @@ fn an_inline_size_container_refuses_a_question_about_its_block_axis() {
     // answer selects.
     let asks_height = container("(min-height: 50px)");
     let inline = OneContainer::sized(ContainerType::InlineSize, 400.0, 100.0);
-    assert!(!asks_height.matches(&inline, 0));
+    assert!(!asks_height.matches(&inline, NODE0));
 
     let both = OneContainer::sized(ContainerType::Size, 400.0, 100.0);
-    assert!(asks_height.matches(&both, 0));
+    assert!(asks_height.matches(&both, NODE0));
 }
 
 #[test]
 fn a_named_query_reads_the_container_that_answers_to_the_name() {
     let condition = container("card (min-width: 400px)");
     let card = OneContainer::sized(ContainerType::InlineSize, 400.0, 100.0).named("card");
-    assert!(condition.matches(&card, 0));
+    assert!(condition.matches(&card, NODE0));
 
     let sidebar = OneContainer::sized(ContainerType::InlineSize, 400.0, 100.0).named("sidebar");
     assert!(
-        !condition.matches(&sidebar, 0),
+        !condition.matches(&sidebar, NODE0),
         "a container of another name is not the one the query asked for"
     );
 
     let unnamed = OneContainer::sized(ContainerType::InlineSize, 400.0, 100.0);
     assert!(
-        container("(min-width: 400px)").matches(&unnamed, 0),
+        container("(min-width: 400px)").matches(&unnamed, NODE0),
         "a query that names nothing takes the nearest container"
     );
 }
@@ -108,7 +111,7 @@ fn an_axis_question_names_the_axis_the_box_is_measured_on() {
     );
 
     let wide = OneContainer::sized(ContainerType::InlineSize, 400.0, 100.0);
-    assert!(inline.matches(&wide, 0));
+    assert!(inline.matches(&wide, NODE0));
 }
 
 #[test]
@@ -152,10 +155,10 @@ fn a_container_query_asks_about_size_and_nothing_else() {
 fn a_negated_query_is_a_query_and_not_a_container_called_not() {
     let condition = container("not (min-width: 400px)");
     let wide = OneContainer::sized(ContainerType::InlineSize, 400.0, 100.0);
-    assert!(!condition.matches(&wide, 0));
+    assert!(!condition.matches(&wide, NODE0));
 
     let narrow = OneContainer::sized(ContainerType::InlineSize, 399.0, 100.0);
-    assert!(condition.matches(&narrow, 0));
+    assert!(condition.matches(&narrow, NODE0));
     assert_eq!(
         condition.to_string(),
         "(not (min-width: 400px))",
@@ -175,8 +178,8 @@ fn a_surface_query_does_not_name_a_container_axis() {
 #[test]
 fn a_container_query_accepts_level_4_ranges() {
     let range = container("(300px <= inline-size < 600px)");
-    assert!(!range.matches(&OneContainer::sized(ContainerType::InlineSize, 299.0, 100.0), 0));
-    assert!(range.matches(&OneContainer::sized(ContainerType::InlineSize, 300.0, 100.0), 0));
-    assert!(!range.matches(&OneContainer::sized(ContainerType::InlineSize, 600.0, 100.0), 0));
+    assert!(!range.matches(&OneContainer::sized(ContainerType::InlineSize, 299.0, 100.0), NODE0));
+    assert!(range.matches(&OneContainer::sized(ContainerType::InlineSize, 300.0, 100.0), NODE0));
+    assert!(!range.matches(&OneContainer::sized(ContainerType::InlineSize, 600.0, 100.0), NODE0));
     assert_eq!(container(&range.to_string()), range);
 }

@@ -4,8 +4,8 @@
 // check that a field which cannot hand its text over does not lose it either.
 
 /// The field's committed text.
-pub fn field_text(world: &World, entity: acacia_core::Entity, input: u32) -> String {
+pub fn field_text(world: &World, entity: acacia_core::Entity, input: Entity) -> String {
     canvas(world, entity)
-        .direct_text_content(input)
+        .direct_text_content(world, input)
         .unwrap_or_default()
 }

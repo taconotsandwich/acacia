@@ -119,7 +119,6 @@ fn push_click(world: &mut World, canvas: Entity, source: UIElementId) {
     let pushed = world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
         acacia_ui_mount::UIActionSource {
-            node: 0,
             element: source,
             ..Default::default()
         },

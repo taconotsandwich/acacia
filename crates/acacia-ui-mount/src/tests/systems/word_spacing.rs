@@ -91,14 +91,15 @@ fn the_measure_key_records_the_word_spacing() {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
 
+    let views = UIWorldViews::new(&world);
+    let tree = views.tree(state);
     let mut keys = Vec::new();
     for selector in ["#a", "#b"] {
         let element = node_index(&world, entity, selector);
-        let text_node = state.dom().node(element).children[0];
+        let text_node = tree.children(element)[0];
         keys.push(
             state
-                .shaped_text_keys
-                .get(&text_node)
+                .shaped_text_key(&world, text_node)
                 .unwrap_or_else(|| panic!("{selector} should have a shape key"))
                 .clone(),
         );
@@ -128,15 +129,15 @@ fn an_inline_span_spaces_words_on_its_own() {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
 
+    let views = UIWorldViews::new(&world);
+    let tree = views.tree(state);
     let mixed = node_index(&world, entity, "#mixed");
     let span = node_index(&world, entity, "#spaced");
-    let plain_text = state.dom().node(mixed).children[0];
-    let spaced_text = state.dom().node(span).children[0];
+    let plain_text = tree.children(mixed)[0];
+    let spaced_text = tree.children(span)[0];
 
-    let advance = |node: u32| -> f32 {
-        state
-            .shaped_text
-            .get(&node)
+    let advance = |node: Entity| -> f32 {
+        tree.shaped_text(node)
             .expect("both runs should be shaped")
             .lines
             .iter()

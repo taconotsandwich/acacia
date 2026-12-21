@@ -68,7 +68,10 @@ pub(super) fn headers(thread: &SessionThread) -> (InspectorRow, InspectorRow) {
 fn hidden(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.style(document.resolve(element).unwrap()).visibility == acacia_ui_style::Visibility::Hidden
+    document
+        .style(&app.world, document.resolve(&app.world, element).unwrap())
+        .visibility
+        == acacia_ui_style::Visibility::Hidden
 }
 
 fn rect(app: &App, entity: acacia_core::Entity, element: UIElementId) -> acacia_ui_api::UIElementRect {
@@ -126,10 +129,13 @@ fn a_section_header_draws_its_components_icon_or_the_default() {
     }
     // The image the pipeline attaches takes the default's place.
     app.world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .write_class(icon, "has-thumbnail", true)
+        .resource_scope::<UIDocumentStore, _>(|world, store| {
+            store
+                .get_mut(entity)
+                .unwrap()
+                .write_class(world, icon, "has-thumbnail", true)
+                .unwrap();
+        })
         .unwrap();
     run_until_idle(&mut app);
     let default = fields::element(&app, entity, &health, "field-icon-default");
@@ -141,7 +147,7 @@ fn a_section_header_draws_its_components_icon_or_the_default() {
 
 fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
-    !acacia_ui_mount::presentation_hidden(store.get(entity).unwrap(), element).unwrap()
+    !acacia_ui_mount::presentation_hidden(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
 
 #[test]
@@ -153,7 +159,7 @@ fn section_headers_stay_inside_the_fields_list() {
         .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
-        .element_handle("inspector-fields")
+        .element_handle(&app.world, "inspector-fields")
         .unwrap();
     let snapshot = app.world.resource::<acacia_ui_script::UIPresentationSnapshot>();
     assert_eq!(

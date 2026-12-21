@@ -1,6 +1,8 @@
 use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
 
+use acacia_core::Entity;
+
 use crate::parser::StyleRule;
 use crate::selector::{DomAccess, PseudoElement, SelectorKey};
 
@@ -59,11 +61,11 @@ impl StyleRules {
         self.attribute_reads.contains(name)
     }
 
-    pub(crate) fn candidates(&self, dom: &dyn DomAccess, node: u32) -> Vec<SelectorIndex> {
+    pub(crate) fn candidates(&self, dom: &dyn DomAccess, node: Entity) -> Vec<SelectorIndex> {
         self.candidates.get(dom, node)
     }
 
-    pub(crate) fn structural_candidates(&self, dom: &dyn DomAccess, node: u32) -> Vec<SelectorIndex> {
+    pub(crate) fn structural_candidates(&self, dom: &dyn DomAccess, node: Entity) -> Vec<SelectorIndex> {
         self.structural.get(dom, node)
     }
 }
@@ -82,7 +84,7 @@ impl CandidateIndex {
         buckets.entry(key.to_owned()).or_default().push(position);
     }
 
-    fn get(&self, dom: &dyn DomAccess, node: u32) -> Vec<SelectorIndex> {
+    fn get(&self, dom: &dyn DomAccess, node: Entity) -> Vec<SelectorIndex> {
         let mut candidates = self.unkeyed.clone();
         let tag = dom.tag(node);
         let tag_bucket = if tag.bytes().any(|b| b.is_ascii_uppercase()) {

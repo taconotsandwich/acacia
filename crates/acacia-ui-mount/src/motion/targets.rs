@@ -1,39 +1,47 @@
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_api::UIPropertyId;
 use acacia_ui_api::motion::UIAnimTarget;
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_ui_style::{UIDamage, descriptor};
 
+use crate::components::{UIComputedStyle, UILayoutState};
+use crate::ecs_dom::UIWorldViews;
 use crate::mounted::MountedUIInstance;
 
-pub(super) fn apply_property_damage(state: &mut MountedUIInstance, node_idx: u32, damage: UIDamage) {
+pub(super) fn apply_property_damage(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    node_idx: Entity,
+    damage: UIDamage,
+) {
     let flags = DirtyFlags::from(damage);
     if flags.is_empty() {
         return;
     }
-    let layout_update = {
-        let Some(mut live) = state.live_node_mut(node_idx) else {
-            return;
-        };
-        live.mark_local(flags);
-        if flags.contains(DirtyFlags::LAYOUT_DIRTY) {
-            live.mark_local(DirtyFlags::PAINT_DIRTY);
-            let taffy_style = computed_to_taffy(live.style());
-            Some((taffy_style, live.state().taffy_node))
-        } else {
-            None
-        }
-    };
-    if let Some((taffy_style, taffy_node)) = layout_update {
+    state.mark_local(world, node_idx, flags);
+    if flags.contains(DirtyFlags::LAYOUT_DIRTY) {
+        state.mark_local(world, node_idx, DirtyFlags::PAINT_DIRTY);
+        let taffy_style = world
+            .get::<UIComputedStyle>(node_idx)
+            .map(|s| computed_to_taffy(&s.computed));
+        let taffy_node = world.get::<UILayoutState>(node_idx).and_then(|l| l.taffy_node);
         state.inline_layout.invalidate_inputs(node_idx);
-        if let Some(taffy_id) = taffy_node {
+        if let (Some(taffy_id), Some(taffy_style)) = (taffy_node, taffy_style) {
             state.layout_tree.set_style(taffy_id, taffy_style);
         }
     }
 }
 
-pub(super) fn is_author_important(state: &MountedUIInstance, node_idx: u32, target: &UIAnimTarget) -> bool {
+pub(super) fn is_author_important(
+    world: &World,
+    state: &MountedUIInstance,
+    node_idx: Entity,
+    target: &UIAnimTarget,
+) -> bool {
     let media = state.last_style_environment.unwrap_or_default();
-    let view = state.view();
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
     let containers = crate::containers::Containers::stored(view);
     acacia_ui_style::has_important_author_declaration(
         &view,
@@ -49,16 +57,22 @@ pub(super) fn is_author_important(state: &MountedUIInstance, node_idx: u32, targ
     )
 }
 
-pub(super) fn restore_cascaded_longhand(state: &mut MountedUIInstance, node_idx: u32, property: UIPropertyId) {
+pub(super) fn restore_cascaded_longhand(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    node_idx: Entity,
+    property: UIPropertyId,
+) {
     let Some(row) = descriptor(property) else {
         return;
     };
     let resolved = {
-        let view = state.view();
-        let Some(live) = view.live_node(node_idx) else {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        if !view.is_live(node_idx) {
             return;
-        };
-        let parent_style = live.parent().and_then(|pi| view.live_node(pi)).map(|p| p.style());
+        }
+        let parent_style = view.parent(node_idx).and_then(|pi| view.try_style(pi));
         let media = state.last_style_environment.unwrap_or_default();
         let containers = crate::containers::Containers::stored(view);
         acacia_ui_style::StyleResolver::resolve(
@@ -74,16 +88,16 @@ pub(super) fn restore_cascaded_longhand(state: &mut MountedUIInstance, node_idx:
         )
     };
     let changed = {
-        let Some(mut live) = state.live_node_mut(node_idx) else {
+        let Some(style) = world.get_component_mut::<UIComputedStyle>(node_idx) else {
             return;
         };
-        let changed = row.changed(live.style(), &resolved);
+        let changed = row.changed(&style.computed, &resolved);
         if let Some(decl) = row.computed_declaration(&resolved) {
-            row.apply(&mut live.state_mut().computed_style, &decl);
+            row.apply(&mut style.computed, &decl);
         }
         changed
     };
     if changed {
-        apply_property_damage(state, node_idx, row.damage());
+        apply_property_damage(world, state, node_idx, row.damage());
     }
 }

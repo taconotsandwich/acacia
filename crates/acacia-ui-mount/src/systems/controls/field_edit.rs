@@ -5,10 +5,14 @@
 //! derived shape dropped, the dirty flags earned. Focus moves need it as much
 //! as keys do, so it lives with the controls rather than with input.
 
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_text::{TextFieldChange, TextFieldOp, TextFieldState, TextSelection};
 use acacia_ui_layout::DirtyFlags;
 
 use crate::action_events::UIActionSource;
+use crate::components::UIControlState;
+use crate::ecs_dom::UIWorldViews;
 use crate::mounted::MountedUIInstance;
 use crate::mounted::interaction::{FieldCommit, FocusedFieldCommit, PendingTextSelection, TypedField};
 
@@ -19,16 +23,23 @@ use crate::mounted::interaction::{FieldCommit, FocusedFieldCommit, PendingTextSe
 /// the derived shape dropped when the display changed, and the dirty flags the
 /// change earned. What it reports is what the field reported, so a caller reads
 /// the new committed text off `value` and what was handed over off `copied`.
-pub fn apply_op(state: &mut MountedUIInstance, control: u32, op: TextFieldOp<'_>) -> TextFieldChange {
-    let policy = super::text_field_policy(state, control);
-    let value = state.direct_text_content(control).unwrap_or_default();
+pub fn apply_op(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    control: Entity,
+    op: TextFieldOp<'_>,
+) -> TextFieldChange {
+    let policy = super::text_field_policy(world, state, control);
+    let value = state.direct_text_content(world, control).unwrap_or_default();
     let before = state
-        .text_field(control)
+        .text_field(world, control)
+        .as_deref()
         .map_or_else(TextSelection::default, TextFieldState::selection);
-    let Some(change) = state
-        .live_node_mut(control)
-        .map(|mut live| live.text_field_mut().apply(&value, policy, op))
-    else {
+    let Some(change) = world.get_component_mut::<UIControlState>(control).map(|c| {
+        c.text_field
+            .get_or_insert_with(TextFieldState::default)
+            .apply(&value, policy, op)
+    }) else {
         return TextFieldChange::default();
     };
     if change.selection_moved {
@@ -51,31 +62,36 @@ pub fn apply_op(state: &mut MountedUIInstance, control: u32, op: TextFieldOp<'_>
             }),
         }
     }
-    settle(state, control, change)
+    settle(world, state, control, change)
 }
 
 /// Spend what one change costs the frame, and hand it back for the caller to
 /// read.
-fn settle(state: &mut MountedUIInstance, control: u32, change: TextFieldChange) -> TextFieldChange {
+fn settle(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    control: Entity,
+    change: TextFieldChange,
+) -> TextFieldChange {
     if change.composition_moved {
         state.structural_readers.input_changed(control);
-        super::remove_control_display_shape(state, control);
+        super::remove_control_display_shape(world, state, control);
         // LAYOUT_DIRTY, not just PAINT_DIRTY: a preedit that arrived or went
         // hands the field's display to something else, and that has to be
         // re-shaped by the layout pass before it can be painted. STYLE_DIRTY
         // with it, because a preedit is what stops an empty field showing its
         // placeholder, which is something rules select on.
-        if let Some(mut live) = state.live_node_mut(control) {
-            live.mark_dirty(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY | DirtyFlags::STYLE_DIRTY);
-        }
+        state.mark_dirty_slot(
+            world,
+            control,
+            DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY | DirtyFlags::STYLE_DIRTY,
+        );
     }
     match &change.value {
         // The field refuses an edit it cannot store before making it, so the
         // slot this writes to is one the document has.
         Some(value) => {
-            if let Some(mut live) = state.live_node_mut(control) {
-                let _ = live.write_text(value);
-            }
+            let _ = state.write_text_slot(world, control, value);
             // What is typed into the focused field is the person's own, and
             // it stays in front of them until focus leaves.
             if state.focused_node == Some(control)
@@ -85,9 +101,7 @@ fn settle(state: &mut MountedUIInstance, control: u32, change: TextFieldChange) 
             }
         }
         None if change.selection_moved => {
-            if let Some(mut live) = state.live_node_mut(control) {
-                live.mark_dirty(DirtyFlags::PAINT_DIRTY);
-            }
+            state.mark_dirty_slot(world, control, DirtyFlags::PAINT_DIRTY);
         }
         None => {}
     }
@@ -95,13 +109,13 @@ fn settle(state: &mut MountedUIInstance, control: u32, change: TextFieldChange) 
 }
 
 /// Abandon whatever `control` was composing.
-pub fn clear_text_composition(state: &mut MountedUIInstance, control: u32) {
-    apply_op(state, control, TextFieldOp::Compose(None));
+pub fn clear_text_composition(world: &mut World, state: &mut MountedUIInstance, control: Entity) {
+    apply_op(world, state, control, TextFieldOp::Compose(None));
 }
 
 /// Ask `control` for one thing, reporting only its new committed text.
-pub fn edit(state: &mut MountedUIInstance, control: u32, op: TextFieldOp<'_>) -> Option<String> {
-    apply_op(state, control, op).value
+pub fn edit(world: &mut World, state: &mut MountedUIInstance, control: Entity, op: TextFieldOp<'_>) -> Option<String> {
+    apply_op(world, state, control, op).value
 }
 
 /// Take focus away from `control`: the run of typing it had open ends, nothing
@@ -111,24 +125,28 @@ pub fn edit(state: &mut MountedUIInstance, control: u32, op: TextFieldOp<'_>) ->
 ///
 /// A field that was typed into shows what its binding asked for meanwhile, as
 /// Slint's field takes its bound text back once it is no longer focused.
-pub(crate) fn blur_field(state: &mut MountedUIInstance, control: u32) {
-    leave_field(state, control, TextFieldState::blur);
+pub(crate) fn blur_field(world: &mut World, state: &mut MountedUIInstance, control: Entity) {
+    leave_field(world, state, control, TextFieldState::blur);
 }
 
 /// Take focus away from `control` until a modal scope hands it back: the
 /// field is left the way [`blur_field`] leaves it, except that its selection
 /// and caret stay for [`resume_field`].
-pub(crate) fn set_aside_field(state: &mut MountedUIInstance, control: u32) {
-    leave_field(state, control, TextFieldState::set_aside);
+pub(crate) fn set_aside_field(world: &mut World, state: &mut MountedUIInstance, control: Entity) {
+    leave_field(world, state, control, TextFieldState::set_aside);
 }
 
 /// Record what `control` holds as it gains focus: the value its first
 /// `change` is measured against.
-pub(crate) fn capture_focused_commit(state: &mut MountedUIInstance, control: u32) {
-    if super::control_kind(state.view(), control) != Some(super::ControlKind::TextInput) {
+pub(crate) fn capture_focused_commit(world: &World, state: &mut MountedUIInstance, control: Entity) {
+    let is_text = {
+        let views = UIWorldViews::new(world);
+        super::control_kind(views.tree(state), control) == Some(super::ControlKind::TextInput)
+    };
+    if !is_text {
         return;
     }
-    let (committed_text, committed_number) = field_value(state, control);
+    let (committed_text, committed_number) = field_value(world, state, control);
     state.focused_field_commit = Some(FocusedFieldCommit {
         control,
         committed_text,
@@ -139,20 +157,20 @@ pub(crate) fn capture_focused_commit(state: &mut MountedUIInstance, control: u32
 /// Take what `control` holds now as committed, when it is the focused field,
 /// so a write that publishes its own `change` (or none, being programmatic)
 /// leaves nothing for the next commit to report.
-pub fn sync_committed_baseline(state: &mut MountedUIInstance, control: u32) {
+pub fn sync_committed_baseline(world: &World, state: &mut MountedUIInstance, control: Entity) {
     if state
         .focused_field_commit
         .as_ref()
         .is_some_and(|commit| commit.control == control)
     {
-        capture_focused_commit(state, control);
+        capture_focused_commit(world, state, control);
     }
 }
 
 /// Commit the focused field `control`: what it holds that differs from its
 /// last commit becomes the new commit and is returned for publishing as
 /// `change` (HTML: a text control commits on Enter and on losing focus).
-pub fn commit_focused_field(state: &mut MountedUIInstance, control: u32) -> Option<FieldCommit> {
+pub fn commit_focused_field(world: &World, state: &mut MountedUIInstance, control: Entity) -> Option<FieldCommit> {
     if !state
         .focused_field_commit
         .as_ref()
@@ -160,7 +178,8 @@ pub fn commit_focused_field(state: &mut MountedUIInstance, control: u32) -> Opti
     {
         return None;
     }
-    let (text, number) = field_value(state, control);
+    let (text, number) = field_value(world, state, control);
+    let source = UIActionSource::new(world, state, control);
     let baseline = state.focused_field_commit.as_mut()?;
     let text_changed = text != baseline.committed_text;
     let number_changed = number != baseline.committed_number;
@@ -171,47 +190,57 @@ pub fn commit_focused_field(state: &mut MountedUIInstance, control: u32) -> Opti
     baseline.committed_number = number;
     Some(FieldCommit {
         control,
-        source: UIActionSource::new(state, control),
+        source,
         text: text_changed.then_some(text),
         number: number.filter(|_| number_changed),
     })
 }
 
 /// The text `control` holds, and its number when it is a numeric field.
-fn field_value(state: &MountedUIInstance, control: u32) -> (String, Option<f32>) {
-    let text = state.direct_text_content(control).unwrap_or_default();
-    let number =
-        super::field_variant::is_numeric(state.view(), control).then(|| super::control_value(state.view(), control));
+fn field_value(world: &World, state: &MountedUIInstance, control: Entity) -> (String, Option<f32>) {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    let text = view.direct_text_content(control).unwrap_or_default();
+    let number = super::field_variant::is_numeric(view, control).then(|| super::control_value(view, control));
     (text, number)
 }
 
-fn leave_field(state: &mut MountedUIInstance, control: u32, leave: fn(&mut TextFieldState) -> TextFieldChange) {
-    super::field_variant::finish_number(state, control);
+fn leave_field(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    control: Entity,
+    leave: fn(&mut TextFieldState) -> TextFieldChange,
+) {
+    super::field_variant::finish_number(world, state, control);
     // The commit is read before bound text queued while typing is written
     // back, so the `change` a blur publishes carries what was typed.
-    if let Some(commit) = commit_focused_field(state, control) {
+    if let Some(commit) = commit_focused_field(world, state, control) {
         state.pending_field_commit = Some(commit);
     }
     state.focused_field_commit.take_if(|commit| commit.control == control);
-    if let Some(TypedField { bound: Some(text), .. }) = state.typed_field.take_if(|typed| typed.control == control)
-        && let Some(mut live) = state.live_node_mut(control)
-    {
-        let _ = live.write_text(&text);
+    if let Some(TypedField { bound: Some(text), .. }) = state.typed_field.take_if(|typed| typed.control == control) {
+        let _ = state.write_text_slot(world, control, &text);
     }
-    let Some(field) = state.text_fields.get_mut(&control) else {
+    let Some(change) = world
+        .get_component_mut::<UIControlState>(control)
+        .and_then(|c| c.text_field.as_mut())
+        .map(leave)
+    else {
         return;
     };
-    let change = leave(field);
-    settle(state, control, change);
+    settle(world, state, control, change);
 }
 
 /// Hand focus back to `control` with the selection and caret
 /// [`set_aside_field`] kept, inside whatever text it holds now.
-pub(crate) fn resume_field(state: &mut MountedUIInstance, control: u32) {
-    let value = state.direct_text_content(control).unwrap_or_default();
-    let Some(field) = state.text_fields.get_mut(&control) else {
+pub(crate) fn resume_field(world: &mut World, state: &mut MountedUIInstance, control: Entity) {
+    let value = state.direct_text_content(world, control).unwrap_or_default();
+    let Some(change) = world
+        .get_component_mut::<UIControlState>(control)
+        .and_then(|c| c.text_field.as_mut())
+        .map(|field| field.resume(&value))
+    else {
         return;
     };
-    let change = field.resume(&value);
-    settle(state, control, change);
+    settle(world, state, control, change);
 }

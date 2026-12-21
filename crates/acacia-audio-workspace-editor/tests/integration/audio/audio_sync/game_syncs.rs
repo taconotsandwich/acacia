@@ -432,7 +432,11 @@ fn a_long_list_scrolls_and_its_last_row_can_be_reached() {
     let canvas = editor.canvas(LIST).unwrap();
     let handle = |editor: &Documents, id: &str| {
         let store = editor.app.world.resource::<UIDocumentStore>();
-        store.get(canvas).unwrap().element_handle(id).unwrap()
+        store
+            .get(canvas)
+            .unwrap()
+            .element_handle(&editor.app.world, id)
+            .unwrap()
     };
     let rect = |editor: &Documents, element: UIElementId| {
         let store = editor.app.world.resource::<UIDocumentStore>();
@@ -449,10 +453,10 @@ fn a_long_list_scrolls_and_its_last_row_can_be_reached() {
         "the lists grow to the list's length instead of scrolling it"
     );
 
-    let moved = {
-        let store = editor.app.world.resource_mut::<UIDocumentStore>();
+    let moved = UIDocumentStore::with_instance_mut(&mut editor.app.world, canvas, |world, document| {
         try_presentation_scroll_into_view(
-            store.get_mut(canvas).unwrap(),
+            world,
+            document,
             None,
             canvas,
             list,
@@ -460,7 +464,8 @@ fn a_long_list_scrolls_and_its_last_row_can_be_reached() {
             UIScrollAlignment::Nearest,
         )
         .unwrap()
-    };
+    })
+    .unwrap();
     run_until_idle(&mut editor.app);
     assert!(moved, "the lists scroll to the list's end");
 

@@ -13,8 +13,10 @@ pub(super) fn rest(app: &mut App, point: [f32; 2]) {
 /// The words of the tooltip open on `entity`, and its classes, when one is.
 pub(super) fn shown(app: &App, entity: acacia_core::Entity) -> Option<(String, Vec<String>)> {
     let store = app.world.resource::<UIDocumentStore>();
-    let view = store.get(entity).unwrap().view();
-    let mut open = (0..view.len() as u32)
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let view = views.tree(store.get(entity).unwrap());
+    let mut open = view
+        .pre_order()
         .filter(|&node| view.is_open_popup(node) && view.classes(node).iter().any(|class| class == "tooltip"));
     let tooltip = open.next()?;
     assert_eq!(open.next(), None, "one tooltip at a time");
@@ -22,7 +24,7 @@ pub(super) fn shown(app: &App, entity: acacia_core::Entity) -> Option<(String, V
 }
 
 /// The words a tooltip shows.
-fn words(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
+fn words(view: acacia_ui_mount::UITreeView<'_, '_>, node: acacia_core::Entity) -> String {
     if view.classes(node).iter().any(|class| class == "tooltip-text") {
         return text(view, node);
     }
@@ -30,7 +32,7 @@ fn words(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
 }
 
 /// The text of `node` and everything inside it.
-fn text(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
+fn text(view: acacia_ui_mount::UITreeView<'_, '_>, node: acacia_core::Entity) -> String {
     let own = view.text(node).unwrap_or_default().to_owned();
     view.children(node)
         .iter()
@@ -50,7 +52,8 @@ fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &s
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
-            document.element_handle(view).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, view).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
@@ -59,7 +62,7 @@ fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &s
 
 fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
-    store.get(entity).unwrap().element_handle(id).unwrap()
+    store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
 
 /// Each transport button says what pressing it does, and a disabled one
@@ -186,7 +189,8 @@ fn splitters_offer_to_resize_on_their_own_side() {
         let side = {
             let store = app.world.resource::<UIDocumentStore>();
             let doc = store.get(entity).unwrap();
-            let view = doc.view();
+            let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+            let view = views.tree(doc);
             doc.popups
                 .iter()
                 .find(|popup| view.classes(popup.node).iter().any(|c| c == "splitter-tip"))

@@ -1,16 +1,12 @@
-//! Whether a text node holds anything CSS white-space processing keeps
-//! (CSS Text 3 §4.1). The compiler keeps every authored text node, so this
-//! one rule decides whether whitespace-only text lays out, from the
-//! `white-space` it resolves to and the box it sits in.
+//! Whether a text node holds anything CSS white-space processing keeps (CSS Text 3 §4.1).
 
+use acacia_core::Entity;
 use acacia_text::WhiteSpace;
 use acacia_ui_style::Display;
 
-use crate::mounted::MountedDom;
+use crate::ecs_dom::UITreeView;
 
-/// Whether the text node `node` holds content once its `white-space` has
-/// collapsed what it collapses.
-pub(super) fn text_contributes(view: MountedDom<'_>, node: u32) -> bool {
+pub(super) fn text_contributes(view: UITreeView<'_, '_>, node: Entity) -> bool {
     let Some(text) = view.text(node) else {
         return false;
     };
@@ -22,10 +18,7 @@ pub(super) fn text_contributes(view: MountedDom<'_>, node: u32) -> bool {
     text_has_content(text, mode)
 }
 
-/// Flexbox §4 and Grid §6 omit whitespace-only anonymous items, and CSS 2.1
-/// §17.2.1 treats whitespace-only text among table parts as `display: none`,
-/// whatever its `white-space`.
-fn in_box_that_drops_whitespace(view: MountedDom<'_>, node: u32) -> bool {
+fn in_box_that_drops_whitespace(view: UITreeView<'_, '_>, node: Entity) -> bool {
     std::iter::successors(view.parent(node), |&parent| view.parent(parent))
         .find(|&parent| view.style(parent).display != Display::Contents)
         .is_some_and(|parent| {
@@ -47,9 +40,6 @@ fn in_box_that_drops_whitespace(view: MountedDom<'_>, node: u32) -> bool {
         })
 }
 
-/// Collapsible spaces and tabs go under `normal`, `nowrap` and `pre-line`;
-/// segment breaks under `normal` and `nowrap`. Non-breaking spaces and the
-/// other Unicode spaces are never collapsible.
 fn text_has_content(text: &str, mode: WhiteSpace) -> bool {
     text.chars().any(|character| match character {
         ' ' | '\t' => mode.preserves_spaces(),

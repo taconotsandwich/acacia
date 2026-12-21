@@ -2,7 +2,7 @@
 fn static_element_ignores_insets_and_does_not_contain_absolute_child() {
     let mut tree = LayoutTree::new();
 
-    let root = tree.add_node(
+    let root = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(400.0),
@@ -21,7 +21,7 @@ fn static_element_ignores_insets_and_does_not_contain_absolute_child() {
     };
     outer_style.inset.left = LengthPercentageAuto::Px(20.0);
     outer_style.inset.top = LengthPercentageAuto::Px(30.0);
-    let outer = tree.add_node(computed_to_taffy(&outer_style), 1);
+    let outer = tree.add_test_node(computed_to_taffy(&outer_style), 1);
 
     let mut static_mid_style = ComputedStyle {
         display: Display::Block,
@@ -32,7 +32,7 @@ fn static_element_ignores_insets_and_does_not_contain_absolute_child() {
     };
     static_mid_style.inset.left = LengthPercentageAuto::Px(99.0);
     static_mid_style.inset.top = LengthPercentageAuto::Px(77.0);
-    let static_mid = tree.add_node(computed_to_taffy(&static_mid_style), 2);
+    let static_mid = tree.add_test_node(computed_to_taffy(&static_mid_style), 2);
 
     let mut abs_style = ComputedStyle {
         display: Display::Block,
@@ -43,7 +43,7 @@ fn static_element_ignores_insets_and_does_not_contain_absolute_child() {
     };
     abs_style.inset.left = LengthPercentageAuto::Px(10.0);
     abs_style.inset.top = LengthPercentageAuto::Px(5.0);
-    let abs = tree.add_node(computed_to_taffy(&abs_style), 3);
+    let abs = tree.add_test_node(computed_to_taffy(&abs_style), 3);
 
     tree.add_child(root, outer);
     tree.add_child(outer, static_mid);
@@ -67,7 +67,7 @@ fn static_element_ignores_insets_and_does_not_contain_absolute_child() {
 fn fixed_containing_block_respects_transform_perspective_filter_and_top_layer() {
     let mut tree = LayoutTree::new();
 
-    let root = tree.add_node(
+    let root = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(800.0),
@@ -77,7 +77,7 @@ fn fixed_containing_block_respects_transform_perspective_filter_and_top_layer() 
         0,
     );
 
-    let rel_parent = tree.add_node(
+    let rel_parent = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             position: Position::Relative,
@@ -97,7 +97,7 @@ fn fixed_containing_block_respects_transform_perspective_filter_and_top_layer() 
     };
     fixed_style.inset.left = LengthPercentageAuto::Px(15.0);
     fixed_style.inset.top = LengthPercentageAuto::Px(12.0);
-    let fixed_untrapped = tree.add_node(computed_to_taffy(&fixed_style), 2);
+    let fixed_untrapped = tree.add_test_node(computed_to_taffy(&fixed_style), 2);
 
     let mut filter_style = ComputedStyle {
         display: Display::Block,
@@ -109,11 +109,11 @@ fn fixed_containing_block_respects_transform_perspective_filter_and_top_layer() 
     };
     assert!(establishes_fixed_containing_block(&filter_style));
     filter_style.backdrop_filter = acacia_ui_style::FilterList::NONE;
-    let fx_parent = tree.add_node(computed_to_taffy(&filter_style), 3);
+    let fx_parent = tree.add_test_node(computed_to_taffy(&filter_style), 3);
     tree.set_establishes_fixed_containing_block(fx_parent, true);
 
-    let fixed_trapped = tree.add_node(computed_to_taffy(&fixed_style), 4);
-    let top_layer = tree.add_node(computed_to_taffy(&fixed_style), 5);
+    let fixed_trapped = tree.add_test_node(computed_to_taffy(&fixed_style), 4);
+    let top_layer = tree.add_test_node(computed_to_taffy(&fixed_style), 5);
     tree.set_top_layer(top_layer, true);
 
     tree.add_child(root, rel_parent);
@@ -158,7 +158,7 @@ fn fixed_containing_block_respects_transform_perspective_filter_and_top_layer() 
 fn hoisted_absolute_child_is_placed_against_containing_block_not_static_parent() {
     let mut tree = LayoutTree::new();
 
-    let root = tree.add_node(
+    let root = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(300.0),
@@ -176,9 +176,9 @@ fn hoisted_absolute_child_is_placed_against_containing_block_not_static_parent()
         ..Default::default()
     };
     cb_style.inset.left = LengthPercentageAuto::Px(10.4);
-    let cb = tree.add_node(computed_to_taffy(&cb_style), 1);
+    let cb = tree.add_test_node(computed_to_taffy(&cb_style), 1);
 
-    let static_mid = tree.add_node(
+    let static_mid = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             margin: Sides {
@@ -200,7 +200,7 @@ fn hoisted_absolute_child_is_placed_against_containing_block_not_static_parent()
         ..Default::default()
     };
     abs_style.inset.left = LengthPercentageAuto::Px(0.4);
-    let abs = tree.add_node(computed_to_taffy(&abs_style), 3);
+    let abs = tree.add_test_node(computed_to_taffy(&abs_style), 3);
 
     tree.add_child(root, cb);
     tree.add_child(cb, static_mid);
@@ -219,7 +219,7 @@ fn hoisted_absolute_child_is_placed_against_containing_block_not_static_parent()
 #[test]
 fn top_layer_dialog_with_inset_zero_margin_auto_and_fit_content_centers_around_content() {
     let mut tree = LayoutTree::new();
-    let root = tree.add_node(
+    let root = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(400.0),
@@ -239,10 +239,10 @@ fn top_layer_dialog_with_inset_zero_margin_auto_and_fit_content_centers_around_c
         height: LengthPercentageAuto::FitContent,
         ..Default::default()
     };
-    let dialog = tree.add_node(computed_to_taffy(&dialog_style), 1);
+    let dialog = tree.add_test_node(computed_to_taffy(&dialog_style), 1);
     tree.set_top_layer(dialog, true);
 
-    let body = tree.add_node(
+    let body = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(100.0),
@@ -266,7 +266,7 @@ fn top_layer_dialog_with_inset_zero_margin_auto_and_fit_content_centers_around_c
 #[test]
 fn non_modal_dialog_centers_inline_at_static_block_position_with_border_and_padding() {
     let mut tree = LayoutTree::new();
-    let root = tree.add_node(
+    let root = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(400.0),
@@ -277,7 +277,7 @@ fn non_modal_dialog_centers_inline_at_static_block_position_with_border_and_padd
     );
     tree.set_root(root);
 
-    let before = tree.add_node(
+    let before = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(400.0),
@@ -304,10 +304,10 @@ fn non_modal_dialog_centers_inline_at_static_block_position_with_border_and_padd
         padding: Sides::all(LengthPercentage::Px(16.0)),
         ..Default::default()
     };
-    let dialog = tree.add_node(computed_to_taffy(&dialog_style), 2);
+    let dialog = tree.add_test_node(computed_to_taffy(&dialog_style), 2);
     tree.set_top_layer(dialog, true);
 
-    let body = tree.add_node(
+    let body = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(100.0),
@@ -333,7 +333,7 @@ fn non_modal_dialog_centers_inline_at_static_block_position_with_border_and_padd
 #[test]
 fn top_layer_modal_dialog_resolves_calc_max_size_against_viewport() {
     let mut tree = LayoutTree::new();
-    let root = tree.add_node(
+    let root = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(400.0),
@@ -374,10 +374,10 @@ fn top_layer_modal_dialog_resolves_calc_max_size_against_viewport() {
         overflow_y: Overflow::Auto,
         ..Default::default()
     };
-    let dialog = tree.add_node(computed_to_taffy(&dialog_style), 1);
+    let dialog = tree.add_test_node(computed_to_taffy(&dialog_style), 1);
     tree.set_top_layer(dialog, true);
 
-    let big_body = tree.add_node(
+    let big_body = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(600.0),

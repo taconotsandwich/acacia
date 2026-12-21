@@ -49,16 +49,15 @@ fn a_popup_of_a_canvas_drawn_under_another_is_over_that_one() {
     settle(&mut world);
     mount_controls(&mut world, host, panel);
     let list = node_index(&world, under, "#list");
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(under)
-        .expect("the canvas is mounted")
-        .open_popup(
+    with_canvas_mut(&mut world, under, |world, state| {
+        state.open_popup(
+            world,
             list,
             UIPopupAnchor::Point([10.0, 10.0]),
             BELOW,
             acacia_ui_mount::UIPopupBehavior::default(),
         );
+    });
     settle(&mut world);
 
     // The list is at (102, 82) on the window and 100 by 120, inside the box

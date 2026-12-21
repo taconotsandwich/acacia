@@ -29,7 +29,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `value`, `arena` | Wire values to mounted values and back; `UIMessageArena`, `arena_str`, `arena_slice` |
 | `project`, `snapshot` | Projects declared elements into `UIDocumentSnapshot` (including root `UIElementId`); `UIPresentationSnapshot`; `UIScriptCommandResults` |
 | `systems` | `ui_script_command_system`, `ui_script_snapshot_system` |
-| `direct` | `execute_presentation_message`, `apply_presentation_messages`, `canvas_owns_element`, `canvas_owns_listener`, `remove_listeners_of` |
+| `direct` | `execute_presentation_message`, `apply_presentation_messages`, `add_canvas_event_listener`, `remove_canvas_event_listener`, `canvas_owns_element`, `canvas_owns_listener`, `remove_listeners_of` |
 | `proxy` | `UIPresentationProxy`, `UIPresentationProxyBinding`, `UIProxyError`; `src/proxy/forward.rs` holds `UIPresentationForwarder`, `UIPresentationForward`, `ForwardedUIEvent` |
 | `rows` | `UICollectionRows`, `UICollectionRow`: publish keyed rows only when changed |
 

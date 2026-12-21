@@ -11,52 +11,69 @@ use acacia_ui_style::LengthPercentageAuto;
 /// hook can shape.
 pub fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_core::Entity) {
     let mut dom = DomTree::new(); // root index 0 ("html")
-    let text_idx = dom.add_text(0, text);
-    let children: Vec<Vec<u32>> = dom.nodes.iter().map(|node| node.children.clone()).collect();
-
-    let mut state = MountedUIInstance::new(
-        std::sync::Arc::new(crate::test_support::from_dom(dom, Vec::new())),
-        None,
-    );
-    {
-        let mut root = state.live_node_mut(0).unwrap();
-        let style = &mut root.state_mut().computed_style;
-        style.display = Display::Flex;
-        style.flex_direction = acacia_ui_style::FlexDirection::Column;
-        style.width = LengthPercentageAuto::Px(width);
-        style.height = LengthPercentageAuto::Auto;
-    }
-    {
-        let mut text = state.live_node_mut(text_idx).unwrap();
-        let style = &mut text.state_mut().computed_style;
-        style.width = LengthPercentageAuto::Auto;
-        style.height = LengthPercentageAuto::Auto;
-    }
-
-    for i in 0..state.node_count() as u32 {
-        let style = computed_to_taffy(state.style(i));
-        let id = state.layout_tree.add_node(style, i);
-        state.live_node_mut(i).unwrap().state_mut().taffy_node = Some(id);
-    }
-    for (i, own) in children.iter().enumerate() {
-        let parent_taffy = state.view().live_node(i as u32).unwrap().state().taffy_node;
-        for &child in own {
-            let child_taffy = state.view().live_node(child).unwrap().state().taffy_node;
-            if let (Some(p), Some(c)) = (parent_taffy, child_taffy) {
-                state.layout_tree.add_child(p, c);
-            }
-        }
-    }
-    state.mark_all_dirty(DirtyFlags::all());
-    state.needs_full_rebuild = false;
-    state.reference_resolution = [960.0, 540.0];
-    state.depth_test = false;
+    let _ = dom.add_text(0, text);
 
     let mut world = World::new();
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
     world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
+
+    let mut state = MountedUIInstance::mount(
+        &mut world,
+        entity,
+        std::sync::Arc::new(crate::test_support::from_dom(dom, Vec::new())),
+        None,
+    );
+    let root = state.root();
+    let text_entity = world
+        .get::<acacia_ecs::Children>(root)
+        .expect("root has text child")
+        .0[0];
+    {
+        let style = &mut world
+            .get_component_mut::<crate::components::UIComputedStyle>(root)
+            .unwrap()
+            .computed;
+        style.display = Display::Flex;
+        style.flex_direction = acacia_ui_style::FlexDirection::Column;
+        style.width = LengthPercentageAuto::Px(width);
+        style.height = LengthPercentageAuto::Auto;
+    }
+    {
+        let style = &mut world
+            .get_component_mut::<crate::components::UIComputedStyle>(text_entity)
+            .unwrap()
+            .computed;
+        style.width = LengthPercentageAuto::Auto;
+        style.height = LengthPercentageAuto::Auto;
+    }
+
+    let nodes = [root, text_entity];
+    for node in nodes {
+        let style = computed_to_taffy(&state.style(&world, node));
+        let id = state.layout_tree.add_node(style, node);
+        world
+            .get_component_mut::<crate::components::UILayoutState>(node)
+            .unwrap()
+            .taffy_node = Some(id);
+    }
+    let parent_taffy = world
+        .get::<crate::components::UILayoutState>(root)
+        .unwrap()
+        .taffy_node
+        .unwrap();
+    let child_taffy = world
+        .get::<crate::components::UILayoutState>(text_entity)
+        .unwrap()
+        .taffy_node
+        .unwrap();
+    state.layout_tree.add_child(parent_taffy, child_taffy);
+    state.mark_all_dirty(&mut world, DirtyFlags::all());
+    state.needs_full_rebuild = false;
+    state.reference_resolution = [960.0, 540.0];
+    state.depth_test = false;
+
     world
         .get_resource_mut::<UIDocumentStore>()
         .unwrap()
@@ -64,15 +81,23 @@ pub fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_co
     (world, entity)
 }
 
-pub fn text_child_idx() -> u32 {
-    1
+pub fn text_child_idx(world: &World, canvas_entity: acacia_core::Entity) -> acacia_core::Entity {
+    let root = canvas(world, canvas_entity).root();
+    world
+        .get::<acacia_ecs::Children>(root)
+        .expect("root has text child")
+        .0[0]
 }
 
-pub fn scaled_overlay_state(reference_resolution: [f32; 2]) -> MountedUIInstance {
+pub fn scaled_overlay_state(reference_resolution: [f32; 2]) -> (World, MountedUIInstance) {
     let document = crate::test_support::document(
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
     );
-    build_canvas_state_from_doc(
+    let mut world = World::new();
+    let canvas_entity = world.spawn();
+    let state = build_canvas_state_from_doc(
+        &mut world,
+        canvas_entity,
         &document,
         None,
         UICanvasBuildConfig {
@@ -92,5 +117,6 @@ pub fn scaled_overlay_state(reference_resolution: [f32; 2]) -> MountedUIInstance
             face_camera: false,
             clock: acacia_core::ClockId::REAL,
         },
-    )
+    );
+    (world, state)
 }

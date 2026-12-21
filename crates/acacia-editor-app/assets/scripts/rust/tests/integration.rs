@@ -101,24 +101,23 @@ fn position_source(app: &App, thread: &SessionThread, entity: acacia_core::Entit
         .unwrap_or_else(|| panic!("position field missing: {:?}", panel.rows));
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let view = document.element_handle("inspector-fields").unwrap();
+    let view = document.element_handle(&app.world, "inspector-fields").unwrap();
     let field = document
         .collection_item_handle(
+            &app.world,
             view,
             &acacia_ui_mount::UISelectionKey::Text(row.key.clone()),
             "field-channel-0",
         )
         .unwrap();
-    acacia_ui_mount::UIActionSource::new(document, document.resolve(field).unwrap())
+    acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, field).unwrap())
 }
 
 fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mount::UIActionSource, value: &str) {
-    {
-        let mut store = app.world.resources().borrow_mut::<UIDocumentStore>().unwrap();
+    app.world.resource_scope::<UIDocumentStore, _>(|world, store| {
         let document = store.get_mut(entity).unwrap();
-        acacia_ui_mount::set_presentation_text(document, source.element, value).unwrap();
-        let mut queue = app
-            .world
+        acacia_ui_mount::set_presentation_text(world, document, source.element, value).unwrap();
+        let mut queue = world
             .resources()
             .borrow_mut::<acacia_events::EngineEventQueue>()
             .unwrap();
@@ -126,6 +125,7 @@ fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mou
         let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
         let value = stream.push_text(value).unwrap();
         assert!(stream.push_mounted(
+            world,
             document,
             entity,
             source.clone(),
@@ -136,7 +136,7 @@ fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mou
                 acacia_ui_api::UIValue::text(value)
             ))
         ));
-    }
+    });
     while acacia_ui_mount::action_events::dispatch::dispatch_next(&mut app.world).is_some() {}
     run_until_idle(app);
 }
@@ -167,6 +167,7 @@ fn finish_field(
         queue.begin_frame();
         let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
         assert!(stream.push_mounted(
+            &app.world,
             document,
             entity,
             source,

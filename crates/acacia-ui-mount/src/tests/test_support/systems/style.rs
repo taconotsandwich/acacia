@@ -6,8 +6,15 @@ pub fn empty_doc(css_hrefs: Vec<String>) -> crate::CompiledUIDocument {
     crate::test_support::document(&format!("<!DOCTYPE html><html><head>{links}</head><body></body></html>"))
 }
 
-pub fn build_test_state(doc: &crate::CompiledUIDocument, key: Option<&str>) -> MountedUIInstance {
+pub fn build_test_state_on(
+    world: &mut World,
+    canvas: acacia_core::Entity,
+    doc: &crate::CompiledUIDocument,
+    key: Option<&str>,
+) -> MountedUIInstance {
     build_canvas_state_from_doc(
+        world,
+        canvas,
         doc,
         key,
         UICanvasBuildConfig {
@@ -30,16 +37,22 @@ pub fn build_test_state(doc: &crate::CompiledUIDocument, key: Option<&str>) -> M
     )
 }
 
+pub fn build_test_state(doc: &crate::CompiledUIDocument, key: Option<&str>) -> (World, MountedUIInstance) {
+    let mut world = World::new();
+    let canvas = world.spawn();
+    let state = build_test_state_on(&mut world, canvas, doc, key);
+    (world, state)
+}
 
 pub fn changed_linked_document_replacement_reuses_key_and_requests_relative_css() {
     let original = empty_doc(vec!["old.css".to_string()]);
-    let mut state = build_test_state(&original, Some("ui/menu.html"));
+    let (mut world, mut state) = build_test_state(&original, Some("ui/menu.html"));
     state.pending_css_keys.clear();
 
     let changed = crate::test_support::document(
         r#"<!DOCTYPE html><html><head><link rel="stylesheet" href="theme.css"></head><body>changed</body></html>"#,
     );
-    let _ = replace_canvas_state_document(&mut state, &changed);
+    let _ = replace_canvas_state_document(&mut world, &mut state, &changed);
 
     assert_eq!(state.pending_css_keys, vec!["ui/theme.css".to_string()]);
     assert_eq!(state.external_css_keys, state.pending_css_keys);

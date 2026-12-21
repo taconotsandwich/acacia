@@ -67,7 +67,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
     let first = fixture.handle("first");
     assert_eq!(
         fixture.state().focused_node,
-        Some(fixture.state().resolve(first).unwrap())
+        Some(fixture.state().resolve(&fixture.app.world, first).unwrap())
     );
     assert_eq!(
         fixture
@@ -83,7 +83,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
     assert_eq!(poll_and_route(fixture, None), None);
     assert_eq!(
         fixture.state().focused_node,
-        Some(fixture.state().resolve(first).unwrap())
+        Some(fixture.state().resolve(&fixture.app.world, first).unwrap())
     );
     assert!(
         !fixture
@@ -94,7 +94,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
     assert_eq!(poll_and_route(fixture, Some(false)), Some(ActionPhase::Canceled));
     assert_eq!(
         fixture.state().focused_node,
-        Some(fixture.state().resolve(first).unwrap())
+        Some(fixture.state().resolve(&fixture.app.world, first).unwrap())
     );
     assert!(
         !fixture
@@ -146,14 +146,11 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<Action
             .remove_resource::<acacia_events::EngineEventQueue>()
             .unwrap();
         let mut sink = UIActionSink::new(&mut queue);
-        let state = fixture
-            .app
-            .world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(fixture.secondary)
-            .unwrap();
-        let moved = move_presentation_focus(state, Some(&mut sink), fixture.secondary, UIFocusDirection::Up);
-        assert_eq!(moved, Some(state.element_handle("first").unwrap()));
+        UIDocumentStore::with_instance_mut(&mut fixture.app.world, fixture.secondary, |world, state| {
+            let moved = move_presentation_focus(world, state, Some(&mut sink), fixture.secondary, UIFocusDirection::Up);
+            assert_eq!(moved, Some(state.element_handle(world, "first").unwrap()));
+        })
+        .unwrap();
         fixture.app.world.insert_resource(queue);
     }
     Some(phase)

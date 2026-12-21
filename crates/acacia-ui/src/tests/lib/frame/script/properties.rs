@@ -46,7 +46,7 @@ fn offset(x: UILengthPercentage, y: UILengthPercentage) -> UIPropertyValue {
 }
 
 fn direct_results(
-    world: &World,
+    world: &mut World,
     write: impl FnOnce(&mut acacia_ui_api::UIMessageWriter) -> Vec<acacia_ui_api::UIPresentationCommandData>,
 ) -> Vec<Result<UICommandResultValueData, UICommandError>> {
     let input = batch(write);
@@ -149,7 +149,7 @@ fn scroll_offset_and_read_only_control_properties_honor_their_wire_contracts() {
     frame(&mut world);
     assert_eq!(served(&world, scroll), UICommandResultValueData::None);
 
-    let wire = direct_results(&world, |_| {
+    let wire = direct_results(&mut world, |_| {
         vec![
             acacia_ui_api::UIPresentationCommandData::WriteControlProperty(
                 acacia_ui_api::UICommandTargetValue {
@@ -177,13 +177,11 @@ fn scroll_offset_and_read_only_control_properties_honor_their_wire_contracts() {
     );
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
-    let scrolled = state.resolve(view).expect("the handle is live");
-    assert_eq!(
-        state.view().live_node(scrolled).unwrap().state().scroll_offset,
-        [0.0, 30.0]
-    );
-    let input = state.resolve(field).expect("the handle is live");
-    assert_eq!(state.value_at(input, "readonly"), Some("true"));
+    let scrolled = state.resolve(&world, view).expect("the handle is live");
+    let views = UIWorldViews::new(&world);
+    assert_eq!(views.tree(state).scroll_offset(scrolled), [0.0, 30.0]);
+    let input = state.resolve(&world, field).expect("the handle is live");
+    assert_eq!(state.value_at(&world, input, "readonly").as_deref(), Some("true"));
 }
 
 #[test]
@@ -233,7 +231,7 @@ fn text_ranges_are_written_through_typed_commands_and_never_read() {
         refused(&world, off_field),
         UICommandError::PropertyNotWritable
     );
-    let read = direct_results(&world, |_| {
+    let read = direct_results(&mut world, |_| {
         vec![acacia_ui_api::UIPresentationCommandData::ReadControlProperty(
             acacia_ui_api::UICommandTargetProperty {
                 command: UICommandId::new(1),
@@ -245,13 +243,13 @@ fn text_ranges_are_written_through_typed_commands_and_never_read() {
     assert_eq!(read, vec![Err(UICommandError::PropertyNotReadable)]);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    let node = state.resolve(field).unwrap();
+    let node = state.resolve(&world, field).unwrap();
+    let views = UIWorldViews::new(&world);
     assert_eq!(
-        state
-            .view()
-            .live_node(node)
+        views
+            .tree(state)
+            .control_component(node)
             .unwrap()
-            .state()
             .text_ranges
             .iter()
             .map(|range| (range.source.start, range.source.end))
@@ -265,7 +263,7 @@ fn text_ranges_are_written_through_typed_commands_and_never_read() {
 fn a_refusal_says_which_part_of_the_request_was_wrong() {
     use acacia_ui_api::{UICommandTargetProperty, UICommandTargetValue, UIPresentationCommandData as Cmd};
 
-    let (world, canvas) = world(CONTROLS);
+    let (mut world, canvas) = world(CONTROLS);
     let caption = element(&world, canvas, "caption");
     let switch = element(&world, canvas, "switch");
     let nothing = UIPropertyId::new(999_999);
@@ -294,7 +292,7 @@ fn a_refusal_says_which_part_of_the_request_was_wrong() {
         })
     };
 
-    let unknown = direct_results(&world, |_| {
+    let unknown = direct_results(&mut world, |_| {
         vec![
             get(1, caption, nothing),
             set(2, caption, nothing, boolean(true)),
@@ -304,8 +302,8 @@ fn a_refusal_says_which_part_of_the_request_was_wrong() {
             clear(6, caption, width),
         ]
     });
-    let unreadable = direct_results(&world, |_| vec![get(1, caption, UIPropertyId::SCROLL_OFFSET)]);
-    let unwritable = direct_results(&world, |writer| {
+    let unreadable = direct_results(&mut world, |_| vec![get(1, caption, UIPropertyId::SCROLL_OFFSET)]);
+    let unwritable = direct_results(&mut world, |writer| {
         let class = UIPropertyValue::new(UIPropertyValueData::String(writer.push_str("loud").unwrap()));
         vec![
             set(1, caption, UIPropertyId::FOCUS_WITHIN, boolean(true)),
@@ -316,16 +314,15 @@ fn a_refusal_says_which_part_of_the_request_was_wrong() {
             set(6, caption, UIPropertyId::CHECKED, boolean(true)),
         ]
     });
-    let wrong_kind = direct_results(&world, |_| {
+    let wrong_kind = direct_results(&mut world, |_| {
         vec![
             set(1, switch, UIPropertyId::CHECKED, number(1.0)),
             get(2, caption, UIPropertyId::CHECKED),
         ]
     });
-    let mut world = world;
     let nan = queue(&mut world, |commands| commands.set_number(switch, f64::NAN));
     frame(&mut world);
-    let gone = direct_results(&world, |_| vec![get(1, UIElementId::NONE, UIPropertyId::TEXT)]);
+    let gone = direct_results(&mut world, |_| vec![get(1, UIElementId::NONE, UIPropertyId::TEXT)]);
 
     for outcome in unknown {
         assert_eq!(outcome, Err(UICommandError::UnknownProperty));
@@ -345,7 +342,7 @@ fn a_refusal_says_which_part_of_the_request_was_wrong() {
 
 #[test]
 fn a_direct_answer_owns_what_the_property_it_carries_names() {
-    let (world, canvas) = world(PRESENTED);
+    let (mut world, canvas) = world(PRESENTED);
     let note = element(&world, canvas, "note");
     let read = batch(|_| {
         vec![acacia_ui_api::UIPresentationCommandData::ReadControlProperty(
@@ -356,7 +353,7 @@ fn a_direct_answer_owns_what_the_property_it_carries_names() {
             },
         )]
     });
-    let answer = crate::execute_presentation_message(&world, &read, &mut |_| None).expect("the batch decodes");
+    let answer = crate::execute_presentation_message(&mut world, &read, &mut |_| None).expect("the batch decodes");
     let message = acacia_ui_api::UIMessage::parse(&answer).expect("the answer is a message");
     let root: acacia_ui_api::UIDirectResult = message.root().expect("a direct result");
     let result = message.element(root.results, 0).expect("one result");
@@ -502,7 +499,7 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
     let read_prop = |world: &World, name: &str| {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
-        let node = state.resolve(card).unwrap();
+        let node = state.resolve(world, card).unwrap();
         state.material_property_in_world(node, world, name)
     };
 

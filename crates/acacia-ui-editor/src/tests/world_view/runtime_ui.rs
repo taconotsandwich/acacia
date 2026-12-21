@@ -17,11 +17,14 @@ fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
     let document = acacia_editor_test_support::ui_documents::document(
         r#"<!DOCTYPE html><html><body><section><div id="play">new asset</div></section></body></html>"#,
     );
-    let mut live = acacia_ui_mount::MountedUIInstance::new(std::sync::Arc::new(document), None);
-    let play = live.element_handle("play").unwrap();
-    acacia_ui_mount::set_presentation_text(&mut live, play, "live text").unwrap();
-    acacia_ui_mount::set_presentation_class(&mut live, play, "live", true).unwrap();
-    let presentation = acacia_ui_mount::snapshot::capture(&live).unwrap();
+    let mut live_world = acacia_ecs::World::new();
+    let live_canvas = live_world.spawn();
+    let mut live =
+        acacia_ui_mount::MountedUIInstance::mount(&mut live_world, live_canvas, std::sync::Arc::new(document), None);
+    let play = live.element_handle(&live_world, "play").unwrap();
+    acacia_ui_mount::set_presentation_text(&mut live_world, &mut live, play, "live text").unwrap();
+    acacia_ui_mount::set_presentation_class(&mut live_world, &mut live, play, "live", true).unwrap();
+    let presentation = acacia_ui_mount::snapshot::capture(&live_world, &live).unwrap();
     renderer
         .apply_runtime_ui_snapshots(&[PlayUICanvasSnapshot { node_id, presentation }])
         .unwrap();
@@ -33,12 +36,15 @@ fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
         .unwrap();
     let state = store.get(entity).unwrap();
     assert_eq!(state.document.bytes(), live.document.bytes());
-    let play = state.element_handle("play").unwrap();
-    assert_eq!(acacia_ui_mount::presentation_text(state, play).unwrap(), "live text");
+    let play = state.element_handle(&renderer.app.world, "play").unwrap();
+    assert_eq!(
+        acacia_ui_mount::presentation_text(&renderer.app.world, state, play).unwrap(),
+        "live text"
+    );
+    let views = acacia_ui_mount::UIWorldViews::new(&renderer.app.world);
+    let view = views.tree(state);
     assert!(
-        state
-            .view()
-            .classes(state.resolve(play).unwrap())
+        view.classes(state.resolve(&renderer.app.world, play).unwrap())
             .iter()
             .any(|class| class == "live")
     );

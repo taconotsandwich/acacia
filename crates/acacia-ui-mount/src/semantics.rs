@@ -25,6 +25,7 @@ mod derive;
 mod table;
 mod tree;
 
+use acacia_core::Entity;
 use acacia_ui_api::UIElementId;
 
 /// The authored attribute that names an element's role.
@@ -277,8 +278,8 @@ pub struct UISemanticNode {
     pub table: Option<acacia_window::WindowAccessibilityTableInfo>,
     /// The identity every public surface addresses this element by.
     pub id: UIElementId,
-    /// The mounted node this was derived from, for an in-process consumer.
-    pub node: u32,
+    /// The mounted entity this was derived from, for an in-process consumer.
+    pub node: Entity,
     pub role: UISemanticRole,
     /// What the element is called, or `None` when it is unnamed.
     pub name: Option<String>,

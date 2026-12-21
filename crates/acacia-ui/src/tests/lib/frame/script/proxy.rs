@@ -98,15 +98,15 @@ fn a_write_recorded_by_a_proxy_changes_the_world_once_applied() {
     assert!(proxy.take_recorded().is_empty(), "a batch is handed over once");
     let text = |world: &World| {
         acacia_ui_mount::presentation_text(
+            world,
             world.resource::<UIDocumentStore>().get(canvas).unwrap(),
             note,
         )
         .unwrap()
-        .to_owned()
     };
     assert_eq!(text(&world), "old", "the proxy never touches the world");
 
-    apply_presentation_messages(&world, &recorded);
+    apply_presentation_messages(&mut world, &recorded);
     frame(&mut world);
     assert_eq!(text(&world), "new");
 }

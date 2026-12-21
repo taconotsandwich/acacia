@@ -10,6 +10,7 @@ use acacia_window::PRIMARY_WINDOW_ID;
 use super::canvas;
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use crate::systems::ui_canvas_sync_system;
+use crate::test_support::systems::with_canvas_mut;
 use crate::{UIDocumentStore, UIHandleRefusal};
 
 const FIRST_PAGE: &str = r#"<!DOCTYPE html><html><body><p id="first-marker">first</p><input id="query">
@@ -73,35 +74,33 @@ fn sync(world: &mut World) {
 #[test]
 fn a_canvas_pointed_at_another_document_mounts_it_as_a_first_mount() {
     let (mut world, entity, _, second) = browser();
-    let (instance, query) = {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        let query = state.element_handle("query").unwrap();
-        crate::set_presentation_text(state, query, "typed").unwrap();
-        state.focused_node = Some(state.resolve(query).unwrap());
-        let menu = state.element_handle("menu").unwrap();
-        assert!(crate::try_presentation_open_popup(state, None, entity, menu, None).unwrap());
+    let (instance, query) = with_canvas_mut(&mut world, entity, |world, state| {
+        let query = state.element_handle(world, "query").unwrap();
+        crate::set_presentation_text(world, state, query, "typed").unwrap();
+        state.focused_node = Some(state.resolve(world, query).unwrap());
+        let menu = state.element_handle(world, "menu").unwrap();
+        assert!(crate::try_presentation_open_popup(world, state, None, entity, menu, None).unwrap());
         (state.document_instance(), query)
-    };
+    });
 
     point_at(&mut world, entity, second);
     sync(&mut world);
 
     let state = canvas(&world, entity);
     assert!(
-        state.element_handle("second-marker").is_some(),
+        state.element_handle(&world, "second-marker").is_some(),
         "the new document is mounted"
     );
     assert!(
-        state.element_handle("first-marker").is_none(),
+        state.element_handle(&world, "first-marker").is_none(),
         "the old document is gone"
     );
     assert_ne!(state.document_instance(), instance, "the new mount is a fresh instance");
-    assert_eq!(state.resolve(query), Err(UIHandleRefusal::ForeignInstance));
+    assert_eq!(state.resolve(&world, query), Err(UIHandleRefusal::Stale));
     assert_eq!(state.focused_node, None, "focus held in the old document is released");
     assert!(state.popups.is_empty(), "popups open in the old document are closed");
-    let new_query = state.element_handle("query").unwrap();
-    assert_eq!(crate::presentation_text(&state, new_query).unwrap(), "");
+    let new_query = state.element_handle(&world, "query").unwrap();
+    assert_eq!(crate::presentation_text(&world, &state, new_query).unwrap(), "");
     let instance = state.document_instance();
     drop(state);
 
@@ -126,9 +125,9 @@ fn a_canvas_pointed_at_a_document_not_yet_loaded_stays_unmounted_until_it_is() {
         .resource_mut::<crate::UIDocumentAssets>()
         .insert(third, crate::test_support::document(SECOND_PAGE));
     sync(&mut world);
-    assert!(canvas(&world, entity).element_handle("second-marker").is_some());
+    assert!(canvas(&world, entity).element_handle(&world, "second-marker").is_some());
 
     point_at(&mut world, entity, first);
     sync(&mut world);
-    assert!(canvas(&world, entity).element_handle("first-marker").is_some());
+    assert!(canvas(&world, entity).element_handle(&world, "first-marker").is_some());
 }

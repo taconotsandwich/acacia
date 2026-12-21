@@ -52,22 +52,23 @@ fn live_panel_fixture() -> (
 fn element_visible(app: &App, entity: acacia_core::Entity, id: &str) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let handle = document.element_handle(id).unwrap();
-    !acacia_ui_mount::presentation_hidden(document, handle).unwrap()
+    let handle = document.element_handle(&app.world, id).unwrap();
+    !acacia_ui_mount::presentation_hidden(&app.world, document, handle).unwrap()
 }
 
 fn element_text(app: &App, entity: acacia_core::Entity, id: &str) -> String {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let handle = document.element_handle(id).unwrap();
-    acacia_ui_mount::presentation_text(document, handle).unwrap()
+    let handle = document.element_handle(&app.world, id).unwrap();
+    acacia_ui_mount::presentation_text(&app.world, document, handle).unwrap()
 }
 
 fn element_classes(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> Vec<String> {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let node = document.resolve(element).unwrap();
-    document.view().classes(node).to_vec()
+    let node = document.resolve(&app.world, element).unwrap();
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    views.tree(document).classes(node).to_vec()
 }
 
 fn row_number(app: &App, entity: acacia_core::Entity, group: &str, key: &str, field: &str) -> f64 {
@@ -182,7 +183,11 @@ fn graph_panel_shows_live_node_edge_overlay_and_target_picker_during_play() {
 
     let button = {
         let store = app.world.resource::<UIDocumentStore>();
-        store.get(entity).unwrap().element_handle("graph-debug-target").unwrap()
+        store
+            .get(entity)
+            .unwrap()
+            .element_handle(&app.world, "graph-debug-target")
+            .unwrap()
     };
     let button_point = element_center(&app, entity, button);
     click_at(&mut app, button_point);
@@ -313,7 +318,11 @@ fn graph_panel_dims_surface_and_shows_stale_banner_on_revision_mismatch() {
 
     let surface = {
         let store = app.world.resource::<UIDocumentStore>();
-        store.get(entity).unwrap().element_handle("graph-surface").unwrap()
+        store
+            .get(entity)
+            .unwrap()
+            .element_handle(&app.world, "graph-surface")
+            .unwrap()
     };
     let surface_classes = element_classes(&app, entity, surface);
     assert!(

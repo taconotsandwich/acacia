@@ -99,7 +99,11 @@ fn shown(backend: &RuntimePlayBackend, elements: &[&str]) -> Vec<String> {
     let [snapshot] = snapshots.as_slice() else {
         return Vec::new();
     };
-    let mut mirrored = acacia_ui_mount::MountedUIInstance::new(
+    let mut world = acacia_ecs::World::new();
+    let canvas = world.spawn();
+    let mut mirrored = acacia_ui_mount::MountedUIInstance::mount(
+        &mut world,
+        canvas,
         Arc::new(
             acacia_ui_core::CompiledUIDocument::from_bytes(&compiled_ui_document(
                 "<!DOCTYPE html><html><body></body></html>",
@@ -108,10 +112,10 @@ fn shown(backend: &RuntimePlayBackend, elements: &[&str]) -> Vec<String> {
         ),
         None,
     );
-    acacia_ui_mount::snapshot::restore(&mut mirrored, &snapshot.presentation).unwrap();
+    acacia_ui_mount::snapshot::restore(&mut world, &mut mirrored, &snapshot.presentation).unwrap();
     elements
         .iter()
-        .filter(|element| mirrored.element_handle(element).is_some())
+        .filter(|element| mirrored.element_handle(&world, element).is_some())
         .map(|element| (*element).to_owned())
         .collect()
 }
@@ -221,7 +225,11 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
 
     let snapshots = backend.ui_canvas_snapshots().unwrap();
     assert_eq!(snapshots.len(), 1);
-    let mut mirrored = acacia_ui_mount::MountedUIInstance::new(
+    let mut world = acacia_ecs::World::new();
+    let canvas = world.spawn();
+    let mut mirrored = acacia_ui_mount::MountedUIInstance::mount(
+        &mut world,
+        canvas,
         std::sync::Arc::new(
             acacia_ui_core::CompiledUIDocument::from_bytes(&compiled_ui_document(
                 "<!DOCTYPE html><html><body></body></html>",
@@ -230,6 +238,6 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
         ),
         None,
     );
-    acacia_ui_mount::snapshot::restore(&mut mirrored, &snapshots[0].presentation).unwrap();
-    assert!(mirrored.element_handle("probe").is_some());
+    acacia_ui_mount::snapshot::restore(&mut world, &mut mirrored, &snapshots[0].presentation).unwrap();
+    assert!(mirrored.element_handle(&world, "probe").is_some());
 }

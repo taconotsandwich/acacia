@@ -64,15 +64,17 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
     let click = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
-        let status = document.element_handle("profiler-status").unwrap();
+        let status = document.element_handle(&app.world, "profiler-status").unwrap();
         assert!(
-            acacia_ui_mount::presentation_text(document, status)
+            acacia_ui_mount::presentation_text(&app.world, document, status)
                 .unwrap()
                 .contains(&frame.to_string())
         );
-        let chart = document.element_handle("profiler-frames").unwrap();
+        let chart = document.element_handle(&app.world, "profiler-frames").unwrap();
         let key = acacia_ui_mount::UISelectionKey::Text(frame.to_string());
-        let bar = document.collection_item_handle(chart, &key, "profiler-bar").unwrap();
+        let bar = document
+            .collection_item_handle(&app.world, chart, &key, "profiler-bar")
+            .unwrap();
         assert_eq!(
             acacia_ui_mount::presentation_element_rect(&app.world, document, bar)
                 .unwrap()
@@ -80,7 +82,9 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
                 .get(),
             50.0
         );
-        let button = document.collection_item_handle(chart, &key, "profiler-frame").unwrap();
+        let button = document
+            .collection_item_handle(&app.world, chart, &key, "profiler-frame")
+            .unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, button).unwrap();
         [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
@@ -155,7 +159,8 @@ fn item_rect(
     let document = store.get(canvas).unwrap();
     let element = document
         .collection_item_handle(
-            document.element_handle(view).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, view).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
@@ -462,6 +467,7 @@ fn toolbar_controls_switch_target_gpu_detail_and_publish_metrics() {
         queue.begin_frame();
         let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
         assert!(stream.push_mounted(
+            &app.world,
             document,
             canvas,
             gpu_toggle,
@@ -522,20 +528,20 @@ fn a_press_on_a_toolbar_toggle_icon_changes_its_checkbox() {
         let icon = {
             let store = app.world.resource::<UIDocumentStore>();
             let document = store.get(canvas).unwrap();
-            let toggle = document.element_handle(id).unwrap();
+            let toggle = document.element_handle(&app.world, id).unwrap();
             let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, toggle).unwrap();
             let icon = [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0];
-            let checkbox = document.resolve(toggle).unwrap();
+            let checkbox = document.resolve(&app.world, toggle).unwrap();
             let hit = acacia_ui_mount::presentation_hit_test_window(&app.world, &store, document.target_window, icon)
                 .unwrap();
-            let mut node = document.resolve(hit.element.get().unwrap()).unwrap();
-            let label = document.view().node(checkbox).parent.unwrap();
-            assert_eq!(document.view().node(label).tag, "label", "{id}");
+            let mut node = document.resolve(&app.world, hit.element.get().unwrap()).unwrap();
+            let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+            let view = views.tree(document);
+            let label = view.parent(checkbox).unwrap();
+            assert_eq!(view.tag(label), "label", "{id}");
             while node != checkbox && node != label {
-                node = document
-                    .view()
-                    .node(node)
-                    .parent
+                node = view
+                    .parent(node)
                     .unwrap_or_else(|| panic!("{id}: the press leaves its toggle"));
             }
             icon
@@ -571,7 +577,7 @@ fn shares_from(app: &App, canvas: acacia_core::Entity, gpu_least: f32) {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         ["profiler-phases", "profiler-systems", "profiler-spans", "profiler-gpu"].map(|id| {
-            let element = document.element_handle(id).unwrap();
+            let element = document.element_handle(&app.world, id).unwrap();
             acacia_ui_mount::presentation_element_rect(&app.world, document, element)
                 .unwrap()
                 .width

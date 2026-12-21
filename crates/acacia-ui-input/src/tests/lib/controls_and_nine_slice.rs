@@ -16,20 +16,20 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         pointer_frame(&mut world, [95.0, 5.0], &[button]);
         pointer_frame(&mut world, [95.0, 5.0], &[]);
         assert_eq!(
-            canvas(&world, entity).value_at(slider, "value"),
+            canvas(&world, entity).value_at(&world, slider, "value").as_deref(),
             Some("50")
         );
     }
     pointer_frame(&mut world, [70.0, 5.0], &["LeftButton"]);
     assert_eq!(
-        canvas(&world, entity).value_at(slider, "value"),
+        canvas(&world, entity).value_at(&world, slider, "value").as_deref(),
         Some("75")
     );
     pointer_frame(&mut world, [70.0, 5.0], &["LeftButton", "RightButton"]);
     pointer_frame(&mut world, [70.0, 5.0], &["RightButton"]);
     pointer_frame(&mut world, [95.0, 5.0], &["RightButton"]);
     assert_eq!(
-        canvas(&world, entity).value_at(slider, "value"),
+        canvas(&world, entity).value_at(&world, slider, "value").as_deref(),
         Some("75")
     );
 }
@@ -46,7 +46,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // Press inside the track at 50%...
     pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
     let mid: f32 = canvas(&world, entity)
-        .value_at(s, "value")
+        .value_at(&world, s, "value")
         .unwrap()
         .parse()
         .unwrap();
@@ -58,7 +58,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // ...then drag far past the right edge while held: value clamps to max.
     pointer_frame(&mut world, [500.0, 5.0], &["LeftButton"]);
     let clamped: f32 = canvas(&world, entity)
-        .value_at(s, "value")
+        .value_at(&world, s, "value")
         .unwrap()
         .parse()
         .unwrap();
@@ -81,25 +81,20 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let s = node_index(&world, entity, "#s");
     pointer_frame(&mut world, [70.0, 5.0], &["LeftButton"]);
-    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("75"));
+    assert_eq!(canvas(&world, entity).value_at(&world, s, "value").as_deref(), Some("75"));
 
-    acacia_ui_mount::systems::controls::set_control_value(
-        world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
-            .unwrap(),
-        s,
-        25.0,
-    );
-    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("25"));
+    with_canvas_mut(&mut world, entity, |world, state| {
+        acacia_ui_mount::systems::controls::set_control_value(world, state, s, 25.0);
+    });
+    assert_eq!(canvas(&world, entity).value_at(&world, s, "value").as_deref(), Some("25"));
     pointer_frame(&mut world, [70.0, 5.0], &["LeftButton"]);
     assert_eq!(
-        canvas(&world, entity).value_at(s, "value"),
+        canvas(&world, entity).value_at(&world, s, "value").as_deref(),
         Some("25"),
         "a pointer at rest moves nothing"
     );
     pointer_frame(&mut world, [86.0, 5.0], &["LeftButton"]);
-    assert_eq!(canvas(&world, entity).value_at(s, "value"), Some("95"));
+    assert_eq!(canvas(&world, entity).value_at(&world, s, "value").as_deref(), Some("95"));
 }
 
 #[test]
@@ -114,7 +109,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [25.0, 5.0], &["LeftButton"]);
 
     let value: f32 = canvas(&world, entity)
-        .value_at(slider, "value")
+        .value_at(&world, slider, "value")
         .expect("pointer interaction should write a slider value")
         .parse()
         .unwrap();
@@ -197,23 +192,19 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 </style></head><body><input id="f">seed</input></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 300, 200);
     let input = node_index(&world, entity, "#f");
-    let initial_text = canvas(&world, entity).direct_text_content(input);
+    let initial_text = canvas(&world, entity).direct_text_content(&world, input);
     pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     assert_eq!(canvas(&world, entity).focused_node, Some(input));
 
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .live_node_mut(input)
-        .unwrap()
-        .set_value("disabled", "true");
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.set_value_slot(world, input, "disabled", "true");
+    });
     type_frame(&mut world, [20.0, 14.0], "x");
 
     let state = canvas(&world, entity);
     assert_eq!(state.focused_node, None);
-    assert_eq!(state.selection().caret(), 0);
-    assert_eq!(state.direct_text_content(input), initial_text);
+    assert_eq!(state.selection(&world).caret(), 0);
+    assert_eq!(state.direct_text_content(&world, input), initial_text);
 }
 
 #[test]
@@ -225,22 +216,18 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 300, 200);
     let input = node_index(&world, entity, "#f");
     let shelf = node_index(&world, entity, "#shelf");
-    let initial_text = canvas(&world, entity).direct_text_content(input);
+    let initial_text = canvas(&world, entity).direct_text_content(&world, input);
     pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     assert_eq!(canvas(&world, entity).focused_node, Some(input));
 
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .live_node_mut(shelf)
-        .unwrap()
-        .set_value("inert", "");
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.set_value_slot(world, shelf, "inert", "");
+    });
     type_frame(&mut world, [20.0, 14.0], "x");
 
     let state = canvas(&world, entity);
     assert_eq!(state.focused_node, None);
-    assert_eq!(state.direct_text_content(input), initial_text);
+    assert_eq!(state.direct_text_content(&world, input), initial_text);
 }
 
 #[test]
@@ -288,27 +275,54 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 
     // Each 20px thumb's centre travels 10..90 along its 100px track.
     pointer_frame(&mut world, [29.0, 5.0], &["LeftButton"]);
-    assert_eq!(canvas(&world, entity).value_at(quantized, "value"), Some("2.5"));
+    assert_eq!(
+        canvas(&world, entity).value_at(&world, quantized, "value").as_deref(),
+        Some("2.5")
+    );
     pointer_frame(&mut world, [59.0, 5.0], &["LeftButton"]);
-    assert_eq!(canvas(&world, entity).value_at(quantized, "value"), Some("6"));
+    assert_eq!(
+        canvas(&world, entity).value_at(&world, quantized, "value").as_deref(),
+        Some("6")
+    );
     pointer_frame(&mut world, [59.0, 5.0], &[]);
 
     key_frame(&mut world, [59.0, 5.0], &["ArrowRight"]);
-    assert_eq!(canvas(&world, entity).value_at(quantized, "value"), Some("6.5"));
+    assert_eq!(
+        canvas(&world, entity).value_at(&world, quantized, "value").as_deref(),
+        Some("6.5")
+    );
     key_frame(&mut world, [59.0, 5.0], &["ArrowDown"]);
-    assert_eq!(canvas(&world, entity).value_at(quantized, "value"), Some("6"));
+    assert_eq!(
+        canvas(&world, entity).value_at(&world, quantized, "value").as_deref(),
+        Some("6")
+    );
     key_frame(&mut world, [59.0, 5.0], &["PageUp"]);
-    assert_eq!(canvas(&world, entity).value_at(quantized, "value"), Some("10"));
+    assert_eq!(
+        canvas(&world, entity).value_at(&world, quantized, "value").as_deref(),
+        Some("10")
+    );
     key_frame(&mut world, [59.0, 5.0], &["PageDown"]);
-    assert_eq!(canvas(&world, entity).value_at(quantized, "value"), Some("5"));
+    assert_eq!(
+        canvas(&world, entity).value_at(&world, quantized, "value").as_deref(),
+        Some("5")
+    );
 
     pointer_frame(&mut world, [40.0, 15.0], &["LeftButton"]);
-    assert_eq!(canvas(&world, entity).value_at(continuous, "value"), Some("37.5"));
+    assert_eq!(
+        canvas(&world, entity).value_at(&world, continuous, "value").as_deref(),
+        Some("37.5")
+    );
     pointer_frame(&mut world, [40.0, 15.0], &[]);
     key_frame(&mut world, [40.0, 15.0], &["ArrowUp"]);
-    assert_eq!(canvas(&world, entity).value_at(continuous, "value"), Some("38.5"));
+    assert_eq!(
+        canvas(&world, entity).value_at(&world, continuous, "value").as_deref(),
+        Some("38.5")
+    );
     key_frame(&mut world, [40.0, 15.0], &["PageUp"]);
-    assert_eq!(canvas(&world, entity).value_at(continuous, "value"), Some("48.5"));
+    assert_eq!(
+        canvas(&world, entity).value_at(&world, continuous, "value").as_deref(),
+        Some("48.5")
+    );
 }
 
 #[test]
@@ -327,12 +341,16 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; 
 
     pointer_frame(&mut world, [50.0, 11.0], &["LeftButton"]);
     pointer_frame(&mut world, [75.0, 11.0], &["LeftButton"]);
-    assert_ne!(canvas(&world, entity).value_at(s, "value"), Some("50"));
+    assert_ne!(canvas(&world, entity).value_at(&world, s, "value").as_deref(), Some("50"));
     pointer_frame(&mut world, [75.0, 11.0], &[]);
 
     pointer_frame(&mut world, [50.0, 33.0], &["LeftButton"]);
     pointer_frame(&mut world, [25.0, 33.0], &["LeftButton"]);
-    let rtl_val: f32 = canvas(&world, entity).value_at(rtl, "value").unwrap().parse().unwrap();
+    let rtl_val: f32 = canvas(&world, entity)
+        .value_at(&world, rtl, "value")
+        .unwrap()
+        .parse()
+        .unwrap();
     assert!(rtl_val > 50.0, "dragging left on RTL slider increases value: {rtl_val}");
     pointer_frame(&mut world, [25.0, 33.0], &[]);
 }

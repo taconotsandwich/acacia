@@ -46,17 +46,17 @@ const SUBMISSION_TYPE: &str = "type";
 #[derive(Clone, Copy)]
 struct PopupFrame {
     /// The canvas it is open on.
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     /// The node it projects.
-    node: u32,
+    node: Entity,
     /// What it owns while it is up, and what closes it.
     behavior: UIPopupBehavior,
     /// The element it was opened against. A press there is the popup's own,
     /// the way pressing a menu's title or a select's box is.
-    anchor: Option<u32>,
+    anchor: Option<Entity>,
     /// The element it is the context menu of. A press there reaches what it
     /// landed on and still closes the menu, unless it raised the menu again.
-    area: Option<u32>,
+    area: Option<Entity>,
     /// Whether it takes the presses that land away from every popup. A
     /// tooltip explains what is under the pointer rather than standing in
     /// front of it, so it takes none.
@@ -75,11 +75,13 @@ pub(super) struct PopupStack {
 }
 
 /// Read the popups one window has up, in the order a pointer meets them.
-pub(super) fn stack(store: &UIDocumentStore, canvases: &[acacia_core::Entity]) -> PopupStack {
-    let frames = window_popups(store, canvases)
+pub(super) fn stack(world: &World, store: &UIDocumentStore, canvases: &[Entity]) -> PopupStack {
+    let views = UIWorldViews::new(world);
+    let frames = window_popups(world, store, canvases)
+        .into_iter()
         .map(|(canvas, state, popup)| {
-            let view = state.view();
-            let area = authored::context_target(state, popup.node);
+            let view = views.tree(state);
+            let area = authored::context_target(world, state, popup.node);
             let anchor = match popup.anchor {
                 UIPopupAnchor::Element(node) if Some(node) != area && node != state.root() => Some(node),
                 _ => None,
@@ -98,7 +100,7 @@ pub(super) fn stack(store: &UIDocumentStore, canvases: &[acacia_core::Entity]) -
         .collect();
     PopupStack {
         frames,
-        modal: UIModalReach::read(store, canvases),
+        modal: UIModalReach::read(world, store, canvases),
     }
 }
 
@@ -135,11 +137,12 @@ impl PopupStack {
     /// landed on underneath.
     pub(super) fn take_presses(
         &self,
+        world: &World,
         state: &MountedUIInstance,
-        canvas: acacia_core::Entity,
+        canvas: Entity,
         pointers: &[UIInputPointerFrame],
         positions: &[Option<[f32; 2]>],
-        targets: &mut [Option<u32>],
+        targets: &mut [Option<Entity>],
     ) {
         if !self
             .frames
@@ -148,13 +151,14 @@ impl PopupStack {
         {
             return;
         }
-        let view = state.view();
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
         for ((pointer, position), target) in pointers.iter().zip(positions).zip(targets.iter_mut()) {
             if pointer.down.is_none_or(|button| button == UIPointerButton::None) {
                 continue;
             }
             let kept = target.is_some_and(|node| {
-                self.on_popup(state, canvas, node, *position)
+                self.on_popup(world, state, canvas, node, *position)
                     || self.on_modal_backdrop(view, canvas, node)
                     || self.in_area(view, canvas, node)
             });
@@ -166,7 +170,7 @@ impl PopupStack {
 
     /// Whether `node` on `canvas` is a modal `<dialog>` hit through its
     /// `::backdrop`.
-    fn on_modal_backdrop(&self, view: MountedDom<'_>, canvas: acacia_core::Entity, node: u32) -> bool {
+    fn on_modal_backdrop(&self, view: UITreeView<'_, '_>, canvas: Entity, node: Entity) -> bool {
         self.frames
             .iter()
             .any(|frame| frame.canvas == canvas && frame.node == node && authored::has_modal_backdrop(view, frame.node))
@@ -181,12 +185,14 @@ impl PopupStack {
     /// dialog for `closedby="any"` light dismiss.
     fn on_popup(
         &self,
+        world: &World,
         state: &MountedUIInstance,
-        canvas: acacia_core::Entity,
-        node: u32,
+        canvas: Entity,
+        node: Entity,
         position: Option<[f32; 2]>,
     ) -> bool {
-        let view = state.view();
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
         self.frames.iter().any(|frame| {
             if frame.canvas != canvas {
                 return false;
@@ -194,7 +200,7 @@ impl PopupStack {
             if focus::contains(view, frame.node, node) {
                 if node == frame.node && authored::has_modal_backdrop(view, frame.node) {
                     return position.is_some_and(|point| {
-                        acacia_ui_mount::systems::hit_test::on_popup_box(state, frame.node, point)
+                        acacia_ui_mount::systems::hit_test::on_popup_box(world, state, frame.node, point)
                     });
                 }
                 return true;
@@ -208,28 +214,30 @@ impl PopupStack {
 
     /// Whether `node` on `canvas` sits in the area an open context menu is the
     /// menu of.
-    fn in_area(&self, view: MountedDom<'_>, canvas: acacia_core::Entity, node: u32) -> bool {
+    fn in_area(&self, view: UITreeView<'_, '_>, canvas: Entity, node: Entity) -> bool {
         self.frames
             .iter()
             .any(|frame| frame.canvas == canvas && frame.area.is_some_and(|area| focus::contains(view, area, node)))
     }
 
     /// Note what this canvas saw of the frame's presses.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn note_press(
         &self,
+        world: &World,
         witness: &mut PressWitness,
         state: &MountedUIInstance,
-        canvas: acacia_core::Entity,
+        canvas: Entity,
         pointers: &[UIInputPointerFrame],
         positions: &[Option<[f32; 2]>],
-        targets: &[Option<u32>],
+        targets: &[Option<Entity>],
     ) {
         for ((pointer, position), &target) in pointers.iter().zip(positions).zip(targets) {
             if pointer.down.is_none_or(|button| button == UIPointerButton::None) {
                 continue;
             }
             witness.pressed = true;
-            witness.on_popup |= target.is_some_and(|node| self.on_popup(state, canvas, node, *position));
+            witness.on_popup |= target.is_some_and(|node| self.on_popup(world, state, canvas, node, *position));
         }
     }
 }
@@ -244,7 +252,7 @@ pub(super) struct PressWitness {
     /// Popup opened or repositioned by this frame's context-menu press, so
     /// re-opening the same context menu keeps it up while dismissing other
     /// light-dismiss popups that were already open.
-    raised: Option<(acacia_core::Entity, u32)>,
+    raised: Option<(Entity, Entity)>,
 }
 
 impl PressWitness {
@@ -262,7 +270,7 @@ impl PressWitness {
 /// past it. That is what makes a stack of menus collapse on one press away from
 /// them while a dialog with a menu open inside it loses only the menu.
 pub(super) fn dismiss(
-    store: &mut UIDocumentStore,
+    world: &mut World,
     stream: &mut Option<&mut UIActionSink<'_>>,
     stack: &PopupStack,
     presses: &PressWitness,
@@ -291,7 +299,7 @@ pub(super) fn dismiss(
         } else {
             UIPopupReason::ClickAway
         };
-        close(store, stream, *frame, keyboard.modifiers, reason);
+        close(world, stream, *frame, keyboard.modifiers, reason);
         if escaped {
             // One press of Escape closes one popup, however many are stacked.
             break;
@@ -302,23 +310,23 @@ pub(super) fn dismiss(
 
 /// Close one popup, say why it closed, and settle the focus it was holding.
 fn close(
-    store: &mut UIDocumentStore,
+    world: &mut World,
     stream: &mut Option<&mut UIActionSink<'_>>,
     frame: PopupFrame,
     modifiers: UIActionModifiers,
     reason: UIPopupReason,
 ) {
-    let Some(state) = store.get_mut(frame.canvas) else {
-        return;
-    };
-    manager::close(
-        state,
-        stream.as_mut().map(|stream| &mut **stream),
-        frame.canvas,
-        frame.node,
-        reason,
-        modifiers,
-    );
+    UIDocumentStore::with_instance_mut(world, frame.canvas, |world, state| {
+        manager::close(
+            world,
+            state,
+            stream.as_mut().map(|stream| &mut **stream),
+            frame.canvas,
+            frame.node,
+            reason,
+            modifiers,
+        );
+    });
 }
 
 /// Show the tooltip the pointer has been resting on long enough, and take away
@@ -337,16 +345,17 @@ fn close(
 /// pressed is still resting there, wherever it travels, so the hint of a
 /// control being pressed stays and nothing it is dragged over raises its own.
 pub(super) fn tooltips(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
-    bound: Option<u32>,
+    canvas: Entity,
+    bound: Option<Entity>,
     modifiers: UIActionModifiers,
     now: f64,
 ) {
     let wanted = bound
-        .and_then(|node| tooltip_for(state, node))
-        .or_else(|| focused_interest(state));
+        .and_then(|node| tooltip_for(world, state, node))
+        .or_else(|| focused_interest(world, state));
     if let Some(hover) = state.tooltip_hover {
         if wanted == Some((hover.invoker, hover.tooltip)) {
             if let Some(active) = &mut state.tooltip_hover {
@@ -354,7 +363,10 @@ pub(super) fn tooltips(
             }
         } else {
             let linger = if wanted.is_none() && state.popups.is_open(hover.tooltip) {
-                let delay = authored::tooltip_end_delay(state.view(), hover.invoker);
+                let delay = {
+                    let views = UIWorldViews::new(world);
+                    authored::tooltip_end_delay(views.tree(state), hover.invoker)
+                };
                 if delay > 0.0 {
                     let left_since = match hover.left_since {
                         Some(since) => since,
@@ -376,6 +388,7 @@ pub(super) fn tooltips(
                 return;
             }
             manager::close(
+                world,
                 state,
                 stream.as_deref_mut(),
                 canvas,
@@ -396,50 +409,58 @@ pub(super) fn tooltips(
         left_since: None,
         dismissed: false,
     });
-    if hover.dismissed
-        || state.popups.is_open(tooltip)
-        || now - hover.since < authored::tooltip_delay(state.view(), invoker)
-    {
+    let delay = {
+        let views = UIWorldViews::new(world);
+        authored::tooltip_delay(views.tree(state), invoker)
+    };
+    if hover.dismissed || state.popups.is_open(tooltip) || now - hover.since < delay {
         return;
     }
-    let mut opening = PopupOpening::authored(state, tooltip, UIPopupReason::Hover);
-    if matches!(
-        state.view().style(tooltip).position_anchor,
-        acacia_ui_style::PositionAnchor::Auto
-    ) {
+    let mut opening = PopupOpening::authored(world, state, tooltip, UIPopupReason::Hover);
+    let auto_anchor = {
+        let views = UIWorldViews::new(world);
+        matches!(
+            views.tree(state).style(tooltip).position_anchor,
+            acacia_ui_style::PositionAnchor::Auto
+        )
+    };
+    if auto_anchor {
         opening.anchor = UIPopupAnchor::Element(invoker);
         opening.within = Some(invoker);
     }
-    manager::open_as(state, stream, canvas, tooltip, opening, modifiers);
+    manager::open_as(world, state, stream, canvas, tooltip, opening, modifiers);
 }
 
 /// How long the tooltip the pointer rests on still waits before it opens or
 /// closes, in seconds, when one is waiting. Nothing but time drives it, so the
 /// frame it changes on has to be asked for ahead.
-pub(super) fn tooltip_wait(state: &MountedUIInstance, now: f64) -> Option<f64> {
+pub(super) fn tooltip_wait(world: &World, state: &MountedUIInstance, now: f64) -> Option<f64> {
     let hover = state.tooltip_hover?;
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
     if let Some(left_since) = hover.left_since
         && state.popups.is_open(hover.tooltip)
     {
-        let wait = left_since + authored::tooltip_end_delay(state.view(), hover.invoker) - now;
+        let wait = left_since + authored::tooltip_end_delay(view, hover.invoker) - now;
         return (wait > 0.0).then_some(wait);
     }
     if hover.dismissed || state.popups.is_open(hover.tooltip) {
         return None;
     }
-    let wait = hover.since + authored::tooltip_delay(state.view(), hover.invoker) - now;
+    let wait = hover.since + authored::tooltip_delay(view, hover.invoker) - now;
     (wait > 0.0).then_some(wait)
 }
 
 /// The `(invoker, tooltip)` pair the pointer is inside the invoker of,
 /// innermost first. An invoker's `interestfor` hint wins over the hint its own
 /// `title` shows.
-fn tooltip_for(state: &MountedUIInstance, hovered: u32) -> Option<(u32, u32)> {
-    let view = state.view();
+fn tooltip_for(world: &World, state: &MountedUIInstance, hovered: Entity) -> Option<(Entity, Entity)> {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
     let mut current = Some(hovered);
     while let Some(invoker) = current {
-        if let Some(tooltip) =
-            authored::invoker_target(state, invoker, authored::INTEREST_FOR).or_else(|| state.tooltip_node(invoker))
+        if let Some(tooltip) = authored::invoker_target(world, state, invoker, authored::INTEREST_FOR)
+            .or_else(|| view.tooltip_node(invoker))
             && authored::tag(view, tooltip) == Some(UIPopupTag::Tooltip)
             && !view.is_hidden(tooltip)
             && view.style(tooltip).visibility == Visibility::Visible
@@ -455,10 +476,11 @@ fn tooltip_for(state: &MountedUIInstance, hovered: u32) -> Option<(u32, u32)> {
 /// The `(invoker, tooltip)` pair of the element focus was moved onto by the
 /// keyboard, when its `interestfor` names a hint: focus shows interest as
 /// hovering does. A `title` is the pointer's alone, as in browsers.
-fn focused_interest(state: &MountedUIInstance) -> Option<(u32, u32)> {
+fn focused_interest(world: &World, state: &MountedUIInstance) -> Option<(Entity, Entity)> {
     let invoker = state.focused_node.filter(|_| state.focus_visible)?;
-    let view = state.view();
-    let tooltip = authored::invoker_target(state, invoker, authored::INTEREST_FOR)?;
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    let tooltip = authored::invoker_target(world, state, invoker, authored::INTEREST_FOR)?;
     (authored::tag(view, tooltip) == Some(UIPopupTag::Tooltip)
         && !view.is_hidden(tooltip)
         && view.style(tooltip).visibility == Visibility::Visible
@@ -469,7 +491,7 @@ fn focused_interest(state: &MountedUIInstance) -> Option<(u32, u32)> {
 /// Whether `node` or anything inside it has words to show. A hint bound to
 /// words that are empty for now, such as a row with nothing to report, has
 /// nothing to say until they are filled in.
-fn says_something(view: MountedDom<'_>, node: u32) -> bool {
+fn says_something(view: UITreeView<'_, '_>, node: Entity) -> bool {
     view.text(node).is_some_and(|text| !text.trim().is_empty())
         || view.children(node).iter().any(|&child| says_something(view, child))
 }
@@ -483,26 +505,33 @@ fn says_something(view: MountedDom<'_>, node: u32) -> bool {
 /// menu is up at a time: asking again somewhere else replaces the one before
 /// it, which is the same menu answering about somewhere else rather than two
 /// menus disagreeing about what was asked.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn context_menu(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     witness: &mut PressWitness,
-    canvas: acacia_core::Entity,
-    target: u32,
+    canvas: Entity,
+    target: Entity,
     at: Option<[f32; 2]>,
     modifiers: UIActionModifiers,
 ) {
-    let Some(menu) = authored::context_menu_target(state, target) else {
+    let Some(menu) = authored::context_menu_target(world, state, target) else {
         return;
     };
-    let replaced: Vec<u32> = state
-        .popups
-        .iter()
-        .map(|popup| popup.node)
-        .filter(|&node| node != menu && authored::tag(state.view(), node) == Some(UIPopupTag::Popover))
-        .collect();
+    let replaced: Vec<Entity> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        state
+            .popups
+            .iter()
+            .map(|popup| popup.node)
+            .filter(|&node| node != menu && authored::tag(view, node) == Some(UIPopupTag::Popover))
+            .collect()
+    };
     for node in replaced {
         manager::close(
+            world,
             state,
             stream.as_deref_mut(),
             canvas,
@@ -515,10 +544,10 @@ pub(super) fn context_menu(
         Some(point) => (UIPopupAnchor::Point(point), UIPopupReason::ContextPointer),
         None => (UIPopupAnchor::Element(target), UIPopupReason::Invoke),
     };
-    let mut opening = PopupOpening::authored(state, menu, reason);
+    let mut opening = PopupOpening::authored(world, state, menu, reason);
     opening.anchor = anchor;
     opening.within = Some(target);
-    manager::open_as(state, stream, canvas, menu, opening, modifiers);
+    manager::open_as(world, state, stream, canvas, menu, opening, modifiers);
     witness.raised = Some((canvas, menu));
 }
 
@@ -538,40 +567,45 @@ const BUILT_IN_COMMANDS: [&str; 6] = [
 /// a listener of the `command` it fires may cancel it. Answers whether
 /// `target` invoked one.
 pub(super) fn invoke_command(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     modifiers: UIActionModifiers,
-    target: u32,
+    target: Entity,
 ) -> bool {
-    let view = state.view();
-    let Some(invoker) = controls::nearest_activatable_ancestor(view, target) else {
+    let Some((invoker, popup, command)) = ({
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let Some(invoker) = controls::nearest_activatable_ancestor(view, target) else {
+            return false;
+        };
+        if is_within_disabled_control(view, invoker) {
+            return false;
+        }
+        let Some(command) = view.value(invoker, "command").map(|value| value.trim().to_owned()) else {
+            return false;
+        };
+        if command.starts_with("--") || !BUILT_IN_COMMANDS.contains(&command.as_str()) {
+            return false;
+        }
+        let Some(popup) = authored::invoker_target(world, state, invoker, authored::COMMAND_FOR) else {
+            return false;
+        };
+        Some((invoker, popup, command))
+    }) else {
         return false;
     };
-    if is_within_disabled_control(view, invoker) {
-        return false;
-    }
-    let Some(command) = view.value(invoker, "command").map(|value| value.trim().to_owned()) else {
-        return false;
-    };
-    if command.starts_with("--") {
-        return false;
-    }
-    let Some(popup) = authored::invoker_target(state, invoker, authored::COMMAND_FOR) else {
-        return false;
-    };
-    if !BUILT_IN_COMMANDS.contains(&command.as_str()) {
-        return false;
-    }
     // The target hears `command` before the built-in runs, and a listener
     // that cancels it stops the built-in (HTML §4.10.6, the `command`
     // attribute's activation behaviour).
     let key = UIEventId::Command.at(UIEventPhase::End);
     push_ui_event(
+        world,
         state,
         stream.as_deref_mut(),
         canvas,
-        UIActionSource::new(state, popup),
+        UIActionSource::new(world, state, popup),
         state.target_window,
         key,
         modifiers,
@@ -589,27 +623,29 @@ pub(super) fn invoke_command(
         super::default_action::hold(state, event, modifiers, action);
         return true;
     }
-    run_command(state, stream, canvas, modifiers, invoker, popup, &command)
+    run_command(world, state, stream, canvas, modifiers, invoker, popup, &command)
 }
 
 /// Run the built-in `command` that `invoker` names at `popup`, answering
 /// whether it is one.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn run_command(
+    world: &mut World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     modifiers: UIActionModifiers,
-    invoker: u32,
-    popup: u32,
+    invoker: Entity,
+    popup: Entity,
     command: &str,
 ) -> bool {
     match command {
         "show-modal" => {
-            open_invoked(state, stream, canvas, invoker, popup, true, modifiers);
+            open_invoked(world, state, stream, canvas, invoker, popup, true, modifiers);
             true
         }
         "close" => {
-            manager::close(state, stream, canvas, popup, UIPopupReason::Cancel, modifiers);
+            manager::close(world, state, stream, canvas, popup, UIPopupReason::Cancel, modifiers);
             true
         }
         "request-close" => {
@@ -618,23 +654,23 @@ pub(super) fn run_command(
                 .entry(popup)
                 .is_some_and(|entry| entry.behavior.dismiss_on_escape)
             {
-                manager::close(state, stream, canvas, popup, UIPopupReason::Cancel, modifiers);
+                manager::close(world, state, stream, canvas, popup, UIPopupReason::Cancel, modifiers);
             }
             true
         }
         "show-popover" => {
-            open_invoked(state, stream, canvas, invoker, popup, false, modifiers);
+            open_invoked(world, state, stream, canvas, invoker, popup, false, modifiers);
             true
         }
         "hide-popover" => {
-            manager::close(state, stream, canvas, popup, UIPopupReason::Cancel, modifiers);
+            manager::close(world, state, stream, canvas, popup, UIPopupReason::Cancel, modifiers);
             true
         }
         "toggle-popover" => {
             if state.popups.is_open(popup) {
-                manager::close(state, stream, canvas, popup, UIPopupReason::Cancel, modifiers);
+                manager::close(world, state, stream, canvas, popup, UIPopupReason::Cancel, modifiers);
             } else {
-                open_invoked(state, stream, canvas, invoker, popup, false, modifiers);
+                open_invoked(world, state, stream, canvas, invoker, popup, false, modifiers);
             }
             true
         }
@@ -642,29 +678,34 @@ pub(super) fn run_command(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn open_invoked(
+    world: &mut World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
-    invoker: u32,
-    popup: u32,
+    canvas: Entity,
+    invoker: Entity,
+    popup: Entity,
     modal: bool,
     modifiers: UIActionModifiers,
 ) {
     let mut opening = if modal {
-        PopupOpening::authored_modal(state, popup, UIPopupReason::Programmatic)
+        PopupOpening::authored_modal(world, state, popup, UIPopupReason::Programmatic)
     } else {
-        PopupOpening::authored(state, popup, UIPopupReason::Programmatic)
+        PopupOpening::authored(world, state, popup, UIPopupReason::Programmatic)
     };
-    let view = state.view();
-    let anchor_to_invoker = matches!(view.style(popup).position_anchor, acacia_ui_style::PositionAnchor::Auto)
-        && (authored::tag(view, popup) != Some(UIPopupTag::Dialog)
-            || view.style(popup).position_area != acacia_ui_style::PositionArea::None);
+    let anchor_to_invoker = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        matches!(view.style(popup).position_anchor, acacia_ui_style::PositionAnchor::Auto)
+            && (authored::tag(view, popup) != Some(UIPopupTag::Dialog)
+                || view.style(popup).position_area != acacia_ui_style::PositionArea::None)
+    };
     if anchor_to_invoker {
         opening.anchor = UIPopupAnchor::Element(invoker);
     }
     opening.within = Some(invoker);
-    manager::open_as(state, stream, canvas, popup, opening, modifiers);
+    manager::open_as(world, state, stream, canvas, popup, opening, modifiers);
 }
 
 /// Close the popup `target` sits in because a button inside it said so, and
@@ -675,36 +716,46 @@ fn open_invoked(
 /// are the same act with different meanings, so both go through here: the popup
 /// says what happened, and then it goes.
 pub(super) fn submit_or_cancel(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     modifiers: UIActionModifiers,
-    target: u32,
+    target: Entity,
 ) -> bool {
-    let Some(popup) = state.innermost_popup(target) else {
+    let Some(popup) = state.innermost_popup(world, target) else {
         return false;
     };
-    let owner = controls::nearest_activatable_ancestor(state.view(), target).unwrap_or(target);
-    // A button in a form answers to the form, as HTML's do; only one outside
-    // any form submits or cancels the popup it sits in.
-    if controls::form::owner(state.view(), owner).is_some() {
-        return false;
-    }
-    let Some((key, reason)) = submission(state, popup, owner) else {
+    let Some((key, reason, action)) = ({
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let owner = controls::nearest_activatable_ancestor(view, target).unwrap_or(target);
+        // A button in a form answers to the form, as HTML's do; only one outside
+        // any form submits or cancels the popup it sits in.
+        if controls::form::owner(view, owner).is_some() {
+            return false;
+        }
+        let Some((key, reason)) = submission(view, popup, owner) else {
+            return false;
+        };
+        let action = super::publish::command_action_at(view, owner).unwrap_or(UIActionId::NONE);
+        Some((key, reason, action))
+    }) else {
         return false;
     };
     push_ui_event(
+        world,
         state,
         stream.as_deref_mut(),
         canvas,
-        UIActionSource::new(state, popup),
+        UIActionSource::new(world, state, popup),
         state.target_window,
         key,
         modifiers,
         UIActionPayloadData::Command(UIActionCommand {
             // The button may also stand for a named command, which is what a
             // consumer branches on when a dialog has more than one way out.
-            action: super::publish::command_action_at(state.view(), owner).unwrap_or(UIActionId::NONE),
+            action,
             argument: UIOptionValue::none(),
         }),
     );
@@ -714,25 +765,25 @@ pub(super) fn submit_or_cancel(
         super::default_action::hold(state, event, modifiers, DefaultAction::SubmitPopup { popup });
         return true;
     }
-    manager::close(state, stream, canvas, popup, reason, modifiers)
+    manager::close(world, state, stream, canvas, popup, reason, modifiers)
 }
 
 /// Close `popup` as a submission does, once no listener canceled it.
 pub(super) fn close_submitted(
+    world: &mut World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
-    popup: u32,
+    canvas: Entity,
+    popup: Entity,
     modifiers: UIActionModifiers,
 ) {
-    manager::close(state, stream, canvas, popup, UIPopupReason::Submit, modifiers);
+    manager::close(world, state, stream, canvas, popup, UIPopupReason::Submit, modifiers);
 }
 
 /// What invoking `target` means to the popup it sits in, when it means
 /// anything: the `type` written on it or on something it sits inside, up to the
 /// popup itself.
-fn submission(state: &MountedUIInstance, popup: u32, target: u32) -> Option<(UIEventKey, UIPopupReason)> {
-    let view = state.view();
+fn submission(view: UITreeView<'_, '_>, popup: Entity, target: Entity) -> Option<(UIEventKey, UIPopupReason)> {
     let mut current = Some(target);
     while let Some(node) = current {
         match view.value(node, SUBMISSION_TYPE).map(str::trim) {

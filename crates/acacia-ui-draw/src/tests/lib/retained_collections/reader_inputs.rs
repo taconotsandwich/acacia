@@ -9,15 +9,13 @@ fn structural_input_subject_attributes_survive_an_unrelated_subtree_edit() {
         );
     let (mut world, entity) = fixture_with(&markup, 0);
     let reader = node_index(&world, entity, "#reader");
-    let color = canvas(&world, entity).style(reader).color;
+    let color = canvas(&world, entity).style(&world, reader).color;
     assert_eq!([color.r, color.g, color.b], [1.0, 0.0, 0.0]);
-    state_mut(&mut world, entity)
-        .live_node_mut(reader)
-        .unwrap()
-        .set_value("data-mode", "on");
-    acacia_ui_mount::replace_presentation_collection(state_mut(&mut world, entity), collection(), vec![record(1)])
-        .unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.set_value_slot(world, reader, "data-mode", "on");
+        acacia_ui_mount::replace_presentation_collection(world, state, collection(), vec![record(1)]).unwrap();
+    });
     settle(&mut world);
-    let color = canvas(&world, entity).style(reader).color;
+    let color = canvas(&world, entity).style(&world, reader).color;
     assert_eq!([color.r, color.g, color.b], [0.0, 0.0, 1.0]);
 }

@@ -18,12 +18,12 @@ fn bindings_and_lookup_are_scoped_to_the_requested_document_instance() {
     );
     let store = world.resource::<UIDocumentStore>();
     assert_eq!(
-        acacia_ui_mount::presentation_text(store.get(first).unwrap(), element(&world, first, "score"))
+        acacia_ui_mount::presentation_text(&world, store.get(first).unwrap(), element(&world, first, "score"))
             .unwrap(),
         "0"
     );
     assert_eq!(
-        acacia_ui_mount::presentation_text(store.get(second).unwrap(), element(&world, second, "score"))
+        acacia_ui_mount::presentation_text(&world, store.get(second).unwrap(), element(&world, second, "score"))
             .unwrap(),
         "only second"
     );
@@ -50,21 +50,15 @@ fn script_class_switch_and_compound_control_payload_live_in_the_command_queue_ar
     served(&world, ranged);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(state);
     assert_eq!(
-        state
-            .view()
-            .style(state.resolve(panel).unwrap())
-            .transform
-            .ops()
-            .len(),
+        view.style(state.resolve(&world, panel).unwrap()).transform.ops().len(),
         1
     );
     assert_eq!(
-        state
-            .view()
-            .live_node(state.resolve(field).unwrap())
+        view.control_component(state.resolve(&world, field).unwrap())
             .unwrap()
-            .state()
             .text_ranges
             .len(),
         1

@@ -22,13 +22,13 @@ fn order_moves_a_flex_item_in_layout_paint_and_hit_testing() {
     {
         let state = canvas(&world, entity);
         assert_eq!(
-            state.layout_rect(b).expect("laid out").x,
+            state.layout_rect(&world, b).expect("laid out").x,
             0.0,
             "the item with the lowest order is laid out first"
         );
-        assert_eq!(state.layout_rect(c).expect("laid out").x, 60.0);
+        assert_eq!(state.layout_rect(&world, c).expect("laid out").x, 60.0);
         assert_eq!(
-            state.layout_rect(a).expect("laid out").x,
+            state.layout_rect(&world, a).expect("laid out").x,
             120.0,
             "order: 2 moves the source-first item last"
         );
@@ -49,9 +49,9 @@ fn order_moves_a_flex_item_in_layout_paint_and_hit_testing() {
 
     let state = canvas(&world, entity);
     assert_eq!(
-        hit_test_canvas_at(&state, [150.0, 30.0]),
+        hit_test_canvas_at(&world, &state, [150.0, 30.0]),
         Some(a),
         "the moved item is hit where the visual order put it"
     );
-    assert_eq!(hit_test_canvas_at(&state, [30.0, 30.0]), Some(b));
+    assert_eq!(hit_test_canvas_at(&world, &state, [30.0, 30.0]), Some(b));
 }

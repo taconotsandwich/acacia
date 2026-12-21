@@ -20,7 +20,7 @@ pub fn report_pointer(
 
 /// The canvas and element each of this frame's changes of `property` was
 /// addressed to, in the order they were published.
-pub fn addressed_change(world: &World, property: UIPropertyId) -> Vec<(acacia_core::Entity, u32)> {
+pub fn addressed_change(world: &World, property: UIPropertyId) -> Vec<(acacia_core::Entity, Entity)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
@@ -32,7 +32,7 @@ pub fn addressed_change(world: &World, property: UIPropertyId) -> Vec<(acacia_co
 
 /// The canvas and element each of this frame's actions of `kind` was addressed
 /// to, in the order they were published.
-pub(crate) fn addressed(world: &World, kind: (UIEventId, UIEventPhase)) -> Vec<(acacia_core::Entity, u32)> {
+pub(crate) fn addressed(world: &World, kind: (UIEventId, UIEventPhase)) -> Vec<(acacia_core::Entity, Entity)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()

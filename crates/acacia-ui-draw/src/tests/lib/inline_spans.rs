@@ -23,17 +23,13 @@ fn inline_spans_ignore_explicit_dimensions_while_inline_block_honours_them() {
 
     // Non-replaced `display: inline` ignores width/height and stays in the IFC (CSS 2.1 §10.2/§10.5).
     for boxed in [true, false, true] {
-        world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
-            .unwrap()
-            .live_node_mut(parent)
-            .unwrap()
-            .write_class("boxed", boxed);
+        with_canvas_mut(&mut world, entity, |world, state| {
+            state.write_class_slot(world, parent, "boxed", boxed);
+        });
         placeholder_frame(&mut world);
         let state = canvas(&world, entity);
         assert!(state.inline_layout.contexts.contains_key(&parent));
-        let bounds = state.layout_rect(time).unwrap();
+        let bounds = state.layout_rect(&world, time).unwrap();
         assert!(
             bounds.width < 80.0 && bounds.height < 30.0,
             "inline span ignores explicit 81x32 dimensions: {bounds:?}"
@@ -41,20 +37,14 @@ fn inline_spans_ignore_explicit_dimensions_while_inline_block_honours_them() {
     }
 
     // `display: inline-block` honours width/height as an atomic inline box in the IFC.
-    {
-        let mut live = world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
-            .unwrap()
-            .live_node_mut(parent)
-            .unwrap();
-        live.write_class("boxed", false);
-        live.write_class("inline-block", true);
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.write_class_slot(world, parent, "boxed", false);
+        state.write_class_slot(world, parent, "inline-block", true);
+    });
     placeholder_frame(&mut world);
     let state = canvas(&world, entity);
     assert!(state.inline_layout.contexts.contains_key(&parent));
-    let bounds = state.layout_rect(time).unwrap();
+    let bounds = state.layout_rect(&world, time).unwrap();
     assert_eq!([bounds.width, bounds.height], [81.0, 32.0]);
 }
 
@@ -67,28 +57,31 @@ fn bound_spans_share_a_wrapping_paragraph_like_authored_spans() {
         "",
         "A considerably longer message wraps again while its timestamp follows the final word.",
     ] {
-        let state = dynamic.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-        let handle = state.element_handle("content").unwrap();
-        acacia_ui_mount::set_presentation_text(state, handle, text).unwrap();
+        with_canvas_mut(&mut dynamic, entity, |world, state| {
+            let handle = state.element_handle(world, "content").unwrap();
+            acacia_ui_mount::set_presentation_text(world, state, handle, text).unwrap();
+        });
         placeholder_frame(&mut dynamic);
         let (mut authored, authored_entity) = input_canvas(&paragraph(text, ""), 640, 240);
         placeholder_frame(&mut authored);
         for selector in ["#paragraph", "#content", "#time"] {
             let actual = node_index(&dynamic, entity, selector);
             let expected = node_index(&authored, authored_entity, selector);
-            let actual = canvas(&dynamic, entity).layout_rect(actual).unwrap();
-            let expected = canvas(&authored, authored_entity).layout_rect(expected).unwrap();
+            let actual = canvas(&dynamic, entity).layout_rect(&dynamic, actual).unwrap();
+            let expected = canvas(&authored, authored_entity)
+                .layout_rect(&authored, expected)
+                .unwrap();
             assert_close(actual.x, expected.x, selector);
             assert_close(actual.y, expected.y, selector);
             assert_close(actual.height, expected.height, selector);
         }
         let state = canvas(&dynamic, entity);
-        let parent = state.dom().query_selector("#paragraph").unwrap();
-        let time = state.dom().query_selector("#time").unwrap();
+        let parent = state.query_selector(&dynamic, "#paragraph").unwrap();
+        let time = state.query_selector(&dynamic, "#time").unwrap();
         assert!(state.inline_layout.contexts.contains_key(&parent));
         if text.starts_with("We found") {
-            let parent = state.layout_rect(parent).unwrap();
-            let time = state.layout_rect(time).unwrap();
+            let parent = state.layout_rect(&dynamic, parent).unwrap();
+            let time = state.layout_rect(&dynamic, time).unwrap();
             // Two lines: the first its 19.5px line height, the second 21px, as
             // the 9px timestamp reaches lower on the baseline it shares with
             // the 13px text: its 3px descent, on whole pixels, and 3.75px of
@@ -109,16 +102,23 @@ fn span_paragraphs_follow_display_changes_without_reparenting_the_document() {
     let parent = node_index(&world, entity, "#paragraph");
     let content = node_index(&world, entity, "#content");
     let time = node_index(&world, entity, "#time");
-    let topology = canvas(&world, entity).dom().nodes.clone();
+    let topology: Vec<(Entity, Vec<Entity>)> = {
+        let state = canvas(&world, entity);
+        let views = UIWorldViews::new(&world);
+        let tree = views.tree(&state);
+        tree.pre_order()
+            .map(|node| (node, tree.children(node).to_vec()))
+            .collect()
+    };
     for class in ["flex", "", "grid", "", "flex"] {
-        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-        let mut live = state.live_node_mut(parent).unwrap();
-        live.write_class("flex", class == "flex");
-        live.write_class("grid", class == "grid");
+        with_canvas_mut(&mut world, entity, |world, state| {
+            state.write_class_slot(world, parent, "flex", class == "flex");
+            state.write_class_slot(world, parent, "grid", class == "grid");
+        });
         placeholder_frame(&mut world);
         let state = canvas(&world, entity);
-        let body = state.layout_rect(content).unwrap();
-        let stamp = state.layout_rect(time).unwrap();
+        let body = state.layout_rect(&world, content).unwrap();
+        let stamp = state.layout_rect(&world, time).unwrap();
         assert_eq!(state.inline_layout.contexts.contains_key(&parent), class.is_empty());
         if class.is_empty() {
             assert!(
@@ -134,8 +134,12 @@ fn span_paragraphs_follow_display_changes_without_reparenting_the_document() {
         } else {
             assert!(stamp.y >= body.y + body.height + 11.5, "{class}: {body:?} {stamp:?}");
         }
-        for (actual, original) in state.dom().nodes.iter().zip(&topology) {
-            assert_eq!(actual.children, original.children);
-        }
+        let views = UIWorldViews::new(&world);
+        let tree = views.tree(&state);
+        let actual_topology: Vec<(Entity, Vec<Entity>)> = tree
+            .pre_order()
+            .map(|node| (node, tree.children(node).to_vec()))
+            .collect();
+        assert_eq!(actual_topology, topology);
     }
 }

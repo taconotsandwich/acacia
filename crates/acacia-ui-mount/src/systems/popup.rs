@@ -1,18 +1,5 @@
 //! The passes that keep the popup layer saying what the document says, and put
 //! every open popup where it belongs.
-//!
-//! A popup is up or it is not, and that is one fact rather than two. The
-//! document states it as `open` on the popup element and the layer projects
-//! whatever is open, so this pass reconciles the two: a document mounted with a
-//! dialog written open opens it, a script that writes `open` opens or closes
-//! one by saying so, and a popup the router closed says so in the same place a
-//! reader looks for it. Nothing keeps a second answer about what is up.
-//!
-//! It is also what makes the three popup tags mean anything. A `tooltip`, a
-//! `context-menu` and a `dialog` are written among the boxes they stand over,
-//! and an author who wrote one did not write a box to be laid out in the flow:
-//! a popup element is shown exactly while it is up, through the runtime's own
-//! visibility gate, so a closed one takes no space and is drawn nowhere.
 
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -21,56 +8,73 @@ use acacia_ui_api::{
 };
 
 use crate::action_events::UIActionSink;
+use crate::ecs_dom::{UIWorldViews, collect_pre_order, ui_parent};
 use crate::mounted::{MountedUIInstance, UIDocumentStore};
 use crate::popup::{UIPopupAnchor, UIPopupBehavior, authored};
 
 use super::{UIActionSource, push_ui_event};
 
 /// Open and close the popups the document says are open or closed.
-///
-/// It runs before the frame's style resolves, so a popup that opened is laid
-/// out and drawn on the frame that opened it rather than a frame later, and one
-/// that closed leaves the flow at once.
 pub fn ui_popup_state_system(world: &mut World) {
-    let resources = world.resources();
-    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
-    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
-        return;
-    };
-    for (&canvas, state) in store.iter_mut() {
-        reconcile(state, stream.as_mut(), canvas);
+    if world.resources().contains::<acacia_events::EngineEventQueue>() {
+        world.resource_scope::<acacia_events::EngineEventQueue, _>(|world, queue| {
+            let mut stream = UIActionSink::new(queue);
+            UIDocumentStore::for_each_instance_mut(world, |world, canvas, state| {
+                reconcile(world, state, Some(&mut stream), canvas);
+            });
+        });
+    } else {
+        UIDocumentStore::for_each_instance_mut(world, |world, canvas, state| {
+            reconcile(world, state, None, canvas);
+        });
     }
 }
 
 /// Place the open popups of every canvas.
 pub fn ui_popup_placement_system(world: &mut World) {
-    let Some(mut store) = world.resources().borrow_mut::<UIDocumentStore>() else {
-        return;
-    };
-    for (_entity, state) in store.iter_mut() {
-        state.place_open_popups();
-    }
-    drop(store);
+    UIDocumentStore::for_each_instance_mut(world, |world, _canvas, state| {
+        state.place_open_popups(world);
+    });
     super::focus::settle::settle_focus_after_layout(world);
 }
 
 /// Bring one canvas's layer into line with what its popup elements say, and
 /// show each of them exactly while it is up.
-fn reconcile(state: &mut MountedUIInstance, mut stream: Option<&mut UIActionSink<'_>>, canvas: Entity) {
-    let mut cursor = 0u32;
-    while let Some(node) = state.next_live_index(cursor) {
-        cursor = node + 1;
-        if authored::tag(state.view(), node).is_none() {
-            continue;
-        }
-        let up = state.popups.is_open(node);
-        match (authored::is_open(state.view(), node), up) {
-            (true, false) => {
-                open(state, stream.as_deref_mut(), canvas, node, UIActionModifiers::default());
+fn reconcile(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
+    canvas: Entity,
+) {
+    let nodes = collect_pre_order(world, state.root());
+    for node in nodes {
+        let action = {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            if authored::tag(view, node).is_none() {
+                continue;
             }
-            (false, true) => {
+            let up = state.popups.is_open(node);
+            match (authored::is_open(view, node), up) {
+                (true, false) => Some(true),
+                (false, true) => Some(false),
+                _ => None,
+            }
+        };
+        match action {
+            Some(true) => {
+                open(
+                    world,
+                    state,
+                    stream.as_deref_mut(),
+                    canvas,
+                    node,
+                    UIActionModifiers::default(),
+                );
+            }
+            Some(false) => {
                 close(
+                    world,
                     state,
                     stream.as_deref_mut(),
                     canvas,
@@ -79,25 +83,20 @@ fn reconcile(state: &mut MountedUIInstance, mut stream: Option<&mut UIActionSink
                     UIActionModifiers::default(),
                 );
             }
-            _ => {}
+            None => {}
         }
     }
-    crate::systems::controls::panels::flush_toggle_events(state, stream, canvas, UIActionModifiers::default());
+    crate::systems::controls::panels::flush_toggle_events(world, state, stream, canvas, UIActionModifiers::default());
 }
 
 /// What one open asks for: where the popup goes, what it belongs to, why it is
 /// opening, and what it owns while it is up.
-///
-/// It is one record because the five answers are decided together and used
-/// together. `within` is the node the popup was raised from -- the anchor it
-/// opens against, or the box a gesture pressed -- and is what decides which
-/// popup, if any, owns this one.
 #[derive(Clone, Copy)]
 pub struct PopupOpening {
     /// What the popup is placed against.
     pub anchor: UIPopupAnchor,
-    /// The node it was raised from, whose innermost popup owns it.
-    pub within: Option<u32>,
+    /// The entity it was raised from, whose innermost popup owns it.
+    pub within: Option<Entity>,
     /// Why it is opening.
     pub reason: UIPopupReason,
     /// Where it opens relative to its anchor.
@@ -108,23 +107,35 @@ pub struct PopupOpening {
 
 impl PopupOpening {
     /// What the document says about opening `node`.
-    ///
-    /// A popup that names nothing to open against opens against the canvas
-    /// itself, which is the only box a popup with no anchor can be placed by.
-    /// Collision handling then settles it, so it lands somewhere on screen
-    /// rather than nowhere.
-    pub fn authored(state: &MountedUIInstance, node: u32, reason: UIPopupReason) -> Self {
-        Self::with_behavior(state, node, reason, authored::behavior(state.view(), node))
+    pub fn authored(world: &World, state: &MountedUIInstance, node: Entity, reason: UIPopupReason) -> Self {
+        let behavior = {
+            let views = UIWorldViews::new(world);
+            authored::behavior(views.tree(state), node)
+        };
+        Self::with_behavior(world, state, node, reason, behavior)
     }
 
-    /// What the document says about opening `node` as a modal popup (`open_modal`,
-    /// `TryOpenModal`, `command="show-modal"`).
-    pub fn authored_modal(state: &MountedUIInstance, node: u32, reason: UIPopupReason) -> Self {
-        Self::with_behavior(state, node, reason, authored::modal_behavior(state.view(), node))
+    /// What the document says about opening `node` as a modal popup.
+    pub fn authored_modal(world: &World, state: &MountedUIInstance, node: Entity, reason: UIPopupReason) -> Self {
+        let behavior = {
+            let views = UIWorldViews::new(world);
+            authored::modal_behavior(views.tree(state), node)
+        };
+        Self::with_behavior(world, state, node, reason, behavior)
     }
 
-    fn with_behavior(state: &MountedUIInstance, node: u32, reason: UIPopupReason, behavior: UIPopupBehavior) -> Self {
-        let anchor = authored::anchor(state, node).unwrap_or(UIPopupAnchor::Element(state.root()));
+    fn with_behavior(
+        world: &World,
+        state: &MountedUIInstance,
+        node: Entity,
+        reason: UIPopupReason,
+        behavior: UIPopupBehavior,
+    ) -> Self {
+        let anchor = authored::anchor(world, state, node).unwrap_or(UIPopupAnchor::Element(state.root()));
+        let placement = {
+            let views = UIWorldViews::new(world);
+            authored::placement(views.tree(state), node)
+        };
         Self {
             anchor,
             within: match anchor {
@@ -132,7 +143,7 @@ impl PopupOpening {
                 UIPopupAnchor::Point(_) => None,
             },
             reason,
-            placement: authored::placement(state.view(), node),
+            placement,
             behavior,
         }
     }
@@ -140,34 +151,33 @@ impl PopupOpening {
 
 /// Open one popup the way it is written, and say that it opened.
 pub fn open(
+    world: &mut World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    node: u32,
+    node: Entity,
     modifiers: UIActionModifiers,
 ) -> bool {
-    let opening = PopupOpening::authored(state, node, UIPopupReason::Programmatic);
-    open_as(state, stream, canvas, node, opening, modifiers)
+    let opening = PopupOpening::authored(world, state, node, UIPopupReason::Programmatic);
+    open_as(world, state, stream, canvas, node, opening, modifiers)
 }
 
-/// Open one popup as `opening` asks, and say that it opened. Answers whether
-/// anything changed.
+/// Open one popup as `opening` asks, and say that it opened.
 pub fn open_as(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    node: u32,
+    node: Entity,
     opening: PopupOpening,
     modifiers: UIActionModifiers,
 ) -> bool {
-    // A menu or a dialog raised over a hint is what the person is reading
-    // now: the hint goes, and stays gone until the pointer rests on something
-    // else.
     if let Some(hover) = state.tooltip_hover.as_mut().filter(|hover| hover.tooltip != node) {
         hover.dismissed = true;
         let tooltip = hover.tooltip;
         if state.popups.is_open(tooltip) {
             close(
+                world,
                 state,
                 stream.as_deref_mut(),
                 canvas,
@@ -177,24 +187,31 @@ pub fn open_as(
             );
         }
     }
-    // A popup raised where a pointer was belongs to whatever the pointer was
-    // in, so an anchor of no element still finds the popup it hangs off.
-    let owner = opening.within.and_then(|node| state.innermost_popup(node));
-    if !state.popups.is_open(node) && authored::is_auto_popover(state.view(), node) {
-        hide_other_auto_popovers(state, stream.as_deref_mut(), canvas, node, owner, modifiers);
+    let owner = opening.within.and_then(|node| state.innermost_popup(world, node));
+    let is_auto = {
+        let views = UIWorldViews::new(world);
+        !state.popups.is_open(node) && authored::is_auto_popover(views.tree(state), node)
+    };
+    if is_auto {
+        hide_other_auto_popovers(world, state, stream.as_deref_mut(), canvas, node, owner, modifiers);
     }
-    if !state.open_popup_owned(node, opening.anchor, opening.placement, opening.behavior, owner) {
+    if !state.open_popup_owned(world, node, opening.anchor, opening.placement, opening.behavior, owner) {
         return false;
     }
-    // A `title` hint is the runtime's own, like a browser's: it raises no
-    // `toggle` an author could listen for.
-    if state.tooltip_owner(node).is_some() || state.view().is_picker_node(node) {
+    let (is_internal, reported) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let is_internal = view.tooltip_owner(node).is_some() || view.is_picker_node(node);
+        let reported = crate::systems::controls::select::popup_owner(view, node).unwrap_or(node);
+        (is_internal, reported)
+    };
+    if is_internal {
         return true;
     }
-    let reported = crate::systems::controls::select::popup_owner(state.view(), node).unwrap_or(node);
-    let source = UIActionSource::new(state, reported);
+    let source = UIActionSource::new(world, state, reported);
     let element = source.element;
     push_ui_event(
+        world,
         state,
         stream,
         canvas,
@@ -210,23 +227,16 @@ pub fn open_as(
     true
 }
 
-/// Close every open auto popover that is not an ancestor of `node`, which is
-/// what showing an auto popover does first (HTML §6.12.2, "hide all popovers
-/// until" its topmost popover ancestor). Its ancestors are the popups it is
-/// written inside and the one it is opened from, `owner`, with each of their
-/// owners in turn. Manual and hint popovers, dialogs and menus stay.
 fn hide_other_auto_popovers(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    node: u32,
-    owner: Option<u32>,
+    node: Entity,
+    owner: Option<Entity>,
     modifiers: UIActionModifiers,
 ) {
-    let written_in = state
-        .view()
-        .parent(node)
-        .and_then(|parent| state.innermost_popup(parent));
+    let written_in = ui_parent(world, state.root(), node).and_then(|parent| state.innermost_popup(world, parent));
     let mut ancestors = Vec::new();
     for start in [owner, written_in] {
         let mut current = start;
@@ -235,15 +245,20 @@ fn hide_other_auto_popovers(
             current = state.popups.entry(popup).and_then(|open| open.owner);
         }
     }
-    let others: Vec<u32> = state
-        .popups
-        .iter()
-        .map(|open| open.node)
-        .filter(|&open| !ancestors.contains(&open) && authored::is_auto_popover(state.view(), open))
-        .collect();
+    let others: Vec<Entity> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        state
+            .popups
+            .iter()
+            .map(|open| open.node)
+            .filter(|&open| !ancestors.contains(&open) && authored::is_auto_popover(view, open))
+            .collect()
+    };
     for other in others {
         if state.popups.is_open(other) {
             close(
+                world,
                 state,
                 stream.as_deref_mut(),
                 canvas,
@@ -256,39 +271,43 @@ fn hide_other_auto_popovers(
 }
 
 /// Close one popup and everything it opened, saying why each went.
-///
-/// The popup that was asked for closes for the stated reason and the ones it
-/// opened close because it did: a submenu is not escaped or pressed away from,
-/// it goes because the menu it hangs off went.
 pub fn close(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    node: u32,
+    node: Entity,
     reason: UIPopupReason,
     modifiers: UIActionModifiers,
 ) -> bool {
     let window = state.target_window;
-    let sources: Vec<(u32, UIActionSource)> = state
-        .popups
-        .owned_by(node)
-        .into_iter()
-        .chain(std::iter::once(node))
-        .map(|node| {
-            let reported = crate::systems::controls::select::popup_owner(state.view(), node).unwrap_or(node);
-            (node, UIActionSource::new(state, reported))
-        })
-        .collect();
-    let closed = state.close_popup_tree(node);
-    for (popup, source) in sources.iter().filter(|(popup, _)| {
-        closed.contains(popup) && state.tooltip_owner(*popup).is_none() && !state.view().is_picker_node(*popup)
-    }) {
+    let sources: Vec<(Entity, UIActionSource, bool)> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        state
+            .popups
+            .owned_by(node)
+            .into_iter()
+            .chain(std::iter::once(node))
+            .map(|popup| {
+                let is_internal = view.tooltip_owner(popup).is_some() || view.is_picker_node(popup);
+                let reported = crate::systems::controls::select::popup_owner(view, popup).unwrap_or(popup);
+                (popup, UIActionSource::new(world, state, reported), is_internal)
+            })
+            .collect()
+    };
+    let closed = state.close_popup_tree(world, node);
+    for (popup, source, _is_internal) in sources
+        .iter()
+        .filter(|(popup, _, is_internal)| closed.contains(popup) && !is_internal)
+    {
         let reason = if *popup == node {
             reason
         } else {
             UIPopupReason::OwnerUnmounted
         };
         push_ui_event(
+            world,
             state,
             stream.as_deref_mut(),
             canvas,
@@ -302,7 +321,16 @@ pub fn close(
             }),
         );
     }
-    crate::systems::controls::picker::closed(state, stream.as_deref_mut(), canvas, node, &closed, reason, modifiers);
-    super::focus::settle::settle_state(state, stream, canvas, modifiers);
+    crate::systems::controls::picker::closed(
+        world,
+        state,
+        stream.as_deref_mut(),
+        canvas,
+        node,
+        &closed,
+        reason,
+        modifiers,
+    );
+    super::focus::settle::settle_state(world, state, stream, canvas, modifiers);
     !closed.is_empty()
 }

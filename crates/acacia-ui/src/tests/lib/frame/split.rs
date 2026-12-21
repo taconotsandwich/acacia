@@ -14,14 +14,13 @@ button {width:40px;height:20px;}
 
     fn size(world: &World, entity: acacia_core::Entity, name: &str) -> Rect {
         canvas(world, entity)
-            .layout_rect(node_index(world, entity, name))
+            .layout_rect(world, node_index(world, entity, name))
             .unwrap()
     }
     fn ratio(world: &World, entity: acacia_core::Entity) -> f32 {
-        controls::control_value(
-            canvas(world, entity).view(),
-            node_index(world, entity, "#split"),
-        )
+        let state = canvas(world, entity);
+        let views = acacia_ui_mount::UIWorldViews::new(world);
+        controls::control_value(views.tree(&state), node_index(world, entity, "#split"))
     }
     fn separator(world: &World, entity: acacia_core::Entity) -> [f32; 2] {
         let rect = size(world, entity, "#first");
@@ -35,18 +34,16 @@ button {width:40px;height:20px;}
     pub(super) fn split_allocates_authored_panes_without_adding_a_document_node() {
         let (mut world, entity) = navigation_world(PAGE);
         let owner = node_index(&world, entity, "#split");
-        let count = canvas(&world, entity).node_count();
+        let count = canvas(&world, entity).node_count(&world);
         assert_eq!(size(&world, entity, "#first").width, 97.0);
         assert_eq!(size(&world, entity, "#second").x, 103.0);
-        let state = world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
-        let handle = state.element_handle("split").unwrap();
-        set_presentation_number(state, handle, 0.0).unwrap();
+        with_canvas_mut(&mut world, entity, |world, state| {
+            let handle = state.element_handle(world, "split").unwrap();
+            set_presentation_number(world, state, handle, 0.0).unwrap();
+        });
         settle_documents(&mut world);
         assert!((size(&world, entity, "#first").width - 60.0).abs() < 0.01);
-        assert_eq!(canvas(&world, entity).node_count(), count);
+        assert_eq!(canvas(&world, entity).node_count(&world), count);
         ui_paint_system(&mut world);
         assert_eq!(
             canvas(&world, entity)
@@ -76,7 +73,7 @@ button {width:40px;height:20px;}
         let point = separator(&world, entity);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, point, &[]);
         assert!(controls::split::expanded(
-            canvas(&world, entity).view(),
+            acacia_ui_mount::UIWorldViews::new(&world).tree(&canvas(&world, entity)),
             node_index(&world, entity, "#split")
         ));
         assert!(ratio(&world, entity) > 0.5);
@@ -104,7 +101,7 @@ button {width:40px;height:20px;}
             report_pointer(&mut world, PRIMARY_WINDOW_ID, point, &[]);
             settle_documents(&mut world);
             assert!(controls::split::expanded(
-                canvas(&world, entity).view(),
+                acacia_ui_mount::UIWorldViews::new(&world).tree(&canvas(&world, entity)),
                 node_index(&world, entity, "#split")
             ));
             assert_eq!(ratio(&world, entity), 0.5);
@@ -129,23 +126,23 @@ button {width:40px;height:20px;}
         settle_documents(&mut world);
         assert_eq!(ratio(&world, entity), remembered);
         click(&mut world, entity, "#child");
-        let state = world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
+        with_canvas_mut(&mut world, entity, |world, state| {
+            set_presentation_binding(
+                world,
+                state,
+                acacia_ui_api::UIBindingId::from_name("expanded"),
+                UIBindingValue::boolean(false),
+            )
             .unwrap();
-        set_presentation_binding(
-            state,
-            acacia_ui_api::UIBindingId::from_name("expanded"),
-            UIBindingValue::boolean(false),
-        )
-        .unwrap();
-        assert_eq!(state.focused_node, Some(owner));
-        set_presentation_binding(
-            state,
-            acacia_ui_api::UIBindingId::from_name("ratio"),
-            UIBindingValue::number(0.5),
-        )
-        .unwrap();
+            assert_eq!(state.focused_node, Some(owner));
+            set_presentation_binding(
+                world,
+                state,
+                acacia_ui_api::UIBindingId::from_name("ratio"),
+                UIBindingValue::number(0.5),
+            )
+            .unwrap();
+        });
         settle_documents(&mut world);
         assert_eq!(ratio(&world, entity), 0.5);
         assert_eq!(size(&world, entity, "#first").width, 97.0);
@@ -205,24 +202,21 @@ button {width:40px;height:20px;}
         );
         let (mut world, entity) = navigation_world(&markup);
         assert!((size(&world, entity, "#first").width - 97.0).abs() < 0.01);
-        let state = world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
-        let handle = state.element_handle("split").unwrap();
-        set_presentation_number(state, handle, -f64::MAX).unwrap();
+        with_canvas_mut(&mut world, entity, |world, state| {
+            let handle = state.element_handle(world, "split").unwrap();
+            set_presentation_number(world, state, handle, -f64::MAX).unwrap();
+        });
         settle_documents(&mut world);
         assert!((size(&world, entity, "#first").width - 70.0).abs() < 0.01);
-        let state = world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
+        with_canvas_mut(&mut world, entity, |world, state| {
+            set_presentation_binding(
+                world,
+                state,
+                acacia_ui_api::UIBindingId::from_name("ratio"),
+                UIBindingValue::number(f64::MAX),
+            )
             .unwrap();
-        set_presentation_binding(
-            state,
-            acacia_ui_api::UIBindingId::from_name("ratio"),
-            UIBindingValue::number(f64::MAX),
-        )
-        .unwrap();
+        });
         settle_documents(&mut world);
         assert!((size(&world, entity, "#first").width - 114.0).abs() < 0.01);
     }
@@ -231,10 +225,6 @@ button {width:40px;height:20px;}
     fn projected_split_fraction_and_expansion_follow_the_record_fields() {
         let markup = r#"<!DOCTYPE html><html><head><template name="row"><acacia-split-view id="split" acacia-item-key="$key" acacia-bind-value="$item.ratio" acacia-bind-open="$item.expanded"><div></div><div></div></acacia-split-view></template></head><body><div id="list" acacia-items="rows" acacia-item-template="row"></div></body></html>"#;
         let (mut world, entity) = navigation_world(markup);
-        let state = world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
         let collection = acacia_ui_api::UICollectionId::from_name("rows");
         let key = acacia_ui_mount::UISelectionKey::Integer(1);
         let record = |expanded| {
@@ -252,11 +242,13 @@ button {width:40px;height:20px;}
                 ],
             )
         };
-        acacia_ui_mount::replace_presentation_collection(state, collection, vec![record(false)]).unwrap();
-        let list = state.element_handle("list").unwrap();
-        let split = state.collection_item_handle(list, &key, "split").unwrap();
-        assert_eq!(acacia_ui_mount::presentation_number(state, split), Ok(0.0));
-        acacia_ui_mount::replace_presentation_collection(state, collection, vec![record(true)]).unwrap();
-        assert_eq!(acacia_ui_mount::presentation_number(state, split), Ok(0.75));
+        with_canvas_mut(&mut world, entity, |world, state| {
+            acacia_ui_mount::replace_presentation_collection(world, state, collection, vec![record(false)]).unwrap();
+            let list = state.element_handle(world, "list").unwrap();
+            let split = state.collection_item_handle(world, list, &key, "split").unwrap();
+            assert_eq!(acacia_ui_mount::presentation_number(world, state, split), Ok(0.0));
+            acacia_ui_mount::replace_presentation_collection(world, state, collection, vec![record(true)]).unwrap();
+            assert_eq!(acacia_ui_mount::presentation_number(world, state, split), Ok(0.75));
+        });
     }
 }

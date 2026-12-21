@@ -116,7 +116,7 @@ fn element(world: &World, canvas: acacia_core::Entity, id: &str) -> UIElementId 
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
-        .and_then(|state| state.element_handle(id))
+        .and_then(|state| state.element_handle(world, id))
         .expect("the element is in the document")
 }
 
@@ -133,15 +133,15 @@ fn mount_child(world: &mut World, host: acacia_core::Entity, element: UIElementI
 fn rect_of(world: &World, canvas: acacia_core::Entity, selector: &str) -> Option<[f32; 4]> {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas)?;
-    let node = state.dom().query_selector(selector)?;
-    let layout = state.layout_rect(node)?;
+    let node = state.query_selector(world, selector)?;
+    let layout = state.layout_rect(world, node)?;
     Some([layout.x, layout.y, layout.width, layout.height])
 }
 
 fn window_rect_of(world: &World, canvas: acacia_core::Entity, selector: &str) -> Option<[f32; 4]> {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas)?;
-    let node = state.dom().query_selector(selector)?;
+    let node = state.query_selector(world, selector)?;
     node_window_rect(world, state, node)
 }
 
@@ -210,12 +210,10 @@ fn a_mounted_canvas_moves_with_its_element_when_the_host_scrolls() {
     let child = mount_child(&mut world, host, inner);
     assert_eq!(window_rect_of(&world, child, "#fill"), Some([600.0, 80.0, 100.0, 60.0]));
 
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(host).expect("host mounted");
-        let scroller = state.dom().query_selector("#scroller").expect("scroller");
-        acacia_ui_mount::systems::scroll::scroll_to(state, scroller, [0.0, 30.0]);
-    }
+    with_canvas_mut(&mut world, host, |world, state| {
+        let scroller = state.query_selector(world, "#scroller").expect("scroller");
+        acacia_ui_mount::systems::scroll::scroll_to(world, state, scroller, [0.0, 30.0]);
+    });
     frame(&mut world);
 
     assert_eq!(layout_size(&world, child), Some([100.0, 60.0]));

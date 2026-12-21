@@ -6,8 +6,8 @@ fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
     let list = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let list = document.element_handle("game-profile-options").unwrap();
-        acacia_ui_mount::UIActionSource::new(document, document.resolve(list).unwrap()).element
+        let list = document.element_handle(&app.world, "game-profile-options").unwrap();
+        acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, list).unwrap()).element
     };
     app.world
         .resource_mut::<UIPresentationCommands>()
@@ -18,7 +18,8 @@ fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
         let document = store.get(entity).unwrap();
         document
             .collection_item_handle(
-                document.element_handle("game-profile-options").unwrap(),
+                &app.world,
+                document.element_handle(&app.world, "game-profile-options").unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text(key.into()),
                 "game-profile-option",
             )

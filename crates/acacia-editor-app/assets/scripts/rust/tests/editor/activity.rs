@@ -29,8 +29,11 @@ pub(super) fn source(app: &App, canvas: acacia_core::Entity, id: &str) -> acacia
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     acacia_ui_mount::UIActionSource::new(
+        &app.world,
         document,
-        document.resolve(document.element_handle(id).unwrap()).unwrap(),
+        document
+            .resolve(&app.world, document.element_handle(&app.world, id).unwrap())
+            .unwrap(),
     )
 }
 
@@ -84,10 +87,13 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     assert_eq!(
-        acacia_ui_mount::presentation_text(document, input.element).unwrap(),
+        acacia_ui_mount::presentation_text(&app.world, document, input.element).unwrap(),
         "help"
     );
-    assert_eq!(document.focused_node, Some(document.resolve(input.element).unwrap()));
+    assert_eq!(
+        document.focused_node,
+        Some(document.resolve(&app.world, input.element).unwrap())
+    );
     drop(store);
     finish_field(
         &mut app,
@@ -97,6 +103,7 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
     );
     assert_eq!(
         acacia_ui_mount::presentation_text(
+            &app.world,
             app.world.resource::<UIDocumentStore>().get(canvas).unwrap(),
             input.element
         )
@@ -141,6 +148,7 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
         queue.begin_frame();
         let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
         assert!(stream.push_mounted(
+            &app.world,
             document,
             canvas,
             toggle,
@@ -191,11 +199,13 @@ fn a_log_row_takes_the_hover_fill_under_the_pointer() {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     let on = document.hovered_node.expect("the pointer rests on the log");
-    let row = std::iter::successors(Some(on), |&node| document.view().parent(node))
-        .find(|&node| document.classes_at(node).iter().any(|class| class == "log-row"))
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let view = views.tree(document);
+    let row = std::iter::successors(Some(on), |&node| view.parent(node))
+        .find(|&node| view.classes(node).iter().any(|class| class == "log-row"))
         .expect("the pointer rests on a log row");
     assert_ne!(on, row, "the pointer rests on one of the row's labels");
-    let fill = document.style(row).background_color;
+    let fill = view.style(row).background_color;
     let fill = [fill.r, fill.g, fill.b, fill.a];
     let hover = acacia_editor_theme::HOVER_BG;
     let expected = [
@@ -213,6 +223,7 @@ fn a_log_row_takes_the_hover_fill_under_the_pointer() {
         hover.green,
         hover.blue
     );
+    drop(views);
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -226,8 +237,8 @@ fn showing_the_log_focuses_its_command_field() {
     let focused = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
-        let input = document.element_handle("console-command").unwrap();
-        document.focused_node == Some(document.resolve(input).unwrap())
+        let input = document.element_handle(&app.world, "console-command").unwrap();
+        document.focused_node == Some(document.resolve(&app.world, input).unwrap())
     };
     assert!(!focused(&app));
     show(&mut app, "log");
@@ -265,14 +276,17 @@ fn a_running_task_fills_its_share_of_the_track() {
         let document = store.get(canvas).unwrap();
         let element = document
             .collection_item_handle(
-                document.element_handle("tasks").unwrap(),
+                &app.world,
+                document.element_handle(&app.world, "tasks").unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text(key.clone()),
                 "task-progress",
             )
             .unwrap();
-        let node = document.resolve(element).unwrap();
-        let rect = document.layout_rect(node).unwrap();
-        let parts = acacia_ui_mount::systems::controls::control_part_boxes(document.view(), node, &rect, &rect, 1.0);
+        let node = document.resolve(&app.world, element).unwrap();
+        let rect = document.layout_rect(&app.world, node).unwrap();
+        let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+        let parts =
+            acacia_ui_mount::systems::controls::control_part_boxes(views.tree(document), node, &rect, &rect, 1.0);
         assert_eq!(parts.len(), 1, "progress paints fill part");
         (rect, parts[0].layout)
     };
@@ -290,12 +304,17 @@ fn lit(app: &App, canvas: acacia_core::Entity, key: &str) -> bool {
     let document = store.get(canvas).unwrap();
     let row = document
         .collection_item_handle(
-            document.element_handle("logs").unwrap(),
+            &app.world,
+            document.element_handle(&app.world, "logs").unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             "log-row",
         )
         .unwrap();
-    document.style(document.resolve(row).unwrap()).background_color.a > 0.0
+    document
+        .style(&app.world, document.resolve(&app.world, row).unwrap())
+        .background_color
+        .a
+        > 0.0
 }
 
 /// The entry the log selects on its own, its newest at first and the one
@@ -341,7 +360,7 @@ fn input_debugger_panel_mounts_with_its_stopped_state() {
     let panel = source(&app, canvas, "input-debugger-panel");
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
-    assert!(!acacia_ui_mount::presentation_hidden(document, panel.element).unwrap());
+    assert!(!acacia_ui_mount::presentation_hidden(&app.world, document, panel.element).unwrap());
     drop(store);
     assert!(rows(&app, canvas, "input-debugger").is_empty());
     assert!(rows(&app, canvas, "input-trace").is_empty());

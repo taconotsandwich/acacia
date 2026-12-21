@@ -27,8 +27,8 @@ const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 
 /// The fill `node` resolved to, as `[r, g, b, a]`.
-fn fill(world: &World, entity: acacia_core::Entity, node: u32) -> [f32; 4] {
-    let color = canvas(world, entity).style(node).background_color;
+fn fill(world: &World, entity: acacia_core::Entity, node: Entity) -> [f32; 4] {
+    let color = canvas(world, entity).style(world, node).background_color;
     [color.r, color.g, color.b, color.a]
 }
 
@@ -38,12 +38,10 @@ fn same(left: [f32; 4], right: [f32; 4]) -> bool {
 }
 
 /// Whether `node` holds `state`.
-fn holds(world: &World, entity: acacia_core::Entity, node: u32, state: PseudoState) -> bool {
-    canvas(world, entity)
-        .view()
-        .live_node(node)
+fn holds(world: &World, _entity: acacia_core::Entity, node: Entity, state: PseudoState) -> bool {
+    world
+        .get::<acacia_ui_mount::components::UIControlState>(node)
         .unwrap()
-        .state()
         .pseudo_state
         .contains(state)
 }
@@ -75,7 +73,7 @@ fn hover_and_active_hold_on_the_element_under_the_pointer_and_everything_around_
     for node in [label, row, body] {
         assert!(
             holds(&world, entity, node, PseudoState::HOVER),
-            "node {node} holds the pointer, so it is hovered"
+            "node {node:?} holds the pointer, so it is hovered"
         );
     }
     assert!(!holds(&world, entity, other, PseudoState::HOVER));
@@ -88,7 +86,7 @@ fn hover_and_active_hold_on_the_element_under_the_pointer_and_everything_around_
     for node in [label, row, body] {
         assert!(
             holds(&world, entity, node, PseudoState::ACTIVE),
-            "node {node} holds the press, so it is active"
+            "node {node:?} holds the press, so it is active"
         );
     }
     assert!(!holds(&world, entity, other, PseudoState::ACTIVE));
@@ -269,12 +267,10 @@ fn content_a_key_scrolls_under_a_still_pointer_asks_for_the_frame_that_hovers_it
 
     pointer_frame(&mut world, [20.0, 20.0], &[]);
     assert_eq!(canvas(&world, entity).hovered_node, Some(a));
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
         let element = state.identify(list);
-        acacia_ui_mount::try_presentation_focus(state, None, entity, element).unwrap();
-    }
+        acacia_ui_mount::try_presentation_focus(world, state, None, entity, element).unwrap();
+    });
     let _ = demand.take_work();
 
     // The keys are routed after the frame read what the pointer is over, so
@@ -311,11 +307,9 @@ fn shift_turns_a_vertical_wheel_horizontal_except_on_macos() {
     drive_window_wheel(&mut world, [20.0, 20.0], &[], [0.0, -60.0]);
     route_frame(&mut world);
     assert_eq!(
-        canvas(&world, entity)
-            .view()
-            .live_node(across)
+        world
+            .get::<acacia_ui_mount::components::UILayoutState>(across)
             .unwrap()
-            .state()
             .scroll_offset,
         [0.0, 0.0],
         "a vertical wheel has nothing to move in a box that only scrolls across"
@@ -324,11 +318,9 @@ fn shift_turns_a_vertical_wheel_horizontal_except_on_macos() {
     drive_window_wheel(&mut world, [20.0, 20.0], &[], [0.0, -60.0]);
     window_keys(&mut world, PRIMARY_WINDOW_ID, &["ShiftLeft"]);
     route_frame(&mut world);
-    let offset = canvas(&world, entity)
-        .view()
-        .live_node(across)
+    let offset = world
+        .get::<acacia_ui_mount::components::UILayoutState>(across)
         .unwrap()
-        .state()
         .scroll_offset;
     if cfg!(target_os = "macos") {
         // macOS turns a shifted wheel itself, so what it reports is already
@@ -356,12 +348,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </style></head><body><div id="frame"><div id="panel"><div id="row"><div id="label"></div></div><div id="after"></div></div></div><div id="outside"></div></body></html>"#;
 
 /// Whether `node` waits to be restyled.
-fn restyled(world: &World, entity: acacia_core::Entity, node: u32) -> bool {
-    canvas(world, entity)
-        .view()
-        .live_node(node)
+fn restyled(world: &World, _entity: acacia_core::Entity, node: Entity) -> bool {
+    world
+        .get::<acacia_ui_mount::components::UILayoutState>(node)
         .unwrap()
-        .state()
         .dirty
         .contains(DirtyFlags::STYLE_DIRTY)
 }
@@ -415,7 +405,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; }
     let [html, body, card, a, b, outside] =
         ["html", "body", "#card", "#a", "#b", "#outside"].map(|s| node_index(&world, entity, s));
 
-    let frame_nodes = |world: &World, kind: (UIEventId, UIEventPhase)| -> Vec<u32> {
+    let frame_nodes = |world: &World, kind: (UIEventId, UIEventPhase)| -> Vec<Entity> {
         world
             .resource::<acacia_events::EngineEventQueue>()
             .current_frame_ui_actions()

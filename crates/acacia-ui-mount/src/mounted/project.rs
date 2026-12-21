@@ -1,11 +1,9 @@
 //! Projecting a collection's records through an item template.
 //!
-//! The engine owns the recycling. A record is projected through one copy of
-//! the template, a copy is kept by the record that holds it for as long as the
-//! record is there, and a copy a record left behind is taken again by the next
-//! record that needs one rather than being torn down. Copies are appended to
-//! the instance's own tree. A surviving key keeps its identity; releasing a
-//! copy advances its generation before another record can occupy it.
+//! Each visible record is materialized as a live ECS element/text subtree under
+//! the collection view entity. A surviving key keeps its entities; records
+//! leaving the mounted window have their interactions ended and their ECS
+//! subtrees despawned.
 //!
 //! Nothing here decides whether a change is allowed. A projection runs after a
 //! write was accepted, and it runs in the same call, so there is no interval in
@@ -13,21 +11,32 @@
 
 use std::sync::Arc;
 
-use crate::mounted::compiled::{UIItemBinding, UIItemTemplate, UITextSlot};
+use acacia_core::Entity;
+use acacia_ecs::{Children, World};
 use acacia_ui_api::{UICollectionId, UIPropertyId};
 use acacia_ui_core::compiled::collection::CompiledListLayout;
 use acacia_ui_core::dom::DomNode;
 use acacia_ui_core::{CompiledBindingTarget, CompiledItemSource};
 use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
 use acacia_ui_style::{
-    ComputedStyle, ContainIntrinsicBlockSize, ContainerBox, Declaration, DomAccess, LengthPercentageAuto,
-    MediaEnvironment, PseudoState, QueryContainers, StyleContext, StyleResolver,
+    ComputedStyle, ContainIntrinsicBlockSize, LengthPercentageAuto, MediaEnvironment, StyleContext, StyleResolver,
 };
 
 use super::collection::{ProjectedItem, UICollectionRecord, UIProjection};
-use super::{MountedDom, MountedNode, MountedUIInstance, UISelectionKey};
+use super::compiled::{UIItemBinding, UIItemTemplate, UITextSlot};
+use super::interaction::DragState;
+use super::template_dom::{TemplateRootContainers, TemplateRootDom};
+use super::{MountedUIInstance, UISelectionKey};
+use crate::components::{
+    UIComputedStyle, UIElement, UILayoutState, UIText, UITextState, spawn_ui_element, spawn_ui_text,
+};
+use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order, ui_children, ui_parent};
+use crate::popup::UIPopupAnchor;
 use crate::presentation::UIBindingValue;
 use crate::presentation::binding::drive;
+use crate::systems::UIFocusModality;
+use crate::systems::focus::{FocusHandoff, hand_focus};
+use crate::systems::inline_layout::build_inline_layout_state;
 
 /// Geometry already measured by the source world of a presentation snapshot.
 pub struct ProjectionGeometry {
@@ -35,35 +44,28 @@ pub struct ProjectionGeometry {
     pub gap: f32,
     pub origin: f32,
 }
-use crate::systems::inline_layout::build_inline_layout_state;
 
 impl MountedUIInstance {
     /// The writable text slot of `element`, whether it is a node the document
     /// holds or one a projection made.
-    ///
-    /// A projected element's slot is its template's, moved onto the copy: the
-    /// copy is the template's tree with every index shifted by where the copy
-    /// starts, so the slot moves the same way.
-    pub(crate) fn text_slot_of(&self, element: u32) -> Option<UITextSlot> {
+    pub(crate) fn text_slot_of(&self, element: Entity) -> Option<UITextSlot> {
         if let Some(slot) = self.text_slot(element) {
             return Some(slot);
         }
         let (view, item) = self.projected_item(element)?;
         let template = self.item_template(self.collection_views[view].template)?;
-        let root = self.collections.projection(view)?.mounted[item].1.root;
-        let slot = template.text_slot(element - root)?;
+        let projected = &self.collections.projection(view)?.mounted[item].1;
+        let offset = projected.offset_of(element)?;
+        let slot = template.text_slot(offset)?;
         Some(UITextSlot {
             element,
-            text: slot.text.map(|text| text + root),
+            text: slot.text.and_then(|text| projected.nodes.get(text as usize).copied()),
         })
     }
 
     /// Which view's copy `node` belongs to, and which copy of it, or `None`
     /// when `node` is a node the document holds.
-    pub fn projected_item(&self, node: u32) -> Option<(usize, usize)> {
-        if (node as usize) < self.authored_children.len() {
-            return None;
-        }
+    pub fn projected_item(&self, node: Entity) -> Option<(usize, usize)> {
         for view in 0..self.collection_views.len() {
             let Some(projection) = self.collections.projection(view) else {
                 continue;
@@ -77,7 +79,7 @@ impl MountedUIInstance {
 
     /// Project what the collection `collection` now holds into every view of
     /// it, reporting whether anything the canvas shows changed.
-    pub(crate) fn project_collection(&mut self, collection: UICollectionId) -> bool {
+    pub(crate) fn project_collection(&mut self, world: &mut World, collection: UICollectionId) -> bool {
         let views = Arc::clone(&self.collection_views);
         let templates = Arc::clone(&self.item_templates);
         let records = views.iter().any(|view| view.collection == collection).then(|| {
@@ -103,7 +105,7 @@ impl MountedUIInstance {
                 })
             });
         if topology_changes && self.pending_scroll_anchors.is_none() {
-            self.pending_scroll_anchors = Some(crate::systems::scroll::anchor::capture(self));
+            self.pending_scroll_anchors = Some(crate::systems::scroll::anchor::capture(world, self));
         }
         let mut moved = false;
         let mut wrote = false;
@@ -114,7 +116,7 @@ impl MountedUIInstance {
             let Some(template) = templates.get(view.template as usize) else {
                 continue;
             };
-            let (attached, driven) = self.project_view(index, view.element, template, &records, None);
+            let (attached, driven) = self.project_view(world, index, view.element, template, &records, None);
             moved |= attached;
             wrote |= driven;
         }
@@ -125,15 +127,18 @@ impl MountedUIInstance {
     /// changed shape and whether any binding wrote.
     pub(crate) fn project_view(
         &mut self,
+        world: &mut World,
         index: usize,
-        element: u32,
+        element: Entity,
         template: &UIItemTemplate,
         records: &[UICollectionRecord],
         geometry: Option<ProjectionGeometry>,
     ) -> (bool, bool) {
-        self.remember_collection_focus();
-        let previous_focus = self.focused_node.map(|node| crate::UIActionSource::new(self, node));
-        let layout = self.virtual_list_layout(index, element);
+        self.remember_collection_focus(world);
+        let previous_focus = self
+            .focused_node
+            .map(|node| crate::UIActionSource::new(world, self, node));
+        let layout = self.virtual_list_layout(world, index, element);
         let Some(slot) = self.collections.projection_mut(index) else {
             return (false, false);
         };
@@ -145,7 +150,9 @@ impl MountedUIInstance {
         {
             projection.selection_anchor = None;
         }
-        let tree = self.view().node(element).tag == "acacia-tree-view";
+        let tree = world
+            .get::<UIElement>(element)
+            .is_some_and(|el| el.tag == "acacia-tree-view");
         let branches: Vec<_> = records.iter().filter_map(|record| record.parent.clone()).collect();
         projection
             .expanded
@@ -159,44 +166,51 @@ impl MountedUIInstance {
         let records: Vec<_> = logical.iter().map(|&(index, _)| records[index].clone()).collect();
         let previous_offsets = projection.rows.offsets.clone();
         let indices = if let Some(layout) = layout {
-            let node = &self.nodes[element as usize];
-            let viewport = node
-                .taffy_node
-                .map(|id| {
-                    let layout = self.layout_tree.layout(id);
-                    [layout.width, layout.height]
-                })
-                .unwrap_or([0.0, 0.0]);
-            let gap = node.computed_style.row_gap.resolve(viewport[1]).max(0.0);
+            let (viewport, gap, scroll_y, block_end) = {
+                let layout_state = world.get::<UILayoutState>(element);
+                let taffy_node = layout_state.as_ref().and_then(|l| l.taffy_node);
+                let viewport = taffy_node
+                    .map(|id| {
+                        let layout = self.layout_tree.layout(id);
+                        [layout.width, layout.height]
+                    })
+                    .unwrap_or([0.0, 0.0]);
+                let gap = world
+                    .get::<UIComputedStyle>(element)
+                    .map_or(0.0, |s| s.computed.row_gap.resolve(viewport[1]).max(0.0));
+                let scroll_y = layout_state.as_ref().map_or(0.0, |l| l.scroll_offset[1]);
+                let block_end = taffy_node.map_or(0.0, |id| self.layout_tree.trailing_inset(id).1);
+                (viewport, gap, scroll_y, block_end)
+            };
             let origin = self
                 .tables
                 .iter()
                 .find(|table| table.view == element)
                 .and_then(|table| {
-                    let header = self
-                        .dom
-                        .nodes
-                        .get(table.header as usize)
-                        .and_then(|node| node.parent)
-                        .filter(|&parent| self.dom.nodes[parent as usize].tag == "thead")
+                    let header = ui_parent(world, self.root, table.header)
+                        .filter(|&parent| world.get::<UIElement>(parent).is_some_and(|el| el.tag == "thead"))
                         .unwrap_or(table.header);
-                    self.nodes[header as usize].taffy_node
+                    world.get::<UILayoutState>(header).and_then(|l| l.taffy_node)
                 })
                 .map(|header| self.layout_tree.layout(header).height + gap)
                 .unwrap_or(0.0);
             let geometry = geometry.unwrap_or(ProjectionGeometry { viewport, gap, origin });
-            projection.rows.block_end = node.taffy_node.map_or(0.0, |id| self.layout_tree.trailing_inset(id).1);
-            let offset = projection
-                .rows
-                .sync(&records, source, layout, node.scroll_offset[1], geometry);
-            if self.nodes[element as usize].scroll_offset[1] != offset {
-                self.placements.invalidate(element);
-            }
-            self.nodes[element as usize].scroll_offset[1] = offset;
+            projection.rows.block_end = block_end;
+            let offset = projection.rows.sync(&records, source, layout, scroll_y, geometry);
             let extent = Some(projection.rows.total());
-            if self.nodes[element as usize].virtual_extent != extent {
-                self.nodes[element as usize].virtual_extent = extent;
-                crate::systems::scroll::invalidate_extents(self);
+            let mut extent_changed = false;
+            if let Some(layout_state) = world.get_component_mut::<UILayoutState>(element) {
+                if layout_state.scroll_offset[1] != offset {
+                    self.placements.invalidate(element);
+                    layout_state.scroll_offset[1] = offset;
+                }
+                if layout_state.virtual_extent != extent {
+                    layout_state.virtual_extent = extent;
+                    extent_changed = true;
+                }
+            }
+            if extent_changed {
+                crate::systems::scroll::invalidate_extents(world, self);
             }
             projection.rows.indices.clone()
         } else {
@@ -204,11 +218,10 @@ impl MountedUIInstance {
         };
         let visible: Vec<_> = indices.iter().map(|&index| records[index].clone()).collect();
         let geometry_changed = previous_offsets != projection.rows.offsets;
-        if geometry_changed {
-            self.nodes[element as usize].mark(DirtyFlags::LAYOUT_DIRTY);
+        if geometry_changed && let Some(layout_state) = world.get_component_mut::<UILayoutState>(element) {
+            layout_state.mark(DirtyFlags::LAYOUT_DIRTY);
         }
         let records = visible.as_slice();
-        let template_id = self.collection_views[index].template;
         let reassigned = projection
             .mounted
             .iter()
@@ -216,61 +229,168 @@ impl MountedUIInstance {
             .ne(records.iter().map(|record| &record.key));
         // Put the projection back while closing popups and ending interactions
         // for outgoing rows so their old element identities still resolve.
-        let outgoing_ranges: Vec<(u32, u32)> = projection
+        let outgoing_roots: Vec<Entity> = projection
             .mounted
             .iter()
             .filter(|(key, _)| !records.iter().any(|record| &record.key == key))
-            .map(|(_, item)| (item.root, item.length))
+            .map(|(_, item)| item.root)
             .collect();
         if let Some(slot) = self.collections.projection_mut(index) {
             *slot = projection;
         }
-        for (root, length) in outgoing_ranges {
-            self.end_item_interactions(root, length);
+        for root in outgoing_roots {
+            self.end_item_interactions(world, root);
         }
         let mut projection = std::mem::take(
             self.collections
                 .projection_mut(index)
                 .expect("checked collection projection"),
         );
-        self.assign(index, element, template_id, &mut projection, template, records);
+        self.assign(world, &mut projection, template, records);
         for ((_, item), &index) in projection.mounted.iter().zip(&indices) {
-            let node = &mut self.nodes[item.root as usize];
-            node.item_depth = tree.then_some(logical[index].1);
-            node.item_expanded = node
-                .item_key
-                .as_ref()
-                .filter(|key| tree && branches.contains(key))
-                .map(|key| projection.expanded.contains(key));
+            if let Some(el) = world.get_component_mut::<UIElement>(item.root) {
+                el.item_depth = tree.then_some(logical[index].1);
+                el.item_expanded = el
+                    .item_key
+                    .as_ref()
+                    .filter(|key| tree && branches.contains(key))
+                    .map(|key| projection.expanded.contains(key));
+            }
         }
-        let moved = self.attach(element, &projection) || reassigned;
+        let moved = self.attach(world, element, &projection) || reassigned;
         if let Some(slot) = self.collections.projection_mut(index) {
             *slot = projection;
         }
-        self.refresh_collection_selection(element);
-        self.restore_collection_focus(index);
-        self.record_collection_focus(previous_focus);
-        let wrote = self.write_items(index, template, records, &indices);
+        self.refresh_collection_selection(world, element);
+        self.restore_collection_focus(world, index);
+        self.record_collection_focus(world, previous_focus);
+        let wrote = self.write_items(world, index, template, records, &indices);
         if moved {
-            self.mark_dirty_slot(element, DirtyFlags::LAYOUT_DIRTY);
+            self.mark_dirty_slot(world, element, DirtyFlags::LAYOUT_DIRTY);
             self.queue_layout_subtree(element);
         }
         (moved, wrote || geometry_changed)
     }
 
-    /// Decide which copy each record is projected through.
-    ///
-    /// A surviving key keeps its copy. Within one reconcile call, outgoing
-    /// copies pair directly with incoming records (new generation, fresh dirty
-    /// nodes, `styled = false`, retaining shapes whose final inputs still
-    /// match). Unpaired incoming records take from the view's pool through
-    /// `LiveNode::reuse_copy` or materialize a fresh copy; unpaired outgoing
-    /// copies are parked into the pool with all derived state dropped.
+    /// Close popups and end in-flight interactions owned by the item rooted at
+    /// `root` and any tooltip hints belonging to its nodes while their
+    /// identities still resolve.
+    fn end_item_interactions(&mut self, world: &mut World, root: Entity) {
+        let mut entities = collect_pre_order(world, root);
+        let hints: Vec<Entity> = entities
+            .iter()
+            .filter_map(|&entity| world.get::<UIElement>(entity).and_then(|el| el.tooltip_node))
+            .collect();
+        entities.extend(hints);
+        let holds = |entity: Entity| entities.contains(&entity);
+
+        let popups: Vec<Entity> = self
+            .popups
+            .iter()
+            .filter(|popup| {
+                holds(popup.node)
+                    || popup.owner.is_some_and(holds)
+                    || matches!(popup.anchor, UIPopupAnchor::Element(node) if holds(node))
+            })
+            .map(|popup| popup.node)
+            .collect();
+        for popup in popups {
+            self.close_popup_tree(world, popup);
+        }
+
+        let restore = self
+            .focus_scopes
+            .iter()
+            .find(|frame| holds(frame.scope))
+            .and_then(|frame| frame.restore)
+            .filter(|&node| !holds(node));
+        if self.focused_node.is_some_and(holds) {
+            let logical = self.logical_focus.clone();
+            let modality = self.focus_modality;
+            hand_focus(
+                world,
+                self,
+                restore,
+                UIFocusModality::Programmatic,
+                FocusHandoff::HANDED_BACK,
+            );
+            if restore.is_none() {
+                self.logical_focus = logical;
+                self.focus_modality = modality;
+            }
+        }
+        self.focus_scopes.retain(|frame| !holds(frame.scope));
+        for frame in &mut self.focus_scopes {
+            if frame.restore.is_some_and(holds) {
+                frame.restore = None;
+            }
+        }
+        if self.hovered_node.is_some_and(holds) {
+            self.hovered_node = None;
+        }
+        if self.pending_paste.as_ref().is_some_and(|paste| holds(paste.control)) {
+            self.pending_paste = None;
+        }
+        if self.scrollbar_grab.as_ref().is_some_and(|grab| holds(grab.node)) {
+            self.scrollbar_grab = None;
+        }
+        if self.scrollbar_hover.is_some_and(|(node, _)| holds(node)) {
+            crate::systems::scroll::bar::hover(world, self, None);
+        }
+        if self
+            .tooltip_hover
+            .is_some_and(|hover| holds(hover.tooltip) || holds(hover.invoker))
+        {
+            self.tooltip_hover = None;
+        }
+        if match self.drag {
+            DragState::Resting => false,
+            DragState::Pressed { source, .. } => holds(source),
+            DragState::Dragging { source, target, .. } => holds(source) || target.is_some_and(holds),
+        } {
+            self.drag = DragState::Resting;
+        }
+        if self.typed_field.as_ref().is_some_and(|typed| holds(typed.control)) {
+            self.typed_field = None;
+        }
+        if self
+            .focused_field_commit
+            .as_ref()
+            .is_some_and(|commit| holds(commit.control))
+        {
+            self.focused_field_commit = None;
+        }
+        if self
+            .pending_field_commit
+            .as_ref()
+            .is_some_and(|commit| holds(commit.control))
+        {
+            self.pending_field_commit = None;
+        }
+        if self
+            .slider_drag_commit
+            .as_ref()
+            .is_some_and(|commit| holds(commit.control))
+        {
+            self.slider_drag_commit = None;
+        }
+        self.pending_selections.retain(|pending| !holds(pending.element));
+        self.pending_text_selections.retain(|pending| !holds(pending.control));
+        self.pending_details_toggles.retain(|&(details, _)| !holds(details));
+        let split_grabs = std::mem::take(&mut self.split_grabs);
+        self.split_grabs = split_grabs
+            .into_iter()
+            .filter(|grab| self.resolve(world, grab.element).is_ok_and(|node| !holds(node)))
+            .collect();
+        self.forgotten_gesture_nodes.extend(entities);
+    }
+
+    /// Reconcile mounted items against `records`: keep surviving keys in place,
+    /// despawn outgoing ECS subtrees, and spawn fresh ECS subtrees for incoming
+    /// records.
     fn assign(
         &mut self,
-        view: usize,
-        element: u32,
-        template_id: u32,
+        world: &mut World,
         projection: &mut UIProjection,
         template: &UIItemTemplate,
         records: &[UICollectionRecord],
@@ -285,103 +405,185 @@ impl MountedUIInstance {
                 outgoing.push(item);
             }
         }
+        for item in outgoing {
+            self.despawn_item(world, item);
+        }
         let mut mounted = Vec::with_capacity(records.len());
         for (record, existing) in records.iter().zip(survivors) {
             let item = match existing {
                 Some(item) => item,
                 None => {
-                    if let Some(mut item) = outgoing.pop() {
-                        self.rebind_item(&mut item);
-                        item
-                    } else if let Some(pooled) = projection.pop_pooled() {
-                        self.live_node_mut(element)
-                            .expect("collection view must be live")
-                            .reuse_copy(pooled, view, template_id, template)
-                    } else {
-                        let item = self.materialize(template);
-                        for node in item.root..item.root + item.length {
-                            if crate::systems::controls::select::is_select(self.view(), node) {
-                                crate::systems::controls::select::initialize_one(self, node);
-                            }
-                            crate::systems::controls::picker::initialize_one(self, node);
-                            self.sync_default_summary(node);
+                    let item = self.materialize(world, template);
+                    for &node in &item.nodes {
+                        let is_select = {
+                            let views = UIWorldViews::new(world);
+                            crate::systems::controls::select::is_select(views.tree(self), node)
+                        };
+                        if is_select {
+                            crate::systems::controls::select::initialize_one(world, self, node);
                         }
-                        item
+                        crate::systems::controls::picker::initialize_one(world, self, node);
+                        self.sync_default_summary(world, node);
                     }
+                    item
                 }
             };
-            self.nodes[item.root as usize].item_key = Some(record.key.clone());
+            if let Some(el) = world.get_component_mut::<UIElement>(item.root) {
+                el.item_key = Some(record.key.clone());
+            }
             mounted.push((record.key.clone(), item));
-        }
-        for item in outgoing {
-            let pooled = self.release_item(view, template_id, item);
-            projection.push_pooled(pooled);
         }
         projection.mounted = mounted;
     }
 
-    /// Append one copy of `template` to this instance's tree.
-    ///
-    /// The copy is the template's own tree with every index shifted to where
-    /// it landed. Its root has no parent until the view takes it, which is
-    /// also what a parked copy goes back to.
-    fn materialize(&mut self, template: &UIItemTemplate) -> ProjectedItem {
-        let base = self.dom.nodes.len() as u32;
-        for (offset, node) in template.dom.nodes.iter().enumerate() {
-            let mut copy = node.clone();
-            let parent = copy.parent.map(|parent| parent + base);
-            copy.parent = None;
-            for child in &mut copy.children {
-                *child += base;
+    /// Tear down one outgoing projected item, removing its layout/cache entries
+    /// and despawning its ECS subtree and owned tooltips.
+    fn despawn_item(&mut self, world: &mut World, item: ProjectedItem) {
+        let mut all_entities = collect_pre_order(world, item.root);
+        for &node in &item.nodes {
+            if !all_entities.contains(&node) {
+                all_entities.push(node);
             }
-            self.dom.nodes.push(copy);
-            super::live::set_parent(&mut self.dom.nodes, base + offset as u32, parent);
-            self.nodes.push(MountedNode::new());
         }
-        self.live.extend_live(template.dom.nodes.len());
-        self.reserve_slots(self.dom.nodes.len());
+        let hints: Vec<Entity> = all_entities
+            .iter()
+            .filter_map(|&entity| world.get::<UIElement>(entity).and_then(|el| el.tooltip_node))
+            .collect();
+        all_entities.extend(&hints);
+
+        if let Some(parent) = ui_parent(world, self.root, item.root) {
+            self.structural_readers.parent_changed(item.root);
+            self.structural_readers.children_changed(parent);
+            self.text_changed(world, parent);
+        }
+
+        let doc_root = self.root;
+        let mut detached_hints = false;
+        for &hint in &hints {
+            if ui_parent(world, doc_root, hint).is_some() {
+                self.structural_readers.parent_changed(hint);
+                detached_hints = true;
+            }
+        }
+
+        for &entity in &all_entities {
+            let taffy_node = world.get::<UILayoutState>(entity).and_then(|l| l.taffy_node);
+            if let Some(taffy_id) = taffy_node {
+                self.layout_tree.set_children(taffy_id, &[]);
+                self.generated
+                    .remove_owner(&mut self.layout_tree, entity, Some(taffy_id));
+            } else {
+                self.generated.remove_owner(&mut self.layout_tree, entity, None);
+            }
+        }
+
+        self.drop_inline_nodes(world, |entity| all_entities.contains(&entity));
+        self.measure_cache.retain(|key, _| !all_entities.contains(&key.entity));
+
+        for &entity in &all_entities {
+            if let Some(taffy_id) = world.get::<UILayoutState>(entity).and_then(|l| l.taffy_node) {
+                self.layout_tree.remove_node(taffy_id);
+            }
+            self.structural_readers.input_changed(entity);
+            self.structural_readers.changed_interaction(entity);
+            self.structural_readers.selection_changed(entity);
+            self.structural_readers.children_changed(entity);
+            self.structural_readers.replace(entity, Vec::new());
+            self.pending_layout_structure.remove(&entity);
+            self.placements.evict(entity);
+            self.geometry_cache.remove(entity);
+            self.wheel_boxes.remove(&entity);
+            self.pending_scroll_motions
+                .push(crate::systems::scroll::wheel::PendingScrollMotion::Stop { node: entity });
+        }
+
+        for hint in hints {
+            if world.is_alive(hint) {
+                world.despawn_recursive(hint);
+            }
+        }
+        if world.is_alive(item.root) {
+            world.despawn_recursive(item.root);
+        }
+        for entity in item.nodes {
+            if world.is_alive(entity) {
+                world.despawn(entity);
+            }
+        }
+        if detached_hints
+            && world
+                .get::<UILayoutState>(doc_root)
+                .is_some_and(|l| l.taffy_node.is_some())
+        {
+            self.queue_layout_subtree(doc_root);
+        }
+    }
+
+    /// Spawn one fresh ECS entity subtree from `template`.
+    ///
+    /// Its root starts detached until [`Self::attach`] parents it under the
+    /// collection view element.
+    fn materialize(&mut self, world: &mut World, template: &UIItemTemplate) -> ProjectedItem {
+        let mut nodes = Vec::with_capacity(template.dom.nodes.len());
+        for (offset, dom_node) in template.dom.nodes.iter().enumerate() {
+            let compiled_id = template.compiled_nodes.get(offset).copied();
+            let entity = if dom_node.is_text() {
+                spawn_ui_text(
+                    world,
+                    UIText::new(self.canvas, dom_node.text().unwrap_or(""), compiled_id),
+                )
+            } else {
+                spawn_ui_element(world, UIElement::from_dom_node(self.canvas, dom_node, compiled_id))
+            };
+            nodes.push(entity);
+        }
+        for (offset, dom_node) in template.dom.nodes.iter().enumerate() {
+            if let Some(parent_offset) = dom_node.parent {
+                world.set_parent(nodes[offset], nodes[parent_offset as usize]);
+            }
+        }
+        let root = nodes[template.dom.root as usize];
         ProjectedItem {
-            generation: self.generation,
-            root: base + template.dom.root,
-            length: template.dom.nodes.len() as u32,
+            root,
+            nodes,
             bound: vec![None; template.bindings.len()],
         }
     }
 
     /// Make the view's children be what it was authored with followed by the
-    /// projected copies in record order, reporting whether that changed.
-    fn attach(&mut self, element: u32, projection: &UIProjection) -> bool {
-        let mut children = self.authored_children[element as usize].clone();
+    /// projected items in record order, reporting whether that changed.
+    fn attach(&mut self, world: &mut World, element: Entity, projection: &UIProjection) -> bool {
+        let mut desired = self.authored_children.get(&element).cloned().unwrap_or_default();
         for (_, item) in &projection.mounted {
-            children.push(item.root);
+            desired.push(item.root);
         }
-        children.extend(
-            self.dom.nodes[element as usize]
-                .children
-                .iter()
-                .copied()
-                .filter(|&child| {
-                    self.nodes[child as usize].tooltip_owner.is_some() || self.nodes[child as usize].in_picker
-                }),
-        );
-        if self.dom.nodes[element as usize].children == children {
+        let existing = ui_children(world, element);
+        desired.extend(existing.iter().copied().filter(|&child| {
+            world
+                .get::<UIElement>(child)
+                .is_some_and(|el| el.tooltip_owner.is_some() || el.in_picker)
+        }));
+        if existing == desired {
             return false;
         }
-        for &child in &children {
-            if self.dom.nodes[child as usize].parent != Some(element) {
+        for &child in &desired {
+            if ui_parent(world, self.root, child) != Some(element) {
                 self.structural_readers.parent_changed(child);
+                world.set_parent(child, element);
             }
-            super::live::set_parent(&mut self.dom.nodes, child, Some(element));
         }
-        self.dom.nodes[element as usize].children = children.clone();
-        self.text_changed(element);
-        for child in children {
-            let mut stack = vec![child];
-            while let Some(node) = stack.pop() {
-                self.refresh_svg_shape_path(node);
-                self.sync_tooltip_node(node);
-                self.sync_default_summary(node);
-                stack.extend_from_slice(&self.dom.nodes[node as usize].children);
+        if !desired.is_empty()
+            && let Some(children) = world.get_component_mut::<Children>(element)
+        {
+            children.0 = desired.iter().copied().collect();
+        }
+        self.text_changed(world, element);
+        for child in desired {
+            let subtree = collect_pre_order(world, child);
+            for node in subtree {
+                self.refresh_svg_shape_path(world, node);
+                self.sync_tooltip_node(world, node);
+                self.sync_default_summary(world, node);
             }
         }
         true
@@ -391,6 +593,7 @@ impl MountedUIInstance {
     /// them changed what its element shows.
     fn write_items(
         &mut self,
+        world: &mut World,
         view: usize,
         template: &UIItemTemplate,
         records: &[UICollectionRecord],
@@ -402,7 +605,7 @@ impl MountedUIInstance {
             let Some((_, item)) = projection.mounted.get(position) else {
                 continue;
             };
-            let root = item.root;
+            let item_nodes = item.nodes.clone();
             for (index, binding) in template.bindings.iter().enumerate() {
                 let Some(value) = item_value(binding, record, indices[position]) else {
                     continue;
@@ -423,7 +626,10 @@ impl MountedUIInstance {
                 } else {
                     value.clone()
                 };
-                wrote |= drive(self, root + binding.element, binding.target, &driven, previous.as_ref());
+                let Some(&target_entity) = item_nodes.get(binding.element as usize) else {
+                    continue;
+                };
+                wrote |= drive(world, self, target_entity, binding.target, &driven, previous.as_ref());
                 self.collections
                     .projection_mut(view)
                     .expect("compiled collection view")
@@ -436,8 +642,9 @@ impl MountedUIInstance {
     }
 
     /// Rebuild derived layout after wholesale snapshot restoration. Ordinary
-    /// collection edits retain their arena and reconcile affected child lists.
-    pub fn rebuild_layout_scaffold(&mut self) {
+    /// collection edits retain their layout nodes and reconcile affected child
+    /// lists.
+    pub fn rebuild_layout_scaffold(&mut self, world: &mut World) {
         self.scaffold_epoch = self
             .scaffold_epoch
             .checked_add(1)
@@ -445,7 +652,7 @@ impl MountedUIInstance {
         self.pending_layout_structure.clear();
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::record(crate::test_support::Work::Scaffold);
-        crate::systems::scroll::invalidate_extents(self);
+        crate::systems::scroll::invalidate_extents(world, self);
         for index in 0..self.collection_views.len() {
             if let Some(projection) = self.collections.projection_mut(index) {
                 projection.rows.spacer = None;
@@ -455,82 +662,89 @@ impl MountedUIInstance {
         self.layout_tree = LayoutTree::new();
         self.placements = Default::default();
         self.structural_readers = Default::default();
-        let mut cursor = 0u32;
-        while let Some(idx) = self.live.next_live_index(cursor) {
-            cursor = idx + 1;
-            let index = idx as usize;
-            let is_replaced = crate::systems::layout::replaced::is_replaced_node(self.view(), idx);
-            let fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&self.nodes[index].computed_style);
-            let top_layer = self.popups.is_open(idx);
-            let mut style =
-                acacia_ui_layout::computed_to_taffy_for_element(&self.nodes[index].computed_style, is_replaced);
-            crate::systems::layout::replaced::center_button_content(&self.view().node(idx).tag, &mut style);
-            #[cfg(any(test, feature = "test-support"))]
-            crate::test_support::record(crate::test_support::Work::LayoutNode(idx));
-            let node = self.layout_tree.add_node(style, idx);
-            self.layout_tree.set_establishes_fixed_containing_block(node, fixed_cb);
-            self.layout_tree.set_top_layer(node, top_layer);
-            self.nodes[index].taffy_node = Some(node);
+        let live_nodes = collect_pre_order(world, self.root);
+        let mut taffy_ids = Vec::with_capacity(live_nodes.len());
+        {
+            let views = UIWorldViews::new(world);
+            let tree = views.tree_parts(
+                self.root,
+                &self.visual_order,
+                &self.popups,
+                &self.font_metrics,
+                self.device_ratio,
+            );
+            for &entity in &live_nodes {
+                let is_replaced = crate::systems::layout::replaced::is_replaced_node(tree, entity);
+                let computed = tree.style(entity);
+                let fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(computed);
+                let top_layer = self.popups.is_open(entity);
+                let mut style = acacia_ui_layout::computed_to_taffy_for_element(computed, is_replaced);
+                crate::systems::layout::replaced::center_button_content(tree.tag(entity), &mut style);
+                #[cfg(any(test, feature = "test-support"))]
+                crate::test_support::record(crate::test_support::Work::LayoutNode(entity));
+                let node = self.layout_tree.add_node(style, entity);
+                self.layout_tree.set_establishes_fixed_containing_block(node, fixed_cb);
+                self.layout_tree.set_top_layer(node, top_layer);
+                taffy_ids.push((entity, node));
+            }
         }
-        let root = self.dom.root;
-        if let Some(node) = self.nodes[root as usize].taffy_node {
+        for (entity, node) in taffy_ids {
+            if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+                layout.taffy_node = Some(node);
+                layout.dirty = DirtyFlags::all();
+            }
+            if let Some(text_state) = world.get_component_mut::<UITextState>(entity) {
+                text_state.shaped = None;
+                text_state.measure_key = None;
+                text_state.atlas_key = None;
+            }
+        }
+        if let Some(node) = world.get::<UILayoutState>(self.root).and_then(|l| l.taffy_node) {
             self.layout_tree.set_root(node);
         }
         self.visual_order = VisualOrder::default();
-        self.inline_layout = build_inline_layout_state(
-            MountedDom {
-                dom: &self.dom,
-                nodes: &self.nodes,
-                live: self.live.view(),
-                visual_order: &self.visual_order,
-                popups: &self.popups,
-                text_fields: &self.text_fields,
-                parts: &self.parts,
-                fonts: &self.font_metrics,
-                device_ratio: self.device_ratio,
-            },
-            &mut self.layout_tree,
+        let views = UIWorldViews::new(world);
+        let tree = views.tree_parts(
+            self.root,
+            &self.visual_order,
+            &self.popups,
+            &self.font_metrics,
+            self.device_ratio,
         );
+        self.inline_layout = build_inline_layout_state(tree, &mut self.layout_tree);
         self.measure_cache.clear();
-        self.shaped_text.clear();
-        self.shaped_text_keys.clear();
-        self.shaped_text_atlas_keys.clear();
         self.geometry_cache.clear();
-        let mut cursor = 0u32;
-        while let Some(idx) = self.live.next_live_index(cursor) {
-            self.nodes[idx as usize].dirty = DirtyFlags::all();
-            cursor = idx + 1;
-        }
     }
 
     /// Resolve a virtual collection's row height or intrinsic block-size estimate
     /// from the item template root's CSS computed style.
-    pub fn virtual_list_layout(&self, index: usize, element: u32) -> Option<CompiledListLayout> {
+    pub fn virtual_list_layout(&self, world: &World, index: usize, element: Entity) -> Option<CompiledListLayout> {
         let view = self.collection_views.get(index)?;
         let overscan = view.overscan?;
         let template = self.item_templates.get(view.template as usize)?;
         let root_node = template.dom.nodes.first()?;
-        let parent_style = &self.nodes[element as usize].computed_style;
         let media = self.last_style_environment.unwrap_or_default();
-        let mounted = self.view();
-        let probe_idx = mounted.len() as u32;
+        let views = UIWorldViews::new(world);
+        let tree = views.tree(self);
+        let parent_style = tree.try_style(element)?;
+        let probe_entity = Entity::PLACEHOLDER;
         let containers = TemplateRootContainers {
-            inner: crate::containers::Containers::stored(mounted),
-            probe_idx,
-            parent_idx: element,
+            inner: crate::containers::Containers::stored(tree),
+            probe: probe_entity,
+            parent: element,
         };
         let style_attr =
-            (!root_node.inline_style.is_empty()).then(|| super::values::format_inline_style(&root_node.inline_style));
+            (!root_node.inline_style.is_empty()).then(|| crate::ecs_dom::format_inline_style(&root_node.inline_style));
         let probe = TemplateRootDom {
-            mounted,
-            probe_idx,
-            parent_idx: element,
+            tree,
+            probe: probe_entity,
+            parent: element,
             root: root_node,
             style_attr,
         };
         let (computed, _) = StyleResolver::resolve_with_diagnostics(
             &probe,
-            probe_idx,
+            probe_entity,
             Some(parent_style),
             &self.stylesheets,
             StyleContext {
@@ -540,7 +754,7 @@ impl MountedUIInstance {
             },
         );
         let bound_size_varies =
-            self.row_root_size_reads_bound_property(template, root_node, parent_style, element, media, &computed);
+            self.row_root_size_reads_bound_property(tree, template, root_node, parent_style, element, media, &computed);
         if !bound_size_varies
             && let LengthPercentageAuto::Px(height) = computed.height
             && height.is_finite()
@@ -562,12 +776,14 @@ impl MountedUIInstance {
         Some(CompiledListLayout::Variable { estimate, overscan })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn row_root_size_reads_bound_property(
         &self,
+        tree: UITreeView<'_, '_>,
         template: &UIItemTemplate,
         root_node: &DomNode,
         parent_style: &ComputedStyle,
-        element: u32,
+        element: Entity,
         media: MediaEnvironment,
         base: &ComputedStyle,
     ) -> bool {
@@ -599,12 +815,11 @@ impl MountedUIInstance {
         if !reads_bound_custom && !reads_style_attr {
             return false;
         }
-        let mounted = self.view();
-        let probe_idx = mounted.len() as u32;
+        let probe_entity = Entity::PLACEHOLDER;
         let containers = TemplateRootContainers {
-            inner: crate::containers::Containers::stored(mounted),
-            probe_idx,
-            parent_idx: element,
+            inner: crate::containers::Containers::stored(tree),
+            probe: probe_entity,
+            parent: element,
         };
         let mut probed_root = root_node.clone();
         for sample in [0.0, 1.0, 1000.0] {
@@ -617,17 +832,17 @@ impl MountedUIInstance {
             if !changed {
                 continue;
             }
-            let style_attr = Some(super::values::format_inline_style(&probed_root.inline_style));
+            let style_attr = Some(crate::ecs_dom::format_inline_style(&probed_root.inline_style));
             let probe = TemplateRootDom {
-                mounted,
-                probe_idx,
-                parent_idx: element,
+                tree,
+                probe: probe_entity,
+                parent: element,
                 root: &probed_root,
                 style_attr,
             };
             let (alt, _) = StyleResolver::resolve_with_diagnostics(
                 &probe,
-                probe_idx,
+                probe_entity,
                 Some(parent_style),
                 &self.stylesheets,
                 StyleContext {
@@ -651,228 +866,7 @@ impl MountedUIInstance {
     }
 }
 
-struct TemplateRootDom<'a> {
-    mounted: super::MountedDom<'a>,
-    probe_idx: u32,
-    parent_idx: u32,
-    root: &'a DomNode,
-    style_attr: Option<String>,
-}
-
-impl DomAccess for TemplateRootDom<'_> {
-    fn tag(&self, idx: u32) -> &str {
-        if idx == self.probe_idx {
-            &self.root.tag
-        } else {
-            self.mounted.tag(idx)
-        }
-    }
-
-    fn id(&self, idx: u32) -> Option<&str> {
-        if idx == self.probe_idx {
-            self.root.id.as_deref()
-        } else {
-            self.mounted.id(idx)
-        }
-    }
-
-    fn classes(&self, idx: u32) -> &[String] {
-        if idx == self.probe_idx {
-            &self.root.classes
-        } else {
-            self.mounted.classes(idx)
-        }
-    }
-
-    fn pseudo_state(&self, idx: u32) -> PseudoState {
-        if idx == self.probe_idx {
-            PseudoState::empty()
-        } else {
-            self.mounted.pseudo_state(idx)
-        }
-    }
-
-    fn parent_idx(&self, idx: u32) -> Option<u32> {
-        if idx == self.probe_idx {
-            Some(self.parent_idx)
-        } else {
-            self.mounted.parent_idx(idx)
-        }
-    }
-
-    fn child_count(&self, idx: u32) -> usize {
-        if idx == self.probe_idx {
-            self.root.children.len()
-        } else {
-            self.mounted.child_count(idx)
-        }
-    }
-
-    fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
-        if idx == self.probe_idx {
-            None
-        } else {
-            self.mounted.child_at(idx, position)
-        }
-    }
-
-    fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
-        if idx == self.probe_idx {
-            if name.eq_ignore_ascii_case("style") {
-                return self.style_attr.as_deref().or_else(|| self.root.attribute(name));
-            }
-            self.root.attribute(name)
-        } else {
-            self.mounted.attribute(idx, name)
-        }
-    }
-
-    fn authored_attribute(&self, idx: u32, name: &str) -> Option<&str> {
-        if idx == self.probe_idx {
-            self.root.attribute(name)
-        } else {
-            self.mounted.authored_attribute(idx, name)
-        }
-    }
-
-    fn inline_declarations(&self, idx: u32) -> &[Declaration] {
-        if idx == self.probe_idx {
-            &self.root.inline_style
-        } else {
-            self.mounted.inline_declarations(idx)
-        }
-    }
-
-    fn is_checked(&self, idx: u32) -> bool {
-        if idx == self.probe_idx {
-            matches!(self.root.attribute("checked"), Some(v) if v != "false" && v != "mixed")
-        } else {
-            DomAccess::is_checked(&self.mounted, idx)
-        }
-    }
-
-    fn is_disabled(&self, idx: u32) -> bool {
-        acacia_ui_style::selector::is_control_disabled(
-            self,
-            idx,
-            |dom, node| matches!(dom.attribute(node, "disabled"), Some(v) if v != "false"),
-        )
-    }
-
-    fn is_enabled(&self, idx: u32) -> bool {
-        acacia_ui_style::selector::is_control_enabled(self, idx)
-    }
-
-    fn is_read_write(&self, idx: u32) -> bool {
-        if idx == self.probe_idx {
-            acacia_ui_style::selector::is_control_read_write(self, idx, self.root.children.is_empty())
-        } else {
-            DomAccess::is_read_write(&self.mounted, idx)
-        }
-    }
-
-    fn is_in_range(&self, idx: u32) -> bool {
-        if idx == self.probe_idx {
-            acacia_ui_style::selector::control_range_status(
-                self.tag(idx),
-                self.attribute(idx, "type"),
-                self.attribute(idx, "min"),
-                self.attribute(idx, "max"),
-                self.attribute(idx, "value"),
-            ) == Some(true)
-        } else {
-            DomAccess::is_in_range(&self.mounted, idx)
-        }
-    }
-
-    fn is_out_of_range(&self, idx: u32) -> bool {
-        if idx == self.probe_idx {
-            acacia_ui_style::selector::control_range_status(
-                self.tag(idx),
-                self.attribute(idx, "type"),
-                self.attribute(idx, "min"),
-                self.attribute(idx, "max"),
-                self.attribute(idx, "value"),
-            ) == Some(false)
-        } else {
-            DomAccess::is_out_of_range(&self.mounted, idx)
-        }
-    }
-
-    fn is_default(&self, idx: u32) -> bool {
-        acacia_ui_style::selector::is_default_control(self, idx)
-    }
-
-    fn is_open(&self, idx: u32) -> bool {
-        if idx == self.probe_idx {
-            acacia_ui_style::selector::has_open_attribute(self, idx)
-        } else {
-            DomAccess::is_open(&self.mounted, idx)
-        }
-    }
-
-    fn is_popover_open(&self, idx: u32) -> bool {
-        if idx == self.probe_idx {
-            false
-        } else {
-            DomAccess::is_popover_open(&self.mounted, idx)
-        }
-    }
-
-    fn is_modal(&self, idx: u32) -> bool {
-        if idx == self.probe_idx {
-            false
-        } else {
-            DomAccess::is_modal(&self.mounted, idx)
-        }
-    }
-
-    fn select_picker_owner(&self, idx: u32) -> Option<u32> {
-        if idx == self.probe_idx {
-            None
-        } else {
-            DomAccess::select_picker_owner(&self.mounted, idx)
-        }
-    }
-
-    fn is_indeterminate(&self, idx: u32) -> bool {
-        if idx == self.probe_idx {
-            if self.root.tag == "progress" {
-                self.root
-                    .attribute("value")
-                    .and_then(acacia_ui_controls::parse_value)
-                    .is_none()
-            } else {
-                matches!(self.root.attribute("checked"), Some("mixed"))
-            }
-        } else {
-            DomAccess::is_indeterminate(&self.mounted, idx)
-        }
-    }
-}
-
-struct TemplateRootContainers<'a> {
-    inner: crate::containers::Containers<'a>,
-    probe_idx: u32,
-    parent_idx: u32,
-}
-
-impl QueryContainers for TemplateRootContainers<'_> {
-    fn query_container(&self, element: u32, name: Option<&str>) -> Option<ContainerBox> {
-        if element == self.probe_idx {
-            self.inner.query_ancestor(Some(self.parent_idx), name)
-        } else {
-            self.inner.query_container(element, name)
-        }
-    }
-}
-
 /// What one binding of one projected copy carries for `record`.
-///
-/// A field is the value the record holds under it. A key and an index are
-/// facts of the projection rather than of the record, and each is spelled the
-/// way the target it drives reads it -- the compiler already refused every
-/// other pairing.
 fn item_value(binding: &UIItemBinding, record: &UICollectionRecord, position: usize) -> Option<UIBindingValue> {
     match binding.source {
         CompiledItemSource::Field(field) => record.field(field).cloned(),

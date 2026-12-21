@@ -4,10 +4,15 @@
 //! answers, so it goes through the same [`DomAccess`] contract over the
 //! compiler's source tree. The editor keeps no DOM of its own.
 
+use acacia_core::Entity;
 use acacia_ui_compiler::UISourceDocument;
 use acacia_ui_style::{Declaration, DomAccess, PseudoState, parse_inline_style};
 
 use super::{element_children, local_id};
+
+fn match_entity(index: u32) -> Entity {
+    Entity::new(index, 1)
+}
 
 struct StyleMatchNode {
     /// The node in the source tree this match node stands for.
@@ -36,16 +41,16 @@ impl<'a> StyleMatchTree<'a> {
         target.map(|target| Self { source, nodes, target })
     }
 
-    pub(super) fn target(&self) -> u32 {
-        self.target
+    pub(super) fn target(&self) -> Entity {
+        match_entity(self.target)
     }
 
     pub(super) fn target_inline_style(&self) -> Option<&str> {
-        self.attribute(self.target, "style")
+        self.attribute(self.target(), "style")
     }
 
-    fn source_index(&self, idx: u32) -> u32 {
-        self.nodes[idx as usize].source
+    fn source_index(&self, idx: Entity) -> u32 {
+        self.nodes[idx.index() as usize].source
     }
 }
 
@@ -87,13 +92,13 @@ fn push_element(
 }
 
 impl StyleMatchTree<'_> {
-    fn present_boolean_attribute(&self, idx: u32, name: &str) -> bool {
+    fn present_boolean_attribute(&self, idx: Entity, name: &str) -> bool {
         matches!(self.attribute(idx, name), Some(value) if value != "false")
     }
 }
 
 impl DomAccess for StyleMatchTree<'_> {
-    fn tag(&self, idx: u32) -> &str {
+    fn tag(&self, idx: Entity) -> &str {
         self.source
             .node(self.source_index(idx))
             .and_then(|node| node.element())
@@ -101,70 +106,74 @@ impl DomAccess for StyleMatchTree<'_> {
             .unwrap_or_default()
     }
 
-    fn id(&self, idx: u32) -> Option<&str> {
+    fn id(&self, idx: Entity) -> Option<&str> {
         self.attribute(idx, "id")
     }
 
-    fn classes(&self, idx: u32) -> &[String] {
-        &self.nodes[idx as usize].classes
+    fn classes(&self, idx: Entity) -> &[String] {
+        &self.nodes[idx.index() as usize].classes
     }
 
-    fn pseudo_state(&self, _idx: u32) -> PseudoState {
+    fn pseudo_state(&self, _idx: Entity) -> PseudoState {
         PseudoState::empty()
     }
 
-    fn parent_idx(&self, idx: u32) -> Option<u32> {
-        self.nodes[idx as usize].parent
+    fn parent_idx(&self, idx: Entity) -> Option<Entity> {
+        self.nodes[idx.index() as usize].parent.map(match_entity)
     }
 
-    fn child_count(&self, idx: u32) -> usize {
-        self.nodes[idx as usize].children.len()
+    fn child_count(&self, idx: Entity) -> usize {
+        self.nodes[idx.index() as usize].children.len()
     }
 
-    fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
-        self.nodes[idx as usize].children.get(position).copied()
+    fn child_at(&self, idx: Entity, position: usize) -> Option<Entity> {
+        self.nodes[idx.index() as usize]
+            .children
+            .get(position)
+            .copied()
+            .map(match_entity)
     }
 
-    fn has_content(&self, idx: u32) -> bool {
-        !self.nodes[idx as usize].children.is_empty()
+    fn has_content(&self, idx: Entity) -> bool {
+        !self.nodes[idx.index() as usize].children.is_empty()
             || self
                 .source
                 .direct_text(self.source_index(idx))
                 .is_some_and(|text| !text.is_empty())
     }
 
-    fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
+    fn attribute(&self, idx: Entity, name: &str) -> Option<&str> {
         self.source.attribute(self.source_index(idx), name)
     }
 
-    fn authored_attribute(&self, idx: u32, name: &str) -> Option<&str> {
+    fn authored_attribute(&self, idx: Entity, name: &str) -> Option<&str> {
         self.attribute(idx, name)
     }
 
-    fn inline_declarations(&self, idx: u32) -> &[Declaration] {
-        &self.nodes[idx as usize].inline_style
+    fn inline_declarations(&self, idx: Entity) -> &[Declaration] {
+        &self.nodes[idx.index() as usize].inline_style
     }
 
-    fn is_checked(&self, idx: u32) -> bool {
+    fn is_checked(&self, idx: Entity) -> bool {
         self.present_boolean_attribute(idx, "checked")
     }
 
-    fn is_disabled(&self, idx: u32) -> bool {
+    fn is_disabled(&self, idx: Entity) -> bool {
         acacia_ui_style::selector::is_control_disabled(self, idx, |dom, node| {
             dom.present_boolean_attribute(node, "disabled")
         })
     }
 
-    fn is_enabled(&self, idx: u32) -> bool {
+    fn is_enabled(&self, idx: Entity) -> bool {
         acacia_ui_style::selector::is_control_enabled(self, idx)
     }
 
-    fn is_read_write(&self, idx: u32) -> bool {
+    fn is_read_write(&self, idx: Entity) -> bool {
         let has_slot = self.child_count(idx) == 0;
         acacia_ui_style::selector::is_control_read_write(self, idx, has_slot)
     }
 
-    fn is_in_range(&self, idx: u32) -> bool {
+    fn is_in_range(&self, idx: Entity) -> bool {
         acacia_ui_style::selector::control_range_status(
             self.tag(idx),
             self.attribute(idx, "type"),
@@ -174,7 +183,7 @@ impl DomAccess for StyleMatchTree<'_> {
         ) == Some(true)
     }
 
-    fn is_out_of_range(&self, idx: u32) -> bool {
+    fn is_out_of_range(&self, idx: Entity) -> bool {
         acacia_ui_style::selector::control_range_status(
             self.tag(idx),
             self.attribute(idx, "type"),
@@ -184,25 +193,25 @@ impl DomAccess for StyleMatchTree<'_> {
         ) == Some(false)
     }
 
-    fn is_default(&self, idx: u32) -> bool {
+    fn is_default(&self, idx: Entity) -> bool {
         acacia_ui_style::selector::is_default_control(self, idx)
     }
 
-    fn is_open(&self, idx: u32) -> bool {
+    fn is_open(&self, idx: Entity) -> bool {
         acacia_ui_style::selector::has_open_attribute(self, idx)
     }
 
-    fn is_popover_open(&self, _: u32) -> bool {
+    fn is_popover_open(&self, _: Entity) -> bool {
         false
     }
 
-    fn is_modal(&self, _: u32) -> bool {
+    fn is_modal(&self, _: Entity) -> bool {
         false
     }
 
     /// The source tree holds a select's options directly, without the
     /// picker the compiler builds around them, so no node is a picker.
-    fn select_picker_owner(&self, _: u32) -> Option<u32> {
+    fn select_picker_owner(&self, _: Entity) -> Option<Entity> {
         None
     }
 }

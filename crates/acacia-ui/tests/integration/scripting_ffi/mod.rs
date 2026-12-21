@@ -82,7 +82,7 @@ fn canvas_build_config() -> acacia_ui_mount::systems::canvas_sync::UICanvasBuild
     }
 }
 
-fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_ui_api::UIElementId) {
+fn mount_test_document(world: &mut World) -> (acacia_core::Entity, acacia_core::Entity, acacia_ui_api::UIElementId) {
     let canvas = world.spawn();
     let mut data = default_ffi_canvas();
     data.document_id = [9; 16];
@@ -97,9 +97,14 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
         r#"<!DOCTYPE html><html><body><div id="panel" acacia-id="panel"><span id="label">old</span><div command="--play"><span id="child">go</span></div></div></body></html>"#,
     );
     let document = loader.load(&bytes, &mut context).unwrap();
-    let state =
-        acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(&document, None, canvas_build_config());
-    let child = state.dom().query_selector("#child").unwrap();
+    let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(
+        world,
+        canvas,
+        &document,
+        None,
+        canvas_build_config(),
+    );
+    let child = state.query_selector(world, "#child").unwrap();
     let source = state.identify(child);
     world
         .resource_mut::<acacia_ui_mount::UIDocumentStore>()

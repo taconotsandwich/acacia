@@ -20,7 +20,7 @@ const AT_MENU: [f32; 2] = [30.0, 90.0];
 const AT_NOTHING: [f32; 2] = [150.0, 90.0];
 
 /// What `canvas` says the pointer is over.
-fn over(world: &World, canvas: acacia_core::Entity) -> Option<u32> {
+fn over(world: &World, canvas: acacia_core::Entity) -> Option<Entity> {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
@@ -61,11 +61,9 @@ fn a_modal_popup_keeps_the_pointer_off_what_it_covers() {
         "and leaves what is inside it exactly as reachable as before"
     );
 
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(canvas)
-        .expect("the canvas is mounted")
-        .close_popup(dialog);
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        state.close_popup(world, dialog);
+    });
     hover_at(&mut world, AT_OPENER);
     assert_eq!(
         over(&world, canvas),
@@ -400,11 +398,11 @@ fn escape_during_ime_composition_only_ends_composition_and_keeps_dialog_open() {
             selection: None,
         }],
     );
-    assert!(canvas(&world, entity).composition().is_some());
+    assert!(canvas(&world, entity).composition(&world).is_some());
 
     hold_keys(&mut world, &["Escape"]);
     assert!(
-        canvas(&world, entity).composition().is_none(),
+        canvas(&world, entity).composition(&world).is_none(),
         "Escape ends the active IME composition"
     );
     assert!(up(&world, entity, dialog), "Escape during composition keeps the dialog open");

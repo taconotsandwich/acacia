@@ -13,6 +13,7 @@ fn set_level(app: &mut App, canvas: acacia_core::Entity, id: &str, shown: bool) 
         queue.begin_frame();
         let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
         assert!(stream.push_mounted(
+            &app.world,
             document,
             canvas,
             toggle,

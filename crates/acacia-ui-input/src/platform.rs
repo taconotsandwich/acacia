@@ -38,142 +38,188 @@ pub fn ui_accessibility_action_system(world: &mut World) {
     super::ui_event_dispatch_system(world);
 }
 
-fn apply_requests(world: &World, asked: Vec<WindowAccessibilityAction>) {
-    let frame_context = ui_frame_context(world);
-    let resources = world.resources();
-    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-    let mut stream = stream_queue
-        .as_deref_mut()
-        .map(acacia_ui_mount::action_events::UIActionSink::new);
-    let osk = resources.borrow::<super::osk::UIOnScreenKeyboard>();
-    let mut window_menus = resources.borrow_mut::<acacia_window::WindowMenus>();
-    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
+fn apply_requests(world: &mut World, asked: Vec<WindowAccessibilityAction>) {
+    if !world.resources().contains::<UIDocumentStore>() {
         return;
-    };
-    for action in asked {
-        let Some((entity, element_id, node)) = addressed(&store, &action) else {
-            continue;
-        };
-        let resolved_selection = match &action.request {
-            WindowAccessibilityRequest::SetTextSelection(selection) => {
-                let Some(anchor) = acacia_ui_mount::systems::accessibility::resolve_accessibility_text_position(
-                    &store,
-                    element_id,
-                    selection.anchor,
-                ) else {
-                    continue;
-                };
-                let Some(focus) = acacia_ui_mount::systems::accessibility::resolve_accessibility_text_position(
-                    &store,
-                    element_id,
-                    selection.focus,
-                ) else {
-                    continue;
-                };
-                Some((anchor, focus))
-            }
-            _ => None,
-        };
-        if navigate::canvas_covered(&store, osk.as_deref(), entity) {
-            continue;
-        }
-        let Some(state) = store.get_mut(entity) else {
-            continue;
-        };
-        let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context);
-        let mut select_host = window_menus.as_deref_mut().map(|menus| select::SelectMenuHost {
-            menus,
-            context: &frame_context,
-            runtime_viewport,
-        });
-        apply(
-            state,
-            stream.as_mut(),
-            entity,
-            node,
-            action.request,
-            resolved_selection,
-            select_host.as_mut(),
-        );
     }
+    let frame_context = (*ui_frame_context(world)).clone();
+    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, queue| {
+        let mut stream = queue.map(acacia_ui_mount::action_events::UIActionSink::new);
+        with_optional_resource::<acacia_window::WindowMenus, _>(world, |world, mut window_menus| {
+            for action in asked {
+                let (entity, node, resolved_selection) = {
+                    let Some(store) = world.get_resource::<UIDocumentStore>() else {
+                        return;
+                    };
+                    let osk = world.get_resource::<super::osk::UIOnScreenKeyboard>();
+                    let Some((entity, element_id, node)) = addressed(world, &store, &action) else {
+                        continue;
+                    };
+                    let resolved_selection = match &action.request {
+                        WindowAccessibilityRequest::SetTextSelection(selection) => {
+                            let Some(anchor) =
+                                acacia_ui_mount::systems::accessibility::resolve_accessibility_text_position(
+                                    &store,
+                                    element_id,
+                                    selection.anchor,
+                                )
+                            else {
+                                continue;
+                            };
+                            let Some(focus) =
+                                acacia_ui_mount::systems::accessibility::resolve_accessibility_text_position(
+                                    &store,
+                                    element_id,
+                                    selection.focus,
+                                )
+                            else {
+                                continue;
+                            };
+                            Some((anchor, focus))
+                        }
+                        _ => None,
+                    };
+                    if navigate::canvas_covered(world, &store, osk.as_deref(), entity) {
+                        continue;
+                    }
+                    (entity, node, resolved_selection)
+                };
+                UIDocumentStore::with_instance_mut(world, entity, |world, state| {
+                    let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context);
+                    let mut select_host = window_menus.as_deref_mut().map(|menus| select::SelectMenuHost {
+                        menus,
+                        context: &frame_context,
+                        runtime_viewport,
+                    });
+                    apply(
+                        world,
+                        state,
+                        stream.as_mut(),
+                        entity,
+                        node,
+                        action.request,
+                        resolved_selection,
+                        select_host.as_mut(),
+                    );
+                });
+            }
+        });
+    });
 }
 
 /// The canvas, element handle and node one request names, or nothing when it
 /// names an element that is no longer published or whose generation has retired.
-fn addressed(store: &UIDocumentStore, action: &WindowAccessibilityAction) -> Option<(Entity, UIElementId, u32)> {
+fn addressed(
+    world: &World,
+    store: &UIDocumentStore,
+    action: &WindowAccessibilityAction,
+) -> Option<(Entity, UIElementId, Entity)> {
     let (entity, id) = acacia_ui_mount::systems::accessibility::resolve_accessibility_node(store, action.target)?;
     let state = store.get(entity)?;
     if state.target_window != action.window {
         return None;
     }
-    let node = state.resolve(id).ok()?;
+    let node = state.resolve(world, id).ok()?;
     state.semantics().get(id).map(|_| (entity, id, node))
 }
 
 /// Carry out one request on an element exposed to assistive technology.
+#[allow(clippy::too_many_arguments)]
 fn apply(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     entity: Entity,
-    node: u32,
+    node: Entity,
     request: WindowAccessibilityRequest,
     resolved_selection: Option<((usize, TextAffinity), (usize, TextAffinity))>,
     select_host: Option<&mut select::SelectMenuHost<'_>>,
 ) {
-    let view = state.view();
-    if is_within_disabled_control(view, node)
-        || acacia_ui_mount::systems::inert::is_inert(view, node)
-        || focus::active_trap(view).is_some_and(|trap| view.is_open_popup(trap) && !focus::contains(view, trap, node))
-    {
+    let blocked = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        is_within_disabled_control(view, node)
+            || acacia_ui_mount::systems::inert::is_inert(view, node)
+            || focus::active_trap(view)
+                .is_some_and(|trap| view.is_open_popup(trap) && !focus::contains(view, trap, node))
+    };
+    if blocked {
         return;
     }
     let window = state.target_window;
     let modifiers = UIActionModifiers::EMPTY;
     match request {
         WindowAccessibilityRequest::Focus => {
-            let target = focus_target(state.view(), node);
+            let (target, may_take) = {
+                let views = UIWorldViews::new(world);
+                let view = views.tree(state);
+                let target = focus_target(view, node);
+                (target, focus::may_take(view, target))
+            };
             // A modal scope keeps focus wherever the ask came from.
-            if !focus::may_take(state.view(), target) {
+            if !may_take {
                 return;
             }
-            if let Some(previous) = seat_focus(state, target, focus::UIFocusModality::Programmatic) {
+            if let Some(previous) = seat_focus(world, state, target, focus::UIFocusModality::Programmatic) {
                 let mut stream = stream;
-                focus::flush_field_commit(state, stream.as_deref_mut(), entity, window, modifiers);
+                focus::flush_field_commit(world, state, stream.as_deref_mut(), entity, window, modifiers);
                 push_focus_change(
+                    world,
                     state,
                     stream,
                     entity,
                     window,
                     modifiers,
-                    previous.map(|node| UIActionSource::new(state, node)),
-                    target.map(|node| UIActionSource::new(state, node)),
+                    previous.map(|node| UIActionSource::new(world, state, node)),
+                    target.map(|node| UIActionSource::new(world, state, node)),
                 );
             }
         }
         WindowAccessibilityRequest::Invoke => {
             // An invoke is a click, as a browser makes one for assistive
             // technology: a listener of that click can cancel what it does.
-            let click = clicks_when_activated(state.view(), node);
-            activate_without_pointer(state, stream, entity, window, modifiers, node, click, select_host);
+            let click = {
+                let views = UIWorldViews::new(world);
+                clicks_when_activated(views.tree(state), node)
+            };
+            activate_without_pointer(
+                world,
+                state,
+                stream,
+                entity,
+                window,
+                modifiers,
+                node,
+                click,
+                select_host,
+            );
         }
         WindowAccessibilityRequest::SetValue(value) => {
-            let Some(control) = nearest_interactive_control(state.view(), node) else {
+            let Some(control) = ({
+                let views = UIWorldViews::new(world);
+                let view = views.tree(state);
+                let Some(control) = nearest_interactive_control(view, node) else {
+                    return;
+                };
+                let field = controls::field_variant::is_numeric(view, control);
+                if (!matches!(
+                    control_kind(view, control),
+                    Some(ControlKind::Slider | ControlKind::SplitView)
+                ) && !field)
+                    || (field && controls::text_field_policy(world, state, control).read_only)
+                {
+                    return;
+                }
+                Some(control)
+            }) else {
                 return;
             };
-            let field = controls::field_variant::is_numeric(state.view(), control);
-            if (!matches!(
-                control_kind(state.view(), control),
-                Some(ControlKind::Slider | ControlKind::SplitView)
-            ) && !field)
-                || (field && controls::text_field_policy(state, control).read_only)
-            {
-                return;
-            }
             let value = value.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32;
-            if let Some(value) = controls::set_control_value(state, control, value) {
+            if let Some(value) = controls::set_control_value(world, state, control, value) {
                 let mut stream = stream;
-                let source = UIActionSource::new(state, control);
+                let source = UIActionSource::new(world, state, control);
                 push_number_input(
+                    world,
                     state,
                     stream.as_deref_mut(),
                     entity,
@@ -182,77 +228,101 @@ fn apply(
                     modifiers,
                     value,
                 );
-                push_number_changed(state, stream, entity, source, window, modifiers, value);
-                field_edit::sync_committed_baseline(state, control);
+                push_number_changed(world, state, stream, entity, source, window, modifiers, value);
+                field_edit::sync_committed_baseline(world, state, control);
             }
         }
         WindowAccessibilityRequest::SetText(text) => {
-            let Some(control) = nearest_interactive_control(state.view(), node) else {
+            let Some(control) = ({
+                let views = UIWorldViews::new(world);
+                let view = views.tree(state);
+                nearest_interactive_control(view, node)
+                    .filter(|&control| control_kind(view, control) == Some(ControlKind::TextInput))
+            }) else {
                 return;
             };
-            if control_kind(state.view(), control) != Some(ControlKind::TextInput) {
-                return;
-            }
-            let Some(written) = reduce::replace_text(state, control, &text) else {
+            let Some(written) = reduce::replace_text(world, state, control, &text) else {
                 return;
             };
-            field_edit::sync_committed_baseline(state, control);
+            field_edit::sync_committed_baseline(world, state, control);
             let Some(stream) = stream else {
                 return;
             };
-            let source = UIActionSource::new(state, control);
-            push_text_input(state, stream, entity, source.clone(), window, modifiers, &written);
-            push_text_changed(state, stream, entity, source, window, modifiers, &written);
+            let source = UIActionSource::new(world, state, control);
+            push_text_input(
+                world,
+                state,
+                stream,
+                entity,
+                source.clone(),
+                window,
+                modifiers,
+                &written,
+            );
+            push_text_changed(world, state, stream, entity, source, window, modifiers, &written);
         }
         WindowAccessibilityRequest::SetTextSelection(_) => {
-            let Some(control) = nearest_interactive_control(state.view(), node) else {
+            let Some((control, is_password)) = ({
+                let views = UIWorldViews::new(world);
+                let view = views.tree(state);
+                nearest_interactive_control(view, node)
+                    .filter(|&control| control_kind(view, control) == Some(ControlKind::TextInput))
+                    .map(|control| (control, controls::field_variant::is_password(view, control)))
+            }) else {
                 return;
             };
-            if control_kind(state.view(), control) != Some(ControlKind::TextInput) {
-                return;
-            }
             let Some((mut anchor, mut focus)) = resolved_selection else {
                 return;
             };
-            if controls::field_variant::is_password(state.view(), control) {
-                let raw = state.direct_text_content(control).unwrap_or_default();
+            if is_password {
+                let raw = state.direct_text_content(world, control).unwrap_or_default();
                 anchor.0 = acacia_text::unmasked_offset(&raw, anchor.0);
                 focus.0 = acacia_text::unmasked_offset(&raw, focus.0);
             }
-            reduce::set_text_selection(state, control, anchor, focus);
-            acacia_ui_mount::systems::selection_actions::flush(state, stream, entity, modifiers);
+            reduce::set_text_selection(world, state, control, anchor, focus);
+            acacia_ui_mount::systems::selection_actions::flush(world, state, stream, entity, modifiers);
         }
         WindowAccessibilityRequest::ReplaceSelectedText(text) => {
-            let Some(control) = nearest_interactive_control(state.view(), node) else {
+            let Some((control, number_before)) = ({
+                let views = UIWorldViews::new(world);
+                let view = views.tree(state);
+                nearest_interactive_control(view, node)
+                    .filter(|&control| control_kind(view, control) == Some(ControlKind::TextInput))
+                    .map(|control| {
+                        let before = controls::field_variant::is_numeric(view, control)
+                            .then(|| controls::control_value(view, control));
+                        (control, before)
+                    })
+            }) else {
                 return;
             };
-            if control_kind(state.view(), control) != Some(ControlKind::TextInput) {
-                return;
-            }
-            let number_before = controls::field_variant::is_numeric(state.view(), control)
-                .then(|| controls::control_value(state.view(), control));
-            let Some(written) = reduce::replace_selected_text(state, control, &text) else {
+            let Some(written) = reduce::replace_selected_text(world, state, control, &text) else {
                 return;
             };
             if let Some(stream) = stream.as_deref_mut() {
                 push_text_input(
+                    world,
                     state,
                     stream,
                     entity,
-                    UIActionSource::new(state, control),
+                    UIActionSource::new(world, state, control),
                     window,
                     modifiers,
                     &written,
                 );
             }
             if let Some(before) = number_before {
-                let after = controls::control_value(state.view(), control);
+                let after = {
+                    let views = UIWorldViews::new(world);
+                    controls::control_value(views.tree(state), control)
+                };
                 if before != after {
                     push_number_input(
+                        world,
                         state,
                         stream,
                         entity,
-                        UIActionSource::new(state, control),
+                        UIActionSource::new(world, state, control),
                         window,
                         modifiers,
                         after,

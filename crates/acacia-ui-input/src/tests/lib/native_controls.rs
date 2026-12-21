@@ -74,7 +74,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // The clear button stands at the field's trailing end, as tall as the
     // field up to 24 pixels.
     let field = canvas(&world, entity)
-        .layout_rect(input)
+        .layout_rect(&world, input)
         .expect("the field is laid out");
     let on_clear = [field.x + field.width - 4.0, field.y + field.height * 0.5];
     let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();

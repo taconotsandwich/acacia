@@ -12,7 +12,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (world, entity) = input_canvas(&visible, 200, 200);
     let a = node_index(&world, entity, "#a");
     assert_eq!(
-        hit_test_canvas_at(&canvas(&world, entity), [10.0, 10.0]),
+        hit_test_canvas_at(&world, &canvas(&world, entity), [10.0, 10.0]),
         Some(a),
         "a visible element should be hit"
     );
@@ -23,7 +23,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (world, entity) = input_canvas(&hidden, 200, 200);
     let a = node_index(&world, entity, "#a");
     assert_ne!(
-        hit_test_canvas_at(&canvas(&world, entity), [10.0, 10.0]),
+        hit_test_canvas_at(&world, &canvas(&world, entity), [10.0, 10.0]),
         Some(a),
         "a visibility:hidden element must not be hit"
     );
@@ -58,17 +58,19 @@ html, body { margin: 0; }
         width: 60.0,
         height: 20.0,
     };
-    let marker = |world: &acacia_ecs::World, node: u32| {
+    let marker = |world: &acacia_ecs::World, node: Entity| {
         let state = canvas(world, entity);
+        let views = UIWorldViews::new(world);
         let mut geo = NodeGeometry::default();
-        panels::append_marker(&mut geo, state.view(), node, &content, 1.0);
+        panels::append_marker(&mut geo, views.tree(&state), node, &content, 1.0);
         geo.control_rects
     };
     let body = |world: &acacia_ecs::World| {
         let state = canvas(world, entity);
-        let rect = state.layout_rect(details).unwrap();
+        let views = UIWorldViews::new(world);
+        let rect = state.layout_rect(world, details).unwrap();
         let mut geo = NodeGeometry::default();
-        panels::append_details_content(state.view(), &state.layout_tree, details, rect, 1.0, &mut geo);
+        panels::append_details_content(views.tree(&state), &state.layout_tree, details, rect, 1.0, &mut geo);
         geo.control_rects
     };
     let near = |color: [f32; 4], want: [f32; 4]| color.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-4);
@@ -85,35 +87,16 @@ html, body { margin: 0; }
     assert!(near(fill[0].color, [0.0, 1.0, 0.0, 1.0]));
     assert!((fill[0].size[0] - 120.0).abs() < 1e-3 && (fill[0].size[1] - 20.0).abs() < 1e-3);
 
-    {
-        let store = world.resource_mut::<crate::mounted::UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
         for node in [summary, details] {
-            state
-                .live_node_mut(node)
-                .unwrap()
-                .clear_dirty(acacia_ui_layout::DirtyFlags::all());
+            state.clear_dirty(world, node, acacia_ui_layout::DirtyFlags::all());
         }
-        assert!(state.live_node_mut(details).unwrap().remove_value("open"));
-        assert!(
-            state
-                .view()
-                .live_node(summary)
-                .unwrap()
-                .state()
-                .dirty
-                .contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY)
-        );
-        assert!(
-            state
-                .view()
-                .live_node(details)
-                .unwrap()
-                .state()
-                .dirty
-                .contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY)
-        );
-    }
+        assert!(state.clear_value_slot(world, details, "open"));
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        assert!(view.dirty(summary).contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY));
+        assert!(view.dirty(details).contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY));
+    });
     let closed = marker(&world, summary);
     assert!(closed[4].size[0] > closed[0].size[0], "a closed marker points at the content");
     assert_eq!(closed[0].position[0], 28.0);
@@ -149,11 +132,12 @@ option::checkmark { color: #00ff00; font-size: 10px; }
     let near = |color: [f32; 4], want: [f32; 4]| color.iter().zip(want).all(|(x, y)| (x - y).abs() < 1e-4);
     {
         let state = canvas(&world, entity);
-        let view = state.view();
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&state);
         let picker = select::popup(view, fancy).unwrap();
-        assert_eq!(state.style(picker).z_index, acacia_ui_style::ZIndex::Integer(7));
+        assert_eq!(state.style(&world, picker).z_index, acacia_ui_style::ZIndex::Integer(7));
         let plain_picker = select::popup(view, plain).unwrap();
-        assert_eq!(state.style(plain_picker).z_index, acacia_ui_style::ZIndex::Auto);
+        assert_eq!(state.style(&world, plain_picker).z_index, acacia_ui_style::ZIndex::Auto);
 
         assert_eq!(select::button(view, fancy), Some(face));
         assert_eq!(select::button(view, plain), None);
@@ -161,8 +145,8 @@ option::checkmark { color: #00ff00; font-size: 10px; }
         assert_eq!(view.direct_text_content(shown).as_deref(), Some("Beta"));
         assert_eq!(controls::control_kind(view, face), None, "the select's face is no control");
         assert_eq!(controls::nearest_interactive_control(view, shown), Some(fancy));
-        assert_eq!(controls::control_display_text(&state, fancy), None);
-        assert_eq!(controls::control_display_text(&state, plain).as_deref(), Some("Gamma"));
+        assert_eq!(controls::control_display_text(view, fancy), None);
+        assert_eq!(controls::control_display_text(view, plain).as_deref(), Some("Gamma"));
 
         let rect = acacia_core::Rect {
             x: 0.0,
@@ -184,7 +168,7 @@ option::checkmark { color: #00ff00; font-size: 10px; }
             width: 50.0,
             height: 20.0,
         };
-        let checkmark = |option: u32| {
+        let checkmark = |option: Entity| {
             let mut geo = NodeGeometry::default();
             select::append_checkmark(&mut geo, view, option, &content, 1.0);
             geo.control_rects
@@ -201,30 +185,25 @@ option::checkmark { color: #00ff00; font-size: 10px; }
         assert!(checkmark(c).is_empty(), "only a base-select select shows checkmarks");
     }
 
-    let store = world.resource_mut::<crate::mounted::UIDocumentStore>();
-    let state = store.get_mut(entity).unwrap();
-    for option in [a, b] {
-        state
-            .live_node_mut(option)
-            .unwrap()
-            .clear_dirty(acacia_ui_layout::DirtyFlags::all());
-    }
-    assert!(state.live_node_mut(fancy).unwrap().set_selection(MountedSelection {
-        index: None,
-        keys: vec![UISelectionKey::Text("Alpha".to_owned())],
-    }));
-    assert_eq!(state.view().direct_text_content(shown).as_deref(), Some("Alpha"));
-    for option in [a, b] {
-        assert!(
-            state
-                .view()
-                .live_node(option)
-                .unwrap()
-                .state()
-                .dirty
-                .contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY)
-        );
-    }
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        for option in [a, b] {
+            state.clear_dirty(world, option, acacia_ui_layout::DirtyFlags::all());
+        }
+        assert!(state.set_selection_slot(
+            world,
+            fancy,
+            MountedSelection {
+                index: None,
+                keys: vec![UISelectionKey::Text("Alpha".to_owned())],
+            },
+        ));
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        assert_eq!(view.direct_text_content(shown).as_deref(), Some("Alpha"));
+        for option in [a, b] {
+            assert!(view.dirty(option).contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY));
+        }
+    });
 }
 
 #[test]
@@ -266,18 +245,19 @@ html, body { margin: 0; }
 
     {
         let state = canvas(&world, entity);
-        let view = state.view();
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&state);
         // A `<details>` with no authored `<summary>` gets a default "Details" summary
         // without disturbing authored `:first-child` matching.
         let default_sum = panels::details_summary(view, no_sum).expect("default summary synthesized");
         assert_eq!(view.direct_text_content(default_sum).as_deref(), Some("Details"));
         assert_eq!(controls::control_kind(view, default_sum), Some(ControlKind::Disclosure));
-        assert!(state.style(p1).color.g > 0.99, "p1 still matches :first-child");
-        assert_eq!(state.style(p1).display, acacia_ui_style::Display::None);
+        assert!(state.style(&world, p1).color.g > 0.99, "p1 still matches :first-child");
+        assert_eq!(state.style(&world, p1).display, acacia_ui_style::Display::None);
 
         // First direct `<summary>` renders above preceding content; second `<summary>` is ordinary content.
-        let first_rect = state.layout_rect(first).unwrap();
-        let before_rect = state.layout_rect(before).unwrap();
+        let first_rect = state.layout_rect(&world, first).unwrap();
+        let before_rect = state.layout_rect(&world, before).unwrap();
         assert!(
             first_rect.y < before_rect.y,
             "first summary ({first_rect:?}) must lay out above preceding content ({before_rect:?})"
@@ -297,7 +277,7 @@ html, body { margin: 0; }
         assert!(geo.control_rects.is_empty(), "non-list-item summary draws no marker");
 
         // `::details-content { display: none }` hides the open body.
-        assert_eq!(state.style(hidden_p).display, acacia_ui_style::Display::None);
+        assert_eq!(state.style(&world, hidden_p).display, acacia_ui_style::Display::None);
 
         // Initial `name` exclusivity keeps only the first open `<details>` open.
         assert!(panels::expanded(view, acc_a));
@@ -305,18 +285,18 @@ html, body { margin: 0; }
     }
 
     // Closing `reordered` hides the second `<summary>` too; opening `acc-b` closes `acc-a`.
-    {
-        let store = world.resource_mut::<crate::mounted::UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        panels::set_expanded(state, reordered, false);
-        panels::set_expanded(state, acc_b, true);
-        crate::systems::style::settle_pending_styles(state);
-    }
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        panels::set_expanded(world, state, reordered, false);
+        panels::set_expanded(world, state, acc_b, true);
+        crate::systems::style::settle_pending_styles(world, state);
+    });
     let state = canvas(&world, entity);
-    assert_eq!(state.style(first).display, acacia_ui_style::Display::ListItem);
-    assert_eq!(state.style(second).display, acacia_ui_style::Display::None);
-    assert!(!panels::expanded(state.view(), acc_a));
-    assert!(panels::expanded(state.view(), acc_b));
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
+    assert_eq!(state.style(&world, first).display, acacia_ui_style::Display::ListItem);
+    assert_eq!(state.style(&world, second).display, acacia_ui_style::Display::None);
+    assert!(!panels::expanded(view, acc_a));
+    assert!(panels::expanded(view, acc_b));
 }
 
 /// An `<input>` button is as wide as the label it shows, as a `<button>`
@@ -333,39 +313,36 @@ fn an_input_button_is_as_wide_as_its_label() {
     let [input, button, hidden] = ["#i", "#b", "#h"].map(|selector| node_index(&world, entity, selector));
     let first = {
         let state = canvas(&world, entity);
-        let first = state.layout_rect(input).unwrap();
+        let first = state.layout_rect(&world, input).unwrap();
         assert!(
             first.width > 20.0 && first.width < 200.0,
             "the label is laid out: {first:?}"
         );
-        let button = state.layout_rect(button).unwrap();
+        let button = state.layout_rect(&world, button).unwrap();
         assert_close(first.width, button.width, "label width");
         assert_close(first.height, button.height, "label height");
         assert!(
             state
-                .layout_rect(hidden)
+                .layout_rect(&world, hidden)
                 .is_none_or(|rect| rect.width == 0.0 && rect.height == 0.0)
         );
         first
     };
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .live_node_mut(input)
-        .unwrap()
-        .set_value("value", "Send it now, please");
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        state.set_value_slot(world, input, "value", "Send it now, please");
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
-    let relabeled = canvas(&world, entity).layout_rect(input).unwrap();
+    let relabeled = canvas(&world, entity).layout_rect(&world, input).unwrap();
     assert!(relabeled.width > first.width + 20.0, "{first:?} {relabeled:?}");
 }
 
 fn absolute_rect_of(world: &World, entity: acacia_core::Entity, selector: &str) -> [f32; 4] {
     let state = canvas(world, entity);
+    let views = UIWorldViews::new(world);
     let idx = node_index(world, entity, selector);
     let rect = crate::systems::coordinates::absolute_layout_rect(
-        state.view(),
+        views.tree(&state),
         &state.layout_tree,
         &state.inline_layout,
         idx,
@@ -485,7 +462,7 @@ html, body { margin: 0; }
     let state = canvas(&world, entity);
     let rng = node_index(&world, entity, "#rng");
     assert_eq!(
-        state.style(rng).margin,
+        state.style(&world, rng).margin,
         acacia_ui_style::Sides::all(acacia_ui_style::LengthPercentageAuto::Px(2.0))
     );
 }

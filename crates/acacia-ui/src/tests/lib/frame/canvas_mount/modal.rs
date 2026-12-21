@@ -32,24 +32,23 @@ fn menu_world() -> (World, acacia_core::Entity, acacia_core::Entity) {
 }
 
 /// Open the host's `#menu` as a modal popup, and settle what it does to focus.
-fn open_host_modal(world: &mut World, host: acacia_core::Entity) -> u32 {
+fn open_host_modal(world: &mut World, host: acacia_core::Entity) -> acacia_core::Entity {
     let menu = node_index(world, host, "#menu");
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(host)
-        .expect("host mounted")
-        .open_popup(
+    with_canvas_mut(world, host, |world, state| {
+        state.open_popup(
+            world,
             menu,
             UIPopupAnchor::Point([0.0, 0.0]),
             BELOW,
             acacia_ui_mount::UIPopupBehavior::modal(),
         );
+    });
     settle(world);
     menu
 }
 
 /// Focus the mounted `#field` with a press and type `hi` into it.
-fn type_hi(world: &mut World, child: acacia_core::Entity) -> u32 {
+fn type_hi(world: &mut World, child: acacia_core::Entity) -> acacia_core::Entity {
     let field = node_index(world, child, "#field");
     press(world, ON_FIELD);
     type_text(world, PRIMARY_WINDOW_ID, "hi");
@@ -101,13 +100,9 @@ fn a_host_modal_keeps_the_keys_of_a_canvas_mounted_outside_it_from_answering() {
     let child = mount_controls(&mut world, host, panel);
     let field = node_index(&world, child, "#field");
     let field_elem = canvas(&world, child).identify(field);
-    acacia_ui_mount::try_presentation_focus(
-        world.resource_mut::<UIDocumentStore>().get_mut(child).unwrap(),
-        None,
-        child,
-        field_elem,
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, child, |world, state| {
+        acacia_ui_mount::try_presentation_focus(world, state, None, child, field_elem).unwrap();
+    });
     hold_keys(&mut world, &["KeyS"]);
     assert_eq!(
         sent(&world, (UIEventId::Key, UIEventPhase::Start)),

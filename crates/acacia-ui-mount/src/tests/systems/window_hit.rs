@@ -63,15 +63,13 @@ fn host_world() -> (World, acacia_core::Entity) {
 /// Mount a canvas of `markup` at the element `id` of `host`, and lay it out.
 fn mount(world: &mut World, host: acacia_core::Entity, id: &str, markup: &str) -> acacia_core::Entity {
     let element = canvas(world, host)
-        .element_handle(id)
+        .element_handle(world, id)
         .expect("the host authors the element");
     let page = mount_routed_canvas(world, markup, PRIMARY_WINDOW_ID, 0);
-    let state = world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(page)
-        .expect("the page is mounted");
-    state.mount = Some(CanvasMount::new(UICanvasMount { host, element }));
-    mark_canvas_layout_dirty(state);
+    crate::test_support::systems::with_canvas_mut(world, page, |world, state| {
+        state.mount = Some(CanvasMount::new(UICanvasMount { host, element }));
+        mark_canvas_layout_dirty(world, state);
+    });
     settle_documents(world);
     page
 }
@@ -83,13 +81,10 @@ fn open(world: &mut World, canvas: acacia_core::Entity, selector: &str, anchor: 
         modal,
         ..UIPopupBehavior::default()
     };
-    assert!(
-        world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(canvas)
-            .expect("the canvas is mounted")
-            .open_popup(node, anchor, BELOW, behavior)
-    );
+    let opened = crate::test_support::systems::with_canvas_mut(world, canvas, |world, state| {
+        state.open_popup(world, node, anchor, BELOW, behavior)
+    });
+    assert!(opened);
     settle_documents(world);
     ui_popup_placement_system(world);
 }
@@ -121,12 +116,15 @@ fn targets(world: &World, at: [f32; 2]) -> Vec<(acacia_core::Entity, UICanvasTar
     let pointing = pointing(world, at, None);
     let order = canvases(world);
     let store = world.resource::<UIDocumentStore>();
-    let modal = UIModalReach::read(&store, &order);
+    let modal = UIModalReach::read(world, &store, &order);
     order
         .iter()
         .filter_map(|&canvas| {
             let position = pointing.position(canvas, 0)?;
-            Some((canvas, canvas_target_at(store.get(canvas)?, canvas, position, &modal)?))
+            Some((
+                canvas,
+                canvas_target_at(world, store.get(canvas)?, canvas, position, &modal)?,
+            ))
         })
         .collect()
 }
@@ -271,13 +269,14 @@ fn a_modal_popup_keeps_every_canvas_behind_it_out_of_reach() {
     let lid = node_index(&world, front, "#lid");
     let reach = |world: &World| {
         let store = world.resource::<UIDocumentStore>();
-        let modal = UIModalReach::read(&store, &canvases(world));
+        let modal = UIModalReach::read(world, &store, &canvases(world));
         let host_state = store.get(host).expect("mounted");
         let front_state = store.get(front).expect("mounted");
+        let views = UIWorldViews::new(world);
         (
-            modal.reaches(host_state.view(), host, panel),
-            canvas_target_at(host_state, host, ON_PAGE, &modal),
-            modal.reaches(front_state.view(), front, lid),
+            modal.reaches(views.tree(host_state), host, panel),
+            canvas_target_at(world, host_state, host, ON_PAGE, &modal),
+            modal.reaches(views.tree(front_state), front, lid),
         )
     };
     assert_eq!(reach(&world), (true, Some(UICanvasTarget::Element(panel)), true));

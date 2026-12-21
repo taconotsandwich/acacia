@@ -153,7 +153,7 @@ impl InlineLayoutDelegate for Paragraphs {
         data: Option<&mut UINodeData>,
         _: &taffy::Style,
     ) -> Size<f32> {
-        measure_text(data.map_or(0, |data| data.dom_index), known, available)
+        measure_text(data.map_or(0, |data| data.entity.index()), known, available)
     }
 
     fn layout_inline(&mut self, context: &mut InlineContext<'_, '_, '_>) -> InlineOutput {
@@ -196,12 +196,15 @@ struct InlineDocument {
 /// space between them, in an anonymous inline context of their own.
 fn inline_document(count: usize) -> InlineDocument {
     let mut tree = LayoutTree::new();
-    let root = tree.add_node(computed_to_taffy(&block(Display::Block)), 0);
+    let root = tree.add_anonymous_node(
+        computed_to_taffy(&block(Display::Block)),
+        acacia_core::Entity::new(0, 1),
+    );
     tree.set_root(root);
     let mut paragraphs = HashMap::with_capacity(count);
     let mut first = None;
     for paragraph in 0..count {
-        let host = tree.add_node(
+        let host = tree.add_anonymous_node(
             computed_to_taffy(&ComputedStyle {
                 display: Display::Block,
                 margin: Sides {
@@ -210,10 +213,13 @@ fn inline_document(count: usize) -> InlineDocument {
                 },
                 ..Default::default()
             }),
-            0,
+            acacia_core::Entity::new(0, 1),
         );
         tree.add_child(root, host);
-        let context = tree.add_node(computed_to_taffy(&block(Display::Block)), 0);
+        let context = tree.add_anonymous_node(
+            computed_to_taffy(&block(Display::Block)),
+            acacia_core::Entity::new(0, 1),
+        );
         tree.set_inline_context(context, true);
         tree.add_child(host, context);
         first.get_or_insert(context);
@@ -230,10 +236,13 @@ fn inline_document(count: usize) -> InlineDocument {
         };
         let mut atomics = Vec::new();
         for style in [&image, &label, &image] {
-            let atomic = tree.add_node(computed_to_taffy(style), 0);
+            let atomic = tree.add_anonymous_node(computed_to_taffy(style), acacia_core::Entity::new(0, 1));
             tree.add_child(context, atomic);
             if style.display == Display::InlineBlock && style.width == LengthPercentageAuto::Auto {
-                let text = tree.add_node(computed_to_taffy(&block(Display::Block)), 2);
+                let text = tree.add_anonymous_node(
+                    computed_to_taffy(&block(Display::Block)),
+                    acacia_core::Entity::new(2, 1),
+                );
                 tree.add_child(atomic, text);
             }
             atomics.push(atomic);
@@ -254,16 +263,19 @@ fn inline_document(count: usize) -> InlineDocument {
             }
         }
         paragraphs.insert(context, Paragraph { items, atomics });
-        let space = tree.add_node(
+        let space = tree.add_anonymous_node(
             taffy::Style {
                 display: taffy::Display::None,
                 ..taffy::Style::default()
             },
-            0,
+            acacia_core::Entity::new(0, 1),
         );
         tree.add_child(root, space);
         if paragraph % 4 == 3 {
-            let context = tree.add_node(computed_to_taffy(&block(Display::Block)), 0);
+            let context = tree.add_anonymous_node(
+                computed_to_taffy(&block(Display::Block)),
+                acacia_core::Entity::new(0, 1),
+            );
             tree.set_inline_context(context, true);
             tree.add_child(root, context);
             let mut items = Vec::new();
@@ -282,12 +294,12 @@ fn inline_document(count: usize) -> InlineDocument {
                     atomics: Vec::new(),
                 },
             );
-            let space = tree.add_node(
+            let space = tree.add_anonymous_node(
                 taffy::Style {
                     display: taffy::Display::None,
                     ..taffy::Style::default()
                 },
-                0,
+                acacia_core::Entity::new(0, 1),
             );
             tree.add_child(root, space);
         }
@@ -301,7 +313,7 @@ fn inline_document(count: usize) -> InlineDocument {
 
 fn measure(tree: &mut LayoutTree, width: f32) {
     tree.compute_with_measure(width, VIEWPORT_HEIGHT, |known, available, _, data, _| {
-        measure_text(data.map_or(0, |data| data.dom_index), known, available)
+        measure_text(data.map_or(0, |data| data.entity.index()), known, available)
     });
 }
 
@@ -372,7 +384,10 @@ fn row_spans(row: u32, spans: bool) -> Vec<TableSpans> {
 /// A table with a header row and `case.rows` body rows of text cells.
 fn table_document(case: TableCase) -> (LayoutTree, NodeId) {
     let mut tree = LayoutTree::new();
-    let root = tree.add_node(computed_to_taffy(&block(Display::Block)), 0);
+    let root = tree.add_anonymous_node(
+        computed_to_taffy(&block(Display::Block)),
+        acacia_core::Entity::new(0, 1),
+    );
     tree.set_root(root);
     let (border_width, border_style) = solid_border();
     let table_style = ComputedStyle {
@@ -423,7 +438,7 @@ fn table_document(case: TableCase) -> (LayoutTree, NodeId) {
 }
 
 fn part(tree: &mut LayoutTree, parent: NodeId, style: &ComputedStyle, spans: TableSpans) -> NodeId {
-    let node = tree.add_node(computed_to_taffy(style), 0);
+    let node = tree.add_anonymous_node(computed_to_taffy(style), acacia_core::Entity::new(0, 1));
     tree.set_table_box(node, table_box(style, spans));
     tree.add_child(parent, node);
     node
@@ -431,7 +446,10 @@ fn part(tree: &mut LayoutTree, parent: NodeId, style: &ComputedStyle, spans: Tab
 
 fn cell(tree: &mut LayoutTree, row: NodeId, style: &ComputedStyle, spans: TableSpans, words: u32) {
     let cell = part(tree, row, style, spans);
-    let text = tree.add_node(computed_to_taffy(&block(Display::Block)), words);
+    let text = tree.add_anonymous_node(
+        computed_to_taffy(&block(Display::Block)),
+        acacia_core::Entity::new(words, 1),
+    );
     tree.add_child(cell, text);
 }
 

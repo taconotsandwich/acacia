@@ -3,10 +3,9 @@
 
 /// The atlas key of every glyph of `node`, which names the bitmap the glyph is
 /// rasterized into and so says which face it was set in.
-pub fn raster_keys(state: &MountedUIInstance, node: u32) -> Vec<acacia_text::GlyphKey> {
+pub fn raster_keys(world: &World, state: &MountedUIInstance, node: acacia_core::Entity) -> Vec<acacia_text::GlyphKey> {
     state
-        .shaped_text
-        .get(&node)
+        .shaped_text(world, node)
         .expect("the text should be shaped")
         .lines
         .iter()
@@ -34,7 +33,8 @@ pub fn keys_under(css: &str) -> Vec<acacia_text::GlyphKey> {
     let state = store
         .get(entity)
         .expect("the canvas should hold a document");
-    raster_keys(state, state.dom().node(element).children[0])
+    let text_node = world.get::<acacia_ecs::Children>(element).unwrap().0[0];
+    raster_keys(&world, state, text_node)
 }
 
 /// Whether two runs draw the same glyphs of the same face at the same size out

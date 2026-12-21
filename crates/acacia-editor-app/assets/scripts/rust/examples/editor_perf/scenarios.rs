@@ -383,8 +383,9 @@ fn position_field(rig: &Rig) -> Option<(String, UIElementId)> {
     let row = inspector_row_by_field(rig, "position")?;
     let store = rig.app.world.resource::<acacia_ui_mount::UIDocumentStore>();
     let document = store.get(rig.canvas)?;
-    let view = document.element_handle("inspector-fields")?;
+    let view = document.element_handle(&rig.app.world, "inspector-fields")?;
     let field = document.collection_item_handle(
+        &rig.app.world,
         view,
         &acacia_ui_mount::UISelectionKey::Text(row.key.clone()),
         "field-channel-0",

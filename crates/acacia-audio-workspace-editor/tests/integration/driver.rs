@@ -369,8 +369,8 @@ fn fixture_with_document(
     let area = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle("dock-area").unwrap())
-            .unwrap()
+        let dock_area = document.element_handle(&app.world, "dock-area").unwrap();
+        acacia_ui_mount::presentation_element_rect(&app.world, document, dock_area).unwrap()
     };
     dock.set_area(area.width.get(), area.height.get());
     dock.resolve();

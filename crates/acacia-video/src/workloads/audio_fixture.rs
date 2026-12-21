@@ -66,7 +66,10 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
     } else {
         compile_document(markup)
     };
+    let entity = app.world.spawn();
     let canvas = build_canvas_state_from_doc(
+        &mut app.world,
+        entity,
         &document,
         None,
         UICanvasBuildConfig {
@@ -87,7 +90,6 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
             clock: acacia_core::ClockId::REAL,
         },
     );
-    let entity = app.world.spawn();
     app.world.resource_mut::<UIDocumentStore>().insert(entity, canvas);
     (app, entity)
 }

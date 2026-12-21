@@ -11,9 +11,9 @@ fn selectors_4_child_indexed_pseudo_classes_match_a_parentless_element() {
         ":nth-last-of-type(1)",
         ":only-of-type",
     ] {
-        assert!(match_selector_text(&dom, 0, selector).unwrap().is_some(), "{selector}");
+        assert!(match_selector_text(&dom, ent(0), selector).unwrap().is_some(), "{selector}");
     }
-    assert!(match_selector_text(&dom, 0, ":nth-child(2)").unwrap().is_none());
+    assert!(match_selector_text(&dom, ent(0), ":nth-child(2)").unwrap().is_none());
 }
 
 #[test]
@@ -181,7 +181,7 @@ fn marker_and_details_content_resolve_as_parts_of_their_owner() {
     let resolve = |dom: &TestDom, slot: PseudoElement| {
         StyleResolver::resolve_pseudo_element(
             dom,
-            0,
+            ent(0),
             slot,
             PseudoState::empty(),
             &ComputedStyle::default(),
@@ -348,7 +348,7 @@ fn picker_icon_and_checkmark_resolve_as_parts() {
     let resolve = |tag: &str, slot: PseudoElement| {
         StyleResolver::resolve_pseudo_element(
             &TestDom::single(tag),
-            0,
+            ent(0),
             slot,
             PseudoState::empty(),
             &ComputedStyle::default(),

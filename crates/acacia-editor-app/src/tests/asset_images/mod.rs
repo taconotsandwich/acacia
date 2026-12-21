@@ -82,8 +82,9 @@ fn tiles_world(handle: SessionHandle) -> (World, Entity) {
             clock: None,
         },
     );
+    let instance = MountedUIInstance::mount(&mut world, canvas, Arc::new(document), None);
     let mut store = UIDocumentStore::new();
-    store.insert(canvas, MountedUIInstance::new(Arc::new(document), None));
+    store.insert(canvas, instance);
     world.insert_resource(store);
     world.insert_resource(handle);
     world.insert_resource(FrameDemand::default());
@@ -99,8 +100,8 @@ fn tile(world: &World, canvas: Entity, name: &str, project: &str, asset: &str) -
     let document = store.get(canvas).unwrap();
     ThumbnailTarget {
         canvas,
-        image: document.element_handle(&format!("image-{name}")).unwrap(),
-        container: document.element_handle(&format!("tile-{name}")).unwrap(),
+        image: document.element_handle(world, &format!("image-{name}")).unwrap(),
+        container: document.element_handle(world, &format!("tile-{name}")).unwrap(),
         project: project.to_owned(),
         asset: asset.to_owned(),
     }

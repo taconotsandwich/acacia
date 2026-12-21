@@ -21,7 +21,7 @@ fn edit_rename_opens_the_inline_field_with_the_caret_at_the_start() {
     assert_eq!(focused(&app), Some(input));
     {
         let store = app.world.resource::<UIDocumentStore>();
-        let selection = store.get(entity).unwrap().selection();
+        let selection = store.get(entity).unwrap().selection(&app.world);
         assert_eq!((selection.anchor(), selection.caret()), (0, 0));
     }
     type_text(&mut app, "Cam2");

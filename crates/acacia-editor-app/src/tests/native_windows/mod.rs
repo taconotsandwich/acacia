@@ -41,12 +41,21 @@ fn a_resized_window_reflows_its_panels_within_one_frame() {
             let store = app.world.resource::<acacia_ui_mount::UIDocumentStore>();
             let document = store.get(entity).unwrap();
             let area = document
-                .layout_rect(document.resolve(document.element_handle("dock-area").unwrap()).unwrap())
+                .layout_rect(
+                    &app.world,
+                    document
+                        .resolve(&app.world, document.element_handle(&app.world, "dock-area").unwrap())
+                        .unwrap(),
+                )
                 .unwrap();
             let panel = document
                 .layout_rect(
+                    &app.world,
                     document
-                        .resolve(document.element_handle("inspector-panel").unwrap())
+                        .resolve(
+                            &app.world,
+                            document.element_handle(&app.world, "inspector-panel").unwrap(),
+                        )
                         .unwrap(),
                 )
                 .unwrap();

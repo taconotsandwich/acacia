@@ -52,17 +52,16 @@ pub fn a_menu_without_room_is_clamped_into_the_window_rather_than_flipped() {
         offset: acacia_ui_api::UILengthPercentage::px(5.0),
     };
     let origin = |world: &mut World, node, point, placement| {
-        {
-            let store = world.resource_mut::<UIDocumentStore>();
-            let state = store.get_mut(canvas).unwrap();
-            state.close_popup(node);
+        with_canvas_mut(world, canvas, |world, state| {
+            state.close_popup(world, node);
             state.open_popup(
+                world,
                 node,
                 acacia_ui_mount::UIPopupAnchor::Point(point),
                 placement,
                 acacia_ui_mount::UIPopupBehavior::menu(),
             );
-        }
+        });
         settle(world);
         let store = world.resource::<UIDocumentStore>();
         store.get(canvas).unwrap().popups.entry(node).unwrap().origin()

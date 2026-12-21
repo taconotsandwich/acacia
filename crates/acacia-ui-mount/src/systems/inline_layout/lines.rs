@@ -1,9 +1,10 @@
-use acacia_core::Rect;
-use acacia_text::{FontSystem, ShapedGlyph, ShapedLine, ShapedText, decoration};
-use acacia_text::{RangeClass, TextAlign};
-use acacia_ui_style::{Display, PseudoElement, VerticalAlign};
 use std::collections::HashMap;
 
+use acacia_core::{Entity, Rect};
+use acacia_text::{FontSystem, RangeClass, ShapedGlyph, ShapedLine, ShapedText, TextAlign, decoration};
+use acacia_ui_style::{Display, PseudoElement, VerticalAlign};
+
+use crate::ecs_dom::UITreeView;
 use crate::mounted::MountedUIInstance;
 use crate::systems::geometry::stacking::BoxKey;
 
@@ -13,14 +14,9 @@ use super::format::FormattedContext;
 use super::geometry::{expand_inline_edges, extend_bound, union_rects};
 
 pub(super) struct PlacedGlyph {
-    pub(super) node: u32,
-    /// Every inline box the glyph is in, including any that does not
-    /// form a box of its own (`display: contents`).
+    pub(super) node: Entity,
     pub(super) owners: Vec<BoxKey>,
-    /// Where the glyph's text sits in the context's bidi paragraph.
     pub(super) at: usize,
-    /// Where the glyph's cluster stands among what its line holds, left to
-    /// right, once the line is in visual order.
     pub(super) visual: Option<usize>,
     pub(super) line: usize,
     pub(super) source_line: usize,
@@ -29,8 +25,6 @@ pub(super) struct PlacedGlyph {
     pub(super) y_offset_from_baseline: f32,
     pub(super) span_ascent: f32,
     pub(super) span_descent: f32,
-    /// How far the content area of the glyph's font reaches above and
-    /// below its baseline (CSS 2.1 §10.6.1).
     pub(super) content_ascent: f32,
     pub(super) content_descent: f32,
     pub(super) vertical_align: VerticalAlign,
@@ -41,13 +35,10 @@ pub(super) struct PlacedGlyph {
 }
 
 pub(super) struct PlacedBox {
-    pub(super) node: u32,
+    pub(super) node: Entity,
     pub(super) pseudo: Option<PseudoElement>,
     pub(super) owners: Vec<BoxKey>,
-    /// Where the box's U+FFFC sits in the context's bidi paragraph.
     pub(super) at: usize,
-    /// Where the box stands among what its line holds, left to right, once
-    /// the line is in visual order.
     pub(super) visual: Option<usize>,
     pub(super) line: usize,
     pub(super) rect: Rect,
@@ -56,23 +47,15 @@ pub(super) struct PlacedBox {
     pub(super) top_rel: Option<f32>,
 }
 
-/// The zero-width content of inline boxes that hold no text, at the edges
-/// they take on a line.
 pub(super) struct EmptyFragment {
     pub(super) owners: Vec<BoxKey>,
     pub(super) line: usize,
     pub(super) rect: Rect,
-    /// Where it sits in the context's bidi paragraph.
     pub(super) at: usize,
-    /// Where it stands among what its line holds, left to right, once the
-    /// line is in visual order.
     pub(super) visual: Option<usize>,
 }
 
-/// A stretch of an inline box on a line that is unbroken once the line is
-/// in visual order, with the edges it takes on its left and right sides.
 pub(super) struct BoxPart {
-    /// The visual positions on the line the stretch covers.
     pub(super) visual: std::ops::Range<usize>,
     pub(super) sides: [Edge; 2],
 }
@@ -81,8 +64,6 @@ struct NodeShapeLine {
     baseline: f32,
     source_line: usize,
     rtl: bool,
-    /// The largest ascent and descent of the content areas its glyphs are
-    /// set in, on whole device pixels.
     content: [f32; 2],
     glyphs: Vec<(ShapedGlyph, Option<f32>, Option<usize>)>,
 }
@@ -90,14 +71,9 @@ struct NodeShapeLine {
 #[derive(Clone, Copy)]
 pub(super) struct LineBox {
     pub(super) y: f32,
-    /// Where the line starts in the content box: past the floats beside it.
     pub(super) start: f32,
-    /// The width the line is broken at: the content box's, less the floats
-    /// beside it.
     pub(super) avail: f32,
     pub(super) width: f32,
-    /// Where a left to right line's content starts: past the first line's
-    /// `text-indent`.
     pub(super) indent: f32,
     pub(super) ascent: f32,
     pub(super) descent: f32,
@@ -129,9 +105,10 @@ impl LineBox {
     }
 }
 
-pub(super) struct LineResolver<'a> {
+pub(super) struct LineResolver<'a, 'w> {
+    pub(super) view: UITreeView<'a, 'w>,
     pub(super) state: &'a MountedUIInstance,
-    pub(super) root: u32,
+    pub(super) root: Entity,
     pub(super) width: f32,
     pub(super) container_height: f32,
     pub(super) default_line_height: f32,
@@ -142,12 +119,10 @@ pub(super) struct LineResolver<'a> {
     pub(super) applied_edges: HashMap<(BoxKey, usize), EdgeFlags>,
     pub(super) empty_fragments: Vec<EmptyFragment>,
     pub(super) bidi: Option<&'a BidiText>,
-    /// The stretches each inline box breaks into on each line once the
-    /// lines are in visual order, left to right.
     pub(super) parts: HashMap<(BoxKey, usize), Vec<BoxPart>>,
 }
 
-impl LineResolver<'_> {
+impl LineResolver<'_, '_> {
     pub(super) fn finish(mut self, font_system: &mut FontSystem) -> FormattedContext {
         self.resolve_vertical_positions();
         if let Some(bidi) = self.bidi {
@@ -158,14 +133,11 @@ impl LineResolver<'_> {
     }
 
     pub(super) fn owner_edge(&self, owner: BoxKey) -> OwnerEdgeInsets {
-        owner_edges(box_style(self.state, owner), self.width)
+        owner_edges(box_style(self.view, self.state, owner), self.width)
     }
 
     fn resolve_vertical_positions(&mut self) {
-        // Every line box starts with the root inline box's strut: a
-        // zero-width box in the root's font and line height (CSS 2.1
-        // §10.8.1).
-        let [strut_ascent, strut_descent] = super::edges::font_box(self.state, self.state.style(self.root), self.scale)
+        let [strut_ascent, strut_descent] = super::edges::font_box(self.view, self.view.style(self.root), self.scale)
             .half_leading_split(self.default_line_height);
         let mut cursor_y = 0.0f32;
         for (line_index, line) in self.lines.iter_mut().enumerate() {
@@ -251,7 +223,7 @@ impl LineResolver<'_> {
     }
 
     fn apply_line_alignment(&mut self) {
-        let align = self.state.style(self.root).text_align;
+        let align = self.view.style(self.root).text_align;
         let line_count = self.lines.len();
         for line_index in 0..line_count {
             let line = self.lines[line_index];
@@ -295,8 +267,6 @@ impl LineResolver<'_> {
         }
     }
 
-    /// Which stretch of `key` on `line` the content at visual position
-    /// `visual` is in.
     fn part_of(&self, key: BoxKey, line: usize, visual: Option<usize>) -> usize {
         visual
             .and_then(|visual| {
@@ -311,8 +281,6 @@ impl LineResolver<'_> {
     fn build_result(self, font_system: &mut FontSystem) -> FormattedContext {
         let mut bounds: HashMap<(BoxKey, usize, usize), Rect> = HashMap::new();
         for glyph in &self.glyphs {
-            // An inline box's content area is its font's, around its
-            // baseline, whatever the height of the line (CSS 2.1 §10.6.1).
             let rect = Rect {
                 x: glyph.glyph.layout_x,
                 y: glyph.baseline - glyph.content_ascent,
@@ -324,7 +292,7 @@ impl LineResolver<'_> {
                 extend_bound(&mut bounds, (key, glyph.line, part), rect);
             }
         }
-        let mut generated_boxes: HashMap<(u32, PseudoElement), Rect> = HashMap::new();
+        let mut generated_boxes: HashMap<(Entity, PseudoElement), Rect> = HashMap::new();
         for placed in &self.boxes {
             if let Some(slot) = placed.pseudo {
                 generated_boxes.insert((placed.node, slot), placed.rect);
@@ -348,14 +316,11 @@ impl LineResolver<'_> {
 
         let basis_w = if self.width.is_finite() { self.width } else { 0.0 };
         let basis_h = self.container_height;
-        // Each box's stretches in the order it is read: line by line, and
-        // on a line from the stretch it starts at, which is the rightmost
-        // for a box that runs right to left.
         type Stretches = Vec<((usize, usize), Rect)>;
-        let mut fragments: HashMap<u32, Stretches> = HashMap::new();
-        let mut generated_fragments: HashMap<(u32, PseudoElement), Stretches> = HashMap::new();
+        let mut fragments: HashMap<Entity, Stretches> = HashMap::new();
+        let mut generated_fragments: HashMap<(Entity, PseudoElement), Stretches> = HashMap::new();
         for ((key, line, part), mut rect) in bounds {
-            let style = box_style(self.state, key);
+            let style = box_style(self.view, self.state, key);
             if style.display == Display::Contents {
                 continue;
             }
@@ -363,9 +328,9 @@ impl LineResolver<'_> {
                 BoxKey::Element(node) => (
                     node,
                     node != self.root
-                        && self.state.dom().node(node).is_element()
+                        && self.view.is_element(node)
                         && style.display == Display::Inline
-                        && !super::is_replaced_or_control(self.state.view(), node),
+                        && !super::is_replaced_or_control(self.view, node),
                 ),
                 BoxKey::Generated { owner, .. } => (owner, true),
             };
@@ -380,7 +345,7 @@ impl LineResolver<'_> {
                 };
                 rect = expand_inline_edges(rect, style, self.width, left.bp, right.bp);
             }
-            let rel = chain_relative_offset(self.state, self.root, node, basis_w, basis_h);
+            let rel = chain_relative_offset(self.view, self.root, node, basis_w, basis_h);
             rect.x += rel[0];
             rect.y += rel[1];
             let order = match style.direction {
@@ -419,12 +384,12 @@ impl LineResolver<'_> {
             })
             .collect();
 
-        let mut shape_lines: HashMap<(u32, usize), NodeShapeLine> = HashMap::new();
+        let mut shape_lines: HashMap<(Entity, usize), NodeShapeLine> = HashMap::new();
         for mut placed in self.glyphs {
             if let Some(range) = generated_range(&placed.owners) {
                 placed.glyph.metadata = range;
             }
-            let rel = chain_relative_offset(self.state, self.root, placed.node, basis_w, basis_h);
+            let rel = chain_relative_offset(self.view, self.root, placed.node, basis_w, basis_h);
             placed.baseline += rel[1];
             placed.glyph.layout_x += rel[0];
             placed.glyph.x += rel[0];
@@ -446,15 +411,13 @@ impl LineResolver<'_> {
                 .glyphs
                 .push((placed.glyph, placed.underline_offset, placed.visual));
         }
-        let mut per_node: HashMap<u32, Vec<(usize, ShapedLine)>> = HashMap::new();
+        let mut per_node: HashMap<Entity, Vec<(usize, ShapedLine)>> = HashMap::new();
         for ((node, line), mut shape_line) in shape_lines {
             shape_line.glyphs.sort_by(|left, right| left.0.x.total_cmp(&right.0.x));
             let line_box = self.lines[line];
             let offsets: Vec<Option<f32>> = shape_line.glyphs.iter().map(|(_, off, _)| *off).collect();
             let visual: Vec<Option<usize>> = shape_line.glyphs.iter().map(|(_, _, visual)| *visual).collect();
             let glyphs: Vec<ShapedGlyph> = shape_line.glyphs.into_iter().map(|(g, _, _)| g).collect();
-            // A text reordered apart on its line is decorated a stretch at
-            // a time, so no line runs under what lies between.
             let mut decorations = Vec::new();
             let mut start = 0;
             for end in 1..=glyphs.len() {
@@ -546,7 +509,7 @@ fn justify_inline_line(
 ) {
     #[derive(Clone, Copy)]
     enum Entry {
-        Glyph(usize, f32, f32, bool, Option<(usize, usize)>, u32),
+        Glyph(usize, f32, f32, bool, Option<(usize, usize)>, Entity),
         Box(usize, f32, f32),
         Empty(usize, f32),
     }
@@ -602,7 +565,7 @@ fn justify_inline_line(
         return;
     }
     let mut gap_indices = Vec::new();
-    let mut prev_cluster: Option<(u32, Option<(usize, usize)>)> = None;
+    let mut prev_cluster: Option<(Entity, Option<(usize, usize)>)> = None;
     for (pos, entry) in entries.iter().enumerate().take(last).skip(first + 1) {
         if let Entry::Glyph(_, _, _, true, range, node) = *entry {
             let key = (node, range);
@@ -636,9 +599,6 @@ fn justify_inline_line(
     }
 }
 
-/// The range a glyph of a `::before` or `::after` run is marked with, which
-/// is its slot's place in [`PseudoElement::BOXES`] plus one: the run is
-/// shaped into its owner's text, and drawn in its own colour.
 fn generated_range(owners: &[BoxKey]) -> Option<usize> {
     owners.iter().rev().find_map(|key| match key {
         BoxKey::Generated { slot, .. } => PseudoElement::BOXES
@@ -649,10 +609,7 @@ fn generated_range(owners: &[BoxKey]) -> Option<usize> {
     })
 }
 
-/// The classes the glyphs [`generated_range`] marked in `node`'s text are
-/// drawn in, one per derived box slot: each the colour of `node`'s inline
-/// pseudo-element in that slot. None when no glyph is marked.
-fn generated_ranges(state: &MountedUIInstance, node: u32, lines: &[ShapedLine]) -> Vec<RangeClass> {
+fn generated_ranges(state: &MountedUIInstance, node: Entity, lines: &[ShapedLine]) -> Vec<RangeClass> {
     let marked = lines
         .iter()
         .flat_map(|line| &line.glyphs)

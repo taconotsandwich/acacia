@@ -82,7 +82,25 @@ impl Fixture {
         let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
         let compiled =
             acacia_ui_compiler::compile_ui_document("retained-collections.html", &case.markup(), &manifest).unwrap();
+        let mut world = World::new();
+        world.insert_resource(WindowState {
+            width: SIZE,
+            height: SIZE,
+            scale_factor: 1.0,
+            ..Default::default()
+        });
+        world.insert_resource(UIFrameContext::default());
+        world.insert_resource(UIDocumentStore::new());
+        world.insert_resource(FontSystem::new());
+        world.insert_resource(GlyphAtlas::new());
+        world.insert_resource(UIDrawList::new());
+        world.insert_resource(UIOverlayDrawList::new());
+        world.insert_resource(UIScreenCameraDrawList::new());
+        world.insert_resource(UIWorldSpaceDrawList::new());
+        let entity = world.spawn();
         let state = build_canvas_state_from_doc(
+            &mut world,
+            entity,
             &compiled,
             None,
             UICanvasBuildConfig {
@@ -103,22 +121,6 @@ impl Fixture {
                 clock: acacia_core::ClockId::REAL,
             },
         );
-        let mut world = World::new();
-        world.insert_resource(WindowState {
-            width: SIZE,
-            height: SIZE,
-            scale_factor: 1.0,
-            ..Default::default()
-        });
-        world.insert_resource(UIFrameContext::default());
-        world.insert_resource(UIDocumentStore::new());
-        world.insert_resource(FontSystem::new());
-        world.insert_resource(GlyphAtlas::new());
-        world.insert_resource(UIDrawList::new());
-        world.insert_resource(UIOverlayDrawList::new());
-        world.insert_resource(UIScreenCameraDrawList::new());
-        world.insert_resource(UIWorldSpaceDrawList::new());
-        let entity = world.spawn();
         world.resource_mut::<UIDocumentStore>().insert(entity, state);
         let mut fixture = Self { world, entity };
         if font_loaded {
@@ -128,12 +130,10 @@ impl Fixture {
     }
 
     fn replace(&mut self, records: Vec<UICollectionRecord>) {
-        let state = self
-            .world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(self.entity)
-            .unwrap();
-        replace_presentation_collection(state, UICollectionId::from_name("rows"), records).unwrap();
+        UIDocumentStore::with_instance_mut(&mut self.world, self.entity, |world, state| {
+            replace_presentation_collection(world, state, UICollectionId::from_name("rows"), records).unwrap();
+        })
+        .unwrap();
     }
 
     fn settle(&mut self) {
@@ -145,14 +145,20 @@ impl Fixture {
     }
 
     fn scroll(&mut self) {
-        let state = self
-            .world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(self.entity)
+        let entity = self.entity;
+        UIDocumentStore::with_instance_mut(&mut self.world, entity, |world, state| {
+            let list = state.element_handle(world, "list").unwrap();
+            acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
+                world,
+                state,
+                None,
+                entity,
+                list,
+                [0.0, 24.0],
+            )
             .unwrap();
-        let list = state.element_handle("list").unwrap();
-        acacia_ui_mount::presentation::try_presentation_set_scroll_offset(state, None, self.entity, list, [0.0, 24.0])
-            .unwrap();
+        })
+        .unwrap();
         self.settle();
     }
 

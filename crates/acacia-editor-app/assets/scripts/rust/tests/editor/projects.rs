@@ -10,8 +10,8 @@ fn begin(app: &mut App, entity: acacia_core::Entity) {
 fn name_source(app: &App, entity: acacia_core::Entity) -> acacia_ui_mount::UIActionSource {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let field = document.element_handle("new-project-name").unwrap();
-    acacia_ui_mount::UIActionSource::new(document, document.resolve(field).unwrap())
+    let field = document.element_handle(&app.world, "new-project-name").unwrap();
+    acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, field).unwrap())
 }
 
 fn type_name(app: &mut App, entity: acacia_core::Entity, value: &str) {
@@ -61,7 +61,12 @@ fn the_error_row_shows_only_with_an_error() {
     let error = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        !acacia_ui_mount::presentation_hidden(document, document.element_handle("new-project-error").unwrap()).unwrap()
+        !acacia_ui_mount::presentation_hidden(
+            &app.world,
+            document,
+            document.element_handle(&app.world, "new-project-error").unwrap(),
+        )
+        .unwrap()
     };
     let height = |app: &App| {
         asset_browser::rect(app, entity, "new-project-dialog", None)
@@ -194,8 +199,8 @@ fn the_footer_names_the_path_the_project_will_be_created_at() {
     let target = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let element = document.element_handle("new-project-target").unwrap();
-        acacia_ui_mount::presentation_text(document, element).unwrap()
+        let element = document.element_handle(&app.world, "new-project-target").unwrap();
+        acacia_ui_mount::presentation_text(&app.world, document, element).unwrap()
     };
     let location = app.world.resource::<EditorPlatform>().new_project.location.clone();
     assert_eq!(target(&app), location, "no name yet");
@@ -256,11 +261,17 @@ fn the_dialog_keeps_the_design_label_gaps() {
     begin(&mut app, entity);
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let view = document.view();
-    let rect =
-        |node: u32| acacia_ui_mount::presentation_element_rect(&app.world, document, document.identify(node)).unwrap();
-    let node = |id: &str| document.resolve(document.element_handle(id).unwrap()).unwrap();
-    let below_label = |control: u32| {
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let view = views.tree(document);
+    let rect = |node: acacia_core::Entity| {
+        acacia_ui_mount::presentation_element_rect(&app.world, document, document.identify(node)).unwrap()
+    };
+    let node = |id: &str| {
+        document
+            .resolve(&app.world, document.element_handle(&app.world, id).unwrap())
+            .unwrap()
+    };
+    let below_label = |control: acacia_core::Entity| {
         let label = rect(view.children(view.parent(control).unwrap())[0]);
         rect(control).y - (label.y + label.height.get())
     };
@@ -273,6 +284,7 @@ fn the_dialog_keeps_the_design_label_gaps() {
         ],
         [4.0, 4.0, 6.0]
     );
+    drop(views);
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -304,9 +316,12 @@ fn the_create_button_is_semibold() {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let confirm = document
-        .resolve(document.element_handle("new-project-confirm").unwrap())
+        .resolve(
+            &app.world,
+            document.element_handle(&app.world, "new-project-confirm").unwrap(),
+        )
         .unwrap();
-    assert_eq!(document.style(confirm).font_weight, 600);
+    assert_eq!(document.style(&app.world, confirm).font_weight, 600);
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();

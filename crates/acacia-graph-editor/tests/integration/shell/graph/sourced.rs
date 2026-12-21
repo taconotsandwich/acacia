@@ -168,7 +168,7 @@ fn asset_at(thread: &SessionThread, path: &str) -> String {
 fn shown(app: &App, entity: acacia_core::Entity, row: &str, id: &str) -> bool {
     let element = item(app, entity, "graph-items", &format!("property:{SOURCE}:{row}"), id);
     let store = app.world.resource::<UIDocumentStore>();
-    !acacia_ui_mount::presentation_hidden(store.get(entity).unwrap(), element).unwrap()
+    !acacia_ui_mount::presentation_hidden(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
 
 fn offered(app: &App, entity: acacia_core::Entity, value: &str) -> bool {
@@ -176,7 +176,8 @@ fn offered(app: &App, entity: acacia_core::Entity, value: &str) -> bool {
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
-            document.element_handle("field-options").unwrap(),
+            &app.world,
+            document.element_handle(&app.world, "field-options").unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(format!("value\n{value}")),
             "field-option",
         )

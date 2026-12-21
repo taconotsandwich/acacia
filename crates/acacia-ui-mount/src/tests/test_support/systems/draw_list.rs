@@ -33,10 +33,10 @@ pub fn replace(
     id: &str,
     items: Vec<UIDrawItem>,
 ) -> Result<bool, UICommandError> {
-    let store = world.resource_mut::<UIDocumentStore>();
-    let state = store.get_mut(entity).unwrap();
-    let element = state.element_handle(id).unwrap();
-    replace_presentation_draw_list(state, element, items)
+    with_canvas_mut(world, entity, |world, state| {
+        let element = state.element_handle(world, id).unwrap();
+        replace_presentation_draw_list(world, state, element, items)
+    })
 }
 
 /// Only a `<canvas>` element holds a draw list, and a list paint could not
@@ -75,6 +75,6 @@ pub fn only_a_canvas_element_takes_a_list_it_can_draw() {
     }
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
-    let element = state.element_handle("draw").unwrap();
-    assert_eq!(presentation_draw_list(state, element), Ok(kept));
+    let element = state.element_handle(&world, "draw").unwrap();
+    assert_eq!(presentation_draw_list(&world, state, element), Ok(kept));
 }

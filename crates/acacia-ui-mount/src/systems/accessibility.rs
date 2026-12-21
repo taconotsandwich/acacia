@@ -24,6 +24,7 @@ use acacia_window::{
     WindowId,
 };
 
+use crate::ecs_dom::UIWorldViews;
 use crate::mounted::{MountedUIInstance, UIDocumentStore};
 use crate::semantics::{UISemanticActions, UISemanticNode, UISemanticRole, UISemanticValue};
 
@@ -167,31 +168,12 @@ impl AccessibilityNodeIds {
         Some((offset, affinity))
     }
 
-    pub(crate) fn retire_stale(&mut self, canvases: &BTreeMap<Entity, MountedUIInstance>) {
+    pub(crate) fn retire_stale(&mut self, world: &World, canvases: &BTreeMap<Entity, Box<MountedUIInstance>>) {
         let mut retired = Vec::new();
         self.to_element.retain(|_, (entity, element)| {
             let alive = canvases
                 .get(entity)
-                .is_some_and(|state| state.resolve(*element).is_ok());
-            if !alive {
-                let key = Self::key(*element);
-                self.to_platform.remove(&key);
-                retired.push(key);
-            }
-            alive
-        });
-        for key in retired {
-            self.retire_runs_for(key);
-        }
-    }
-
-    pub(crate) fn retire_stale_for(&mut self, entity: Entity, state: &MountedUIInstance) {
-        let mut retired = Vec::new();
-        self.to_element.retain(|_, (owner, element)| {
-            if *owner != entity {
-                return true;
-            }
-            let alive = state.resolve(*element).is_ok();
+                .is_some_and(|state| state.resolve(world, *element).is_ok());
             if !alive {
                 let key = Self::key(*element);
                 self.to_platform.remove(&key);
@@ -265,10 +247,10 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
     let covered: HashSet<_> = store
         .iter()
         .map(|(&entity, _)| entity)
-        .filter(|&entity| crate::systems::focus::settle::covered(&store, entity))
+        .filter(|&entity| crate::systems::focus::settle::covered(world, &store, entity))
         .collect();
     let (canvases, ids) = store.accessibility_parts_mut();
-    ids.retire_stale(canvases);
+    ids.retire_stale(world, canvases);
 
     let mut windows: BTreeMap<WindowId, WindowAccessibilityTree> = frame_context
         .window_sizes
@@ -279,7 +261,7 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
         if !covered.contains(&entity)
             && let Some(tree) = windows.get_mut(&state.target_window)
         {
-            append_canvas(tree, entity, state, &frame_context, ids);
+            append_canvas(world, tree, entity, state, &frame_context, ids);
         }
     }
     for (window, tree) in windows {
@@ -320,6 +302,7 @@ fn window_tree(window: WindowId, frame_context: &UIFrameContext) -> WindowAccess
 
 /// Hang one canvas's semantics under the window root, placed on the window.
 fn append_canvas(
+    world: &World,
     out: &mut WindowAccessibilityTree,
     entity: Entity,
     state: &MountedUIInstance,
@@ -344,7 +327,9 @@ fn append_canvas(
     let vertical = rect[3] / layout_height * scale;
     let origin = [rect[0] * scale, rect[1] * scale];
 
-    let modal = super::focus::modal_popup(state.view());
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    let modal = super::focus::modal_popup(view);
     for node in semantics.iter() {
         let bounds = [
             origin[0] + node.bounds[0] * horizontal,
@@ -354,8 +339,9 @@ fn append_canvas(
         ];
         let mut published = published_node(entity, node, bounds, ids);
         published.modal = published.role == WindowAccessibilityRole::Dialog && modal == Some(node.node);
-        if controls::is_text_input(state.view(), node.node) {
+        if controls::is_text_input(view, node.node) {
             let field = text::build_field_text_runs(
+                view,
                 state,
                 node.id,
                 node.node,

@@ -132,12 +132,12 @@ fn property_key(owner: impl std::fmt::Display, property: &str) -> String {
 
 fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
-    store.get(entity).unwrap().element_handle(id).unwrap()
+    store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
 
 fn text_of(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> String {
     let store = app.world.resource::<UIDocumentStore>();
-    acacia_ui_mount::presentation_text(store.get(entity).unwrap(), element).unwrap()
+    acacia_ui_mount::presentation_text(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
 
 fn has_item(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, local: &str) -> bool {
@@ -145,7 +145,8 @@ fn has_item(app: &App, entity: acacia_core::Entity, collection: &str, key: &str,
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
-            document.element_handle(collection).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, collection).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )

@@ -32,7 +32,8 @@ fn collection_element(world: &World, canvas: Entity, key: i64, local_id: &str) -
     let state = store.get(canvas).unwrap();
     state
         .collection_item_handle(
-            state.element_handle("list").unwrap(),
+            world,
+            state.element_handle(world, "list").unwrap(),
             &acacia_ui_mount::UISelectionKey::Integer(key),
             local_id,
         )
@@ -128,12 +129,11 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
     frame(&mut world);
     let list = element(&world, canvas, "list");
     let row = collection_element(&world, canvas, 4, "row");
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(canvas).unwrap();
-        let node = state.resolve(list).unwrap();
-        acacia_ui_mount::systems::scroll::scroll_to(state, node, [0.0, 60.0]);
-    }
+    UIDocumentStore::with_instance_mut(&mut world, canvas, |world, state| {
+        let node = state.resolve(world, list).unwrap();
+        acacia_ui_mount::systems::scroll::scroll_to(world, state, node, [0.0, 60.0]);
+    })
+    .unwrap();
     let before = {
         let store = world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_element_rect(&world, store.get(canvas).unwrap(), row).unwrap()
@@ -157,13 +157,9 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
     let state = store.get(canvas).unwrap();
     let after = acacia_ui_mount::presentation_element_rect(&world, state, row).unwrap();
     assert_eq!(before, after);
+    let views = UIWorldViews::new(&world);
     assert_eq!(
-        state
-            .view()
-            .live_node(state.resolve(list).unwrap())
-            .unwrap()
-            .state()
-            .scroll_offset,
+        views.tree(state).scroll_offset(state.resolve(&world, list).unwrap()),
         [0.0, 80.0]
     );
 }
@@ -273,8 +269,11 @@ fn batched_collection_queries_keep_order_while_topology_settles_once() {
     };
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    assert_eq!(state.resolve(temporary), Err(acacia_ui_mount::UIHandleRefusal::Stale));
-    assert!(state.resolve(kept).is_ok());
+    assert_eq!(
+        state.resolve(&world, temporary),
+        Err(acacia_ui_mount::UIHandleRefusal::Stale)
+    );
+    assert!(state.resolve(&world, kept).is_ok());
     let work = take();
     assert_eq!(
         work.iter()

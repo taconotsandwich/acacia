@@ -59,8 +59,10 @@ include!("blends.rs");
 include!("gradient_background.rs");
 include!("tables.rs");
 
+use acacia_core::Entity;
 use acacia_ecs::World;
 
+use acacia_ui_mount::UIWorldViews;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 
 use acacia_ui_mount::canvas_state::UIFontAssets;

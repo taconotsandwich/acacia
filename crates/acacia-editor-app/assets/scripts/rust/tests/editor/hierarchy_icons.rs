@@ -36,7 +36,7 @@ fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
         .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
-        .element_handle("hierarchy")
+        .element_handle(&app.world, "hierarchy")
         .unwrap();
     app.world
         .resource_mut::<acacia_ui_script::UIPresentationCommands>()
@@ -140,7 +140,7 @@ fn hierarchy_refreshes_project_icon_handles_after_virtual_scrolling() {
             .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
-            .resolve(original)
+            .resolve(&app.world, original)
             .is_err()
     );
 

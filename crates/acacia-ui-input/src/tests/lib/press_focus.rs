@@ -43,7 +43,7 @@ const ON_PLAIN: [f32; 2] = [120.0, 10.0];
 const ON_NOTHING: [f32; 2] = [150.0, 45.0];
 
 /// A canvas of [`PRESS_DOC`] with the text field holding focus.
-fn field_focused() -> (World, acacia_core::Entity, u32) {
+fn field_focused() -> (World, acacia_core::Entity, Entity) {
     let (mut world, canvas) = navigation_world(PRESS_DOC);
     let field = node_index(&world, canvas, "#field");
     click_at(&mut world, ON_FIELD);
@@ -75,7 +75,10 @@ fn a_press_on_a_button_or_a_toggle_focuses_it_with_pointer_modality() {
     );
     {
         let state = canvas(&world, entity);
-        let button_pseudo = state.view().live_node(button).unwrap().state().pseudo_state;
+        let button_pseudo = world
+            .get::<acacia_ui_mount::components::UIControlState>(button)
+            .unwrap()
+            .pseudo_state;
         assert!(button_pseudo.contains(PseudoState::FOCUS));
         assert!(!button_pseudo.contains(PseudoState::FOCUS_VISIBLE));
         assert!(!state.focus_visible);
@@ -175,11 +178,15 @@ fn a_press_on_an_open_menu_focuses_nothing_it_was_written_inside() {
     let (mut world, canvas, field) = field_focused();
     let menu = node_index(&world, canvas, "#menu");
     let anchor = node_index(&world, canvas, "#plain");
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(canvas)
-        .expect("the canvas is mounted")
-        .open_popup(menu, UIPopupAnchor::Element(anchor), BELOW, UIPopupBehavior::menu());
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        state.open_popup(
+            world,
+            menu,
+            UIPopupAnchor::Element(anchor),
+            BELOW,
+            UIPopupBehavior::menu(),
+        );
+    });
     settle_documents(&mut world);
     ui_popup_placement_system(&mut world);
     let row = node_index(&world, canvas, "#row");
@@ -235,11 +242,11 @@ fn text_typed_with_the_press_that_focuses_a_field_lands_in_that_field() {
 }
 
 /// The text `node` on `canvas` holds.
-fn canvas_text(world: &World, canvas: acacia_core::Entity, node: u32) -> Option<String> {
+fn canvas_text(world: &World, canvas: acacia_core::Entity, node: Entity) -> Option<String> {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
-        .and_then(|state| state.direct_text_content(node))
+        .and_then(|state| state.direct_text_content(world, node))
 }
 
 #[test]
@@ -312,21 +319,21 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
     click_at(&mut world, [40.0, 10.0]);
     assert_eq!(focused(&world, entity), Some(chk));
-    assert!(canvas(&world, entity).is_checked(chk));
+    assert!(canvas(&world, entity).is_checked(&world, chk));
 
     click_at(&mut world, [50.0, 40.0]);
     assert_eq!(focused(&world, entity), Some(wrap_chk));
-    assert!(canvas(&world, entity).is_checked(wrap_chk));
+    assert!(canvas(&world, entity).is_checked(&world, wrap_chk));
 
     click_at(&mut world, [10.0, 40.0]);
-    assert!(!canvas(&world, entity).is_checked(wrap_chk));
+    assert!(!canvas(&world, entity).is_checked(&world, wrap_chk));
 
     click_at(&mut world, [20.0, 70.0]);
     assert_eq!(focused(&world, entity), Some(name_input));
 
     click_at(&mut world, [20.0, 100.0]);
     assert_ne!(focused(&world, entity), Some(dis_chk));
-    assert!(!canvas(&world, entity).is_checked(dis_chk));
+    assert!(!canvas(&world, entity).is_checked(&world, dis_chk));
 }
 
 /// HTML §4.10.4: a click on a label is followed by a click at its control,
@@ -393,35 +400,39 @@ input { width: 16px; height: 16px; }
     // Hovering and pressing the label propagates :hover and :active to its radio.
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [50.0, 40.0], &[]);
     assert!(
-        canvas(&world, entity)
-            .view()
-            .live_node(r2)
+        world
+            .get::<acacia_ui_mount::components::UIControlState>(r2)
             .unwrap()
-            .state()
             .pseudo_state
             .contains(acacia_ui_style::PseudoState::HOVER)
     );
     press_at(&mut world, [50.0, 40.0]);
     assert!(
-        canvas(&world, entity)
-            .view()
-            .live_node(r2)
+        world
+            .get::<acacia_ui_mount::components::UIControlState>(r2)
             .unwrap()
-            .state()
             .pseudo_state
             .contains(acacia_ui_style::PseudoState::ACTIVE)
     );
     release_at(&mut world, [50.0, 40.0]);
-    assert!(canvas(&world, entity).is_checked(r2));
-    assert!(!canvas(&world, entity).is_checked(r1));
+    assert!(canvas(&world, entity).is_checked(&world, r2));
+    assert!(!canvas(&world, entity).is_checked(&world, r1));
     assert_eq!(focused(&world, entity), Some(r2));
 
     // Clicking an indeterminate checkbox via its label clears :indeterminate and checks it.
-    assert!(canvas(&world, entity).view().is_indeterminate(ind));
-    assert!(!canvas(&world, entity).is_checked(ind));
+    {
+        let views = acacia_ui_mount::UIWorldViews::new(&world);
+        let state = canvas(&world, entity);
+        assert!(views.tree(&state).is_indeterminate(ind));
+    }
+    assert!(!canvas(&world, entity).is_checked(&world, ind));
     click_at(&mut world, [50.0, 70.0]);
-    assert!(!canvas(&world, entity).view().is_indeterminate(ind));
-    assert!(canvas(&world, entity).is_checked(ind));
+    {
+        let views = acacia_ui_mount::UIWorldViews::new(&world);
+        let state = canvas(&world, entity);
+        assert!(!views.tree(&state).is_indeterminate(ind));
+    }
+    assert!(canvas(&world, entity).is_checked(&world, ind));
 }
 
 #[test]
@@ -480,22 +491,18 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
     // 1. Pressing child sets :active on the button; releasing clicks child, bubbles to button, and runs --go.
     press_at(&mut world, [20.0, 15.0]);
     assert!(
-        canvas(&world, entity)
-            .view()
-            .live_node(go)
+        world
+            .get::<acacia_ui_mount::components::UIControlState>(go)
             .unwrap()
-            .state()
             .pseudo_state
             .contains(acacia_ui_style::PseudoState::ACTIVE),
         ":active propagates from pressed child to button"
     );
     release_at(&mut world, [20.0, 15.0]);
     assert!(
-        !canvas(&world, entity)
-            .view()
-            .live_node(go)
+        !world
+            .get::<acacia_ui_mount::components::UIControlState>(go)
             .unwrap()
-            .state()
             .pseudo_state
             .contains(acacia_ui_style::PseudoState::ACTIVE)
     );
@@ -557,11 +564,9 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
     // 6. Clicking child of a disabled button suppresses :active, Click, and Command.
     press_at(&mut world, [150.0, 15.0]);
     assert!(
-        !canvas(&world, entity)
-            .view()
-            .live_node(disabled_btn)
+        !world
+            .get::<acacia_ui_mount::components::UIControlState>(disabled_btn)
             .unwrap()
-            .state()
             .pseudo_state
             .contains(acacia_ui_style::PseudoState::ACTIVE)
     );
@@ -575,5 +580,5 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
         addressed(&world, (UIEventId::Command, UIEventPhase::End)),
         vec![(entity, in_sum)]
     );
-    assert!(canvas(&world, entity).view().value(det, "open").is_none());
+    assert!(canvas(&world, entity).value_at(&world, det, "open").is_none());
 }

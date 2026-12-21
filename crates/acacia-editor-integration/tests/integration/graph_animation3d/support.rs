@@ -117,7 +117,8 @@ pub(crate) fn item(
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
-            document.element_handle(collection).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, collection).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
@@ -139,11 +140,11 @@ pub(crate) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_
 pub(crate) fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.view().is_open_popup(
-        document
-            .resolve(document.element_handle("field-picker-popup").unwrap())
-            .unwrap(),
-    )
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let popup = document.element_handle(&app.world, "field-picker-popup").unwrap();
+    views
+        .tree(document)
+        .is_open_popup(document.resolve(&app.world, popup).unwrap())
 }
 
 pub(crate) fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<acacia_ui_mount::UICollectionRecord> {

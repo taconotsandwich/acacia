@@ -1,17 +1,11 @@
 //! The mounted half of a UI document.
 //!
-//! A [`CompiledUIDocument`] is what the author wrote: immutable, shareable, and the
-//! same for every canvas that mounts it. A [`MountedUIInstance`] is what one
-//! canvas made of it -- computed styles, dirty flags, layout nodes, control
-//! state, runtime text, classes, custom states and style overrides -- and it is
-//! the only half anything mutates. Two canvases mounting the same
-//! `Arc<CompiledUIDocument>` therefore hover, scroll, type and restyle independently.
-//!
-//! Per-node mounted state is a column of [`MountedNode`] parallel to the
-//! document's nodes: index `i` of `nodes` is index `i` of `dom.nodes`, the
-//! instance's own copy of the authored tree. The copy is what a projection
-//! appends to: a record's elements are mounted nodes like any other, and the
-//! authored document stays what the author wrote.
+//! A [`CompiledUIDocument`] is what the author wrote: immutable, shareable, and
+//! the same for every canvas that mounts it. A [`MountedUIInstance`] is what
+//! one canvas made of it: live ECS element and text entities parented under the
+//! canvas entity via [`acacia_ecs::Parent`]/[`acacia_ecs::Children`], paired
+//! with the canvas's layout tree, visual order, paint list, popups, semantics,
+//! and interaction state.
 
 pub mod collection;
 pub mod compiled;
@@ -19,24 +13,19 @@ mod damage;
 mod default_summary;
 use compiled::{MountSeed, UIBinding, UIBindingSlot, UICollectionField, UICollectionView, UIItemTemplate, UITextSlot};
 pub mod generated;
-mod identity;
 pub mod interaction;
 mod keyed;
 pub(crate) mod keyed_focus;
-mod live;
-mod liveness;
-mod node;
-pub mod parts;
 pub(crate) mod picker;
 pub mod project;
 mod prompt_image;
-mod recycle;
 pub(crate) mod resolve_urls;
 mod select;
 mod selection;
 pub(crate) mod svg_shape;
 pub use svg_shape::parse_svg_view_box;
 mod table;
+mod template_dom;
 mod tooltip;
 pub mod tree;
 mod values;
@@ -44,49 +33,43 @@ pub mod virtual_list;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT_DOCUMENT_INSTANCE: AtomicU64 = AtomicU64::new(1);
 
 use acacia_core::{AssetId, ClockId, Entity, Rect};
-use acacia_ecs::Resource;
+use acacia_ecs::{Resource, World};
 use acacia_loader::Handle;
-use acacia_text::ShapedText;
-use acacia_text::{TextComposition, TextFieldState, TextSelection};
-use acacia_ui_api::{UIElementId, UIPropertyId};
+use acacia_text::{ShapedText, TextComposition, TextFieldState, TextSelection};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIPropertyId};
+use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
 use acacia_ui_paint::PaintList;
 use acacia_ui_style::{ComputedStyle, Stylesheet};
 
 use crate::canvas_state::{InlineLayoutState, TextMeasureKey};
+use crate::components::{UIControlState, UIElement, UILayoutState, UIText, element_id_to_entity, entity_to_element_id};
 use crate::css_loader::CascadingStyleSheets;
-use crate::dom::DomTree;
+use crate::ecs_dom::{UIWorldViews, collect_pre_order};
 use crate::geometry_cache::GeometryCache;
 use crate::popup::{TooltipHover, UIPopupLayer};
 use crate::semantics::UISemanticTree;
 use crate::systems::scroll::ScrollbarGrab;
 use crate::systems::{UIFocusModality, UIFocusScopeFrame};
-use acacia_ui_core::CompiledUIDocument;
 use interaction::{DragState, PendingTextSelection, SplitGrab, TypedField};
 
+pub use crate::components::{SelectionStyle, UIHandleRefusal, VectorImageSource};
 pub use collection::{UICollectionChange, UICollectionRecord};
-pub use identity::UIHandleRefusal;
-pub use live::{LiveNode, MountedPaint};
-pub use node::MountedNode;
-pub use node::{SelectionStyle, VectorImageSource};
 pub use values::{MountedSelection, UISelectionKey};
 
 /// `length` layout pixels moved to the nearest whole device pixel, at
 /// `device_ratio` device pixels per layout pixel.
-///
-/// A line box is built from its fonts' ascent, descent and line gap on whole
-/// device pixels: HTML leaves those values to the browser, and Chrome rounds
-/// each of them this way before it lays a line out.
 pub(crate) fn on_device_pixels(length: f32, device_ratio: f32) -> f32 {
     (length * device_ratio).round() / device_ratio
 }
 
 /// How far above and below its baseline a line `line_height` tall reaches
-/// around text that reaches `ascent` above it and `descent` below: the
-/// text's content area on whole device pixels, at `device_ratio` device
-/// pixels per layout pixel, with half the leading on either side (CSS 2.1
+/// around text that reaches `ascent` above it and `descent` below (CSS 2.1
 /// §10.8.1).
 pub(crate) fn line_span(ascent: f32, descent: f32, line_height: f32, device_ratio: f32) -> [f32; 2] {
     let [ascent, descent] = [ascent, descent].map(|length| on_device_pixels(length, device_ratio));
@@ -95,9 +78,7 @@ pub(crate) fn line_span(ascent: f32, descent: f32, line_height: f32, device_rati
 }
 
 /// The line height in pixels of text `font_size` tall styled `style`, at
-/// `device_ratio` device pixels per layout pixel. A `normal` line height is
-/// the ascent, descent and line gap of the first available font of `fonts`,
-/// each on whole device pixels.
+/// `device_ratio` device pixels per layout pixel.
 pub(crate) fn line_height_in(
     fonts: &acacia_text::FontMetricsSource,
     style: &ComputedStyle,
@@ -112,8 +93,7 @@ pub(crate) fn line_height_in(
         .resolve_on_device_pixels(font_size, metrics, device_ratio)
 }
 
-/// The width in pixels of one `ch` of text `font_size` tall styled `style`: the
-/// advance of `0` in the first available font, half an em when it has none.
+/// The width in pixels of one `ch` of text `font_size` tall styled `style`.
 pub(crate) fn character_width_in(fonts: &acacia_text::FontMetricsSource, style: &ComputedStyle, font_size: f32) -> f32 {
     use acacia_text::FontMetrics;
 
@@ -121,128 +101,20 @@ pub(crate) fn character_width_in(fonts: &acacia_text::FontMetricsSource, style: 
     metrics.zero_advance.unwrap_or(0.5) * font_size
 }
 
-/// A borrowed read view of one mounted document: the shared authored tree and
-/// the mounted column beside it.
-///
-/// It is `Copy` and holds only the two halves a reader needs, so a pass that
-/// mutates one of the instance's caches can still read the tree beside it.
-#[derive(Clone, Copy)]
-pub struct MountedDom<'a> {
-    dom: &'a DomTree,
-    nodes: &'a [MountedNode],
-    live: liveness::LiveBits<'a>,
-    /// The order each box's children are laid out, painted and hit-tested in.
-    pub visual_order: &'a VisualOrder,
-    /// The popups this instance is projecting. A walk that draws or points at
-    /// the document reads it to know which of its boxes are somewhere else.
-    pub popups: &'a UIPopupLayer,
-    /// What each editable control holds beside its value. A preedit is text a
-    /// field displays without holding, so a reader that asks what a field is
-    /// showing -- the cascade included, for `:placeholder-shown` -- cannot
-    /// answer from the document alone.
-    pub text_fields: &'a HashMap<u32, TextFieldState>,
-    /// Resolved styles and states for pseudo-element parts without layout nodes.
-    pub parts: &'a parts::PartStyles,
-    /// The fonts line heights and font-relative lengths are measured in.
-    fonts: &'a acacia_text::FontMetricsSource,
-    /// Device pixels per layout pixel, which line boxes round their fonts'
-    /// vertical metrics to.
-    device_ratio: f32,
-}
-
-impl<'a> MountedDom<'a> {
-    /// The view of one instance.
-    pub fn of(instance: &'a MountedUIInstance) -> Self {
-        Self {
-            dom: &instance.dom,
-            nodes: &instance.nodes,
-            live: instance.live.view(),
-            visual_order: &instance.visual_order,
-            popups: &instance.popups,
-            text_fields: &instance.text_fields,
-            parts: &instance.parts,
-            fonts: &instance.font_metrics,
-            device_ratio: instance.device_ratio,
-        }
-    }
-
-    /// The line height in pixels of text `font_size` tall styled `style`.
-    pub(crate) fn line_height(self, style: &ComputedStyle, font_size: f32) -> f32 {
-        line_height_in(self.fonts, style, font_size, self.device_ratio)
-    }
-
-    /// Device pixels per layout pixel on the window the document is drawn on.
-    pub(crate) fn device_ratio(self) -> f32 {
-        self.device_ratio
-    }
-
-    /// `length` layout pixels on the nearest whole device pixel of the window
-    /// the document is drawn on.
-    pub(crate) fn on_device_pixels(self, length: f32) -> f32 {
-        on_device_pixels(length, self.device_ratio)
-    }
-
-    /// The width in pixels of one `ch` of text `font_size` tall styled `style`.
-    pub(crate) fn character_width(self, style: &ComputedStyle, font_size: f32) -> f32 {
-        character_width_in(self.fonts, style, font_size)
-    }
-
-    pub fn root(self) -> u32 {
-        self.dom.root
-    }
-
-    pub fn len(self) -> usize {
-        self.dom.nodes.len()
-    }
-
-    pub fn is_empty(self) -> bool {
-        self.dom.nodes.is_empty()
-    }
-
-    /// Whether `idx` is the popup an input picks its value in, or a node
-    /// inside it: the runtime's own, which no author selector sees.
-    pub fn is_picker_node(self, idx: u32) -> bool {
-        self.nodes.get(idx as usize).is_some_and(|node| node.in_picker)
-    }
-
-    pub fn node(self, idx: u32) -> &'a crate::dom::DomNode {
-        &self.dom.nodes[idx as usize]
-    }
-
-    pub fn style(self, idx: u32) -> &'a ComputedStyle {
-        &self.nodes[idx as usize].computed_style
-    }
-
-    /// What `idx` holds beside its value, when anything has edited it.
-    pub fn field(self, idx: u32) -> Option<&'a TextFieldState> {
-        self.text_fields.get(&idx)
-    }
-
-    /// What an input method is composing into `idx`, or `""` when none is.
-    pub fn preedit(self, idx: u32) -> &'a str {
-        self.field(idx).map_or("", TextFieldState::preedit)
-    }
-
-    pub fn parent(self, idx: u32) -> Option<u32> {
-        self.dom.nodes[idx as usize].parent
-    }
-
-    pub fn children(self, idx: u32) -> &'a [u32] {
-        &self.dom.nodes[idx as usize].children
-    }
-
-    /// `idx`'s children in the order layout, paint and hit testing walk them:
-    /// the source order, moved by whatever `order` its children declare.
-    pub fn visual_children(self, idx: u32) -> &'a [u32] {
-        self.visual_order.children(idx, self.children(idx))
-    }
-}
-
 /// One canvas's mounted document.
 pub struct MountedUIInstance {
+    /// Canvas entity that owns this mounted document.
+    pub canvas: Entity,
+    /// Root UI element entity of this mounted document (child of [`Self::canvas`]).
+    pub(crate) root: Entity,
+    /// Authored element and text entities spawned from [`Self::document`], in
+    /// document pre-order.
+    pub(crate) authored_nodes: Vec<Entity>,
+    /// Authored direct children of each collection view entity before any
+    /// projected items are appended.
+    pub(crate) authored_children: HashMap<Entity, Vec<Entity>>,
     /// The document this instance mounted. Shared, and never written.
     pub document: Arc<CompiledUIDocument>,
-    pub(crate) authored_children: Vec<Vec<u32>>,
     pub text_slots: Vec<UITextSlot>,
     pub binding_slots: Vec<UIBindingSlot>,
     pub bound_elements: Vec<UIBinding>,
@@ -250,122 +122,76 @@ pub struct MountedUIInstance {
     pub collection_views: Arc<[UICollectionView]>,
     pub collection_fields: Vec<UICollectionField>,
     pub tables: Vec<compiled::UITable>,
-    /// The tree this instance mounts: the document's, plus the records it has
-    /// projected into it. It starts as a copy of the authored tree and only
-    /// ever grows, so a node index never means a different node than it did.
-    dom: DomTree,
-    pub(crate) compiled_nodes: Vec<acacia_ui_core::compiled::CompiledNodeId>,
-    /// Mounted state per node, in node order.
-    nodes: Vec<MountedNode>,
-    /// Arena-indexed bitset of attached (live) slots; parked copies are cleared.
-    live: liveness::LiveBitset,
     /// Monotonic epoch incremented on each full layout scaffold rebuild.
     scaffold_epoch: u64,
-    pub(crate) style_dirty_stack: Vec<u32>,
+    pub(crate) style_dirty_stack: Vec<Entity>,
     /// What each collection the document projects currently holds, and where
-    /// each record's copy of the template stands.
+    /// each record's ECS subtree stands.
     pub(crate) collections: collection::UICollections,
-    /// First identity slot of this canvas's contiguous range.
-    pub(crate) slot_base: u64,
-    /// How many slots that range holds.
-    pub(crate) slot_capacity: u64,
-    /// The further ranges projected nodes were given, in the order taken.
-    pub(crate) slot_extra: Vec<identity::SlotSegment>,
-    /// Mount generation every identity this instance hands out reports.
+    /// Identity of this mounted document instance. Preserved across in-place
+    /// document reloads and freshly allocated on mount of another document.
+    document_instance: UIDocumentInstanceId,
+    /// Mount generation of this canvas (bumped when replacing its document).
     pub generation: u32,
-    /// High-water mark across mount and recycled item generations so reloaded
-    /// mounts never reuse an identity even after pooled copies are dropped.
-    max_generation: u32,
     pub(crate) pending_scroll_anchors: Option<Vec<crate::systems::scroll::anchor::ScrollAnchor>>,
     pub layout_tree: LayoutTree,
     pub(crate) placements: crate::systems::layout::geometry::PlacementState,
     /// The visual order every box's children are traversed in, derived from
-    /// their `order`. The document's own child lists keep the authored order.
+    /// their `order`.
     pub visual_order: VisualOrder,
     pub paint_list: PaintList,
-    /// Final shaped text per DOM node index, shaped at the node's final layout
-    /// width. Consumed by the paint path.
-    pub shaped_text: HashMap<u32, ShapedText>,
-    /// Measure key that produced the current paint-facing shape per DOM node.
-    /// Lets dirty layout passes keep an unchanged final shape in place without
-    /// cloning and dropping all glyph lines again.
-    pub shaped_text_keys: HashMap<u32, TextMeasureKey>,
-    /// Shape key whose glyph UVs and atlas placement have already been resolved
-    /// at `atlas_scale`. Prevents repeated paint-dirty passes from re-resolving
-    /// an unchanged stored shape.
-    pub shaped_text_atlas_keys: HashMap<u32, TextMeasureKey>,
-    /// Display scale the glyph placement in `shaped_text` was resolved at.
-    /// Glyphs are rasterized at `font-size * atlas_scale` physical pixels, so a
-    /// target window that changes scale re-resolves placement and repaints.
-    /// Authored layout is logical; only its line boxes follow the scale,
-    /// through `device_ratio`.
+    /// Display scale the glyph placement in `UITextState` was resolved at.
     pub atlas_scale: f32,
-    /// Device pixels per layout pixel on the window the canvas is drawn on,
-    /// as of its last layout. Line boxes put their fonts' ascents, descents
-    /// and line gaps on whole device pixels, so a window that changes scale
-    /// lays the canvas out again.
+    /// Device pixels per layout pixel on the window the canvas is drawn on.
     pub(crate) device_ratio: f32,
     /// Atlas placement revision used by stored glyph UVs and text geometry.
     pub atlas_placement_revision: u64,
-    /// Measure-time shaping cache keyed by DOM node, width bucket, and the
-    /// text/font inputs that affect shaping.
+    /// Measure-time shaping cache keyed by entity, width bucket, and shaping
+    /// inputs.
     pub measure_cache: HashMap<TextMeasureKey, ShapedText>,
-    /// Anonymous inline-formatting contexts and their per-DOM-node fragments.
+    /// Anonymous inline-formatting contexts and their per-entity fragments.
     pub inline_layout: InlineLayoutState,
     /// The anonymous tables around table parts no table box holds.
     pub(crate) anonymous_tables: crate::systems::layout::anonymous_tables::AnonymousTables,
-    /// The image alpha masks the canvas hit-tests `hit-test-alpha` against,
-    /// handed over by paint each frame.
+    /// Image alpha masks used for `hit-test-alpha`.
     pub(crate) image_coverage: acacia_ui_paint::UICoverageMasks,
-    pub(crate) pending_layout_structure: std::collections::BTreeSet<u32>,
+    pub(crate) pending_layout_structure: std::collections::BTreeSet<Entity>,
     pub structural_readers: crate::systems::style::RelationIndex,
-    /// The cascade, in tree order: the run of inline styles before each
-    /// `<link rel="stylesheet">`, that link's sheet (empty until it loads),
-    /// and the run after the last link. A loaded sheet no link places
-    /// follows them all.
+    /// The cascade, in tree order.
     pub stylesheets: Vec<Stylesheet>,
     /// For each `<link rel="stylesheet">`, in tree order, its slot in
-    /// `external_css_keys` and `external_stylesheets`, or `None` when its
-    /// href resolves to no catalog key.
+    /// `external_css_keys` and `external_stylesheets`.
     pub stylesheet_link_slots: Vec<Option<usize>>,
-    /// Catalog key of the document that produced this state. Retained so a
-    /// runtime document replacement can resolve relative linked stylesheets.
+    /// Catalog key of the document that produced this state.
     pub document_key: Option<String>,
     /// Full, deduplicated set of resolved external stylesheet keys authored by
-    /// the document. Unlike `pending_css_keys`, this survives loading and is
-    /// therefore also the stable snapshot used by hot-reload comparisons.
+    /// the document.
     pub external_css_keys: Vec<String>,
-    /// External stylesheet catalog keys resolved from `<link>` hrefs that have
-    /// not yet been requested from the asset server.
+    /// External stylesheet catalog keys awaiting asset request.
     pub pending_css_keys: Vec<String>,
     /// Requested `CascadingStyleSheets` handles awaiting load.
     pub css_handles: Vec<Handle<CascadingStyleSheets>>,
-    /// Stable slot in `external_stylesheets` for each requested external
-    /// asset.
+    /// Stable slot in `external_stylesheets` for each requested external asset.
     pub css_asset_orders: HashMap<AssetId, usize>,
     /// Loaded external sheets, one slot for each of `external_css_keys`.
     pub external_stylesheets: Vec<Option<Stylesheet>>,
     pub needs_full_rebuild: bool,
     pub last_layout_size: Option<[f32; 2]>,
-    /// Surface the styles were last resolved against, so a canvas that is
-    /// drawn on a different one reads its viewport-relative lengths and its
-    /// authored media conditions again.
+    /// Surface the styles were last resolved against.
     pub last_style_environment: Option<acacia_ui_style::MediaEnvironment>,
-    /// The fonts `ch` and `ex` were last measured in. A different snapshot
-    /// restyles the elements that measured in it.
+    /// The fonts `ch` and `ex` were last measured in.
     pub(crate) font_metrics: acacia_text::FontMetricsSource,
     pub render_mode: crate::canvas::RenderMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
-    /// Logical pixels per CSS pixel (1/96 inch) on the window the canvas is
-    /// drawn on, which `ConstantPhysicalSize` divides its viewport by.
+    /// Logical pixels per CSS pixel (1/96 inch) on the window the canvas draws on.
     pub physical_size_scale: f32,
     pub target_window: acacia_window::WindowId,
     pub sort_layer: u8,
     pub sort_order: i16,
     /// Camera entity for `ScreenSpaceCamera` mode.
-    pub target_camera: Option<acacia_core::Entity>,
+    pub target_camera: Option<Entity>,
     /// Placement entity for `WorldSpace` mode.
-    pub world_placement: Option<acacia_core::Entity>,
+    pub world_placement: Option<Entity>,
     pub reference_resolution: [f32; 2],
     pub screen_match_mode: crate::canvas::CanvasScreenMatchMode,
     pub match_width_or_height: f32,
@@ -375,151 +201,108 @@ pub struct MountedUIInstance {
     pub face_camera: bool,
     /// Clock domain driving animations, transitions, and motion on this canvas.
     pub clock: ClockId,
-    /// The element of another canvas this one is mounted at, and where that
-    /// element was last placed. A mounted canvas reads its viewport here.
+    /// Host element mount state when this canvas is mounted inside another canvas.
     pub mount: Option<crate::systems::mount::CanvasMount>,
-    /// Per-node geometry cache for incremental paint updates.
+    /// Per-entity geometry cache for incremental paint updates.
     pub geometry_cache: GeometryCache,
-    /// The popups this instance is projecting: the authored subgraphs it is
-    /// showing somewhere other than where they were written.
+    /// Open popups projected by this canvas.
     pub popups: UIPopupLayer,
-    /// The boxes the runtime derived for `::before` and `::after`. They are
-    /// not nodes: nothing in `nodes`, no identity, no query and no binding
-    /// reaches one, and only their owner addresses them.
+    /// Derived boxes for `::before` and `::after`.
     pub generated: generated::GeneratedBoxes,
-    /// Resolved styles and states for pseudo-element parts without layout nodes.
-    pub parts: parts::PartStyles,
-    /// DOM node index of the node the pointer is over, or `None`. What the
-    /// pointer is holding is not here: a press binds a pointer rather than a
-    /// canvas, so `UIPointerCapture` keys it by the pointer that took it.
-    pub hovered_node: Option<u32>,
-    /// Root-to-deepest ancestor chain currently hovered, paired with each
-    /// element's identity so recycled rows do not emit stale `pointerleave`s.
-    pub hovered_chain: Vec<(u32, acacia_ui_api::UIElementId)>,
-    /// DOM node index of the control that currently holds keyboard focus, or
-    /// `None`. Mirrored onto `PseudoState::FOCUS` so `:focus` keeps resolving.
-    /// One window's focus is one element, so a canvas taking it takes it from
-    /// the others on the same window.
-    pub focused_node: Option<u32>,
+    /// Entity the pointer is over, or `None`.
+    pub hovered_node: Option<Entity>,
+    /// Root-to-deepest ancestor chain currently hovered.
+    pub hovered_chain: Vec<(Entity, UIElementId)>,
+    /// Control entity that currently holds keyboard focus, or `None`.
+    pub focused_node: Option<Entity>,
     pub logical_focus: Option<keyed_focus::CollectionFocus>,
     pub(crate) pending_selections: Vec<keyed::PendingSelection>,
     /// Text fields whose selection moved since selection changes were last
     /// published.
     pub(crate) pending_text_selections: Vec<PendingTextSelection>,
-    /// `<details>` elements whose `open` state flipped since `toggle` events
-    /// were last published, paired with the new open state.
-    pub(crate) pending_details_toggles: Vec<(u32, bool)>,
+    /// `<details>` entities whose `open` state flipped since `toggle` events
+    /// were last published.
+    pub(crate) pending_details_toggles: Vec<(Entity, bool)>,
     pub(crate) pending_focus: Option<keyed_focus::PendingFocus>,
-    /// The element the latest published focus change moved focus to, since
-    /// pending focus was last flushed; `None` when it left focus nowhere.
+    /// Latest published focus arrival target.
     pub(crate) focus_arrival: std::sync::Mutex<Option<UIElementId>>,
-    /// Whether the focus that is seated is focus the control should advertise.
-    /// Focus that arrived by keyboard or from the platform always is; focus a
-    /// pointer seated is only when the control takes typed text, because a
-    /// field that is about to receive characters has to show where they go.
+    /// Whether seated focus should display a focus indicator.
     pub focus_visible: bool,
-    /// What moved focus to where it is. A ring belongs to focus a person
-    /// navigated to, so this is a fact of its own rather than part of
-    /// `focused_node`.
+    /// What moved focus to where it is.
     pub focus_modality: UIFocusModality,
-    /// The modal scopes focus has been moved into, innermost last, each
-    /// remembering where to give focus back when it goes away.
+    /// Modal focus scopes, innermost last.
     pub focus_scopes: Vec<UIFocusScopeFrame>,
-    /// What each editable control holds beside its value -- its selection, the
-    /// composition open on it, and what it can be stepped back through --
-    /// keyed by node index. A control nothing has edited yet holds no entry,
-    /// and answers as an untouched field would.
-    pub text_fields: HashMap<u32, TextFieldState>,
-    /// The clipboard read the focused text input is waiting for, if any.
+    /// Clipboard read the focused text input is waiting for, if any.
     pub pending_paste: Option<crate::canvas_state::UIPendingPaste>,
-    /// The focused field someone has typed into, which keeps that text in
-    /// front of them until focus leaves it.
+    /// Focused field currently being typed into.
     pub(crate) typed_field: Option<TypedField>,
     /// What the focused text field last committed.
     pub(crate) focused_field_commit: Option<interaction::FocusedFieldCommit>,
-    /// The commit a field made as focus left it, published as `change` ahead
-    /// of the `blur` and `focusout` of the same move.
+    /// Commit made as focus left a field.
     pub(crate) pending_field_commit: Option<interaction::FieldCommit>,
-    /// The slider a primary press is dragging, and the value it started at.
+    /// Active slider drag commit state.
     pub slider_drag_commit: Option<interaction::SliderDragCommit>,
-    /// The element the last click on this canvas landed on, which the next
-    /// click of a streak pairs with into a `dblclick`.
-    pub last_click: Option<acacia_ui_api::UIElementId>,
-    /// The button Space went down on. HTML activates a button as Space comes
-    /// back up, and only if it is still the button focus is on.
-    pub space_activation: Option<u32>,
-    /// The defaults of cancelable events whose listeners have not had their
-    /// frame yet, in the order the events were published.
+    /// Element the last click on this canvas landed on.
+    pub last_click: Option<UIElementId>,
+    /// Button entity Space went down on.
+    pub space_activation: Option<Entity>,
+    /// Defaults of cancelable events waiting for listener dispatch.
     pub held_defaults: Vec<interaction::HeldDefault>,
-    pub(crate) code_listeners: crate::action_events::dispatch::ListenerTable,
     pub(crate) dispatch_queue: Arc<crate::action_events::dispatch::DispatchQueue>,
-    /// Nodes recycled since the last gesture sync so `acacia-input` forgets them.
-    pub forgotten_gesture_nodes: Vec<u32>,
-    /// The drag this canvas is following: what it carries, and what it is over.
+    /// Entities despawned since the last gesture sync so `acacia-input` forgets them.
+    pub forgotten_gesture_nodes: Vec<Entity>,
+    /// Drag state followed by this canvas.
     pub drag: DragState,
-    /// The scrollbar a pointer is holding, and what part of it, if one is
-    /// held. A bar is no node, so the pointer that took one is remembered here
-    /// rather than in the capture book, which binds pointers to elements.
+    /// Scrollbar currently held by a pointer.
     pub scrollbar_grab: Option<ScrollbarGrab>,
-    /// The box of the one bar drawn hovered, and how, if any is.
-    pub(crate) scrollbar_hover: Option<(u32, crate::systems::scroll::bar::BarHover)>,
+    /// Scrollbar currently hovered.
+    pub(crate) scrollbar_hover: Option<(Entity, crate::systems::scroll::bar::BarHover)>,
     pub split_grabs: Vec<SplitGrab>,
-    /// What each box the wheel turned remembers between reports: the gesture
-    /// it holds, when it last moved, and velocity samples.
+    /// Per-scroll-container wheel gesture memory.
     pub(crate) wheel_boxes: crate::systems::scroll::wheel::WheelBoxes,
-    /// Scroll motion start/stop commands queued by code without `&World`
-    /// access, flushed into `UIMotionPort` on the next scroll or motion pass.
+    /// Scroll motion start/stop commands queued without `&World` access.
     pub(crate) pending_scroll_motions: Vec<crate::systems::scroll::wheel::PendingScrollMotion>,
-    /// Latest elapsed time observed on this instance's clock, used to anchor
-    /// programmatic `scroll-behavior: smooth` animations started outside `EarlyUpdate`.
+    /// Latest elapsed time observed on this instance's clock.
     pub(crate) scroll_clock_secs: f64,
-    /// The tooltip whose anchor the pointer is resting on, and when it
-    /// arrived. A tooltip waits before it shows, so the wait is a fact about
-    /// the canvas the pointer is over rather than about the tooltip, which is
-    /// not open yet and has nowhere to keep it.
+    /// Tooltip whose anchor the pointer is resting on.
     pub tooltip_hover: Option<TooltipHover>,
-    /// The popup a color or date-like input picks its value in, once one
-    /// has been opened. One serves every such input on the canvas, since at
-    /// most one of them is picking at a time.
+    /// Input picker popup for color/date/time controls.
     pub(crate) input_picker: Option<crate::systems::controls::picker::InputPicker>,
-    /// The file input a file dialog was asked for, and where that request
-    /// is. A canvas asks for one at a time.
-    pub(crate) file_dialog: Option<(u32, crate::systems::controls::file::FileDialog)>,
-    /// Where the focused field's caret is in its blink.
+    /// Active file dialog request, if any.
+    pub(crate) file_dialog: Option<(Entity, crate::systems::controls::file::FileDialog)>,
+    /// Caret blink state for the focused field.
     pub caret_blink: crate::systems::caret::CaretBlink,
-    /// Compositor-promoted opacity overrides, keyed by DOM node index.
-    pub compositor_opacity: HashMap<u32, f32>,
-    /// What each of the document's binding slots last committed, in slot order.
-    /// A slot nothing has written holds nothing.
+    /// Last committed values for each document binding slot.
     pub bindings: Vec<Option<crate::presentation::UIBindingValue>>,
-    /// What this mount currently means, derived from the nodes above. Refreshed
-    /// by the semantics pass while any node carries `SEMANTICS_DIRTY`.
+    /// Derived semantic tree of this canvas.
     semantics: UISemanticTree,
-    /// Moves on whenever something a script's snapshot reads may have: every
-    /// recorded damage stales the semantic tree, so each derivation counts,
-    /// and so does a binding slot taking a value that damaged nothing.
+    /// Monotonic revision bumped on semantic derivation and binding commits.
     pub presentation_revision: u64,
-    /// The selector lists queries against this instance have parsed.
+    /// Cached parsed selector lists for queries against this canvas.
     pub selectors: select::SelectorCache,
 }
 
 impl MountedUIInstance {
-    /// Mount `document`, with everything derived from it left to be computed.
-    pub fn new(document: Arc<CompiledUIDocument>, document_key: Option<&str>) -> Self {
-        let seed = MountSeed::from_compiled(&document, document_key);
+    /// Spawn `document`'s ECS element and text entities under `canvas`, with
+    /// style, layout and paint left to be computed.
+    pub fn mount(
+        world: &mut World,
+        canvas: Entity,
+        document: Arc<CompiledUIDocument>,
+        document_key: Option<&str>,
+    ) -> Self {
+        let seed = MountSeed::spawn_from_compiled(world, canvas, &document, document_key);
         let stylesheet_links = document.stylesheet_links().len();
-        let node_count = seed.dom.nodes.len();
-        let (slot_base, slot_capacity) = identity::allocate(node_count);
+        let node_count = seed.authored_nodes.len();
         let mut instance = Self {
-            nodes: vec![MountedNode::new(); node_count],
-            live: liveness::LiveBitset::all_live(node_count),
+            canvas,
+            root: seed.root,
+            authored_nodes: seed.authored_nodes,
+            authored_children: seed.authored_children,
             scaffold_epoch: 0,
             style_dirty_stack: Vec::with_capacity(node_count),
             bindings: vec![None; seed.binding_slots.len()],
             collections: collection::UICollections::of(&seed.collection_views),
-            authored_children: seed.dom.nodes.iter().map(|node| node.children.clone()).collect(),
-            dom: seed.dom,
-            compiled_nodes: seed.compiled_nodes,
             text_slots: seed.text_slots,
             binding_slots: seed.binding_slots,
             bound_elements: seed.bindings,
@@ -528,19 +311,13 @@ impl MountedUIInstance {
             collection_fields: seed.collection_fields,
             tables: seed.tables,
             document,
-            slot_base,
-            slot_capacity,
-            slot_extra: Vec::new(),
+            document_instance: UIDocumentInstanceId::new(NEXT_DOCUMENT_INSTANCE.fetch_add(1, Ordering::Relaxed)),
             generation: 1,
-            max_generation: 1,
             pending_scroll_anchors: None,
             layout_tree: LayoutTree::new(),
-            placements: crate::systems::layout::geometry::PlacementState::for_nodes(node_count),
+            placements: crate::systems::layout::geometry::PlacementState::default(),
             visual_order: VisualOrder::default(),
             paint_list: PaintList::new(),
-            shaped_text: HashMap::new(),
-            shaped_text_keys: HashMap::new(),
-            shaped_text_atlas_keys: HashMap::new(),
             atlas_scale: 1.0,
             device_ratio: 1.0,
             atlas_placement_revision: 0,
@@ -582,7 +359,6 @@ impl MountedUIInstance {
             geometry_cache: GeometryCache::new(),
             popups: UIPopupLayer::default(),
             generated: generated::GeneratedBoxes::default(),
-            parts: parts::PartStyles::default(),
             hovered_node: None,
             hovered_chain: Vec::new(),
             focused_node: None,
@@ -595,7 +371,6 @@ impl MountedUIInstance {
             focus_visible: false,
             focus_modality: UIFocusModality::default(),
             focus_scopes: Vec::new(),
-            text_fields: HashMap::new(),
             pending_paste: None,
             typed_field: None,
             focused_field_commit: None,
@@ -604,7 +379,6 @@ impl MountedUIInstance {
             last_click: None,
             space_activation: None,
             held_defaults: Vec::new(),
-            code_listeners: Default::default(),
             dispatch_queue: Default::default(),
             forgotten_gesture_nodes: Vec::new(),
             drag: DragState::default(),
@@ -618,34 +392,45 @@ impl MountedUIInstance {
             input_picker: None,
             file_dialog: None,
             caret_blink: Default::default(),
-            compositor_opacity: HashMap::new(),
             semantics: UISemanticTree::default(),
             presentation_revision: 0,
             selectors: select::SelectorCache::default(),
         };
-        // An unwritten hidden binding starts hidden, so an element guarded by
-        // `acacia-bind-hidden` never flashes visible on the first frame of a
-        // new or replacement mount.
-        let hidden_bound: Vec<u32> = instance
+        // An unwritten hidden binding starts hidden so an element guarded by
+        // `acacia-bind-hidden` never flashes visible on the first frame.
+        let hidden_bound: Vec<Entity> = instance
             .bound_elements
             .iter()
             .filter(|binding| binding.target == acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::HIDDEN))
             .map(|binding| binding.element)
             .collect();
         for element in hidden_bound {
-            instance.set_hidden_slot(element, true);
+            instance.set_hidden_slot(world, element, true);
         }
-        let authored_count = instance.node_count() as u32;
-        for idx in 0..authored_count {
-            instance.refresh_svg_shape_path(idx);
-            instance.sync_tooltip_node(idx);
-            instance.sync_default_summary(idx);
+        let authored = instance.authored_nodes.clone();
+        for entity in authored {
+            instance.refresh_svg_shape_path(world, entity);
+            instance.sync_tooltip_node(world, entity);
+            instance.sync_default_summary(world, entity);
         }
-        crate::systems::controls::radio::initialize(&mut instance);
-        crate::systems::controls::select::initialize(&mut instance);
-        crate::systems::controls::panels::initialize(&mut instance);
-        crate::systems::controls::picker::initialize(&mut instance);
+        crate::systems::controls::radio::initialize(world, &mut instance);
+        crate::systems::controls::select::initialize(world, &mut instance);
+        crate::systems::controls::panels::initialize(world, &mut instance);
+        crate::systems::controls::picker::initialize(world, &mut instance);
         instance
+    }
+
+    /// Despawn every ECS element and text entity belonging to this mounted
+    /// document (triggering entity listener cleanup automatically).
+    pub fn unmount(&self, world: &mut World) {
+        if world.is_alive(self.root) {
+            world.despawn_recursive(self.root);
+        }
+    }
+
+    /// Canvas entity that owns this mount.
+    pub fn canvas(&self) -> Entity {
+        self.canvas
     }
 
     /// The document this instance mounted.
@@ -653,52 +438,203 @@ impl MountedUIInstance {
         &self.document
     }
 
-    /// The mounted tree: what the author wrote, plus whatever the instance has
-    /// projected into it. The authored document itself is never rewritten.
-    pub fn dom(&self) -> &DomTree {
-        &self.dom
+    /// Root element entity of this mounted document.
+    pub fn root(&self) -> Entity {
+        self.root
+    }
+
+    /// Mount generation of this canvas.
+    pub fn generation(&self) -> u32 {
+        self.generation
+    }
+
+    /// Identity of this mounted document instance.
+    pub fn document_instance(&self) -> UIDocumentInstanceId {
+        self.document_instance
+    }
+
+    /// Adopt the document instance identity of the mount this replaces and
+    /// advance the mount generation.
+    pub(crate) fn adopt_identity_of(&mut self, previous: &MountedUIInstance) {
+        self.document_instance = previous.document_instance;
+        self.generation = previous
+            .generation
+            .checked_add(1)
+            .expect("UI mount generation exhausted");
+    }
+
+    /// Encode a mounted element or text entity as a transitional [`UIElementId`].
+    pub fn identify(&self, entity: Entity) -> UIElementId {
+        entity_to_element_id(entity)
+    }
+
+    /// Resolve a transitional [`UIElementId`] to a live entity belonging to
+    /// this canvas.
+    pub fn resolve(&self, world: &World, id: UIElementId) -> Result<Entity, UIHandleRefusal> {
+        let Some(entity) = element_id_to_entity(id) else {
+            return Err(UIHandleRefusal::ForeignInstance);
+        };
+        self.resolve_entity(world, entity)
+    }
+
+    /// Validate that `entity` is a live UI entity mounted by this canvas.
+    pub fn resolve_entity(&self, world: &World, entity: Entity) -> Result<Entity, UIHandleRefusal> {
+        if world.is_alive(entity) {
+            let belongs = world
+                .get::<UIElement>(entity)
+                .is_some_and(|el| el.canvas == self.canvas)
+                || world
+                    .get::<UIText>(entity)
+                    .is_some_and(|text| text.canvas == self.canvas);
+            if belongs {
+                Ok(entity)
+            } else {
+                Err(UIHandleRefusal::ForeignInstance)
+            }
+        } else if world.is_stale_entity(entity) {
+            Err(UIHandleRefusal::Stale)
+        } else {
+            Err(UIHandleRefusal::ForeignInstance)
+        }
+    }
+
+    /// Identity of the authored element addressed as `authored_id`, by its
+    /// `acacia-id` or its HTML `id`.
+    pub fn element_handle(&self, world: &World, authored_id: &str) -> Option<UIElementId> {
+        self.find_authored_node(world, authored_id)
+            .map(|node| self.identify(node))
+    }
+
+    /// Address a template-local element within one keyed record of a view.
+    pub fn collection_item_handle(
+        &self,
+        world: &World,
+        view: UIElementId,
+        key: &UISelectionKey,
+        authored_id: &str,
+    ) -> Option<UIElementId> {
+        let element = self.resolve(world, view).ok()?;
+        let views = UIWorldViews::new(world);
+        let element = crate::systems::controls::select::popup(views.tree(self), element).unwrap_or(element);
+        let index = self.collection_views.iter().position(|view| view.element == element)?;
+        let projection = self.collections.projection(index)?;
+        let item = &projection.mounted[projection.item_of(key)?].1;
+        item.nodes
+            .iter()
+            .copied()
+            .find(|&node| {
+                world.get::<UIElement>(node).is_some_and(|el| {
+                    el.local_id.as_deref() == Some(authored_id) || el.id.as_deref() == Some(authored_id)
+                })
+            })
+            .map(|node| self.identify(node))
+    }
+
+    /// Authored entity addressed by `authored_id` (`acacia-id` or `id`).
+    pub fn find_authored_node(&self, world: &World, authored_id: &str) -> Option<Entity> {
+        self.authored_nodes.iter().copied().find(|&entity| {
+            world
+                .get::<UIElement>(entity)
+                .is_some_and(|el| el.local_id.as_deref() == Some(authored_id) || el.id.as_deref() == Some(authored_id))
+        })
+    }
+
+    /// Every authored id the document addresses, mapped to its handle.
+    pub fn authored_handles(&self, world: &World) -> HashMap<String, UIElementId> {
+        let mut handles = HashMap::new();
+        for &entity in &self.authored_nodes {
+            let Some(el) = world.get::<UIElement>(entity) else {
+                continue;
+            };
+            for name in [&el.local_id, &el.id].into_iter().flatten() {
+                if !handles.contains_key(name.as_str()) {
+                    handles.insert(name.clone(), self.identify(entity));
+                }
+            }
+        }
+        handles
+    }
+
+    pub(crate) fn find_local_node(&self, world: &World, origin: Entity, authored_id: &str) -> Option<Entity> {
+        if let Some((view, item)) = self.projected_item(origin) {
+            let item = &self.collections.projection(view)?.mounted[item].1;
+            return item.nodes.iter().copied().find(|&node| {
+                world.get::<UIElement>(node).is_some_and(|el| {
+                    el.local_id.as_deref() == Some(authored_id) || el.id.as_deref() == Some(authored_id)
+                })
+            });
+        }
+        self.find_authored_node(world, authored_id)
+    }
+
+    /// Number of live UI entities mounted in this canvas.
+    pub fn node_count(&self, world: &World) -> usize {
+        collect_pre_order(world, self.root).len()
     }
 
     /// What `control` holds beside its value, when anything has edited it.
-    pub fn text_field(&self, control: u32) -> Option<&TextFieldState> {
-        self.text_fields.get(&control)
+    pub fn text_field<'w>(&self, world: &'w World, control: Entity) -> Option<acacia_ecs::Borrow<'w, TextFieldState>> {
+        let guard = world.get::<UIControlState>(control)?;
+        acacia_ecs::Borrow::try_map(guard, |c| c.text_field.as_ref()).ok()
     }
 
-    /// What the focused control has selected, and where its caret is, as UTF-8
-    /// byte positions in that control's committed text. A collapsed selection
-    /// is a plain caret, and a canvas with nothing focused reports one at the
-    /// start.
-    pub fn selection(&self) -> TextSelection {
+    /// Selection and caret of the currently focused control.
+    pub fn selection(&self, world: &World) -> TextSelection {
         self.focused_node
-            .and_then(|node| self.text_field(node))
-            .map_or_else(TextSelection::default, TextFieldState::selection)
+            .and_then(|node| self.text_field(world, node))
+            .map_or_else(TextSelection::default, |field| field.selection())
     }
 
-    /// What the focused control is composing, when an input method has an
-    /// unfinished word open on it. Composition is a property of the field being
-    /// typed into, so a canvas with nothing focused is composing nothing.
-    pub fn composition(&self) -> Option<&TextComposition> {
-        self.focused_node
-            .and_then(|node| self.text_field(node))
-            .and_then(TextFieldState::composition)
+    /// Active IME composition of the currently focused control.
+    pub fn composition<'w>(&self, world: &'w World) -> Option<acacia_ecs::Borrow<'w, TextComposition>> {
+        let guard = self.text_field(world, self.focused_node?)?;
+        acacia_ecs::Borrow::try_map(guard, |field| field.composition()).ok()
     }
 
-    /// The read view of this instance.
-    pub fn view(&self) -> MountedDom<'_> {
-        MountedDom::of(self)
+    /// Resolved computed style of `entity`.
+    pub fn style<'w>(&self, world: &'w World, entity: Entity) -> acacia_ecs::Borrow<'w, ComputedStyle> {
+        let guard = world
+            .get::<crate::components::UIComputedStyle>(entity)
+            .expect("live UI entity carries UIComputedStyle");
+        acacia_ecs::Borrow::map(guard, |s| &s.computed)
     }
 
-    pub fn root(&self) -> u32 {
-        self.dom.root
+    /// Resolved computed style if `entity` is live.
+    pub fn try_style<'w>(&self, world: &'w World, entity: Entity) -> Option<acacia_ecs::Borrow<'w, ComputedStyle>> {
+        let guard = world.get::<crate::components::UIComputedStyle>(entity)?;
+        Some(acacia_ecs::Borrow::map(guard, |s| &s.computed))
     }
 
-    pub fn node_count(&self) -> usize {
-        self.nodes.len()
+    /// Walk the mounted tree depth-first and return the first matching element.
+    pub fn query_selector(&self, world: &World, selector: &str) -> Option<Entity> {
+        let views = UIWorldViews::new(world);
+        views.tree(self).query_selector(selector)
     }
 
-    /// The style resolved for one node.
-    pub fn style(&self, idx: u32) -> &ComputedStyle {
-        &self.nodes[idx as usize].computed_style
+    /// Shaped text cached on `entity`, if present.
+    pub fn shaped_text<'w>(&self, world: &'w World, entity: Entity) -> Option<acacia_ecs::Borrow<'w, ShapedText>> {
+        let guard = world.get::<crate::components::UITextState>(entity)?;
+        acacia_ecs::Borrow::try_map(guard, |t| t.shaped.as_ref()).ok()
+    }
+
+    /// Shape cache key cached on `entity`, if present.
+    pub fn shaped_text_key<'w>(
+        &self,
+        world: &'w World,
+        entity: Entity,
+    ) -> Option<acacia_ecs::Borrow<'w, TextMeasureKey>> {
+        let guard = world.get::<crate::components::UITextState>(entity)?;
+        acacia_ecs::Borrow::try_map(guard, |t| t.measure_key.as_ref()).ok()
+    }
+
+    /// Atlas placement cache key cached on `entity`, if present.
+    pub fn shaped_text_atlas_key<'w>(
+        &self,
+        world: &'w World,
+        entity: Entity,
+    ) -> Option<acacia_ecs::Borrow<'w, TextMeasureKey>> {
+        let guard = world.get::<crate::components::UITextState>(entity)?;
+        acacia_ecs::Borrow::try_map(guard, |t| t.atlas_key.as_ref()).ok()
     }
 
     /// The device pixels per layout pixel of the window this canvas draws on.
@@ -706,18 +642,58 @@ impl MountedUIInstance {
         self.device_ratio
     }
 
+    /// Font metrics source bound to this mounted document.
+    pub fn font_metrics(&self) -> &acacia_text::FontMetricsSource {
+        &self.font_metrics
+    }
+
+    /// Disjoint paint borrow over this mounted document: read-only ECS view,
+    /// layout, inline layout, generated boxes, and mutable geometry cache.
+    pub fn paint_parts<'a, 'w>(
+        &'a mut self,
+        views: &'a UIWorldViews<'w>,
+    ) -> (
+        crate::ecs_dom::UITreeView<'a, 'w>,
+        &'a LayoutTree,
+        &'a InlineLayoutState,
+        &'a generated::GeneratedBoxes,
+        &'a mut GeometryCache,
+    ) {
+        let view = views.tree_parts(
+            self.root,
+            &self.visual_order,
+            &self.popups,
+            &self.font_metrics,
+            self.device_ratio,
+        );
+        (
+            view,
+            &self.layout_tree,
+            &self.inline_layout,
+            &self.generated,
+            &mut self.geometry_cache,
+        )
+    }
+
     /// Measured border-box size before transforms, without traversing ancestors.
-    pub fn layout_size(&self, node: u32) -> Option<[f32; 2]> {
-        let mounted = self.nodes.get(node as usize)?;
-        let layout = self
-            .inline_layout
-            .node_box(node)
-            .or_else(|| mounted.taffy_node.map(|id| self.layout_tree.layout(id)))?;
+    pub fn layout_size(&self, world: &World, node: Entity) -> Option<[f32; 2]> {
+        let layout = self.inline_layout.node_box(node).or_else(|| {
+            world
+                .get::<UILayoutState>(node)
+                .and_then(|l| l.taffy_node)
+                .map(|id| self.layout_tree.layout(id))
+        })?;
         Some([layout.width, layout.height])
     }
 
-    pub fn layout_rect(&self, node: u32) -> Option<Rect> {
-        crate::systems::coordinates::absolute_layout_rect(self.view(), &self.layout_tree, &self.inline_layout, node)
+    pub fn layout_rect(&self, world: &World, node: Entity) -> Option<Rect> {
+        let views = UIWorldViews::new(world);
+        crate::systems::coordinates::absolute_layout_rect(
+            views.tree(self),
+            &self.layout_tree,
+            &self.inline_layout,
+            node,
+        )
     }
 
     /// What this mount means, as of the last refresh.
@@ -727,20 +703,16 @@ impl MountedUIInstance {
 
     /// Derive the semantic tree again when a node says it is stale, and report
     /// whether it was derived.
-    ///
-    /// Clearing the flag is this pass's alone: the style, layout and paint
-    /// passes clear only their own, so a change any of them recorded is still
-    /// waiting here however late in the frame semantics runs.
-    pub fn refresh_semantics(&mut self) -> bool {
-        if !self.any_dirty(DirtyFlags::SEMANTICS_DIRTY) {
+    pub fn refresh_semantics(&mut self, world: &mut World) -> bool {
+        if !self.any_dirty(world, DirtyFlags::SEMANTICS_DIRTY) {
             return false;
         }
-        self.semantics = self.derive_semantics();
+        self.semantics = self.derive_semantics(world);
         self.presentation_revision += 1;
-        let mut cursor = 0u32;
-        while let Some(idx) = self.next_live_index(cursor) {
-            self.nodes[idx as usize].dirty.remove(DirtyFlags::SEMANTICS_DIRTY);
-            cursor = idx + 1;
+        for entity in collect_pre_order(world, self.root) {
+            if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+                layout.dirty.remove(DirtyFlags::SEMANTICS_DIRTY);
+            }
         }
         true
     }
@@ -748,7 +720,7 @@ impl MountedUIInstance {
 
 /// The mounted documents of every canvas in a world.
 pub struct UIDocumentStore {
-    canvases: BTreeMap<Entity, MountedUIInstance>,
+    canvases: BTreeMap<Entity, Box<MountedUIInstance>>,
     pub(crate) dispatch_queue: Arc<crate::action_events::dispatch::DispatchQueue>,
     pub(crate) accessibility_ids: crate::systems::accessibility::AccessibilityNodeIds,
 }
@@ -765,77 +737,162 @@ impl UIDocumentStore {
     }
 
     pub fn get(&self, entity: Entity) -> Option<&MountedUIInstance> {
-        self.canvases.get(&entity)
+        self.canvases.get(&entity).map(Box::as_ref)
     }
 
     pub fn get_mut(&mut self, entity: Entity) -> Option<&mut MountedUIInstance> {
-        self.canvases.get_mut(&entity)
+        self.canvases.get_mut(&entity).map(Box::as_mut)
     }
 
-    pub fn insert(&mut self, entity: Entity, mut state: MountedUIInstance) {
+    pub fn canvas_entities(&self) -> Vec<Entity> {
+        self.canvases.keys().copied().collect()
+    }
+
+    /// Insert a mounted instance directly into the store. Callers replacing an
+    /// existing instance should prefer [`Self::mount`] so previous ECS element
+    /// entities are despawned cleanly.
+    pub fn insert(&mut self, entity: Entity, mut state: MountedUIInstance) -> Option<MountedUIInstance> {
         state.dispatch_queue = Arc::clone(&self.dispatch_queue);
-        self.accessibility_ids.retire_stale_for(entity, &state);
-        self.canvases.insert(entity, state);
+        if self.canvases.get(&entity).is_some_and(|old| old.root() != state.root()) {
+            self.accessibility_ids.retire_canvas(entity);
+        }
+        self.canvases.insert(entity, Box::new(state)).map(|boxed| *boxed)
+    }
+
+    /// Mount `state` onto `entity`, despawning any previous mounted document on
+    /// `entity` first.
+    pub fn mount(world: &mut World, entity: Entity, state: MountedUIInstance) {
+        let previous = world.get_resource_mut::<Self>().and_then(|store| store.remove(entity));
+        if let Some(old) = previous {
+            old.unmount(world);
+        }
+        if let Some(store) = world.get_resource_mut::<Self>() {
+            store.insert(entity, state);
+        }
+    }
+
+    /// Unmount `entity`, removing its instance from the store and despawning
+    /// its ECS element and text entities.
+    pub fn unmount(world: &mut World, entity: Entity) -> bool {
+        let removed = world.get_resource_mut::<Self>().and_then(|store| store.remove(entity));
+        if let Some(instance) = removed {
+            instance.unmount(world);
+            true
+        } else {
+            false
+        }
     }
 
     pub fn remove(&mut self, entity: Entity) -> Option<MountedUIInstance> {
         self.accessibility_ids.retire_canvas(entity);
-        self.canvases.remove(&entity)
+        self.canvases.remove(&entity).map(|boxed| *boxed)
     }
 
-    /// Remove a listener by its element and id, dropping its slot.
+    /// Temporarily check out `canvas`'s mounted instance so a pass may mutate
+    /// both `world` and the instance while keeping other canvases in the store.
+    pub fn with_instance_mut<R>(
+        world: &mut World,
+        canvas: Entity,
+        f: impl FnOnce(&mut World, &mut MountedUIInstance) -> R,
+    ) -> Option<R> {
+        let mut instance = world.get_resource_mut::<Self>()?.canvases.remove(&canvas)?;
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(world, &mut instance)));
+        if let Some(store) = world.get_resource_mut::<Self>() {
+            store.canvases.insert(canvas, instance);
+        }
+        match result {
+            Ok(value) => Some(value),
+            Err(panic) => std::panic::resume_unwind(panic),
+        }
+    }
+
+    /// Run `f` for every mounted canvas in deterministic entity order, checking
+    /// each instance out so `f` has simultaneous `&mut World` and
+    /// `&mut MountedUIInstance`.
+    pub fn for_each_instance_mut(world: &mut World, mut f: impl FnMut(&mut World, Entity, &mut MountedUIInstance)) {
+        let canvases = world
+            .get_resource::<Self>()
+            .map(|store| store.canvas_entities())
+            .unwrap_or_default();
+        for canvas in canvases {
+            Self::with_instance_mut(world, canvas, |world, instance| f(world, canvas, instance));
+        }
+    }
+
+    /// Remove canvases failing `keep` and despawn their ECS element subtrees.
+    pub fn retain_live(world: &mut World, mut keep: impl FnMut(Entity) -> bool) {
+        let dropped: Vec<Entity> = world
+            .get_resource::<Self>()
+            .map(|store| store.canvases.keys().copied().filter(|&e| !keep(e)).collect())
+            .unwrap_or_default();
+        for canvas in dropped {
+            Self::unmount(world, canvas);
+        }
+    }
+
+    /// Remove a listener by its element and id from `world`'s
+    /// [`acacia_events::EventListeners`].
     pub fn remove_event_listener(
-        &mut self,
+        world: &mut World,
         registration: acacia_ui_api::UICommandListenerId,
     ) -> Result<bool, acacia_ui_api::UICommandError> {
-        let canvas = crate::presentation::element_owner(self, registration.element)?;
-        Ok(self
-            .canvases
-            .get_mut(&canvas)
-            .is_some_and(|state| state.remove_event_listener(registration.element, registration.listener)))
+        let entity = {
+            let Some(store) = world.get_resource::<Self>() else {
+                return Err(acacia_ui_api::UICommandError::UnknownElement);
+            };
+            let canvas = crate::presentation::element_owner(world, &store, registration.element)?;
+            let state = store.get(canvas).ok_or(acacia_ui_api::UICommandError::UnknownElement)?;
+            state.resolve(world, registration.element)?
+        };
+        Ok(crate::action_events::dispatch::remove_entity_listener(
+            world,
+            entity,
+            registration.listener,
+        ))
     }
 
-    /// Whether `listener` is a slot on `element` of the instance mounted on `canvas`.
+    /// Whether `listener` is installed on `element` of the instance mounted on
+    /// `canvas`.
     pub fn owns_listener(
-        &self,
+        world: &World,
         canvas: Entity,
-        element: acacia_ui_api::UIElementId,
+        element: UIElementId,
         listener: acacia_ui_api::UIListenerId,
     ) -> bool {
-        self.canvases
-            .get(&canvas)
-            .is_some_and(|state| state.code_listeners.contains(element, listener))
+        let Some(store) = world.get_resource::<Self>() else {
+            return false;
+        };
+        let Some(state) = store.get(canvas) else {
+            return false;
+        };
+        let Ok(entity) = state.resolve(world, element) else {
+            return false;
+        };
+        crate::action_events::dispatch::has_entity_listener(world, entity, listener)
     }
 
-    /// Remove every listener `owner` owns on every canvas, or only those of
-    /// its `instance`, dropping their slots.
-    pub fn remove_listeners_of(&mut self, owner: acacia_ui_api::UIListenerHostKind, instance: Option<u64>) {
-        for state in self.canvases.values_mut() {
-            state.remove_listeners_of(owner, instance);
-        }
+    /// Remove every UI listener owned by `owner` (or only `instance`) across
+    /// `world`'s [`acacia_events::EventListeners`].
+    pub fn remove_listeners_of(world: &mut World, owner: acacia_ui_api::UIListenerHostKind, instance: Option<u64>) {
+        crate::action_events::dispatch::remove_listeners_of(world, owner, instance);
     }
 
     pub fn contains(&self, entity: Entity) -> bool {
         self.canvases.contains_key(&entity)
     }
 
-    pub fn retain<F: FnMut(&Entity) -> bool>(&mut self, mut f: F) {
-        self.canvases.retain(|e, _| f(e));
-        self.accessibility_ids.retire_stale(&self.canvases);
-    }
-
     pub fn iter(&self) -> impl Iterator<Item = (&Entity, &MountedUIInstance)> {
-        self.canvases.iter()
+        self.canvases.iter().map(|(entity, boxed)| (entity, boxed.as_ref()))
     }
 
     pub fn iter_mut(&mut self) -> impl Iterator<Item = (&Entity, &mut MountedUIInstance)> {
-        self.canvases.iter_mut()
+        self.canvases.iter_mut().map(|(entity, boxed)| (entity, boxed.as_mut()))
     }
 
     pub(crate) fn accessibility_parts_mut(
         &mut self,
     ) -> (
-        &BTreeMap<Entity, MountedUIInstance>,
+        &BTreeMap<Entity, Box<MountedUIInstance>>,
         &mut crate::systems::accessibility::AccessibilityNodeIds,
     ) {
         (&self.canvases, &mut self.accessibility_ids)

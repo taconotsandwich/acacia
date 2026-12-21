@@ -356,8 +356,10 @@ mod ui_listeners {
             face_camera: false,
             clock: acacia_core::ClockId::REAL,
         };
-        let mut state = build_canvas_state_from_doc(&document, None, config);
-        let element = state.element_handle("go").unwrap();
+        let mut world = World::new();
+        let canvas = world.spawn();
+        let mut state = build_canvas_state_from_doc(&mut world, canvas, &document, None, config);
+        let element = state.element_handle(&world, "go").unwrap();
         let options = UIListenerOptions {
             capture: false.into(),
             passive: false.into(),
@@ -374,11 +376,11 @@ mod ui_listeners {
                 owner,
                 released: Arc::clone(released),
             });
-            state.add_event_listener(element, "click", options, listener).unwrap();
+            state
+                .add_event_listener(&mut world, element, "click", options, listener)
+                .unwrap();
         }
-        let mut world = World::new();
         let mut store = UIDocumentStore::new();
-        let canvas = world.spawn();
         store.insert(canvas, state);
         world.insert_resource(store);
 

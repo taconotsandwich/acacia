@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
 
+use acacia_core::Entity;
 use cssparser::{Parser, ToCss};
 use selectors::attr::{AttrSelectorOperation, CaseSensitivity, NamespaceConstraint, ParsedAttrSelectorOperation};
 use selectors::bloom::BloomFilter;
@@ -32,12 +33,12 @@ static PSEUDO_TOKEN: u8 = 0;
 
 #[derive(Default)]
 struct NodeTokens {
-    overflow: RefCell<HashMap<u32, Box<u8>>>,
+    overflow: RefCell<HashMap<Entity, Box<u8>>>,
 }
 
 impl NodeTokens {
-    fn opaque(&self, node: u32) -> OpaqueElement {
-        if let Some(slot) = NODE_TOKENS.get(node as usize) {
+    fn opaque(&self, node: Entity) -> OpaqueElement {
+        if let Some(slot) = NODE_TOKENS.get(node.index() as usize) {
             return OpaqueElement::new(slot);
         }
         let mut map = self.overflow.borrow_mut();
@@ -50,19 +51,19 @@ impl NodeTokens {
 enum ElementTarget {
     Element,
     Pseudo(PseudoElement, PseudoState),
-    Picker(u32),
+    Picker(Entity),
 }
 
 #[derive(Clone, Copy)]
 struct DomElement<'a> {
     dom: &'a dyn DomAccess,
-    node: u32,
+    node: Entity,
     target: ElementTarget,
     tokens: &'a NodeTokens,
 }
 
 impl<'a> DomElement<'a> {
-    fn element(dom: &'a dyn DomAccess, node: u32, tokens: &'a NodeTokens) -> Self {
+    fn element(dom: &'a dyn DomAccess, node: Entity, tokens: &'a NodeTokens) -> Self {
         Self {
             dom,
             node,
@@ -71,7 +72,7 @@ impl<'a> DomElement<'a> {
         }
     }
 
-    fn new(dom: &'a dyn DomAccess, node: u32, target: ElementTarget, tokens: &'a NodeTokens) -> Self {
+    fn new(dom: &'a dyn DomAccess, node: Entity, target: ElementTarget, tokens: &'a NodeTokens) -> Self {
         Self {
             dom,
             node,
@@ -80,7 +81,7 @@ impl<'a> DomElement<'a> {
         }
     }
 
-    fn with_node(self, node: u32) -> Self {
+    fn with_node(self, node: Entity) -> Self {
         Self {
             dom: self.dom,
             node,
@@ -131,29 +132,19 @@ impl Element for DomElement<'_> {
     }
 
     fn prev_sibling_element(&self) -> Option<Self> {
-        let parent = self.dom.parent_idx(self.node)?;
-        let count = self.dom.child_count(parent);
-        let pos = (0..count).find(|&i| self.dom.child_at(parent, i) == Some(self.node))?;
-        (0..pos)
-            .rev()
-            .find_map(|i| self.dom.child_at(parent, i))
+        self.dom
+            .prev_element_sibling(self.node)
             .map(|node| self.with_node(node))
     }
 
     fn next_sibling_element(&self) -> Option<Self> {
-        let parent = self.dom.parent_idx(self.node)?;
-        let count = self.dom.child_count(parent);
-        let pos = (0..count).find(|&i| self.dom.child_at(parent, i) == Some(self.node))?;
-        (pos + 1..count)
-            .find_map(|i| self.dom.child_at(parent, i))
+        self.dom
+            .next_element_sibling(self.node)
             .map(|node| self.with_node(node))
     }
 
     fn first_element_child(&self) -> Option<Self> {
-        let count = self.dom.child_count(self.node);
-        (0..count)
-            .find_map(|i| self.dom.child_at(self.node, i))
-            .map(|node| self.with_node(node))
+        self.dom.first_element_child(self.node).map(|node| self.with_node(node))
     }
 
     fn is_html_element_in_html_document(&self) -> bool {
@@ -271,12 +262,12 @@ fn new_matching_context(caches: &mut SelectorCaches) -> MatchingContext<'_, Acac
     )
 }
 
-fn is_link_element(dom: &dyn DomAccess, node: u32) -> bool {
+fn is_link_element(dom: &dyn DomAccess, node: Entity) -> bool {
     let tag = dom.tag(node);
     (tag.eq_ignore_ascii_case("a") || tag.eq_ignore_ascii_case("area")) && dom.attribute(node, "href").is_some()
 }
 
-fn match_pseudo_class(dom: &dyn DomAccess, node: u32, state: &PseudoClass) -> bool {
+fn match_pseudo_class(dom: &dyn DomAccess, node: Entity, state: &PseudoClass) -> bool {
     match state {
         PseudoClass::Hover => dom.pseudo_state(node).contains(PseudoState::HOVER),
         PseudoClass::Active => dom.pseudo_state(node).contains(PseudoState::ACTIVE),
@@ -285,11 +276,11 @@ fn match_pseudo_class(dom: &dyn DomAccess, node: u32, state: &PseudoClass) -> bo
         PseudoClass::FocusWithin => dom.pseudo_state(node).contains(PseudoState::FOCUS_WITHIN),
         PseudoClass::FirstChild => match dom.parent_idx(node) {
             None => true,
-            Some(parent) => (0..dom.child_count(parent)).find_map(|i| dom.child_at(parent, i)) == Some(node),
+            Some(parent) => dom.first_element_child(parent) == Some(node),
         },
         PseudoClass::LastChild => match dom.parent_idx(node) {
             None => true,
-            Some(parent) => (0..dom.child_count(parent)).rev().find_map(|i| dom.child_at(parent, i)) == Some(node),
+            Some(parent) => dom.last_element_child(parent) == Some(node),
         },
         PseudoClass::Checked => dom.is_checked(node),
         PseudoClass::Indeterminate => dom.is_indeterminate(node),
@@ -317,11 +308,11 @@ fn match_pseudo_class(dom: &dyn DomAccess, node: u32, state: &PseudoClass) -> bo
 }
 
 impl CanonicalSelector {
-    pub fn matches(&self, dom: &dyn DomAccess, node: u32) -> bool {
+    pub fn matches(&self, dom: &dyn DomAccess, node: Entity) -> bool {
         self.matches_pseudo(dom, node, None)
     }
 
-    pub fn matches_in(&self, dom: &dyn DomAccess, node: u32, scope: u32) -> bool {
+    pub fn matches_in(&self, dom: &dyn DomAccess, node: Entity, scope: Entity) -> bool {
         if self.pseudo.is_some() {
             return false;
         }
@@ -333,7 +324,12 @@ impl CanonicalSelector {
         matches_selector(&self.selector, 0, None, element, &mut context)
     }
 
-    pub fn matches_pseudo(&self, dom: &dyn DomAccess, node: u32, pseudo: Option<(PseudoElement, PseudoState)>) -> bool {
+    pub fn matches_pseudo(
+        &self,
+        dom: &dyn DomAccess,
+        node: Entity,
+        pseudo: Option<(PseudoElement, PseudoState)>,
+    ) -> bool {
         #[cfg(any(test, feature = "test-support"))]
         MATCH_ATTEMPTS.with(|attempts| attempts.set(attempts.get() + 1));
         let target = match (self.pseudo, pseudo) {
@@ -353,7 +349,7 @@ impl CanonicalSelector {
     /// Whether this `::picker(select)` selector styles `picker`: what precedes
     /// the pseudo-element is asked of `owner`, the select, and what follows it
     /// of the picker node itself.
-    pub(crate) fn matches_picker(&self, dom: &dyn DomAccess, owner: u32, picker: u32) -> bool {
+    pub(crate) fn matches_picker(&self, dom: &dyn DomAccess, owner: Entity, picker: Entity) -> bool {
         if self.pseudo != Some(PseudoElement::Picker) {
             return false;
         }
@@ -364,7 +360,7 @@ impl CanonicalSelector {
         matches_selector(&self.selector, 0, None, element, &mut context)
     }
 
-    pub(crate) fn matches_owner(&self, dom: &dyn DomAccess, node: u32) -> bool {
+    pub(crate) fn matches_owner(&self, dom: &dyn DomAccess, node: Entity) -> bool {
         let mut iter = self.selector.iter();
         if self.pseudo.is_some() {
             let mut found = false;
@@ -421,7 +417,7 @@ impl CanonicalSelector {
     /// to a parent or steps back to an earlier sibling, so the element asked
     /// about sits inside `node`, or inside a sibling after it when the
     /// combinator next to `node`'s compound is a sibling one.
-    pub(crate) fn state_reach(&self, dom: &dyn DomAccess, node: u32, changed: PseudoState) -> StateReach {
+    pub(crate) fn state_reach(&self, dom: &dyn DomAccess, node: Entity, changed: PseudoState) -> StateReach {
         let tokens = NodeTokens::default();
         let mut caches = SelectorCaches::default();
         selector_state_reach(&self.selector, dom, node, changed, &tokens, &mut caches)
@@ -431,7 +427,7 @@ impl CanonicalSelector {
 fn selector_state_reach(
     selector: &Selector<AcaciaSelector>,
     dom: &dyn DomAccess,
-    node: u32,
+    node: Entity,
     changed: PseudoState,
     tokens: &NodeTokens,
     caches: &mut SelectorCaches,
@@ -480,7 +476,7 @@ fn selector_state_reach(
 fn compound_state_reach(
     components: &[&Component<AcaciaSelector>],
     dom: &dyn DomAccess,
-    node: u32,
+    node: Entity,
     changed: PseudoState,
     tokens: &NodeTokens,
     caches: &mut SelectorCaches,

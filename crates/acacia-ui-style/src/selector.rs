@@ -8,6 +8,7 @@ mod state_name;
 
 use crate::pseudo::PseudoState;
 use crate::specified::Declaration;
+use acacia_core::Entity;
 use acacia_text::Direction;
 use acacia_ui_api::UIStateId;
 pub use atoms::{AcaciaSelector, AtomIdent, AtomNs, AttrValue};
@@ -25,25 +26,51 @@ pub use matching::StateReach;
 /// and structural information (parent, children) so that the `selectors` crate
 /// can evaluate descendant, child, and sibling combinators.
 pub trait DomAccess {
-    fn tag(&self, idx: u32) -> &str;
-    fn id(&self, idx: u32) -> Option<&str>;
-    fn classes(&self, idx: u32) -> &[String];
-    fn pseudo_state(&self, idx: u32) -> PseudoState;
-    fn parent_idx(&self, idx: u32) -> Option<u32>;
+    fn tag(&self, idx: Entity) -> &str;
+    fn id(&self, idx: Entity) -> Option<&str>;
+    fn classes(&self, idx: Entity) -> &[String];
+    fn pseudo_state(&self, idx: Entity) -> PseudoState;
+    fn parent_idx(&self, idx: Entity) -> Option<Entity>;
     /// Number of element children. Text nodes are deliberately excluded from
     /// selector sibling and structural-pseudo calculations.
-    fn child_count(&self, idx: u32) -> usize;
+    fn child_count(&self, idx: Entity) -> usize;
     /// Element child at `position`, excluding intervening text nodes.
-    fn child_at(&self, idx: u32, position: usize) -> Option<u32>;
+    fn child_at(&self, idx: Entity, position: usize) -> Option<Entity>;
+
+    /// Previous element sibling of `idx` under its parent, if any.
+    fn prev_element_sibling(&self, idx: Entity) -> Option<Entity> {
+        let parent = self.parent_idx(idx)?;
+        let count = self.child_count(parent);
+        let pos = (0..count).find(|&i| self.child_at(parent, i) == Some(idx))?;
+        (0..pos).rev().find_map(|i| self.child_at(parent, i))
+    }
+
+    /// Next element sibling of `idx` under its parent, if any.
+    fn next_element_sibling(&self, idx: Entity) -> Option<Entity> {
+        let parent = self.parent_idx(idx)?;
+        let count = self.child_count(parent);
+        let pos = (0..count).find(|&i| self.child_at(parent, i) == Some(idx))?;
+        (pos + 1..count).find_map(|i| self.child_at(parent, i))
+    }
+
+    /// First element child of `idx`, if any.
+    fn first_element_child(&self, idx: Entity) -> Option<Entity> {
+        (0..self.child_count(idx)).find_map(|i| self.child_at(idx, i))
+    }
+
+    /// Last element child of `idx`, if any.
+    fn last_element_child(&self, idx: Entity) -> Option<Entity> {
+        (0..self.child_count(idx)).rev().find_map(|i| self.child_at(idx, i))
+    }
 
     /// Whether the node has any element or text content. This is distinct from
     /// `child_count` because CSS `:empty` treats text as content even though
     /// text does not participate in element sibling selectors.
-    fn has_content(&self, idx: u32) -> bool {
+    fn has_content(&self, idx: Entity) -> bool {
         self.child_count(idx) != 0
     }
 
-    fn attribute(&self, _idx: u32, _name: &str) -> Option<&str> {
+    fn attribute(&self, _idx: Entity, _name: &str) -> Option<&str> {
         None
     }
 
@@ -56,21 +83,21 @@ pub trait DomAccess {
     /// while a box's content is settled by the document that derived it.
     /// Defaults to nothing, so a tree that carries no authored attributes
     /// resolves every `attr()` to the empty string.
-    fn authored_attribute(&self, _idx: u32, _name: &str) -> Option<&str> {
+    fn authored_attribute(&self, _idx: Entity, _name: &str) -> Option<&str> {
         None
     }
 
     /// The element's `style` attribute, already parsed. A compiled document
     /// carries declarations, never the authored text, so nothing downstream of
     /// the compiler parses an inline style again.
-    fn inline_declarations(&self, _idx: u32) -> &[Declaration] {
+    fn inline_declarations(&self, _idx: Entity) -> &[Declaration] {
         &[]
     }
 
     /// Whether the node's runtime control state is checked, surfacing the
     /// `DomNode::is_checked` accessor to the `:checked` selector. Defaults to
     /// `false` for nodes that carry no checkable control state.
-    fn is_checked(&self, _idx: u32) -> bool {
+    fn is_checked(&self, _idx: Entity) -> bool {
         false
     }
 
@@ -78,67 +105,67 @@ pub trait DomAccess {
     /// and the inheritance [`is_control_disabled`] applies (an ancestor
     /// `<fieldset disabled>`, an option's parent `<optgroup disabled>`) to the
     /// `:disabled` selector. Defaults to `false`.
-    fn is_disabled(&self, _idx: u32) -> bool {
+    fn is_disabled(&self, _idx: Entity) -> bool {
         false
     }
 
     /// Whether the node is a control that can be disabled and is currently
     /// enabled, answering `:enabled`. Defaults to `false`.
-    fn is_enabled(&self, _idx: u32) -> bool {
+    fn is_enabled(&self, _idx: Entity) -> bool {
         false
     }
 
     /// Whether the node is editable by the user, answering `:read-write`.
     /// Defaults to `false`.
-    fn is_read_write(&self, _idx: u32) -> bool {
+    fn is_read_write(&self, _idx: Entity) -> bool {
         false
     }
 
     /// Whether the node cannot be edited by the user, answering `:read-only`.
     /// By CSS/HTML rules this is the exact complement of `:read-write`.
-    fn is_read_only(&self, idx: u32) -> bool {
+    fn is_read_only(&self, idx: Entity) -> bool {
         !self.is_read_write(idx)
     }
 
     /// Whether a range-limited control's current value lies within its bounds,
     /// answering `:in-range`. Defaults to `false`.
-    fn is_in_range(&self, _idx: u32) -> bool {
+    fn is_in_range(&self, _idx: Entity) -> bool {
         false
     }
 
     /// Whether a range-limited control's current value lies outside its bounds,
     /// answering `:out-of-range`. Defaults to `false`.
-    fn is_out_of_range(&self, _idx: u32) -> bool {
+    fn is_out_of_range(&self, _idx: Entity) -> bool {
         false
     }
 
     /// Whether the control is the initially checked or selected control in its
     /// group, answering `:default`. Defaults to `false`.
-    fn is_default(&self, _idx: u32) -> bool {
+    fn is_default(&self, _idx: Entity) -> bool {
         false
     }
 
     /// Whether `details`, `dialog`, or `select` is in its open state, answering
     /// `:open`. Defaults to `false`.
-    fn is_open(&self, _idx: u32) -> bool {
+    fn is_open(&self, _idx: Entity) -> bool {
         false
     }
 
     /// Whether a `[popover]` element is open in the top layer, answering
     /// `:popover-open`. Defaults to `false`.
-    fn is_popover_open(&self, _idx: u32) -> bool {
+    fn is_popover_open(&self, _idx: Entity) -> bool {
         false
     }
 
     /// Whether a `dialog` is currently shown modally, answering `:modal`.
     /// Defaults to `false`.
-    fn is_modal(&self, _idx: u32) -> bool {
+    fn is_modal(&self, _idx: Entity) -> bool {
         false
     }
 
     /// The `select` whose picker the node is, which `::picker(select)` rules
     /// are matched against when the picker is styled. Defaults to `None`.
-    fn select_picker_owner(&self, _idx: u32) -> Option<u32> {
+    fn select_picker_owner(&self, _idx: Entity) -> Option<Entity> {
         None
     }
 
@@ -148,7 +175,7 @@ pub trait DomAccess {
     /// author wrote, which is the same identifier the surface that set the
     /// state was given. Defaults to `false` for a tree that carries no
     /// runtime state.
-    fn has_custom_state(&self, _idx: u32, _state: UIStateId) -> bool {
+    fn has_custom_state(&self, _idx: Entity, _state: UIStateId) -> bool {
         false
     }
 
@@ -156,7 +183,7 @@ pub trait DomAccess {
     /// `:indeterminate`. A checkbox left in the mixed state is not checked and
     /// is not unchecked, so it is the one control state `:checked` and its
     /// negation both refuse. Defaults to `false`.
-    fn is_indeterminate(&self, _idx: u32) -> bool {
+    fn is_indeterminate(&self, _idx: Entity) -> bool {
         false
     }
 
@@ -164,13 +191,13 @@ pub trait DomAccess {
     /// answering `:placeholder-shown`. The hint is derived per frame and never
     /// enters the document, so nothing but the runtime can answer this.
     /// Defaults to `false`.
-    fn is_placeholder_shown(&self, _idx: u32) -> bool {
+    fn is_placeholder_shown(&self, _idx: Entity) -> bool {
         false
     }
 
     /// The resolved `display` of an ancestor when available, used to skip
     /// `display: contents` wrappers during CSS Display 3 §2.7 blockification.
-    fn computed_display(&self, _idx: u32) -> Option<crate::property::Display> {
+    fn computed_display(&self, _idx: Entity) -> Option<crate::property::Display> {
         None
     }
 
@@ -181,7 +208,7 @@ pub trait DomAccess {
     /// refuses. The first strong character decides, by the Unicode
     /// bidirectional algorithm's rules P2 and P3. `None` when no character is
     /// strong; that is also the default, for a tree that holds no text.
-    fn auto_directionality(&self, _idx: u32) -> Option<Direction> {
+    fn auto_directionality(&self, _idx: Entity) -> Option<Direction> {
         None
     }
 }
@@ -211,7 +238,11 @@ fn attribute_is_enabled_flag(value: Option<&str>) -> bool {
 /// exempting descendants of its first `<legend>` element child, and
 /// `<acacia-tabs>` on `<acacia-tab>`). An option only inherits disabled state
 /// from its parent `<optgroup>`.
-pub fn is_control_disabled<D: DomAccess + ?Sized>(dom: &D, idx: u32, own_disabled: impl Fn(&D, u32) -> bool) -> bool {
+pub fn is_control_disabled<D: DomAccess + ?Sized>(
+    dom: &D,
+    idx: Entity,
+    own_disabled: impl Fn(&D, Entity) -> bool,
+) -> bool {
     let tag = dom.tag(idx);
     if !can_be_disabled(tag) {
         return false;
@@ -246,7 +277,7 @@ pub fn is_control_disabled<D: DomAccess + ?Sized>(dom: &D, idx: u32, own_disable
 }
 
 /// Shared `:enabled` rule: a disableable control that is not disabled.
-pub fn is_control_enabled<D: DomAccess + ?Sized>(dom: &D, idx: u32) -> bool {
+pub fn is_control_enabled<D: DomAccess + ?Sized>(dom: &D, idx: Entity) -> bool {
     can_be_disabled(dom.tag(idx)) && !dom.is_disabled(idx)
 }
 
@@ -266,7 +297,7 @@ pub fn is_editable_text_control(tag: &str, input_type: Option<&str>) -> bool {
 
 /// Shared `:read-write` rule combining editability, writable slot availability,
 /// `readonly`, and disabled state.
-pub fn is_control_read_write<D: DomAccess + ?Sized>(dom: &D, idx: u32, has_text_slot: bool) -> bool {
+pub fn is_control_read_write<D: DomAccess + ?Sized>(dom: &D, idx: Entity, has_text_slot: bool) -> bool {
     has_text_slot
         && is_editable_text_control(dom.tag(idx), dom.attribute(idx, "type"))
         && !attribute_is_enabled_flag(dom.attribute(idx, "readonly"))
@@ -315,7 +346,7 @@ pub fn control_range_status(
 }
 
 /// Shared `:default` rule over static authored `checked` / `selected` attributes.
-pub fn is_default_control<D: DomAccess + ?Sized>(dom: &D, idx: u32) -> bool {
+pub fn is_default_control<D: DomAccess + ?Sized>(dom: &D, idx: Entity) -> bool {
     match dom.tag(idx) {
         "input" => {
             let checkable = dom
@@ -333,7 +364,7 @@ pub fn is_default_control<D: DomAccess + ?Sized>(dom: &D, idx: u32) -> bool {
 }
 
 /// Shared static `:open` check for `details` and `dialog` from the `open` attribute.
-pub fn has_open_attribute<D: DomAccess + ?Sized>(dom: &D, idx: u32) -> bool {
+pub fn has_open_attribute<D: DomAccess + ?Sized>(dom: &D, idx: Entity) -> bool {
     matches!(dom.tag(idx), "details" | "dialog") && dom.attribute(idx, "open").is_some()
 }
 
@@ -361,7 +392,7 @@ pub fn parse_selector_list(selector_text: &str) -> Result<Vec<CanonicalSelector>
 
 pub fn match_selector_text(
     dom: &dyn DomAccess,
-    node_index: u32,
+    node_index: Entity,
     selector_text: &str,
 ) -> Result<Option<SelectorMatch>, SelectorMatchError> {
     Ok(parse_selector_list(selector_text)?

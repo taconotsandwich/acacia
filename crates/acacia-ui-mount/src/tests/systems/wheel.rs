@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 #[derive(Default)]
-struct TestScrollTracks(Mutex<HashMap<(acacia_core::Entity, u32), UIScrollMotion>>);
+struct TestScrollTracks(Mutex<HashMap<(Entity, Entity), UIScrollMotion>>);
 
 impl acacia_ecs::Resource for TestScrollTracks {}
 
@@ -62,21 +62,21 @@ impl UIMotionHost for TestScrollMotionHost {
     fn start_scroll_motion(
         &self,
         world: &World,
-        canvas: acacia_core::Entity,
+        canvas: Entity,
         _clock: acacia_core::ClockId,
-        node: u32,
+        node: Entity,
         motion: UIScrollMotion,
     ) {
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>() {
             tracks.0.lock().unwrap().insert((canvas, node), motion);
         }
     }
-    fn stop_scroll_motion(&self, world: &World, canvas: acacia_core::Entity, node: u32) {
+    fn stop_scroll_motion(&self, world: &World, canvas: Entity, node: Entity) {
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>() {
             tracks.0.lock().unwrap().remove(&(canvas, node));
         }
     }
-    fn scroll_motion(&self, world: &World, canvas: acacia_core::Entity, node: u32) -> Option<UIScrollMotion> {
+    fn scroll_motion(&self, world: &World, canvas: Entity, node: Entity) -> Option<UIScrollMotion> {
         world
             .resources()
             .borrow::<TestScrollTracks>()?
@@ -86,14 +86,14 @@ impl UIMotionHost for TestScrollMotionHost {
             .get(&(canvas, node))
             .copied()
     }
-    fn set_scroll_motion_wrote(&self, world: &World, canvas: acacia_core::Entity, node: u32, wrote: [f32; 2]) {
+    fn set_scroll_motion_wrote(&self, world: &World, canvas: Entity, node: Entity, wrote: [f32; 2]) {
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>()
             && let Some(motion) = tracks.0.lock().unwrap().get_mut(&(canvas, node))
         {
             motion.wrote = wrote;
         }
     }
-    fn disable_scroll_motion_merge(&self, world: &World, canvas: acacia_core::Entity, node: u32) {
+    fn disable_scroll_motion_merge(&self, world: &World, canvas: Entity, node: Entity) {
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>()
             && let Some(motion) = tracks.0.lock().unwrap().get_mut(&(canvas, node))
         {
@@ -103,9 +103,9 @@ impl UIMotionHost for TestScrollMotionHost {
     fn collect_scroll_motions(
         &self,
         world: &World,
-        canvas: acacia_core::Entity,
+        canvas: Entity,
         only_smooth: bool,
-        out: &mut Vec<(u32, UIScrollMotion)>,
+        out: &mut Vec<(Entity, UIScrollMotion)>,
     ) {
         out.clear();
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>() {
@@ -139,7 +139,7 @@ pub(super) fn install_test_scroll_motion_host(world: &mut World) {
 /// The 100x50 viewport of `scroll_canvas` with 300 pixels to scroll across
 /// and none down, holding an inner box under `[20, 20]` that scrolls but has
 /// nowhere to go, styled by `inner_css`. Answers the inner box.
-fn nested(inner_css: &str) -> (World, acacia_core::Entity, u32) {
+fn nested(inner_css: &str) -> (World, Entity, Entity) {
     let content = format!(
         r#"<div id="wide" style="top: 0; width: 400px; height: 50px;"></div>
         <div id="inner" style="top: 0; width: 80px; height: 40px; overflow: scroll; {inner_css}"></div>"#
@@ -151,17 +151,9 @@ fn nested(inner_css: &str) -> (World, acacia_core::Entity, u32) {
 
 /// Turn the wheel once over `node`, as a host that knows no phases reports
 /// it, carrying the content by `travel`, and answer the boxes that moved.
-fn wheel(
-    world: &mut World,
-    entity: acacia_core::Entity,
-    node: u32,
-    travel: [f32; 2],
-) -> Vec<(acacia_core::Entity, u32, [f32; 2])> {
-    let resources = world.resources();
-    let mut store = resources.borrow_mut::<UIDocumentStore>().unwrap();
+fn wheel(world: &mut World, entity: Entity, node: Entity, travel: [f32; 2]) -> Vec<(Entity, Entity, [f32; 2])> {
     turn(
         world,
-        &mut store,
         &[Reach {
             canvas: entity,
             node,
@@ -209,38 +201,32 @@ fn a_wheel_glide_ends_and_settles_at_its_exact_duration() {
     );
     install_test_scroll_motion_host(&mut world);
     let viewport = node_index(&world, entity, "#viewport");
-    {
-        let resources = world.resources();
-        let mut store = resources.borrow_mut::<UIDocumentStore>().unwrap();
-        crate::systems::scroll::wheel::turn(
-            &world,
-            &mut store,
-            &[Reach {
-                canvas: entity,
-                node: viewport,
-                position: [20.0, 20.0],
-            }],
-            None,
-            WheelTurn {
-                phase: WindowWheelPhase::Moved,
-                travel: [-30.0, 0.0],
-            },
-            [-30.0, 0.0],
-            0.0,
-        );
-    }
-    let resources = world.resources();
-    let mut store = resources.borrow_mut::<UIDocumentStore>().unwrap();
-    let state = store.get_mut(entity).unwrap();
-    assert!(crate::systems::scroll::wheel::moving(&world, entity, state, 0.09));
-    let first = crate::systems::scroll::wheel::tick(&world, entity, state, 0.09);
-    assert_eq!(first.len(), 1);
-    crate::systems::scroll::wheel::rest::moved(state, viewport);
-    let second = crate::systems::scroll::wheel::tick(&world, entity, state, 0.18);
-    assert_eq!(second.len(), 1);
-    assert!(!crate::systems::scroll::wheel::moving(&world, entity, state, 0.0));
-    assert_eq!(
-        crate::systems::scroll::wheel::rest::settle(&world, entity, state),
-        vec![viewport]
+    crate::systems::scroll::wheel::turn(
+        &mut world,
+        &[Reach {
+            canvas: entity,
+            node: viewport,
+            position: [20.0, 20.0],
+        }],
+        None,
+        WheelTurn {
+            phase: WindowWheelPhase::Moved,
+            travel: [-30.0, 0.0],
+        },
+        [-30.0, 0.0],
+        0.0,
     );
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(crate::systems::scroll::wheel::moving(world, entity, state, 0.09));
+        let first = crate::systems::scroll::wheel::tick(world, entity, state, 0.09);
+        assert_eq!(first.len(), 1);
+        crate::systems::scroll::wheel::rest::moved(state, viewport);
+        let second = crate::systems::scroll::wheel::tick(world, entity, state, 0.18);
+        assert_eq!(second.len(), 1);
+        assert!(!crate::systems::scroll::wheel::moving(world, entity, state, 0.0));
+        assert_eq!(
+            crate::systems::scroll::wheel::rest::settle(world, entity, state),
+            vec![viewport]
+        );
+    });
 }

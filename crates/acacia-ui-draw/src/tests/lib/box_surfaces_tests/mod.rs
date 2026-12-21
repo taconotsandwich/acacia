@@ -168,16 +168,16 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     );
     metrics.replace_resolved(&resolved);
     let state = canvas(&world, entity);
-    let pic_id = state.identify(state.dom().query_selector("#pic").unwrap());
-    let offset = state.image_position(pic_id, false, Some(&metrics)).unwrap();
+    let pic_node = state.query_selector(&world, "#pic").unwrap();
+    let pic_id = state.identify(pic_node);
+    let offset = state.image_position(&world, pic_id, false, Some(&metrics)).unwrap();
     assert_eq!(offset, [0.0, 10.0]);
 
     // hit-test-alpha frames inside content-box: pointer in border/padding misses #pic.
-    let pic_node = state.dom().query_selector("#pic").unwrap();
-    let backdrop_node = state.dom().query_selector("#backdrop").unwrap();
-    assert_eq!(hit_test_canvas_at(&state, [18.0, 45.0]), Some(backdrop_node));
-    assert_eq!(hit_test_canvas_at(&state, [30.0, 45.0]), Some(pic_node));
-    assert_eq!(hit_test_canvas_at(&state, [70.0, 45.0]), Some(backdrop_node));
+    let backdrop_node = state.query_selector(&world, "#backdrop").unwrap();
+    assert_eq!(hit_test_canvas_at(&world, &state, [18.0, 45.0]), Some(backdrop_node));
+    assert_eq!(hit_test_canvas_at(&world, &state, [30.0, 45.0]), Some(pic_node));
+    assert_eq!(hit_test_canvas_at(&world, &state, [70.0, 45.0]), Some(backdrop_node));
 
     // SVG vector image with border+padding also frames inside content-box.
     let svg_doc = r#"<!DOCTYPE html><html><head><style>

@@ -1,0 +1,613 @@
+//! ECS components stored on live UI element and text entities.
+//!
+//! Every element and text node of a mounted UI document is an ECS entity
+//! parented under its [`crate::UICanvas`] entity via [`Parent`] and
+//! [`Children`]. Element entities carry [`acacia_node::NodeMarker`] and
+//! [`acacia_node::NodeDimension::General`] so they interoperate with the
+//! engine node model while keeping all UI metadata, style, layout, control,
+//! part and text state in typed ECS components.
+
+use std::sync::OnceLock;
+
+use acacia_core::{Color, Entity};
+use acacia_ecs::{Children, Component, Parent, World};
+use acacia_text::{ShapedText, TextFieldState};
+use acacia_ui_api::{UIElementId, UIStateId};
+use acacia_ui_core::compiled::CompiledNodeId;
+use acacia_ui_core::dom::DomNode;
+use acacia_ui_layout::DirtyFlags;
+use acacia_ui_paint::UIImageSource;
+use acacia_ui_style::{ComputedStyle, Declaration, Overflow, OverflowAxes, PseudoElement, PseudoState};
+
+use crate::canvas_state::TextMeasureKey;
+use crate::mounted::{MountedSelection, UISelectionKey};
+
+/// Why a handle cannot be resolved against a mounted instance or cannot accept
+/// a mutation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UIHandleRefusal {
+    /// The handle belongs to another canvas or to no mounted UI element.
+    ForeignInstance,
+    /// The handle's slot was previously occupied by an entity that has been
+    /// despawned or whose generation advanced.
+    Stale,
+    /// The element has element children or multiple authored text nodes and
+    /// holds no single writable text slot.
+    NotWritableText,
+    /// The property id does not name a writable CSS longhand.
+    NotALonghand,
+    /// The supplied value is not valid for the target property or control.
+    UnsupportedValue,
+}
+
+impl std::fmt::Display for UIHandleRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::ForeignInstance => "element handle belongs to another or unknown canvas",
+            Self::Stale => "element handle is stale",
+            Self::NotWritableText => "element has no single writable text slot",
+            Self::NotALonghand => "property is not a writable longhand",
+            Self::UnsupportedValue => "unsupported value for target property",
+        })
+    }
+}
+
+impl std::error::Error for UIHandleRefusal {}
+
+/// How the selected run of one element's text is drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SelectionStyle {
+    /// The fill drawn behind the selected run.
+    pub background: Option<Color>,
+    /// The colour the selected glyphs are drawn in.
+    pub color: Option<Color>,
+}
+
+/// The vector image an `<img>` shows: the asset key its `src` names, the
+/// handle that key loaded, and the drawing paint last filled from it.
+#[derive(Clone, Debug)]
+pub struct VectorImageSource {
+    pub key: String,
+    pub handle: acacia_loader::Handle<acacia_ui_core::UIVectorImage>,
+    pub drawing: Option<std::sync::Arc<acacia_ui_core::UIVectorImage>>,
+}
+
+/// Element metadata, authored attributes and runtime overrides stored on every
+/// mounted UI element entity.
+#[derive(Component, Clone, Debug)]
+#[component(clone = never)]
+pub struct UIElement {
+    /// The canvas entity that mounted this element.
+    pub canvas: Entity,
+    /// Lowercase HTML or engine element tag name.
+    pub tag: String,
+    /// Authored HTML `id` attribute, if any.
+    pub id: Option<String>,
+    /// Authored `acacia-id` attribute, if any.
+    pub local_id: Option<String>,
+    /// Authored CSS class list before runtime class writes.
+    pub authored_classes: Vec<String>,
+    /// Authored attribute pairs before runtime writes or removals.
+    pub authored_attributes: Vec<(String, String)>,
+    /// Authored inline CSS declarations before runtime overrides.
+    pub authored_inline_style: Vec<Declaration>,
+    /// Compiled node identifier when this element originated from the authored
+    /// document root tree rather than a projected template or synthetic node.
+    pub compiled_node: Option<CompiledNodeId>,
+    /// Whether this element is the synthetic `<menu>` picker built inside a
+    /// `<select>`.
+    pub is_select_picker: bool,
+    /// Whether this element is an input picker popup or a node inside one.
+    pub in_picker: bool,
+    /// Stable record identity on a projected collection item root.
+    pub item_key: Option<UISelectionKey>,
+    /// Logical depth of a projected tree row, rooted at zero.
+    pub item_depth: Option<u32>,
+    /// Expanded state of a projected branch row in a tree view.
+    pub item_expanded: Option<bool>,
+    /// Active sort direction on a sortable table header cell.
+    pub table_sort: Option<bool>,
+    /// Attribute values written at runtime, shadowing authored ones.
+    pub values: Vec<(String, String)>,
+    /// Attribute names removed at runtime, hiding authored ones.
+    pub removed: Vec<String>,
+    /// Runtime display text on an element whose writable slot holds no text
+    /// node, or on synthetic hint/summary/picker elements.
+    pub text: Option<String>,
+    /// Runtime class list once mutated; `None` while `authored_classes` holds.
+    pub classes: Option<Vec<String>>,
+    /// Custom presentation states set via `:state(...)`, sorted ascending.
+    pub custom_states: Vec<UIStateId>,
+    /// Copy-on-write inline declarations when bindings or engine styles mutate
+    /// them; `None` while `authored_inline_style` holds.
+    pub inline_style: Option<Vec<Declaration>>,
+    /// Lazily rebuilt `style` attribute text for `[style]` selectors.
+    pub style_attribute: OnceLock<Option<String>>,
+    /// Internal `popover="hint"` entity created for this element's `title`.
+    pub tooltip_node: Option<Entity>,
+    /// Owning element when this entity is an internal `title` hint popover.
+    pub tooltip_owner: Option<Entity>,
+    /// Internal default `<summary>` entity owned by a `<details>` without an
+    /// authored direct `<summary>`.
+    pub default_summary: Option<Entity>,
+    /// Owning `<details>` when this entity is an internal default `<summary>`.
+    pub default_summary_owner: Option<Entity>,
+    /// Internal `<img>` child showing an input prompt's binding glyph.
+    pub prompt_image: Option<Entity>,
+    /// Owning `<kbd>` when this entity is a prompt's glyph `<img>`.
+    pub prompt_image_owner: Option<Entity>,
+}
+
+impl UIElement {
+    /// Construct a fresh element component with only its owning canvas and tag.
+    pub fn new(canvas: Entity, tag: impl Into<String>) -> Self {
+        Self {
+            canvas,
+            tag: tag.into(),
+            id: None,
+            local_id: None,
+            authored_classes: Vec::new(),
+            authored_attributes: Vec::new(),
+            authored_inline_style: Vec::new(),
+            compiled_node: None,
+            is_select_picker: false,
+            in_picker: false,
+            item_key: None,
+            item_depth: None,
+            item_expanded: None,
+            table_sort: None,
+            values: Vec::new(),
+            removed: Vec::new(),
+            text: None,
+            classes: None,
+            custom_states: Vec::new(),
+            inline_style: None,
+            style_attribute: OnceLock::new(),
+            tooltip_node: None,
+            tooltip_owner: None,
+            default_summary: None,
+            default_summary_owner: None,
+            prompt_image: None,
+            prompt_image_owner: None,
+        }
+    }
+
+    /// Construct an element component from an authored `DomNode`.
+    pub fn from_dom_node(canvas: Entity, node: &DomNode, compiled_node: Option<CompiledNodeId>) -> Self {
+        Self {
+            canvas,
+            tag: node.tag.clone(),
+            id: node.id.clone(),
+            local_id: node.local_id.clone(),
+            authored_classes: node.classes.clone(),
+            authored_attributes: node.attributes.clone(),
+            authored_inline_style: node.inline_style.clone(),
+            compiled_node,
+            is_select_picker: node.is_select_picker,
+            in_picker: false,
+            item_key: None,
+            item_depth: None,
+            item_expanded: None,
+            table_sort: None,
+            values: Vec::new(),
+            removed: Vec::new(),
+            text: None,
+            classes: None,
+            custom_states: Vec::new(),
+            inline_style: None,
+            style_attribute: OnceLock::new(),
+            tooltip_node: None,
+            tooltip_owner: None,
+            default_summary: None,
+            default_summary_owner: None,
+            prompt_image: None,
+            prompt_image_owner: None,
+        }
+    }
+
+    /// Authored attribute lookup (case-insensitive on ASCII names, matching
+    /// `DomNode::attribute`).
+    pub fn authored_attribute(&self, name: &str) -> Option<&str> {
+        self.authored_attributes
+            .iter()
+            .find(|(attr, _)| attr.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value.as_str())
+    }
+
+    /// Active class list (runtime override if set, otherwise authored).
+    pub fn classes(&self) -> &[String] {
+        self.classes.as_deref().unwrap_or(&self.authored_classes)
+    }
+
+    /// Active inline CSS declarations (runtime override if set, otherwise
+    /// authored).
+    pub fn inline_declarations(&self) -> &[Declaration] {
+        self.inline_style.as_deref().unwrap_or(&self.authored_inline_style)
+    }
+
+    /// Whether `state` is set on this element.
+    pub fn has_custom_state(&self, state: UIStateId) -> bool {
+        self.custom_states.binary_search(&state).is_ok()
+    }
+
+    /// Effective `style` attribute text, lazily formatted from active inline
+    /// declarations.
+    pub fn style_attribute(&self) -> Option<&str> {
+        self.style_attribute
+            .get_or_init(|| {
+                let decls = self.inline_declarations();
+                if decls.is_empty() {
+                    return self.authored_attribute("style").map(str::to_owned);
+                }
+                Some(crate::ecs_dom::format_inline_style(decls))
+            })
+            .as_deref()
+    }
+
+    /// Explicit attribute value on this element: runtime override, removed
+    /// tombstone, lazily formatted `style`, or authored attribute.
+    pub fn own_attribute(&self, name: &str) -> Option<&str> {
+        if let Some(value) = self
+            .values
+            .iter()
+            .find(|(value_name, _)| value_name == name)
+            .map(|(_, value)| value.as_str())
+        {
+            return Some(value);
+        }
+        if self.removed.iter().any(|removed| removed == name) {
+            return None;
+        }
+        if name.eq_ignore_ascii_case("style") {
+            return self.style_attribute();
+        }
+        self.authored_attribute(name)
+    }
+
+    /// Authored identifier used in events and inspection: `acacia-id` first,
+    /// then HTML `id`.
+    pub fn authored_id(&self) -> Option<&str> {
+        self.local_id.as_deref().or(self.id.as_deref())
+    }
+}
+
+/// Text run stored on a mounted UI text node entity.
+#[derive(Component, Clone, Debug)]
+#[component(clone = never)]
+pub struct UIText {
+    /// The canvas entity that mounted this text node.
+    pub canvas: Entity,
+    /// Authored text from the compiled document.
+    pub authored: String,
+    /// Runtime text replacement, when written via a text slot or binding.
+    pub runtime: Option<String>,
+    /// Compiled node identifier when originated from the authored document.
+    pub compiled_node: Option<CompiledNodeId>,
+}
+
+impl UIText {
+    pub fn new(canvas: Entity, authored: impl Into<String>, compiled_node: Option<CompiledNodeId>) -> Self {
+        Self {
+            canvas,
+            authored: authored.into(),
+            runtime: None,
+            compiled_node,
+        }
+    }
+
+    /// Current displayed text of this text node.
+    pub fn text(&self) -> &str {
+        self.runtime.as_deref().unwrap_or(&self.authored)
+    }
+}
+
+/// Resolved CSS style and fragment styles stored on every UI element and text
+/// entity.
+#[derive(Component, Clone, Debug)]
+#[component(clone = never)]
+pub struct UIComputedStyle {
+    pub computed: ComputedStyle,
+    /// Effective `overflow` axes resolved before CSS Overflow 3 §3.3 viewport
+    /// propagation.
+    pub cascaded_overflow: OverflowAxes,
+    pub structural_matches: acacia_ui_style::StructuralMatches,
+    /// Whether this entity has resolved a style at least once (initial mount
+    /// does not trigger CSS transitions).
+    pub styled: bool,
+    /// Resolved `::selection` fragment highlight style, if authored.
+    pub selection_style: Option<SelectionStyle>,
+    /// Resolved `::placeholder` colour, if authored.
+    pub placeholder_color: Option<Color>,
+    /// Compositor-promoted opacity override driven by active motion.
+    pub compositor_opacity: Option<f32>,
+}
+
+impl UIComputedStyle {
+    pub fn new() -> Self {
+        Self {
+            computed: ComputedStyle::default(),
+            cascaded_overflow: OverflowAxes {
+                x: Overflow::Visible,
+                y: Overflow::Visible,
+            },
+            structural_matches: Default::default(),
+            styled: false,
+            selection_style: None,
+            placeholder_color: None,
+            compositor_opacity: None,
+        }
+    }
+}
+
+impl Default for UIComputedStyle {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct UIPartEntry {
+    rest: Option<ComputedStyle>,
+    active: Option<(PseudoState, ComputedStyle)>,
+}
+
+/// Resolved styles and interaction states for an element's pseudo-element
+/// parts that carry no layout node of their own (`::backdrop`, `::marker`,
+/// `::slider-thumb`, etc.).
+#[derive(Component, Clone, Debug, Default)]
+#[component(clone = never)]
+pub struct UIPartStyles {
+    states: Vec<(PseudoElement, PseudoState)>,
+    styles: Vec<(PseudoElement, UIPartEntry)>,
+}
+
+impl UIPartStyles {
+    /// Current interaction state of `slot` on this element.
+    pub fn state(&self, slot: PseudoElement) -> PseudoState {
+        self.states
+            .iter()
+            .find(|(part, _)| *part == slot)
+            .map_or_else(PseudoState::empty, |(_, state)| *state)
+    }
+
+    /// Whether this element holds a non-empty interaction state for `slot`.
+    pub fn has_state(&self, slot: PseudoElement) -> bool {
+        self.states.iter().any(|(part, _)| *part == slot)
+    }
+
+    /// Update the interaction state of `slot`, returning `true` when it
+    /// changed.
+    pub fn set_state(&mut self, slot: PseudoElement, state: PseudoState) -> bool {
+        let current = self.state(slot);
+        if current == state {
+            return false;
+        }
+        if state.is_empty() {
+            self.states.retain(|(part, _)| *part != slot);
+        } else if let Some((_, entry)) = self.states.iter_mut().find(|(part, _)| *part == slot) {
+            *entry = state;
+        } else {
+            self.states.push((slot, state));
+        }
+        true
+    }
+
+    /// Resolved style for `slot` in its current part state.
+    pub fn get(&self, slot: PseudoElement) -> Option<&ComputedStyle> {
+        self.get_in_state(slot, self.state(slot))
+    }
+
+    /// Resolved style for `slot` in `state`, falling back to the resting style.
+    pub fn get_in_state(&self, slot: PseudoElement, state: PseudoState) -> Option<&ComputedStyle> {
+        let entry = self.styles.iter().find(|(part, _)| *part == slot).map(|(_, e)| e)?;
+        if !state.is_empty()
+            && let Some((active_state, style)) = &entry.active
+            && *active_state == state
+        {
+            return Some(style);
+        }
+        entry.rest.as_ref()
+    }
+
+    /// Store resolved resting and state-specific styles for `slot`, returning
+    /// `true` when the stored styles changed.
+    pub fn reconcile(
+        &mut self,
+        slot: PseudoElement,
+        rest: Option<ComputedStyle>,
+        active: Option<(PseudoState, ComputedStyle)>,
+    ) -> bool {
+        let next = if rest.is_none() && active.is_none() {
+            None
+        } else {
+            Some(UIPartEntry { rest, active })
+        };
+        let existing = self.styles.iter().position(|(part, _)| *part == slot);
+        if existing.map(|i| &self.styles[i].1) == next.as_ref() {
+            return false;
+        }
+        match (existing, next) {
+            (Some(i), Some(entry)) => self.styles[i].1 = entry,
+            (None, Some(entry)) => self.styles.push((slot, entry)),
+            (Some(i), None) => {
+                self.styles.swap_remove(i);
+            }
+            (None, None) => {}
+        }
+        true
+    }
+
+    /// Drop every part state and style on this element.
+    pub fn clear(&mut self) {
+        self.states.clear();
+        self.styles.clear();
+    }
+}
+
+/// Dirty flags, layout tree link, scroll state, container query metrics and
+/// replaced visual content stored on every UI element and text entity.
+#[derive(Component, Clone, Debug)]
+#[component(clone = never)]
+pub struct UILayoutState {
+    pub dirty: DirtyFlags,
+    pub taffy_node: Option<taffy::NodeId>,
+    pub scroll_offset: [f32; 2],
+    pub scroll_extent: OnceLock<[f32; 2]>,
+    pub scrollbar_hover: Option<crate::systems::scroll::bar::BarHover>,
+    pub virtual_extent: Option<f32>,
+    pub container: Option<acacia_ui_style::ContainerBox>,
+    pub image_source: Option<UIImageSource>,
+    pub image_placement: Option<acacia_ui_paint::UIImagePlacement>,
+    pub last_replaced_size: Option<[f32; 2]>,
+    pub last_control_size: Option<[f32; 2]>,
+    pub draw_list: Option<Box<crate::presentation::DrawList>>,
+    pub svg_path: Option<String>,
+    pub vector_image: Option<Box<VectorImageSource>>,
+}
+
+impl UILayoutState {
+    pub fn new() -> Self {
+        Self {
+            dirty: DirtyFlags::all(),
+            taffy_node: None,
+            scroll_offset: [0.0, 0.0],
+            scroll_extent: OnceLock::new(),
+            scrollbar_hover: None,
+            virtual_extent: None,
+            container: None,
+            image_source: None,
+            image_placement: None,
+            last_replaced_size: None,
+            last_control_size: None,
+            draw_list: None,
+            svg_path: None,
+            vector_image: None,
+        }
+    }
+
+    /// Record damage on this entity, staling semantic derivation alongside any
+    /// non-empty flag set.
+    pub fn mark(&mut self, flags: DirtyFlags) {
+        if flags.is_empty() {
+            return;
+        }
+        self.dirty |= flags | DirtyFlags::SEMANTICS_DIRTY;
+    }
+}
+
+impl Default for UILayoutState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Interaction, selection and native form control state stored on UI element
+/// entities.
+#[derive(Component, Clone, Debug)]
+#[component(clone = never)]
+pub struct UIControlState {
+    pub pseudo_state: PseudoState,
+    pub selection: MountedSelection,
+    pub select: crate::systems::controls::select::SelectInteraction,
+    pub text_field: Option<TextFieldState>,
+    pub text_ranges: Vec<acacia_text::ClassedRange>,
+    pub date_field: Option<Box<crate::systems::controls::date_field::DateField>>,
+    pub file_selection: Option<Box<crate::systems::controls::file::FileSelection>>,
+}
+
+impl Default for UIControlState {
+    fn default() -> Self {
+        Self {
+            pseudo_state: PseudoState::empty(),
+            selection: MountedSelection::default(),
+            select: Default::default(),
+            text_field: None,
+            text_ranges: Vec::new(),
+            date_field: None,
+            file_selection: None,
+        }
+    }
+}
+
+/// Final shaped text and atlas placement keys stored on UI text and element
+/// entities.
+#[derive(Component, Clone, Debug, Default)]
+#[component(clone = never)]
+pub struct UITextState {
+    pub shaped: Option<ShapedText>,
+    pub measure_key: Option<TextMeasureKey>,
+    pub atlas_key: Option<TextMeasureKey>,
+}
+
+/// Register every ECS component used by mounted UI element and text entities,
+/// and install entity-despawn cleanup for [`acacia_events::EventListeners`].
+pub fn register_ui_element_components(world: &mut World) {
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    world.register_component::<acacia_node::NodeMarker>("NodeMarker");
+    world.register_component::<acacia_node::NodeDimension>("NodeDimension");
+    world.register_component::<UIElement>("UIElement");
+    world.register_component::<UIText>("UIText");
+    world.register_component::<UIComputedStyle>("UIComputedStyle");
+    world.register_component::<UIPartStyles>("UIPartStyles");
+    world.register_component::<UILayoutState>("UILayoutState");
+    world.register_component::<UIControlState>("UIControlState");
+    world.register_component::<UITextState>("UITextState");
+    acacia_events::install_entity_listener_cleanup(world);
+}
+
+/// Spawn one UI element entity with its full component bundle in a single
+/// archetype transition.
+pub(crate) fn spawn_ui_element(world: &mut World, element: UIElement) -> Entity {
+    let entity = world.spawn();
+    world.insert_bundle(
+        entity,
+        (
+            acacia_node::NodeMarker,
+            acacia_node::NodeDimension::General,
+            element,
+            UIComputedStyle::new(),
+            UIPartStyles::default(),
+            UILayoutState::new(),
+            UIControlState::default(),
+            UITextState::default(),
+        ),
+    );
+    entity
+}
+
+/// Spawn one UI text node entity with its component bundle in a single
+/// archetype transition.
+pub(crate) fn spawn_ui_text(world: &mut World, text: UIText) -> Entity {
+    let entity = world.spawn();
+    world.insert_bundle(
+        entity,
+        (
+            text,
+            UIComputedStyle::new(),
+            UILayoutState::new(),
+            UITextState::default(),
+        ),
+    );
+    entity
+}
+
+/// Encode an ECS [`Entity`] into the transitional [`UIElementId`] wire record.
+#[inline]
+pub fn entity_to_element_id(entity: Entity) -> UIElementId {
+    if entity == Entity::PLACEHOLDER {
+        UIElementId::NONE
+    } else {
+        UIElementId::new(entity.index() as u64 + 1, entity.generation())
+    }
+}
+
+/// Decode a transitional [`UIElementId`] wire record back to an ECS [`Entity`].
+#[inline]
+pub fn element_id_to_entity(id: UIElementId) -> Option<Entity> {
+    if id.is_none() || id.slot == 0 || id.generation == 0 {
+        return None;
+    }
+    let index = u32::try_from(id.slot - 1).ok()?;
+    Some(Entity::new(index, id.generation))
+}

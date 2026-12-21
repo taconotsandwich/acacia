@@ -21,22 +21,21 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 /// Paint `doc` with its field focused and `anchor..focus` selected in it, or
 /// with the field left unfocused when `focused` is false.
-fn selected_field(doc: &str, focused: bool, anchor: usize, focus: usize) -> (World, acacia_core::Entity, u32) {
+fn selected_field(doc: &str, focused: bool, anchor: usize, focus: usize) -> (World, Entity, Entity) {
     let (mut world, entity) = input_canvas(doc, 300, 100);
     let input = node_index(&world, entity, "#f");
-    {
-        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-        let field = state.element_handle("f").unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        let field = state.element_handle(world, "f").unwrap();
         if focused {
-            assert!(acacia_ui_mount::try_presentation_focus(state, None, entity, field).unwrap());
+            assert!(acacia_ui_mount::try_presentation_focus(world, state, None, entity, field).unwrap());
         }
-        acacia_ui_mount::set_presentation_text_selection(state, field, anchor, focus).unwrap();
-    }
+        acacia_ui_mount::set_presentation_text_selection(world, state, field, anchor, focus).unwrap();
+    });
     placeholder_frame(&mut world);
     (world, entity, input)
 }
 
-fn glyph_colors(world: &World, entity: acacia_core::Entity, input: u32) -> Vec<[f32; 4]> {
+fn glyph_colors(world: &World, entity: Entity, input: Entity) -> Vec<[f32; 4]> {
     node_glyphs(world, entity, input)
         .iter()
         .map(|glyph| glyph.color)

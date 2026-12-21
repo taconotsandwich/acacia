@@ -55,12 +55,12 @@ fn a_turned_box_is_pointed_at_inside_its_turned_edges_and_not_its_bounds() {
 
     let state = canvas(&world, entity);
     assert_eq!(
-        hit_test_canvas_at(&state, [70.0, 80.0]),
+        hit_test_canvas_at(&world, &state, [70.0, 80.0]),
         Some(node),
         "a point the turned box covers is a hit, though the laid-out box did not reach it"
     );
     assert_ne!(
-        hit_test_canvas_at(&state, [110.0, 35.0]),
+        hit_test_canvas_at(&world, &state, [110.0, 35.0]),
         Some(node),
         "a point only the laid-out box covered is not a hit: the pointer goes \
          through the transform rather than being tested against its bounds"
@@ -81,7 +81,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     assert_rect(canvas_rect(&world, entity, inner), [60.0, 60.0, 20.0, 20.0]);
     let state = canvas(&world, entity);
     assert_eq!(
-        hit_test_canvas_at(&state, [65.0, 65.0]),
+        hit_test_canvas_at(&world, &state, [65.0, 65.0]),
         Some(inner),
         "a child of a transformed box moves with it"
     );
@@ -93,8 +93,8 @@ fn an_untransformed_clipping_box_confines_its_descendants_where_it_was_laid_out(
     let child = node_index(&world, entity, "#child");
 
     let state = canvas(&world, entity);
-    assert_eq!(hit_test_canvas_at(&state, [25.0, 25.0]), Some(child));
-    assert_ne!(hit_test_canvas_at(&state, [125.0, 25.0]), Some(child));
+    assert_eq!(hit_test_canvas_at(&world, &state, [25.0, 25.0]), Some(child));
+    assert_ne!(hit_test_canvas_at(&world, &state, [125.0, 25.0]), Some(child));
 }
 
 #[test]
@@ -106,10 +106,10 @@ fn a_subtree_flattened_onto_a_line_cannot_be_pointed_at() {
     let state = canvas(&world, entity);
     for x in [0.0, 25.0, 125.0] {
         assert_ne!(
-            hit_test_canvas_at(&state, [x, 25.0]),
+            hit_test_canvas_at(&world, &state, [x, 25.0]),
             Some(child),
             "a subtree with no area covers nothing"
         );
-        assert_ne!(hit_test_canvas_at(&state, [x, 25.0]), Some(clip));
+        assert_ne!(hit_test_canvas_at(&world, &state, [x, 25.0]), Some(clip));
     }
 }

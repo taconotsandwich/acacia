@@ -30,12 +30,10 @@ fn native_world() -> (World, acacia_core::Entity) {
     (world, entity)
 }
 
-fn active(world: &World, entity: acacia_core::Entity, select: u32) -> Option<UISelectionKey> {
-    canvas(world, entity)
-        .view()
-        .live_node(select)
+fn active(world: &World, select: Entity) -> Option<UISelectionKey> {
+    world
+        .get::<acacia_ui_mount::components::UIControlState>(select)
         .unwrap()
-        .state()
         .select
         .active
         .clone()
@@ -45,15 +43,20 @@ fn active(world: &World, entity: acacia_core::Entity, select: u32) -> Option<UIS
 fn a_native_picker_lists_the_eligible_options_and_applies_the_one_chosen() {
     let (mut world, entity) = native_world();
     let select = node_index(&world, entity, "#pick");
-    let popup = control::popup(canvas(&world, entity).view(), select).unwrap();
+    let popup = {
+        let views = acacia_ui_mount::UIWorldViews::new(&world);
+        let state = canvas(&world, entity);
+        control::popup(views.tree(&state), select).unwrap()
+    };
 
     click_at(&mut world, ON_PICK);
 
-    assert!(!canvas(&world, entity).view().is_open_popup(popup));
-    assert_eq!(
-        active(&world, entity, select),
-        Some(UISelectionKey::Text("alpha".into()))
-    );
+    {
+        let views = acacia_ui_mount::UIWorldViews::new(&world);
+        let state = canvas(&world, entity);
+        assert!(!views.tree(&state).is_open_popup(popup));
+    }
+    assert_eq!(active(&world, select), Some(UISelectionKey::Text("alpha".into())));
     let requests = world.resource_mut::<WindowMenus>().take_context_requests();
     assert_eq!(requests.len(), 1);
     let request = &requests[0];
@@ -82,10 +85,17 @@ fn a_native_picker_lists_the_eligible_options_and_applies_the_one_chosen() {
 
     let state = canvas(&world, entity);
     assert_eq!(
-        state.selection_at(select).keys,
+        state.selection_at(&world, select).keys,
         vec![UISelectionKey::Text("beta".into())]
     );
-    assert_eq!(state.view().live_node(select).unwrap().state().select.active, None);
+    assert_eq!(
+        world
+            .get::<acacia_ui_mount::components::UIControlState>(select)
+            .unwrap()
+            .select
+            .active,
+        None
+    );
     drop(state);
     assert!(frame_kinds(&world).contains(&(UIEventId::Change, UIEventPhase::End)));
 }
@@ -105,10 +115,10 @@ fn a_dismissed_native_picker_only_clears_the_active_option() {
     hover_at(&mut world, ON_PICK);
 
     assert_eq!(
-        canvas(&world, entity).selection_at(select).keys,
+        canvas(&world, entity).selection_at(&world, select).keys,
         vec![UISelectionKey::Text("alpha".into())]
     );
-    assert_eq!(active(&world, entity, select), None);
+    assert_eq!(active(&world, select), None);
     assert!(!frame_kinds(&world).contains(&(UIEventId::Change, UIEventPhase::End)));
 }
 
@@ -124,11 +134,9 @@ fn reopening_a_native_picker_leaves_no_answer_for_the_one_it_replaced() {
 
     assert_ne!(first.id, second.id);
     assert_eq!(
-        canvas(&world, entity)
-            .view()
-            .live_node(select)
+        world
+            .get::<acacia_ui_mount::components::UIControlState>(select)
             .unwrap()
-            .state()
             .select
             .native_menu,
         Some((PRIMARY_WINDOW_ID, second.id))
@@ -164,13 +172,21 @@ fn the_authored_picker_opens_without_native_menus_or_for_appearance_none_or_mult
         world.insert_resource(menus);
 
         let select = node_index(&world, entity, "#pick");
-        let popup = control::popup(canvas(&world, entity).view(), select).unwrap();
+        let popup = {
+            let views = acacia_ui_mount::UIWorldViews::new(&world);
+            let state = canvas(&world, entity);
+            control::popup(views.tree(&state), select).unwrap()
+        };
         click_at(&mut world, [60.0, 34.0]);
 
-        assert!(
-            canvas(&world, entity).view().is_open_popup(popup),
-            "expected the authored picker for native={native} css={css:?} attrs={attrs:?}"
-        );
+        {
+            let views = acacia_ui_mount::UIWorldViews::new(&world);
+            let state = canvas(&world, entity);
+            assert!(
+                views.tree(&state).is_open_popup(popup),
+                "expected the authored picker for native={native} css={css:?} attrs={attrs:?}"
+            );
+        }
         assert!(world.resource_mut::<WindowMenus>().take_context_requests().is_empty());
     }
 }
@@ -225,18 +241,19 @@ fn a_native_picker_choice_dispatches_to_listeners_in_the_receiving_pass() {
     let (mut world, entity) = native_world();
     let select = node_index(&world, entity, "#pick");
     let seen = Arc::new(Mutex::new(Vec::new()));
-    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-    for event_type in ["input", "change"] {
-        let options = UIListenerOptions {
-            capture: false.into(),
-            passive: true.into(),
-            once: false.into(),
-        };
-        let observe = Arc::new(Observe(seen.clone()));
-        state
-            .add_event_listener(state.identify(select), event_type, options, observe)
-            .unwrap();
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        for event_type in ["input", "change"] {
+            let options = UIListenerOptions {
+                capture: false.into(),
+                passive: true.into(),
+                once: false.into(),
+            };
+            let observe = Arc::new(Observe(seen.clone()));
+            state
+                .add_event_listener(world, state.identify(select), event_type, options, observe)
+                .unwrap();
+        }
+    });
 
     click_at(&mut world, ON_PICK);
     assert!(seen.lock().unwrap().is_empty());

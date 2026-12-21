@@ -9,8 +9,10 @@
 //! UTC, as HTML says. Years run from 1 to 275760, the last year whose dates
 //! a number of milliseconds can still say, which is what browsers accept.
 
+use acacia_core::Entity;
+
 use super::{ControlKind, control_kind};
-use crate::mounted::MountedDom;
+use crate::ecs_dom::UITreeView;
 
 /// The attribute a date-like input holds its value in.
 pub const VALUE: &str = "value";
@@ -65,7 +67,7 @@ impl DateKind {
     }
 
     /// The kind `input` is, when it is a date-like input.
-    pub fn of(view: MountedDom<'_>, input: u32) -> Option<Self> {
+    pub fn of(view: UITreeView<'_, '_>, input: Entity) -> Option<Self> {
         if control_kind(view, input) != Some(ControlKind::DateTime) {
             return None;
         }
@@ -199,7 +201,7 @@ impl DateRange {
     /// What `input`'s attributes allow it, as an input of `kind`. A `step`
     /// that is not a positive number is the kind's default step, and steps
     /// count from `min`, else from the value the input was written with.
-    pub fn of(view: MountedDom<'_>, input: u32, kind: DateKind) -> Self {
+    pub fn of(view: UITreeView<'_, '_>, input: Entity, kind: DateKind) -> Self {
         let read = |name: &str| view.value(input, name).and_then(|text| kind.parse(text));
         let step = match view.value(input, STEP).map(str::trim) {
             Some(text) if text.eq_ignore_ascii_case("any") => None,
@@ -212,7 +214,11 @@ impl DateRange {
         };
         let min = read(MIN);
         let base = min
-            .or_else(|| view.node(input).attribute(VALUE).and_then(|text| kind.parse(text)))
+            .or_else(|| {
+                view.element(input)
+                    .and_then(|el| el.authored_attribute(VALUE))
+                    .and_then(|text| kind.parse(text))
+            })
             .unwrap_or(kind.default_step_base());
         Self {
             kind,
@@ -260,13 +266,13 @@ impl DateRange {
 }
 
 /// `input`'s value, when it is a date-like input.
-pub fn value(view: MountedDom<'_>, input: u32) -> &str {
+pub fn value<'a>(view: UITreeView<'a, '_>, input: Entity) -> &'a str {
     view.value(input, VALUE).unwrap_or_default()
 }
 
 /// What a write of `value` to `input`'s `name` stores instead, when `input`
 /// is a date-like input being given a value: the value sanitized.
-pub(crate) fn sanitize_write(view: MountedDom<'_>, input: u32, name: &str, value: &str) -> Option<String> {
+pub(crate) fn sanitize_write(view: UITreeView<'_, '_>, input: Entity, name: &str, value: &str) -> Option<String> {
     if name != VALUE {
         return None;
     }

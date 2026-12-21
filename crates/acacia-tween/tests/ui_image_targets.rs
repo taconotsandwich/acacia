@@ -31,27 +31,6 @@ impl ImageMotionHarness {
         app.add_plugin(TweenPlugin::default());
 
         let doc = acacia_ui_mount::test_support::compile(html);
-        let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
-            Arc::new(doc),
-            None,
-            acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
-                mode: RenderMode::ScreenSpaceOverlay,
-                scale_mode: CanvasScaleMode::ConstantPixelSize,
-                target_window: PRIMARY_WINDOW_ID,
-                sort_layer: 1,
-                sort_order: 0,
-                target_camera: None,
-                world_placement: None,
-                reference_resolution: [800.0, 600.0],
-                screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-                match_width_or_height: 0.5,
-                pixels_per_unit: 100.0,
-                world_size: [8.0, 6.0],
-                depth_test: false,
-                face_camera: false,
-                clock: ClockId::REAL,
-            },
-        );
         let canvas = app.world.spawn();
         app.world.add_component(
             canvas,
@@ -74,27 +53,46 @@ impl ImageMotionHarness {
                 clock: None,
             },
         );
+        let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
+            &mut app.world,
+            canvas,
+            Arc::new(doc),
+            None,
+            acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
+                mode: RenderMode::ScreenSpaceOverlay,
+                scale_mode: CanvasScaleMode::ConstantPixelSize,
+                target_window: PRIMARY_WINDOW_ID,
+                sort_layer: 1,
+                sort_order: 0,
+                target_camera: None,
+                world_placement: None,
+                reference_resolution: [800.0, 600.0],
+                screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+                match_width_or_height: 0.5,
+                pixels_per_unit: 100.0,
+                world_size: [8.0, 6.0],
+                depth_test: false,
+                face_camera: false,
+                clock: ClockId::REAL,
+            },
+        );
         app.world.resource_mut::<UIDocumentStore>().insert(canvas, state);
         app.update();
         Self { app, canvas }
     }
 
-    fn node(&self, selector: &str) -> u32 {
+    fn node(&self, selector: &str) -> Entity {
         let store = self.app.world.resource::<UIDocumentStore>();
         let state = store.get(self.canvas).unwrap();
-        state.dom().query_selector(selector).unwrap()
+        state.query_selector(&self.app.world, selector).unwrap()
     }
 
     fn set_class(&mut self, selector: &str, class: &str, present: bool) {
         let node = self.node(selector);
-        self.app
-            .world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(self.canvas)
-            .unwrap()
-            .live_node_mut(node)
-            .unwrap()
-            .write_class(class, present);
+        UIDocumentStore::with_instance_mut(&mut self.app.world, self.canvas, |world, state| {
+            state.write_class_slot(world, node, class, present);
+        })
+        .unwrap();
     }
 
     fn step(&mut self, dt_secs: f32) {
@@ -108,14 +106,22 @@ impl ImageMotionHarness {
     fn object_position(&self, selector: &str) -> (Axis, Axis) {
         let node = self.node(selector);
         let store = self.app.world.resource::<UIDocumentStore>();
-        let pos = store.get(self.canvas).unwrap().style(node).object_position;
+        let pos = store
+            .get(self.canvas)
+            .unwrap()
+            .style(&self.app.world, node)
+            .object_position;
         (pos.x, pos.y)
     }
 
     fn background_position(&self, selector: &str) -> (Axis, Axis) {
         let node = self.node(selector);
         let store = self.app.world.resource::<UIDocumentStore>();
-        let pos = store.get(self.canvas).unwrap().style(node).background_position[0];
+        let pos = store
+            .get(self.canvas)
+            .unwrap()
+            .style(&self.app.world, node)
+            .background_position[0];
         (pos.x, pos.y)
     }
 }

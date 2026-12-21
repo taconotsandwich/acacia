@@ -39,31 +39,31 @@ fn inline_logical_box_shorthands_flip_under_rtl() {
     .unwrap();
     struct RtlDom;
     impl crate::selector::DomAccess for RtlDom {
-        fn tag(&self, _idx: u32) -> &str {
+        fn tag(&self, _idx: acacia_core::Entity) -> &str {
             "div"
         }
-        fn id(&self, _idx: u32) -> Option<&str> {
+        fn id(&self, _idx: acacia_core::Entity) -> Option<&str> {
             None
         }
-        fn classes(&self, _idx: u32) -> &[String] {
+        fn classes(&self, _idx: acacia_core::Entity) -> &[String] {
             &[]
         }
-        fn pseudo_state(&self, _idx: u32) -> crate::pseudo::PseudoState {
+        fn pseudo_state(&self, _idx: acacia_core::Entity) -> crate::pseudo::PseudoState {
             crate::pseudo::PseudoState::empty()
         }
-        fn parent_idx(&self, _idx: u32) -> Option<u32> {
+        fn parent_idx(&self, _idx: acacia_core::Entity) -> Option<acacia_core::Entity> {
             None
         }
-        fn child_count(&self, _idx: u32) -> usize {
+        fn child_count(&self, _idx: acacia_core::Entity) -> usize {
             0
         }
-        fn child_at(&self, _idx: u32, _pos: usize) -> Option<u32> {
+        fn child_at(&self, _idx: acacia_core::Entity, _pos: usize) -> Option<acacia_core::Entity> {
             None
         }
     }
     let style = crate::cascade::StyleResolver::resolve(
         &RtlDom,
-        0,
+        acacia_core::Entity::new(0, 1),
         None,
         &[sheet],
         crate::cascade::StyleContext::on(crate::media::MediaEnvironment::default()),

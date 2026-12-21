@@ -1,12 +1,15 @@
 use std::collections::HashSet;
 
-use super::UISemanticRole;
-use crate::MountedUIInstance;
+use acacia_core::Entity;
 use acacia_ui_layout::{TableCellSlot, TableRole};
 use acacia_window::WindowAccessibilityTableInfo;
 
-pub fn role(state: &MountedUIInstance, node: u32) -> Option<UISemanticRole> {
-    let tag = state.view().node(node).tag.as_str();
+use super::UISemanticRole;
+use crate::MountedUIInstance;
+use crate::ecs_dom::UITreeView;
+
+pub fn role(view: UITreeView<'_, '_>, state: &MountedUIInstance, node: Entity) -> Option<UISemanticRole> {
+    let tag = view.tag(node);
     if state.tables.iter().any(|table| table.view == node) {
         return Some(UISemanticRole::Table);
     }
@@ -14,16 +17,16 @@ pub fn role(state: &MountedUIInstance, node: u32) -> Option<UISemanticRole> {
         return Some(UISemanticRole::Row);
     }
     if state
-        .table_column(node)
+        .table_column(view.world, node)
         .is_some_and(|(table, column)| state.tables[table].columns[column].header == node)
     {
         return Some(UISemanticRole::ColumnHeader);
     }
-    if let Some((view, _)) = state.projected_item(node)
+    if let Some((view_idx, _)) = state.projected_item(node)
         && state
             .tables
             .iter()
-            .any(|table| table.view == state.collection_views[view].element)
+            .any(|table| table.view == state.collection_views[view_idx].element)
     {
         return match tag {
             "tr" => Some(UISemanticRole::Row),
@@ -33,23 +36,16 @@ pub fn role(state: &MountedUIInstance, node: u32) -> Option<UISemanticRole> {
     }
     match tag {
         "table" => return Some(UISemanticRole::Table),
-        "tr" if has_static_table_ancestor(state, node) => return Some(UISemanticRole::Row),
-        "th" if has_static_table_ancestor(state, node) => return Some(header_role(state, node)),
-        "td" if has_static_table_ancestor(state, node) => return Some(UISemanticRole::Cell),
+        "tr" if has_static_table_ancestor(view, state, node) => return Some(UISemanticRole::Row),
+        "th" if has_static_table_ancestor(view, state, node) => return Some(header_role(view, state, node)),
+        "td" if has_static_table_ancestor(view, state, node) => return Some(UISemanticRole::Cell),
         _ => {}
     }
     None
 }
 
-/// The role HTML-AAM gives a static table's `th`. Its `scope` (HTML §4.9.10)
-/// names a row or row group header, or a column or column group header,
-/// outright. A missing or unknown keyword is the automatic state, where the
-/// HTML table model's header rule decides (HTML §4.9.12): a column header
-/// when no data cell covers its rows, else a row header when none covers its
-/// columns, else a cell. Before the table is laid out its grid is unknown,
-/// and such a header is a column header.
-fn header_role(state: &MountedUIInstance, node: u32) -> UISemanticRole {
-    let scope = state.view().value(node, "scope").unwrap_or_default();
+fn header_role(view: UITreeView<'_, '_>, state: &MountedUIInstance, node: Entity) -> UISemanticRole {
+    let scope = view.value(node, "scope").unwrap_or_default();
     let scope_is = |keywords: [&str; 2]| keywords.iter().any(|keyword| scope.eq_ignore_ascii_case(keyword));
     if scope_is(["row", "rowgroup"]) {
         return UISemanticRole::RowHeader;
@@ -58,19 +54,15 @@ fn header_role(state: &MountedUIInstance, node: u32) -> UISemanticRole {
         return UISemanticRole::ColumnHeader;
     }
     let tree = &state.layout_tree;
-    let placed = state
-        .view()
-        .live_node(node)
-        .and_then(|live| live.state().taffy_node)
-        .and_then(|taffy| {
-            let geometry = tree.table_geometry(tree.enclosing_table(taffy)?)?;
-            let header = geometry.cells.iter().find(|slot| slot.node == taffy)?;
-            Some((geometry, header))
-        });
+    let placed = view.taffy_node(node).and_then(|taffy| {
+        let geometry = tree.table_geometry(tree.enclosing_table(taffy)?)?;
+        let header = geometry.cells.iter().find(|slot| slot.node == taffy)?;
+        Some((geometry, header))
+    });
     let Some((geometry, header)) = placed else {
         return UISemanticRole::ColumnHeader;
     };
-    let data = data_cells(state, node);
+    let data = data_cells(view, node);
     let data_covers = |covers: fn(&TableCellSlot, &TableCellSlot) -> bool| {
         geometry
             .cells
@@ -90,27 +82,24 @@ fn overlap(start: u32, length: u32, other: u32, other_length: u32) -> bool {
     start < other + other_length && other < start + length
 }
 
-/// The layout nodes of the data cells (`td`) in the table `node` sits in,
-/// leaving out the tables nested in it.
-fn data_cells(state: &MountedUIInstance, node: u32) -> HashSet<taffy::NodeId> {
-    let view = state.view();
+fn data_cells(view: UITreeView<'_, '_>, node: Entity) -> HashSet<taffy::NodeId> {
     let table = std::iter::successors(view.parent(node), |&parent| view.parent(parent))
-        .find(|&ancestor| view.node(ancestor).tag == "table");
-    let mut pending: Vec<u32> = table.map(|table| view.children(table).to_vec()).unwrap_or_default();
+        .find(|&ancestor| view.tag(ancestor) == "table");
+    let mut pending: Vec<Entity> = table.map(|table| view.children(table).to_vec()).unwrap_or_default();
     let mut cells = HashSet::new();
     while let Some(next) = pending.pop() {
-        match view.node(next).tag.as_str() {
+        match view.tag(next) {
             "table" => {}
-            "td" => cells.extend(view.live_node(next).and_then(|live| live.state().taffy_node)),
+            "td" => cells.extend(view.taffy_node(next)),
             _ => pending.extend_from_slice(view.children(next)),
         }
     }
     cells
 }
 
-fn has_static_table_ancestor(state: &MountedUIInstance, mut node: u32) -> bool {
-    while let Some(parent) = state.view().parent(node) {
-        if state.view().node(parent).tag == "table" {
+fn has_static_table_ancestor(view: UITreeView<'_, '_>, state: &MountedUIInstance, mut node: Entity) -> bool {
+    while let Some(parent) = view.parent(node) {
+        if view.tag(parent) == "table" {
             return !state.tables.iter().any(|table| table.view == parent);
         }
         node = parent;
@@ -118,21 +107,26 @@ fn has_static_table_ancestor(state: &MountedUIInstance, mut node: u32) -> bool {
     false
 }
 
-pub fn info(state: &MountedUIInstance, node: u32) -> Option<WindowAccessibilityTableInfo> {
+pub fn info(view: UITreeView<'_, '_>, state: &MountedUIInstance, node: Entity) -> Option<WindowAccessibilityTableInfo> {
     for table in &state.tables {
-        let Some(view) = state
+        let Some(view_idx) = state
             .collection_views
             .iter()
             .position(|view| view.element == table.view)
         else {
             continue;
         };
-        let Some(projection) = state.collections.projection(view) else {
+        let Some(projection) = state.collections.projection(view_idx) else {
             continue;
         };
         if node == table.view {
             return Some(WindowAccessibilityTableInfo {
-                row_count: Some(state.collection_records(state.collection_views[view].collection)?.len() as u32 + 1),
+                row_count: Some(
+                    state
+                        .collection_records(state.collection_views[view_idx].collection)?
+                        .len() as u32
+                        + 1,
+                ),
                 column_count: Some(table.columns.len() as u32),
                 ..Default::default()
             });
@@ -157,7 +151,10 @@ pub fn info(state: &MountedUIInstance, node: u32) -> Option<WindowAccessibilityT
         }
         for ((_, item), &logical) in projection.mounted.iter().zip(&projection.rows.indices) {
             let root = item.root;
-            let column = table.columns.iter().position(|column| root + column.cell == node);
+            let column = table
+                .columns
+                .iter()
+                .position(|column| item.nodes.get(column.cell as usize) == Some(&node));
             if node == root || column.is_some() {
                 return Some(WindowAccessibilityTableInfo {
                     row_index: Some(logical as u32 + 1),
@@ -167,14 +164,16 @@ pub fn info(state: &MountedUIInstance, node: u32) -> Option<WindowAccessibilityT
             }
         }
     }
-    static_info(state, node)
+    static_info(view, state, node)
 }
 
-/// What a laid-out HTML table, row or cell tells assistive technology: the
-/// table's grid size, a row's index, a cell's slot and spans.
-fn static_info(state: &MountedUIInstance, node: u32) -> Option<WindowAccessibilityTableInfo> {
+fn static_info(
+    view: UITreeView<'_, '_>,
+    state: &MountedUIInstance,
+    node: Entity,
+) -> Option<WindowAccessibilityTableInfo> {
     let tree = &state.layout_tree;
-    let taffy = state.view().live_node(node)?.state().taffy_node?;
+    let taffy = view.taffy_node(node)?;
     match tree.table_box(taffy)?.role {
         TableRole::Table(_) => {
             let geometry = tree.table_geometry(taffy)?;

@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 #[derive(Default)]
-struct TestScrollTracks(Mutex<HashMap<(acacia_core::Entity, u32), UIScrollMotion>>);
+struct TestScrollTracks(Mutex<HashMap<(acacia_core::Entity, Entity), UIScrollMotion>>);
 
 impl acacia_ecs::Resource for TestScrollTracks {}
 
@@ -65,19 +65,19 @@ impl UIMotionHost for TestScrollMotionHost {
         world: &World,
         canvas: acacia_core::Entity,
         _clock: acacia_core::ClockId,
-        node: u32,
+        node: Entity,
         motion: UIScrollMotion,
     ) {
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>() {
             tracks.0.lock().unwrap().insert((canvas, node), motion);
         }
     }
-    fn stop_scroll_motion(&self, world: &World, canvas: acacia_core::Entity, node: u32) {
+    fn stop_scroll_motion(&self, world: &World, canvas: acacia_core::Entity, node: Entity) {
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>() {
             tracks.0.lock().unwrap().remove(&(canvas, node));
         }
     }
-    fn scroll_motion(&self, world: &World, canvas: acacia_core::Entity, node: u32) -> Option<UIScrollMotion> {
+    fn scroll_motion(&self, world: &World, canvas: acacia_core::Entity, node: Entity) -> Option<UIScrollMotion> {
         world
             .resources()
             .borrow::<TestScrollTracks>()?
@@ -87,14 +87,14 @@ impl UIMotionHost for TestScrollMotionHost {
             .get(&(canvas, node))
             .copied()
     }
-    fn set_scroll_motion_wrote(&self, world: &World, canvas: acacia_core::Entity, node: u32, wrote: [f32; 2]) {
+    fn set_scroll_motion_wrote(&self, world: &World, canvas: acacia_core::Entity, node: Entity, wrote: [f32; 2]) {
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>()
             && let Some(motion) = tracks.0.lock().unwrap().get_mut(&(canvas, node))
         {
             motion.wrote = wrote;
         }
     }
-    fn disable_scroll_motion_merge(&self, world: &World, canvas: acacia_core::Entity, node: u32) {
+    fn disable_scroll_motion_merge(&self, world: &World, canvas: acacia_core::Entity, node: Entity) {
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>()
             && let Some(motion) = tracks.0.lock().unwrap().get_mut(&(canvas, node))
         {
@@ -106,7 +106,7 @@ impl UIMotionHost for TestScrollMotionHost {
         world: &World,
         canvas: acacia_core::Entity,
         only_smooth: bool,
-        out: &mut Vec<(u32, UIScrollMotion)>,
+        out: &mut Vec<(Entity, UIScrollMotion)>,
     ) {
         out.clear();
         if let Some(tracks) = world.resources().borrow::<TestScrollTracks>() {

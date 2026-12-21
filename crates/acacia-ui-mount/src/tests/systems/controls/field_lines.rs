@@ -2,20 +2,22 @@
 //! `text-align` names, measured line by line, wherever on the canvas the field
 //! sits. The caret and a press both read the line from there.
 
+use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_text::ShapedLine;
+use acacia_text::{ShapedLine, TextFieldState};
 
-use crate::mounted::UIDocumentStore;
+use crate::components::UIControlState;
+use crate::ecs_dom::UIWorldViews;
 use crate::systems::controls::field_scroll::field_scroll;
 use crate::systems::controls::{text_input_caret_rect, text_input_hit};
 use crate::systems::coordinates::field_clip_rect;
 use crate::systems::{ui_layout_system, ui_style_resolution_system, ui_text_shaping_system};
-use crate::test_support::systems::{canvas, input_canvas, node_index};
+use crate::test_support::systems::{canvas, input_canvas, node_index, with_canvas_mut};
 
 /// Mount `field`, a 200x60 box at `top` with no padding or border, aligned
 /// `align`, write `value` into it with the caret after the value, and lay the
 /// canvas out again.
-fn holding(field: &str, top: f32, align: &str, value: &str) -> (World, acacia_core::Entity, u32) {
+fn holding(field: &str, top: f32, align: &str, value: &str) -> (World, Entity, Entity) {
     let html = format!(
         r#"<style>
         html, body {{ width:100%; height:100%; margin:0; padding:0; position:relative; }}
@@ -25,15 +27,15 @@ fn holding(field: &str, top: f32, align: &str, value: &str) -> (World, acacia_co
     );
     let (mut world, entity) = input_canvas(&html, 300, 300);
     let node = node_index(&world, entity, "#f");
-    {
-        let state = world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
-            .expect("the canvas is mounted");
-        let mut live = state.live_node_mut(node).expect("field is live");
-        assert_eq!(live.write_text(value), Ok(true));
-        live.text_field_mut().seat_after(value);
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        assert_eq!(state.write_text_slot(world, node, value), Ok(true));
+        world
+            .get_component_mut::<UIControlState>(node)
+            .expect("field is live")
+            .text_field
+            .get_or_insert_with(TextFieldState::default)
+            .seat_after(value);
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     ui_text_shaping_system(&mut world);
@@ -52,7 +54,7 @@ fn reach(line: &ShapedLine) -> f32 {
 fn a_right_aligned_field_ends_its_line_on_its_right_edge() {
     let (world, entity, field) = holding(r#"<input id="f">"#, 0.0, "right", "abc");
     let state = canvas(&world, entity);
-    let caret = text_input_caret_rect(&state, field).expect("a laid out field has a caret");
+    let caret = text_input_caret_rect(&world, &state, field).expect("a laid out field has a caret");
     assert!(
         (caret.x - 200.0).abs() < 1e-3,
         "the caret after the value stands on the right edge, at {}",
@@ -64,17 +66,18 @@ fn a_right_aligned_field_ends_its_line_on_its_right_edge() {
 fn a_press_on_a_line_of_a_field_low_on_the_canvas_reads_that_line() {
     let (world, entity, field) = holding(r#"<textarea id="f"></textarea>"#, 100.0, "right", "a\nabcdefgh");
     let state = canvas(&world, entity);
-    let lines = &state.shaped_text[&field].lines;
+    let shaped = state.shaped_text(&world, field).expect("field is shaped");
+    let lines = &shaped.lines;
     assert_eq!(lines.len(), 2, "the value breaks into two lines");
     let (short, long) = (reach(&lines[0]), reach(&lines[1]));
     assert!(long > short + 20.0, "the second line is the longer: {short} and {long}");
 
-    let first = text_input_hit(&state, field, [200.0 - short + 1.0, 112.0]).expect("the field is laid out");
+    let first = text_input_hit(&world, &state, field, [200.0 - short + 1.0, 112.0]).expect("the field is laid out");
     assert_eq!(
         first.offset, 0,
         "a press just inside the short line lands before its text"
     );
-    let second = text_input_hit(&state, field, [200.0 - long + 1.0, 136.0]).expect("the field is laid out");
+    let second = text_input_hit(&world, &state, field, [200.0 - long + 1.0, 136.0]).expect("the field is laid out");
     assert_eq!(
         second.offset, 2,
         "a press just inside the long line lands after the break"
@@ -82,17 +85,16 @@ fn a_press_on_a_line_of_a_field_low_on_the_canvas_reads_that_line() {
 }
 
 /// Focus `field` with its caret seated after `before`.
-fn focus_after(world: &mut World, entity: acacia_core::Entity, field: u32, before: &str) {
-    let state = world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .expect("the canvas is mounted");
-    state.focused_node = Some(field);
-    state
-        .live_node_mut(field)
-        .expect("field is live")
-        .text_field_mut()
-        .seat_after(before);
+fn focus_after(world: &mut World, entity: Entity, field: Entity, before: &str) {
+    with_canvas_mut(world, entity, |world, state| {
+        state.focused_node = Some(field);
+        world
+            .get_component_mut::<UIControlState>(field)
+            .expect("field is live")
+            .text_field
+            .get_or_insert_with(TextFieldState::default)
+            .seat_after(before);
+    });
 }
 
 const CONTENT: acacia_core::Rect = acacia_core::Rect {
@@ -113,39 +115,46 @@ fn a_focused_textarea_scrolls_down_to_the_line_its_caret_is_on() {
     focus_after(&mut world, entity, field, value);
     let state = canvas(&world, entity);
     assert_eq!(
-        field_scroll(&state, field, &CONTENT),
+        field_scroll(UIWorldViews::new(&world).tree(&state), &state, field, &CONTENT),
         [0.0, 60.0],
         "five 24px lines end 60px below a 60px box"
     );
-    let caret = text_input_caret_rect(&state, field).expect("a laid out field has a caret");
+    let caret = text_input_caret_rect(&world, &state, field).expect("a laid out field has a caret");
     assert_eq!(
         caret.y + caret.height,
         60.0,
         "the caret's line ends on the box's bottom"
     );
-    let hit = text_input_hit(&state, field, [1.0, 59.0]).expect("the field is laid out");
+    let hit = text_input_hit(&world, &state, field, [1.0, 59.0]).expect("the field is laid out");
     assert_eq!(hit.offset, 8, "a press low in the box lands on the last line");
     drop(state);
 
     focus_after(&mut world, entity, field, "1\n2");
-    assert_eq!(
-        field_scroll(&canvas(&world, entity), field, &CONTENT),
-        [0.0, 0.0],
-        "the second line is in view from the top"
-    );
+    {
+        let state = canvas(&world, entity);
+        assert_eq!(
+            field_scroll(UIWorldViews::new(&world).tree(&state), &state, field, &CONTENT),
+            [0.0, 0.0],
+            "the second line is in view from the top"
+        );
+    }
     focus_after(&mut world, entity, field, "1\n2\n3\n4");
-    assert_eq!(field_scroll(&canvas(&world, entity), field, &CONTENT), [0.0, 36.0]);
+    {
+        let state = canvas(&world, entity);
+        assert_eq!(
+            field_scroll(UIWorldViews::new(&world).tree(&state), &state, field, &CONTENT),
+            [0.0, 36.0]
+        );
+    }
 
-    let state = world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .expect("the canvas is mounted");
-    state.focused_node = None;
-    assert_eq!(
-        field_scroll(state, field, &CONTENT),
-        [0.0, 0.0],
-        "a field without focus shows its text from the start"
-    );
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.focused_node = None;
+        assert_eq!(
+            field_scroll(UIWorldViews::new(world).tree(state), state, field, &CONTENT),
+            [0.0, 0.0],
+            "a field without focus shows its text from the start"
+        );
+    });
 }
 
 /// A field of one line scrolls across to keep its caret's right edge on the
@@ -156,10 +165,15 @@ fn a_single_line_field_scrolls_across_only() {
     let (mut world, entity, field) = holding(r#"<input id="f">"#, 0.0, "left", value);
     focus_after(&mut world, entity, field, value);
     let state = canvas(&world, entity);
-    let [across, down] = field_scroll(&state, field, &acacia_core::Rect { height: 4.0, ..CONTENT });
+    let [across, down] = field_scroll(
+        UIWorldViews::new(&world).tree(&state),
+        &state,
+        field,
+        &acacia_core::Rect { height: 4.0, ..CONTENT },
+    );
     assert!(across > 0.0, "the line is wider than the box");
     assert_eq!(down, 0.0);
-    let caret = text_input_caret_rect(&state, field).expect("a laid out field has a caret");
+    let caret = text_input_caret_rect(&world, &state, field).expect("a laid out field has a caret");
     assert!(
         (caret.x + caret.width - 200.0).abs() < 1e-3,
         "the caret ends on the right edge, at {}",
@@ -182,15 +196,13 @@ fn a_field_clips_its_text_to_its_content_box() {
         </style><textarea id="area"></textarea><input id="line"><div id="plain">x</div>"#;
     let (world, entity) = input_canvas(html, 300, 300);
     let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     let clip = |selector: &str| {
         let idx = node_index(&world, entity, selector);
-        let node = state
-            .view()
-            .live_node(idx)
-            .and_then(|live| live.state().taffy_node)
-            .expect("laid out");
-        let border = state.layout_rect(idx).expect("laid out");
-        field_clip_rect(state.view(), &state.layout_tree, idx, node, border)
+        let node = view.taffy_node(idx).expect("laid out");
+        let border = state.layout_rect(&world, idx).expect("laid out");
+        field_clip_rect(view, &state.layout_tree, idx, node, border)
     };
     assert_eq!(
         clip("#area"),
@@ -216,7 +228,9 @@ fn a_field_draws_its_selection_inside_its_clip_and_its_caret_whole() {
     let value = "1\n2\n3\n4\n5";
     let (world, entity, field) = holding(r#"<textarea id="f"></textarea>"#, 0.0, "left", value);
     let state = canvas(&world, entity);
-    let shaped = &state.shaped_text[&field];
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
+    let shaped = view.shaped_text(field).expect("field is shaped");
     let layout = crate::systems::controls::field_scroll::scrolled(&CONTENT, [0.0, 60.0]);
     let clip = acacia_core::Rect {
         x: 2.0,
@@ -237,7 +251,7 @@ fn a_field_draws_its_selection_inside_its_clip_and_its_caret_whole() {
             composition_range: None,
             clip,
         };
-        crate::systems::controls::append_control_parts(&mut geo, state.view(), field, &CONTENT, &layout, input, 1.0);
+        crate::systems::controls::append_control_parts(&mut geo, view, field, &CONTENT, &layout, input, 1.0);
         geo.control_rects
             .iter()
             .map(|rect| (rect.position, rect.size))
@@ -263,25 +277,18 @@ fn a_field_draws_its_selection_inside_its_clip_and_its_caret_whole() {
 #[test]
 fn selection_only_field_edit_marks_paint_dirty_without_rewriting_text() {
     let (mut world, entity, field) = holding(r#"<input id="f">"#, 0.0, "left", "abc");
-    let state = world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .expect("the canvas is mounted");
-    state
-        .live_node_mut(field)
-        .expect("field is live")
-        .clear_dirty(acacia_ui_layout::DirtyFlags::all());
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.clear_dirty(world, field, acacia_ui_layout::DirtyFlags::all());
 
-    let change = crate::systems::controls::field_edit::apply_op(state, field, acacia_text::TextFieldOp::SelectAll);
-    assert!(change.value.is_none());
-    assert!(change.selection_moved);
-    assert!(
-        state
-            .view()
-            .live_node(field)
-            .expect("field is live")
-            .state()
-            .dirty
-            .contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY)
-    );
+        let change =
+            crate::systems::controls::field_edit::apply_op(world, state, field, acacia_text::TextFieldOp::SelectAll);
+        assert!(change.value.is_none());
+        assert!(change.selection_moved);
+        assert!(
+            UIWorldViews::new(world)
+                .tree(state)
+                .dirty(field)
+                .contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY)
+        );
+    });
 }

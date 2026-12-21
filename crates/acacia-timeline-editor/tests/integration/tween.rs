@@ -126,9 +126,14 @@ fn every_tween_kind_button_creates_its_native_clip() {
 fn collection_point(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, child: &str) -> [f32; 2] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let collection = document.element_handle(collection).unwrap();
+    let collection = document.element_handle(&app.world, collection).unwrap();
     let element = document
-        .collection_item_handle(collection, &acacia_ui_mount::UISelectionKey::Text(key.into()), child)
+        .collection_item_handle(
+            &app.world,
+            collection,
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
+            child,
+        )
         .unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [rect.x + rect.width.get() / 2., rect.y + rect.height.get() / 2.]
@@ -177,11 +182,13 @@ fn nested_tween_insert_move_remove_use_parent_local_time() {
     let source = {
         let store = app.world.resource::<UIDocumentStore>();
         let doc = store.get(entity).unwrap();
-        acacia_ui_mount::UIActionSource::new(
-            doc,
-            doc.resolve(doc.element_handle("timeline-tween-offset").unwrap())
-                .unwrap(),
-        )
+        let node = doc
+            .resolve(
+                &app.world,
+                doc.element_handle(&app.world, "timeline-tween-offset").unwrap(),
+            )
+            .unwrap();
+        acacia_ui_mount::UIActionSource::new(&app.world, doc, node)
     };
     type_field(&mut app, entity, &source, "1.25");
     button(&mut app, entity, "insert");
@@ -201,9 +208,12 @@ fn nested_tween_insert_move_remove_use_parent_local_time() {
     let scale = {
         let store = app.world.resource::<UIDocumentStore>();
         let doc = store.get(entity).unwrap();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, doc, doc.element_handle("timeline-ruler").unwrap())
-                .unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(
+            &app.world,
+            doc,
+            doc.element_handle(&app.world, "timeline-ruler").unwrap(),
+        )
+        .unwrap();
         (rect.width.get() - 196.) / view.duration
     };
     let end = [start[0] + scale * 0.25, start[1]];

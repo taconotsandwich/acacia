@@ -356,8 +356,14 @@ fn canvas_clock_defaults_by_space_and_round_trips_override() {
 
 /// Mount a tree the runtime built itself, so the dirty column it owns can be
 /// asked what one change cost.
-fn mount(dom: acacia_ui_core::dom::DomTree) -> acacia_ui_mount::mounted::MountedUIInstance {
-    acacia_ui_mount::mounted::MountedUIInstance::new(
+fn mount(
+    world: &mut acacia_ecs::World,
+    dom: acacia_ui_core::dom::DomTree,
+) -> acacia_ui_mount::mounted::MountedUIInstance {
+    let canvas = world.spawn();
+    acacia_ui_mount::mounted::MountedUIInstance::mount(
+        world,
+        canvas,
         std::sync::Arc::new(acacia_ui_mount::test_support::from_dom(dom, Vec::new())),
         None,
     )
@@ -365,43 +371,60 @@ fn mount(dom: acacia_ui_core::dom::DomTree) -> acacia_ui_mount::mounted::Mounted
 
 /// Every node a fresh mount holds is dirty; clear the column so a single mark
 /// is the only thing in it.
-fn settle(state: &mut acacia_ui_mount::mounted::MountedUIInstance) {
-    state.for_each_live_node_mut(|mut node| {
-        node.clear_dirty(DirtyFlags::all());
-    });
+fn settle(world: &mut acacia_ecs::World, state: &mut acacia_ui_mount::mounted::MountedUIInstance) {
+    let nodes: Vec<acacia_core::Entity> = {
+        let views = acacia_ui_mount::UIWorldViews::new(world);
+        views.tree(state).pre_order().collect()
+    };
+    for node in nodes {
+        state.clear_dirty(world, node, DirtyFlags::all());
+    }
 }
 
-fn dirty(state: &acacia_ui_mount::mounted::MountedUIInstance, node: u32) -> DirtyFlags {
-    state.view().live_node(node).unwrap().state().dirty
+fn dirty(
+    world: &acacia_ecs::World,
+    state: &acacia_ui_mount::mounted::MountedUIInstance,
+    node: acacia_core::Entity,
+) -> DirtyFlags {
+    acacia_ui_mount::UIWorldViews::new(world).tree(state).dirty(node)
 }
 
 #[test]
 fn mounted_dirty_propagation() {
     let mut dom = acacia_ui_core::dom::DomTree::new();
-    let child = dom.add_node(0, "div");
-    let grandchild = dom.add_node(child, "span");
-    let mut state = mount(dom);
+    let child_dom = dom.add_node(0, "div");
+    let _ = dom.add_node(child_dom, "span");
+    let mut world = acacia_ecs::World::new();
+    let mut state = mount(&mut world, dom);
+    let (root, child, grandchild) = {
+        let views = acacia_ui_mount::UIWorldViews::new(&world);
+        let view = views.tree(&state);
+        let root = view.root();
+        let child = view.children(root)[0];
+        let grandchild = view.children(child)[0];
+        (root, child, grandchild)
+    };
 
     // Clear all dirty flags first
-    settle(&mut state);
+    settle(&mut world, &mut state);
 
     // Mark grandchild PAINT_DIRTY -- this should NOT propagate layout to ancestors
-    state.live_node_mut(grandchild).unwrap().mark_dirty(DirtyFlags::PAINT_DIRTY);
-    assert!(dirty(&state, grandchild).contains(DirtyFlags::PAINT_DIRTY));
-    assert!(!dirty(&state, child).contains(DirtyFlags::LAYOUT_DIRTY));
+    state.mark_dirty_slot(&mut world, grandchild, DirtyFlags::PAINT_DIRTY);
+    assert!(dirty(&world, &state, grandchild).contains(DirtyFlags::PAINT_DIRTY));
+    assert!(!dirty(&world, &state, child).contains(DirtyFlags::LAYOUT_DIRTY));
 
     // Clear again
-    settle(&mut state);
+    settle(&mut world, &mut state);
 
     // Mark grandchild LAYOUT_DIRTY -- this SHOULD propagate up
-    state.live_node_mut(grandchild).unwrap().mark_dirty(DirtyFlags::LAYOUT_DIRTY);
-    assert!(dirty(&state, grandchild).contains(DirtyFlags::LAYOUT_DIRTY));
+    state.mark_dirty_slot(&mut world, grandchild, DirtyFlags::LAYOUT_DIRTY);
+    assert!(dirty(&world, &state, grandchild).contains(DirtyFlags::LAYOUT_DIRTY));
     assert!(
-        dirty(&state, child).contains(DirtyFlags::LAYOUT_DIRTY),
+        dirty(&world, &state, child).contains(DirtyFlags::LAYOUT_DIRTY),
         "parent should have LAYOUT_DIRTY propagated from child"
     );
     assert!(
-        dirty(&state, 0).contains(DirtyFlags::LAYOUT_DIRTY),
+        dirty(&world, &state, root).contains(DirtyFlags::LAYOUT_DIRTY),
         "root should have LAYOUT_DIRTY propagated from grandchild"
     );
 }
@@ -411,18 +434,26 @@ fn mounted_dirty_propagation() {
 #[test]
 fn marking_one_instance_leaves_another_mount_of_the_document_clean() {
     let mut dom = acacia_ui_core::dom::DomTree::new();
-    let child = dom.add_node(0, "div");
+    let _ = dom.add_node(0, "div");
     let document = std::sync::Arc::new(acacia_ui_mount::test_support::from_dom(dom, Vec::new()));
-    let mut first = acacia_ui_mount::mounted::MountedUIInstance::new(document.clone(), None);
-    let mut second = acacia_ui_mount::mounted::MountedUIInstance::new(document, None);
-    settle(&mut first);
-    settle(&mut second);
+    let mut world = acacia_ecs::World::new();
+    let first_canvas = world.spawn();
+    let second_canvas = world.spawn();
+    let mut first =
+        acacia_ui_mount::mounted::MountedUIInstance::mount(&mut world, first_canvas, document.clone(), None);
+    let mut second = acacia_ui_mount::mounted::MountedUIInstance::mount(&mut world, second_canvas, document, None);
+    let child = {
+        let views = acacia_ui_mount::UIWorldViews::new(&world);
+        views.tree(&first).children(first.root())[0]
+    };
+    settle(&mut world, &mut first);
+    settle(&mut world, &mut second);
 
-    first.live_node_mut(child).unwrap().mark_dirty(DirtyFlags::LAYOUT_DIRTY);
+    first.mark_dirty_slot(&mut world, child, DirtyFlags::LAYOUT_DIRTY);
 
-    assert!(dirty(&first, child).contains(DirtyFlags::LAYOUT_DIRTY));
+    assert!(dirty(&world, &first, child).contains(DirtyFlags::LAYOUT_DIRTY));
     assert!(
-        !second.any_dirty(DirtyFlags::all()),
+        !second.any_dirty(&world, DirtyFlags::all()),
         "the other mount of the same document was not marked"
     );
 }
@@ -470,41 +501,50 @@ fn dirty_propagation_10k_nodes_no_stack_overflow() {
 
     // Build a chain of 10,000 nodes: root -> n1 -> n2 -> ... -> n10000
     let mut parent = 0u32; // root
-    let mut deepest = 0u32;
     for _ in 0..10_000 {
-        let child = dom.add_node(parent, "div");
-        parent = child;
-        deepest = child;
+        parent = dom.add_node(parent, "div");
     }
 
-    let mut state = mount(dom);
+    let mut world = acacia_ecs::World::new();
+    let mut state = mount(&mut world, dom);
+    let root = state.root();
+    let deepest = {
+        let views = acacia_ui_mount::UIWorldViews::new(&world);
+        let view = views.tree(&state);
+        let mut cursor = root;
+        while let Some(&next) = view.children(cursor).first() {
+            cursor = next;
+        }
+        cursor
+    };
 
     // Clear all dirty flags
-    settle(&mut state);
+    settle(&mut world, &mut state);
 
     // Mark deepest node LAYOUT_DIRTY
-    state.live_node_mut(deepest).unwrap().mark_dirty(DirtyFlags::LAYOUT_DIRTY);
+    state.mark_dirty_slot(&mut world, deepest, DirtyFlags::LAYOUT_DIRTY);
 
     // The deepest node should have LAYOUT_DIRTY
     assert!(
-        dirty(&state, deepest).contains(DirtyFlags::LAYOUT_DIRTY),
+        dirty(&world, &state, deepest).contains(DirtyFlags::LAYOUT_DIRTY),
         "deepest node should have LAYOUT_DIRTY"
     );
 
     // All ancestors up to root should have LAYOUT_DIRTY
-    let mut current = state.dom().node(deepest).parent;
-    while let Some(idx) = current {
+    let views = acacia_ui_mount::UIWorldViews::new(&world);
+    let view = views.tree(&state);
+    let mut current = view.parent(deepest);
+    while let Some(ancestor) = current {
         assert!(
-            dirty(&state, idx).contains(DirtyFlags::LAYOUT_DIRTY),
-            "ancestor node {} should have LAYOUT_DIRTY propagated",
-            idx
+            view.dirty(ancestor).contains(DirtyFlags::LAYOUT_DIRTY),
+            "ancestor node {ancestor:?} should have LAYOUT_DIRTY propagated"
         );
-        current = state.dom().node(idx).parent;
+        current = view.parent(ancestor);
     }
 
     // Root should have it too
     assert!(
-        dirty(&state, 0).contains(DirtyFlags::LAYOUT_DIRTY),
+        view.dirty(root).contains(DirtyFlags::LAYOUT_DIRTY),
         "root should have LAYOUT_DIRTY propagated from deepest node"
     );
 }
@@ -521,17 +561,23 @@ fn display_none_skips_painting() {
     // should never produce geometry. We test at the geometry cache level:
     // a node with display: none should not get cached geometry after a paint pass.
     let mut dom = acacia_ui_core::dom::DomTree::new();
-    let child = dom.add_node(0, "div");
-    let mut state = mount(dom);
+    let _ = dom.add_node(0, "div");
+    let mut world = acacia_ecs::World::new();
+    let mut state = mount(&mut world, dom);
+    let child = {
+        let views = acacia_ui_mount::UIWorldViews::new(&world);
+        views.tree(&state).children(state.root())[0]
+    };
 
     // Mark the child hidden, which resolves to display: none via UA [hidden].
-    assert!(state.live_node_mut(child).unwrap().set_hidden(true));
+    assert!(state.set_hidden_slot(&mut world, child, true));
     acacia_ui_mount::systems::style::resolve_styles_for_canvas(
+        &mut world,
         &mut state,
         acacia_ui_style::MediaEnvironment::default(),
         0.0,
     );
-    assert_eq!(state.style(child).display, Display::None);
+    assert_eq!(state.style(&world, child).display, Display::None);
 
     // The paint system skips display:none nodes before emitting any geometry.
     // We verify by checking that emit_node_geometry for a display:none node
@@ -599,17 +645,18 @@ fn geometry_cache_replay_produces_identical_geometry() {
         outline_rects: vec![],
         ..Default::default()
     };
-    cache.insert(0, geo.clone());
+    let node = acacia_core::Entity::new(0, 1);
+    cache.insert(node, geo.clone());
 
     // First retrieval
-    let first = cache.get(0).expect("should exist");
+    let first = cache.get(node).expect("should exist");
     assert_eq!(first.rects.len(), 2);
     assert_eq!(first.rects[0].position, [10.0, 20.0]);
     assert_eq!(first.rects[0].size, [100.0, 50.0]);
     assert_eq!(first.rects[1].position, [30.0, 40.0]);
 
     // Second retrieval (simulating a second frame) should be identical
-    let second = cache.get(0).expect("should still exist");
+    let second = cache.get(node).expect("should still exist");
     assert_eq!(first.rects.len(), second.rects.len());
     for (a, b) in first.rects.iter().zip(second.rects.iter()) {
         assert_eq!(
@@ -635,31 +682,41 @@ fn geometry_cache_replay_produces_identical_geometry() {
 #[test]
 fn style_dirty_propagates_to_descendants() {
     let mut dom = acacia_ui_core::dom::DomTree::new();
-    let child = dom.add_node(0, "div");
-    let grandchild = dom.add_node(child, "span");
-    let great_grandchild = dom.add_node(grandchild, "p");
-    let mut state = mount(dom);
+    let child_dom = dom.add_node(0, "div");
+    let grandchild_dom = dom.add_node(child_dom, "span");
+    let _ = dom.add_node(grandchild_dom, "p");
+    let mut world = acacia_ecs::World::new();
+    let mut state = mount(&mut world, dom);
+    let (root, child, grandchild, great_grandchild) = {
+        let views = acacia_ui_mount::UIWorldViews::new(&world);
+        let view = views.tree(&state);
+        let root = view.root();
+        let child = view.children(root)[0];
+        let grandchild = view.children(child)[0];
+        let great_grandchild = view.children(grandchild)[0];
+        (root, child, grandchild, great_grandchild)
+    };
 
     // Clear all dirty flags
-    settle(&mut state);
+    settle(&mut world, &mut state);
 
     // Mark root STYLE_DIRTY -- should propagate down to all descendants
-    state.live_node_mut(0).unwrap().mark_dirty(DirtyFlags::STYLE_DIRTY);
+    state.mark_dirty_slot(&mut world, root, DirtyFlags::STYLE_DIRTY);
 
     assert!(
-        dirty(&state, 0).contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&world, &state, root).contains(DirtyFlags::STYLE_DIRTY),
         "root should have STYLE_DIRTY"
     );
     assert!(
-        dirty(&state, child).contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&world, &state, child).contains(DirtyFlags::STYLE_DIRTY),
         "child should have STYLE_DIRTY propagated from root"
     );
     assert!(
-        dirty(&state, grandchild).contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&world, &state, grandchild).contains(DirtyFlags::STYLE_DIRTY),
         "grandchild should have STYLE_DIRTY propagated from root"
     );
     assert!(
-        dirty(&state, great_grandchild).contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&world, &state, great_grandchild).contains(DirtyFlags::STYLE_DIRTY),
         "great-grandchild should have STYLE_DIRTY propagated from root"
     );
 }
@@ -667,27 +724,36 @@ fn style_dirty_propagates_to_descendants() {
 #[test]
 fn style_dirty_propagates_wide_tree() {
     let mut dom = acacia_ui_core::dom::DomTree::new();
-    let mut leaves = Vec::new();
     for _ in 0..512 {
         let branch = dom.add_node(0, "div");
         for _ in 0..4 {
-            leaves.push(dom.add_node(branch, "span"));
+            let _ = dom.add_node(branch, "span");
         }
     }
 
-    let mut state = mount(dom);
-    settle(&mut state);
+    let mut world = acacia_ecs::World::new();
+    let mut state = mount(&mut world, dom);
+    let root = state.root();
+    let leaves: Vec<acacia_core::Entity> = {
+        let views = acacia_ui_mount::UIWorldViews::new(&world);
+        let view = views.tree(&state);
+        view.children(root)
+            .iter()
+            .flat_map(|&branch| view.children(branch).iter().copied())
+            .collect()
+    };
+    settle(&mut world, &mut state);
 
-    state.live_node_mut(0).unwrap().mark_dirty(DirtyFlags::STYLE_DIRTY);
+    state.mark_dirty_slot(&mut world, root, DirtyFlags::STYLE_DIRTY);
 
     assert!(
-        dirty(&state, 0).contains(DirtyFlags::STYLE_DIRTY),
+        dirty(&world, &state, root).contains(DirtyFlags::STYLE_DIRTY),
         "root should have STYLE_DIRTY"
     );
     for leaf in leaves {
         assert!(
-            dirty(&state, leaf).contains(DirtyFlags::STYLE_DIRTY),
-            "leaf node {leaf} should have STYLE_DIRTY propagated from root"
+            dirty(&world, &state, leaf).contains(DirtyFlags::STYLE_DIRTY),
+            "leaf node {leaf:?} should have STYLE_DIRTY propagated from root"
         );
     }
 }

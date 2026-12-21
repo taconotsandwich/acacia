@@ -310,8 +310,8 @@ impl HierarchyFixture {
     fn visible(&self, element: &str) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        let element = document.element_handle(element).unwrap();
-        !acacia_ui_mount::presentation_hidden(document, element).unwrap()
+        let element = document.element_handle(&self.app.world, element).unwrap();
+        !acacia_ui_mount::presentation_hidden(&self.app.world, document, element).unwrap()
     }
 
     /// Where each wire crossing window column `x` takes a press, found through
@@ -320,7 +320,8 @@ impl HierarchyFixture {
         let canvas = {
             let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(self.entity).unwrap();
-            rect(&self.app, self.entity, document.element_handle("graph-canvas").unwrap())
+            let canvas = document.element_handle(&self.app.world, "graph-canvas").unwrap();
+            rect(&self.app, self.entity, canvas)
         };
         let view = {
             let state = self.thread.handle().read();
@@ -393,7 +394,7 @@ fn double_clicking_a_container_enters_it_and_the_crumbs_and_up_button_walk_back(
         store
             .get(fixture.entity)
             .unwrap()
-            .element_handle("graph-region-up")
+            .element_handle(&fixture.app.world, "graph-region-up")
             .unwrap()
     };
     let point = fixture.center(up);

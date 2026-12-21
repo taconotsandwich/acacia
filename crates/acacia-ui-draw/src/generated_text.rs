@@ -32,10 +32,10 @@ pub(super) fn emit_own_text_geometry(
 /// drawn. It draws only itself -- a derived box holds no children.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn paint_generated_box(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     generated: &GeneratedBoxes,
     layout_tree: &LayoutTree,
-    owner: u32,
+    owner: Entity,
     slot: PseudoElement,
     coordinates: NodeCoordinates,
     replay_opacity: f32,

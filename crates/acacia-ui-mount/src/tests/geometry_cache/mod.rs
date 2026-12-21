@@ -2,7 +2,8 @@ use super::*;
 #[test]
 fn insert_and_get() {
     let mut cache = GeometryCache::new();
-    assert!(cache.get(0).is_none());
+    let entity = Entity::new(0, 1);
+    assert!(cache.get(entity).is_none());
 
     let geo = NodeGeometry {
         rects: vec![UIRectInstance {
@@ -14,9 +15,9 @@ fn insert_and_get() {
         }],
         ..Default::default()
     };
-    cache.insert(0, geo);
+    cache.insert(entity, geo);
 
-    let retrieved = cache.get(0).expect("should exist after insert");
+    let retrieved = cache.get(entity).expect("should exist after insert");
     assert_eq!(retrieved.rects.len(), 1);
     assert_eq!(retrieved.rects[0].position, [10.0, 20.0]);
     assert!(retrieved.shadows.is_empty());
@@ -27,22 +28,26 @@ fn insert_and_get() {
 #[test]
 fn remove_entry() {
     let mut cache = GeometryCache::new();
-    cache.insert(5, NodeGeometry::default());
-    assert!(cache.get(5).is_some());
-    cache.remove(5);
-    assert!(cache.get(5).is_none());
+    let entity = Entity::new(5, 1);
+    cache.insert(entity, NodeGeometry::default());
+    assert!(cache.get(entity).is_some());
+    cache.remove(entity);
+    assert!(cache.get(entity).is_none());
 }
 
 #[test]
 fn clear_all() {
     let mut cache = GeometryCache::new();
-    cache.insert(0, NodeGeometry::default());
-    cache.insert(1, NodeGeometry::default());
-    cache.insert(2, NodeGeometry::default());
+    let e0 = Entity::new(0, 1);
+    let e1 = Entity::new(1, 1);
+    let e2 = Entity::new(2, 1);
+    cache.insert(e0, NodeGeometry::default());
+    cache.insert(e1, NodeGeometry::default());
+    cache.insert(e2, NodeGeometry::default());
     cache.clear();
-    assert!(cache.get(0).is_none());
-    assert!(cache.get(1).is_none());
-    assert!(cache.get(2).is_none());
+    assert!(cache.get(e0).is_none());
+    assert!(cache.get(e1).is_none());
+    assert!(cache.get(e2).is_none());
 }
 
 #[test]
@@ -233,6 +238,7 @@ fn replay_with_opacity_one_is_identity() {
 #[test]
 fn overwrite_existing() {
     let mut cache = GeometryCache::new();
+    let entity = Entity::new(3, 1);
     let geo1 = NodeGeometry {
         rects: vec![UIRectInstance {
             position: [0.0; 2],
@@ -243,8 +249,8 @@ fn overwrite_existing() {
         }],
         ..Default::default()
     };
-    cache.insert(3, geo1);
-    assert_eq!(cache.get(3).unwrap().rects.len(), 1);
+    cache.insert(entity, geo1);
+    assert_eq!(cache.get(entity).unwrap().rects.len(), 1);
 
     let geo2 = NodeGeometry {
         rects: vec![
@@ -265,6 +271,6 @@ fn overwrite_existing() {
         ],
         ..Default::default()
     };
-    cache.insert(3, geo2);
-    assert_eq!(cache.get(3).unwrap().rects.len(), 2);
+    cache.insert(entity, geo2);
+    assert_eq!(cache.get(entity).unwrap().rects.len(), 2);
 }

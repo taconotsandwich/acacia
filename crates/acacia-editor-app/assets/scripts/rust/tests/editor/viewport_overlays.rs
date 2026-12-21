@@ -124,16 +124,16 @@ fn panel(app: &App, entity: acacia_core::Entity) -> (bool, UIElementRect) {
 fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, UIElementRect) {
     let store = app.world.resource::<UIDocumentStore>();
     let shell = store.get(entity).unwrap();
-    let view = shell.element_handle("viewport-overlays").unwrap();
+    let view = shell.element_handle(&app.world, "viewport-overlays").unwrap();
     let key = UISelectionKey::Text(overlay.into());
     let item = shell
-        .collection_item_handle(view, &key, "viewport-overlay")
+        .collection_item_handle(&app.world, view, &key, "viewport-overlay")
         .expect("the overlay has a panel in the viewport");
     let content = shell
-        .collection_item_handle(view, &key, "viewport-overlay-content")
+        .collection_item_handle(&app.world, view, &key, "viewport-overlay-content")
         .unwrap();
     (
-        !acacia_ui_mount::presentation_hidden(shell, item).unwrap(),
+        !acacia_ui_mount::presentation_hidden(&app.world, shell, item).unwrap(),
         acacia_ui_mount::presentation_element_rect(&app.world, shell, content).unwrap(),
     )
 }
@@ -152,18 +152,26 @@ fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, U
     let store = app.world.resource::<UIDocumentStore>();
     let (canvas, document) = store
         .iter()
-        .find(|(_, document)| document.element_handle(root).is_some())
+        .find(|(_, document)| document.element_handle(&app.world, root).is_some())
         .unwrap_or_else(|| panic!("no canvas presents {root}"));
-    let rect =
-        acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(element).unwrap())
-            .unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(
+        &app.world,
+        document,
+        document.element_handle(&app.world, element).unwrap(),
+    )
+    .unwrap();
     (*canvas, rect)
 }
 
 fn status(app: &App, canvas: acacia_core::Entity) -> String {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
-    acacia_ui_mount::presentation_text(document, document.element_handle("stats-status").unwrap()).unwrap()
+    acacia_ui_mount::presentation_text(
+        &app.world,
+        document,
+        document.element_handle(&app.world, "stats-status").unwrap(),
+    )
+    .unwrap()
 }
 
 fn active_tool(thread: &SessionThread) -> ToolId {
@@ -232,8 +240,12 @@ fn overlay_behavior(rust: bool) {
     let world = {
         let store = app.world.resource::<UIDocumentStore>();
         let shell = store.get(entity).unwrap();
-        acacia_ui_mount::presentation_element_rect(&app.world, shell, shell.element_handle("world-input").unwrap())
-            .unwrap()
+        acacia_ui_mount::presentation_element_rect(
+            &app.world,
+            shell,
+            shell.element_handle(&app.world, "world-input").unwrap(),
+        )
+        .unwrap()
     };
     assert!(
         content.x >= world.x

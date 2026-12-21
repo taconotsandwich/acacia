@@ -4,9 +4,12 @@ use acacia_editor_ui::platform::{EditorPlatform, PlatformRequest};
 pub(super) fn is_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document
-        .view()
-        .is_open_popup(document.resolve(document.element_handle(popup).unwrap()).unwrap())
+    let node = document
+        .resolve(&app.world, document.element_handle(&app.world, popup).unwrap())
+        .unwrap();
+    acacia_ui_mount::UIWorldViews::new(&app.world)
+        .tree(document)
+        .is_open_popup(node)
 }
 
 pub(super) fn hover(app: &mut App, point: [f32; 2]) {
@@ -34,7 +37,7 @@ pub(super) fn quit_requested(app: &App) -> bool {
     })
 }
 
-pub(super) fn focused(app: &App, entity: acacia_core::Entity) -> Option<u32> {
+pub(super) fn focused(app: &App, entity: acacia_core::Entity) -> Option<acacia_core::Entity> {
     app.world
         .resource::<UIDocumentStore>()
         .get(entity)

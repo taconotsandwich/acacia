@@ -77,9 +77,9 @@ fn declaration(name: &str, value: &str) {
     let html = format!(
         "<!DOCTYPE html><html><head><style>#sample {{ {companion}{name}: {value}; }}</style></head><body><div id=\"sample\">Ag</div></body></html>"
     );
-    let state = resolved(&html);
-    let node = state.dom().query_selector("#sample").unwrap();
-    let authored = state.style(node);
+    let (world, state) = resolved(&html);
+    let node = state.query_selector(&world, "#sample").unwrap();
+    let authored = state.style(&world, node);
     let (declarations, diagnostics) = acacia_ui_style::parse_inline_style_with_diagnostics(&format!("{name}: {value}"));
     assert!(
         diagnostics.is_empty() && !declarations.is_empty(),
@@ -98,7 +98,7 @@ fn declaration(name: &str, value: &str) {
     settle_line_widths(&mut expected);
     if let Some(descriptor) = descriptor_by_name(name) {
         assert!(
-            !descriptor.changed(&expected, authored),
+            !descriptor.changed(&expected, &authored),
             "authored {name}: {value} did not reach mounted style"
         );
     } else {
@@ -107,7 +107,7 @@ fn declaration(name: &str, value: &str) {
         for id in expanded {
             let descriptor = acacia_ui_style::property::registry::descriptor(id).unwrap();
             assert!(
-                !descriptor.changed(&expected, authored),
+                !descriptor.changed(&expected, &authored),
                 "authored {name}: {value} lost {}",
                 descriptor.name()
             );
@@ -142,7 +142,7 @@ fn generated_content(value: &str) {
     );
     let (world, entity) = input_canvas(&markup, 200, 100);
     let state = canvas(&world, entity);
-    let node = state.dom().query_selector("#sample").unwrap();
+    let node = state.query_selector(&world, "#sample").unwrap();
     let generated = state.generated.get(node, acacia_ui_style::PseudoElement::Before);
     if value == "none" || value == "normal" {
         assert!(generated.is_none());

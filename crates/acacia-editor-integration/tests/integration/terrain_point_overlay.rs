@@ -52,8 +52,10 @@ fn window_focus(app: &mut App, focused: bool) {
 }
 
 fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mount::UIActionSource, value: &str) {
-    let store = app.world.resource_mut::<UIDocumentStore>();
-    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
+    UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, document| {
+        acacia_ui_mount::set_presentation_text(world, document, source.element, value).unwrap();
+    })
+    .unwrap();
     let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     queue.begin_frame();
     let mut stream = UIActionSink::new(queue);
@@ -268,21 +270,17 @@ impl PointEditor {
         let store = self.app.world.resource::<UIDocumentStore>();
         let (canvas, document) = store
             .iter()
-            .find(|(_, doc)| doc.element_handle(id).is_some())
+            .find(|(_, doc)| doc.element_handle(&self.app.world, id).is_some())
             .unwrap_or_else(|| panic!("the point overlay must present {id}"));
-        (
-            *canvas,
-            UIActionSource::new(
-                document,
-                document.resolve(document.element_handle(id).unwrap()).unwrap(),
-            ),
-        )
+        let element = document.element_handle(&self.app.world, id).unwrap();
+        let node = document.resolve(&self.app.world, element).unwrap();
+        (*canvas, UIActionSource::new(&self.app.world, document, node))
     }
 
     fn text(&self, id: &str) -> String {
         let (canvas, source) = self.control(id);
         let store = self.app.world.resource::<UIDocumentStore>();
-        acacia_ui_mount::presentation_text(store.get(canvas).unwrap(), source.element).unwrap()
+        acacia_ui_mount::presentation_text(&self.app.world, store.get(canvas).unwrap(), source.element).unwrap()
     }
 
     fn clear_undo(&mut self) {

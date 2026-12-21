@@ -20,7 +20,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         Some("姓名 / NAME / 🎸"),
         "the authored hint is displayed verbatim, spaces and all"
     );
-    assert_eq!(canvas(&world, entity).direct_text_content(input), None);
+    assert_eq!(canvas(&world, entity).direct_text_content(&world, input), None);
 }
 
 #[test]
@@ -51,19 +51,14 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
 
     {
         let state = canvas(&world, entity);
+        let views = UIWorldViews::new(&world);
         assert!(
             state.measure_cache.is_empty(),
             "shapes produced before the font arrived must not be replayed"
         );
-        assert!(!state.shaped_text.contains_key(&input));
+        assert!(state.shaped_text(&world, input).is_none());
         assert!(
-            state
-                .view()
-                .live_node(input)
-                .unwrap()
-                .state()
-                .dirty
-                .contains(DirtyFlags::LAYOUT_DIRTY),
+            views.tree(&state).dirty(input).contains(DirtyFlags::LAYOUT_DIRTY),
             "a field whose display text is derived has to be re-shaped after a font load"
         );
     }
@@ -76,15 +71,10 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
     placeholder_frame(&mut world);
     {
         let state = canvas(&world, entity);
-        assert!(!state.shaped_text.contains_key(&input));
+        let views = UIWorldViews::new(&world);
+        assert!(state.shaped_text(&world, input).is_none());
         assert!(
-            state
-                .view()
-                .live_node(input)
-                .unwrap()
-                .state()
-                .dirty
-                .contains(DirtyFlags::LAYOUT_DIRTY),
+            views.tree(&state).dirty(input).contains(DirtyFlags::LAYOUT_DIRTY),
             "a font-less pass leaves the field to be re-shaped later"
         );
     }
@@ -124,7 +114,7 @@ fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
         assert!(handle.set_loading());
         ui_font_asset_sync_system(&mut world);
         placeholder_frame(&mut world);
-        assert!(canvas(&world, entity).shaped_text.contains_key(&input));
+        assert!(canvas(&world, entity).shaped_text(&world, input).is_some());
         let faces = world.get_resource::<FontSystem>().unwrap().face_count();
 
         let settled = match terminal {
@@ -148,7 +138,7 @@ fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
             faces
         );
         assert!(
-            !canvas(&world, entity).shaped_text.contains_key(&input),
+            canvas(&world, entity).shaped_text(&world, input).is_none(),
             "terminal font loads must retry diagnostics even without a new face"
         );
         assert!(canvas(&world, entity).measure_cache.is_empty());

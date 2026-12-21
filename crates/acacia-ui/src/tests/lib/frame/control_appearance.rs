@@ -14,16 +14,16 @@ html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
     pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     ui_paint_system(&mut world);
-    assert!(canvas(&world, entity).is_checked(custom));
+    assert!(canvas(&world, entity).is_checked(&world, custom));
     assert!(control_rects(&world, entity, custom).is_empty());
     assert!(node_rect_count(&world, entity, mark) > 0);
     assert_eq!(
-        canvas(&world, entity).style(mark).appearance,
+        canvas(&world, entity).style(&world, mark).appearance,
         acacia_ui_style::Appearance::None
     );
     assert_eq!(canvas(&world, entity).focused_node, Some(custom));
     key_frame(&mut world, [10.0, 10.0], &["Space"]);
-    assert!(!canvas(&world, entity).is_checked(custom));
+    assert!(!canvas(&world, entity).is_checked(&world, custom));
 }
 
 #[test]
@@ -37,13 +37,16 @@ html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
     for (x, value) in [(6.0, "0"), (28.0, "25"), (94.0, "100"), (160.0, "100")] {
         pointer_frame(&mut world, [x, 10.0], &["LeftButton"]);
         assert_eq!(
-            canvas(&world, entity).value_at(slider, "value"),
+            canvas(&world, entity).value_at(&world, slider, "value").as_deref(),
             Some(value)
         );
     }
     pointer_frame(&mut world, [94.0, 10.0], &[]);
     key_frame(&mut world, [94.0, 10.0], &["ArrowLeft"]);
-    assert_eq!(canvas(&world, entity).value_at(slider, "value"), Some("99"));
+    assert_eq!(
+        canvas(&world, entity).value_at(&world, slider, "value").as_deref(),
+        Some("99")
+    );
     ui_paint_system(&mut world);
     assert!(control_rects(&world, entity, slider).is_empty());
     assert!(
@@ -71,7 +74,7 @@ input { appearance: none; width: 150px; height: 24px; }
     ui_text_shaping_system(&mut world);
     ui_paint_system(&mut world);
     assert_eq!(
-        canvas(&world, entity).direct_text_content(input).as_deref(),
+        canvas(&world, entity).direct_text_content(&world, input).as_deref(),
         Some("hello")
     );
     assert!(!control_rects(&world, entity, input).is_empty());

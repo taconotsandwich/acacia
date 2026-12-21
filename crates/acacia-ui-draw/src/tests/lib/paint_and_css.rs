@@ -36,7 +36,25 @@ fn ui_paint_preserves_image_then_child_text_order() {
             </html>
             "##,
     );
+    let mut world = World::new();
+    world.insert_resource(WindowState {
+        width: 960,
+        height: 540,
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
+    world.insert_resource(FontSystem::new());
+    world.insert_resource(GlyphAtlas::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
+    let entity = world.spawn();
     let state = build_canvas_state_from_doc(
+        &mut world,
+        entity,
         &doc,
         None,
         UICanvasBuildConfig {
@@ -57,23 +75,6 @@ fn ui_paint_preserves_image_then_child_text_order() {
             clock: acacia_core::ClockId::REAL,
         },
     );
-
-    let mut world = World::new();
-    world.insert_resource(WindowState {
-        width: 960,
-        height: 540,
-        scale_factor: 1.0,
-        ..WindowState::default()
-    });
-    world.insert_resource(UIFrameContext::default());
-    world.insert_resource(UIDocumentStore::new());
-    world.insert_resource(FontSystem::new());
-    world.insert_resource(GlyphAtlas::new());
-    world.insert_resource(UIDrawList::new());
-    world.insert_resource(UIOverlayDrawList::new());
-    world.insert_resource(UIScreenCameraDrawList::new());
-    world.insert_resource(UIWorldSpaceDrawList::new());
-    let entity = world.spawn();
     world
         .resource_mut::<UIDocumentStore>()
         .insert(entity, state);

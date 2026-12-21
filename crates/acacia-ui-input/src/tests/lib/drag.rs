@@ -265,13 +265,9 @@ fn a_source_that_stops_accepting_input_cancels_the_drag_it_started() {
     start_drag(&mut world);
     drag_frame(&mut world, [130.0, 30.0], true);
 
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .live_node_mut(holder)
-        .unwrap()
-        .set_value("disabled", "true");
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.set_value_slot(world, holder, "disabled", "true");
+    });
     drag_frame(&mut world, [130.0, 30.0], true);
 
     let kinds = frame_kinds(&world);
@@ -410,13 +406,9 @@ fn a_target_that_stops_accepting_input_still_hears_the_drag_leave() {
     start_drag(&mut world);
     drag_frame(&mut world, [130.0, 30.0], true);
 
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .live_node_mut(holder)
-        .unwrap()
-        .set_value("disabled", "true");
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.set_value_slot(world, holder, "disabled", "true");
+    });
     drag_frame(&mut world, [130.0, 30.0], true);
 
     assert_eq!(addressed(&world, (UIEventId::DragOver, UIEventPhase::Cancel)), [(entity, near)]);

@@ -132,13 +132,10 @@ fn a_remount_makes_the_handles_it_replaced_stale() {
 
     let replacement = acacia_ui_mount::test_support::document(CONTROLS.replace("old", "fresh").as_str());
     assert!(
-        acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
-            world
-                .resource_mut::<UIDocumentStore>()
-                .get_mut(canvas)
-                .expect("the canvas is mounted"),
-            &replacement,
-        ),
+        UIDocumentStore::with_instance_mut(&mut world, canvas, |world, state| {
+            acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(world, state, &replacement)
+        })
+        .expect("the canvas is mounted"),
         "the replacement document differs"
     );
 

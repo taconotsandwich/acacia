@@ -33,9 +33,12 @@ fn position_row(thread: &SessionThread) -> InspectorRow {
 fn popup_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document
-        .view()
-        .is_open_popup(document.resolve(document.element_handle(popup).unwrap()).unwrap())
+    let node = document
+        .resolve(&app.world, document.element_handle(&app.world, popup).unwrap())
+        .unwrap();
+    acacia_ui_mount::UIWorldViews::new(&app.world)
+        .tree(document)
+        .is_open_popup(node)
 }
 
 fn focused_element(app: &App) -> Option<acacia_ui_api::UIElementId> {
@@ -145,7 +148,11 @@ fn horizontal_scrub_on_axis_label_updates_live_scales_with_shift_and_undoes_in_o
 
     let filter = {
         let store = app.world.resource::<UIDocumentStore>();
-        store.get(entity).unwrap().element_handle("hierarchy-filter").unwrap()
+        store
+            .get(entity)
+            .unwrap()
+            .element_handle(&app.world, "hierarchy-filter")
+            .unwrap()
     };
     let filter_pt = hierarchy::center(&app, entity, filter);
     click_at(&mut app, filter_pt);
@@ -223,11 +230,11 @@ fn a_section_renders_as_a_card_and_a_vector_field_as_a_scrubber() {
         let document = store.get(entity).unwrap();
         let classes = |row: &InspectorRow, local: &str| {
             let handle = fields::element(&app, entity, row, local);
-            document.classes_at(document.resolve(handle).unwrap()).to_vec()
+            document.classes_at(&app.world, document.resolve(&app.world, handle).unwrap())
         };
 
         let card = fields::element(&app, entity, &section, "inspector-card-bg");
-        let card_style = document.style(document.resolve(card).unwrap());
+        let card_style = document.style(&app.world, document.resolve(&app.world, card).unwrap());
         assert!(card_style.background_color.a > 0.0, "the card slice is filled");
         assert!(
             classes(&section, "inspector-card-bg")

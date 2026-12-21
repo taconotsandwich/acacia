@@ -12,6 +12,7 @@
 //! name the query asks for; a query nothing above answers reaches nothing,
 //! because a question with no answer is not a yes.
 
+use acacia_core::Entity;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::fmt;
 
@@ -39,13 +40,13 @@ pub struct ContainerBox {
 pub trait QueryContainers {
     /// The box that answers `element`'s query for the container `name`, or for
     /// the nearest container of any name when it names none.
-    fn query_container(&self, element: u32, name: Option<&str>) -> Option<ContainerBox>;
+    fn query_container(&self, element: Entity, name: Option<&str>) -> Option<ContainerBox>;
 }
 
 /// A document with no boxes to ask about, which every container query goes
 /// unanswered against.
 impl QueryContainers for () {
-    fn query_container(&self, _element: u32, _name: Option<&str>) -> Option<ContainerBox> {
+    fn query_container(&self, _element: Entity, _name: Option<&str>) -> Option<ContainerBox> {
         None
     }
 }
@@ -74,7 +75,7 @@ impl ContainerCondition {
     }
 
     /// Whether the rules under this condition reach `element`.
-    pub fn matches(&self, containers: &dyn QueryContainers, element: u32) -> bool {
+    pub fn matches(&self, containers: &dyn QueryContainers, element: Entity) -> bool {
         match containers.query_container(element, self.name.as_deref()) {
             Some(container) => self.answered_by(container),
             None => false,

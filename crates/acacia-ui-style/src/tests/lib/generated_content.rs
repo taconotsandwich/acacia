@@ -10,7 +10,7 @@ fn resolve_slot(dom: &TestDom, slot: PseudoElement, css: &str) -> Option<Compute
     let element = resolve_style(dom, 0, None, std::slice::from_ref(&sheet));
     StyleResolver::resolve_pseudo_element(
         dom,
-        0,
+        ent(0),
         slot,
         PseudoState::empty(),
         &element,
@@ -128,7 +128,7 @@ fn an_element_carries_no_content_however_a_rule_declares_it() {
 
     let derived = StyleResolver::resolve_pseudo_element(
         &dom,
-        0,
+        ent(0),
         PseudoElement::Before,
         PseudoState::empty(),
         &element,

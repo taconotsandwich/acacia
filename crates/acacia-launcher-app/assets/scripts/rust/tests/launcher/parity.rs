@@ -29,13 +29,19 @@ pub(crate) fn select(fixture: &mut Fixture, path: &Path) {
 fn has_class(fixture: &Fixture, element: acacia_ui_api::UIElementId, class: &str) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let mounted = store.get(fixture.canvas).unwrap();
-    let node = mounted.resolve(element).unwrap();
-    mounted.view().classes(node).iter().any(|token| token == class)
+    let node = mounted.resolve(&fixture.app.world, element).unwrap();
+    let views = acacia_ui_mount::UIWorldViews::new(&fixture.app.world);
+    views.tree(mounted).classes(node).iter().any(|token| token == class)
 }
 
 fn input(fixture: &Fixture, id: &str) -> String {
     let store = fixture.app.world.resource::<UIDocumentStore>();
-    acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element(id)).unwrap()
+    acacia_ui_mount::presentation_text(
+        &fixture.app.world,
+        store.get(fixture.canvas).unwrap(),
+        fixture.element(id),
+    )
+    .unwrap()
 }
 
 /// The inspector says why an action is off only while one is: not with
@@ -172,8 +178,10 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
 
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let mounted = store.get(fixture.canvas).unwrap();
+    let views = acacia_ui_mount::UIWorldViews::new(&fixture.app.world);
+    let view = views.tree(mounted);
     let near_rgb = |node, rgb: [u8; 3], label: &str| {
-        let color = mounted.style(node).background_color;
+        let color = view.style(node).background_color;
         let expected = rgb.map(|c| f32::from(c) / 255.0);
         let actual = [color.r, color.g, color.b, color.a];
         assert!(
@@ -185,34 +193,37 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
         );
     };
 
-    let launcher = mounted.dom().query_selector("#launcher").unwrap();
-    let top_bar = mounted.dom().query_selector(".top-bar").unwrap();
-    let toolbar = mounted.dom().query_selector("#project-toolbar").unwrap();
-    let project_list = mounted.dom().query_selector("#project-list").unwrap();
-    let details = mounted.dom().query_selector(".details").unwrap();
-    let subpanel = mounted.dom().query_selector(".details .subpanel").unwrap();
-    let status = mounted.dom().query_selector(".status").unwrap();
-    let filter_box = mounted
-        .dom()
-        .query_selector("#project-toolbar > .field-search")
-        .unwrap();
-    let filter_kbd = mounted.dom().query_selector("#filter-kbd").unwrap();
+    let launcher = view.query_selector("#launcher").unwrap();
+    let top_bar = view.query_selector(".top-bar").unwrap();
+    let toolbar = view.query_selector("#project-toolbar").unwrap();
+    let project_list = view.query_selector("#project-list").unwrap();
+    let details = view.query_selector(".details").unwrap();
+    let subpanel = view.query_selector(".details .subpanel").unwrap();
+    let status = view.query_selector(".status").unwrap();
+    let filter_box = view.query_selector("#project-toolbar > .field-search").unwrap();
+    let filter_kbd = view.query_selector("#filter-kbd").unwrap();
 
     near_rgb(launcher, [0x0d, 0x0e, 0x12], "#launcher");
-    assert_eq!(mounted.style(top_bar).background_color.a, 0.0, ".top-bar");
+    assert_eq!(view.style(top_bar).background_color.a, 0.0, ".top-bar");
     near_rgb(toolbar, [0x21, 0x23, 0x2b], "#project-toolbar");
     near_rgb(project_list, [0x1a, 0x1b, 0x22], "#project-list");
     near_rgb(details, [0x1a, 0x1b, 0x22], ".details");
     near_rgb(subpanel, [0x23, 0x25, 0x2e], ".subpanel");
     near_rgb(status, [0x0d, 0x0e, 0x12], ".status");
     near_rgb(filter_box, [0x13, 0x14, 0x1a], ".filter-box");
-    assert_eq!(mounted.style(toolbar).border_radius.top_left.resolve(0.0), 8.0);
-    assert_eq!(mounted.style(project_list).border_radius.top_left.resolve(0.0), 8.0);
-    assert_eq!(mounted.style(details).border_radius.top_left.resolve(0.0), 8.0);
-    assert!(!mounted.is_hidden_at(filter_kbd));
-    near_rgb(mounted.resolve(selected).unwrap(), [0x2b, 0x33, 0x44], "selected card");
+    assert_eq!(view.style(toolbar).border_radius.top_left.resolve(0.0), 8.0);
+    assert_eq!(view.style(project_list).border_radius.top_left.resolve(0.0), 8.0);
+    assert_eq!(view.style(details).border_radius.top_left.resolve(0.0), 8.0);
+    assert!(!view.is_hidden(filter_kbd));
+    near_rgb(
+        mounted.resolve(&fixture.app.world, selected).unwrap(),
+        [0x2b, 0x33, 0x44],
+        "selected card",
+    );
     assert_eq!(
-        mounted.style(mounted.resolve(unselected).unwrap()).background_color.a,
+        view.style(mounted.resolve(&fixture.app.world, unselected).unwrap())
+            .background_color
+            .a,
         0.0,
         "unselected card"
     );
@@ -224,7 +235,7 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
         (".details", details),
         (".status", status),
     ] {
-        assert_eq!(mounted.style(node).border_width.top.resolve(0.0), 0.0, "{selector}");
+        assert_eq!(view.style(node).border_width.top.resolve(0.0), 0.0, "{selector}");
     }
     let legacy: [[u8; 3]; 5] = [
         [0x0a, 0x0a, 0x0a],
@@ -233,8 +244,8 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
         [0x50, 0x50, 0x50],
         [0x00, 0x78, 0xd4],
     ];
-    for node in 0..mounted.view().len() as u32 {
-        let style = mounted.style(node);
+    for node in view.pre_order() {
+        let style = view.style(node);
         let mut paints = Vec::new();
         if style.background_color.a > 0.0 {
             paints.push(("background", style.background_color));
@@ -249,7 +260,7 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
                     .iter()
                     .zip(expected)
                     .all(|(channel, want)| (channel - want).abs() < 0.002);
-                assert!(!matches, "node {node} {kind} retained legacy color {rgb:02x?}");
+                assert!(!matches, "node {node:?} {kind} retained legacy color {rgb:02x?}");
             }
         }
     }

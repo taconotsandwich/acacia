@@ -84,7 +84,8 @@ fn world_tools_follow_pointer_focus_and_ignore_text_fields() {
         let document = store.get(entity).unwrap();
         let element = document
             .collection_item_handle(
-                document.element_handle("hierarchy").unwrap(),
+                &app.world,
+                document.element_handle(&app.world, "hierarchy").unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text(node),
                 "hierarchy-row",
             )
@@ -189,7 +190,7 @@ fn hidden_world_surfaces_release_input_and_game_profiles_update_the_session() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let element = document.element_handle("game-profile").unwrap();
+        let element = document.element_handle(&app.world, "game-profile").unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
         assert!(rect.height.get() > 0.0 && rect.width.get() > 0.0);
     }

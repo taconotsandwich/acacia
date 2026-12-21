@@ -1,7 +1,13 @@
-use super::{MountedUIInstance, UICollectionRecord};
-use crate::presentation::UIBindingValue;
-use acacia_ui_api::UICollectionFieldId;
 use std::cmp::Ordering;
+
+use acacia_core::Entity;
+use acacia_ecs::World;
+use acacia_ui_api::UICollectionFieldId;
+
+use super::{MountedUIInstance, UICollectionRecord};
+use crate::components::{UIElement, UILayoutState};
+use crate::ecs_dom::ui_parent;
+use crate::presentation::UIBindingValue;
 
 pub fn order(records: &[UICollectionRecord], sort: Option<(UICollectionFieldId, bool)>) -> Vec<(usize, u32)> {
     let mut indices: Vec<_> = (0..records.len()).map(|index| (index, 0)).collect();
@@ -36,40 +42,57 @@ fn compare(left: Option<&UIBindingValue>, right: Option<&UIBindingValue>) -> Ord
 }
 
 impl MountedUIInstance {
-    pub fn table_column(&self, mut target: u32) -> Option<(usize, usize)> {
+    pub fn table_column(&self, world: &World, mut target: Entity) -> Option<(usize, usize)> {
         loop {
             for (table, definition) in self.tables.iter().enumerate() {
                 if let Some(column) = definition.columns.iter().position(|column| column.header == target) {
                     return Some((table, column));
                 }
             }
-            target = self.view().parent(target)?;
+            target = ui_parent(world, self.root, target)?;
         }
     }
 
-    pub fn sort_table_column(&mut self, target: u32) -> Option<(u32, bool)> {
-        let (table, column) = self.table_column(target)?;
-        let table = &self.tables[table];
-        let column = &table.columns[column];
-        if !column.sortable {
-            return None;
-        }
-        let (header, field) = (column.header, column.field);
+    pub fn sort_table_column(&mut self, world: &mut World, target: Entity) -> Option<(Entity, bool)> {
+        let (table_idx, col_idx) = self.table_column(world, target)?;
+        let (table_view, header, field, columns): (
+            Entity,
+            Entity,
+            UICollectionFieldId,
+            Vec<(Entity, UICollectionFieldId)>,
+        ) = {
+            let table = &self.tables[table_idx];
+            let column = &table.columns[col_idx];
+            if !column.sortable {
+                return None;
+            }
+            (
+                table.view,
+                column.header,
+                column.field,
+                table.columns.iter().map(|c| (c.header, c.field)).collect(),
+            )
+        };
         let view = self
             .collection_views
             .iter()
-            .position(|view| view.element == table.view)?;
+            .position(|view| view.element == table_view)?;
         let collection = self.collection_views[view].collection;
         let projection = self.collections.projection_mut(view)?;
         let ascending = projection.sort != Some((field, true));
         projection.sort = Some((field, ascending));
-        for column in &table.columns {
-            let node = &mut self.nodes[column.header as usize];
-            node.table_sort = (column.field == field).then_some(ascending);
-            node.mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+        for (col_header, col_field) in columns {
+            if let Some(el) = world.get_component_mut::<UIElement>(col_header) {
+                el.table_sort = (col_field == field).then_some(ascending);
+            }
+            if let Some(layout) = world.get_component_mut::<UILayoutState>(col_header) {
+                layout.mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+            }
         }
-        self.project_collection(collection);
-        self.nodes[header as usize].mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+        self.project_collection(world, collection);
+        if let Some(layout) = world.get_component_mut::<UILayoutState>(header) {
+            layout.mark(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+        }
         Some((header, ascending))
     }
 }

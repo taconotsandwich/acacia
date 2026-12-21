@@ -8,45 +8,45 @@
 fn the_hidden_attribute_resolves_through_cascade_and_never_defeats_author_display() {
     use acacia_ui_style::Display;
 
-    let mut state = resolved(
+    let (mut world, mut state) = resolved(
         r#"<!DOCTYPE html><html><head><style>
 #hidden { display: none; }
 #flexed { display: flex; }
 </style></head><body><div id="panel"></div><div id="hidden"></div><div id="flexed"></div></body></html>"#,
     );
-    let panel = state.dom().query_selector("#panel").expect("panel");
-    let hidden = state.dom().query_selector("#hidden").expect("hidden");
-    let flexed = state.dom().query_selector("#flexed").expect("flexed");
-    assert_eq!(state.style(panel).display, Display::Block);
+    let panel = state.query_selector(&world, "#panel").expect("panel");
+    let hidden = state.query_selector(&world, "#hidden").expect("hidden");
+    let flexed = state.query_selector(&world, "#flexed").expect("flexed");
+    assert_eq!(state.style(&world, panel).display, Display::Block);
 
-    assert!(state.live_node_mut(panel).unwrap().set_hidden(true));
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(panel).display, Display::None);
+    assert!(state.set_hidden_slot(&mut world, panel, true));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, panel).display, Display::None);
 
-    assert!(state.live_node_mut(panel).unwrap().set_hidden(false));
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert!(state.set_hidden_slot(&mut world, panel, false));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(
-        state.style(panel).display,
+        state.style(&world, panel).display,
         Display::Block,
         "clearing hidden restores the element's resolved display"
     );
 
     assert!(
-        !state.is_hidden_at(hidden),
+        !state.is_hidden_at(&world, hidden),
         "an element hidden by CSS does not carry the hidden attribute"
     );
-    assert!(!state.live_node_mut(hidden).unwrap().set_hidden(false));
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert!(!state.set_hidden_slot(&mut world, hidden, false));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(
-        state.style(hidden).display,
+        state.style(&world, hidden).display,
         Display::None,
         "clearing hidden does not defeat an author display: none"
     );
 
-    assert!(state.live_node_mut(flexed).unwrap().set_hidden(true));
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert!(state.set_hidden_slot(&mut world, flexed, true));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(
-        state.style(flexed).display,
+        state.style(&world, flexed).display,
         Display::Flex,
         "author display beats UA [hidden] per standard CSS cascade"
     );
@@ -59,7 +59,7 @@ fn the_hidden_attribute_resolves_through_cascade_and_never_defeats_author_displa
 fn a_closed_popup_is_hidden_by_the_user_agent_sheet_and_an_author_display_shows_it() {
     use acacia_ui_style::Display;
 
-    let state = resolved(
+    let (world, state) = resolved(
         r#"<!DOCTYPE html><html><head><style>
 #shown-dialog, #shown-popover { display: flex; }
 </style></head><body>
@@ -71,29 +71,33 @@ fn a_closed_popup_is_hidden_by_the_user_agent_sheet_and_an_author_display_shows_
   <select id="sel"><option>One</option></select>
 </body></html>"#,
     );
-    let node = |state: &MountedUIInstance, selector: &str| state.dom().query_selector(selector).expect(selector);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
+    let node = |selector: &str| state.query_selector(&world, selector).expect(selector);
     for (selector, expected) in [
         ("#plain-dialog", Display::None),
         ("#plain-popover", Display::None),
         ("#shown-dialog", Display::Flex),
         ("#shown-popover", Display::Flex),
     ] {
-        let idx = node(&state, selector);
-        assert_eq!(state.style(idx).display, expected, "{selector}");
-        assert_eq!(state.view().is_displayed(idx), expected != Display::None, "{selector}");
+        let idx = node(selector);
+        assert_eq!(state.style(&world, idx).display, expected, "{selector}");
+        assert_eq!(view.is_displayed(idx), expected != Display::None, "{selector}");
     }
-    let tooltip = state.tooltip_node(node(&state, "#titled")).expect("a titled element owns a hint");
-    let picker = crate::systems::controls::select::popup(state.view(), node(&state, "#sel")).expect("picker");
+    let tooltip = state
+        .tooltip_node(&world, node("#titled"))
+        .expect("a titled element owns a hint");
+    let picker = crate::systems::controls::select::popup(view, node("#sel")).expect("picker");
     for internal in [tooltip, picker] {
-        assert_eq!(state.style(internal).display, Display::None);
-        assert!(!state.view().is_displayed(internal));
+        assert_eq!(state.style(&world, internal).display, Display::None);
+        assert!(!view.is_displayed(internal));
     }
-    let child = node(&state, "#shown-dialog-child");
+    let child = node("#shown-dialog-child");
     assert!(
-        state.view().is_displayed(child),
+        view.is_displayed(child),
         "what a shown closed popup holds is shown with it"
     );
-    assert!(!state.view().is_displayed(node(&state, "#plain-dialog-child")));
+    assert!(!view.is_displayed(node("#plain-dialog-child")));
 }
 
 /// A page that shows a popup only through `:open` or `:popover-open` is shown
@@ -109,7 +113,7 @@ fn opening_and_closing_toggles_a_popup_whose_page_selects_on_its_open_state() {
         alignment: UIPopupAlignment::Start,
         offset: UILengthPercentage::ZERO,
     };
-    let mut state = resolved(
+    let (mut world, mut state) = resolved(
         r#"<!DOCTYPE html><html><head><style>
 dialog:open, [popover]:popover-open { display: flex; }
 </style></head><body>
@@ -117,31 +121,31 @@ dialog:open, [popover]:popover-open { display: flex; }
   <menu id="pop" popover="auto"></menu>
 </body></html>"#,
     );
-    let dlg = state.dom().query_selector("#dlg").unwrap();
-    let pop = state.dom().query_selector("#pop").unwrap();
-    assert_eq!(state.style(dlg).display, Display::None);
-    assert_eq!(state.style(pop).display, Display::None);
+    let dlg = state.query_selector(&world, "#dlg").unwrap();
+    let pop = state.query_selector(&world, "#pop").unwrap();
+    assert_eq!(state.style(&world, dlg).display, Display::None);
+    assert_eq!(state.style(&world, pop).display, Display::None);
 
-    state.open_popup(dlg, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
-    state.open_popup(pop, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(dlg).display, Display::Flex);
-    assert_eq!(state.style(pop).display, Display::Flex);
-    assert!(state.view().is_displayed(dlg));
-    assert!(state.view().is_displayed(pop));
+    state.open_popup(&mut world, dlg, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
+    state.open_popup(&mut world, pop, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, dlg).display, Display::Flex);
+    assert_eq!(state.style(&world, pop).display, Display::Flex);
+    assert!(UIWorldViews::new(&world).tree(&state).is_displayed(dlg));
+    assert!(UIWorldViews::new(&world).tree(&state).is_displayed(pop));
 
-    state.close_popup(dlg);
-    state.close_popup(pop);
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(dlg).display, Display::None);
-    assert_eq!(state.style(pop).display, Display::None);
-    assert!(!state.view().is_displayed(dlg));
-    assert!(!state.view().is_displayed(pop));
+    state.close_popup(&mut world, dlg);
+    state.close_popup(&mut world, pop);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, dlg).display, Display::None);
+    assert_eq!(state.style(&world, pop).display, Display::None);
+    assert!(!UIWorldViews::new(&world).tree(&state).is_displayed(dlg));
+    assert!(!UIWorldViews::new(&world).tree(&state).is_displayed(pop));
 }
 
 #[test]
 fn has_restyles_relational_subjects_when_a_descendant_or_sibling_changes_state() {
-    let mut state = resolved(
+    let (mut world, mut state) = resolved(
         r#"<!DOCTYPE html><html><head><style>
           #subject:has(.trigger:hover) { opacity: 0.5; }
           #before:has(+ #subject .trigger:focus) { opacity: 0.25; }
@@ -152,16 +156,19 @@ fn has_restyles_relational_subjects_when_a_descendant_or_sibling_changes_state()
         </body></html>"#,
     );
     let [subject, before, trigger, outside] =
-        ["#subject", "#before", "#trigger", "#outside"].map(|query| state.dom().query_selector(query).unwrap());
+        ["#subject", "#before", "#trigger", "#outside"].map(|query| state.query_selector(&world, query).unwrap());
 
     for (flags, expected) in [
         (crate::PseudoState::HOVER | crate::PseudoState::FOCUS, [0.5, 0.25]),
         (crate::PseudoState::empty(), [1.0, 1.0]),
     ] {
-        state.live_node_mut(trigger).unwrap().set_pseudo_state(flags);
+        state.set_pseudo_state(&mut world, trigger, flags);
         crate::test_support::take();
-        resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-        assert_eq!([state.style(subject).opacity, state.style(before).opacity], expected);
+        resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+        assert_eq!(
+            [state.style(&world, subject).opacity, state.style(&world, before).opacity],
+            expected
+        );
         let work = crate::test_support::take();
         assert!(!work.contains(&crate::test_support::Work::Style(outside)));
     }
@@ -169,7 +176,7 @@ fn has_restyles_relational_subjects_when_a_descendant_or_sibling_changes_state()
 
 #[test]
 fn changed_attributes_restyle_subjects_siblings_descendants_and_ua_rules() {
-    let mut state = resolved(
+    let (mut world, mut state) = resolved(
         r#"<!DOCTYPE html><html><head><style>
           #subject:has([data-mode=on]) { opacity: 0.5; }
           [data-mode=on][aria-selected=true] + #after { opacity: 0.25; }
@@ -183,23 +190,29 @@ fn changed_attributes_restyle_subjects_siblings_descendants_and_ua_rules() {
         </body></html>"#,
     );
     let selectors = ["#subject", "#trigger", "#child", "#after", "#outside"];
-    let [subject, trigger, child, after, outside] = selectors.map(|query| state.dom().query_selector(query).unwrap());
-    let mut node = state.live_node_mut(trigger).unwrap();
+    let [subject, trigger, child, after, outside] =
+        selectors.map(|query| state.query_selector(&world, query).unwrap());
     for (name, value) in [("data-mode", "on"), ("aria-selected", "true"), ("dir", "rtl"), ("lang", "ar")] {
-        assert!(node.set_value(name, value));
+        assert!(state.set_value_slot(&mut world, trigger, name, value));
     }
-    assert!(state.live_node_mut(outside).unwrap().set_value("hidden", ""));
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!([subject, child, after].map(|node| state.style(node).opacity), [0.5, 0.75, 0.25]);
-    assert_eq!(state.style(child).direction, acacia_text::Direction::Rtl);
-    assert_eq!(state.style(child).language.as_deref(), Some("ar"));
-    assert_eq!(state.style(outside).display, acacia_ui_style::Display::None);
+    assert!(state.set_value_slot(&mut world, outside, "hidden", ""));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(
+        [subject, child, after].map(|node| state.style(&world, node).opacity),
+        [0.5, 0.75, 0.25]
+    );
+    assert_eq!(state.style(&world, child).direction, acacia_text::Direction::Rtl);
+    assert_eq!(state.style(&world, child).language.as_deref(), Some("ar"));
+    assert_eq!(state.style(&world, outside).display, acacia_ui_style::Display::None);
 
-    assert!(state.live_node_mut(trigger).unwrap().set_value("data-mode", "off"));
-    assert!(state.live_node_mut(outside).unwrap().set_value("hidden", "false"));
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!([subject, child, after].map(|node| state.style(node).opacity), [1.0; 3]);
-    assert_eq!(state.style(outside).display, acacia_ui_style::Display::Block);
+    assert!(state.set_value_slot(&mut world, trigger, "data-mode", "off"));
+    assert!(state.set_value_slot(&mut world, outside, "hidden", "false"));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(
+        [subject, child, after].map(|node| state.style(&world, node).opacity),
+        [1.0; 3]
+    );
+    assert_eq!(state.style(&world, outside).display, acacia_ui_style::Display::Block);
 }
 
 /// An external stylesheet arrives long after the mount, and matches whatever it
@@ -218,13 +231,17 @@ fn an_arriving_external_stylesheet_restyles_a_node_nothing_else_would_have_marke
     let mut world = World::new();
     world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
-    let mut state =
-        resolved(r#"<!DOCTYPE html><html><body><div><div><span id="deep"></span></div></div></body></html>"#);
-    let deep = state.dom().query_selector("#deep").expect("deep");
-    assert_eq!(state.style(deep).opacity, 1.0);
-    state.for_each_live_node_mut(|mut node| {
-        node.clear_dirty(DirtyFlags::all());
-    });
+    let doc = crate::test_support::document(
+        r#"<!DOCTYPE html><html><body><div><div><span id="deep"></span></div></div></body></html>"#,
+    );
+    let mut state = crate::test_support::systems::build_test_state_on(&mut world, entity, &doc, None);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    let deep = state.query_selector(&world, "#deep").expect("deep");
+    assert_eq!(state.style(&world, deep).opacity, 1.0);
+    let all: Vec<Entity> = UIWorldViews::new(&world).tree(&state).pre_order().collect();
+    for node in all {
+        state.clear_dirty(&mut world, node, DirtyFlags::all());
+    }
     state.css_handles.push(handle);
     world
         .resource_mut::<UIDocumentStore>()
@@ -232,25 +249,22 @@ fn an_arriving_external_stylesheet_restyles_a_node_nothing_else_would_have_marke
 
     ui_css_restyle_system(&mut world);
 
-    let store = world.resource_mut::<UIDocumentStore>();
-    let state = store.get_mut(entity).expect("mounted canvas");
-    assert!(
-        state
-            .view()
-            .live_node(deep)
-            .unwrap()
-            .state()
-            .dirty
-            .contains(DirtyFlags::STYLE_DIRTY),
-        "a sheet that matches anything must reach every node it could match"
-    );
-    resolve_styles_for_canvas(state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(deep).opacity, 0.25);
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(
+            UIWorldViews::new(world)
+                .tree(state)
+                .dirty(deep)
+                .contains(DirtyFlags::STYLE_DIRTY),
+            "a sheet that matches anything must reach every node it could match"
+        );
+        resolve_styles_for_canvas(world, state, MediaEnvironment::default(), 0.0);
+        assert_eq!(state.style(world, deep).opacity, 0.25);
+    });
 }
 
 #[test]
 fn invalidation_restyles_inherited_disabled_readonly_min_max_and_preserves_default() {
-    let mut state = resolved(
+    let (mut world, mut state) = resolved(
         r#"<!DOCTYPE html><html><head><style>
             button:enabled { opacity: 1; }
             button:disabled { opacity: 0.4; }
@@ -266,42 +280,42 @@ fn invalidation_restyles_inherited_disabled_readonly_min_max_and_preserves_defau
             <input id="chk" type="checkbox" checked>
         </body></html>"#,
     );
-    let fs = state.dom().query_selector("#fs").unwrap();
-    let btn = state.dom().query_selector("#btn").unwrap();
-    let num = state.dom().query_selector("#num").unwrap();
-    let chk = state.dom().query_selector("#chk").unwrap();
+    let fs = state.query_selector(&world, "#fs").unwrap();
+    let btn = state.query_selector(&world, "#btn").unwrap();
+    let num = state.query_selector(&world, "#num").unwrap();
+    let chk = state.query_selector(&world, "#chk").unwrap();
 
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(btn).opacity, 1.0);
-    assert_eq!(state.style(num).opacity, 0.9);
-    assert_eq!(state.style(num).z_index, acacia_ui_style::ZIndex::Integer(1));
-    assert_eq!(state.style(chk).opacity, 0.6);
-    assert_eq!(state.style(chk).z_index, acacia_ui_style::ZIndex::Integer(3));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, btn).opacity, 1.0);
+    assert_eq!(state.style(&world, num).opacity, 0.9);
+    assert_eq!(state.style(&world, num).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(&world, chk).opacity, 0.6);
+    assert_eq!(state.style(&world, chk).z_index, acacia_ui_style::ZIndex::Integer(3));
 
     // Enabling `disabled` on <fieldset> dirties its descendant <button>.
-    state.live_node_mut(fs).unwrap().set_value("disabled", "true");
-    assert!(state.view().live_node(btn).unwrap().state().dirty.contains(DirtyFlags::STYLE_DIRTY));
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(btn).opacity, 0.4);
+    state.set_value_slot(&mut world, fs, "disabled", "true");
+    assert!(UIWorldViews::new(&world).tree(&state).dirty(btn).contains(DirtyFlags::STYLE_DIRTY));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, btn).opacity, 0.4);
 
     // Toggling `readonly` and `max` dirties #num.
-    state.live_node_mut(num).unwrap().set_value("readonly", "true");
-    state.live_node_mut(num).unwrap().set_value("max", "3");
-    assert!(state.view().live_node(num).unwrap().state().dirty.contains(DirtyFlags::STYLE_DIRTY));
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(num).opacity, 0.5);
-    assert_eq!(state.style(num).z_index, acacia_ui_style::ZIndex::Integer(9));
+    state.set_value_slot(&mut world, num, "readonly", "true");
+    state.set_value_slot(&mut world, num, "max", "3");
+    assert!(UIWorldViews::new(&world).tree(&state).dirty(num).contains(DirtyFlags::STYLE_DIRTY));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, num).opacity, 0.5);
+    assert_eq!(state.style(&world, num).z_index, acacia_ui_style::ZIndex::Integer(9));
 
     // Typing an in-range number back into #num restyles it to :in-range.
-    assert_eq!(state.live_node_mut(num).unwrap().write_text("2"), Ok(true));
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(num).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.write_text_slot(&mut world, num, "2"), Ok(true));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, num).z_index, acacia_ui_style::ZIndex::Integer(1));
 
     // Unchecking #chk removes :checked while :default continues to match.
-    state.live_node_mut(chk).unwrap().set_value("checked", "false");
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(chk).opacity, 1.0);
-    assert_eq!(state.style(chk).z_index, acacia_ui_style::ZIndex::Integer(3));
+    state.set_value_slot(&mut world, chk, "checked", "false");
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, chk).opacity, 1.0);
+    assert_eq!(state.style(&world, chk).z_index, acacia_ui_style::ZIndex::Integer(3));
 }
 
 #[test]
@@ -315,7 +329,7 @@ fn open_popover_open_and_modal_restyle_on_state_and_popup_transitions() {
         offset: UILengthPercentage::ZERO,
     };
 
-    let mut state = resolved(
+    let (mut world, mut state) = resolved(
         r#"<!DOCTYPE html><html><head><style>
             details, dialog, div, select { z-index: 1; opacity: 1; }
             details:open { z-index: 2; }
@@ -331,51 +345,52 @@ fn open_popover_open_and_modal_restyle_on_state_and_popup_transitions() {
             <select id="sel"><option id="opt" selected>One</option></select>
         </body></html>"#,
     );
-    let det = state.dom().query_selector("#det").unwrap();
-    let dlg = state.dom().query_selector("#dlg").unwrap();
-    let pop = state.dom().query_selector("#pop").unwrap();
-    let sel = state.dom().query_selector("#sel").unwrap();
-    let opt = state.dom().query_selector("#opt").unwrap();
-    let picker = crate::systems::controls::select::popup(state.view(), sel).unwrap();
+    let det = state.query_selector(&world, "#det").unwrap();
+    let dlg = state.query_selector(&world, "#dlg").unwrap();
+    let pop = state.query_selector(&world, "#pop").unwrap();
+    let sel = state.query_selector(&world, "#sel").unwrap();
+    let opt = state.query_selector(&world, "#opt").unwrap();
+    let picker = crate::systems::controls::select::popup(UIWorldViews::new(&world).tree(&state), sel).unwrap();
 
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(det).z_index, acacia_ui_style::ZIndex::Integer(1));
-    assert_eq!(state.style(dlg).z_index, acacia_ui_style::ZIndex::Integer(1));
-    assert_eq!(state.style(pop).z_index, acacia_ui_style::ZIndex::Integer(1));
-    assert_eq!(state.style(sel).z_index, acacia_ui_style::ZIndex::Integer(1));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, det).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(&world, dlg).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(&world, pop).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(&world, sel).z_index, acacia_ui_style::ZIndex::Integer(1));
 
-    state.live_node_mut(det).unwrap().set_value("open", "true");
-    state.open_popup(dlg, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
-    state.open_popup(pop, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
+    state.set_value_slot(&mut world, det, "open", "true");
+    state.open_popup(&mut world, dlg, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
+    state.open_popup(&mut world, pop, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
     state.open_popup_owned(
+        &mut world,
         picker,
         UIPopupAnchor::Element(sel),
         placement,
         UIPopupBehavior::menu(),
         Some(sel),
     );
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(det).z_index, acacia_ui_style::ZIndex::Integer(2));
-    assert_eq!(state.style(dlg).z_index, acacia_ui_style::ZIndex::Integer(3));
-    assert_eq!(state.style(dlg).opacity, 1.0);
-    assert_eq!(state.style(pop).z_index, acacia_ui_style::ZIndex::Integer(4));
-    assert_eq!(state.style(sel).z_index, acacia_ui_style::ZIndex::Integer(5));
-    assert_eq!(state.style(opt).opacity, 0.3);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, det).z_index, acacia_ui_style::ZIndex::Integer(2));
+    assert_eq!(state.style(&world, dlg).z_index, acacia_ui_style::ZIndex::Integer(3));
+    assert_eq!(state.style(&world, dlg).opacity, 1.0);
+    assert_eq!(state.style(&world, pop).z_index, acacia_ui_style::ZIndex::Integer(4));
+    assert_eq!(state.style(&world, sel).z_index, acacia_ui_style::ZIndex::Integer(5));
+    assert_eq!(state.style(&world, opt).opacity, 0.3);
 
     // Promoting #dlg to modal restyles `:modal` even though `:open` stays true.
-    state.open_popup(dlg, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::modal());
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(dlg).opacity, 0.5);
+    state.open_popup(&mut world, dlg, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::modal());
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, dlg).opacity, 0.5);
 
-    state.close_popup(dlg);
-    state.close_popup(pop);
-    state.close_popup(picker);
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(dlg).z_index, acacia_ui_style::ZIndex::Integer(1));
-    assert_eq!(state.style(dlg).opacity, 1.0);
-    assert_eq!(state.style(pop).z_index, acacia_ui_style::ZIndex::Integer(1));
-    assert_eq!(state.style(sel).z_index, acacia_ui_style::ZIndex::Integer(1));
-    assert_eq!(state.style(opt).opacity, 1.0);
+    state.close_popup(&mut world, dlg);
+    state.close_popup(&mut world, pop);
+    state.close_popup(&mut world, picker);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, dlg).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(&world, dlg).opacity, 1.0);
+    assert_eq!(state.style(&world, pop).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(&world, sel).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(&world, opt).opacity, 1.0);
 }
 
 /// A `::picker(select)` rule reads the select before the pseudo-element and
@@ -386,21 +401,21 @@ fn picker_rules_restyle_the_picker_when_its_select_or_the_picker_changes() {
     use acacia_ui_api::{UILengthPercentage, UIPopupAlignment, UIPopupPlacement, UIPopupSide};
     use acacia_ui_style::ZIndex;
 
-    let mut state = resolved(
+    let (mut world, mut state) = resolved(
         r#"<!DOCTYPE html><html><head><style>
             select.fancy::picker(select) { opacity: 0.5; }
             select:open::picker(select) { z-index: 2; }
             select::picker(select):hover { z-index: 3; }
         </style></head><body><select id="sel"><option>One</option></select></body></html>"#,
     );
-    let sel = state.dom().query_selector("#sel").unwrap();
-    let picker = crate::systems::controls::select::popup(state.view(), sel).unwrap();
-    assert_eq!(state.style(picker).opacity, 1.0);
-    assert_eq!(state.style(picker).z_index, ZIndex::Auto);
+    let sel = state.query_selector(&world, "#sel").unwrap();
+    let picker = crate::systems::controls::select::popup(UIWorldViews::new(&world).tree(&state), sel).unwrap();
+    assert_eq!(state.style(&world, picker).opacity, 1.0);
+    assert_eq!(state.style(&world, picker).z_index, ZIndex::Auto);
 
-    assert!(state.live_node_mut(sel).unwrap().write_class("fancy", true));
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(picker).opacity, 0.5);
+    assert!(state.write_class_slot(&mut world, sel, "fancy", true));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, picker).opacity, 0.5);
 
     let placement = UIPopupPlacement {
         side: UIPopupSide::Bottom,
@@ -408,35 +423,36 @@ fn picker_rules_restyle_the_picker_when_its_select_or_the_picker_changes() {
         offset: UILengthPercentage::ZERO,
     };
     state.open_popup_owned(
+        &mut world,
         picker,
         UIPopupAnchor::Element(sel),
         placement,
         UIPopupBehavior::menu(),
         Some(sel),
     );
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(picker).z_index, ZIndex::Integer(2));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, picker).z_index, ZIndex::Integer(2));
 
-    state.live_node_mut(picker).unwrap().set_pseudo_state(crate::PseudoState::HOVER);
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(picker).z_index, ZIndex::Integer(3));
+    state.set_pseudo_state(&mut world, picker, crate::PseudoState::HOVER);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, picker).z_index, ZIndex::Integer(3));
 }
 
 /// `:default` reads an input's `type`, so writing one restyles the elements
 /// whose selectors asked about it, a `:has()` subject included.
 #[test]
 fn a_type_write_restyles_default_readers() {
-    let mut state = resolved(
+    let (mut world, mut state) = resolved(
         r#"<!DOCTYPE html><html><head><style>
             #box:has(input:default) { opacity: 0.5; }
         </style></head><body><div id="box"><input id="chk" type="checkbox" checked></div></body></html>"#,
     );
-    let [boxed, chk] = ["#box", "#chk"].map(|query| state.dom().query_selector(query).unwrap());
-    assert_eq!(state.style(boxed).opacity, 0.5);
+    let [boxed, chk] = ["#box", "#chk"].map(|query| state.query_selector(&world, query).unwrap());
+    assert_eq!(state.style(&world, boxed).opacity, 0.5);
 
-    assert!(state.live_node_mut(chk).unwrap().set_value("type", "text"));
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(boxed).opacity, 1.0);
+    assert!(state.set_value_slot(&mut world, chk, "type", "text"));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, boxed).opacity, 1.0);
 }
 
 /// The hint a `title` owns uses the built-in UA tooltip style and opens/closes
@@ -452,27 +468,28 @@ fn a_closed_title_hint_is_hidden_by_the_user_agent_sheet() {
         alignment: UIPopupAlignment::Center,
         offset: UILengthPercentage::ZERO,
     };
-    let mut state = resolved(
+    let (mut world, mut state) = resolved(
         r#"<!DOCTYPE html><html><body>
   <button id="plain" title="Plain">Plain</button>
 </body></html>"#,
     );
-    let plain = state.dom().query_selector("#plain").unwrap();
-    let plain_hint = state.tooltip_node(plain).expect("a title owns a hint");
-    assert_eq!(state.style(plain_hint).display, Display::None);
+    let plain = state.query_selector(&world, "#plain").unwrap();
+    let plain_hint = state.tooltip_node(&world, plain).expect("a title owns a hint");
+    assert_eq!(state.style(&world, plain_hint).display, Display::None);
 
     assert!(state.open_popup(
+        &mut world,
         plain_hint,
         UIPopupAnchor::Element(plain),
         placement,
         UIPopupBehavior::menu()
     ));
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(plain_hint).display, Display::Block);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, plain_hint).display, Display::Block);
 
-    assert!(state.close_popup(plain_hint));
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!(state.style(plain_hint).display, Display::None);
+    assert!(state.close_popup(&mut world, plain_hint));
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(&world, plain_hint).display, Display::None);
 }
 
 /// Opening a popup sets its `open` attribute and closing takes it away, as
@@ -488,7 +505,7 @@ fn closing_a_popup_removes_its_open_attribute_and_opening_sets_it() {
         alignment: UIPopupAlignment::Start,
         offset: UILengthPercentage::ZERO,
     };
-    let mut state = resolved(
+    let (mut world, mut state) = resolved(
         r#"<!DOCTYPE html><html><head><style>
 dialog[open] { opacity: 0.5; }
 </style></head><body>
@@ -496,23 +513,31 @@ dialog[open] { opacity: 0.5; }
   <dialog id="written" open></dialog>
 </body></html>"#,
     );
-    let [plain, written] = ["#plain", "#written"].map(|query| state.dom().query_selector(query).unwrap());
-    assert_eq!(state.view().value(plain, "open"), None);
-    assert_eq!(state.style(plain).opacity, 1.0);
-    assert_eq!(state.style(written).opacity, 0.5);
+    let [plain, written] = ["#plain", "#written"].map(|query| state.query_selector(&world, query).unwrap());
+    assert_eq!(UIWorldViews::new(&world).tree(&state).value(plain, "open"), None);
+    assert_eq!(state.style(&world, plain).opacity, 1.0);
+    assert_eq!(state.style(&world, written).opacity, 0.5);
 
     for dialog in [plain, written] {
-        state.open_popup(dialog, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
-        assert!(state.view().value(dialog, "open").is_some());
+        state.open_popup(&mut world, dialog, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
+        assert!(UIWorldViews::new(&world).tree(&state).value(dialog, "open").is_some());
     }
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!([plain, written].map(|dialog| state.style(dialog).opacity), [0.5, 0.5]);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(
+        [plain, written].map(|dialog| state.style(&world, dialog).opacity),
+        [0.5, 0.5]
+    );
 
     for dialog in [plain, written] {
-        assert!(state.close_popup(dialog));
-        assert_eq!(state.view().value(dialog, "open"), None);
-        assert!(!state.view().attributes(dialog).iter().any(|(name, _)| name == "open"));
+        assert!(state.close_popup(&mut world, dialog));
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&state);
+        assert_eq!(view.value(dialog, "open"), None);
+        assert!(!view.attributes(dialog).iter().any(|(name, _)| name == "open"));
     }
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    assert_eq!([plain, written].map(|dialog| state.style(dialog).opacity), [1.0, 1.0]);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(
+        [plain, written].map(|dialog| state.style(&world, dialog).opacity),
+        [1.0, 1.0]
+    );
 }

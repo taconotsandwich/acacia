@@ -34,7 +34,7 @@ fn the_measure_key_tells_two_directions_apart() {
 
     let key = |style: &acacia_ui_style::ComputedStyle| {
         text_measure_key(
-            0,
+            Entity::new(0, 1),
             100,
             "abc",
             style,
@@ -76,10 +76,10 @@ fn an_inline_run_keys_on_the_direction_its_paragraph_was_shaped_in() {
         let state = store
             .get(entity)
             .expect("the canvas should hold a document");
-        let node = state.dom().node(element).children[0];
+        let views = UIWorldViews::new(&world);
+        let node = views.tree(state).children(element)[0];
         state
-            .shaped_text_keys
-            .get(&node)
+            .shaped_text_key(&world, node)
             .expect("an inline run should have a shape key")
             .direction
     };

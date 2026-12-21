@@ -39,7 +39,12 @@ fn least(end: f32, span: f32, extent: f32) -> f32 {
 }
 
 /// The scroll the field at `idx` paints its text with.
-pub fn paint_scroll(view: MountedDom<'_>, idx: u32, content: &Rect, paint: &TextInputPaintState<'_>) -> [f32; 2] {
+pub fn paint_scroll(
+    view: UITreeView<'_, '_>,
+    idx: Entity,
+    content: &Rect,
+    paint: &TextInputPaintState<'_>,
+) -> [f32; 2] {
     if !paint.focused || !is_text_input(view, idx) {
         return [0.0; 2];
     }
@@ -48,15 +53,15 @@ pub fn paint_scroll(view: MountedDom<'_>, idx: u32, content: &Rect, paint: &Text
 }
 
 /// The scroll `control` painted its text with, from its mounted state.
-pub fn field_scroll(state: &MountedUIInstance, control: u32, content: &Rect) -> [f32; 2] {
+pub fn field_scroll(view: UITreeView<'_, '_>, state: &MountedUIInstance, control: Entity, content: &Rect) -> [f32; 2] {
     if state.focused_node != Some(control) {
         return [0.0; 2];
     }
-    let Some((shaped, text)) = text_input_shape(state, control) else {
+    let Some((shaped, text)) = text_input_shape(view, control) else {
         return [0.0; 2];
     };
-    let multiline = field_variant::is_multiline(state.view(), control);
-    caret_scroll(content, Some(shaped), text, display_caret(state, control), multiline)
+    let multiline = field_variant::is_multiline(view, control);
+    caret_scroll(content, Some(shaped), text, display_caret(view, control), multiline)
 }
 
 /// `layout` moved left and up by `scroll`.

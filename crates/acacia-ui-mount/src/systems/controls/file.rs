@@ -11,6 +11,8 @@
 
 use std::path::{Path, PathBuf};
 
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UICommandError, UIEventId, UIEventKey, UIEventPhase, UIPropertyId, UIValue,
 };
@@ -19,7 +21,8 @@ use acacia_window::{WindowFileDialogId, WindowId};
 
 use super::{ControlKind, control_kind};
 use crate::action_events::{UIActionSink, UIActionSource};
-use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::ecs_dom::{UITreeView, UIWorldViews};
+use crate::mounted::MountedUIInstance;
 
 /// What HTML puts before the first file's name in a file input's value.
 pub const FAKEPATH: &str = "C:\\fakepath\\";
@@ -62,27 +65,27 @@ pub enum FileDialog {
 }
 
 /// Whether `node` is a file input.
-pub fn is_file(view: MountedDom<'_>, node: u32) -> bool {
+pub fn is_file(view: UITreeView<'_, '_>, node: Entity) -> bool {
     control_kind(view, node) == Some(ControlKind::File)
 }
 
 /// The files `input` holds, in the order they were chosen.
-pub fn files(view: MountedDom<'_>, input: u32) -> &[PathBuf] {
+pub fn files<'a>(view: UITreeView<'a, '_>, input: Entity) -> &'a [PathBuf] {
     view.file_selection(input).map_or(&[], |selection| &selection.paths)
 }
 
 /// `input`'s value: `C:\fakepath\` and its first file's name, or nothing.
-pub fn value(view: MountedDom<'_>, input: u32) -> &str {
+pub fn value<'a>(view: UITreeView<'a, '_>, input: Entity) -> &'a str {
     view.file_selection(input).map_or("", |selection| &selection.value)
 }
 
 /// Whether `input` takes more than one file.
-pub fn allows_multiple(view: MountedDom<'_>, input: u32) -> bool {
+pub fn allows_multiple(view: UITreeView<'_, '_>, input: Entity) -> bool {
     view.value(input, MULTIPLE).is_some()
 }
 
 /// The label of `input`'s button.
-pub fn button_label(view: MountedDom<'_>, input: u32) -> &'static str {
+pub fn button_label(view: UITreeView<'_, '_>, input: Entity) -> &'static str {
     if allows_multiple(view, input) {
         "Choose Files"
     } else {
@@ -91,7 +94,7 @@ pub fn button_label(view: MountedDom<'_>, input: u32) -> &'static str {
 }
 
 /// What `input`'s face says it holds.
-pub fn label(view: MountedDom<'_>, input: u32) -> String {
+pub fn label(view: UITreeView<'_, '_>, input: Entity) -> String {
     match files(view, input) {
         [] => "No file chosen".to_owned(),
         [one] => file_name(one).into_owned(),
@@ -104,7 +107,7 @@ pub fn label(view: MountedDom<'_>, input: u32) -> String {
 /// `video/*`. Nothing, which offers every file, when `accept` is absent or
 /// names a type the engine cannot turn into extensions, since a filter
 /// that left such a file out would refuse what the input accepts.
-pub fn accepted_extensions(view: MountedDom<'_>, input: u32) -> Vec<String> {
+pub fn accepted_extensions(view: UITreeView<'_, '_>, input: Entity) -> Vec<String> {
     let Some(accept) = view.value(input, ACCEPT) else {
         return Vec::new();
     };
@@ -133,32 +136,49 @@ pub fn accepted_extensions(view: MountedDom<'_>, input: u32) -> Vec<String> {
 
 /// Hold `paths` as the files the user chose for `input`, the first alone
 /// when it takes one file, reporting whether what it holds changed.
-pub fn choose(state: &mut MountedUIInstance, input: u32, mut paths: Vec<PathBuf>) -> bool {
-    if !is_file(state.view(), input) {
+pub fn choose(world: &mut World, state: &mut MountedUIInstance, input: Entity, mut paths: Vec<PathBuf>) -> bool {
+    let (file_input, changed) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        if !is_file(view, input) {
+            (false, false)
+        } else {
+            if !allows_multiple(view, input) {
+                paths.truncate(1);
+            }
+            (true, files(view, input) != paths.as_slice())
+        }
+    };
+    if !file_input {
         return false;
     }
-    if !allows_multiple(state.view(), input) {
-        paths.truncate(1);
-    }
-    let changed = files(state.view(), input) != paths.as_slice();
-    show(state, input, FileSelection::new(paths));
+    show(world, state, input, FileSelection::new(paths));
     changed
 }
 
 /// Write `text` as `input`'s value from a script. Only the empty string
 /// may be written, and it empties the input; HTML throws on anything else.
-pub fn set_value(state: &mut MountedUIInstance, input: u32, text: &str) -> Result<bool, UICommandError> {
+pub fn set_value(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    input: Entity,
+    text: &str,
+) -> Result<bool, UICommandError> {
     if !text.is_empty() {
         return Err(UICommandError::WrongValueKind);
     }
-    Ok(choose(state, input, Vec::new()))
+    Ok(choose(world, state, input, Vec::new()))
 }
 
 /// Ask for the window's file dialog for `input`, as activating it does. A
 /// canvas asks for one at a time, so this is refused while one is asked
 /// for or open.
-pub fn request_dialog(state: &mut MountedUIInstance, input: u32) -> bool {
-    if !is_file(state.view(), input) || state.file_dialog.is_some() {
+pub fn request_dialog(world: &World, state: &mut MountedUIInstance, input: Entity) -> bool {
+    let file_input = {
+        let views = UIWorldViews::new(world);
+        is_file(views.tree(state), input)
+    };
+    if !file_input || state.file_dialog.is_some() {
         return false;
     }
     state.file_dialog = Some((input, FileDialog::Wanted));
@@ -167,36 +187,42 @@ pub fn request_dialog(state: &mut MountedUIInstance, input: u32) -> bool {
 
 /// The file input on this canvas a file dialog was asked for, and where
 /// that request is.
-pub fn dialog(state: &MountedUIInstance) -> Option<(u32, FileDialog)> {
+pub fn dialog(state: &MountedUIInstance) -> Option<(Entity, FileDialog)> {
     state.file_dialog
 }
 
 /// Record where this canvas's file dialog request is, or that it is done.
-pub fn set_dialog(state: &mut MountedUIInstance, dialog: Option<(u32, FileDialog)>) {
+pub fn set_dialog(state: &mut MountedUIInstance, dialog: Option<(Entity, FileDialog)>) {
     state.file_dialog = dialog;
 }
 
 /// Publish `key` at `input` with its value as the payload: `input` and
 /// `change` once the user chose files.
 pub fn push_value_event(
+    world: &World,
     stream: Option<&mut UIActionSink<'_>>,
     state: &MountedUIInstance,
-    canvas: acacia_core::Entity,
-    input: u32,
+    canvas: Entity,
+    input: Entity,
     key: UIEventKey,
     modifiers: UIActionModifiers,
 ) {
     let Some(stream) = stream else {
         return;
     };
-    let Some(text) = stream.push_text(value(state.view(), input)) else {
+    let val = {
+        let views = UIWorldViews::new(world);
+        value(views.tree(state), input).to_owned()
+    };
+    let Some(text) = stream.push_text(&val) else {
         return;
     };
     crate::systems::push_ui_event(
+        world,
         state,
         Some(stream),
         canvas,
-        UIActionSource::new(state, input),
+        UIActionSource::new(world, state, input),
         state.target_window,
         key,
         modifiers,
@@ -208,43 +234,49 @@ pub fn push_value_event(
 /// dismissed its file dialog or chose the files it holds. Unlike a dialog's
 /// `cancel`, it bubbles (HTML §4.10.5.1.18).
 pub fn push_cancel(
+    world: &World,
     stream: Option<&mut UIActionSink<'_>>,
     state: &MountedUIInstance,
-    canvas: acacia_core::Entity,
-    input: u32,
+    canvas: Entity,
+    input: Entity,
 ) {
     let key = UIEventKey {
         id: UIEventId::Input,
         phase: UIEventPhase::Cancel,
         subject: UIPropertyId::VALUE.value(),
     };
-    push_value_event(stream, state, canvas, input, key, UIActionModifiers::EMPTY);
+    push_value_event(world, stream, state, canvas, input, key, UIActionModifiers::EMPTY);
 }
 
 /// Show `input` holding nothing, when it is a file input: a node that comes
 /// to be one holds no files yet. A node that is no longer one lets its files
 /// and face go.
-pub(crate) fn initialize_one(state: &mut MountedUIInstance, input: u32) {
-    if is_file(state.view(), input) {
-        show(state, input, FileSelection::default());
-    } else if state.file_selection(input).is_some() {
-        state.set_file_selection(input, None);
-        if let Some(mut live) = state.live_node_mut(input) {
-            live.set_runtime_text(None);
-        }
+pub(crate) fn initialize_one(world: &mut World, state: &mut MountedUIInstance, input: Entity) {
+    let (file_input, had_selection) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        (is_file(view, input), view.file_selection(input).is_some())
+    };
+    if file_input {
+        show(world, state, input, FileSelection::default());
+    } else if had_selection {
+        state.set_file_selection(world, input, None);
+        state.set_runtime_text_slot(world, input, None);
     }
 }
 
 /// Show `input`'s face again after `name` changed what it is or shows.
-pub(crate) fn attribute_changed(state: &mut MountedUIInstance, input: u32, name: &str) {
+pub(crate) fn attribute_changed(world: &mut World, state: &mut MountedUIInstance, input: Entity, name: &str) {
     match name {
-        "type" => initialize_one(state, input),
+        "type" => initialize_one(world, state, input),
         // `multiple` decides the button's label, which is its style's content.
         MULTIPLE => {
-            if is_file(state.view(), input)
-                && let Some(mut live) = state.live_node_mut(input)
-            {
-                live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+            let file_input = {
+                let views = UIWorldViews::new(world);
+                is_file(views.tree(state), input)
+            };
+            if file_input {
+                state.mark_dirty_slot(world, input, DirtyFlags::STYLE_DIRTY);
             }
         }
         _ => {}
@@ -252,13 +284,14 @@ pub(crate) fn attribute_changed(state: &mut MountedUIInstance, input: u32, name:
 }
 
 /// Hold `selection` as `input`'s and show its face.
-fn show(state: &mut MountedUIInstance, input: u32, selection: FileSelection) {
-    state.set_file_selection(input, Some(selection));
-    let face = label(state.view(), input);
-    if let Some(mut live) = state.live_node_mut(input) {
-        live.set_runtime_text(Some(&face));
-        live.mark_dirty(DirtyFlags::PAINT_DIRTY);
-    }
+fn show(world: &mut World, state: &mut MountedUIInstance, input: Entity, selection: FileSelection) {
+    state.set_file_selection(world, input, Some(selection));
+    let face = {
+        let views = UIWorldViews::new(world);
+        label(views.tree(state), input)
+    };
+    state.set_runtime_text_slot(world, input, Some(&face));
+    state.mark_dirty_slot(world, input, DirtyFlags::PAINT_DIRTY);
 }
 
 fn file_name(path: &Path) -> std::borrow::Cow<'_, str> {

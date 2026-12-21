@@ -19,19 +19,21 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     type_frame(&mut world, [20.0, 14.0], "typed");
 
     let state = canvas(&world, entity);
-    assert_eq!(state.direct_text_content(input).as_deref(), Some("typed"));
+    assert_eq!(state.direct_text_content(&world, input).as_deref(), Some("typed"));
+    let doc_dom = acacia_ui_mount::test_support::fixture_dom(&document);
+    let doc_input = doc_dom.query_selector("#f").unwrap();
     assert_eq!(
-        acacia_ui_mount::test_support::fixture_dom(&document).direct_text_content(input),
+        doc_dom.direct_text_content(doc_input),
         None,
         "the shared document is never typed into"
     );
     assert_eq!(
-        acacia_ui_mount::test_support::fixture_dom(&document).nodes.len(),
+        doc_dom.nodes.len(),
         node_count,
         "and typing adds no node to it"
     );
     assert_eq!(
-        state.selection().caret(),
+        state.selection(&world).caret(),
         "typed".len(),
         "the caret is the mount's own"
     );

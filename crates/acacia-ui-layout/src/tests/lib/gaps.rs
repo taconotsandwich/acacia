@@ -21,7 +21,7 @@ fn wrapped_flex_rows(align_content: AlignContent) -> Vec<Rect> {
         height: LengthPercentageAuto::Px(200.0),
         ..Default::default()
     };
-    let container = tree.add_node(computed_to_taffy(&container_style), 0);
+    let container = tree.add_test_node(computed_to_taffy(&container_style), 0);
 
     let item_style = ComputedStyle {
         display: Display::Block,
@@ -31,7 +31,7 @@ fn wrapped_flex_rows(align_content: AlignContent) -> Vec<Rect> {
     };
     let items: Vec<taffy::NodeId> = (0..4)
         .map(|index| {
-            let item = tree.add_node(computed_to_taffy(&item_style), index + 1);
+            let item = tree.add_test_node(computed_to_taffy(&item_style), index + 1);
             tree.add_child(container, item);
             item
         })
@@ -174,7 +174,7 @@ fn grid_cells(align_content: AlignContent) -> Vec<Rect> {
         .collect(),
         ..Default::default()
     };
-    let container = tree.add_node(computed_to_taffy(&container_style), 0);
+    let container = tree.add_test_node(computed_to_taffy(&container_style), 0);
 
     let cells = [(1, 1), (1, 2), (2, 1), (2, 2)];
     let placed: Vec<taffy::NodeId> = cells
@@ -192,7 +192,7 @@ fn grid_cells(align_content: AlignContent) -> Vec<Rect> {
                 },
                 ..Default::default()
             };
-            let cell = tree.add_node(computed_to_taffy(&cell_style), index as u32 + 1);
+            let cell = tree.add_test_node(computed_to_taffy(&cell_style), index as u32 + 1);
             tree.add_child(container, cell);
             cell
         })

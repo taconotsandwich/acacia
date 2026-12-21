@@ -8,6 +8,7 @@
 //! would leave behind.
 
 use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_api::{
     UICollectionChange as WireChange, UICollectionChangeData, UICollectionFieldId, UICollectionFieldValue,
     UICollectionId, UICollectionRecord as WireRecord, UICommandError, UICommandResultValue, UISliceRef,
@@ -22,6 +23,7 @@ use acacia_ui_mount::presentation::{
 
 /// Replace everything one collection holds.
 pub(super) fn replace_collection(
+    world: &mut World,
     store: &mut UIDocumentStore,
     document_instance: acacia_ui_api::UIDocumentInstanceId,
     collection: UICollectionId,
@@ -31,11 +33,12 @@ pub(super) fn replace_collection(
     let canvas = collection_owner(store, document_instance, collection)?;
     let records = decode_records(records, arena)?;
     let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
-    replace_presentation_collection(state, collection, records).map(|_| UICommandResultValue::none())
+    replace_presentation_collection(world, state, collection, records).map(|_| UICommandResultValue::none())
 }
 
 /// Apply an ordered diff to one collection.
 pub(super) fn apply_collection_diff(
+    world: &mut World,
     store: &mut UIDocumentStore,
     document_instance: acacia_ui_api::UIDocumentInstanceId,
     collection: UICollectionId,
@@ -50,7 +53,7 @@ pub(super) fn apply_collection_diff(
         .collect::<Result<_, _>>()
         .map_err(|_| UICommandError::TransactionRejected)?;
     let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
-    apply_presentation_collection_diff(state, collection, &changes).map(|_| UICommandResultValue::none())
+    apply_presentation_collection_diff(world, state, collection, &changes).map(|_| UICommandResultValue::none())
 }
 
 /// The canvas whose mount projects `collection`.

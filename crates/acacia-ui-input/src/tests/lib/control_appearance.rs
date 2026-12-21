@@ -9,13 +9,13 @@ input { appearance: none; width: 150px; height: 24px; }
     pointer_frame(&mut world, [140.0, 12.0], &["LeftButton"]);
     pointer_frame(&mut world, [140.0, 12.0], &[]);
     assert_eq!(
-        canvas(&world, entity).direct_text_content(input).as_deref(),
+        canvas(&world, entity).direct_text_content(&world, input).as_deref(),
         Some("query")
     );
     assert_eq!(canvas(&world, entity).focused_node, Some(input));
     key_frame(&mut world, [140.0, 12.0], &["Escape"]);
     assert_eq!(
-        canvas(&world, entity).direct_text_content(input).as_deref(),
+        canvas(&world, entity).direct_text_content(&world, input).as_deref(),
         Some("")
     );
 }

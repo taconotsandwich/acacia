@@ -153,7 +153,7 @@ impl StyleRule {
     /// Every `@container` block the rule stands inside asks its question of a
     /// box found from that element, so unlike a media condition this is asked
     /// per element rather than once per surface.
-    pub fn applies_to(&self, containers: &dyn QueryContainers, element: u32) -> bool {
+    pub fn applies_to(&self, containers: &dyn QueryContainers, element: acacia_core::Entity) -> bool {
         self.containers
             .iter()
             .all(|condition| condition.matches(containers, element))

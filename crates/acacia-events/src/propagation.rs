@@ -327,6 +327,11 @@ mod ecs_listeners {
             context: EntityEventContext,
             outcome: &mut PropagationOutcome,
         );
+
+        /// Optional downcast handle for owner-scoped listener cleanup.
+        fn as_any(&self) -> Option<&dyn Any> {
+            None
+        }
     }
 
     /// World resource holding DOM-style event listener slots keyed by [`Entity`].
@@ -378,9 +383,24 @@ mod ecs_listeners {
             self.slots.remove_owner(owner);
         }
 
+        /// Drop every listener slot satisfying `predicate`.
+        pub fn remove_where(&mut self, predicate: impl FnMut(&ListenerSlot<Arc<dyn EntityEventCallback>>) -> bool) {
+            self.slots.remove_where(predicate);
+        }
+
         /// Listeners currently installed on `entity`.
         pub fn on(&self, entity: Entity) -> &[ListenerSlot<Arc<dyn EntityEventCallback>>] {
             self.slots.on(entity)
+        }
+
+        /// Whether `entity` holds any registered listener.
+        pub fn has_any_on(&self, entity: Entity) -> bool {
+            !self.slots.on(entity).is_empty()
+        }
+
+        /// Whether `entity` currently holds a slot with `id`.
+        pub fn contains(&self, entity: Entity, id: ListenerId) -> bool {
+            self.slots.on(entity).iter().any(|slot| slot.id == id)
         }
 
         /// Whether `entity` has a matching listener.

@@ -30,7 +30,7 @@ fn line(content: &str, before: &str) -> (acacia_ecs::World, acacia_core::Entity)
 fn before_fragments(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec<acacia_core::Rect> {
     let state = canvas(world, entity);
     let tag = node_index(world, entity, "#tag");
-    let owner = state.layout_rect(tag).expect("the span is laid out");
+    let owner = state.layout_rect(world, tag).expect("the span is laid out");
     state
         .inline_layout
         .generated_fragments(tag, PseudoElement::Before)
@@ -45,7 +45,9 @@ fn before_fragments(world: &acacia_ecs::World, entity: acacia_core::Entity) -> V
 
 fn next_rect(world: &acacia_ecs::World, entity: acacia_core::Entity) -> acacia_core::Rect {
     let next = node_index(world, entity, "#next");
-    canvas(world, entity).layout_rect(next).expect("the span is laid out")
+    canvas(world, entity)
+        .layout_rect(world, next)
+        .expect("the span is laid out")
 }
 
 #[test]
@@ -131,12 +133,12 @@ fn a_point_on_generated_content_hits_its_element() {
         panic!("the box sits on one line");
     };
     let in_padding = [fragment.x + 10.0, fragment.y + fragment.height * 0.5];
-    assert_eq!(hit_test_canvas_at(&state, in_padding), Some(tag));
+    assert_eq!(hit_test_canvas_at(&world, &state, in_padding), Some(tag));
 
     let (world, entity) = line("ab", "padding-left: 20px; pointer-events: none;");
     let state = canvas(&world, entity);
     assert_ne!(
-        hit_test_canvas_at(&state, in_padding),
+        hit_test_canvas_at(&world, &state, in_padding),
         Some(node_index(&world, entity, "#tag")),
         "a box that takes no pointer events is passed through"
     );
@@ -157,9 +159,11 @@ fn generated_content_is_drawn_in_its_own_colour() {
     );
     let line = node_index(&world, entity, "#line");
     let state = canvas(&world, entity);
-    let shaped = state.shaped_text.get(&line).expect("the line's boxes shape as its own");
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
+    let shaped = view.shaped_text(line).expect("the line's boxes shape as its own");
     let red = acacia_core::Color::new(1.0, 0.0, 0.0, 1.0);
-    let blue = state.style(line).color;
+    let blue = state.style(&world, line).color;
     let colours: Vec<_> = shaped
         .lines
         .iter()
@@ -178,9 +182,9 @@ fn generated_content_is_drawn_in_its_own_colour() {
         [red, red, blue],
         "`::before` in its own colour, and an `::after` that sets none in the element's"
     );
-    let text = state.view().children(line)[0];
+    let text = view.children(line)[0];
     assert!(
-        state.shaped_text.get(&text).expect("the text shapes").ranges.is_empty(),
+        view.shaped_text(text).expect("the text shapes").ranges.is_empty(),
         "the element's text is its own colour"
     );
 }

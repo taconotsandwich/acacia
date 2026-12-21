@@ -19,8 +19,9 @@ pub fn key(value: i64) -> UISelectionKey {
 pub fn collection() -> UICollectionId {
     UICollectionId::from_name("rows")
 }
-pub fn fill(state: &mut MountedUIInstance, count: i64) {
+pub fn fill(world: &mut acacia_ecs::World, state: &mut MountedUIInstance, count: i64) {
     crate::replace_presentation_collection(
+        world,
         state,
         collection(),
         (0..count)
@@ -33,29 +34,25 @@ pub fn layout(world: &mut acacia_ecs::World) {
     ui_style_resolution_system(world);
     ui_layout_system(world);
 }
-pub fn scroll(state: &mut MountedUIInstance, offset: f32) {
-    let list = state.resolve(state.element_handle("list").unwrap()).unwrap();
-    crate::systems::scroll::scroll_to(state, list, [0.0, offset]).unwrap();
+pub fn scroll(world: &mut acacia_ecs::World, state: &mut MountedUIInstance, offset: f32) {
+    let list = state
+        .resolve(world, state.element_handle(world, "list").unwrap())
+        .unwrap();
+    crate::systems::scroll::scroll_to(world, state, list, [0.0, offset]).unwrap();
 }
 pub fn focus_key(
+    world: &mut acacia_ecs::World,
     state: &mut MountedUIInstance,
     canvas: acacia_core::Entity,
     value: i64,
     local: &str,
 ) -> acacia_ui_api::UIElementId {
-    crate::try_presentation_collection_focus(
-        state,
-        None,
-        canvas,
-        state.element_handle("list").unwrap(),
-        &key(value),
-        local,
-    )
-    .unwrap()
+    let list_handle = state.element_handle(world, "list").unwrap();
+    crate::try_presentation_collection_focus(world, state, None, canvas, list_handle, &key(value), local).unwrap()
 }
-pub fn focused_key(state: &MountedUIInstance) -> Option<UISelectionKey> {
+pub fn focused_key(world: &acacia_ecs::World, state: &MountedUIInstance) -> Option<UISelectionKey> {
     state
         .focused_node
-        .and_then(|node| state.collection_focus_at(node))
+        .and_then(|node| state.collection_focus_at(world, node))
         .map(|focus| focus.key)
 }

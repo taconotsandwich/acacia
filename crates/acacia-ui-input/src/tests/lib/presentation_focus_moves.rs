@@ -8,7 +8,7 @@ fn a_named_direction_lands_where_the_arrow_key_lands() {
 
     let (mut typed, canvas) = navigation_world(GRID_PAGE);
     click_at(&mut typed, AT_B);
-    let by_key: Vec<Option<u32>> = ["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowUp"]
+    let by_key: Vec<Option<Entity>> = ["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowUp"]
         .iter()
         .map(|key| {
             tap_key(&mut typed, &[], key);
@@ -129,7 +129,7 @@ fn a_named_move_publishes_the_pair_and_records_that_no_key_made_it() {
 fn canvas_state_identity(
     world: &World,
     canvas: acacia_core::Entity,
-    node: u32,
+    node: Entity,
 ) -> acacia_ui_api::UIElementId {
     world
         .resource::<UIDocumentStore>()

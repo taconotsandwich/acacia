@@ -130,14 +130,14 @@ fn assert_native_state(app: &App, canvases: [Entity; 2], stage: u32) {
     for (index, canvas) in canvases.into_iter().enumerate() {
         let state = store.get(canvas).unwrap();
         let changed = index == 1;
-        let title = state.element_handle("title").unwrap();
-        let note = state.element_handle("note").unwrap();
+        let title = state.element_handle(&app.world, "title").unwrap();
+        let note = state.element_handle(&app.world, "note").unwrap();
         assert_eq!(
-            presentation_text(state, title).unwrap(),
+            presentation_text(&app.world, state, title).unwrap(),
             if changed { "managed title" } else { "authored title" }
         );
         assert_eq!(
-            presentation_text(state, note).unwrap(),
+            presentation_text(&app.world, state, note).unwrap(),
             if changed { "managed café 樹" } else { "authored note" }
         );
         let rect = presentation_element_rect(&app.world, state, note).unwrap();
@@ -157,14 +157,19 @@ fn assert_native_state(app: &App, canvases: [Entity; 2], stage: u32) {
         if changed {
             let key = UISelectionKey::Integer(if stage == 0 { 30 } else { 100 });
             let item = state
-                .collection_item_handle(state.element_handle("view").unwrap(), &key, "edit")
+                .collection_item_handle(
+                    &app.world,
+                    state.element_handle(&app.world, "view").unwrap(),
+                    &key,
+                    "edit",
+                )
                 .unwrap();
             assert_eq!(
-                presentation_text(state, item).unwrap(),
+                presentation_text(&app.world, state, item).unwrap(),
                 if stage == 0 { "row 30" } else { "after recycling" }
             );
             if stage == 0 {
-                assert_eq!(state.focused_node, Some(state.resolve(item).unwrap()));
+                assert_eq!(state.focused_node, Some(state.resolve(&app.world, item).unwrap()));
             }
         } else {
             assert!(state.focused_node.is_none());
@@ -236,7 +241,6 @@ fn click(app: &mut App, canvas: Entity, element: UIElementId) {
     assert!(app.world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
         UIActionSource {
-            node: 0,
             element,
             ..Default::default()
         },
@@ -302,13 +306,13 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
 
     let (recorded, _) = run(&mut app, 0);
     assert_eq!(recorded.len(), 2, "each write batch is recorded once");
-    apply_presentation_messages(&app.world, &recorded);
+    apply_presentation_messages(&mut app.world, &recorded);
     app.update();
     let note = {
         let store = app.world.resource::<UIDocumentStore>();
         let text = |canvas: Entity, id: &str| {
             let state = store.get(canvas).unwrap();
-            presentation_text(state, state.element_handle(id).unwrap())
+            presentation_text(&app.world, state, state.element_handle(&app.world, id).unwrap())
                 .unwrap()
                 .to_owned()
         };
@@ -316,7 +320,11 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
         assert_eq!(text(canvases[1], "title"), "proxied title");
         assert_eq!(text(canvases[0], "note"), "authored note");
         assert_eq!(text(canvases[0], "title"), "authored title");
-        store.get(canvases[1]).unwrap().element_handle("note").unwrap()
+        store
+            .get(canvases[1])
+            .unwrap()
+            .element_handle(&app.world, "note")
+            .unwrap()
     };
 
     click(&mut app, canvases[1], note);

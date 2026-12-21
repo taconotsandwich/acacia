@@ -1,7 +1,7 @@
 #[test]
 fn the_engine_elements_take_their_boxes_from_the_engine_element_sheet() {
     let resolve = |dom: &TestDom, sheets: &[crate::Stylesheet]| {
-        StyleResolver::resolve(dom, 0, None, sheets, StyleContext::on(MediaEnvironment::default()))
+        StyleResolver::resolve(dom, ent(0), None, sheets, StyleContext::on(MediaEnvironment::default()))
     };
     for tag in ["acacia-tabs", "acacia-tab", "acacia-tab-panel", "acacia-list-view", "acacia-tree-view"] {
         let style = resolve(&TestDom::single(tag), &[]);
@@ -36,7 +36,7 @@ fn an_author_rule_overrides_the_engine_element_sheet() {
     let resolve = |tag: &str| {
         StyleResolver::resolve(
             &TestDom::single(tag),
-            0,
+            ent(0),
             None,
             std::slice::from_ref(&sheet),
             StyleContext::on(MediaEnvironment::default()),

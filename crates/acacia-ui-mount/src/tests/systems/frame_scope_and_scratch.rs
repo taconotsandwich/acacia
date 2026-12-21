@@ -41,7 +41,7 @@ fn action_stream_begin_frame_scopes_the_frame_and_bounds_retention() {
         assert!(stream.push_ui_action(
             canvas,
             crate::UIActionSource {
-                node: 0,
+                node: Entity::PLACEHOLDER,
                 element: UIElementId::NONE,
                 ..Default::default()
             },
