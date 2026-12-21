@@ -16,6 +16,7 @@ namespace Acacia.Analyzers
             List<RustApiCatalog.RustMember>? moduleFreeItems,
             bool isDataEnumStruct,
             bool isDataEnumAbstractRecord,
+            Dictionary<INamedTypeSymbol, List<INamedTypeSymbol>> derivedTypesByBase,
             HashSet<RustApiCatalog.RustMember> matchedRustMembers,
             HashSet<string> matchedRustVariants,
             HashSet<RustApiCatalog.RustMember> matchedFreeItems,
@@ -91,15 +92,40 @@ namespace Acacia.Analyzers
             }
 
             var methodFamilies = new Dictionary<string, List<IMethodSymbol>>(StringComparer.Ordinal);
+            var protectedVirtualFamilies = new Dictionary<string, List<IMethodSymbol>>(StringComparer.Ordinal);
             var ctors = new List<IMethodSymbol>();
+            IMethodSymbol? implicitDefaultCtor = null;
 
             foreach (ISymbol member in csType.GetMembers())
             {
-                if (
-                    member.IsImplicitlyDeclared
-                    || member.DeclaredAccessibility != Accessibility.Public
-                    || HasNoRustTwin(member)
-                )
+                if (member.IsImplicitlyDeclared)
+                {
+                    if (IsImplicitPublicDefaultConstructor(member, csType))
+                    {
+                        implicitDefaultCtor = (IMethodSymbol)member;
+                    }
+
+                    continue;
+                }
+
+                if (IsProtectedVirtualHook(member, csType, out IMethodSymbol protectedMethod))
+                {
+                    if (
+                        !protectedVirtualFamilies.TryGetValue(
+                            protectedMethod.Name,
+                            out List<IMethodSymbol>? protectedFamily
+                        )
+                    )
+                    {
+                        protectedFamily = new List<IMethodSymbol>();
+                        protectedVirtualFamilies[protectedMethod.Name] = protectedFamily;
+                    }
+
+                    protectedFamily.Add(protectedMethod);
+                    continue;
+                }
+
+                if (member.DeclaredAccessibility != Accessibility.Public || HasNoRustTwin(member))
                 {
                     continue;
                 }
@@ -240,7 +266,10 @@ namespace Acacia.Analyzers
 
                 if (member is IEventSymbol evt)
                 {
-                    if (!MatchFieldOrConstToRust(evt, rustType, matchedRustMembers))
+                    if (
+                        !MatchFieldOrConstToRust(evt, rustType, matchedRustMembers)
+                        && !MatchEventToSubscribeUnsubscribe(evt, rustType, matchedRustMembers)
+                    )
                     {
                         report.CsMissing(
                             membersScope,
@@ -306,6 +335,19 @@ namespace Acacia.Analyzers
                     }
                 }
             }
+            else if (implicitDefaultCtor != null && !isDataEnumAbstractRecord)
+            {
+                MatchImplicitDefaultConstructor(implicitDefaultCtor, csType, rustType, matchedRustMembers);
+            }
+
+            // Protected virtual methods on subclassable classes pair with Rust trait/struct methods
+            // without reporting unmatched C#-only template hooks.
+            foreach (KeyValuePair<string, List<IMethodSymbol>> kvp in protectedVirtualFamilies)
+            {
+                MatchMethodFamilyToMembers(kvp.Key, kvp.Value, rustType.Members, matchedRustMembers);
+            }
+
+            MatchDowncastHelpers(csType, rustType, derivedTypesByBase, matchedRustMembers);
 
             // Match method families <-> `name`, `name_<words>`, or `Try<Op>` <-> fallible `<op>`.
             foreach (KeyValuePair<string, List<IMethodSymbol>> kvp in methodFamilies)
@@ -821,7 +863,13 @@ namespace Acacia.Analyzers
         {
             if (catalog.TypesByName.TryGetValue(csType.Name, out RustApiCatalog.RustTypeInfo? direct))
             {
-                return direct;
+                if (
+                    !string.Equals(direct.CrateName, "glam", StringComparison.Ordinal)
+                    || IsMathematicsGlamTwin(csType, direct)
+                )
+                {
+                    return direct;
+                }
             }
 
             // Asset handle rule: <Name>Asset <-> <Name>.
@@ -867,74 +915,6 @@ namespace Acacia.Analyzers
             }
 
             return null;
-        }
-
-        /// <summary>
-        /// A C# class that derives from the twin of a Rust data enum, and is named for one of its
-        /// variants with the enum's name after it (<c>BoxCollider2D</c> for <c>Collider2D::Box</c>),
-        /// is that variant's twin.
-        /// </summary>
-        private static bool MatchUnionSubclass(
-            INamedTypeSymbol csType,
-            RustApiCatalog catalog,
-            Dictionary<string, HashSet<string>> rustMatchedVariants
-        )
-        {
-            INamedTypeSymbol? baseType = csType.BaseType;
-            if (
-                baseType == null
-                || !catalog.TypesByName.TryGetValue(baseType.Name, out RustApiCatalog.RustTypeInfo? rustEnum)
-                || rustEnum.EffectiveKind != "data_enum"
-            )
-            {
-                return false;
-            }
-
-            RustApiCatalog.RustMember? variant = rustEnum.Variants.FirstOrDefault(v =>
-                NamesVariantOfUnion(csType.Name, baseType.Name, v.Name, prefixOnly: true)
-            );
-            if (variant == null)
-            {
-                return false;
-            }
-
-            if (!rustMatchedVariants.TryGetValue(rustEnum.Name, out HashSet<string>? matched))
-            {
-                matched = new HashSet<string>(StringComparer.Ordinal);
-                rustMatchedVariants[rustEnum.Name] = matched;
-            }
-
-            matched.Add(variant.Name);
-            return true;
-        }
-
-        /// <summary>
-        /// Whether <paramref name="caseName"/> is the union's name with the variant's words put in
-        /// front of it (<paramref name="prefixOnly"/>) or at any word boundary of it.
-        /// </summary>
-        private static bool NamesVariantOfUnion(string caseName, string unionName, string variantName, bool prefixOnly)
-        {
-            string caseNorm = NameConventions.NormalizeIdentifierWords(caseName);
-            string variantNorm = NameConventions.NormalizeIdentifierWords(variantName);
-            for (int i = 0; i < unionName.Length; i++)
-            {
-                bool boundary = i == 0 || (char.IsUpper(unionName[i]) && !char.IsUpper(unionName[i - 1]));
-                if (!boundary || (prefixOnly && i > 0))
-                {
-                    continue;
-                }
-
-                string candidate =
-                    NameConventions.NormalizeIdentifierWords(unionName.Substring(0, i))
-                    + variantNorm
-                    + NameConventions.NormalizeIdentifierWords(unionName.Substring(i));
-                if (string.Equals(candidate, caseNorm, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private static bool IsInterfacePrefixed(string name)
