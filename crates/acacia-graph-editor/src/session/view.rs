@@ -21,6 +21,18 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
 
 impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     pub fn set_graph_viewport(&mut self, pan: [f32; 2], zoom: f32) -> EditorCommandResult {
+        let Some(session_id) = self.graph().active else {
+            return self.report_graph_error("Graph viewport update failed", GraphAuthoringError::NoOpenGraph);
+        };
+        self.set_graph_viewport_in_session(session_id, pan, zoom)
+    }
+
+    pub fn set_graph_viewport_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+        pan: [f32; 2],
+        zoom: f32,
+    ) -> EditorCommandResult {
         if !pan.into_iter().all(f32::is_finite) || !zoom.is_finite() || zoom <= 0.0 {
             return self.report_graph_error(
                 "Graph viewport update failed",
@@ -29,16 +41,34 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 ),
             );
         }
-        let Some(session) = self.graph_mut().session.as_mut() else {
-            return self.report_graph_error("Graph viewport update failed", GraphAuthoringError::NoOpenGraph);
+        let Some(session) = self.graph_mut().session_mut(session_id) else {
+            return self.report_graph_error(
+                "Graph viewport update failed",
+                GraphAuthoringError::UnknownSession(session_id),
+            );
         };
         session.view_mut().set_viewport(pan, zoom);
         EditorCommandResult::succeeded("Graph viewport updated.", "graph", vec![EditorRefreshHint::Assets])
     }
 
     pub fn select_graph_element(&mut self, element: Option<GraphElementId>, additive: bool) -> EditorCommandResult {
-        let Some(session) = self.graph_mut().session.as_mut() else {
+        let Some(session_id) = self.graph().active else {
             return self.report_graph_error("Graph selection failed", GraphAuthoringError::NoOpenGraph);
+        };
+        self.select_graph_element_in_session(session_id, element, additive)
+    }
+
+    pub fn select_graph_element_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+        element: Option<GraphElementId>,
+        additive: bool,
+    ) -> EditorCommandResult {
+        let Some(session) = self.graph_mut().session_mut(session_id) else {
+            return self.report_graph_error(
+                "Graph selection failed",
+                GraphAuthoringError::UnknownSession(session_id),
+            );
         };
         if let Some(element) = element
             && !session.view_holds(element)
@@ -59,6 +89,19 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// String adapter for shell/host surfaces. Stable IDs remain typed as soon
     /// as they cross the service boundary.
     pub fn select_graph_element_by_id(&mut self, kind: &str, id: &str, additive: bool) -> EditorCommandResult {
+        let Some(session_id) = self.graph().active else {
+            return self.report_graph_error("Graph selection failed", GraphAuthoringError::NoOpenGraph);
+        };
+        self.select_graph_element_by_id_in_session(session_id, kind, id, additive)
+    }
+
+    pub fn select_graph_element_by_id_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+        kind: &str,
+        id: &str,
+        additive: bool,
+    ) -> EditorCommandResult {
         let element = if id.is_empty() {
             None
         } else {
@@ -67,7 +110,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 Err(error) => return self.report_graph_error("Graph selection failed", error),
             }
         };
-        self.select_graph_element(element, additive)
+        self.select_graph_element_in_session(session_id, element, additive)
     }
 
     /// Set-based selection for marquee and multi-select gestures: replace the
@@ -76,7 +119,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// so the primary/selection invariants stay identical. An unknown element
     /// rejects the whole set, exactly as `select_graph_element` rejects one.
     pub fn select_graph_elements(&mut self, elements: Vec<GraphElementId>, additive: bool) -> EditorCommandResult {
-        let Some(session) = self.graph().session.as_ref() else {
+        let Some(session) = self.graph().active_session() else {
             return self.report_graph_error("Graph selection failed", GraphAuthoringError::NoOpenGraph);
         };
         if let Some(invalid) = elements.iter().find(|element| !session.view_holds(**element)) {
@@ -86,8 +129,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         // Re-borrow mutably now that every element is known-valid; the immutable
         // borrow above ends here.
         self.graph_mut()
-            .session
-            .as_mut()
+            .active_session_mut()
             .expect("graph session present")
             .view_mut()
             .set_selection_many(elements, additive);
@@ -99,9 +141,22 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     }
 
     pub fn delete_selected_graph_elements(&mut self) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let Some(session) = self.graph().session.as_ref() else {
+        let Some(session_id) = self.graph().active else {
             return (
                 self.report_graph_error("Graph delete failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        self.delete_selected_graph_elements_in_session(session_id)
+    }
+
+    pub fn delete_selected_graph_elements_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let Some(session) = self.graph().session(session_id) else {
+            return (
+                self.report_graph_error("Graph delete failed", GraphAuthoringError::UnknownSession(session_id)),
                 None,
             );
         };
@@ -112,7 +167,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 None,
             );
         }
-        self.delete_graph_elements(elements)
+        self.delete_graph_elements_in_session(session_id, elements)
     }
 
     /// Copy the current Graph selection into the editor-internal clipboard.
@@ -124,7 +179,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// selection, or one naming only ports/edges (which carry nothing on their
     /// own), is a clean no-op that leaves any previously copied fragment intact.
     pub fn copy_graph_selection(&mut self) -> EditorCommandResult {
-        let Some(session) = self.graph().session.as_ref() else {
+        let Some(session) = self.graph().active_session() else {
             return self.report_graph_error("Graph copy failed", GraphAuthoringError::NoOpenGraph);
         };
         let snapshot = session.snapshot();
@@ -159,7 +214,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// clipboard is left untouched -- a duplicate never overwrites what the user
     /// last copied. The freshly-created elements become the new selection.
     pub fn duplicate_graph_selection(&mut self, offset: [f32; 2]) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let Some(session) = self.graph().session.as_ref() else {
+        let Some(session) = self.graph().active_session() else {
             return (
                 self.report_graph_error("Graph duplicate failed", GraphAuthoringError::NoOpenGraph),
                 None,
@@ -218,7 +273,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             }],
         );
         if let Some(outcome) = &outcome {
-            let session = self.graph().session.as_ref();
+            let session = self.graph().active_session();
             let pasted: Vec<GraphElementId> = outcome
                 .created
                 .iter()
@@ -237,12 +292,28 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         self.frame_graph_selection_in_viewport([1000.0, 700.0], [0.0, 0.0])
     }
 
+    pub fn frame_graph_selection_in_session(&mut self, session_id: GraphSessionId) -> EditorCommandResult {
+        self.frame_graph_selection_in_viewport_for_session(session_id, [1000.0, 700.0], [0.0, 0.0])
+    }
+
     /// Frame the current selection in the concrete projection surface used by
     /// an editor host. `projection_origin` converts authored graph coordinates
     /// into the HTML surface coordinate system; both values are transient view
     /// facts and never enter Graph source or undo history.
     pub fn frame_graph_selection_in_viewport(
         &mut self,
+        viewport_size: [f32; 2],
+        projection_origin: [f32; 2],
+    ) -> EditorCommandResult {
+        let Some(session_id) = self.graph().active else {
+            return self.report_graph_error("Frame Graph selection failed", GraphAuthoringError::NoOpenGraph);
+        };
+        self.frame_graph_selection_in_viewport_for_session(session_id, viewport_size, projection_origin)
+    }
+
+    pub fn frame_graph_selection_in_viewport_for_session(
+        &mut self,
+        session_id: GraphSessionId,
         viewport_size: [f32; 2],
         projection_origin: [f32; 2],
     ) -> EditorCommandResult {
@@ -257,8 +328,11 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 ),
             );
         }
-        let Some(session) = self.graph_mut().session.as_mut() else {
-            return self.report_graph_error("Frame Graph selection failed", GraphAuthoringError::NoOpenGraph);
+        let Some(session) = self.graph_mut().session_mut(session_id) else {
+            return self.report_graph_error(
+                "Frame Graph selection failed",
+                GraphAuthoringError::UnknownSession(session_id),
+            );
         };
         let snapshot = session.snapshot();
         let bounds = graph_selection_bounds(&snapshot.region_document(), &snapshot.view.selection);

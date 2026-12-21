@@ -2,10 +2,26 @@ use super::*;
 
 impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// Apply a batch as one Graph transaction and one exact-byte editor history
-    /// entry. UI gestures should accumulate preview motion locally and commit a
-    /// single batch on pointer release.
+    /// entry in the active session.
     pub fn apply_graph_commands(
         &mut self,
+        label: impl Into<String>,
+        commands: Vec<GraphCommand>,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let Some(session_id) = self.graph().active else {
+            return (
+                self.report_graph_error("Graph edit failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        self.apply_graph_commands_in_session(session_id, label, commands)
+    }
+
+    /// Apply a batch as one Graph transaction and one exact-byte editor history
+    /// entry in `session_id`.
+    pub fn apply_graph_commands_in_session(
+        &mut self,
+        session_id: GraphSessionId,
         label: impl Into<String>,
         commands: Vec<GraphCommand>,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
@@ -20,9 +36,9 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             );
         }
 
-        let Some(session) = self.graph().session.as_ref() else {
+        let Some(session) = self.graph().session(session_id) else {
             return (
-                self.report_graph_error("Graph edit failed", GraphAuthoringError::NoOpenGraph),
+                self.report_graph_error("Graph edit failed", GraphAuthoringError::UnknownSession(session_id)),
                 None,
             );
         };
@@ -76,7 +92,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         let transaction_id = committed.operation.transaction_id;
         let import_state = committed.import_state.clone();
         self.editor_mut().edit_context().record(committed.operation);
-        if let Some(session) = self.graph_mut().session.as_mut() {
+        if let Some(session) = self.graph_mut().session_mut(session_id) {
             session.replace_source(
                 source_path,
                 committed.source,
@@ -84,7 +100,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 import_state.clone(),
             );
         }
-        self.refresh_graph_diagnostics();
+        self.refresh_session_diagnostics(session_id);
         let outcome = GraphEditOutcome::from_command_outcomes(
             transaction_id,
             commit.revision_after,
@@ -123,7 +139,21 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         &mut self,
         elements: Vec<GraphElementId>,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let elements = match self.graph().session.as_ref() {
+        let Some(session_id) = self.graph().active else {
+            return (
+                self.report_graph_error("Graph edit failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        self.delete_graph_elements_in_session(session_id, elements)
+    }
+
+    pub fn delete_graph_elements_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+        elements: Vec<GraphElementId>,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let elements = match self.graph().session(session_id) {
             Some(session) => {
                 let graph = session.source().graph();
                 let mut expanded = BTreeSet::new();
@@ -137,7 +167,11 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             }
             None => elements,
         };
-        self.apply_graph_commands("Delete Graph elements", vec![GraphCommand::DeleteElements { elements }])
+        self.apply_graph_commands_in_session(
+            session_id,
+            "Delete Graph elements",
+            vec![GraphCommand::DeleteElements { elements }],
+        )
     }
 
     pub fn set_graph_node_property(
@@ -152,12 +186,42 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         )
     }
 
+    pub fn set_graph_node_property_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+        node: NodeId,
+        property: DescriptorKey,
+        value: Option<GraphValue>,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        self.apply_graph_commands_in_session(
+            session_id,
+            "Set Graph node property",
+            vec![GraphCommand::SetNodeProperty { node, property, value }],
+        )
+    }
+
     /// Parse a control value according to the property's existing GraphValue
     /// variant, then commit it through the normal authored transaction. This is
     /// the explicit bridge used by arbitrary HTML controls; DOM state is never
     /// treated as source-of-truth or serialized implicitly.
     pub fn set_graph_node_property_by_text(
         &mut self,
+        node: &str,
+        property: &str,
+        value: &str,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let Some(session_id) = self.graph().active else {
+            return (
+                self.report_graph_error("Graph property edit failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        self.set_graph_node_property_by_text_in_session(session_id, node, property, value)
+    }
+
+    pub fn set_graph_node_property_by_text_in_session(
+        &mut self,
+        session_id: GraphSessionId,
         node: &str,
         property: &str,
         value: &str,
@@ -186,9 +250,12 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 );
             }
         };
-        let Some(session) = self.graph().session.as_ref() else {
+        let Some(session) = self.graph().session(session_id) else {
             return (
-                self.report_graph_error("Graph property edit failed", GraphAuthoringError::NoOpenGraph),
+                self.report_graph_error(
+                    "Graph property edit failed",
+                    GraphAuthoringError::UnknownSession(session_id),
+                ),
                 None,
             );
         };
@@ -218,7 +285,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 .declared_property(graph, node_model, &property)
                 .is_some_and(|declared| empty_text_unsets(declared, &current));
         if unsets {
-            return self.set_graph_node_property(node, property, None);
+            return self.set_graph_node_property_in_session(session_id, node, property, None);
         }
         let parsed = match parse_graph_value_text(&current, value) {
             Ok(value) => value,
@@ -226,7 +293,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 return (self.report_graph_error("Graph property edit failed", error), None);
             }
         };
-        self.set_graph_node_property(node, property, Some(parsed))
+        self.set_graph_node_property_in_session(session_id, node, property, Some(parsed))
     }
 
     /// Commit a single component of a multi-component property (vector/color/rect)
@@ -268,7 +335,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 );
             }
         };
-        let Some(session) = self.graph().session.as_ref() else {
+        let Some(session) = self.graph().active_session() else {
             return (
                 self.report_graph_error("Graph property edit failed", GraphAuthoringError::NoOpenGraph),
                 None,

@@ -3,20 +3,48 @@ use acacia_graph::PropertyDescriptor;
 use super::*;
 
 impl<S: Borrow<EditorSession>> GraphSession<S> {
-    /// Snapshot the currently open authored Graph, if the selected asset is a
-    /// `type = "Graph"` source. The snapshot is a clone so render projections
-    /// cannot mutate editor authoring state behind the transaction boundary.
-    pub fn graph_snapshot(&self) -> Option<GraphEditorSnapshot> {
-        let mut snapshot = self.graph().session.as_ref()?.snapshot();
+    /// Identifier of the active graph session, if any graph is open.
+    pub fn active_session_id(&self) -> Option<GraphSessionId> {
+        self.graph().active
+    }
+
+    /// Summaries of all currently open graph sessions, in deterministic
+    /// [`GraphSessionId`] order.
+    pub fn open_sessions(&self) -> Vec<GraphSessionSummary> {
+        let active = self.graph().active;
+        self.graph()
+            .sessions
+            .iter()
+            .map(|(&session_id, session)| GraphSessionSummary {
+                session_id,
+                asset_id: session.asset_id(),
+                source_path: session.source_path().to_path_buf(),
+                domain: session.source().graph().domain.key.to_string(),
+                revision: session.revision(),
+                active: active == Some(session_id),
+            })
+            .collect()
+    }
+
+    /// Snapshot one open graph session by id, or `None` if `session_id` is not
+    /// open.
+    pub fn snapshot_for_session(&self, session_id: GraphSessionId) -> Option<GraphEditorSnapshot> {
+        let mut snapshot = self.graph().session(session_id)?.snapshot();
         snapshot.schema = self.graph().schemas.shared(&snapshot.document.domain.key).cloned();
         Some(snapshot)
     }
 
-    /// The node palette for the open Graph: the node kinds its domain's
-    /// schema declares that may stand in the region the view stands in. A
-    /// domain no editor declares offers the kinds the document already holds.
-    pub fn graph_node_create_options(&self) -> Vec<GraphNodeCreateOption> {
-        let Some(session) = self.graph().session.as_ref() else {
+    /// Snapshot the currently active authored Graph, if the selected asset is a
+    /// `type = "Graph"` source. The snapshot is a clone so render projections
+    /// cannot mutate editor authoring state behind the transaction boundary.
+    pub fn graph_snapshot(&self) -> Option<GraphEditorSnapshot> {
+        let session_id = self.graph().active?;
+        self.snapshot_for_session(session_id)
+    }
+
+    /// The node palette for one open graph session.
+    pub fn node_create_options_for_session(&self, session_id: GraphSessionId) -> Vec<GraphNodeCreateOption> {
+        let Some(session) = self.graph().session(session_id) else {
             return Vec::new();
         };
         let graph = session.source().graph();
@@ -45,16 +73,17 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         options.into_values().collect()
     }
 
+    /// The node palette for the active Graph: the node kinds its domain's
+    /// schema declares that may stand in the region the view stands in. A
+    /// domain no editor declares offers the kinds the document already holds.
+    pub fn graph_node_create_options(&self) -> Vec<GraphNodeCreateOption> {
+        let Some(session_id) = self.graph().active else {
+            return Vec::new();
+        };
+        self.node_create_options_for_session(session_id)
+    }
+
     /// The selectable options for an enum-valued node property in the open Graph.
-    ///
-    /// Pure read-only query: the choices the domain's schema declares for the
-    /// property, else the distinct `GraphValue::Enum` values authored for it
-    /// across the document. A value the target node holds is always included
-    /// and flagged `selected`; while it holds none, nothing is. A field that
-    /// names a variable offers the document's variables instead. Returns an
-    /// empty vec when no graph is open, the node or property id is invalid or
-    /// unknown, or the property is not an enum, so a bad id simply never opens
-    /// the popover. Never commits, transacts, or reprojects.
     pub fn graph_node_property_options(&self, node: &str, property: &str) -> Vec<GraphEnumOption> {
         let Ok(node_id) = node.parse::<NodeId>() else {
             return Vec::new();
@@ -62,7 +91,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         let Ok(property_key) = DescriptorKey::new(property) else {
             return Vec::new();
         };
-        let Some(session) = self.graph().session.as_ref() else {
+        let Some(session) = self.graph().active_session() else {
             return Vec::new();
         };
         let graph = session.source().graph();
@@ -87,12 +116,13 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
 }
 
 impl<S: BorrowMut<EditorSession>> GraphSession<S> {
-    /// Select and open a Graph source. Ordinary runtime assets cannot be opened
-    /// through this route even when they were compiled from a Graph.
+    /// Select and open a Graph source in the active session (allocating one if
+    /// none is active). Ordinary runtime assets cannot be opened through this
+    /// route even when they were compiled from a Graph.
     pub fn open_graph_asset(&mut self, asset_id: &str) -> EditorCommandResult {
         self.editor_mut().edit_context().state().select_asset(asset_id);
         match self.open_graph_session(asset_id, false) {
-            Ok(()) => EditorCommandResult::succeeded(
+            Ok(_) => EditorCommandResult::succeeded(
                 format!("Opened Graph asset {asset_id}."),
                 "graph",
                 GRAPH_REFRESH_HINTS.to_vec(),
@@ -101,20 +131,50 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         }
     }
 
-    /// Reload the selected Graph from disk. This is the explicit recovery path
-    /// after an external-source conflict and deliberately keeps only transient
-    /// view state, never an obsolete authored model.
-    pub fn reload_graph_asset(&mut self) -> EditorCommandResult {
+    /// Open a Graph source in a new concurrent session, keeping any already-open
+    /// sessions intact, and activate the new session.
+    pub fn open_graph_in_new_session(&mut self, asset_id: &str) -> (EditorCommandResult, Option<GraphSessionId>) {
+        self.editor_mut().edit_context().state().select_asset(asset_id);
+        match self.open_graph_into_session(None, asset_id, false) {
+            Ok(session_id) => (
+                EditorCommandResult::succeeded(
+                    format!("Opened Graph asset {asset_id} in session {session_id}."),
+                    "graph",
+                    GRAPH_REFRESH_HINTS.to_vec(),
+                ),
+                Some(session_id),
+            ),
+            Err(error) => (self.report_graph_error("Open Graph failed", error), None),
+        }
+    }
+
+    /// Switch the active graph session to an already-open `session_id`.
+    pub fn set_active_session(&mut self, session_id: GraphSessionId) -> EditorCommandResult {
+        if !self.graph().sessions.contains_key(&session_id) {
+            return self.report_graph_error(
+                "Activate Graph session failed",
+                GraphAuthoringError::UnknownSession(session_id),
+            );
+        }
+        self.graph_mut().active = Some(session_id);
+        EditorCommandResult::succeeded(
+            format!("Activated Graph session {session_id}."),
+            "graph",
+            GRAPH_REFRESH_HINTS.to_vec(),
+        )
+    }
+
+    /// Reload one open graph session from disk by id.
+    pub fn reload_session(&mut self, session_id: GraphSessionId) -> EditorCommandResult {
         let Some(asset_id) = self
             .graph()
-            .session
-            .as_ref()
+            .session(session_id)
             .map(|session| session.asset_id().to_string())
         else {
-            return self.report_graph_error("Reload Graph failed", GraphAuthoringError::NoOpenGraph);
+            return self.report_graph_error("Reload Graph failed", GraphAuthoringError::UnknownSession(session_id));
         };
-        match self.open_graph_session(&asset_id, true) {
-            Ok(()) => EditorCommandResult::succeeded(
+        match self.open_graph_into_session(Some(session_id), &asset_id, true) {
+            Ok(_) => EditorCommandResult::succeeded(
                 format!("Reloaded Graph asset {asset_id}."),
                 "graph",
                 GRAPH_REFRESH_HINTS.to_vec(),
@@ -123,9 +183,19 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         }
     }
 
+    /// Reload the active Graph from disk. This is the explicit recovery path
+    /// after an external-source conflict and deliberately keeps only transient
+    /// view state, never an obsolete authored model.
+    pub fn reload_graph_asset(&mut self) -> EditorCommandResult {
+        let Some(session_id) = self.graph().active else {
+            return self.report_graph_error("Reload Graph failed", GraphAuthoringError::NoOpenGraph);
+        };
+        self.reload_session(session_id)
+    }
+
     /// Synchronize the editor Graph session with the selected asset. Selecting
-    /// a non-Graph asset closes the authoring session; it does not expose a
-    /// mutation API for compiled runtime assets.
+    /// a non-Graph asset closes the active authoring session; it does not expose
+    /// a mutation API for compiled runtime assets.
     pub fn sync_selected_graph(&mut self) -> EditorCommandResult {
         let selected = self.editor().editor_state().snapshot().selected_asset_id;
         match self.sync_graph_for_selected_asset(&selected) {
@@ -143,6 +213,20 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         }
     }
 
+    /// Close one open graph session by id, leaving other open sessions intact.
+    pub fn close_session(&mut self, session_id: GraphSessionId) -> EditorCommandResult {
+        if !self.graph().sessions.contains_key(&session_id) {
+            return self.report_graph_error("Close Graph failed", GraphAuthoringError::UnknownSession(session_id));
+        }
+        self.remove_graph_session(session_id);
+        EditorCommandResult::succeeded(
+            format!("Closed Graph session {session_id}."),
+            "graph",
+            GRAPH_REFRESH_HINTS.to_vec(),
+        )
+    }
+
+    /// Close the active editor Graph session without modifying its asset.
     pub fn close_graph_asset(&mut self) -> EditorCommandResult {
         let had_session = self.clear_graph_session();
         if had_session {
@@ -177,7 +261,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 let asset_id = asset_id.to_string();
                 self.editor_mut().edit_context().state().select_asset(&asset_id);
                 match self.open_graph_session(&asset_id, false) {
-                    Ok(()) => (
+                    Ok(_) => (
                         EditorCommandResult::succeeded(
                             format!("Created Graph asset {path}."),
                             "graph",
@@ -204,15 +288,32 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         Ok(true)
     }
 
-    /// End the open Graph's session, if any, and the previews of its document.
+    /// End the active Graph's session, if any, and the previews of its document
+    /// when no other open session still holds that asset.
     pub(super) fn clear_graph_session(&mut self) -> bool {
-        self.graph_mut().debug_target = None;
-        let Some(session) = self.graph_mut().session.take() else {
+        let Some(active) = self.graph().active else {
             return false;
         };
-        self.editor_mut()
-            .edit_context()
-            .document_closed(PreviewSubject::Asset(session.asset_id()));
+        self.remove_graph_session(active)
+    }
+
+    fn remove_graph_session(&mut self, session_id: GraphSessionId) -> bool {
+        let domain = self.graph_mut();
+        domain.debug_targets.remove(&session_id);
+        domain.last_live_sessions.remove(&session_id);
+        let Some(session) = domain.sessions.remove(&session_id) else {
+            return false;
+        };
+        if domain.active == Some(session_id) {
+            domain.active = domain.sessions.keys().next().copied();
+        }
+        let asset_id = session.asset_id();
+        let still_open = domain.sessions.values().any(|other| other.asset_id() == asset_id);
+        if !still_open {
+            self.editor_mut()
+                .edit_context()
+                .document_closed(PreviewSubject::Asset(asset_id));
+        }
         true
     }
 
@@ -235,7 +336,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         let Some(replay) = replay else {
             return;
         };
-        let Some(session) = self.graph().session.as_ref() else {
+        if self.graph().sessions.is_empty() {
             let selected = self.editor().editor_state().snapshot().selected_asset_id;
             let selected_id = selected.parse().ok();
             if selected_id.is_some_and(|id| replay.affected_asset_ids.contains(&id))
@@ -247,36 +348,57 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 );
             }
             return;
-        };
-        let asset_id = session.asset_id();
-        let source_path = session.source_path().to_path_buf();
-        let affected = replay.affected_asset_ids.contains(&asset_id) || replay.affected_paths.contains(&source_path);
-        if !affected {
-            return;
         }
-        // Undoing the Graph's creation takes its source away, and the Graph
-        // closes with it.
-        let asset_id = asset_id.to_string();
-        if !self
-            .editor()
-            .editor_state()
-            .assets()
+        let affected_sessions: Vec<(GraphSessionId, String)> = self
+            .graph()
+            .sessions
             .iter()
-            .any(|asset| asset.id == asset_id)
-        {
-            self.clear_graph_session();
-            return;
-        }
-        if let Err(error) = self.open_graph_session(&asset_id, true) {
-            self.clear_graph_session();
-            self.editor_mut()
-                .edit_context()
-                .state()
-                .report_warn(format!("Graph session closed after history replay: {error}"), "graph");
+            .filter_map(|(&session_id, session)| {
+                let asset_id = session.asset_id();
+                let source_path = session.source_path().to_path_buf();
+                let affected =
+                    replay.affected_asset_ids.contains(&asset_id) || replay.affected_paths.contains(&source_path);
+                affected.then(|| (session_id, asset_id.to_string()))
+            })
+            .collect();
+        for (session_id, asset_id) in affected_sessions {
+            // Undoing the Graph's creation takes its source away, and the Graph
+            // closes with it.
+            if !self
+                .editor()
+                .editor_state()
+                .assets()
+                .iter()
+                .any(|asset| asset.id == asset_id)
+            {
+                self.remove_graph_session(session_id);
+                continue;
+            }
+            if let Err(error) = self.open_graph_into_session(Some(session_id), &asset_id, true) {
+                self.remove_graph_session(session_id);
+                self.editor_mut()
+                    .edit_context()
+                    .state()
+                    .report_warn(format!("Graph session closed after history replay: {error}"), "graph");
+            }
         }
     }
 
-    fn open_graph_session(&mut self, asset_id: &str, preserve_view: bool) -> Result<(), GraphAuthoringError> {
+    fn open_graph_session(
+        &mut self,
+        asset_id: &str,
+        preserve_view: bool,
+    ) -> Result<GraphSessionId, GraphAuthoringError> {
+        let target = self.graph().active;
+        self.open_graph_into_session(target, asset_id, preserve_view)
+    }
+
+    fn open_graph_into_session(
+        &mut self,
+        target: Option<GraphSessionId>,
+        asset_id: &str,
+        preserve_view: bool,
+    ) -> Result<GraphSessionId, GraphAuthoringError> {
         let (id, source_path, source) = project::open_graph_asset_source(self.editor().editor_state(), asset_id)?;
         let import_state = self
             .editor()
@@ -291,15 +413,17 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 | AssetLifecycleState::SourceMissing => GraphImportState::NotAttempted,
             })
             .unwrap_or(GraphImportState::NotAttempted);
-        let existing = self.graph_mut().session.take();
+        let session_id = target.unwrap_or_default();
+        let existing = target.and_then(|existing_id| self.graph_mut().sessions.remove(&existing_id));
         let closed = existing
             .as_ref()
             .map(GraphEditorSession::asset_id)
             .filter(|existing| *existing != id);
         if closed.is_some() {
-            self.graph_mut().debug_target = None;
+            self.graph_mut().debug_targets.remove(&session_id);
+            self.graph_mut().last_live_sessions.remove(&session_id);
         }
-        self.graph_mut().session = Some(match existing {
+        let updated = match existing {
             Some(mut session) if preserve_view && session.asset_id() == id => {
                 let revision = session.revision().saturating_add(1);
                 let import_state = if session.source_hash() == acacia_asset::hash_bytes(source.source_bytes()) {
@@ -311,21 +435,29 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 session
             }
             _ => GraphEditorSession::new(id, source_path, source, import_state),
-        });
-        self.refresh_graph_diagnostics();
-        if let Some(closed) = closed {
-            self.editor_mut()
-                .edit_context()
-                .document_closed(PreviewSubject::Asset(closed));
+        };
+        let domain = self.graph_mut();
+        domain.sessions.insert(session_id, updated);
+        if target.is_none() || domain.active.is_none() {
+            domain.active = Some(session_id);
         }
-        Ok(())
+        self.refresh_session_diagnostics(session_id);
+        if let Some(closed) = closed {
+            let still_open = self.graph().sessions.values().any(|other| other.asset_id() == closed);
+            if !still_open {
+                self.editor_mut()
+                    .edit_context()
+                    .document_closed(PreviewSubject::Asset(closed));
+            }
+        }
+        Ok(session_id)
     }
 
     pub(super) fn report_graph_error(&mut self, prefix: &str, error: GraphAuthoringError) -> EditorCommandResult {
         let kind = match &error {
             GraphAuthoringError::Project(error) => acacia_editor::session::project_error_kind(error),
             GraphAuthoringError::IO(_) => EditorCommandErrorKind::IO,
-            GraphAuthoringError::NoOpenGraph => EditorCommandErrorKind::State,
+            GraphAuthoringError::NoOpenGraph | GraphAuthoringError::UnknownSession(_) => EditorCommandErrorKind::State,
             GraphAuthoringError::ExternalSourceChange(_) | GraphAuthoringError::NotGraphAsset(_) => {
                 EditorCommandErrorKind::Asset
             }

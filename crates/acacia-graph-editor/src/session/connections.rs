@@ -20,7 +20,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     /// The `candidates` a wire from `from` may end on, asking the domain
     /// about all of them at once.
     pub fn graph_connectable_ports(&self, from: &str, candidates: &[String]) -> Vec<String> {
-        let Some(session) = self.graph().session.as_ref() else {
+        let Some(session) = self.graph().active_session() else {
             return Vec::new();
         };
         let graph = session.source().graph();
@@ -45,8 +45,16 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
             .collect()
     }
 
-    fn graph_connection(&self, from: &str, to: &str) -> Result<GraphConnection, GraphAuthoringError> {
-        let session = self.graph().session.as_ref().ok_or(GraphAuthoringError::NoOpenGraph)?;
+    fn graph_connection_in_session(
+        &self,
+        session_id: GraphSessionId,
+        from: &str,
+        to: &str,
+    ) -> Result<GraphConnection, GraphAuthoringError> {
+        let session = self
+            .graph()
+            .session(session_id)
+            .ok_or(GraphAuthoringError::UnknownSession(session_id))?;
         let graph = session.source().graph();
         let (output, input) = oriented_ends(graph, from, to)?;
         let proposal = GraphConnectionProposal { output, input };
@@ -71,8 +79,12 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     }
 
     /// What a new edge of `kind` starts with: the defaults its schema declares.
-    fn new_edge_properties(&self, kind: &DescriptorRef) -> acacia_graph::PropertyMap {
-        let declared = self.graph().session.as_ref().and_then(|session| {
+    fn new_edge_properties_in_session(
+        &self,
+        session_id: GraphSessionId,
+        kind: &DescriptorRef,
+    ) -> acacia_graph::PropertyMap {
+        let declared = self.graph().session(session_id).and_then(|session| {
             self.graph()
                 .schemas
                 .get(&session.source().graph().domain.key)?
@@ -84,12 +96,15 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     /// The edge kind the domain's schema names for ports of `data_type`. A
     /// domain no editor declares reuses the kind its edges have, else
     /// `<domain>.edge.value`.
-    fn graph_edge_kind(&self, data_type: &DescriptorRef) -> Result<DescriptorRef, GraphAuthoringError> {
+    fn graph_edge_kind_in_session(
+        &self,
+        session_id: GraphSessionId,
+        data_type: &DescriptorRef,
+    ) -> Result<DescriptorRef, GraphAuthoringError> {
         let graph = self
             .graph()
-            .session
-            .as_ref()
-            .ok_or(GraphAuthoringError::NoOpenGraph)?
+            .session(session_id)
+            .ok_or(GraphAuthoringError::UnknownSession(session_id))?
             .source()
             .graph();
         if let Some(schema) = self.graph().schemas.get(&graph.domain.key) {
@@ -114,13 +129,28 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
 
 impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     pub fn connect_graph_ports(&mut self, from: &str, to: &str) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let connection = match self.graph_connection(from, to) {
+        let Some(session_id) = self.graph().active else {
+            return (
+                self.report_graph_error("Graph connection failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        self.connect_graph_ports_in_session(session_id, from, to)
+    }
+
+    pub fn connect_graph_ports_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+        from: &str,
+        to: &str,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let connection = match self.graph_connection_in_session(session_id, from, to) {
             Ok(connection) => connection,
             Err(error) => {
                 return (self.report_graph_error("Graph connection failed", error), None);
             }
         };
-        let edge_kind = match self.graph_edge_kind(&connection.data_type) {
+        let edge_kind = match self.graph_edge_kind_in_session(session_id, &connection.data_type) {
             Ok(edge_kind) => edge_kind,
             Err(error) => {
                 return (self.report_graph_error("Graph connection failed", error), None);
@@ -128,7 +158,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         };
         let edge = GraphEdge {
             id: EdgeId::new(),
-            properties: self.new_edge_properties(&edge_kind),
+            properties: self.new_edge_properties_in_session(session_id, &edge_kind),
             kind: edge_kind,
             from: connection.output,
             to: connection.input,
@@ -140,10 +170,24 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         } else {
             GraphCommand::Connect { edge }
         };
-        self.apply_graph_commands("Connect Graph ports", vec![command])
+        self.apply_graph_commands_in_session(session_id, "Connect Graph ports", vec![command])
     }
 
     pub fn disconnect_graph_edge(&mut self, id: &str) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let Some(session_id) = self.graph().active else {
+            return (
+                self.report_graph_error("Graph disconnect failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        self.disconnect_graph_edge_in_session(session_id, id)
+    }
+
+    pub fn disconnect_graph_edge_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+        id: &str,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         let edge = match id.parse::<EdgeId>() {
             Ok(edge) => edge,
             Err(_) => {
@@ -156,7 +200,11 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 );
             }
         };
-        self.apply_graph_commands("Disconnect Graph edge", vec![GraphCommand::Disconnect { edge }])
+        self.apply_graph_commands_in_session(
+            session_id,
+            "Disconnect Graph edge",
+            vec![GraphCommand::Disconnect { edge }],
+        )
     }
 
     /// Disconnect every edge incident to any port of `node_id` in one
@@ -176,7 +224,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 );
             }
         };
-        let Some(session) = self.graph().session.as_ref() else {
+        let Some(session) = self.graph().active_session() else {
             return (
                 self.report_graph_error("Graph disconnect failed", GraphAuthoringError::NoOpenGraph),
                 None,
@@ -227,7 +275,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 );
             }
         };
-        let Some(session) = self.graph().session.as_ref() else {
+        let Some(session) = self.graph().active_session() else {
             return (
                 self.report_graph_error("Graph disconnect failed", GraphAuthoringError::NoOpenGraph),
                 None,

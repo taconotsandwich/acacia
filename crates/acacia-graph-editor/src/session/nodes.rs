@@ -2,6 +2,22 @@ use super::*;
 
 impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     pub fn create_graph_node(&mut self, kind: &str, x: f32, y: f32) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let Some(session_id) = self.graph().active else {
+            return (
+                self.report_graph_error("Graph node create failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        self.create_graph_node_in_session(session_id, kind, x, y)
+    }
+
+    pub fn create_graph_node_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+        kind: &str,
+        x: f32,
+        y: f32,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         if !x.is_finite() || !y.is_finite() {
             return (
                 self.report_graph_error(
@@ -11,9 +27,12 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 None,
             );
         }
-        let Some(session) = self.graph().session.as_ref() else {
+        let Some(session) = self.graph().session(session_id) else {
             return (
-                self.report_graph_error("Graph node create failed", GraphAuthoringError::NoOpenGraph),
+                self.report_graph_error(
+                    "Graph node create failed",
+                    GraphAuthoringError::UnknownSession(session_id),
+                ),
                 None,
             );
         };
@@ -28,17 +47,34 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             }
         };
         let created_id = node.id;
-        let result = self.apply_graph_commands(
+        let result = self.apply_graph_commands_in_session(
+            session_id,
             format!("Create Graph node {kind}"),
             vec![GraphCommand::CreateNode { node }],
         );
         if result.0.is_success() {
-            let _ = self.select_graph_element(Some(GraphElementId::Node(created_id)), false);
+            let _ = self.select_graph_element_in_session(session_id, Some(GraphElementId::Node(created_id)), false);
         }
         result
     }
 
     pub fn move_graph_node(&mut self, id: &str, x: f32, y: f32) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let Some(session_id) = self.graph().active else {
+            return (
+                self.report_graph_error("Graph node move failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        self.move_graph_node_in_session(session_id, id, x, y)
+    }
+
+    pub fn move_graph_node_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+        id: &str,
+        x: f32,
+        y: f32,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         let node = match id.parse::<NodeId>() {
             Ok(node) => node,
             Err(_) => {
@@ -62,8 +98,8 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         }
         let positions = BTreeMap::from([(node, [x, y])]);
         let mut commands = vec![GraphCommand::MoveNodes { positions }];
-        commands.extend(self.reorder_after_move(node, y));
-        self.apply_graph_commands(format!("Move Graph node {node}"), commands)
+        commands.extend(self.reorder_after_move_in_session(session_id, node, y));
+        self.apply_graph_commands_in_session(session_id, format!("Move Graph node {node}"), commands)
     }
 }
 /// A new node of `kind` inside `parent`: one the domain's schema declares, with

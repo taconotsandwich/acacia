@@ -188,6 +188,9 @@ internal static class EditorRoutes
     internal const string AUTHORING_ANIMATION_CLOSE_PREVIEW = "Acacia.Editor.Authoring.Animation.ClosePreview";
     internal const string AUTHORING_GRAPH_CREATE_FROM_TEMPLATE = "Acacia.Editor.Authoring.Graph.CreateFromTemplate";
     internal const string AUTHORING_GRAPH_OPEN = "Acacia.Editor.Authoring.Graph.Open";
+    internal const string AUTHORING_GRAPH_OPEN_NEW = "Acacia.Editor.Authoring.Graph.OpenNew";
+    internal const string AUTHORING_GRAPH_LIST_SESSIONS = "Acacia.Editor.Authoring.Graph.ListSessions";
+    internal const string AUTHORING_GRAPH_SET_ACTIVE_SESSION = "Acacia.Editor.Authoring.Graph.SetActiveSession";
     internal const string AUTHORING_GRAPH_RELOAD = "Acacia.Editor.Authoring.Graph.Reload";
     internal const string AUTHORING_GRAPH_CLOSE = "Acacia.Editor.Authoring.Graph.Close";
     internal const string AUTHORING_GRAPH_SNAPSHOT = "Acacia.Editor.Authoring.Graph.Snapshot";
@@ -204,6 +207,14 @@ internal static class EditorRoutes
     internal const string AUTHORING_GRAPH_FRAME_SELECTION = "Acacia.Editor.Authoring.Graph.FrameSelection";
     internal const string AUTHORING_GRAPH_LIVE_STATE = "Acacia.Editor.Authoring.Graph.LiveState";
     internal const string AUTHORING_GRAPH_SET_DEBUG_TARGET = "Acacia.Editor.Authoring.Graph.SetDebugTarget";
+    internal const string AUTHORING_GRAPH_ADD_VARIABLE = "Acacia.Editor.Authoring.Graph.AddVariable";
+    internal const string AUTHORING_GRAPH_RENAME_VARIABLE = "Acacia.Editor.Authoring.Graph.RenameVariable";
+    internal const string AUTHORING_GRAPH_SET_VARIABLE_DEFAULT = "Acacia.Editor.Authoring.Graph.SetVariableDefault";
+    internal const string AUTHORING_GRAPH_REMOVE_VARIABLE = "Acacia.Editor.Authoring.Graph.RemoveVariable";
+    internal const string AUTHORING_GRAPH_CONTEXT_ACTIONS = "Acacia.Editor.Authoring.Graph.ContextActions";
+    internal const string AUTHORING_GRAPH_EXECUTE_CONTEXT_ACTION = "Acacia.Editor.Authoring.Graph.ExecuteContextAction";
+    internal const string AUTHORING_GRAPH_SEARCH_ENTRIES = "Acacia.Editor.Authoring.Graph.SearchEntries";
+    internal const string AUTHORING_GRAPH_NODE_PREVIEWS = "Acacia.Editor.Authoring.Graph.NodePreviews";
     internal const string SESSION_JOBS_ENQUEUE_IMPORT_ASSET = "Acacia.Editor.Session.Jobs.EnqueueImportAsset";
     internal const string SESSION_JOBS_RUN_NEXT = "Acacia.Editor.Session.Jobs.RunNext";
     internal const string SESSION_JOBS_RUN = "Acacia.Editor.Session.Jobs.Run";

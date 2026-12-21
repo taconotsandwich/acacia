@@ -4,9 +4,19 @@
 
 #![forbid(unsafe_code)]
 
+mod session_id;
+pub use session_id::GraphSessionId;
+
 pub mod live;
 pub use live::{
-    GRAPH_LIVE_ADAPTERS, GraphEdgeLiveState, GraphLiveAdapter, GraphLiveState, GraphLiveStatus, GraphNodeLiveState,
+    DynamicGraphLiveAdapter, GRAPH_LIVE_ADAPTERS, GraphEdgeLiveState, GraphLiveAdapter, GraphLiveAdapterRegistry,
+    GraphLiveState, GraphLiveStatus, GraphNodeLiveState,
+};
+
+pub mod preview;
+pub use preview::{
+    GraphNodePreviewAnswer, GraphNodePreviewPayload, GraphNodePreviewProvider, GraphNodePreviewRegistry,
+    GraphNodePreviewRequest,
 };
 
 #[cfg(feature = "host")]

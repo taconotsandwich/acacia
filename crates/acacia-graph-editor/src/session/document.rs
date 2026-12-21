@@ -47,8 +47,14 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         ))
     }
 
-    fn new_variable(&self, data_type: &str) -> Result<GraphVariable, GraphAuthoringError> {
-        let graph = self.open_document()?;
+    fn new_variable_in_session(
+        &self,
+        session_id: GraphSessionId,
+        data_type: &str,
+        name: Option<&str>,
+        default_value: Option<&str>,
+    ) -> Result<GraphVariable, GraphAuthoringError> {
+        let graph = self.session_document(session_id)?;
         let offered = self
             .graph()
             .schemas
@@ -62,12 +68,31 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
             .ok_or_else(|| {
                 GraphAuthoringError::InvalidEdit(format!("this Graph offers no variables of type '{data_type}'"))
             })?;
+        let resolved_name = match name {
+            Some(custom) => {
+                let trimmed = custom.trim();
+                if trimmed.is_empty() {
+                    return Err(GraphAuthoringError::InvalidEdit("a variable needs a name".to_string()));
+                }
+                trimmed.to_string()
+            }
+            None => unused_name(graph, &offered.display_name),
+        };
+        let resolved_default = match default_value {
+            Some(text) => {
+                let base = offered.default_value.as_ref().ok_or_else(|| {
+                    GraphAuthoringError::InvalidEdit(format!("variable type '{data_type}' holds no default"))
+                })?;
+                Some(parse_graph_value_text(base, text)?)
+            }
+            None => offered.default_value.clone(),
+        };
         Ok(GraphVariable {
             id: VariableId::new(),
-            name: unused_name(graph, &offered.display_name),
+            name: resolved_name,
             data_type: offered.data_type.clone(),
             scope: VariableScope::Input,
-            default_value: offered.default_value.clone(),
+            default_value: resolved_default,
             order: graph
                 .variables
                 .iter()
@@ -117,12 +142,20 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     }
 
     fn open_document(&self) -> Result<&GraphDocument, GraphAuthoringError> {
-        let session = self.graph().session.as_ref().ok_or(GraphAuthoringError::NoOpenGraph)?;
+        let session = self.graph().active_session().ok_or(GraphAuthoringError::NoOpenGraph)?;
         Ok(session.source().graph())
     }
 
-    fn open_variable(&self, id: &str) -> Result<&GraphVariable, GraphAuthoringError> {
-        self.open_document()?
+    fn session_document(&self, session_id: GraphSessionId) -> Result<&GraphDocument, GraphAuthoringError> {
+        let session = self
+            .graph()
+            .session(session_id)
+            .ok_or(GraphAuthoringError::UnknownSession(session_id))?;
+        Ok(session.source().graph())
+    }
+
+    fn session_variable(&self, session_id: GraphSessionId, id: &str) -> Result<&GraphVariable, GraphAuthoringError> {
+        self.session_document(session_id)?
             .variables
             .iter()
             .find(|variable| variable.id.to_string() == id)
@@ -140,17 +173,41 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         component: Option<usize>,
         text: &str,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let Some(session_id) = self.graph().active else {
+            return (
+                self.report_graph_error("Graph document edit failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
         let edited = self.setting_edit(setting, component, text);
-        self.commit_document_edit(edited)
+        self.commit_document_edit_in_session(session_id, edited)
     }
 
     /// Add a variable of a type the schema offers, named after the type and
     /// holding the default the type starts from.
     pub fn create_graph_variable(&mut self, data_type: &str) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let Some(session_id) = self.graph().active else {
+            return (
+                self.report_graph_error("Graph document edit failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        self.create_graph_variable_in_session(session_id, data_type, None, None)
+    }
+
+    /// Add a variable in `session_id`, optionally overriding its initial name
+    /// and default value text.
+    pub fn create_graph_variable_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+        data_type: &str,
+        name: Option<&str>,
+        default_value: Option<&str>,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         let edited = self
-            .new_variable(data_type)
+            .new_variable_in_session(session_id, data_type, name, default_value)
             .map(|variable| ("Add graph variable", vec![GraphCommand::CreateVariable { variable }]));
-        self.commit_document_edit(edited)
+        self.commit_document_edit_in_session(session_id, edited)
     }
 
     /// Rename a variable. Fields that name it hold its id, so they follow.
@@ -159,7 +216,23 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         variable: &str,
         name: &str,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let edited = self.open_variable(variable).and_then(|variable| {
+        let Some(session_id) = self.graph().active else {
+            return (
+                self.report_graph_error("Graph document edit failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        self.rename_graph_variable_in_session(session_id, variable, name)
+    }
+
+    /// Rename a variable in `session_id`.
+    pub fn rename_graph_variable_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+        variable: &str,
+        name: &str,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let edited = self.session_variable(session_id, variable).and_then(|variable| {
             let name = name.trim();
             if name.is_empty() {
                 return Err(GraphAuthoringError::InvalidEdit("a variable needs a name".to_string()));
@@ -172,7 +245,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                 }],
             ))
         });
-        self.commit_document_edit(edited)
+        self.commit_document_edit_in_session(session_id, edited)
     }
 
     /// Commit a variable's default from a control's text, or one `component`
@@ -183,35 +256,91 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         component: Option<usize>,
         text: &str,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let edited = self.open_variable(variable).and_then(|variable| {
-            let current = variable.default_value.as_ref().ok_or_else(|| {
-                GraphAuthoringError::InvalidEdit(format!("variable '{}' holds no default", variable.name))
-            })?;
+        let Some(session_id) = self.graph().active else {
+            return (
+                self.report_graph_error("Graph document edit failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        self.set_graph_variable_default_in_session(session_id, variable, component, Some(text))
+    }
+
+    /// Set or clear (`text = None`) a variable's default value in `session_id`.
+    pub fn set_graph_variable_default_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+        variable: &str,
+        component: Option<usize>,
+        text: Option<&str>,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let edited = self.session_variable(session_id, variable).and_then(|variable| {
+            let value = match text {
+                None => None,
+                Some(text) => {
+                    let current = variable
+                        .default_value
+                        .as_ref()
+                        .or_else(|| {
+                            let graph = self.session_document(session_id).ok()?;
+                            self.graph()
+                                .schemas
+                                .get(&graph.domain.key)?
+                                .variable_types
+                                .iter()
+                                .find(|offered| offered.data_type.key == variable.data_type.key)?
+                                .default_value
+                                .as_ref()
+                        })
+                        .ok_or_else(|| {
+                            GraphAuthoringError::InvalidEdit(format!("variable '{}' holds no default", variable.name))
+                        })?;
+                    Some(parse_field(current, component, text)?)
+                }
+            };
             Ok((
                 "Set graph variable default",
                 vec![GraphCommand::SetVariableDefault {
                     variable: variable.id,
-                    value: Some(parse_field(current, component, text)?),
+                    value,
                 }],
             ))
         });
-        self.commit_document_edit(edited)
+        self.commit_document_edit_in_session(session_id, edited)
     }
 
     /// Delete a variable and leave every field that named it naming nothing, as
     /// one Graph transaction.
     pub fn delete_graph_variable(&mut self, variable: &str) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let edited = self.open_variable(variable).and_then(|variable| {
-            let mut commands = forget_variable(self.open_document()?, variable.id);
+        let Some(session_id) = self.graph().active else {
+            return (
+                self.report_graph_error("Graph document edit failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        self.delete_graph_variable_in_session(session_id, variable)
+    }
+
+    /// Delete a variable in `session_id` and clear references to it atomically.
+    pub fn delete_graph_variable_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+        variable: &str,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let edited = self.session_variable(session_id, variable).and_then(|variable| {
+            let mut commands = forget_variable(self.session_document(session_id)?, variable.id);
             commands.push(GraphCommand::DeleteVariable { variable: variable.id });
             Ok(("Delete graph variable", commands))
         });
-        self.commit_document_edit(edited)
+        self.commit_document_edit_in_session(session_id, edited)
     }
 
-    fn commit_document_edit(&mut self, edited: DocumentEdit) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+    fn commit_document_edit_in_session(
+        &mut self,
+        session_id: GraphSessionId,
+        edited: DocumentEdit,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         match edited {
-            Ok((label, commands)) => self.apply_graph_commands(label, commands),
+            Ok((label, commands)) => self.apply_graph_commands_in_session(session_id, label, commands),
             Err(error) => (self.report_graph_error("Graph document edit failed", error), None),
         }
     }

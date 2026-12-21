@@ -178,6 +178,16 @@ impl EditorPluginSession {
             "graphValidate" => crate::graph_schemas::validate(self.context.plugins(), arguments),
             #[cfg(feature = "graph")]
             "graphPropertyChoices" => crate::graph_schemas::property_choices(self.context.plugins(), arguments),
+            #[cfg(feature = "graph")]
+            "graphSubgraphDescriptor" => crate::graph_schemas::subgraph_descriptor(self.context.plugins(), arguments),
+            #[cfg(feature = "graph")]
+            "graphContextActions" => crate::graph_schemas::context_actions(self.context.plugins(), arguments),
+            #[cfg(feature = "graph")]
+            "graphExecuteContextAction" => {
+                crate::graph_schemas::execute_context_action(self.context.plugins(), arguments)
+            }
+            #[cfg(feature = "graph")]
+            "graphSearchEntries" => crate::graph_schemas::search_entries(self.context.plugins(), arguments),
             "hooks" => Ok(serde_json::json!(
                 self.run_hooks(
                     arguments

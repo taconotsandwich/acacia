@@ -7,7 +7,10 @@ use std::collections::BTreeMap;
 
 use crate::session::schemas::{GraphChoiceRequest, GraphConnectionProposal, GraphSchemaHookError, GraphSchemaHooks};
 use acacia_editor::session::EditorSession;
-use acacia_graph::{ConnectionDecision, GraphChoice, GraphDiagnostic, GraphDocument, GraphSchema};
+use acacia_graph::{
+    ConnectionDecision, GraphActionOutcome, GraphChoice, GraphContextAction, GraphContextTarget, GraphDiagnostic,
+    GraphDocument, GraphSchema, GraphSubgraphDescriptor, NodeKindDescriptor,
+};
 use serde_json::{Value, json};
 
 use acacia_editor_host::extension_hooks::EditorExtensionHooks;
@@ -126,6 +129,57 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
                 "filter": request.filter,
                 "files": request.files,
             }),
+        )?;
+        Ok(serde_json::from_value(reply)?)
+    }
+
+    fn subgraph_descriptor(
+        &self,
+        domain: &str,
+        subgraph: &GraphDocument,
+    ) -> Result<Option<GraphSubgraphDescriptor>, GraphSchemaHookError> {
+        let reply = self
+            .editor(domain)?
+            .call("graphSubgraphDescriptor", json!({"domain": domain, "graph": subgraph}))?;
+        Ok(serde_json::from_value(reply)?)
+    }
+
+    fn context_actions(
+        &self,
+        graph: &GraphDocument,
+        target: &GraphContextTarget,
+    ) -> Result<Vec<GraphContextAction>, GraphSchemaHookError> {
+        let domain = graph.domain.key.as_str();
+        let reply = self.editor(domain)?.call(
+            "graphContextActions",
+            json!({"domain": domain, "graph": graph, "target": target}),
+        )?;
+        Ok(serde_json::from_value(reply)?)
+    }
+
+    fn execute_context_action(
+        &self,
+        graph: &GraphDocument,
+        action_id: &str,
+        target: &GraphContextTarget,
+    ) -> Result<GraphActionOutcome, GraphSchemaHookError> {
+        let domain = graph.domain.key.as_str();
+        let reply = self.editor(domain)?.call(
+            "graphExecuteContextAction",
+            json!({"domain": domain, "graph": graph, "action": action_id, "target": target}),
+        )?;
+        Ok(serde_json::from_value(reply)?)
+    }
+
+    fn search_entries(
+        &self,
+        graph: &GraphDocument,
+        query: &str,
+    ) -> Result<Vec<NodeKindDescriptor>, GraphSchemaHookError> {
+        let domain = graph.domain.key.as_str();
+        let reply = self.editor(domain)?.call(
+            "graphSearchEntries",
+            json!({"domain": domain, "graph": graph, "query": query}),
         )?;
         Ok(serde_json::from_value(reply)?)
     }

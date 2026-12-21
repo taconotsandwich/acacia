@@ -9,9 +9,10 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::GraphSessionId;
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphCommandOutcome, GraphDiagnostic, GraphDocument, GraphElementId, GraphSchema, GraphSourceDocument,
+    GraphCommandOutcome, GraphDiagnostic, GraphDocument, GraphElementId, GraphId, GraphSchema, GraphSourceDocument,
     GraphSourceError, NodeId,
 };
 
@@ -262,6 +263,26 @@ pub struct GraphTemplateOption {
     pub label: String,
 }
 
+/// Summary of one open graph session returned by `open_sessions`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GraphSessionSummary {
+    pub session_id: GraphSessionId,
+    pub asset_id: AssetId,
+    pub source_path: PathBuf,
+    pub domain: String,
+    pub revision: u64,
+    pub active: bool,
+}
+
+/// Outcome of executing a domain context action through the editor session.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GraphContextActionExecution {
+    pub edit: Option<GraphEditOutcome>,
+    pub open_asset: Option<AssetId>,
+    pub reveal_node: Option<(GraphId, NodeId)>,
+    pub message: Option<String>,
+}
+
 /// One selectable option for an enum-valued node property, returned by the pure
 /// `graph_node_property_options` query. `value` is the option's full descriptor
 /// key (the exact text the by-text property setter commits); `label` is its short
@@ -318,6 +339,8 @@ pub enum GraphAuthoringError {
     Transaction(#[from] acacia_graph::GraphTransactionError),
     #[error("no Graph asset is open")]
     NoOpenGraph,
+    #[error("graph session '{0}' is not open")]
+    UnknownSession(GraphSessionId),
     #[error("asset id '{0}' is not a valid asset UUID")]
     InvalidAssetId(String),
     #[error("asset '{0}' is not a type = \"Graph\" .acaciadata source")]
