@@ -289,7 +289,7 @@ fn frame_c_abi_drives_cameras_passes_and_unwind_recovery() {
         fn render_frame(&self, frame: &mut AcaciaRenderPipelineFrame<'_>) -> Result<(), RenderPipelineOverrideError> {
             let mut bad_version = Vec::new();
             bad_version.extend_from_slice(&PASS_BUFFER_MAGIC);
-            bad_version.extend_from_slice(&99_u16.to_le_bytes());
+            bad_version.extend_from_slice(&(PASS_BUFFER_VERSION + 1).to_le_bytes());
             bad_version.extend_from_slice(&0_u16.to_le_bytes());
             bad_version.extend_from_slice(&0_u32.to_le_bytes());
 

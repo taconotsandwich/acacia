@@ -166,14 +166,17 @@ fn versioned_pass_buffer_round_trips_all_commands() {
 
 #[test]
 fn versioned_pass_buffer_rejects_unknown_version_and_unknown_command() {
+    let unsupported_version = PASS_BUFFER_VERSION + 1;
     let mut bad_version = Vec::new();
     bad_version.extend_from_slice(&PASS_BUFFER_MAGIC);
-    bad_version.extend_from_slice(&99_u16.to_le_bytes());
+    bad_version.extend_from_slice(&unsupported_version.to_le_bytes());
     bad_version.extend_from_slice(&0_u16.to_le_bytes());
     bad_version.extend_from_slice(&0_u32.to_le_bytes());
     assert_eq!(
         decode_pass_buffer(&bad_version),
-        Err(ScriptPassError::UnsupportedVersion { version: 99 })
+        Err(ScriptPassError::UnsupportedVersion {
+            version: unsupported_version
+        })
     );
 
     let mut bad_command = Vec::new();

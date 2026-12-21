@@ -183,7 +183,11 @@ public sealed class ScriptRenderFeatureTests
             Assert.Contains(features, info => info.Id == feature.FeatureId.Value && info.Enabled);
 
             // Reject a buffer with an unknown format version cleanly without crashing.
-            byte[] badVersion = [(byte)'A', (byte)'R', (byte)'P', (byte)'B', 99, 0, 0, 0, 0, 0, 0, 0];
+            byte[] badVersion = [(byte)'A', (byte)'R', (byte)'P', (byte)'B', 0, 0, 0, 0, 0, 0, 0, 0];
+            BinaryPrimitives.WriteUInt16LittleEndian(
+                badVersion.AsSpan(4, 2),
+                (ushort)(AcaciaRenderPasses.FormatVersion + 1)
+            );
             byte[] idBytes = System.Text.Encoding.UTF8.GetBytes("csharp::BadVersion");
             byte[] eventBytes = System.Text.Encoding.UTF8.GetBytes("AfterOpaques");
             unsafe

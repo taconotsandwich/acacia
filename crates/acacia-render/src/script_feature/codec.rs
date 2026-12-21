@@ -13,7 +13,7 @@ use super::types::{
 pub const PASS_BUFFER_MAGIC: [u8; 4] = *b"ARPB";
 
 /// Current binary format version of the per-camera script pass buffer.
-pub const PASS_BUFFER_VERSION: u16 = 1;
+pub const PASS_BUFFER_VERSION: u16 = 0;
 
 /// Maximum byte length accepted for a single per-camera pass buffer.
 pub const MAX_PASS_BUFFER_BYTES: usize = 1024 * 1024;

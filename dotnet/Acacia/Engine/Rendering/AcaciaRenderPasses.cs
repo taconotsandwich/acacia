@@ -12,7 +12,7 @@ namespace Acacia.Engine.Rendering;
 /// </summary>
 public sealed class AcaciaRenderPasses
 {
-    internal const ushort FormatVersion = 1;
+    internal const ushort FormatVersion = 0;
     internal const int MaxPassBufferBytes = 1024 * 1024;
     internal const int MaxCommandCount = 1024;
     private const int MaxStringBytes = 256;
