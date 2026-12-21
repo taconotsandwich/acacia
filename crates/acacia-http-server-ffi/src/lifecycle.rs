@@ -6,7 +6,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use http::Method;
 
 use crate::HttpPumpCallback;
-use acacia_http_server::{ExecutionKind, HttpError, HttpLimits, HttpServer, HttpServerOptions, HttpServerState};
+use acacia_http_server::{ExecutionKind, HttpLimits, HttpServer, HttpServerError, HttpServerOptions, HttpServerState};
 
 use super::support::{bad_arg, invalid, ok, text_len, with_server};
 use super::{FfiHttpServerConfig, FfiHttpServerStatus, FfiHttpStartInfo, FfiHttpStats, http_status};
@@ -297,7 +297,7 @@ pub unsafe extern "C" fn acacia_http_server_bound_address(
                     .status()
                     .bound_addr
                     .map(|address| address.to_string())
-                    .ok_or(HttpError::NotRunning)
+                    .ok_or(HttpServerError::NotRunning)
             }) {
                 Ok(address) => address,
                 Err(code) => return code,

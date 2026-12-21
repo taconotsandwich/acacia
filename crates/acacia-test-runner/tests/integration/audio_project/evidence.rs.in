@@ -18,7 +18,8 @@ pub fn describe(cx: &ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFa
     let format = audio
         .mix_format()
         .ok_or_else(|| failure("missing mix format"))?;
-    test.observe(
+    acacia_test::engine::observe_value(
+        test,
         "environment",
         json!({
             "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
@@ -61,7 +62,8 @@ pub fn cleanup(
         audio.reconcile_voices();
         Expect::is_true(audio.voice_monitor(id).is_none())?;
     }
-    test.observe(
+    acacia_test::engine::observe_value(
+        test,
         "cleanup",
         json!({
             "voice_released": true, "output_mode": audio.output_mode(),

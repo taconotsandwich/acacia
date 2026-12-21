@@ -1,7 +1,7 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
-use crate::HttpError;
+use crate::HttpServerError;
 
 #[derive(Clone, Debug)]
 pub struct HttpLimits {
@@ -20,7 +20,7 @@ pub struct HttpLimits {
 }
 
 impl HttpLimits {
-    pub(crate) fn validate(&self) -> Result<(), HttpError> {
+    pub(crate) fn validate(&self) -> Result<(), HttpServerError> {
         let nonzero = [
             ("max_request_target_bytes", self.max_request_target_bytes),
             ("max_request_headers", self.max_request_headers),
@@ -35,13 +35,15 @@ impl HttpLimits {
             ("max_concurrent_requests", self.max_concurrent_requests),
         ];
         if let Some((name, _)) = nonzero.into_iter().find(|(_, value)| *value == 0) {
-            return Err(HttpError::InvalidConfig(format!("{name} must be non-zero")));
+            return Err(HttpServerError::InvalidConfig(format!("{name} must be non-zero")));
         }
         if self.request_timeout.is_zero() {
-            return Err(HttpError::InvalidConfig("request_timeout must be non-zero".to_owned()));
+            return Err(HttpServerError::InvalidConfig(
+                "request_timeout must be non-zero".to_owned(),
+            ));
         }
         if self.max_connections > tokio::sync::Semaphore::MAX_PERMITS {
-            return Err(HttpError::InvalidConfig(format!(
+            return Err(HttpServerError::InvalidConfig(format!(
                 "max_connections exceeds the runtime limit of {}",
                 tokio::sync::Semaphore::MAX_PERMITS
             )));
@@ -56,7 +58,7 @@ impl HttpLimits {
             ("max_response_body_bytes", self.max_response_body_bytes),
         ];
         if let Some((name, _)) = framed.into_iter().find(|(_, value)| *value > u32::MAX as usize) {
-            return Err(HttpError::InvalidConfig(format!(
+            return Err(HttpServerError::InvalidConfig(format!(
                 "{name} exceeds the u32 wire-frame limit"
             )));
         }
@@ -98,10 +100,12 @@ impl HttpServerOptions {
         }
     }
 
-    pub(crate) fn validate(&self) -> Result<(), HttpError> {
+    pub(crate) fn validate(&self) -> Result<(), HttpServerError> {
         self.limits.validate()?;
         if self.shutdown_grace.is_zero() {
-            return Err(HttpError::InvalidConfig("shutdown_grace must be non-zero".to_owned()));
+            return Err(HttpServerError::InvalidConfig(
+                "shutdown_grace must be non-zero".to_owned(),
+            ));
         }
         Ok(())
     }

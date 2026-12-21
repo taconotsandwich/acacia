@@ -23,7 +23,7 @@ pub enum InputRecordingError {
         live_frame_delta: f32,
         live_fixed_delta: f32,
     },
-    Json(serde_json::Error),
+    Json(Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl fmt::Display for InputRecordingError {
@@ -48,7 +48,7 @@ impl fmt::Display for InputRecordingError {
 impl std::error::Error for InputRecordingError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Json(source) => Some(source),
+            Self::Json(source) => Some(source.as_ref()),
             Self::InvalidClock { .. }
             | Self::ZeroDuration
             | Self::OutOfOrderOrOutOfRange { .. }
@@ -58,9 +58,9 @@ impl std::error::Error for InputRecordingError {
     }
 }
 
-impl From<serde_json::Error> for InputRecordingError {
-    fn from(source: serde_json::Error) -> Self {
-        Self::Json(source)
+impl InputRecordingError {
+    pub(crate) fn from_json(source: serde_json::Error) -> Self {
+        Self::Json(Box::new(source))
     }
 }
 
@@ -68,7 +68,7 @@ impl From<serde_json::Error> for InputRecordingError {
 #[serde(deny_unknown_fields)]
 pub struct RecordedInput {
     pub frame: u64,
-    pub command: TestCommand,
+    pub(crate) command: TestCommand,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -81,8 +81,7 @@ pub struct InputRecording {
 }
 
 impl InputRecording {
-    #[doc(hidden)]
-    pub fn validate(&self) -> Result<(), InputRecordingError> {
+    pub(crate) fn validate(&self) -> Result<(), InputRecordingError> {
         validate_clock(self.frame_delta, self.fixed_delta)?;
         if self.duration_frames == 0 {
             return Err(InputRecordingError::ZeroDuration);
@@ -102,8 +101,7 @@ impl InputRecording {
         Ok(())
     }
 
-    #[doc(hidden)]
-    pub fn validate_clock(&self, frame_delta: f32, fixed_delta: f32) -> Result<(), InputRecordingError> {
+    pub(crate) fn validate_clock(&self, frame_delta: f32, fixed_delta: f32) -> Result<(), InputRecordingError> {
         self.validate()?;
         validate_clock(frame_delta, fixed_delta)?;
         if self.frame_delta != frame_delta || self.fixed_delta != fixed_delta {
@@ -119,11 +117,11 @@ impl InputRecording {
 
     pub fn to_json(&self) -> Result<String, InputRecordingError> {
         self.validate()?;
-        Ok(serde_json::to_string(self)?)
+        serde_json::to_string(self).map_err(InputRecordingError::from_json)
     }
 
     pub fn from_json(json: &str) -> Result<Self, InputRecordingError> {
-        let recording: Self = serde_json::from_str(json)?;
+        let recording: Self = serde_json::from_str(json).map_err(InputRecordingError::from_json)?;
         recording.validate()?;
         Ok(recording)
     }

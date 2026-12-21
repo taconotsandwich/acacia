@@ -20,9 +20,10 @@ Package: `acacia-http-server`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `config` | `HttpLimits`, `HttpServerOptions` and their validation |
-| `error` | `HttpError` |
+| `error` | `HttpServerError` |
 | `route` | `RouteId`, `ExecutionKind`, `RouteParam`; the route table, templates, specificity order, percent-decoding, reserved paths |
-| `server` | `ServerHttpRequest`, `HttpResponse`, status and stats types, `HttpPlugin` |
+| `server` | `HttpHeaders`, `ServerHttpRequest`, `HttpResponse`, status and stats types, `HttpPlugin` |
+| `engine` | C ABI wire-frame bridge helpers (`request_probe`, `copy_next_request`, `drain_aborted_requests`, `completion_wire_limits`) and `HttpHeaders` conversions |
 | `src/server/lifecycle.rs` | `HttpServer`: routes, start, stop, readiness, fatal error, the request cycle; `install_start_admission` |
 | `src/server/bridge.rs` | `RunShared`: per-run queue, responders, abort queue, admission counters, ingress byte budget |
 | `src/server/transport.rs` | The tokio runtime and hyper service: limits, routing, enqueue, deadline, graceful shutdown |
@@ -55,12 +56,13 @@ Package: `acacia-http-server`. Zone: runtime.
    resolve the route (405 with `Allow`, or 404); reserve body bytes under
    `max_pending_bytes`; read the body; enqueue.
 3. The engine side takes the head of the queue with `try_next_request`,
-   or `request_probe` and `copy_next_request` for the encoded frame, which
-   claims it; then calls `complete` with the generation and request id.
+   or `engine::request_probe` and `engine::copy_next_request` for the
+   encoded frame, which claims it; then calls `complete` with the
+   generation and request id.
 4. The connection task waits until the deadline (504 after it). When it
    ends without a response, by timeout or disconnect, the request is
    cancelled; a claimed one is reported once through
-   `drain_aborted_requests`.
+   `engine::drain_aborted_requests`.
 5. `begin_stop` or `stop` stops accepting, waits up to `shutdown_grace`,
    then answers every open request with 503.
 
@@ -99,8 +101,8 @@ Package: `acacia-http-server`. Zone: runtime.
 
 ## Features
 
-- `script-bridge`: adds `completion_wire_limits`, the per-request bounds
-  the C ABI checks before reading response buffers. Turned on by
+- `script-bridge`: adds `engine::completion_wire_limits`, the per-request
+  bounds the C ABI checks before reading response buffers. Turned on by
   `acacia-http-server-ffi` and by `acacia-runtime`.
 
 ## Testing
@@ -117,4 +119,4 @@ Package: `acacia-http-server`. Zone: runtime.
 
 - `HttpPlugin`, and `HttpServer` taken from the World.
 - `install_start_admission`, called by `acacia-http-server-ffi`.
-- `script`: opt-in script surface re-exporting `HttpServer`, `HttpServerOptions`, `HttpServerState`, `HttpServerStatus`, `ServerHttpRequest`, `HttpResponse`, `ExecutionKind`, and `http`'s `Method` and `StatusCode`.
+- `script`: opt-in script surface re-exporting `HttpServer`, `HttpServerOptions`, `HttpLimits`, `HttpServerError`, `HttpHeaders`, `HttpServerState`, `HttpServerStatus`, `HttpStartInfo`, `HttpStats`, `RouteId`, `RouteParam`, `ServerHttpRequest`, `HttpResponse`, `ExecutionKind`, and `http`'s `Method` and `StatusCode`.

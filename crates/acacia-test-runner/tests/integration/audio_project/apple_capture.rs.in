@@ -108,7 +108,7 @@ impl AppleCapture {
             samples.len(),
         )?;
         Expect::is_true(samples.iter().all(|sample| sample.is_finite()))?;
-        test.observe("input_recording", json!({"frames": take.status.frames,
+        acacia_test::engine::observe_value(test, "input_recording", json!({"frames": take.status.frames,
             "channels": self.format.capture_channels, "sample_rate": self.format.capture_sample_rate,
             "dropped_frames": take.status.dropped_frames, "finished": take.status.finished}))
     }
@@ -128,7 +128,7 @@ impl AppleCapture {
                 self.session.processing_status(),
             )?;
         }
-        test.observe("input", json!({"phase": phase, "format": self.session.format(),
+        acacia_test::engine::observe_value(test, "input", json!({"phase": phase, "format": self.session.format(),
             "frames": self.frames, "source_frame": last.source_frame, "host_time_nanos": last.host_time_nanos,
             "dsp_sample": last.dsp_sample, "discontinuities": self.discontinuities,
             "diagnostics": self.session.diagnostics(), "suspended": self.session.is_suspended(),

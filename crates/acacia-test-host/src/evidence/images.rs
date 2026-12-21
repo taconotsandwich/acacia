@@ -20,8 +20,7 @@ impl super::Evidence {
             ));
         }
         if let Some(tolerance) = compare {
-            tolerance
-                .validate()
+            acacia_test::engine::validate_image_tolerance(tolerance)
                 .map_err(|error| TestFailure::assertion(error.to_string()))?;
         }
         let actual = self.root.join("images").join(format!("{name}.actual.png"));
@@ -65,10 +64,13 @@ impl super::Evidence {
             "image {name:?}: changed pixel ratio {ratio:.6} exceeds {:.6}",
             tolerance.changed_pixel_ratio
         ));
-        failure.expected = Some(Box::new(
-            serde_json::json!({"maximum_changed_pixel_ratio": tolerance.changed_pixel_ratio, "channel_delta": tolerance.channel_delta}),
-        ));
-        failure.actual = Some(Box::new(serde_json::json!({"changed_pixel_ratio": ratio})));
+        acacia_test::engine::set_failure_expected(
+            &mut failure,
+            Some(
+                serde_json::json!({"maximum_changed_pixel_ratio": tolerance.changed_pixel_ratio, "channel_delta": tolerance.channel_delta}),
+            ),
+        );
+        acacia_test::engine::set_failure_actual(&mut failure, Some(serde_json::json!({"changed_pixel_ratio": ratio})));
         Err(failure)
     }
 }

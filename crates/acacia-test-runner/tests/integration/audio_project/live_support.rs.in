@@ -96,7 +96,8 @@ impl Fixture {
         Expect::equal(2, output.channels)?;
         Expect::equal(48000, input.sample_rate)?;
         Expect::equal(2, input.channels)?;
-        test.observe(
+        acacia_test::engine::observe_value(
+            test,
             "environment",
             json!({
                 "phase": phase, "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
@@ -191,7 +192,8 @@ impl InputProbe {
         let drift = last.dsp_sample as f64 - first.dsp_sample as f64
             - (last.source_frame - first.source_frame) as f64 * f64::from(last.dsp_sample_rate)
                 / f64::from(self.capture_rate);
-        test.observe(
+        acacia_test::engine::observe_value(
+            test,
             "signal",
             json!({
             "phase": phase, "frames": self.frames, "blocks": self.blocks,

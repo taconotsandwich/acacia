@@ -27,12 +27,13 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `descriptor` | `TestDescriptor`, `TestDescriptorError`, `TestOptions` (with defaults and `validate`), `TestOptionsError`, `TestHost`, `TestPresentation`, `TestGpuAdapter`, `TestLanguage`, `SourceLocation` |
+| `descriptor` | `TestDescriptor`, `TestDescriptorError`, `TestOptions` (with defaults), `TestOptionsError`, `TestHost`, `TestPresentation`, `TestGpuAdapter`, `TestLanguage`, `SourceLocation` |
+| `engine` | Host-side validation (`validate_test_options`, `validate_input_recording*`, `validate_*_tolerance`), `TestFailure` and `RecordedInput` wire accessors, `editor_route`, `observe_value`, `match_snapshot_value`, and `TestValueSeal` |
 | `session`, `worker` | Session requests and responses, `TestProgress`; the `ProjectTestWorker` trait, request and response envelopes, evidence transfer and its size limits |
 | `command`, `ui` | `TestCommand` (capture, UI, snapshot and input commands) and `UITestAction`; UI targets, windows, keys |
 | `result`, `observation`, `recording` | `TestResult`, `TestStatus`, `FailureKind`, `TestFailure`, `TestLog`, `TestEvent`; `Observation`; `InputRecording`, `InputRecordingError` |
 | `snapshot`, `image`, `aliases` | Snapshot comparison (`SnapshotToleranceError`), image tolerance (`ImageToleranceError`), fixture aliases |
-| `native` | The `native` SDK: `ScriptTest`, `TestStep`, `TEST_REGISTRATIONS` and `discover`; `context`, `driver`, `events`, `expect`, `faults`, `input`, `metadata` and `ui` |
+| `native` | The `native` SDK: `ScriptTest`, `TestStep`, `TestFixture`, `TestValue`, `TEST_REGISTRATIONS` and `discover`; `context`, `driver`, `events`, `expect`, `faults`, `input`, `metadata` and `ui` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types

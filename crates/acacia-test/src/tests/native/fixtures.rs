@@ -125,7 +125,7 @@ fn destroying_a_canceled_waiting_driver_runs_teardown_before_scope_closes() {
     );
     clear().unwrap();
     assert!(
-        Fixture::default()
+        TestFixture::default()
             .node("missing")
             .unwrap_err()
             .message

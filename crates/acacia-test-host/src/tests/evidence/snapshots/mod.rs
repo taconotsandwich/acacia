@@ -33,7 +33,7 @@ fn baselines_change_only_with_explicit_update_and_failures_retain_actual_and_dif
     let difference = make("changed", false)
         .compare("player", &changed, SnapshotTolerance::default(), &mut artifacts)
         .unwrap_err();
-    assert_eq!(difference.expected.as_deref(), Some(&expected));
+    assert_eq!(acacia_test::engine::failure_expected(&difference), Some(&expected));
     assert!(artifacts.last().unwrap().ends_with("player.diff.json"));
     make("still-original", false)
         .compare("player", &expected, SnapshotTolerance::default(), &mut artifacts)

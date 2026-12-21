@@ -107,7 +107,8 @@ fn qualify(audio: &mut AudioState, test: &mut TestContext) -> Result<(), TestFai
     audio.stop(voice, Fade::NONE).map_err(failure)?;
     audio.render(256).map_err(failure)?;
     result?;
-    test.observe(
+    acacia_test::engine::observe_value(
+        test,
         "time_pitch",
         json!({
             "qualities": 3, "lookahead_frames": lookaheads,

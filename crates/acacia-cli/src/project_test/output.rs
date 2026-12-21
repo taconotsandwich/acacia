@@ -75,10 +75,10 @@ pub(super) fn event(output: &mut impl Write, format: OutputFormat, event: &TestE
                     if let Some(source) = &failure.source {
                         writeln!(output, "    at {}:{}", source.file, source.line)?;
                     }
-                    if let Some(expected) = &failure.expected {
+                    if let Some(expected) = acacia_test::engine::failure_expected(failure) {
                         writeln!(output, "    expected: {expected}")?;
                     }
-                    if let Some(actual) = &failure.actual {
+                    if let Some(actual) = acacia_test::engine::failure_actual(failure) {
                         writeln!(output, "    actual: {actual}")?;
                     }
                 }

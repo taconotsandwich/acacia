@@ -10,7 +10,7 @@ use http::Method;
 use tokio::sync::oneshot;
 
 use crate::route::{ExecutionKind, RouteId, RouteTable};
-use crate::{HttpError, HttpServerOptions};
+use crate::{HttpServerError, HttpServerOptions};
 
 use super::bridge::{Admission, BridgeState, IngressBudget, RunShared, StatsAtomic};
 use super::transport::server_thread_main;
@@ -21,7 +21,7 @@ use super::{
 
 /// Admits every `HttpServer::start` in the process. The returned guard is held
 /// until that start returns; an error refuses the start.
-pub type HttpStartAdmission = fn() -> Result<Box<dyn Any>, HttpError>;
+pub type HttpStartAdmission = fn() -> Result<Box<dyn Any>, HttpServerError>;
 
 static START_ADMISSION: OnceLock<HttpStartAdmission> = OnceLock::new();
 
@@ -90,41 +90,41 @@ impl HttpServer {
         method: Method,
         template: impl Into<String>,
         execution: ExecutionKind,
-    ) -> Result<RouteId, HttpError> {
+    ) -> Result<RouteId, HttpServerError> {
         let lifecycle = lock(&self.inner.lifecycle);
         if lifecycle.state != HttpServerState::Stopped {
-            return Err(HttpError::AlreadyRunning);
+            return Err(HttpServerError::AlreadyRunning);
         }
         let result = lock(&self.inner.routes).register(method, template.into(), execution);
         drop(lifecycle);
         result
     }
 
-    pub fn clear_routes(&self) -> Result<(), HttpError> {
+    pub fn clear_routes(&self) -> Result<(), HttpServerError> {
         let lifecycle = lock(&self.inner.lifecycle);
         if lifecycle.state != HttpServerState::Stopped {
-            return Err(HttpError::AlreadyRunning);
+            return Err(HttpServerError::AlreadyRunning);
         }
         *lock(&self.inner.routes) = RouteTable::default();
         Ok(())
     }
 
-    pub fn start(&self, config: HttpServerOptions) -> Result<HttpStartInfo, HttpError> {
+    pub fn start(&self, config: HttpServerOptions) -> Result<HttpStartInfo, HttpServerError> {
         config.validate()?;
         let _admission = START_ADMISSION.get().map(|admit| admit()).transpose()?;
         let _transition = lock(&self.inner.transition);
         let mut lifecycle = lock(&self.inner.lifecycle);
         if lifecycle.state != HttpServerState::Stopped {
-            return Err(HttpError::AlreadyRunning);
+            return Err(HttpServerError::AlreadyRunning);
         }
 
-        let std_listener = StdTcpListener::bind(config.bind_addr).map_err(HttpError::Bind)?;
-        std_listener.set_nonblocking(true).map_err(HttpError::Bind)?;
-        let bound_addr = std_listener.local_addr().map_err(HttpError::Bind)?;
+        let std_listener = StdTcpListener::bind(config.bind_addr).map_err(HttpServerError::Bind)?;
+        std_listener.set_nonblocking(true).map_err(HttpServerError::Bind)?;
+        let bound_addr = std_listener.local_addr().map_err(HttpServerError::Bind)?;
         let generation = lifecycle
             .generation
             .checked_add(1)
-            .ok_or_else(|| HttpError::Runtime("server generation space exhausted".to_owned()))?;
+            .ok_or_else(|| HttpServerError::Runtime("server generation space exhausted".to_owned()))?;
         let shared = Arc::new(RunShared {
             generation,
             routes: lock(&self.inner.routes).clone(),
@@ -159,18 +159,18 @@ impl HttpServer {
                     startup_sender,
                 );
             })
-            .map_err(|error| HttpError::Runtime(error.to_string()))?;
+            .map_err(|error| HttpServerError::Runtime(error.to_string()))?;
 
         match startup_receiver.recv_timeout(Duration::from_secs(2)) {
             Ok(Ok(())) => {}
             Ok(Err(message)) => {
                 let _ = server_thread.join();
-                return Err(HttpError::Runtime(message));
+                return Err(HttpServerError::Runtime(message));
             }
             Err(error) => {
                 let _ = shutdown_sender.send(());
                 let _ = server_thread.join();
-                return Err(HttpError::Runtime(format!(
+                return Err(HttpServerError::Runtime(format!(
                     "HTTP runtime startup did not complete: {error}"
                 )));
             }
@@ -188,15 +188,15 @@ impl HttpServer {
         Ok(HttpStartInfo { generation, bound_addr })
     }
 
-    pub fn begin_stop(&self) -> Result<(), HttpError> {
+    pub fn begin_stop(&self) -> Result<(), HttpServerError> {
         let shutdown = {
             let mut lifecycle = lock(&self.inner.lifecycle);
             match lifecycle.state {
-                HttpServerState::Stopped => return Err(HttpError::NotRunning),
+                HttpServerState::Stopped => return Err(HttpServerError::NotRunning),
                 HttpServerState::Stopping => return Ok(()),
                 HttpServerState::Running => lifecycle.state = HttpServerState::Stopping,
             }
-            let active = lifecycle.active.as_mut().ok_or(HttpError::NotRunning)?;
+            let active = lifecycle.active.as_mut().ok_or(HttpServerError::NotRunning)?;
             active.shared.accepting.store(false, Ordering::Release);
             self.inner.ready.store(false, Ordering::Release);
             active.shutdown.take()
@@ -207,7 +207,7 @@ impl HttpServer {
         Ok(())
     }
 
-    pub fn stop(&self) -> Result<(), HttpError> {
+    pub fn stop(&self) -> Result<(), HttpServerError> {
         let _transition = lock(&self.inner.transition);
         if lock(&self.inner.lifecycle).state == HttpServerState::Stopped {
             return Ok(());
@@ -215,7 +215,12 @@ impl HttpServer {
         self.begin_stop()?;
         let server_thread = {
             let mut lifecycle = lock(&self.inner.lifecycle);
-            lifecycle.active.as_mut().ok_or(HttpError::NotRunning)?.thread.take()
+            lifecycle
+                .active
+                .as_mut()
+                .ok_or(HttpServerError::NotRunning)?
+                .thread
+                .take()
         };
         let join_result = server_thread.map(thread::JoinHandle::join);
 
@@ -227,15 +232,15 @@ impl HttpServer {
         lifecycle.bound_addr = None;
         self.inner.ready.store(false, Ordering::Release);
         match join_result {
-            Some(Err(_)) => Err(HttpError::Runtime("HTTP runtime thread panicked".to_owned())),
+            Some(Err(_)) => Err(HttpServerError::Runtime("HTTP runtime thread panicked".to_owned())),
             _ => Ok(()),
         }
     }
 
-    pub fn set_ready(&self, ready: bool) -> Result<(), HttpError> {
+    pub fn set_ready(&self, ready: bool) -> Result<(), HttpServerError> {
         let lifecycle = lock(&self.inner.lifecycle);
         if lifecycle.state != HttpServerState::Running {
-            return Err(HttpError::NotRunning);
+            return Err(HttpServerError::NotRunning);
         }
         self.inner.ready.store(ready, Ordering::Release);
         drop(lifecycle);
@@ -264,57 +269,64 @@ impl HttpServer {
         lock(&self.inner.fatal_error).clone()
     }
 
-    pub fn try_next_request(&self) -> Result<Option<ServerHttpRequest>, HttpError> {
+    pub fn try_next_request(&self) -> Result<Option<ServerHttpRequest>, HttpServerError> {
         let shared = self.active_shared()?;
         shared.try_next()
     }
 
-    pub fn request_probe(&self) -> Result<Option<RequestProbe>, HttpError> {
+    pub(crate) fn request_probe(&self) -> Result<Option<RequestProbe>, HttpServerError> {
         let shared = self.active_shared()?;
         Ok(shared.probe())
     }
 
-    #[doc(hidden)]
-    pub fn copy_next_request(&self, generation: u64, request_id: u64, output: &mut [u8]) -> Result<usize, HttpError> {
+    pub(crate) fn copy_next_request(
+        &self,
+        generation: u64,
+        request_id: u64,
+        output: &mut [u8],
+    ) -> Result<usize, HttpServerError> {
         let shared = self.active_shared()?;
         if shared.generation != generation {
-            return Err(HttpError::RequestChanged);
+            return Err(HttpServerError::RequestChanged);
         }
         shared.copy_next(generation, request_id, output)
     }
 
-    pub fn drain_aborted_requests(&self, output: &mut [RequestAborted]) -> Result<usize, HttpError> {
+    pub(crate) fn drain_aborted_requests(&self, output: &mut [RequestAborted]) -> Result<usize, HttpServerError> {
         let shared = self.active_shared()?;
         Ok(shared.drain_aborted(output))
     }
 
-    pub fn complete(&self, generation: u64, request_id: u64, response: HttpResponse) -> Result<(), HttpError> {
-        let shared = self.active_shared().map_err(|_| HttpError::StaleCompletion)?;
+    pub fn complete(&self, generation: u64, request_id: u64, response: HttpResponse) -> Result<(), HttpServerError> {
+        let shared = self.active_shared().map_err(|_| HttpServerError::StaleCompletion)?;
         if shared.generation != generation {
-            return Err(HttpError::StaleCompletion);
+            return Err(HttpServerError::StaleCompletion);
         }
         shared.complete(request_id, response)
     }
 
     #[cfg(feature = "script-bridge")]
-    pub fn completion_wire_limits(&self, generation: u64, request_id: u64) -> Result<(usize, usize, usize), HttpError> {
-        let shared = self.active_shared().map_err(|_| HttpError::StaleCompletion)?;
+    pub(crate) fn completion_wire_limits(
+        &self,
+        generation: u64,
+        request_id: u64,
+    ) -> Result<(usize, usize, usize), HttpServerError> {
+        let shared = self.active_shared().map_err(|_| HttpServerError::StaleCompletion)?;
         if shared.generation != generation {
-            return Err(HttpError::StaleCompletion);
+            return Err(HttpServerError::StaleCompletion);
         }
         if !shared.has_claimed_responder(request_id) {
-            return Err(HttpError::StaleCompletion);
+            return Err(HttpServerError::StaleCompletion);
         }
-        let header_frame_bytes = 12usize
-            .checked_add(
-                shared
-                    .limits
-                    .max_response_headers
-                    .checked_mul(8)
-                    .ok_or_else(|| HttpError::InvalidConfig("response header frame limit overflow".to_owned()))?,
-            )
-            .and_then(|value| value.checked_add(shared.limits.max_response_header_bytes))
-            .ok_or_else(|| HttpError::InvalidConfig("response header frame limit overflow".to_owned()))?;
+        let header_frame_bytes =
+            12usize
+                .checked_add(
+                    shared.limits.max_response_headers.checked_mul(8).ok_or_else(|| {
+                        HttpServerError::InvalidConfig("response header frame limit overflow".to_owned())
+                    })?,
+                )
+                .and_then(|value| value.checked_add(shared.limits.max_response_header_bytes))
+                .ok_or_else(|| HttpServerError::InvalidConfig("response header frame limit overflow".to_owned()))?;
         Ok((
             header_frame_bytes,
             shared.limits.max_response_headers,
@@ -322,12 +334,12 @@ impl HttpServer {
         ))
     }
 
-    fn active_shared(&self) -> Result<Arc<RunShared>, HttpError> {
+    fn active_shared(&self) -> Result<Arc<RunShared>, HttpServerError> {
         lock(&self.inner.lifecycle)
             .active
             .as_ref()
             .map(|active| active.shared.clone())
-            .ok_or(HttpError::NotRunning)
+            .ok_or(HttpServerError::NotRunning)
     }
 }
 

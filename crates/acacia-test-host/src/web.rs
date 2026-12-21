@@ -163,7 +163,7 @@ impl WebWorker {
         user_root: std::path::PathBuf,
         update: bool,
     ) -> Result<TestSessionResponse, TestFailure> {
-        options.validate().map_err(setup)?;
+        acacia_test::engine::validate_test_options(&options).map_err(setup)?;
         if options.gpu_adapter.is_some() {
             return Err(capability("browser tests cannot enforce a GPU adapter class"));
         }

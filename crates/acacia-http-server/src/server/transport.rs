@@ -17,7 +17,7 @@ use hyper_util::server::graceful::GracefulShutdown;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
-use crate::HttpError;
+use crate::HttpServerError;
 use crate::route::{CanonicalPath, Resolution, RouteParam};
 
 use super::bridge::{HttpRequestDraft, IngressReservation, RunShared, StatsAtomic};
@@ -311,7 +311,7 @@ async fn handle_admitted_request(
         cost,
     ) {
         Ok(pending) => pending,
-        Err(HttpError::Backpressure) => {
+        Err(HttpServerError::Backpressure) => {
             return reject(shared, StatusCode::SERVICE_UNAVAILABLE, "pending request limit reached");
         }
         Err(error) => {

@@ -221,8 +221,8 @@ fn equal(element: &str, expected: serde_json::Value, actual: serde_json::Value) 
         return Ok(());
     }
     let mut failure = TestFailure::assertion(format!("UI element {element:?}: expected {expected}, actual {actual}"));
-    failure.expected = Some(Box::new(expected));
-    failure.actual = Some(Box::new(actual));
+    acacia_test::engine::set_failure_expected(&mut failure, Some(expected));
+    acacia_test::engine::set_failure_actual(&mut failure, Some(actual));
     Err(failure)
 }
 

@@ -70,7 +70,8 @@ impl ScriptTest for OfflineSignal {
             signal(&audio.render(count).map_err(failure)?)?;
             frames += count as u64;
             Expect::equal(start + frames, clock.current_samples())?;
-            test.observe(
+            acacia_test::engine::observe_value(
+                test,
                 "render_block",
                 json!({"frames": count, "dsp_sample": clock.current_samples()}),
             )?;
@@ -86,10 +87,11 @@ impl ScriptTest for OfflineSignal {
         let drift = monitor.played_seconds() * 48000.0 - frames as f64;
         Expect::near(0.0, drift, 0.000001)?;
         let diagnostics = audio.diagnostics();
-        test.observe("diagnostics", diagnostics)?;
+        acacia_test::engine::observe_value(test, "diagnostics", diagnostics)?;
         Expect::equal(0, diagnostics.commands_dropped)?;
         Expect::equal(0, diagnostics.output_underrun_frames)?;
-        test.observe(
+        acacia_test::engine::observe_value(
+            test,
             "signal",
             json!({"frames": frames, "channels": 2,
             "dsp_start": start, "dsp_end": clock.current_samples(), "drift_frames": drift,
@@ -175,7 +177,8 @@ impl ScriptTest for OfflineRecording {
             .stop_capture(BusId(0))
             .map_err(failure)?
             .ok_or_else(|| failure("capture disappeared"))?;
-        test.observe(
+        acacia_test::engine::observe_value(
+            test,
             "recording",
             json!({"frames": status.frames, "dropped_frames": status.dropped_frames,
             "finished": status.finished, "error": status.error, "paused_frames_omitted": 137,

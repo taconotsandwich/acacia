@@ -33,7 +33,7 @@ fn rejects_ambiguous_parameter_shapes() {
         .unwrap();
     assert!(matches!(
         table.register(Method::GET, "/players/{name}".to_owned(), ExecutionKind::World,),
-        Err(HttpError::DuplicateRoute)
+        Err(HttpServerError::DuplicateRoute)
     ));
 }
 
@@ -77,7 +77,7 @@ fn unicode_literals_and_parameters_use_strict_percent_decoding() {
     assert!(CanonicalPath::parse("/caf%C3%A9/%ZZ").is_err());
     assert!(matches!(
         table.register(Method::GET, "/bad/%ZZ".to_owned(), ExecutionKind::Service),
-        Err(HttpError::InvalidRoute(_))
+        Err(HttpServerError::InvalidRoute(_))
     ));
 }
 
@@ -92,7 +92,7 @@ fn repeated_or_trailing_slashes_never_alias_a_canonical_route() {
     assert!(CanonicalPath::parse("/admin/").is_err());
     assert!(matches!(
         table.register(Method::GET, "//admin".to_owned(), ExecutionKind::Service),
-        Err(HttpError::InvalidRoute(_))
+        Err(HttpServerError::InvalidRoute(_))
     ));
 }
 
@@ -102,7 +102,7 @@ fn operational_routes_are_reserved_after_canonical_decoding() {
     for template in ["/%68ealth/live", "/health/%72eady", "/%6detrics"] {
         assert!(matches!(
             table.register(Method::GET, template.to_owned(), ExecutionKind::Service),
-            Err(HttpError::ReservedRoute)
+            Err(HttpServerError::ReservedRoute)
         ));
     }
 

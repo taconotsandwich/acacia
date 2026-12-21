@@ -7,11 +7,11 @@ mod server;
 mod wire;
 
 pub use config::{HttpLimits, HttpServerOptions};
-pub use error::HttpError;
+pub use error::HttpServerError;
 pub use route::{ExecutionKind, RouteId, RouteParam};
 pub use server::{
-    HttpPlugin, HttpResponse, HttpServer, HttpServerState, HttpServerStatus, HttpStartAdmission, HttpStartInfo,
-    HttpStats, RequestAborted, RequestProbe, ServerHttpRequest, install_start_admission,
+    HttpHeaders, HttpPlugin, HttpResponse, HttpServer, HttpServerState, HttpServerStatus, HttpStartAdmission,
+    HttpStartInfo, HttpStats, RequestAborted, RequestProbe, ServerHttpRequest, install_start_admission,
 };
 pub use wire::{
     HTTP_REQUEST_FRAME_MAGIC, HTTP_REQUEST_FRAME_VERSION, HTTP_RESPONSE_HEADER_FRAME_MAGIC,
@@ -21,4 +21,5 @@ pub use wire::{
 pub use bytes::Bytes;
 pub use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 
+pub mod engine;
 pub mod script;

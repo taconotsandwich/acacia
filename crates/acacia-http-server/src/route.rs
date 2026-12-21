@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use http::Method;
 
-use crate::HttpError;
+use crate::HttpServerError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum OperationalRoute {
@@ -78,15 +78,19 @@ pub(crate) struct Route {
 }
 
 impl Route {
-    fn parse(id: RouteId, method: Method, template: String, execution: ExecutionKind) -> Result<Self, HttpError> {
+    fn parse(id: RouteId, method: Method, template: String, execution: ExecutionKind) -> Result<Self, HttpServerError> {
         if !template.starts_with('/') {
-            return Err(HttpError::InvalidRoute("route template must start with '/'".to_owned()));
+            return Err(HttpServerError::InvalidRoute(
+                "route template must start with '/'".to_owned(),
+            ));
         }
         if template.len() > 8 * 1024 {
-            return Err(HttpError::InvalidRoute("route template exceeds 8192 bytes".to_owned()));
+            return Err(HttpServerError::InvalidRoute(
+                "route template exceeds 8192 bytes".to_owned(),
+            ));
         }
         if template.contains('?') || template.contains('#') {
-            return Err(HttpError::InvalidRoute(
+            return Err(HttpServerError::InvalidRoute(
                 "route template cannot contain a query or fragment".to_owned(),
             ));
         }
@@ -100,7 +104,7 @@ impl Route {
             shape.push('/');
             if raw.starts_with('{') || raw.ends_with('}') {
                 if !(raw.starts_with('{') && raw.ends_with('}')) {
-                    return Err(HttpError::InvalidRoute(format!(
+                    return Err(HttpServerError::InvalidRoute(format!(
                         "route segment '{raw}' has unmatched braces"
                     )));
                 }
@@ -111,11 +115,13 @@ impl Route {
                 };
                 validate_param_name(name)?;
                 if !names.insert(name.to_owned()) {
-                    return Err(HttpError::InvalidRoute(format!("duplicate route parameter '{name}'")));
+                    return Err(HttpServerError::InvalidRoute(format!(
+                        "duplicate route parameter '{name}'"
+                    )));
                 }
                 if catch_all {
                     if index + 1 != raw_segments.len() {
-                        return Err(HttpError::InvalidRoute(
+                        return Err(HttpServerError::InvalidRoute(
                             "catch-all parameter must be the final segment".to_owned(),
                         ));
                     }
@@ -128,17 +134,17 @@ impl Route {
                 }
             } else {
                 if raw.is_empty() {
-                    return Err(HttpError::InvalidRoute(
+                    return Err(HttpServerError::InvalidRoute(
                         "route template cannot contain empty segments".to_owned(),
                     ));
                 }
                 if raw.contains('{') || raw.contains('}') {
-                    return Err(HttpError::InvalidRoute(format!(
+                    return Err(HttpServerError::InvalidRoute(format!(
                         "route segment '{raw}' must use a whole-segment parameter"
                     )));
                 }
                 let literal = decode_segment(raw)
-                    .map_err(|message| HttpError::InvalidRoute(format!("route segment '{raw}' {message}")))?;
+                    .map_err(|message| HttpServerError::InvalidRoute(format!("route segment '{raw}' {message}")))?;
                 shape.push_str(&literal);
                 specificity += 1_000;
                 segments.push(Segment::Literal(literal));
@@ -150,7 +156,7 @@ impl Route {
             specificity = usize::MAX;
         }
         if route_operational_route(&segments).is_some() {
-            return Err(HttpError::ReservedRoute);
+            return Err(HttpServerError::ReservedRoute);
         }
 
         Ok(Self {
@@ -214,7 +220,7 @@ impl RouteTable {
         method: Method,
         template: String,
         execution: ExecutionKind,
-    ) -> Result<RouteId, HttpError> {
+    ) -> Result<RouteId, HttpServerError> {
         if let Some(existing) = self.routes.iter().find(|existing| {
             existing.method == method && existing.template == template && existing.execution == execution
         }) {
@@ -223,14 +229,14 @@ impl RouteTable {
         self.next_id = self
             .next_id
             .checked_add(1)
-            .ok_or_else(|| HttpError::InvalidRoute("route identifier space exhausted".to_owned()))?;
+            .ok_or_else(|| HttpServerError::InvalidRoute("route identifier space exhausted".to_owned()))?;
         let route = Route::parse(RouteId(self.next_id), method, template, execution)?;
         if self
             .routes
             .iter()
             .any(|existing| existing.method == route.method && existing.shape == route.shape)
         {
-            return Err(HttpError::DuplicateRoute);
+            return Err(HttpServerError::DuplicateRoute);
         }
         let id = route.id;
         self.routes.push(route);
@@ -319,15 +325,15 @@ fn hex(value: u8) -> Option<u8> {
     }
 }
 
-fn validate_param_name(name: &str) -> Result<(), HttpError> {
+fn validate_param_name(name: &str) -> Result<(), HttpServerError> {
     let mut chars = name.chars();
     let Some(first) = chars.next() else {
-        return Err(HttpError::InvalidRoute(
+        return Err(HttpServerError::InvalidRoute(
             "route parameter name cannot be empty".to_owned(),
         ));
     };
     if !(first == '_' || first.is_ascii_alphabetic()) || !chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric()) {
-        return Err(HttpError::InvalidRoute(format!(
+        return Err(HttpServerError::InvalidRoute(format!(
             "route parameter '{name}' is not an ASCII identifier"
         )));
     }

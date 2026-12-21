@@ -72,11 +72,11 @@ impl AppleOutputLifecycle {
             PlaybackState::Playing,
             self.monitor.as_ref().unwrap().read().state,
         )?;
-        test.observe("output", json!({"backend": format.backend.id(), "device": format.device_id,
+        acacia_test::engine::observe_value(test, "output", json!({"backend": format.backend.id(), "device": format.device_id,
             "device_name": format.device_name, "sample_rate": format.sample_rate, "channels": format.channels,
             "buffering": format.buffering, "latency_frames": audio.clock_handle().output_latency_frames(),
             "dsp_sample": audio.clock_handle().current_samples()}))?;
-        test.observe("diagnostics", audio.diagnostics())
+        acacia_test::engine::observe_value(test, "diagnostics", audio.diagnostics())
     }
 
     fn checkpoint(&mut self, cx: &ScriptCtx<'_>) {
@@ -126,7 +126,8 @@ impl ScriptTest for AppleOutputLifecycle {
             .into_iter()
             .find(|info| info.backend == AudioBackend::Phase)
             .ok_or_else(|| failure("PHASE capability is missing"))?;
-        test.observe(
+        acacia_test::engine::observe_value(
+            test,
             "capability",
             json!({"compiled": capability.compiled, "available": capability.available,
             "input": capability.input, "output": capability.output}),
@@ -137,7 +138,7 @@ impl ScriptTest for AppleOutputLifecycle {
         let routes: Vec<_> = AudioDevices::enumerate().map_err(failure)?.into_iter()
             .filter(|device| device.is_default).map(|device| json!({"id": device.id, "name": device.name,
                 "backend": device.backend.id(), "channels": device.channels, "sample_rate": device.sample_rate})).collect();
-        test.observe("environment", json!({"os": std::env::consts::OS, "arch": std::env::consts::ARCH,
+        acacia_test::engine::observe_value(test, "environment", json!({"os": std::env::consts::OS, "arch": std::env::consts::ARCH,
             "speaker_muted": true, "default_routes": routes,
             "input_coverage": if self.duplex { "live microphone capture" } else { "not exercised in output case" },
             "interruption_coverage": "separate injected-session probes"}))?;
@@ -162,7 +163,8 @@ impl ScriptTest for AppleOutputLifecycle {
         test: &mut TestContext,
     ) -> Result<TestStep, TestFailure> {
         if Instant::now() >= self.deadline.unwrap() {
-            test.observe(
+            acacia_test::engine::observe_value(
+                test,
                 "timeout",
                 json!({"step": format!("{:?}", self.step),
                 "output_error": cx.resource::<Audio>().unwrap().output_error()}),
@@ -221,7 +223,7 @@ impl ScriptTest for AppleOutputLifecycle {
                 };
                 Expect::equal(take.status.frames as usize * 2, samples.len())?;
                 super::offline::signal(samples)?;
-                test.observe("recording", json!({"frames": take.status.frames, "dropped_frames": take.status.dropped_frames,
+                acacia_test::engine::observe_value(test, "recording", json!({"frames": take.status.frames, "dropped_frames": take.status.dropped_frames,
                     "finished": take.status.finished, "signal_verified": true,
                     "source": "master bus during PHASE playback"}))?;
                 self.checkpoint(cx);
@@ -246,11 +248,12 @@ impl ScriptTest for AppleOutputLifecycle {
                     let before = audio.clock_handle().current_samples();
                     Expect::equal(vec![0.0; 274], audio.render(137).map_err(failure)?)?;
                     Expect::equal(before + 137, audio.clock_handle().current_samples())?;
-                    test.observe("switch", json!({"manual_frames": 137, "clock_preserved": before >= self.checkpoint.0}))?;
+                    acacia_test::engine::observe_value(test, "switch", json!({"manual_frames": 137, "clock_preserved": before >= self.checkpoint.0}))?;
                     if let Some(capture) = &self.capture {
                         Expect::equal(input_position.unwrap(), capture.session.position())?;
                         self.input_checkpoint = capture.session.position().captured;
-                        test.observe(
+                        acacia_test::engine::observe_value(
+                            test,
                             "input_suspension",
                             json!({"verified": true, "position": input_position}),
                         )?;
@@ -320,7 +323,8 @@ impl ScriptTest for AppleOutputLifecycle {
                             .set_master_volume(self.previous_volume)
                             .map_err(failure)?;
                         self.voice = None;
-                        test.observe(
+                        acacia_test::engine::observe_value(
+                            test,
                             "cleanup",
                             json!({"voice_released": true, "device_open": false, "capture_closed": true}),
                         )?;
@@ -351,7 +355,7 @@ impl ScriptTest for AppleOutputLifecycle {
                 .map_err(failure)?;
         }
         if let Some(notices) = self.notices.take() {
-            test.observe("notices", json!({"changed": notices.values().iter().filter(|notice| **notice == AudioNotice::OutputDeviceChanged).count(),
+            acacia_test::engine::observe_value(test, "notices", json!({"changed": notices.values().iter().filter(|notice| **notice == AudioNotice::OutputDeviceChanged).count(),
                 "failed": notices.values().iter().filter(|notice| **notice == AudioNotice::OutputDeviceFailed).count()}))?;
         }
         Ok(())

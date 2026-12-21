@@ -3,11 +3,11 @@ use acacia_scripting_core::StatusCode as EngineStatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_world;
 
-use acacia_http_server::{HttpError, HttpServer};
+use acacia_http_server::{HttpServer, HttpServerError};
 
 use super::http_status;
 
-pub(super) fn with_server<R>(operation: impl FnOnce(&HttpServer) -> Result<R, HttpError>) -> Result<R, u32> {
+pub(super) fn with_server<R>(operation: impl FnOnce(&HttpServer) -> Result<R, HttpServerError>) -> Result<R, u32> {
     match read_world(|world| world.get_resource::<HttpServer>().map(|server| operation(&server))) {
         Some(Some(Ok(value))) => Ok(value),
         Some(Some(Err(error))) => Err(map_error(error)),
@@ -22,20 +22,22 @@ pub(super) fn with_server<R>(operation: impl FnOnce(&HttpServer) -> Result<R, Ht
     }
 }
 
-pub(super) fn map_error(error: HttpError) -> u32 {
+pub(super) fn map_error(error: HttpServerError) -> u32 {
     let code = match &error {
-        HttpError::AlreadyRunning => http_status::AlreadyRunning,
-        HttpError::NotRunning => http_status::NotRunning,
-        HttpError::InvalidConfig(_) | HttpError::InvalidRoute(_) => EngineStatusCode::InvalidArgument as u32,
-        HttpError::DuplicateRoute | HttpError::ReservedRoute => http_status::RouteConflict,
-        HttpError::Bind(_) => http_status::BindFailed,
-        HttpError::Runtime(_) => http_status::Runtime,
-        HttpError::Backpressure => http_status::Backpressure,
-        HttpError::NoRequest => http_status::NoRequest,
-        HttpError::RequestChanged => http_status::RequestChanged,
-        HttpError::BufferTooSmall { .. } => http_status::BufferTooSmall,
-        HttpError::InvalidResponse(_) => http_status::InvalidResponse,
-        HttpError::StaleCompletion => http_status::StaleCompletion,
+        HttpServerError::AlreadyRunning => http_status::AlreadyRunning,
+        HttpServerError::NotRunning => http_status::NotRunning,
+        HttpServerError::InvalidConfig(_) | HttpServerError::InvalidRoute(_) => {
+            EngineStatusCode::InvalidArgument as u32
+        }
+        HttpServerError::DuplicateRoute | HttpServerError::ReservedRoute => http_status::RouteConflict,
+        HttpServerError::Bind(_) => http_status::BindFailed,
+        HttpServerError::Runtime(_) => http_status::Runtime,
+        HttpServerError::Backpressure => http_status::Backpressure,
+        HttpServerError::NoRequest => http_status::NoRequest,
+        HttpServerError::RequestChanged => http_status::RequestChanged,
+        HttpServerError::BufferTooSmall { .. } => http_status::BufferTooSmall,
+        HttpServerError::InvalidResponse(_) => http_status::InvalidResponse,
+        HttpServerError::StaleCompletion => http_status::StaleCompletion,
     };
     set_last_error(&error.to_string());
     code

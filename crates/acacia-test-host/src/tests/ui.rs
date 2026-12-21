@@ -79,8 +79,14 @@ fn semantic_click_uses_production_window_routing_and_reports_real_state() {
         };
         inspect(&world, false).unwrap();
         let failure = inspect(&world, true).unwrap_err();
-        assert_eq!(failure.expected.as_deref(), Some(&serde_json::json!(true)));
-        assert_eq!(failure.actual.as_deref(), Some(&serde_json::json!(false)));
+        assert_eq!(
+            acacia_test::engine::failure_expected(&failure),
+            Some(&serde_json::json!(true))
+        );
+        assert_eq!(
+            acacia_test::engine::failure_actual(&failure),
+            Some(&serde_json::json!(false))
+        );
         let commands = resolve(
             &world,
             &aliases,
