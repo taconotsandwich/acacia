@@ -1,10 +1,18 @@
 //! The `<img>` an input prompt shows for its binding's glyph.
 
 use acacia_core::Entity;
-use acacia_ecs::World;
+use acacia_ecs::{Resource, World};
 
 use super::MountedUIInstance;
-use crate::components::{UIElement, UILayoutState, spawn_ui_element};
+use crate::components::{UIElement, UIGeneratedChild, UILayoutState, spawn_ui_element};
+
+/// Optional hook installed by `acacia-ui-input` so newly materialized
+/// collection items (including virtualized rows created during layout) sync
+/// `<kbd acacia-input-action>` prompts in the same frame.
+#[derive(Clone, Copy)]
+pub struct UIPromptSync(pub fn(&mut World, &mut MountedUIInstance));
+
+impl Resource for UIPromptSync {}
 
 impl MountedUIInstance {
     /// Show `glyph` (asset key and alt text) in `kbd`'s prompt image, or hide
@@ -33,6 +41,7 @@ impl MountedUIInstance {
         let mut el = UIElement::new(self.canvas, "img");
         el.prompt_image_owner = Some(kbd);
         let image = spawn_ui_element(world, el);
+        world.insert(image, UIGeneratedChild);
         world.set_parent(image, kbd);
         if let Some(kbd_el) = world.get_component_mut::<UIElement>(kbd) {
             kbd_el.prompt_image = Some(image);

@@ -49,8 +49,9 @@ pub use canvas::{
 };
 pub use canvas_state::{UIDebugHighlight, UIDocumentAssets};
 pub use components::{
-    SelectionStyle, UIComputedStyle, UIControlState, UIElement, UIHandleRefusal, UILayoutState, UIPartStyles, UIText,
-    UITextState, VectorImageSource, register_ui_element_components,
+    SelectionStyle, UICanvasBindings, UICanvasCollections, UIComputedStyle, UIControlState, UIElement,
+    UIGeneratedChild, UIHandleRefusal, UILayoutState, UIPartStyles, UIText, UITextState, VectorImageSource,
+    register_ui_element_components,
 };
 pub use ecs_dom::{UITreeView, UIWorldViews};
 pub use element_image::{

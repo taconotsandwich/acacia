@@ -34,20 +34,33 @@ use acacia_ui_script::{
     ui_script_snapshot_system,
 };
 use {
-    acacia_ui_draw::ui_paint_system, acacia_ui_input::UIOnScreenKeyboard, acacia_ui_input::UIPointerCapture,
-    acacia_ui_input::ensure_ui_actions_enabled, acacia_ui_input::publish_ui_context_claims,
-    acacia_ui_input::ui_accessibility_action_system, acacia_ui_input::ui_event_dispatch_system,
-    acacia_ui_input::ui_input_prompt_sync_system, acacia_ui_input::ui_input_system, acacia_ui_mount::UITextEditQueue,
-    acacia_ui_mount::systems::UIFrameContext, acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
-    acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system, acacia_ui_mount::systems::layout::ui_layout_system,
+    acacia_ui_draw::ui_paint_system,
+    acacia_ui_input::UIOnScreenKeyboard,
+    acacia_ui_input::UIPointerCapture,
+    acacia_ui_input::ensure_ui_actions_enabled,
+    acacia_ui_input::publish_ui_context_claims,
+    acacia_ui_input::ui_accessibility_action_system,
+    acacia_ui_input::ui_event_dispatch_system,
+    acacia_ui_input::ui_input_prompt_sync_system,
+    acacia_ui_input::ui_input_system,
+    acacia_ui_mount::UITextEditQueue,
+    acacia_ui_mount::systems::UIFrameContext,
+    acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
+    acacia_ui_mount::systems::bindings::{UIBindingChangeReaders, ui_binding_sync_system},
+    acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system,
+    acacia_ui_mount::systems::layout::ui_layout_system,
     acacia_ui_mount::systems::motion::ui_motion_frame_system,
-    acacia_ui_mount::systems::popup::ui_popup_placement_system, acacia_ui_mount::systems::popup::ui_popup_state_system,
-    acacia_ui_mount::systems::semantics::ui_semantics_system, acacia_ui_mount::systems::style::ui_css_load_system,
+    acacia_ui_mount::systems::popup::ui_popup_placement_system,
+    acacia_ui_mount::systems::popup::ui_popup_state_system,
+    acacia_ui_mount::systems::semantics::ui_semantics_system,
+    acacia_ui_mount::systems::style::ui_css_load_system,
     acacia_ui_mount::systems::style::ui_css_restyle_system,
     acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::surface::ui_surface_layout_system,
-    acacia_ui_mount::systems::text::ui_font_asset_sync_system, acacia_ui_mount::systems::text::ui_text_shaping_system,
-    acacia_ui_mount::systems::ui_frame_context_system, acacia_ui_mount::systems::ui_selection_actions_flush_system,
+    acacia_ui_mount::systems::text::ui_font_asset_sync_system,
+    acacia_ui_mount::systems::text::ui_text_shaping_system,
+    acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::ui_selection_actions_flush_system,
 };
 
 pub struct UIPlugin;
@@ -102,6 +115,10 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UIPresentationCommands::new());
     app.add_resource(UIPresentationSnapshot::new());
     app.add_resource(UIScriptCommandResults::default());
+    app.add_resource(UIBindingChangeReaders::new());
+    app.add_resource(acacia_ui_mount::mounted::UIPromptSync(
+        acacia_ui_input::prompt::sync_instance_prompts,
+    ));
     if app.world.get_resource::<UIDocumentAssets>().is_none() {
         app.add_resource(UIDocumentAssets::new());
     }
@@ -247,6 +264,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // before anything reads the frame's style: a script's write is part of the
     // frame it was written on, not of the frame after it.
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_script_command_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_binding_sync_system);
     // What a document says is open is what is open. It is settled before the
     // frame's style resolves, so a popup that opened is laid out and drawn on
     // the frame that opened it and a closed one leaves the flow at once.

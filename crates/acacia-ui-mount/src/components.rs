@@ -12,15 +12,15 @@ use std::sync::OnceLock;
 use acacia_core::{Color, Entity};
 use acacia_ecs::{Children, Component, Parent, World};
 use acacia_text::{ShapedText, TextFieldState};
-use acacia_ui_api::UIStateId;
-use acacia_ui_core::dom::DomNode;
+use acacia_ui_api::{UICollectionId, UIStateId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UIImageSource;
 use acacia_ui_style::{ComputedStyle, Declaration, Overflow, OverflowAxes, PseudoElement, PseudoState};
 use uuid::Uuid;
 
 use crate::canvas_state::TextMeasureKey;
-use crate::mounted::{MountedSelection, UISelectionKey};
+use crate::mounted::{MountedSelection, UICollectionRecord, UISelectionKey};
+use crate::presentation::UIBindingValue;
 
 /// Why a handle cannot be resolved against a mounted instance or cannot accept
 /// a mutation.
@@ -72,12 +72,19 @@ pub struct VectorImageSource {
     pub drawing: Option<std::sync::Arc<acacia_ui_core::UIVectorImage>>,
 }
 
+/// Marker attached to generated child entities (`prompt_image`,
+/// `default_summary`, `tooltip_node`) so cloning a live element skips them
+/// instead of duplicating internal synthesized nodes.
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[component(clone = skip_entity)]
+pub struct UIGeneratedChild;
+
 /// Element metadata, authored attributes and runtime overrides stored on every
 /// mounted UI element entity.
-#[derive(Component, Clone, Debug)]
-#[component(clone = never)]
+#[derive(Component, Debug)]
 pub struct UIElement {
     /// The canvas entity that mounted this element.
+    #[entities]
     pub canvas: Entity,
     /// Lowercase HTML or engine element tag name.
     pub tag: String,
@@ -124,18 +131,61 @@ pub struct UIElement {
     /// Lazily rebuilt `style` attribute text for `[style]` selectors.
     pub style_attribute: OnceLock<Option<String>>,
     /// Internal `popover="hint"` entity created for this element's `title`.
+    #[entities]
     pub tooltip_node: Option<Entity>,
     /// Owning element when this entity is an internal `title` hint popover.
+    #[entities]
     pub tooltip_owner: Option<Entity>,
     /// Internal default `<summary>` entity owned by a `<details>` without an
     /// authored direct `<summary>`.
+    #[entities]
     pub default_summary: Option<Entity>,
     /// Owning `<details>` when this entity is an internal default `<summary>`.
+    #[entities]
     pub default_summary_owner: Option<Entity>,
     /// Internal `<img>` child showing an input prompt's binding glyph.
+    #[entities]
     pub prompt_image: Option<Entity>,
     /// Owning `<kbd>` when this entity is a prompt's glyph `<img>`.
+    #[entities]
     pub prompt_image_owner: Option<Entity>,
+}
+
+impl Clone for UIElement {
+    fn clone(&self) -> Self {
+        Self {
+            canvas: self.canvas,
+            tag: self.tag.clone(),
+            id: self.id.clone(),
+            local_id: self.local_id.clone(),
+            authored_classes: self.authored_classes.clone(),
+            authored_attributes: self.authored_attributes.clone(),
+            authored_inline_style: self.authored_inline_style.clone(),
+            node_id: self.node_id,
+            is_select_picker: self.is_select_picker,
+            in_picker: self.in_picker,
+            item_key: self.item_key.clone(),
+            item_depth: self.item_depth,
+            item_expanded: self.item_expanded,
+            table_sort: self.table_sort,
+            values: self.values.clone(),
+            removed: self.removed.clone(),
+            text: self.text.clone(),
+            classes: self.classes.clone(),
+            custom_states: self.custom_states.clone(),
+            inline_style: self.inline_style.clone(),
+            style_attribute: OnceLock::new(),
+            // Generated children carry UIGeneratedChild (skip_entity), so a
+            // cloned element starts without links to the original's synthesized
+            // nodes.
+            tooltip_node: None,
+            tooltip_owner: None,
+            default_summary: None,
+            default_summary_owner: None,
+            prompt_image: None,
+            prompt_image_owner: None,
+        }
+    }
 }
 
 impl UIElement {
@@ -151,39 +201,6 @@ impl UIElement {
             authored_inline_style: Vec::new(),
             node_id: None,
             is_select_picker: false,
-            in_picker: false,
-            item_key: None,
-            item_depth: None,
-            item_expanded: None,
-            table_sort: None,
-            values: Vec::new(),
-            removed: Vec::new(),
-            text: None,
-            classes: None,
-            custom_states: Vec::new(),
-            inline_style: None,
-            style_attribute: OnceLock::new(),
-            tooltip_node: None,
-            tooltip_owner: None,
-            default_summary: None,
-            default_summary_owner: None,
-            prompt_image: None,
-            prompt_image_owner: None,
-        }
-    }
-
-    /// Construct an element component from an authored `DomNode`.
-    pub fn from_dom_node(canvas: Entity, node: &DomNode, node_id: Option<Uuid>) -> Self {
-        Self {
-            canvas,
-            tag: node.tag.clone(),
-            id: node.id.clone(),
-            local_id: node.local_id.clone(),
-            authored_classes: node.classes.clone(),
-            authored_attributes: node.attributes.clone(),
-            authored_inline_style: node.inline_style.clone(),
-            node_id,
-            is_select_picker: node.is_select_picker,
             in_picker: false,
             item_key: None,
             item_depth: None,
@@ -273,9 +290,9 @@ impl UIElement {
 
 /// Text run stored on a mounted UI text node entity.
 #[derive(Component, Clone, Debug)]
-#[component(clone = never)]
 pub struct UIText {
     /// The canvas entity that mounted this text node.
+    #[entities]
     pub canvas: Entity,
     /// Authored text from the compiled document.
     pub authored: String,
@@ -304,7 +321,7 @@ impl UIText {
 /// Resolved CSS style and fragment styles stored on every UI element and text
 /// entity.
 #[derive(Component, Clone, Debug)]
-#[component(clone = never)]
+#[component(clone = skip)]
 pub struct UIComputedStyle {
     pub computed: ComputedStyle,
     /// Effective `overflow` axes resolved before CSS Overflow 3 §3.3 viewport
@@ -355,7 +372,7 @@ struct UIPartEntry {
 /// parts that carry no layout node of their own (`::backdrop`, `::marker`,
 /// `::slider-thumb`, etc.).
 #[derive(Component, Clone, Debug, Default)]
-#[component(clone = never)]
+#[component(clone = skip)]
 pub struct UIPartStyles {
     states: Vec<(PseudoElement, PseudoState)>,
     styles: Vec<(PseudoElement, UIPartEntry)>,
@@ -447,7 +464,7 @@ impl UIPartStyles {
 /// Dirty flags, layout tree link, scroll state, container query metrics and
 /// replaced visual content stored on every UI element and text entity.
 #[derive(Component, Clone, Debug)]
-#[component(clone = never)]
+#[component(clone = skip)]
 pub struct UILayoutState {
     pub dirty: DirtyFlags,
     pub taffy_node: Option<taffy::NodeId>,
@@ -504,7 +521,7 @@ impl Default for UILayoutState {
 /// Interaction, selection and native form control state stored on UI element
 /// entities.
 #[derive(Component, Clone, Debug)]
-#[component(clone = never)]
+#[component(clone = skip)]
 pub struct UIControlState {
     pub pseudo_state: PseudoState,
     pub selection: MountedSelection,
@@ -532,11 +549,68 @@ impl Default for UIControlState {
 /// Final shaped text and atlas placement keys stored on UI text and element
 /// entities.
 #[derive(Component, Clone, Debug, Default)]
-#[component(clone = never)]
+#[component(clone = skip)]
 pub struct UITextState {
     pub shaped: Option<ShapedText>,
     pub measure_key: Option<TextMeasureKey>,
     pub atlas_key: Option<TextMeasureKey>,
+}
+
+/// Document binding slot inputs stored on a mounted [`crate::UICanvas`]
+/// entity.
+///
+/// Direct ECS mutations trigger [`ui_binding_sync_system`](crate::systems::ui_binding_sync_system)
+/// through `Changed<UICanvasBindings>`, driving bound elements via the element
+/// write API.
+#[derive(Component, Clone, Debug, Default, PartialEq)]
+pub struct UICanvasBindings {
+    /// Current binding slot values indexed by the document's binding slot table.
+    pub values: Vec<Option<UIBindingValue>>,
+}
+
+impl UICanvasBindings {
+    pub fn new(slot_count: usize) -> Self {
+        Self {
+            values: vec![None; slot_count],
+        }
+    }
+}
+
+/// Collection record inputs stored on a mounted [`crate::UICanvas`] entity.
+///
+/// Direct ECS mutations trigger [`ui_binding_sync_system`](crate::systems::ui_binding_sync_system)
+/// through `Changed<UICanvasCollections>`, validating and projecting updated
+/// collections through the item template clone and element write APIs.
+#[derive(Component, Clone, Debug, Default, PartialEq)]
+pub struct UICanvasCollections {
+    /// Current records per declared collection, in document order.
+    pub entries: Vec<(UICollectionId, Vec<UICollectionRecord>)>,
+}
+
+impl UICanvasCollections {
+    pub fn new(collections: impl IntoIterator<Item = UICollectionId>) -> Self {
+        Self {
+            entries: collections.into_iter().map(|id| (id, Vec::new())).collect(),
+        }
+    }
+
+    pub fn records(&self, collection: UICollectionId) -> Option<&[UICollectionRecord]> {
+        self.entries
+            .iter()
+            .find(|(id, _)| *id == collection)
+            .map(|(_, records)| records.as_slice())
+    }
+
+    pub fn set_records(&mut self, collection: UICollectionId, records: Vec<UICollectionRecord>) -> bool {
+        let Some((_, slot)) = self.entries.iter_mut().find(|(id, _)| *id == collection) else {
+            return false;
+        };
+        if *slot == records {
+            return false;
+        }
+        *slot = records;
+        true
+    }
 }
 
 /// Register every ECS component used by mounted UI element and text entities,
@@ -549,12 +623,56 @@ pub fn register_ui_element_components(world: &mut World) {
     acacia_node::NodeInstanceSource::register(world);
     world.register_component::<UIElement>("UIElement");
     world.register_component::<UIText>("UIText");
+    world.register_component::<UIGeneratedChild>("UIGeneratedChild");
     world.register_component::<UIComputedStyle>("UIComputedStyle");
     world.register_component::<UIPartStyles>("UIPartStyles");
     world.register_component::<UILayoutState>("UILayoutState");
     world.register_component::<UIControlState>("UIControlState");
     world.register_component::<UITextState>("UITextState");
+    world.register_component::<UICanvasBindings>("UICanvasBindings");
+    world.register_component::<UICanvasCollections>("UICanvasCollections");
     acacia_events::install_entity_listener_cleanup(world);
+}
+
+/// Spawn one detached prototype UI element entity (no derived runtime state).
+pub(crate) fn spawn_ui_element_prototype(world: &mut World, element: UIElement) -> Entity {
+    let entity = world.spawn();
+    world.insert_bundle(
+        entity,
+        (acacia_node::NodeMarker, acacia_node::NodeDimension::General, element),
+    );
+    entity
+}
+
+/// Spawn one detached prototype UI text entity (no derived runtime state).
+pub(crate) fn spawn_ui_text_prototype(world: &mut World, text: UIText) -> Entity {
+    let entity = world.spawn();
+    world.insert(entity, text);
+    entity
+}
+
+/// Attach fresh default runtime state components onto cloned UI element and
+/// text entities so a clone never shares live `taffy::NodeId` or cached state.
+pub(crate) fn attach_ui_runtime_components(world: &mut World, entities: &[Entity]) {
+    for &entity in entities {
+        if world.get::<UIElement>(entity).is_some() {
+            world.insert_bundle(
+                entity,
+                (
+                    UIComputedStyle::new(),
+                    UIPartStyles::default(),
+                    UILayoutState::new(),
+                    UIControlState::default(),
+                    UITextState::default(),
+                ),
+            );
+        } else if world.get::<UIText>(entity).is_some() {
+            world.insert_bundle(
+                entity,
+                (UIComputedStyle::new(), UILayoutState::new(), UITextState::default()),
+            );
+        }
+    }
 }
 
 /// Spawn one UI element entity with its full component bundle in a single

@@ -6,6 +6,7 @@ use acacia_ui_api::{UICollectionFieldId, UICollectionId, UICommandError};
 use acacia_ui_core::node_document::UIItemSource;
 
 use crate::MountedUIInstance;
+use crate::components::{UICanvasCollections, UIElement};
 use crate::ecs_dom::UIWorldViews;
 use crate::mounted::{UICollectionChange, UICollectionRecord, UISelectionKey};
 
@@ -128,7 +129,7 @@ pub fn validate(
         };
         let template_is_option = state
             .item_template(view.template)
-            .and_then(|template| template.dom.nodes.get(template.dom.root as usize))
+            .and_then(|template| world.get::<UIElement>(template.root))
             .is_some_and(|node| node.tag == "option");
         if !template_is_option {
             continue;
@@ -204,6 +205,27 @@ fn required_fields(state: &MountedUIInstance, collection: UICollectionId) -> Vec
 }
 
 fn commit(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    collection: UICollectionId,
+    records: Vec<UICollectionRecord>,
+) -> bool {
+    let differs = world
+        .get::<UICanvasCollections>(state.canvas)
+        .is_some_and(|collections| {
+            collections
+                .records(collection)
+                .is_some_and(|current| current != records.as_slice())
+        });
+    if differs && let Some(collections) = world.get_component_mut::<UICanvasCollections>(state.canvas) {
+        collections.set_records(collection, records.clone());
+    }
+    apply_validated_records(world, state, collection, records)
+}
+
+/// Apply validated collection records by reconciling item subtrees via
+/// template cloning and updating dependent select options and selection state.
+pub(crate) fn apply_validated_records(
     world: &mut World,
     state: &mut MountedUIInstance,
     collection: UICollectionId,

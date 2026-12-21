@@ -19,6 +19,17 @@ pub fn ui_input_prompt_sync_system(world: &mut World) {
     });
 }
 
+/// Update `<kbd acacia-input-action>` nodes on a single already-checked-out
+/// mounted instance when [`InputResource`] is present.
+pub fn sync_instance_prompts(world: &mut World, state: &mut MountedUIInstance) {
+    if !world.resources().contains::<InputResource>() {
+        return;
+    }
+    world.resource_scope::<InputResource, _>(|world, input| {
+        sync_canvas_prompts(world, state, input);
+    });
+}
+
 fn sync_canvas_prompts(world: &mut World, state: &mut MountedUIInstance, input: &InputResource) {
     let prompts: Vec<(Entity, String, Option<String>)> = {
         let views = UIWorldViews::new(world);

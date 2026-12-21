@@ -21,6 +21,7 @@ mod collection;
 mod liveness;
 mod parts;
 mod select;
+mod template_clone;
 mod urls;
 
 /// The document both mounts of these tests share.

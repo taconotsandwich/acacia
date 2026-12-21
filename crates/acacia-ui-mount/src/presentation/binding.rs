@@ -8,7 +8,7 @@ use acacia_value::{Value, ValueShape};
 
 use super::value::set_enabled_at;
 use crate::MountedUIInstance;
-use crate::components::UIElement;
+use crate::components::{UICanvasBindings, UIElement};
 use crate::ecs_dom::UIWorldViews;
 use crate::mounted::{MountedSelection, UISelectionKey};
 use crate::systems::controls::field_edit::sync_committed_baseline;
@@ -173,14 +173,16 @@ fn slot_of(state: &MountedUIInstance, binding: UIBindingId) -> Result<(u32, UIBi
         .ok_or(UICommandError::UnknownElement)
 }
 
-fn validate(
+pub(crate) fn validate_slot(
     world: &World,
     state: &MountedUIInstance,
-    binding: UIBindingId,
+    slot: u32,
     value: &UIBindingValue,
-) -> Result<u32, UICommandError> {
-    let (slot, kind) = slot_of(state, binding)?;
-    if value.kind() != Some(kind) {
+) -> Result<(), UICommandError> {
+    let Some(declared) = state.binding_slots.get(slot as usize) else {
+        return Err(UICommandError::UnknownElement);
+    };
+    if value.kind() != Some(declared.kind) {
         return Err(UICommandError::WrongValueKind);
     }
     if let Some(refusal) = value.unwritable() {
@@ -192,6 +194,17 @@ fn validate(
             state.validate_selection_binding(world, bound.element, property, value)?;
         }
     }
+    Ok(())
+}
+
+fn validate(
+    world: &World,
+    state: &MountedUIInstance,
+    binding: UIBindingId,
+    value: &UIBindingValue,
+) -> Result<u32, UICommandError> {
+    let (slot, _) = slot_of(state, binding)?;
+    validate_slot(world, state, slot, value)?;
     Ok(slot)
 }
 
@@ -271,6 +284,29 @@ pub(crate) fn invert_boolean(value: &UIBindingValue) -> UIBindingValue {
 }
 
 fn commit(world: &mut World, state: &mut MountedUIInstance, slot: u32, value: UIBindingValue) -> bool {
+    let differs = world.get::<UICanvasBindings>(state.canvas).is_some_and(|bindings| {
+        bindings
+            .values
+            .get(slot as usize)
+            .is_some_and(|current| current.as_ref() != Some(&value))
+    });
+    if differs
+        && let Some(bindings) = world.get_component_mut::<UICanvasBindings>(state.canvas)
+        && let Some(entry) = bindings.values.get_mut(slot as usize)
+    {
+        *entry = Some(value.clone());
+    }
+    apply_slot_value(world, state, slot, value)
+}
+
+/// Apply one validated binding slot value strictly through the element write
+/// API and record it as the last-applied snapshot.
+pub(crate) fn apply_slot_value(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    slot: u32,
+    value: UIBindingValue,
+) -> bool {
     let previous = state.bindings[slot as usize].take();
     let bound: Vec<(Entity, UIBindingTarget, bool)> = state
         .bindings_of(slot)

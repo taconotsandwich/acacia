@@ -1,19 +1,22 @@
 //! The collection half of a mounted document.
 //!
-//! An item template reaches the runtime as a prototype tree of its own rather
-//! than as part of the document's: a mounted instance spawns fresh ECS entities
-//! from it for each projected record, using the template's own offsets for
-//! bindings and writable text slots.
+//! An item template lives as a detached ECS prototype subtree (never parented
+//! under the document root or canvas, and without derived runtime components).
+//! A mounted instance clones that prototype via
+//! [`World::clone_entity_recursive`] for each projected record, using the
+//! template's pre-order offsets for bindings and writable text slots.
 
 use std::collections::HashMap;
 
 use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_api::{UICollectionFieldId, UICollectionId};
-use acacia_ui_core::dom::{DomNode, DomTree};
-use acacia_ui_core::node_document::{UIBindingKind, UIBindingTarget, UIItemSource, UINodeDocument};
+use acacia_ui_core::node_document::{UIBindingKind, UIBindingTarget, UIItemSource, UINodeDocument, writable_text_slot};
 use uuid::Uuid;
 
-use super::{derived_text_slots, push_node_subtree};
+use super::spawn_node_subtree_prototype;
+use crate::components::{UIElement, UIText};
+use crate::ecs_dom::{collect_pre_order, ui_children};
 
 /// One element offset inside an item template whose text may be replaced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,8 +30,9 @@ pub struct UITemplateTextSlot {
 /// One item template a collection projects.
 #[derive(Clone)]
 pub struct UIItemTemplate {
-    /// The template's own prototype tree, rooted at index zero.
-    pub dom: DomTree,
+    /// Root entity of the detached ECS prototype subtree.
+    pub root: Entity,
+    /// Authored node UUIDs in prototype pre-order.
     pub node_ids: Vec<Uuid>,
     /// Every binding inside it, over that prototype tree's own offsets.
     pub bindings: Vec<UIItemBinding>,
@@ -82,34 +86,63 @@ pub struct UICollectionField {
     pub kind: UIBindingKind,
 }
 
-/// Every item template `document` declares, as prototype trees of their own.
-pub fn item_templates(document: &UINodeDocument, base: Option<&str>) -> Vec<UIItemTemplate> {
+/// Derive writable text slots across a detached prototype subtree.
+fn derived_text_slots(world: &World, root: Entity) -> Vec<UITemplateTextSlot> {
+    let entities = collect_pre_order(world, root);
+    let offset_of: HashMap<Entity, u32> = entities
+        .iter()
+        .enumerate()
+        .map(|(index, &entity)| (entity, index as u32))
+        .collect();
+    entities
+        .iter()
+        .enumerate()
+        .filter(|(_, entity)| world.get::<UIElement>(**entity).is_some())
+        .filter_map(|(offset, &entity)| {
+            let children = ui_children(world, entity).into_iter().filter_map(|child| {
+                let child_offset = *offset_of.get(&child)?;
+                Some((child_offset, world.get::<UIText>(child).is_some()))
+            });
+            writable_text_slot(children).map(|text| UITemplateTextSlot {
+                element: offset as u32,
+                text,
+            })
+        })
+        .collect()
+}
+
+/// Spawn every item template `document` declares as a detached ECS prototype
+/// subtree.
+pub fn item_templates(
+    world: &mut World,
+    canvas: Entity,
+    document: &UINodeDocument,
+    base: Option<&str>,
+) -> Vec<UIItemTemplate> {
     document
         .item_templates
         .iter()
         .enumerate()
         .map(|(index, template)| {
-            let mut nodes: Vec<DomNode> = Vec::new();
-            let mut mounted: HashMap<Uuid, u32> = HashMap::new();
-            push_node_subtree(document, template.root, None, &mut nodes, &mut mounted, base);
-            let dom = DomTree::from_nodes(nodes, 0);
+            let (root, node_ids, offsets) = spawn_node_subtree_prototype(world, canvas, document, template.root, base);
             let bindings = document
                 .item_bindings
                 .iter()
                 .filter(|binding| binding.template == index as u32)
                 .filter_map(|binding| {
                     Some(UIItemBinding {
-                        element: mounted.get(&binding.element).copied()?,
+                        element: offsets.get(&binding.element).copied()?,
                         target: binding.target,
                         source: binding.source,
                         inverted: binding.inverted,
                     })
                 })
                 .collect();
+            let text_slots = derived_text_slots(world, root);
             UIItemTemplate {
-                node_ids: super::node_identities(&mounted, dom.nodes.len()),
-                text_slots: derived_text_slots(&dom),
-                dom,
+                root,
+                node_ids,
+                text_slots,
                 bindings,
             }
         })
