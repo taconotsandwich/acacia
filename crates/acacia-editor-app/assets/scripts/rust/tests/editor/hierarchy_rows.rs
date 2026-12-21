@@ -1,9 +1,9 @@
 use super::*;
+use acacia_core::Entity;
 use acacia_editor::{
     presentation::hierarchy::{reparent_mark, world_hierarchy_rows},
     state::ConsoleLevel,
 };
-use acacia_ui_api::UIElementId;
 
 #[path = "hierarchy_rows/rename.rs"]
 mod rename;
@@ -70,7 +70,7 @@ fn last_log(thread: &SessionThread) -> (ConsoleLevel, String, String) {
     (entry.level, entry.message, entry.source)
 }
 
-fn item(app: &App, entity: acacia_core::Entity, key: &str, local: &str) -> UIElementId {
+fn item(app: &App, entity: Entity, key: &str, local: &str) -> Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -83,12 +83,12 @@ fn item(app: &App, entity: acacia_core::Entity, key: &str, local: &str) -> UIEle
         .unwrap()
 }
 
-fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UIElementId {
+fn named(app: &App, entity: Entity, id: &str) -> Entity {
     let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
 
-fn rect(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32; 4] {
+fn rect(app: &App, entity: Entity, element: Entity) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
@@ -99,11 +99,11 @@ fn middle(rect: [f32; 4]) -> [f32; 2] {
     [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0]
 }
 
-fn row(app: &App, entity: acacia_core::Entity, key: &str) -> [f32; 4] {
+fn row(app: &App, entity: Entity, key: &str) -> [f32; 4] {
     rect(app, entity, item(app, entity, key, "hierarchy-row"))
 }
 
-fn fill(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32; 4] {
+fn fill(app: &App, entity: Entity, element: Entity) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let color = document
@@ -112,7 +112,7 @@ fn fill(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32; 4
     [color.r, color.g, color.b, color.a]
 }
 
-fn assert_fill(app: &App, entity: acacia_core::Entity, element: UIElementId, color: acacia_editor_theme::Rgba8) {
+fn assert_fill(app: &App, entity: Entity, element: Entity, color: acacia_editor_theme::Rgba8) {
     let expected = [
         f32::from(color.red) / 255.0,
         f32::from(color.green) / 255.0,
@@ -132,22 +132,21 @@ fn assert_fill(app: &App, entity: acacia_core::Entity, element: UIElementId, col
     );
 }
 
-fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
+fn visible(app: &App, entity: Entity, element: Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     !acacia_ui_mount::presentation_hidden(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
 
-fn text(app: &App, entity: acacia_core::Entity, element: UIElementId) -> String {
+fn text(app: &App, entity: Entity, element: Entity) -> String {
     let store = app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_text(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
 
-fn focused(app: &App) -> Option<UIElementId> {
+fn focused(app: &App) -> Option<Entity> {
     app.world
         .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
-        .get()
 }
 
 /// A primary click whose modifier goes down only after the press, so only a

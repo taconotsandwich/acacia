@@ -13,9 +13,8 @@ use super::{
 use crate::abi::{AbiPayload8, AbiRecord, AbiType, UIBool};
 use crate::arena::{UISliceRef, UIStringRef};
 use crate::binding::{UIBindingUpdate, UICollectionChange, UICollectionRecord};
-use crate::ids::{UIBindingId, UICollectionId, UICommandId, UIElementId, UIPropertyId, UIStateId};
+use crate::ids::{UIBindingId, UICollectionId, UICommandId, UIPropertyId, UIStateId};
 use crate::navigation::{UIFocusDirection, UIScrollAlignment};
-use crate::option::UIOptionElementId;
 use crate::style::UIPropertyValue;
 use crate::value::UIValue;
 use crate::{UIListenerId, UIListenerOptions};
@@ -26,7 +25,7 @@ crate::abi_record! {
         /// Identity of this command.
         pub command: UICommandId,
         /// Element the command addresses.
-        pub element: UIElementId,
+        pub element: u64,
     }
 }
 
@@ -36,7 +35,7 @@ crate::abi_record! {
         /// Identity of this command.
         pub command: UICommandId,
         /// Element the command addresses.
-        pub element: UIElementId,
+        pub element: u64,
         /// Custom state to read.
         pub state: UIStateId,
     }
@@ -48,7 +47,7 @@ crate::abi_record! {
         /// Identity of this command.
         pub command: UICommandId,
         /// Element the command addresses.
-        pub element: UIElementId,
+        pub element: u64,
         /// Custom state to write.
         pub state: UIStateId,
         /// One to set the state, zero to clear it.
@@ -62,7 +61,7 @@ crate::abi_record! {
         /// Identity of this command.
         pub command: UICommandId,
         /// Element the command addresses.
-        pub element: UIElementId,
+        pub element: u64,
         /// Class name in the owning message arena.
         pub class: UIStringRef,
         /// One to add the class, zero to remove it.
@@ -76,7 +75,7 @@ crate::abi_record! {
         /// Identity of this command.
         pub command: UICommandId,
         /// Element the command addresses.
-        pub element: UIElementId,
+        pub element: u64,
         /// Property to write.
         pub property: UIPropertyId,
         /// Typed value to write.
@@ -90,7 +89,7 @@ crate::abi_record! {
         /// Identity of this command.
         pub command: UICommandId,
         /// Element the command addresses.
-        pub element: UIElementId,
+        pub element: u64,
         /// Control property the command addresses.
         pub property: UIPropertyId,
     }
@@ -124,7 +123,7 @@ crate::abi_record! {
         /// Identity of this command.
         pub command: UICommandId,
         /// Element the command addresses.
-        pub element: UIElementId,
+        pub element: u64,
         /// Alignment along the block axis.
         pub block: UIScrollAlignment,
         /// Alignment along the inline axis.
@@ -137,10 +136,10 @@ crate::abi_record! {
     pub struct UICommandPopupAnchor {
         /// Identity of this command.
         pub command: UICommandId,
-        /// Popup to open.
-        pub popup: UIElementId,
-        /// Anchor to open against; absent uses the popup's authored anchor.
-        pub anchor: UIOptionElementId,
+        /// Popup entity wire bits to open.
+        pub popup: u64,
+        /// Anchor entity wire bits to open against; zero uses the popup's authored anchor.
+        pub anchor: u64,
     }
 }
 
@@ -225,7 +224,7 @@ crate::abi_record! {
     /// Register one listener for an event on an element.
     pub struct UICommandListener {
         pub command: UICommandId,
-        pub element: UIElementId,
+        pub element: u64,
         /// The callable the registering side resolves into the slot's
         /// callback: a GC handle for managed code. The slot owns it once the
         /// command is served.
@@ -240,7 +239,7 @@ crate::abi_record! {
     /// Remove a listener from an element.
     pub struct UICommandListenerId {
         pub command: UICommandId,
-        pub element: UIElementId,
+        pub element: u64,
         pub listener: UIListenerId,
     }
 }
@@ -252,7 +251,7 @@ crate::abi_union! {
         kind: UIPresentationCommandKind,
         /// Decoded command arguments.
         data: UIPresentationCommandData,
-        payload: AbiPayload8<144>,
+        payload: AbiPayload8<136>,
         variants {
             /// Read one control property of the target.
             ReadControlProperty = 0 (arguments: UICommandTargetProperty),
@@ -355,5 +354,5 @@ const _: () = {
     assert!(starts_with_command(UICommandFindAll::ABI_FIELDS));
     assert!(starts_with_command(UICommandListener::ABI_FIELDS));
     assert!(starts_with_command(UICommandListenerId::ABI_FIELDS));
-    assert!(core::mem::size_of::<UIPresentationCommand>() == 152);
+    assert!(core::mem::size_of::<UIPresentationCommand>() == 144);
 };

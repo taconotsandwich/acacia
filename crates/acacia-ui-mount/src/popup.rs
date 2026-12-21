@@ -183,7 +183,7 @@ impl MountedUIInstance {
         behavior: UIPopupBehavior,
         owner: Option<Entity>,
     ) -> bool {
-        if self.resolve_entity(world, node).is_err() {
+        if self.resolve(world, node).is_err() {
             return false;
         }
         let owner = owner.filter(|&owner| owner != node && !self.popups.owned_by(node).contains(&owner));

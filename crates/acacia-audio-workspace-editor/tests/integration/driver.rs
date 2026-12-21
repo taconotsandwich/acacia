@@ -387,7 +387,8 @@ fn fixture_with_document(
 }
 
 fn receive_session_presentation(world: &mut acacia_ecs::World) {
-    if let Some(frame) = world.resource::<SessionHandle>().take_frame() {
+    let frame = world.resource::<SessionHandle>().take_frame();
+    if let Some(frame) = frame {
         acacia_ui_script::apply_presentation_messages(world, &frame.presentation);
     }
 }

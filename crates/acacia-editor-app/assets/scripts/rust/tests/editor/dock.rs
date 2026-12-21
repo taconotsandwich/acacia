@@ -376,7 +376,7 @@ fn a_panel_window_names_its_panel_and_offers_to_dock_it_back() {
     let (window, canvas) = open_panel_window(&mut app, main, "inspector");
     run_until_idle(&mut app);
     run_until_idle(&mut app);
-    let rest = |app: &mut App, element: acacia_ui_api::UIElementId| {
+    let rest = |app: &mut App, element: acacia_core::Entity| {
         let point = hierarchy::center(app, canvas, element);
         let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();

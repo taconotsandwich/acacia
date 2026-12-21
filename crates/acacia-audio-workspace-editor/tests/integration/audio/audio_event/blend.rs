@@ -128,7 +128,11 @@ fn handles_on_the_edges_of_the_range_show_whole_and_press_at_their_centre() {
             center,
         )
         .unwrap();
-        assert_eq!(hit.element.value, element, "{id} takes a press at its centre");
+        assert_eq!(
+            hit.element,
+            acacia_events::entity_to_u64(element),
+            "{id} takes a press at its centre"
+        );
         rows.insert(((rect.y - surface.y) as i32, id));
     }
     let tops: Vec<i32> = rows.iter().map(|(top, _)| *top).collect();

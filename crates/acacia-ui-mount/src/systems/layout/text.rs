@@ -372,19 +372,20 @@ pub(super) fn reshape_control_display_text(
 ) {
     let nodes = collect_pre_order(world, state.root());
     for control in nodes {
+        struct ControlReshape {
+            key: TextMeasureKey,
+            display: String,
+            style: ComputedStyle,
+            box_width: f32,
+            overflow: LineOverflow,
+            ranges: Vec<ClassedRange>,
+            classes: Vec<RangeClass>,
+        }
         enum Action {
             Skip,
             Remove,
             UpdateRanges(Vec<RangeClass>),
-            Reshape {
-                key: TextMeasureKey,
-                display: String,
-                style: ComputedStyle,
-                box_width: f32,
-                overflow: LineOverflow,
-                ranges: Vec<ClassedRange>,
-                classes: Vec<RangeClass>,
-            },
+            Reshape(Box<ControlReshape>),
         }
         let action = {
             let views = UIWorldViews::new(world);
@@ -427,7 +428,7 @@ pub(super) fn reshape_control_display_text(
                         Action::Skip
                     }
                 } else {
-                    Action::Reshape {
+                    Action::Reshape(Box::new(ControlReshape {
                         key,
                         display,
                         style: field_style,
@@ -435,7 +436,7 @@ pub(super) fn reshape_control_display_text(
                         overflow,
                         ranges,
                         classes,
-                    }
+                    }))
                 }
             } else {
                 Action::Remove
@@ -455,15 +456,16 @@ pub(super) fn reshape_control_display_text(
                 }
                 state.mark_dirty_slot(world, control, DirtyFlags::PAINT_DIRTY);
             }
-            Action::Reshape {
-                key,
-                display,
-                style,
-                box_width,
-                overflow,
-                ranges,
-                classes,
-            } => {
+            Action::Reshape(reshape) => {
+                let ControlReshape {
+                    key,
+                    display,
+                    style,
+                    box_width,
+                    overflow,
+                    ranges,
+                    classes,
+                } = *reshape;
                 let mut shaped = state.measure_cache.get(&key).cloned().unwrap_or_else(|| {
                     shape_node_text(
                         font_system,

@@ -5,10 +5,10 @@ use crate::{
     retarget_authoring::AnimationClip,
     session::ClipPreviewing,
 };
-use acacia_core::Asset;
+use acacia_core::{Asset, Entity};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
+use acacia_ui_api::UIDocumentInstanceId;
 use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
 
 use acacia_editor_ui::{
@@ -118,7 +118,7 @@ impl ReferenceTarget for SelectedClip {
 }
 
 /// The clip picker a press on the panel's clip button asks to open.
-pub(super) fn reference_field(event: &UIEvent, session: &SessionHandle) -> Option<(ReferenceField, UIElementId)> {
+pub(super) fn reference_field(event: &UIEvent, session: &SessionHandle) -> Option<(ReferenceField, Entity)> {
     if event.authored_id() != "animation-clip-choice" || event.event_type() != "command" {
         return None;
     }

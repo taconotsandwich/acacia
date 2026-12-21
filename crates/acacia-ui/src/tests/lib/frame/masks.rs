@@ -45,7 +45,7 @@ fn set_quarter_fill_class(world: &mut World, canvas: acacia_core::Entity, class_
     let class = writer.push_str(class_name).expect("the class name fits");
     let write = UIPresentationCommand::new(UIPresentationCommandData::TrySetClass(UICommandTargetClass {
         command: UICommandId::new(1),
-        element,
+        element: acacia_events::entity_to_u64(element),
         class,
         enabled: UIBool::from(true),
     }));

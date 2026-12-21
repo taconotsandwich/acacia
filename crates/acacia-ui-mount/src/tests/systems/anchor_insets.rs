@@ -247,7 +247,6 @@ html, body { margin: 0; width: 400px; height: 300px; }
     };
     assert_eq!(at(&world), [110.0, 70.0]);
     with_canvas_mut(&mut world, entity, |world, state| {
-        let a = state.identify(a);
         assert!(state.write_class(world, a, "moved", true).unwrap());
     });
     settle_documents(&mut world);

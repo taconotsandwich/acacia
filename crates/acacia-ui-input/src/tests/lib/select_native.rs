@@ -250,7 +250,7 @@ fn a_native_picker_choice_dispatches_to_listeners_in_the_receiving_pass() {
             };
             let observe = Arc::new(Observe(seen.clone()));
             state
-                .add_event_listener(world, state.identify(select), event_type, options, observe)
+                .add_event_listener(world, select, event_type, options, observe)
                 .unwrap();
         }
     });

@@ -71,7 +71,7 @@ impl acacia_ui_api::UIListenerCallback for Cancel {
         outcome: &mut acacia_ui_api::UIDispatchOutcome,
     ) {
         if self.preactivated {
-            let handle = call.action.origin;
+            let handle = acacia_events::u64_to_entity(call.action.origin);
             let store = world.resource::<UIDocumentStore>();
             let canvas = acacia_ui_mount::presentation::element_owner(world, &store, handle).unwrap();
             let state = store.get(canvas).unwrap();
@@ -100,9 +100,8 @@ fn listen_once(
     };
     let event_type = acacia_ui_api::dom_event_name(what.0, what.1).expect("known DOM event");
     with_canvas_mut(world, canvas, |world, state| {
-        let target = state.identify(node);
         state
-            .add_event_listener(world, target, event_type, options, std::sync::Arc::new(listener))
+            .add_event_listener(world, node, event_type, options, std::sync::Arc::new(listener))
             .unwrap();
     });
 }
@@ -129,8 +128,7 @@ fn checked(world: &World, canvas: acacia_core::Entity, node: Entity) -> bool {
 fn open(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> Entity {
     let popup = node_index(world, canvas, selector);
     with_canvas_mut(world, canvas, |world, state| {
-        let element = state.identify(popup);
-        assert!(acacia_ui_mount::try_presentation_open_popup(world, state, None, canvas, element, None).unwrap());
+        assert!(acacia_ui_mount::try_presentation_open_popup(world, state, None, canvas, popup, None).unwrap());
     });
     settle_documents(world);
     popup

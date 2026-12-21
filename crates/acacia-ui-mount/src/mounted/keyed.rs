@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{UICommandError, UIElementId, UIPropertyId, UISelectionMode};
+use acacia_ui_api::{UICommandError, UIPropertyId, UISelectionMode};
 
 use super::{MountedSelection, MountedUIInstance, UISelectionKey};
 use crate::ecs_dom::UIWorldViews;
@@ -8,7 +8,6 @@ use crate::ecs_dom::UIWorldViews;
 #[derive(Clone, Debug)]
 pub(crate) struct PendingSelection {
     pub element: Entity,
-    pub id: UIElementId,
     pub selection: MountedSelection,
 }
 

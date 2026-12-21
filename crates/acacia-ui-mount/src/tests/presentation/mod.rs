@@ -78,7 +78,7 @@ fn node(world: &World, state: &MountedUIInstance, authored_id: &str) -> Entity {
 
 /// The identity of the element an authored id names. Every entry point on this
 /// surface is addressed by identity; a name is how a test says which one.
-fn handle(world: &World, state: &MountedUIInstance, authored_id: &str) -> UIElementId {
+fn handle(world: &World, state: &MountedUIInstance, authored_id: &str) -> Entity {
     state
         .element_handle(world, authored_id)
         .expect("test document authors this id")
@@ -350,7 +350,7 @@ fn presentation_open_popup_and_open_modal_distinguish_modal_and_idempotence() {
         Ok(false)
     );
 
-    let missing = acacia_ui_api::UIElementId::new(999, 1);
+    let missing = Entity::new(999, 1);
     assert_eq!(
         try_presentation_open_popup(&mut world, &mut state, None, canvas, missing, None),
         Err(UICommandError::UnknownElement)

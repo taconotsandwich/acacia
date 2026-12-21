@@ -268,8 +268,7 @@ fn content_a_key_scrolls_under_a_still_pointer_asks_for_the_frame_that_hovers_it
     pointer_frame(&mut world, [20.0, 20.0], &[]);
     assert_eq!(canvas(&world, entity).hovered_node, Some(a));
     with_canvas_mut(&mut world, entity, |world, state| {
-        let element = state.identify(list);
-        acacia_ui_mount::try_presentation_focus(world, state, None, entity, element).unwrap();
+        acacia_ui_mount::try_presentation_focus(world, state, None, entity, list).unwrap();
     });
     let _ = demand.take_work();
 

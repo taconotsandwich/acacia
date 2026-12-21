@@ -154,7 +154,7 @@ fn scroll_offset_and_read_only_control_properties_honor_their_wire_contracts() {
             acacia_ui_api::UIPresentationCommandData::WriteControlProperty(
                 acacia_ui_api::UICommandTargetValue {
                     command: UICommandId::new(1),
-                    element: field,
+                    element: entity_to_u64(field),
                     property: UIPropertyId::READ_ONLY,
                     value: boolean(true),
                 },
@@ -162,7 +162,7 @@ fn scroll_offset_and_read_only_control_properties_honor_their_wire_contracts() {
             acacia_ui_api::UIPresentationCommandData::WriteControlProperty(
                 acacia_ui_api::UICommandTargetValue {
                     command: UICommandId::new(2),
-                    element: view,
+                    element: entity_to_u64(view),
                     property: UIPropertyId::SCROLL_OFFSET,
                     value: offset(px(0.0), UILengthPercentage::percent(50.0)),
                 },
@@ -235,7 +235,7 @@ fn text_ranges_are_written_through_typed_commands_and_never_read() {
         vec![acacia_ui_api::UIPresentationCommandData::ReadControlProperty(
             acacia_ui_api::UICommandTargetProperty {
                 command: UICommandId::new(1),
-                element: field,
+                element: entity_to_u64(field),
                 property: UIPropertyId::TEXT_RANGES,
             },
         )]
@@ -272,14 +272,14 @@ fn a_refusal_says_which_part_of_the_request_was_wrong() {
     let get = |id, element, property| {
         Cmd::ReadControlProperty(UICommandTargetProperty {
             command: UICommandId::new(id),
-            element,
+            element: entity_to_u64(element),
             property,
         })
     };
     let set = |id, element, property, value| {
         Cmd::WriteControlProperty(UICommandTargetValue {
             command: UICommandId::new(id),
-            element,
+            element: entity_to_u64(element),
             property,
             value,
         })
@@ -287,7 +287,7 @@ fn a_refusal_says_which_part_of_the_request_was_wrong() {
     let clear = |id, element, property| {
         Cmd::ClearControlProperty(UICommandTargetProperty {
             command: UICommandId::new(id),
-            element,
+            element: entity_to_u64(element),
             property,
         })
     };
@@ -322,7 +322,9 @@ fn a_refusal_says_which_part_of_the_request_was_wrong() {
     });
     let nan = queue(&mut world, |commands| commands.set_number(switch, f64::NAN));
     frame(&mut world);
-    let gone = direct_results(&mut world, |_| vec![get(1, UIElementId::NONE, UIPropertyId::TEXT)]);
+    let gone = direct_results(&mut world, |_| {
+        vec![get(1, Entity::PLACEHOLDER, UIPropertyId::TEXT)]
+    });
 
     for outcome in unknown {
         assert_eq!(outcome, Err(UICommandError::UnknownProperty));
@@ -348,7 +350,7 @@ fn a_direct_answer_owns_what_the_property_it_carries_names() {
         vec![acacia_ui_api::UIPresentationCommandData::ReadControlProperty(
             acacia_ui_api::UICommandTargetProperty {
                 command: UICommandId::new(1),
-                element: note,
+                element: entity_to_u64(note),
                 property: UIPropertyId::TEXT,
             },
         )]

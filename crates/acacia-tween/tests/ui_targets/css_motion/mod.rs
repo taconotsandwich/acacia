@@ -11,7 +11,7 @@ use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_tween::TweenPlugin;
 use acacia_ui::UIPlugin;
-use acacia_ui_api::{UIActionId, UIElementId, UIEventId, UIEventPhase, UIPropertyId};
+use acacia_ui_api::{UIActionId, UIEventId, UIEventPhase, UIPropertyId};
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UICanvas, UIDocumentStore, UIWorldViews,
@@ -111,12 +111,6 @@ impl UIAppHarness {
         let store = self.app.world.resource::<UIDocumentStore>();
         let state = store.get(self.canvas).unwrap();
         state.query_selector(&self.app.world, selector).unwrap()
-    }
-
-    pub(super) fn element(&self, selector: &str) -> UIElementId {
-        let store = self.app.world.resource::<UIDocumentStore>();
-        let state = store.get(self.canvas).unwrap();
-        state.identify(state.query_selector(&self.app.world, selector).unwrap())
     }
 
     pub(super) fn set_class(&mut self, selector: &str, class: &str, present: bool) {

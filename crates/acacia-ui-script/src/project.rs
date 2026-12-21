@@ -9,9 +9,10 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_events::entity_to_u64;
 use acacia_ui_api::{
-    UIBindingReadback, UIBool, UICollectionKey, UICustomStateEntry, UIDocumentInstanceId, UIElementId,
-    UIElementSnapshot, UIExtent, UIOptionElementId, UIOptionElementRect, UIOptionI64, UIValue,
+    UIBindingReadback, UIBool, UICollectionKey, UICustomStateEntry, UIDocumentInstanceId, UIElementSnapshot, UIExtent,
+    UIOptionElementRect, UIOptionI64, UIValue,
 };
 use acacia_window::WindowId;
 
@@ -66,13 +67,11 @@ pub(super) fn mount_marks(world: &World, store: &UIDocumentStore) -> Vec<UIMount
 ///
 /// Declarations are global and instances are disjoint, so every declared
 /// element appears under exactly one instance -- or under none, once the mount
-/// that issued it is gone. The declarations are held in slot order and an
-/// instance answers for a few slot ranges, so each instance reads only the
-/// declarations that fall inside its own ranges.
+/// that issued it is gone.
 pub(super) fn project(
     world: &World,
     store: &UIDocumentStore,
-    declared: &[UIElementId],
+    declared: &[Entity],
     out: &mut UIMessageArena,
 ) -> Vec<UIDocumentSnapshot> {
     let focus = focus_paths(world, store);
@@ -91,11 +90,11 @@ pub(super) fn project(
                 canvas,
                 document_instance: state.document_instance(),
                 generation: state.generation(),
-                root: state.identify(state.root()),
+                root: state.root(),
                 focused: focus
                     .iter()
                     .find(|path| path.contains_canvas(canvas))
-                    .map_or_else(UIOptionElementId::none, |path| UIOptionElementId::some(path.focused)),
+                    .map(|path| path.focused),
                 elements,
             }
         })
@@ -106,7 +105,7 @@ pub(super) fn project(
 fn project_element(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     node: Entity,
     focus: &[FocusPath],
     out: &mut UIMessageArena,
@@ -131,7 +130,7 @@ fn project_element(
     let views = acacia_ui_mount::ecs_dom::UIWorldViews::new(world);
     let [extent_x, extent_y] = scroll::area(state.scroll_view(&views), node).map_or([0.0, 0.0], |area| area.limit());
     UIElementSnapshot {
-        element,
+        element: entity_to_u64(element),
         mounted_generation: state.generation(),
         enabled: UIBool::new(presentation_enabled(world, state, element).unwrap_or(false)),
         visible: UIBool::new(!presentation_hidden(world, state, element).unwrap_or(true)),
@@ -156,7 +155,7 @@ fn project_element(
 /// is: a toggle's value is whether it is checked, a slider's is its number, and
 /// an element that holds a writable text run has that text. Anything else has
 /// no value, which is a value of its own rather than a refusal.
-fn element_value(world: &World, state: &MountedUIInstance, element: UIElementId, out: &mut UIMessageArena) -> UIValue {
+fn element_value(world: &World, state: &MountedUIInstance, element: Entity, out: &mut UIMessageArena) -> UIValue {
     if let Ok(checked) = presentation_checked(world, state, element) {
         return UIValue::boolean(checked);
     }

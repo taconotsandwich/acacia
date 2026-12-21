@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{UIActionModifiers, UICommandError, UIElementId, UIFocusDirection};
+use acacia_ui_api::{UIActionModifiers, UICommandError, UIFocusDirection};
 
 use super::{element_of, element_owner};
 use crate::action_events::{UIActionSink, UIActionSource};
@@ -16,19 +16,19 @@ use crate::{MountedUIInstance, UIDocumentStore};
 pub fn presentation_focus_within(
     world: &World,
     store: &UIDocumentStore,
-    element: UIElementId,
+    element: Entity,
 ) -> Result<bool, UICommandError> {
     element_owner(world, store, element)?;
     Ok(focus_paths(world, store).iter().any(|path| path.contains(element)))
 }
 
 pub struct FocusPath {
-    pub focused: UIElementId,
-    ancestors: Vec<(Entity, UIElementId)>,
+    pub focused: Entity,
+    ancestors: Vec<(Entity, Entity)>,
 }
 
 impl FocusPath {
-    pub fn contains(&self, element: UIElementId) -> bool {
+    pub fn contains(&self, element: Entity) -> bool {
         self.ancestors.iter().any(|(_, ancestor)| *ancestor == element)
     }
 
@@ -43,7 +43,7 @@ pub fn focus_paths(world: &World, store: &UIDocumentStore) -> Vec<FocusPath> {
         .iter()
         .filter_map(|(&canvas, state)| {
             let mut node = state.focused_node?;
-            let focused = state.identify(node);
+            let focused = node;
             let mut canvas = canvas;
             let mut ancestors = Vec::new();
             let mut visited = Vec::new();
@@ -54,7 +54,7 @@ pub fn focus_paths(world: &World, store: &UIDocumentStore) -> Vec<FocusPath> {
                 visited.push(canvas);
                 let state = store.get(canvas)?;
                 loop {
-                    ancestors.push((canvas, state.identify(node)));
+                    ancestors.push((canvas, node));
                     let Some(parent) = ui_parent(world, state.root(), node) else {
                         break;
                     };
@@ -82,7 +82,7 @@ pub fn try_presentation_focus(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UIElementId,
+    element: Entity,
 ) -> Result<bool, UICommandError> {
     let node = element_of(world, state, element)?;
     crate::systems::style::settle_pending_styles(world, state);
@@ -108,15 +108,15 @@ pub fn move_presentation_focus(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     direction: UIFocusDirection,
-) -> Option<UIElementId> {
+) -> Option<Entity> {
     crate::systems::style::settle_pending_styles(world, state);
     let previous = state.focused_node.map(|node| UIActionSource::new(world, state, node));
     let target = crate::systems::focus::order::collection_focus_step(world, state, direction)
         .unwrap_or_else(|| focus_step(world, state, direction))?;
     seat_focus(world, state, Some(target), UIFocusModality::Programmatic);
     let next = UIActionSource::new(world, state, target);
-    let element = next.element;
-    if previous.as_ref().map(|source| source.element) == Some(element) {
+    let element = next.node;
+    if previous.as_ref().map(|source| source.node) == Some(element) {
         return None;
     }
     let mut stream = stream;

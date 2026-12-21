@@ -99,8 +99,16 @@ pub(crate) fn sync_node_taffy_style(world: &World, state: &mut MountedUIInstance
 }
 
 pub(crate) fn sync_replaced_intrinsic_sizes(world: &mut World, state: &mut MountedUIInstance, canvas: Entity) {
+    struct ReplacedSizeUpdate {
+        entity: Entity,
+        size: Option<[f32; 2]>,
+        auto_sized: bool,
+        is_svg: bool,
+        taffy_node: Option<taffy::NodeId>,
+    }
+
     let nodes = collect_pre_order(world, state.root());
-    let updates: Vec<(Entity, Option<[f32; 2]>, bool, bool, Option<taffy::NodeId>)> = {
+    let updates: Vec<ReplacedSizeUpdate> = {
         let resources = world.resources();
         let asset_server = resources.borrow::<AssetServer>();
         let image_metrics = resources.borrow::<UIImageMetrics>();
@@ -118,12 +126,10 @@ pub(crate) fn sync_replaced_intrinsic_sizes(world: &mut World, state: &mut Mount
                 if !is_replaced_node(view, idx) && layout.last_replaced_size.is_none() {
                     return None;
                 }
-                let element = state.identify(idx);
                 let next = resolve_replaced_size(
                     view,
                     idx,
                     canvas,
-                    element,
                     asset_server.as_deref(),
                     metrics,
                     element_images.as_deref(),
@@ -136,12 +142,25 @@ pub(crate) fn sync_replaced_intrinsic_sizes(world: &mut World, state: &mut Mount
                 let style = view.style(idx);
                 let auto_sized = matches!(style.width, LengthPercentageAuto::Auto)
                     || matches!(style.height, LengthPercentageAuto::Auto);
-                Some((idx, next, auto_sized, view.tag(idx) == "svg", layout.taffy_node))
+                Some(ReplacedSizeUpdate {
+                    entity: idx,
+                    size: next,
+                    auto_sized,
+                    is_svg: view.tag(idx) == "svg",
+                    taffy_node: layout.taffy_node,
+                })
             })
             .collect()
     };
 
-    for (idx, next, auto_sized, is_svg, taffy_node) in updates {
+    for ReplacedSizeUpdate {
+        entity: idx,
+        size: next,
+        auto_sized,
+        is_svg,
+        taffy_node,
+    } in updates
+    {
         if let Some(layout) = world.get_component_mut::<UILayoutState>(idx) {
             layout.last_replaced_size = next;
         }
@@ -165,7 +184,6 @@ fn resolve_replaced_size(
     view: UITreeView<'_, '_>,
     idx: Entity,
     canvas: Entity,
-    element: crate::UIElementId,
     asset_server: Option<&AssetServer>,
     metrics: &UIImageMetrics,
     element_images: Option<&UIElementImages>,
@@ -178,7 +196,7 @@ fn resolve_replaced_size(
             UIImageSource::Asset(key) => metrics.resolve_asset_size(asset_server, key),
             UIImageSource::Dynamic(_) => metrics
                 .source_size(source)
-                .or_else(|| element_image_size(canvas, element, element_images, render_targets, textures)),
+                .or_else(|| element_image_size(canvas, idx, element_images, render_targets, textures)),
         }
     } else {
         match view.tag(idx) {
@@ -252,7 +270,7 @@ fn vector_size_by_key(asset_server: Option<&AssetServer>, key: &str) -> Option<[
 
 fn element_image_size(
     canvas: Entity,
-    element: crate::UIElementId,
+    element: Entity,
     element_images: Option<&UIElementImages>,
     render_targets: Option<&RenderTextureRegistry>,
     textures: Option<&RuntimeTextureRegistry>,

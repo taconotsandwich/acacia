@@ -456,12 +456,8 @@ impl<'a, 'w> UITreeView<'a, 'w> {
     /// Walk the mounted tree depth-first and return the first matching element.
     pub fn query_selector(self, selector: &str) -> Option<Entity> {
         let selectors = acacia_ui_style::parse_selector_list(selector).ok()?;
-        for entity in self.pre_order() {
-            if self.is_element(entity) && selectors.iter().any(|s| s.matches(&self, entity)) {
-                return Some(entity);
-            }
-        }
-        None
+        self.pre_order()
+            .find(|&entity| self.is_element(entity) && selectors.iter().any(|s| s.matches(&self, entity)))
     }
 }
 

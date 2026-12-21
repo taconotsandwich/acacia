@@ -9,7 +9,6 @@ pub(crate) use structure::restyle_structural_readers;
 use acacia_core::{ClockId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
-use acacia_ui_api::UIElementId;
 use acacia_ui_api::motion::{UIKeyframeTrackInput, UIMotionHost, UIMotionPort, UITransitionCandidate};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
@@ -165,7 +164,7 @@ pub fn ui_css_restyle_system(world: &mut World) {
 // ---------------------------------------------------------------------------
 
 pub(crate) struct ElementMotionUpdate {
-    pub element: UIElementId,
+    pub element: Entity,
     pub check_transitions: bool,
     pub transitions: Vec<UITransitionCandidate>,
     pub animations: Vec<UIKeyframeTrackInput>,
@@ -175,7 +174,7 @@ pub(crate) struct CanvasMotionBatch {
     pub canvas: Entity,
     pub clock: ClockId,
     pub reduced_motion: bool,
-    pub active_transition_elements: Vec<UIElementId>,
+    pub active_transition_elements: Vec<Entity>,
     pub elements: Vec<ElementMotionUpdate>,
 }
 
@@ -267,9 +266,9 @@ pub fn ui_style_resolution_system(world: &mut World) {
         if let Some(batch) = motion_batches.iter_mut().find(|batch| batch.canvas == entity) {
             batch.clock = state.clock;
             batch.reduced_motion = media.reduced_motion;
-            resolve_styles_with_motion(world, state, media, Some(batch));
+            resolve_styles_with_motion(world, state, media, Some(batch), true);
         } else {
-            resolve_styles_with_motion(world, state, media, None);
+            resolve_styles_with_motion(world, state, media, None, true);
         }
     });
 
@@ -307,7 +306,7 @@ pub fn resolve_styles_for_canvas(
     media: MediaEnvironment,
     _time_secs: f64,
 ) {
-    resolve_styles_with_motion(world, state, media, None);
+    resolve_styles_with_motion(world, state, media, None, false);
 }
 
 pub(crate) fn resolve_styles_with_motion(
@@ -315,6 +314,7 @@ pub(crate) fn resolve_styles_with_motion(
     state: &mut MountedUIInstance,
     media: MediaEnvironment,
     mut motion: Option<&mut CanvasMotionBatch>,
+    settle_structure: bool,
 ) {
     if !state.pending_layout_structure.is_empty() {
         state.ensure_layout_nodes(world);
@@ -327,13 +327,17 @@ pub(crate) fn resolve_styles_with_motion(
     loop {
         let resolved = resolve_dirty_styles(world, state, media, motion.as_deref_mut());
         let moved = super::inline_layout::queue_moved_ownership(world, state, &resolved);
-        let settled = !state.pending_layout_structure.is_empty();
-        if settled {
+        if moved {
             state.settle_layout_structure(world);
+            continue;
         }
-        if !moved && !(settled && state.any_dirty(world, DirtyFlags::STYLE_DIRTY)) {
-            break;
+        if settle_structure && !state.pending_layout_structure.is_empty() {
+            state.settle_layout_structure(world);
+            if state.any_dirty(world, DirtyFlags::STYLE_DIRTY) {
+                continue;
+            }
         }
+        break;
     }
 }
 
@@ -485,17 +489,15 @@ fn resolve_dirty_styles(
             (old_style, was_styled)
         };
         if let Some(batch) = motion.as_deref_mut() {
-            let element = state.identify(idx);
             let check_transitions = was_styled
-                && (acacia_ui_style::declares_movement(&computed)
-                    || batch.active_transition_elements.contains(&element));
+                && (acacia_ui_style::declares_movement(&computed) || batch.active_transition_elements.contains(&idx));
             let transitions = if check_transitions {
                 collect_transition_candidates(&old_style, &computed)
             } else {
                 Vec::new()
             };
             let animations = compile_animation_inputs(&state.stylesheets, &computed, media, &state.font_metrics);
-            record_element_motion(batch, element, check_transitions, transitions, animations);
+            record_element_motion(batch, idx, check_transitions, transitions, animations);
         }
 
         let changed = old_style.custom_properties.difference(&computed.custom_properties);
@@ -550,11 +552,12 @@ fn resolve_dirty_styles(
         }
 
         if is_element {
-            let part_updates: Vec<(
-                PseudoElement,
-                Option<ComputedStyle>,
-                Option<(PseudoState, ComputedStyle)>,
-            )> = {
+            struct PartStyleUpdate {
+                slot: PseudoElement,
+                rest: Option<ComputedStyle>,
+                active: Option<(PseudoState, ComputedStyle)>,
+            }
+            let part_updates: Vec<PartStyleUpdate> = {
                 let views = UIWorldViews::new(world);
                 let view = views.tree(state);
                 parts_authored
@@ -569,12 +572,12 @@ fn resolve_dirty_styles(
                         } else {
                             None
                         };
-                        (slot, rest, active)
+                        PartStyleUpdate { slot, rest, active }
                     })
                     .collect()
             };
             let is_details = world.get::<UIElement>(idx).is_some_and(|el| el.tag == "details");
-            for (slot, rest, active) in part_updates {
+            for PartStyleUpdate { slot, rest, active } in part_updates {
                 let changed = world
                     .get_component_mut::<UIPartStyles>(idx)
                     .is_some_and(|parts| parts.reconcile(slot, rest, active));

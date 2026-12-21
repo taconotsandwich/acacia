@@ -61,14 +61,14 @@ fn focus_is_taken_cleared_and_moved_through_the_queue() {
     frame(&mut world);
     assert_eq!(served(&world, taken), UICommandResultValueData::None);
     assert_eq!(
-        snapshot(&world).documents()[0].focused.get(),
+        snapshot(&world).documents()[0].focused,
         Some(field),
         "the snapshot names the element the frame left focused"
     );
 
     queue(&mut world, |commands| commands.clear_focus(WINDOW));
     frame(&mut world);
-    assert_eq!(snapshot(&world).documents()[0].focused.get(), None);
+    assert_eq!(snapshot(&world).documents()[0].focused, None);
 
     let moved = queue(&mut world, |commands| {
         commands.move_focus(WINDOW, UIFocusDirection::Next)
@@ -149,7 +149,7 @@ fn a_hit_test_answers_for_the_window_and_names_what_is_under_the_point() {
     let UICommandResultValueData::HitTest(empty) = served(&world, off_canvas) else {
         panic!("a hit test answers with a hit test result");
     };
-    assert_eq!(empty.element.get(), None);
+    assert_eq!(empty.element, 0);
     assert_eq!(
         [empty.window, WINDOW],
         [WINDOW, WINDOW],
@@ -218,9 +218,9 @@ fn geometry_read_on_the_frame_a_document_mounts_answers_with_that_frames_layout(
 }
 
 /// The element a served hit test names, if it named one.
-fn hit_element(world: &World, command: UICommandId) -> Option<UIElementId> {
+fn hit_element(world: &World, command: UICommandId) -> Option<Entity> {
     match served(world, command) {
-        UICommandResultValueData::HitTest(hit) => hit.element.get(),
+        UICommandResultValueData::HitTest(hit) => (hit.element != 0).then(|| u64_to_entity(hit.element)),
         other => panic!("expected a hit test result, got {other:?}"),
     }
 }

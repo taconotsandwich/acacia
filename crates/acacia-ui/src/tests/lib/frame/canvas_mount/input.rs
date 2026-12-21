@@ -54,7 +54,7 @@ pub(super) fn settle(world: &mut World) {
 pub(super) fn mount_controls(
     world: &mut World,
     host: acacia_core::Entity,
-    element: UIElementId,
+    element: acacia_core::Entity,
 ) -> acacia_core::Entity {
     let child = world.spawn();
     world.add_component(child, overlay(loaded(CONTROLS_DOC), OTHER_WINDOW));

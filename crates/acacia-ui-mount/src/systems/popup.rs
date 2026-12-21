@@ -3,6 +3,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_events::entity_to_u64;
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIActionPopup, UIEventId, UIEventPhase, UIPopupPlacement, UIPopupReason,
 };
@@ -209,7 +210,7 @@ pub fn open_as(
         return true;
     }
     let source = UIActionSource::new(world, state, reported);
-    let element = source.element;
+    let element = entity_to_u64(source.node);
     push_ui_event(
         world,
         state,
@@ -316,7 +317,7 @@ pub fn close(
             UIEventId::Popup.at(UIEventPhase::End),
             modifiers,
             UIActionPayloadData::Popup(UIActionPopup {
-                popup: source.element,
+                popup: entity_to_u64(source.node),
                 reason,
             }),
         );

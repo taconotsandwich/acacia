@@ -1,7 +1,8 @@
 //! The Game Syncs window over a project's documents in the running editor.
 
 use super::*;
-use acacia_ui_api::{UIElementId, UIScrollAlignment};
+use acacia_core::Entity;
+use acacia_ui_api::UIScrollAlignment;
 use acacia_ui_mount::{presentation_element_rect, presentation_hit_test_window, try_presentation_scroll_into_view};
 
 const STATE_GROUP_PATH: &str = "assets/audio/combat.acaciadata";
@@ -438,7 +439,7 @@ fn a_long_list_scrolls_and_its_last_row_can_be_reached() {
             .element_handle(&editor.app.world, id)
             .unwrap()
     };
-    let rect = |editor: &Documents, element: UIElementId| {
+    let rect = |editor: &Documents, element: Entity| {
         let store = editor.app.world.resource::<UIDocumentStore>();
         presentation_element_rect(&editor.app.world, store.get(canvas).unwrap(), element).unwrap()
     };
@@ -477,7 +478,11 @@ fn a_long_list_scrolls_and_its_last_row_can_be_reached() {
         let window = store.get(canvas).unwrap().target_window;
         presentation_hit_test_window(&editor.app.world, &store, window, last_row).unwrap()
     };
-    assert_eq!(hit.element.get(), Some(list), "the last row at {last_row:?}");
+    assert_eq!(
+        hit.element,
+        acacia_events::entity_to_u64(list),
+        "the last row at {last_row:?}"
+    );
 
     manager.stop();
 }

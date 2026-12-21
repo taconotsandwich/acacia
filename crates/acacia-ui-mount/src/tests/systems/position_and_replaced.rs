@@ -269,8 +269,7 @@ fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() 
     world.insert_resource(targets);
     let elem_img_id = {
         let state = canvas(&world, entity);
-        let idx = element(&world, &state, "#elem-img");
-        state.identify(idx)
+        element(&world, &state, "#elem-img")
     };
     crate::element_image::set_element_image(
         &mut world,

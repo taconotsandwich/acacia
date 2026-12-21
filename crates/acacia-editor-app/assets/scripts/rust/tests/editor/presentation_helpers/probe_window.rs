@@ -18,7 +18,7 @@ fn row(key: impl Into<UICollectionKey>, value: &str) -> UICollectionRecord {
 fn element(
     ui: &UIPresentation,
     id: &str,
-) -> Result<acacia_editor_rs::ui::UIElementId, Box<dyn std::error::Error + Send + Sync>> {
+) -> Result<acacia_core::Entity, Box<dyn std::error::Error + Send + Sync>> {
     Ok(ui.find_element(id)?.ok_or_else(|| format!("Missing {id}"))?)
 }
 

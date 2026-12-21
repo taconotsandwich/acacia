@@ -326,7 +326,7 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
             acacia_ui_api::UIListenerHostKind::Engine
         }
     }
-    let shown_ev = state.identify(state.find_authored_node(&world, "shown-ev").unwrap());
+    let shown_ev = state.find_authored_node(&world, "shown-ev").unwrap();
     state
         .add_event_listener(
             &mut world,
@@ -581,9 +581,7 @@ fn showing_an_auto_popover_hides_the_other_auto_popovers_but_not_its_ancestors()
     let [first, opener, inner, nested, second, manual] = selectors.map(|selector| node(&world, selector));
     let open = |world: &mut acacia_ecs::World, popup: Entity, anchor: Option<Entity>| {
         crate::test_support::systems::with_canvas_mut(world, canvas, |world, state| {
-            let element = state.identify(popup);
-            let anchor = anchor.map(|anchor| state.identify(anchor));
-            assert!(crate::try_presentation_open_popup(world, state, None, canvas, element, anchor).unwrap());
+            assert!(crate::try_presentation_open_popup(world, state, None, canvas, popup, anchor).unwrap());
         });
     };
     let open_now = |world: &acacia_ecs::World| -> Vec<Entity> {

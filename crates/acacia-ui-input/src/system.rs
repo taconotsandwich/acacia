@@ -75,15 +75,8 @@ pub fn ui_input_system(world: &mut World) {
         }
     }
     for answer in &answers {
-        if let Some((target_canvas, target_element, target_node, purpose)) = answer.osk_open {
-            osk::open_for_field(
-                world,
-                answer.window,
-                target_canvas,
-                target_element,
-                target_node,
-                purpose,
-            );
+        if let Some((target_canvas, target_element, purpose)) = answer.osk_open {
+            osk::open_for_field(world, answer.window, target_canvas, target_element, purpose);
             topology_changed = true;
         }
     }
@@ -347,5 +340,5 @@ pub(super) struct WindowAnswer {
     pub(super) text_input_purpose: TextInputPurpose,
     pub(super) cancel_unconsumed: bool,
     pub(super) osk_keys: Vec<String>,
-    pub(super) osk_open: Option<(Entity, acacia_ui_api::UIElementId, Entity, TextInputPurpose)>,
+    pub(super) osk_open: Option<(Entity, Entity, TextInputPurpose)>,
 }

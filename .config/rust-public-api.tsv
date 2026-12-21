@@ -5413,7 +5413,6 @@ acacia-ui-api	Acacia.Engine	const	UICollectionId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UICommandError	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIDispatchPhase	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIDocumentInstanceId	NONE		script
-acacia-ui-api	Acacia.Engine	const	UIElementId	NONE		script
 acacia-ui-api	Acacia.Engine	const	UIFillRule	ALL		script
 acacia-ui-api	Acacia.Engine	const	UIFocusDirection	ALL		script
 acacia-ui-api	Acacia.Engine	const	UILengthPercentage	ZERO		script
@@ -5509,9 +5508,6 @@ acacia-ui-api	Acacia.Engine	field	UICollectionKey	text		script
 acacia-ui-api	Acacia.Engine	field	UICollectionRecord	fields		script
 acacia-ui-api	Acacia.Engine	field	UICollectionRecord	key		script
 acacia-ui-api	Acacia.Engine	field	UICollectionRecord	parent		script
-acacia-ui-api	Acacia.Engine	field	UIElementId	generation		script
-acacia-ui-api	Acacia.Engine	field	UIElementId	reserved		script
-acacia-ui-api	Acacia.Engine	field	UIElementId	slot		script
 acacia-ui-api	Acacia.Engine	field	UIElementRect	height		script
 acacia-ui-api	Acacia.Engine	field	UIElementRect	width		script
 acacia-ui-api	Acacia.Engine	field	UIElementRect	window		script
@@ -5571,8 +5567,6 @@ acacia-ui-api	Acacia.Engine	method	UICollectionRecord	new	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIDocumentInstanceId	is_none	self	script
 acacia-ui-api	Acacia.Engine	method	UIDocumentInstanceId	new	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIDocumentInstanceId	value	self	script
-acacia-ui-api	Acacia.Engine	method	UIElementId	is_none	self	script
-acacia-ui-api	Acacia.Engine	method	UIElementId	new	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIElementRect	empty	assoc	script
 acacia-ui-api	Acacia.Engine	method	UIEvent	as_command	self|fallible	script
 acacia-ui-api	Acacia.Engine	method	UIEvent	as_drag	self|fallible	script
@@ -5650,7 +5644,6 @@ acacia-ui-api	Acacia.Engine	struct	UICollectionId			script
 acacia-ui-api	Acacia.Engine	struct	UICollectionKey			script
 acacia-ui-api	Acacia.Engine	struct	UICollectionRecord		pub_fields=key,parent,fields	script
 acacia-ui-api	Acacia.Engine	struct	UIDocumentInstanceId			script
-acacia-ui-api	Acacia.Engine	struct	UIElementId			script
 acacia-ui-api	Acacia.Engine	struct	UIElementRect			script
 acacia-ui-api	Acacia.Engine	struct	UIEvent			script
 acacia-ui-api	Acacia.Engine	struct	UILengthPercentage			script

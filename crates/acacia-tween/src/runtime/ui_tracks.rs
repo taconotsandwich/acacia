@@ -6,40 +6,28 @@ use std::sync::Arc;
 use acacia_core::{ClockId, Entity};
 use acacia_curve::Ease;
 use acacia_ecs::World;
+use acacia_ui_api::UIPropertyId;
 use acacia_ui_api::action::{UIEventKey, UIEventPhase};
 use acacia_ui_api::motion::{
     UIAnimTarget, UICssPropertyWrite, UIFillMode, UIIterationCount, UIKeyframeTrackInput, UIMotionHost, UIPlayState,
     UIPlaybackDirection, UIPropertyBackend, UIPropertyPort, UIPropertyTrackCurve, UIPropertyWriteLayer, UIScrollMotion,
     UITransitionCandidate,
 };
-use acacia_ui_api::{UIElementId, UIPropertyId};
 use acacia_value::Value;
 
 use crate::{TweenClock, runtime::TweenRuntime};
-
-pub(crate) type ElementKey = (u64, u32);
-
-#[inline]
-pub(crate) fn element_key(element: UIElementId) -> ElementKey {
-    (element.slot, element.generation)
-}
-
-#[inline]
-pub(crate) fn element_from_key((slot, generation): ElementKey) -> UIElementId {
-    UIElementId::new(slot, generation)
-}
 
 pub(crate) static UI_MOTION_HOST: TweenUIMotionHost = TweenUIMotionHost;
 
 pub(crate) struct TweenUIMotionHost;
 
 impl UIMotionHost for TweenUIMotionHost {
-    fn collect_canvas_transition_elements(&self, world: &World, canvas: Entity, out: &mut Vec<UIElementId>) {
+    fn collect_canvas_transition_elements(&self, world: &World, canvas: Entity, out: &mut Vec<Entity>) {
         out.clear();
         if let Some(runtime) = world.get_resource::<TweenRuntime>()
             && let Some(tracks) = runtime.ui_tracks.canvases.get(&canvas)
         {
-            out.extend(tracks.transitions.keys().copied().map(element_from_key));
+            out.extend(tracks.transitions.keys().copied());
         }
     }
 
@@ -48,7 +36,7 @@ impl UIMotionHost for TweenUIMotionHost {
         world: &mut World,
         canvas: Entity,
         clock: ClockId,
-        element: UIElementId,
+        element: Entity,
         reduced_motion: bool,
         candidates: &[UITransitionCandidate],
     ) {
@@ -69,7 +57,7 @@ impl UIMotionHost for TweenUIMotionHost {
         world: &mut World,
         canvas: Entity,
         clock: ClockId,
-        element: UIElementId,
+        element: Entity,
         reduced_motion: bool,
         inputs: &[UIKeyframeTrackInput],
     ) {
@@ -85,7 +73,7 @@ impl UIMotionHost for TweenUIMotionHost {
         });
     }
 
-    fn flush_restyled_elements(&self, world: &mut World, canvas: Entity, clock: ClockId, elements: &[UIElementId]) {
+    fn flush_restyled_elements(&self, world: &mut World, canvas: Entity, clock: ClockId, elements: &[Entity]) {
         world.resource_scope::<TweenRuntime, _>(|world, runtime| {
             runtime
                 .ui_tracks
@@ -105,7 +93,7 @@ impl UIMotionHost for TweenUIMotionHost {
         }
     }
 
-    fn prune_element(&self, world: &mut World, canvas: Entity, element: UIElementId) {
+    fn prune_element(&self, world: &mut World, canvas: Entity, element: Entity) {
         if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
             runtime.ui_tracks.prune_element(canvas, element);
         }
@@ -348,11 +336,11 @@ impl UITransitionTrack {
 #[derive(Default)]
 pub(crate) struct CanvasTracks {
     pub(crate) clock: TweenClock,
-    pub(crate) animations: HashMap<ElementKey, Vec<UIAnimationTrack>>,
-    pub(crate) transitions: HashMap<ElementKey, Vec<UITransitionTrack>>,
+    pub(crate) animations: HashMap<Entity, Vec<UIAnimationTrack>>,
+    pub(crate) transitions: HashMap<Entity, Vec<UITransitionTrack>>,
     pub(crate) scrolls: HashMap<Entity, UIScrollMotion>,
-    pub(crate) pending_finalize: Vec<UIElementId>,
-    pub(crate) needs_flush_elements: Vec<UIElementId>,
+    pub(crate) pending_finalize: Vec<Entity>,
+    pub(crate) needs_flush_elements: Vec<Entity>,
 }
 
 struct ElementPropState {
@@ -369,12 +357,12 @@ struct ElementPropState {
 pub(crate) struct UITrackBank {
     pub(crate) canvases: HashMap<Entity, CanvasTracks>,
     canvases_scratch: Vec<Entity>,
-    elements_scratch: Vec<UIElementId>,
-    dead_scratch: Vec<UIElementId>,
+    elements_scratch: Vec<Entity>,
+    dead_scratch: Vec<Entity>,
     prop_scratch: Vec<ElementPropState>,
     write_scratch: Vec<UICssPropertyWrite>,
-    finalize_scratch: Vec<UIElementId>,
-    event_scratch: Vec<(UIElementId, UIEventKey)>,
+    finalize_scratch: Vec<Entity>,
+    event_scratch: Vec<(Entity, UIEventKey)>,
 }
 
 impl UITrackBank {
@@ -390,13 +378,12 @@ impl UITrackBank {
         self.canvases.remove(&canvas);
     }
 
-    pub(crate) fn prune_element(&mut self, canvas: Entity, element: UIElementId) {
+    pub(crate) fn prune_element(&mut self, canvas: Entity, element: Entity) {
         let Some(tracks) = self.canvases.get_mut(&canvas) else {
             return;
         };
-        let key = element_key(element);
-        tracks.animations.remove(&key);
-        tracks.transitions.remove(&key);
+        tracks.animations.remove(&element);
+        tracks.transitions.remove(&element);
         tracks.pending_finalize.retain(|el| *el != element);
         tracks.needs_flush_elements.retain(|el| *el != element);
         if tracks.animations.is_empty() && tracks.transitions.is_empty() && tracks.scrolls.is_empty() {
@@ -521,13 +508,7 @@ impl UITrackBank {
         }
     }
 
-    pub(crate) fn flush_restyled(
-        &mut self,
-        world: &mut World,
-        canvas: Entity,
-        clock: TweenClock,
-        elements: &[UIElementId],
-    ) {
+    pub(crate) fn flush_restyled(&mut self, world: &mut World, canvas: Entity, clock: TweenClock, elements: &[Entity]) {
         let Some(backend) = world.get_resource::<UIPropertyPort>().map(|port| port.backend()) else {
             return;
         };
@@ -544,7 +525,7 @@ impl UITrackBank {
         backend: &'static dyn UIPropertyBackend,
         canvas: Entity,
         delta: f64,
-        only_elements: Option<&[UIElementId]>,
+        only_elements: Option<&[Entity]>,
     ) {
         let delta_f32 = delta as f32;
         self.write_scratch.clear();
@@ -559,10 +540,9 @@ impl UITrackBank {
             };
             if let Some(subset) = only_elements {
                 for &el in subset {
-                    let k = element_key(el);
                     if !self.elements_scratch.contains(&el)
-                        && (tracks.animations.contains_key(&k)
-                            || tracks.transitions.contains_key(&k)
+                        && (tracks.animations.contains_key(&el)
+                            || tracks.transitions.contains_key(&el)
                             || tracks.pending_finalize.contains(&el))
                     {
                         self.elements_scratch.push(el);
@@ -574,11 +554,10 @@ impl UITrackBank {
                     }
                 }
             } else {
-                for &k in tracks.animations.keys() {
-                    self.elements_scratch.push(element_from_key(k));
+                for &el in tracks.animations.keys() {
+                    self.elements_scratch.push(el);
                 }
-                for &k in tracks.transitions.keys() {
-                    let el = element_from_key(k);
+                for &el in tracks.transitions.keys() {
                     if !self.elements_scratch.contains(&el) {
                         self.elements_scratch.push(el);
                     }
@@ -611,9 +590,8 @@ impl UITrackBank {
             }
             tracks.pending_finalize.clear();
             for &dead in &self.dead_scratch {
-                let k = element_key(dead);
-                tracks.animations.remove(&k);
-                tracks.transitions.remove(&k);
+                tracks.animations.remove(&dead);
+                tracks.transitions.remove(&dead);
             }
             if tracks.animations.is_empty() && tracks.transitions.is_empty() && tracks.scrolls.is_empty() {
                 self.canvases.remove(&canvas);
@@ -633,19 +611,18 @@ impl UITrackBank {
         _world: &World,
         backend: &dyn UIPropertyBackend,
         canvas: Entity,
-        element: UIElementId,
+        element: Entity,
         delta: f32,
         restyled: bool,
     ) {
         self.prop_scratch.clear();
-        let el_key = element_key(element);
         let Some(canvas_tracks) = self.canvases.get_mut(&canvas) else {
             return;
         };
 
         let mut any_anim_active = false;
         let mut any_anim_stopped = false;
-        if let Some(anims) = canvas_tracks.animations.get_mut(&el_key) {
+        if let Some(anims) = canvas_tracks.animations.get_mut(&element) {
             for anim in anims.iter_mut() {
                 if delta > 0.0 && anim.play_state == UIPlayState::Running {
                     anim.elapsed_secs += delta;
@@ -729,7 +706,7 @@ impl UITrackBank {
         }
 
         let mut transition_stopped = false;
-        if let Some(transitions) = canvas_tracks.transitions.get_mut(&el_key) {
+        if let Some(transitions) = canvas_tracks.transitions.get_mut(&element) {
             transitions.retain_mut(|tr| {
                 if delta > 0.0 {
                     tr.elapsed_since_mount += delta;
@@ -772,7 +749,7 @@ impl UITrackBank {
                 still_running
             });
             if transitions.is_empty() {
-                canvas_tracks.transitions.remove(&el_key);
+                canvas_tracks.transitions.remove(&element);
             }
         }
         if transition_stopped {

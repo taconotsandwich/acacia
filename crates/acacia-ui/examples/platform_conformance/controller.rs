@@ -73,9 +73,10 @@ fn mapped_navigation(fixture: &mut Fixture) {
         fixture
             .actions()
             .iter()
-            .filter(
-                |record| record.event.what() == (UIEventId::Focus, UIEventPhase::Start) && record.event.source == first
-            )
+            .filter(|record| {
+                record.event.what() == (UIEventId::Focus, UIEventPhase::Start)
+                    && record.event.source == acacia_events::entity_to_u64(first)
+            })
             .count(),
         1
     );

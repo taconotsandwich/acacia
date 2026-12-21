@@ -202,7 +202,7 @@ fn covering_means_the_same_thing_for_a_background_and_a_replaced_image() {
 fn an_attached_surface_is_fitted_like_any_other_image() {
     let source = UIImageSource::Dynamic(crate::UIDynamicSourceId::new(
         acacia_window::WindowId(1),
-        acacia_ui_api::UIElementId::new(4, 1),
+        acacia_core::Entity::new(4, 1),
     ));
     let mut draw_list = UIDrawList::new();
     draw_list.image_instances = vec![quad_of(
@@ -336,7 +336,7 @@ fn authored_geometry_is_left_exactly_as_it_was_painted() {
 fn resolve_planar(area: [f32; 2], transform: [f32; 6]) -> UIImageGpuInstance {
     let source = UIImageSource::Dynamic(crate::UIDynamicSourceId::new(
         acacia_window::WindowId(1),
-        acacia_ui_api::UIElementId::new(4, 1),
+        acacia_core::Entity::new(4, 1),
     ));
     let mut draw_list = UIDrawList::new();
     draw_list.image_instances = vec![quad_of(area, UIImagePlacement::Authored)];

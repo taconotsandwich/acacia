@@ -1,3 +1,4 @@
+use acacia_core::Entity;
 use acacia_ui_api::{UICollectionFieldId, UICollectionId, UICommandError};
 use acacia_ui_layout::DirtyFlags;
 use std::sync::Arc;
@@ -49,12 +50,7 @@ fn mount() -> (acacia_ecs::World, MountedUIInstance) {
     );
     (world, state)
 }
-fn item(
-    world: &acacia_ecs::World,
-    state: &MountedUIInstance,
-    value: i64,
-    local_id: &str,
-) -> acacia_ui_api::UIElementId {
+fn item(world: &acacia_ecs::World, state: &MountedUIInstance, value: i64, local_id: &str) -> Entity {
     state
         .collection_item_handle(
             world,

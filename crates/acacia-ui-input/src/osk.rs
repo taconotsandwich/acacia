@@ -15,7 +15,7 @@ use acacia_ecs::{Resource, World};
 use acacia_events::EngineEventQueue;
 use acacia_loader::Handle;
 use acacia_text::{TextEditKeys, TextFieldOp};
-use acacia_ui_api::{UIActionModifiers, UIElementId, UIFocusDirection};
+use acacia_ui_api::{UIActionModifiers, UIFocusDirection};
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_mount::action_events::{UIActionSink, UIActionSource};
@@ -53,7 +53,7 @@ const SYMBOL_BANK: &[char] = &[
 #[derive(Clone, Copy, Debug)]
 struct SavedFocus {
     canvas: Entity,
-    element: UIElementId,
+    element: Entity,
 }
 
 #[derive(Clone, Debug)]
@@ -61,7 +61,7 @@ struct ActiveOskSession {
     canvas: Entity,
     doc_id: AssetId,
     target_canvas: Entity,
-    target_element: UIElementId,
+    target_element: Entity,
     saved_focus: Option<SavedFocus>,
     previous_windows_inset: Option<f32>,
     previous_primary_inset: Option<f32>,
@@ -120,8 +120,7 @@ pub fn open_for_field(
     world: &mut World,
     window: WindowId,
     target_canvas: Entity,
-    target_element: UIElementId,
-    target_node: Entity,
+    target_element: Entity,
     purpose: TextInputPurpose,
 ) {
     if world
@@ -135,7 +134,7 @@ pub fn open_for_field(
         .and_then(|store| {
             store
                 .get(target_canvas)
-                .and_then(|state| state.direct_text_content(world, target_node))
+                .and_then(|state| state.direct_text_content(world, target_element))
         })
         .unwrap_or_default();
 
@@ -367,7 +366,7 @@ fn capture_and_blur_window_focus(
         let store = world.get_resource::<UIDocumentStore>()?;
         store.iter().find_map(|(&entity, state)| {
             if state.target_window == window && Some(entity) != exclude_canvas {
-                state.focused_node.map(|node| (entity, state.identify(node)))
+                state.focused_node.map(|node| (entity, node))
             } else {
                 None
             }

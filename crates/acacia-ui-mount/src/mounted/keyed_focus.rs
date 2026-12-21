@@ -20,7 +20,7 @@ pub struct CollectionFocus {
 
 impl MountedUIInstance {
     /// Note where the focus change just published left focus.
-    pub(crate) fn note_focus_arrival(&self, arrival: Option<acacia_ui_api::UIElementId>) {
+    pub(crate) fn note_focus_arrival(&self, arrival: Option<Entity>) {
         *self
             .focus_arrival
             .lock()
@@ -28,7 +28,7 @@ impl MountedUIInstance {
     }
 
     /// Where the latest focus change since the last call left focus.
-    pub(crate) fn take_focus_arrival(&self) -> Option<acacia_ui_api::UIElementId> {
+    pub(crate) fn take_focus_arrival(&self) -> Option<Entity> {
         self.focus_arrival
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -39,7 +39,7 @@ impl MountedUIInstance {
         let next = self
             .focused_node
             .map(|node| crate::UIActionSource::new(world, self, node));
-        if previous.as_ref().map(|source| source.element) == next.as_ref().map(|source| source.element) {
+        if previous.as_ref().map(|source| source.node) == next.as_ref().map(|source| source.node) {
             return;
         }
         if let Some(pending) = &mut self.pending_focus {

@@ -528,13 +528,13 @@ public sealed partial class UICanvas : Component
     /// one of the default format, or something else already shows an image in
     /// the element. The element keeps what it showed.
     /// </exception>
-    public void ShowImage(UIElementId element, RenderTexture texture)
+    public void ShowImage(Element element, RenderTexture texture)
     {
         ArgumentNullException.ThrowIfNull(texture);
         ulong handle = texture.Handle;
         EnsureImageElement(element);
         ThrowIfRefused(
-            NativeMethods.acacia_ui_element_render_texture_set(Entity, element.Slot, element.Generation, handle),
+            NativeMethods.acacia_ui_element_render_texture_set(Entity, element.Inner, handle),
             nameof(texture)
         );
     }
@@ -559,15 +559,12 @@ public sealed partial class UICanvas : Component
     /// an applied Rgba8UnormSrgb texture, or something else already shows an image
     /// in the element. The element keeps what it showed.
     /// </exception>
-    public void ShowImage(UIElementId element, RuntimeTexture texture)
+    public void ShowImage(Element element, RuntimeTexture texture)
     {
         ArgumentNullException.ThrowIfNull(texture);
         ulong handle = texture.Handle;
         EnsureImageElement(element);
-        ThrowIfRefused(
-            NativeMethods.acacia_ui_element_texture_set(Entity, element.Slot, element.Generation, handle),
-            nameof(texture)
-        );
+        ThrowIfRefused(NativeMethods.acacia_ui_element_texture_set(Entity, element.Inner, handle), nameof(texture));
     }
 
     /// <summary>
@@ -578,18 +575,16 @@ public sealed partial class UICanvas : Component
     /// <exception cref="ArgumentException">
     /// The element is not a live element of this canvas.
     /// </exception>
-    public void ClearImage(UIElementId element)
+    public void ClearImage(Element element)
     {
         EnsureImageElement(element);
-        ThrowIfRefused(
-            NativeMethods.acacia_ui_element_render_texture_set(Entity, element.Slot, element.Generation, 0),
-            nameof(element)
-        );
+        ThrowIfRefused(NativeMethods.acacia_ui_element_render_texture_set(Entity, element.Inner, 0), nameof(element));
     }
 
-    private void EnsureImageElement(UIElementId element)
+    private void EnsureImageElement(Element element)
     {
-        if (element.IsNone)
+        ArgumentNullException.ThrowIfNull(element);
+        if (element.Inner.Bits == 0)
             throw new ArgumentException("An image must be shown in an element.", nameof(element));
         EntityGuards.EnsureAlive(Entity);
     }
@@ -644,19 +639,18 @@ public sealed partial class UICanvas : Component
                 return null;
             var host = new Entity(data.Host);
             EntityGuards.EnsureAlive(host);
-            return new UICanvasMount(host, new UIElementId(data.ElementSlot, data.ElementGeneration));
+            return new UICanvasMount(host, Element.FromWire(data.Element));
         }
         set
         {
             FfiUICanvasMount data = default;
             if (value is { } mount)
             {
-                if (mount.Element.IsNone)
+                if (mount.Element is null || mount.Element.Inner.Bits == 0)
                     throw new ArgumentException("A UICanvas mount must name an element.", nameof(value));
                 EntityGuards.EnsureAlive(mount.Host);
                 data.Host = mount.Host.Bits;
-                data.ElementSlot = mount.Element.Slot;
-                data.ElementGeneration = mount.Element.Generation;
+                data.Element = mount.Element.Inner.Bits;
             }
             EntityGuards.EnsureAlive(Entity);
             StatusCode status;

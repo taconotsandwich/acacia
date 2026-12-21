@@ -1,25 +1,14 @@
 use std::sync::{Arc, Mutex};
 
 use super::*;
+use acacia_events::u64_to_entity;
 use acacia_ui_api::{
-    UIDispatchOutcome, UIDispatchPhase, UIElementId, UIListenerCall, UIListenerCallback, UIListenerHostKind,
-    UIListenerOptions,
+    UIDispatchOutcome, UIDispatchPhase, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerOptions,
 };
 use acacia_ui_mount::UIActionQueueExt;
 use acacia_window::WindowInputFrames;
 
-pub(crate) type Delivered = Arc<
-    Mutex<
-        Vec<(
-            Entity,
-            UIElementId,
-            UIElementId,
-            UIDispatchPhase,
-            UIEventId,
-            UIEventPhase,
-        )>,
-    >,
->;
+pub(crate) type Delivered = Arc<Mutex<Vec<(Entity, Entity, Entity, UIDispatchPhase, UIEventId, UIEventPhase)>>>;
 
 struct TestListener {
     node: Entity,
@@ -31,8 +20,8 @@ impl UIListenerCallback for TestListener {
     fn call(&self, _world: &mut World, call: UIListenerCall<'_>, outcome: &mut UIDispatchOutcome) {
         self.log.lock().unwrap().push((
             self.node,
-            call.action.source,
-            call.action.origin,
+            u64_to_entity(call.action.source),
+            u64_to_entity(call.action.origin),
             call.action.dispatch_phase,
             call.action.event,
             call.action.phase,
@@ -50,11 +39,10 @@ impl UIListenerCallback for TestListener {
 pub(crate) fn listen(world: &mut World, node: Entity, event_type: &str, capture: bool, stop: bool, log: &Delivered) {
     let canvas = *world.resource::<UIDocumentStore>().iter().next().unwrap().0;
     with_canvas_mut(world, canvas, |world, state| {
-        let target = state.identify(node);
         state
             .add_event_listener(
                 world,
-                target,
+                node,
                 event_type,
                 UIListenerOptions {
                     capture: capture.into(),
@@ -124,7 +112,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 /// Click the innermost element and answer where each target record of `event`
 /// was written in `EngineEventQueue`.
-pub(crate) fn click(world: &mut World, event: UIEventId) -> Vec<(Entity, UIElementId, UIElementId)> {
+pub(crate) fn click(world: &mut World, event: UIEventId) -> Vec<(Entity, Entity, Entity)> {
     for pressed in [true, false] {
         world.resource_mut::<WindowInputFrames>().drive_pointer(
             PRIMARY_WINDOW_ID,
@@ -138,12 +126,16 @@ pub(crate) fn click(world: &mut World, event: UIEventId) -> Vec<(Entity, UIEleme
         .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.event == event)
-        .map(|record| (record.node, record.event.source, record.event.origin))
+        .map(|record| {
+            (
+                record.node,
+                u64_to_entity(record.event.source),
+                u64_to_entity(record.event.origin),
+            )
+        })
         .collect()
 }
 
-pub(crate) fn element(world: &World, node: Entity) -> UIElementId {
-    let store = world.resource::<UIDocumentStore>();
-    let (_, state) = store.iter().next().unwrap();
-    state.identify(node)
+pub(crate) fn element(_world: &World, node: Entity) -> Entity {
+    node
 }

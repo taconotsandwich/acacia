@@ -534,7 +534,10 @@ fn a_press_on_a_toolbar_toggle_icon_changes_its_checkbox() {
             let checkbox = document.resolve(&app.world, toggle).unwrap();
             let hit = acacia_ui_mount::presentation_hit_test_window(&app.world, &store, document.target_window, icon)
                 .unwrap();
-            let mut node = document.resolve(&app.world, hit.element.get().unwrap()).unwrap();
+            let hit_entity = (hit.element != 0)
+                .then(|| acacia_events::u64_to_entity(hit.element))
+                .unwrap();
+            let mut node = document.resolve(&app.world, hit_entity).unwrap();
             let views = acacia_ui_mount::UIWorldViews::new(&app.world);
             let view = views.tree(document);
             let label = view.parent(checkbox).unwrap();

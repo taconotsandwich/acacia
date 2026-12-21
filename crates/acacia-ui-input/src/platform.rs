@@ -12,7 +12,7 @@
 
 use acacia_core::Entity;
 use acacia_text::TextAffinity;
-use acacia_ui_api::{UIActionModifiers, UIElementId};
+use acacia_ui_api::UIActionModifiers;
 use acacia_window::{WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityRequest};
 
 use super::publish::{activate_without_pointer, clicks_when_activated, push_number_changed, push_number_input};
@@ -52,7 +52,7 @@ fn apply_requests(world: &mut World, asked: Vec<WindowAccessibilityAction>) {
                         return;
                     };
                     let osk = world.get_resource::<super::osk::UIOnScreenKeyboard>();
-                    let Some((entity, element_id, node)) = addressed(world, &store, &action) else {
+                    let Some((entity, node)) = addressed(world, &store, &action) else {
                         continue;
                     };
                     let resolved_selection = match &action.request {
@@ -60,7 +60,7 @@ fn apply_requests(world: &mut World, asked: Vec<WindowAccessibilityAction>) {
                             let Some(anchor) =
                                 acacia_ui_mount::systems::accessibility::resolve_accessibility_text_position(
                                     &store,
-                                    element_id,
+                                    node,
                                     selection.anchor,
                                 )
                             else {
@@ -69,7 +69,7 @@ fn apply_requests(world: &mut World, asked: Vec<WindowAccessibilityAction>) {
                             let Some(focus) =
                                 acacia_ui_mount::systems::accessibility::resolve_accessibility_text_position(
                                     &store,
-                                    element_id,
+                                    node,
                                     selection.focus,
                                 )
                             else {
@@ -107,20 +107,16 @@ fn apply_requests(world: &mut World, asked: Vec<WindowAccessibilityAction>) {
     });
 }
 
-/// The canvas, element handle and node one request names, or nothing when it
-/// names an element that is no longer published or whose generation has retired.
-fn addressed(
-    world: &World,
-    store: &UIDocumentStore,
-    action: &WindowAccessibilityAction,
-) -> Option<(Entity, UIElementId, Entity)> {
+/// The canvas and element entity one request names, or nothing when it names
+/// an element that is no longer published or whose generation has retired.
+fn addressed(world: &World, store: &UIDocumentStore, action: &WindowAccessibilityAction) -> Option<(Entity, Entity)> {
     let (entity, id) = acacia_ui_mount::systems::accessibility::resolve_accessibility_node(store, action.target)?;
     let state = store.get(entity)?;
     if state.target_window != action.window {
         return None;
     }
     let node = state.resolve(world, id).ok()?;
-    state.semantics().get(id).map(|_| (entity, id, node))
+    state.semantics().get(node).map(|_| (entity, node))
 }
 
 /// Carry out one request on an element exposed to assistive technology.

@@ -490,8 +490,6 @@ fn value_as_number_reads_and_writes_the_number_an_input_holds() {
     let [date, bad, number, range, text] =
         ["#date", "#bad", "#number", "#range", "#text"].map(|id| node_index(&world, canvas, id));
     with_canvas_mut(&mut world, canvas, |world, state| {
-        let [date, bad, number, range, text] = [date, bad, number, range, text].map(|node| state.identify(node));
-
         assert_eq!(
             presentation_value_as_number(world, state, date),
             Ok(Some(DAY * 19_860.0))

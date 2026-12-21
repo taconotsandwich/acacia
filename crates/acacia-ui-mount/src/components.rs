@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 use acacia_core::{Color, Entity};
 use acacia_ecs::{Children, Component, Parent, World};
 use acacia_text::{ShapedText, TextFieldState};
-use acacia_ui_api::{UIElementId, UIStateId};
+use acacia_ui_api::UIStateId;
 use acacia_ui_core::compiled::CompiledNodeId;
 use acacia_ui_core::dom::DomNode;
 use acacia_ui_layout::DirtyFlags;
@@ -590,24 +590,4 @@ pub(crate) fn spawn_ui_text(world: &mut World, text: UIText) -> Entity {
         ),
     );
     entity
-}
-
-/// Encode an ECS [`Entity`] into the transitional [`UIElementId`] wire record.
-#[inline]
-pub fn entity_to_element_id(entity: Entity) -> UIElementId {
-    if entity == Entity::PLACEHOLDER {
-        UIElementId::NONE
-    } else {
-        UIElementId::new(entity.index() as u64 + 1, entity.generation())
-    }
-}
-
-/// Decode a transitional [`UIElementId`] wire record back to an ECS [`Entity`].
-#[inline]
-pub fn element_id_to_entity(id: UIElementId) -> Option<Entity> {
-    if id.is_none() || id.slot == 0 || id.generation == 0 {
-        return None;
-    }
-    let index = u32::try_from(id.slot - 1).ok()?;
-    Some(Entity::new(index, id.generation))
 }

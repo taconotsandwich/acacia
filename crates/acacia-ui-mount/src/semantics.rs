@@ -4,9 +4,9 @@
 //! comes from the shared document and the mounted state beside it, read through
 //! [`MountedDom`](crate::mounted::MountedDom). There is no semantic document
 //! model, no mirror of authored attributes, and nothing a consumer may write
-//! into. A node's identity is the same opaque [`UIElementId`] every other
-//! public surface addresses it by, so a platform client and a game script name
-//! the same element.
+//! into. A node's identity is the same ECS [`Entity`] every other public
+//! surface addresses it by, so a platform client and a game script name the
+//! same element.
 //!
 //! What is included is what the player can perceive: an element the style
 //! resolved to `display: none` contributes nothing and neither does anything
@@ -26,7 +26,6 @@ mod table;
 mod tree;
 
 use acacia_core::Entity;
-use acacia_ui_api::UIElementId;
 
 /// The authored attribute that names an element's role.
 pub const ROLE_ATTRIBUTE: &str = "role";
@@ -277,7 +276,7 @@ pub struct UISemanticNode {
     pub level: Option<u32>,
     pub table: Option<acacia_window::WindowAccessibilityTableInfo>,
     /// The identity every public surface addresses this element by.
-    pub id: UIElementId,
+    pub id: Entity,
     /// The mounted entity this was derived from, for an in-process consumer.
     pub node: Entity,
     pub role: UISemanticRole,
@@ -290,11 +289,11 @@ pub struct UISemanticNode {
     /// The element's box in canvas coordinates: `[x, y, width, height]`.
     pub bounds: [f32; 4],
     /// The nearest included ancestor, or `None` for the root.
-    pub parent: Option<UIElementId>,
+    pub parent: Option<Entity>,
     /// Included children, in document order.
-    pub children: Vec<UIElementId>,
+    pub children: Vec<Entity>,
     /// Provisional active option while keyboard focus remains on its owner.
-    pub active_descendant: Option<UIElementId>,
+    pub active_descendant: Option<Entity>,
     pub actions: UISemanticActions,
 }
 
@@ -302,16 +301,16 @@ pub struct UISemanticNode {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct UISemanticTree {
     /// The document element, or `None` when nothing is perceivable.
-    pub root: Option<UIElementId>,
+    pub root: Option<Entity>,
     /// The element holding keyboard focus, when it is in the tree.
-    pub focus: Option<UIElementId>,
+    pub focus: Option<Entity>,
     /// Every included element, parents before their children.
     pub nodes: Vec<UISemanticNode>,
 }
 
 impl UISemanticTree {
     /// The node `id` names, or `None`.
-    pub fn get(&self, id: UIElementId) -> Option<&UISemanticNode> {
+    pub fn get(&self, id: Entity) -> Option<&UISemanticNode> {
         self.nodes.iter().find(|node| node.id == id)
     }
 

@@ -2,7 +2,6 @@
 //! units; nothing here carries physical pixels or a device scale factor.
 
 use crate::abi::UIExtent;
-use crate::option::UIOptionElementId;
 
 crate::abi_record! {
     /// An element's box in logical window coordinates.
@@ -38,8 +37,8 @@ crate::abi_record! {
     pub struct UIPresentationHit {
         /// Window the point was tested in.
         pub window: u64,
-        /// Element under the point, absent when nothing was hit.
-        pub element: UIOptionElementId,
+        /// Element entity wire bits under the point, zero when nothing was hit.
+        pub element: u64,
         /// Tested point, horizontal, in logical window coordinates.
         pub window_x: f32,
         /// Tested point, vertical, in logical window coordinates.

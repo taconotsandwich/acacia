@@ -9,7 +9,7 @@ use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
     AbiDecodeError, AbiType, UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult,
-    UIElementId, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, UIMessage, UIMessageRootKind,
+    UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, UIMessage, UIMessageRootKind,
     UIMessageWriter, UIPropertyValue, UIPropertyValueData, UISliceRef, UITextRange,
 };
 use acacia_ui_mount::{
@@ -20,14 +20,14 @@ use acacia_ui_mount::{
 };
 
 /// Whether `element` is a live element mounted on `canvas`.
-pub fn canvas_owns_element(world: &World, canvas: Entity, element: UIElementId) -> bool {
+pub fn canvas_owns_element(world: &World, canvas: Entity, element: Entity) -> bool {
     world
         .get_resource::<UIDocumentStore>()
         .is_some_and(|store| store.contains(canvas) && element_owner(world, &store, element) == Ok(canvas))
 }
 
 /// Whether `listener` is a listener slot on `element` of the instance mounted on `canvas`.
-pub fn canvas_owns_listener(world: &World, canvas: Entity, element: UIElementId, listener: UIListenerId) -> bool {
+pub fn canvas_owns_listener(world: &World, canvas: Entity, element: Entity, listener: UIListenerId) -> bool {
     UIDocumentStore::owns_listener(world, canvas, element, listener)
 }
 
@@ -35,7 +35,7 @@ pub fn canvas_owns_listener(world: &World, canvas: Entity, element: UIElementId,
 pub fn add_canvas_event_listener(
     world: &World,
     canvas: Entity,
-    element: UIElementId,
+    element: Entity,
     event_type: &str,
     options: UIListenerOptions,
     callback: Arc<dyn UIListenerCallback>,
@@ -49,12 +49,7 @@ pub fn add_canvas_event_listener(
 }
 
 /// Remove `listener` from `element` of `canvas` using shared [`World`] access.
-pub fn remove_canvas_event_listener(
-    world: &World,
-    canvas: Entity,
-    element: UIElementId,
-    listener: UIListenerId,
-) -> bool {
+pub fn remove_canvas_event_listener(world: &World, canvas: Entity, element: Entity, listener: UIListenerId) -> bool {
     let Some(store) = world.get_resource::<UIDocumentStore>() else {
         return false;
     };

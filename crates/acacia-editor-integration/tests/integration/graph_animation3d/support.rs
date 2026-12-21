@@ -112,7 +112,7 @@ pub(crate) fn item(
     collection: &str,
     key: &str,
     local: &str,
-) -> acacia_ui_api::UIElementId {
+) -> acacia_core::Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -125,13 +125,13 @@ pub(crate) fn item(
         .unwrap()
 }
 
-pub(crate) fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 4] {
+pub(crate) fn rect(app: &App, entity: acacia_core::Entity, element: acacia_core::Entity) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
-pub(crate) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 2] {
+pub(crate) fn center(app: &App, entity: acacia_core::Entity, element: acacia_core::Entity) -> [f32; 2] {
     let bounds = rect(app, entity, element);
     [bounds[0] + bounds[2] / 2.0, bounds[1] + bounds[3] / 2.0]
 }

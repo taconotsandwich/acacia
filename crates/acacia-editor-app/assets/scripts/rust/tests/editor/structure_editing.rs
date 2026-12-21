@@ -21,7 +21,7 @@ fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
     let point = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, source.element).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, source.node).unwrap();
         [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
@@ -206,9 +206,8 @@ fn inline_structure_rename_edits_html_id_and_escape_discards_the_draft() {
         .world
         .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
-        .focused
-        .get();
-    assert_eq!(focused, Some(input.element));
+        .focused;
+    assert_eq!(focused, Some(input.node));
     type_field(&mut app, entity, &input, "hero");
     assert_eq!(std::fs::read_to_string(&source_file).unwrap(), before);
     submit_field(&mut app, entity, input);
@@ -245,7 +244,6 @@ fn escape_in_the_structure_filter_keeps_the_filter_and_drops_focus() {
             .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .documents()[0]
             .focused
-            .get()
     };
     let shown = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();

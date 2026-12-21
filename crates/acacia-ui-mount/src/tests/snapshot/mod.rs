@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use acacia_core::Entity;
 use acacia_ecs::World;
 
 use super::{capture, restore};
@@ -52,7 +53,7 @@ fn fill(world: &mut World, state: &mut MountedUIInstance) {
     .unwrap();
 }
 
-fn label(world: &World, state: &MountedUIInstance, key: &UISelectionKey) -> crate::UIElementId {
+fn label(world: &World, state: &MountedUIInstance, key: &UISelectionKey) -> Entity {
     state
         .collection_item_handle(world, state.element_handle(world, "list").unwrap(), key, "label")
         .unwrap()

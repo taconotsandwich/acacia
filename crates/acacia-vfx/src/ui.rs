@@ -23,7 +23,7 @@ use crate::authoring::{VFX_ATTRIBUTES, VFX_RUNTIME_EXTENSION, vfx_authoring_frag
 struct VfxUIScratch {
     targets: HashMap<Entity, u64>,
     camera_name: String,
-    warned_refusals: HashMap<(Entity, u64, u32), u64>,
+    warned_refusals: HashMap<(Entity, Entity), u64>,
 }
 
 impl Resource for VfxUIScratch {}
@@ -47,9 +47,7 @@ impl UIMountedExtension for VfxUIExtension {
     fn on_unmount(&self, frame: &mut UIExtensionFrame<'_>, element: UIExtensionElement) {
         let _ = frame.set_element_image(element, None);
         if let Some(scratch) = frame.world.get_resource_mut::<VfxUIScratch>() {
-            scratch
-                .warned_refusals
-                .remove(&(element.canvas, element.element.slot, element.element.generation));
+            scratch.warned_refusals.remove(&(element.canvas, element.element));
         }
     }
 
@@ -84,7 +82,7 @@ impl UIMountedExtension for VfxUIExtension {
             } else {
                 None
             };
-            let key = (element.canvas, element.element.slot, element.element.generation);
+            let key = (element.canvas, element.element);
             match frame.set_element_image(element, target_bits.map(UIElementImage::RenderTexture)) {
                 Ok(()) => {
                     scratch.warned_refusals.remove(&key);

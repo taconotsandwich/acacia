@@ -17,12 +17,7 @@ impl acacia_ecs::Resource for TestScrollTracks {}
 struct TestScrollMotionHost;
 
 impl UIMotionHost for TestScrollMotionHost {
-    fn collect_canvas_transition_elements(
-        &self,
-        _world: &World,
-        _canvas: acacia_core::Entity,
-        out: &mut Vec<UIElementId>,
-    ) {
+    fn collect_canvas_transition_elements(&self, _world: &World, _canvas: acacia_core::Entity, out: &mut Vec<Entity>) {
         out.clear();
     }
     fn reconcile_element_transitions(
@@ -30,7 +25,7 @@ impl UIMotionHost for TestScrollMotionHost {
         _world: &mut World,
         _canvas: acacia_core::Entity,
         _clock: acacia_core::ClockId,
-        _element: UIElementId,
+        _element: Entity,
         _reduced_motion: bool,
         _candidates: &[acacia_ui_api::motion::UITransitionCandidate],
     ) {
@@ -40,7 +35,7 @@ impl UIMotionHost for TestScrollMotionHost {
         _world: &mut World,
         _canvas: acacia_core::Entity,
         _clock: acacia_core::ClockId,
-        _element: UIElementId,
+        _element: Entity,
         _reduced_motion: bool,
         _inputs: &[acacia_ui_api::motion::UIKeyframeTrackInput],
     ) {
@@ -50,12 +45,12 @@ impl UIMotionHost for TestScrollMotionHost {
         _world: &mut World,
         _canvas: acacia_core::Entity,
         _clock: acacia_core::ClockId,
-        _elements: &[UIElementId],
+        _elements: &[Entity],
     ) {
     }
     fn sync_canvas_clock(&self, _world: &mut World, _canvas: acacia_core::Entity, _clock: acacia_core::ClockId) {}
     fn clear_canvas(&self, _world: &mut World, _canvas: acacia_core::Entity) {}
-    fn prune_element(&self, _world: &mut World, _canvas: acacia_core::Entity, _element: UIElementId) {}
+    fn prune_element(&self, _world: &mut World, _canvas: acacia_core::Entity, _element: Entity) {}
     fn has_moving_tracks(&self, _world: &World, _canvas: acacia_core::Entity) -> bool {
         false
     }

@@ -39,8 +39,8 @@ fn presenting(world: &World, canvas: Entity) -> (UIPresentationForwarder, UIPres
 
 /// The handle the proxy answers for `authored_id` on `canvas`, found the way
 /// a managed caller finds one: the document instance, then the element.
-fn proxied_element(proxy: &UIPresentationProxy, canvas: Entity, authored_id: &str) -> UIElementId {
-    let bits = (u64::from(canvas.generation()) << 32) | u64::from(canvas.index());
+fn proxied_element(proxy: &UIPresentationProxy, canvas: Entity, authored_id: &str) -> Entity {
+    let bits = entity_to_u64(canvas);
     let instance = batch(|_| {
         vec![acacia_ui_api::UIPresentationCommandData::TryGetDocumentInstance(
             acacia_ui_api::UICommandCanvas {
@@ -68,14 +68,14 @@ fn proxied_element(proxy: &UIPresentationProxy, canvas: Entity, authored_id: &st
     else {
         panic!("the proxy knows the element");
     };
-    element
+    u64_to_entity(element)
 }
 
 /// The command reading `element`'s text.
-fn read_text(command: u64, element: UIElementId) -> acacia_ui_api::UIPresentationCommandData {
+fn read_text(command: u64, element: Entity) -> acacia_ui_api::UIPresentationCommandData {
     acacia_ui_api::UIPresentationCommandData::ReadControlProperty(acacia_ui_api::UICommandTargetProperty {
         command: UICommandId::new(command),
-        element,
+        element: entity_to_u64(element),
         property: acacia_ui_api::UIPropertyId::TEXT,
     })
 }

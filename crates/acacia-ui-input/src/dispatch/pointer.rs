@@ -79,7 +79,7 @@ pub(super) fn cross(
         Some(node) => state
             .hovered_chain
             .last()
-            .is_some_and(|&(last, id)| last == node && state.resolve(world, id) == Ok(node)),
+            .is_some_and(|&last| last == node && state.resolve(world, last) == Ok(node)),
         None => state.hovered_chain.is_empty(),
     };
     if state.hovered_node == hovering && synced {
@@ -92,7 +92,7 @@ pub(super) fn cross(
         let mut current = Some(target);
         while let Some(node) = current {
             if !view.is_select_picker(node) {
-                next_chain.push((node, state.identify(node)));
+                next_chain.push(node);
             }
             current = view.parent(node);
         }
@@ -106,13 +106,13 @@ pub(super) fn cross(
         .count();
     let facts = pointer_facts(pointer, UIPointerButton::None, [0.0, 0.0]);
     let leave_key = UIEventId::Hover.at(UIEventPhase::End);
-    for &(node, id) in state.hovered_chain[common..].iter().rev() {
-        if state.resolve(world, id) == Ok(node) {
+    for &node in state.hovered_chain[common..].iter().rev() {
+        if state.resolve(world, node) == Ok(node) {
             push_pointer(world, state, stream.as_deref_mut(), routed, node, leave_key, facts);
         }
     }
     let enter_key = UIEventId::Hover.at(UIEventPhase::Start);
-    for &(node, _) in &next_chain[common..] {
+    for &node in &next_chain[common..] {
         push_pointer(world, state, stream.as_deref_mut(), routed, node, enter_key, facts);
     }
     state.hovered_node = hovering;
@@ -477,7 +477,7 @@ pub(super) fn release(
             event,
             routed.modifiers,
             DefaultAction::Activate {
-                target: state.identify(click_target),
+                target: click_target,
                 pointer: Some(activation),
                 label_click: Some(facts),
                 pre_activation: None,
@@ -526,7 +526,7 @@ pub(super) fn double_click(
     facts: UIPointerFacts,
 ) {
     let previous = state.last_click.and_then(|element| state.resolve(world, element).ok());
-    state.last_click = Some(state.identify(target));
+    state.last_click = Some(target);
     if facts.click_count < 2 || !facts.click_count.is_multiple_of(2) {
         return;
     }

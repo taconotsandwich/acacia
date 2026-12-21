@@ -2,7 +2,7 @@
 //! whole by one command and kept until the next replaces them.
 
 use crate::arena::{UISliceRef, UIStringRef};
-use crate::ids::{UICommandId, UIElementId};
+use crate::ids::UICommandId;
 use crate::style::UIFillRule;
 
 crate::abi_enum! {
@@ -48,7 +48,7 @@ crate::abi_record! {
         /// Identity of this command.
         pub command: UICommandId,
         /// Element the command addresses.
-        pub element: UIElementId,
+        pub element: u64,
         /// The new items in the owning message arena. Shapes paint in this
         /// order, and text paints over them.
         pub records: UISliceRef<UIDrawRecord>,

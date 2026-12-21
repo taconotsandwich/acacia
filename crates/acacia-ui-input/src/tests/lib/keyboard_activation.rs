@@ -18,8 +18,7 @@ button, a, input { display: block; width: 60px; height: 20px; }
 fn focus(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> Entity {
     let node = node_index(world, canvas, selector);
     with_canvas_mut(world, canvas, |world, state| {
-        let element = state.identify(node);
-        acacia_ui_mount::try_presentation_focus(world, state, None, canvas, element).unwrap();
+        acacia_ui_mount::try_presentation_focus(world, state, None, canvas, node).unwrap();
     });
     node
 }

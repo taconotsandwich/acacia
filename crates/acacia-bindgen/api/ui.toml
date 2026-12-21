@@ -57,8 +57,7 @@ generate_ffi = true
 rust_module = "ui"
 fields = [
     { name = "host", type = "u64" },
-    { name = "element_slot", type = "u64" },
-    { name = "element_generation", type = "u32" },
+    { name = "element", type = "u64" },
 ]
 
 [[functions]]
@@ -151,8 +150,7 @@ name = "acacia_ui_element_render_texture_set"
 returns = "StatusCode"
 params = [
     { name = "canvas_entity", type = "Entity" },
-    { name = "element_slot", type = "u64" },
-    { name = "element_generation", type = "u32" },
+    { name = "element", type = "Entity" },
     { name = "texture", type = "u64" },
 ]
 doc = "Show a RenderTexture in an element of a UICanvas, or with texture 0 stop showing it."
@@ -162,8 +160,7 @@ name = "acacia_ui_element_texture_set"
 returns = "StatusCode"
 params = [
     { name = "canvas_entity", type = "Entity" },
-    { name = "element_slot", type = "u64" },
-    { name = "element_generation", type = "u32" },
+    { name = "element", type = "Entity" },
     { name = "texture", type = "u64" },
 ]
 doc = "Show an applied Rgba8UnormSrgb runtime Texture in an element of a UICanvas, or with texture 0 stop showing it."

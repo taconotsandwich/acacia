@@ -59,7 +59,7 @@ Package: `acacia-ui`. Zone: runtime.
    reducers, text selection included, so a client cannot change what an
    ordinary interaction cannot. Node ids and text run positions resolve
    through `acacia-ui-mount`'s opaque table to generation-checked
-   `UIElementId` handles; retired ids, inert nodes and a modal popup's
+   `Entity` handles; retired ids, inert nodes and a modal popup's
    background take no request.
 5. The modal rule is read in one place, `src/popup.rs` over the reach
    `systems::window_hit` gives: a menu takes the press that closes it and

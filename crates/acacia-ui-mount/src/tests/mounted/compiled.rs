@@ -631,7 +631,7 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
     let before = document(parts.clone());
     let (mut world, mut mounted) = mount(&before);
     let panel = mounted.find_authored_node(&world, "panel").unwrap();
-    let handle = mounted.identify(panel);
+    let handle = panel;
     crate::set_presentation_binding(&mut world, &mut mounted, old, crate::UIBindingValue::boolean(false)).unwrap();
     parts.binding_slots[0].id = new;
     parts.binding_slots[0].name = fixture.owner;

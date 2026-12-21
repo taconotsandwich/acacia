@@ -100,13 +100,7 @@ fn project_fixture_packages(
     (temp, app, thread, entity, source)
 }
 
-fn item(
-    app: &App,
-    entity: acacia_core::Entity,
-    collection: &str,
-    key: &str,
-    local: &str,
-) -> acacia_ui_api::UIElementId {
+fn item(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, local: &str) -> acacia_core::Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -135,7 +129,7 @@ fn slider_thumb_center(app: &App, entity: acacia_core::Entity, key: &str) -> [f3
     [x + width / 2.0, y + height / 2.0]
 }
 
-fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 4] {
+fn rect(app: &App, entity: acacia_core::Entity, element: acacia_core::Entity) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
@@ -143,7 +137,7 @@ fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElemen
 
 /// Presses an empty spot of the canvas, which takes focus as Slint's canvas
 /// scope does, and returns the canvas.
-fn focus_canvas(app: &mut App, entity: acacia_core::Entity) -> acacia_ui_api::UIElementId {
+fn focus_canvas(app: &mut App, entity: acacia_core::Entity) -> acacia_core::Entity {
     let (canvas, point) = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();

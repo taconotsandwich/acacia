@@ -41,14 +41,14 @@ use acacia_core::{AssetId, ClockId, Entity, Rect};
 use acacia_ecs::{Resource, World};
 use acacia_loader::Handle;
 use acacia_text::{ShapedText, TextComposition, TextFieldState, TextSelection};
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIPropertyId};
+use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
 use acacia_ui_paint::PaintList;
 use acacia_ui_style::{ComputedStyle, Stylesheet};
 
 use crate::canvas_state::{InlineLayoutState, TextMeasureKey};
-use crate::components::{UIControlState, UIElement, UILayoutState, UIText, element_id_to_entity, entity_to_element_id};
+use crate::components::{UIControlState, UIElement, UILayoutState, UIText};
 use crate::css_loader::CascadingStyleSheets;
 use crate::ecs_dom::{UIWorldViews, collect_pre_order};
 use crate::geometry_cache::GeometryCache;
@@ -212,7 +212,7 @@ pub struct MountedUIInstance {
     /// Entity the pointer is over, or `None`.
     pub hovered_node: Option<Entity>,
     /// Root-to-deepest ancestor chain currently hovered.
-    pub hovered_chain: Vec<(Entity, UIElementId)>,
+    pub hovered_chain: Vec<Entity>,
     /// Control entity that currently holds keyboard focus, or `None`.
     pub focused_node: Option<Entity>,
     pub logical_focus: Option<keyed_focus::CollectionFocus>,
@@ -225,7 +225,7 @@ pub struct MountedUIInstance {
     pub(crate) pending_details_toggles: Vec<(Entity, bool)>,
     pub(crate) pending_focus: Option<keyed_focus::PendingFocus>,
     /// Latest published focus arrival target.
-    pub(crate) focus_arrival: std::sync::Mutex<Option<UIElementId>>,
+    pub(crate) focus_arrival: std::sync::Mutex<Option<Entity>>,
     /// Whether seated focus should display a focus indicator.
     pub focus_visible: bool,
     /// What moved focus to where it is.
@@ -243,7 +243,7 @@ pub struct MountedUIInstance {
     /// Active slider drag commit state.
     pub slider_drag_commit: Option<interaction::SliderDragCommit>,
     /// Element the last click on this canvas landed on.
-    pub last_click: Option<UIElementId>,
+    pub last_click: Option<Entity>,
     /// Button entity Space went down on.
     pub space_activation: Option<Entity>,
     /// Defaults of cancelable events waiting for listener dispatch.
@@ -463,22 +463,8 @@ impl MountedUIInstance {
             .expect("UI mount generation exhausted");
     }
 
-    /// Encode a mounted element or text entity as a transitional [`UIElementId`].
-    pub fn identify(&self, entity: Entity) -> UIElementId {
-        entity_to_element_id(entity)
-    }
-
-    /// Resolve a transitional [`UIElementId`] to a live entity belonging to
-    /// this canvas.
-    pub fn resolve(&self, world: &World, id: UIElementId) -> Result<Entity, UIHandleRefusal> {
-        let Some(entity) = element_id_to_entity(id) else {
-            return Err(UIHandleRefusal::ForeignInstance);
-        };
-        self.resolve_entity(world, entity)
-    }
-
     /// Validate that `entity` is a live UI entity mounted by this canvas.
-    pub fn resolve_entity(&self, world: &World, entity: Entity) -> Result<Entity, UIHandleRefusal> {
+    pub fn resolve(&self, world: &World, entity: Entity) -> Result<Entity, UIHandleRefusal> {
         if world.is_alive(entity) {
             let belongs = world
                 .get::<UIElement>(entity)
@@ -500,34 +486,29 @@ impl MountedUIInstance {
 
     /// Identity of the authored element addressed as `authored_id`, by its
     /// `acacia-id` or its HTML `id`.
-    pub fn element_handle(&self, world: &World, authored_id: &str) -> Option<UIElementId> {
+    pub fn element_handle(&self, world: &World, authored_id: &str) -> Option<Entity> {
         self.find_authored_node(world, authored_id)
-            .map(|node| self.identify(node))
     }
 
     /// Address a template-local element within one keyed record of a view.
     pub fn collection_item_handle(
         &self,
         world: &World,
-        view: UIElementId,
+        view: Entity,
         key: &UISelectionKey,
         authored_id: &str,
-    ) -> Option<UIElementId> {
+    ) -> Option<Entity> {
         let element = self.resolve(world, view).ok()?;
         let views = UIWorldViews::new(world);
         let element = crate::systems::controls::select::popup(views.tree(self), element).unwrap_or(element);
         let index = self.collection_views.iter().position(|view| view.element == element)?;
         let projection = self.collections.projection(index)?;
         let item = &projection.mounted[projection.item_of(key)?].1;
-        item.nodes
-            .iter()
-            .copied()
-            .find(|&node| {
-                world.get::<UIElement>(node).is_some_and(|el| {
-                    el.local_id.as_deref() == Some(authored_id) || el.id.as_deref() == Some(authored_id)
-                })
-            })
-            .map(|node| self.identify(node))
+        item.nodes.iter().copied().find(|&node| {
+            world
+                .get::<UIElement>(node)
+                .is_some_and(|el| el.local_id.as_deref() == Some(authored_id) || el.id.as_deref() == Some(authored_id))
+        })
     }
 
     /// Authored entity addressed by `authored_id` (`acacia-id` or `id`).
@@ -540,7 +521,7 @@ impl MountedUIInstance {
     }
 
     /// Every authored id the document addresses, mapped to its handle.
-    pub fn authored_handles(&self, world: &World) -> HashMap<String, UIElementId> {
+    pub fn authored_handles(&self, world: &World) -> HashMap<String, Entity> {
         let mut handles = HashMap::new();
         for &entity in &self.authored_nodes {
             let Some(el) = world.get::<UIElement>(entity) else {
@@ -548,7 +529,7 @@ impl MountedUIInstance {
             };
             for name in [&el.local_id, &el.id].into_iter().flatten() {
                 if !handles.contains_key(name.as_str()) {
-                    handles.insert(name.clone(), self.identify(entity));
+                    handles.insert(name.clone(), entity);
                 }
             }
         }
@@ -836,13 +817,14 @@ impl UIDocumentStore {
         world: &mut World,
         registration: acacia_ui_api::UICommandListenerId,
     ) -> Result<bool, acacia_ui_api::UICommandError> {
+        let element = acacia_events::u64_to_entity(registration.element);
         let entity = {
             let Some(store) = world.get_resource::<Self>() else {
                 return Err(acacia_ui_api::UICommandError::UnknownElement);
             };
-            let canvas = crate::presentation::element_owner(world, &store, registration.element)?;
+            let canvas = crate::presentation::element_owner(world, &store, element)?;
             let state = store.get(canvas).ok_or(acacia_ui_api::UICommandError::UnknownElement)?;
-            state.resolve(world, registration.element)?
+            state.resolve(world, element)?
         };
         Ok(crate::action_events::dispatch::remove_entity_listener(
             world,
@@ -856,7 +838,7 @@ impl UIDocumentStore {
     pub fn owns_listener(
         world: &World,
         canvas: Entity,
-        element: UIElementId,
+        element: Entity,
         listener: acacia_ui_api::UIListenerId,
     ) -> bool {
         let Some(store) = world.get_resource::<Self>() else {

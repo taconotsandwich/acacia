@@ -2,7 +2,6 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::UIElementId;
 use acacia_ui_controls::ProgressDisplay;
 use acacia_ui_style::{Display, Visibility};
 
@@ -36,10 +35,7 @@ impl MountedUIInstance {
             node.active_descendant = node.active_descendant.filter(|id| included.contains(id));
         }
         let root = nodes.first().map(|node| node.id);
-        let focus = self
-            .focused_node
-            .map(|node| self.identify(node))
-            .filter(|id| nodes.iter().any(|node| node.id == *id));
+        let focus = self.focused_node.filter(|id| nodes.iter().any(|node| node.id == *id));
         UISemanticTree { root, focus, nodes }
     }
 }
@@ -85,7 +81,7 @@ fn node_for(
     view: UITreeView<'_, '_>,
     instance: &MountedUIInstance,
     index: Entity,
-    parent: Option<UIElementId>,
+    parent: Option<Entity>,
 ) -> UISemanticNode {
     let role = role_of(view, instance, index);
     let state = state_of(world, view, instance, index, role);
@@ -98,7 +94,7 @@ fn node_for(
     UISemanticNode {
         table: super::table::info(view, instance, index),
         level,
-        id: instance.identify(index),
+        id: index,
         node: index,
         role,
         name: name_of(view, index, role),
@@ -119,7 +115,6 @@ fn node_for(
             crate::systems::controls::select::options(view, index)
                 .into_iter()
                 .find(|&option| crate::systems::controls::select::is_active(view, option))
-                .map(|option| instance.identify(option))
         } else {
             None
         },

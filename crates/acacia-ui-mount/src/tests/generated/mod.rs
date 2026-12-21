@@ -123,7 +123,7 @@ fn a_derived_box_is_no_document_node() {
     let panel = node(&world, &state, "panel");
     let entities = crate::ecs_dom::collect_pre_order(&world, state.root());
     let node_count = state.node_count(&world);
-    let handles: Vec<_> = entities.iter().map(|&e| state.identify(e)).collect();
+    let handles = entities.clone();
     let queries = ["div", "span", "#panel", "#label"];
     let answers: Vec<_> = queries
         .iter()
@@ -162,10 +162,9 @@ fn a_derived_box_is_no_document_node() {
     // Every identity the mount hands out still resolves to the node it named,
     // and the mount hands out no others: a derived box has no handle to hold.
     let after_entities = crate::ecs_dom::collect_pre_order(&world, state.root());
-    let after: Vec<_> = after_entities.iter().map(|&e| state.identify(e)).collect();
-    assert_eq!(handles, after);
-    for (&entity, handle) in after_entities.iter().zip(after.iter()) {
-        assert_eq!(state.resolve(&world, *handle), Ok(entity));
+    assert_eq!(handles, after_entities);
+    for &entity in &after_entities {
+        assert_eq!(state.resolve(&world, entity), Ok(entity));
     }
     assert_eq!(state.find_authored_node(&world, "mark"), None);
     assert_eq!(state.element_handle(&world, "mark"), None);

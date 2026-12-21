@@ -1,7 +1,7 @@
 #[test]
 fn a_binding_restores_whatever_was_bound_before() {
     assert!(UIPresentationProxy::bound().is_none());
-    let write = set_text(UIElementId::NONE, "recorded");
+    let write = set_text(Entity::PLACEHOLDER, "recorded");
     let execute_bound = || {
         UIPresentationProxy::bound()
             .expect("a proxy is bound")
@@ -82,7 +82,9 @@ fn a_proxy_answers_lookups_from_the_facts_forwarded_to_it() {
         vec![
             Ok(UICommandResultValueData::DocumentInstance(mounted)),
             Err(UICommandError::UnknownElement),
-            Ok(UICommandResultValueData::Element(element(&world, canvas, "caption"))),
+            Ok(UICommandResultValueData::Element(entity_to_u64(element(
+                &world, canvas, "caption",
+            )))),
         ]
     );
     assert!(proxy.take_recorded().is_empty(), "lookups record nothing");
@@ -98,7 +100,7 @@ fn proxy_listener_registration_requires_the_world() {
         let event_type = writer.push_str("click").unwrap();
         vec![UIPresentationCommandData::AddEventListener(UICommandListener {
             command: UICommandId::new(1),
-            element: element(&world, canvas, "go"),
+            element: entity_to_u64(element(&world, canvas, "go")),
             callback: 1,
             event_type,
             options: UIListenerOptions {
@@ -115,11 +117,11 @@ fn proxy_listener_registration_requires_the_world() {
     assert!(proxy.take_recorded().is_empty());
 }
 
-fn push_click(world: &mut World, canvas: Entity, source: UIElementId) {
+fn push_click(world: &mut World, canvas: Entity, source: Entity) {
     let pushed = world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
         acacia_ui_mount::UIActionSource {
-            element: source,
+            node: source,
             ..Default::default()
         },
         WINDOW,

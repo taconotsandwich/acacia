@@ -2,10 +2,10 @@
 //! in the editor, or, given a window, only while that window has focus: the
 //! panel that keyboard focus or a pointer press last moved into.
 
+use acacia_core::Entity;
 use acacia_editor::dock::controller::DockLeaf;
 use acacia_editor_host::managed_editor::presentation::ShortcutEntry;
 use acacia_script_rs::script::ScriptCtx;
-use acacia_ui_api::UIElementId;
 use acacia_ui_script::UIPresentationSnapshot;
 use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenu, WindowMenuEntry, WindowMenus, Windows};
 
@@ -25,7 +25,7 @@ pub(crate) struct PanelFocus {
     /// The window, while it holds native keyboard focus.
     window: Option<WindowId>,
     /// The retained control holding UI focus, and the panel containing it.
-    control: Option<UIElementId>,
+    control: Option<Entity>,
     panel: Option<String>,
     /// Where the last press in a panel landed since keyboard focus moved, in
     /// the dock's coordinates. The panel showing there now has focus, so
@@ -110,7 +110,7 @@ impl EditorShell {
                 .documents()
                 .iter()
                 .find(|document| document.canvas == cx.entity())
-                .and_then(|document| document.focused.get());
+                .and_then(|document| document.focused);
             let panel = self.dock.focused_panel(&snapshot, frame).or_else(|| {
                 crate::dock::PANEL_ELEMENTS.iter().find_map(|(panel, name)| {
                     snapshot

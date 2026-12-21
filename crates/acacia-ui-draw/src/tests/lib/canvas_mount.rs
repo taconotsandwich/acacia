@@ -10,9 +10,9 @@ use acacia_core::{AssetId, Entity};
 use acacia_events::EngineEventQueue;
 use acacia_loader::Handle;
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBool, UIDispatchOutcome, UIElementId, UIEventId,
-    UIEventPhase, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions,
-    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBool, UIDispatchOutcome, UIEventId, UIEventPhase,
+    UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, UIPointerButton,
+    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
 };
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::UIActionSink;
@@ -205,7 +205,7 @@ impl UIListenerCallback for Heard {
 
 /// Register `heard` as a passive listener for the end of a click on
 /// `element` of `canvas`.
-fn listen_for_clicks(world: &mut World, canvas: Entity, element: UIElementId, heard: &Heard) -> UIListenerId {
+fn listen_for_clicks(world: &mut World, canvas: Entity, element: Entity, heard: &Heard) -> UIListenerId {
     with_canvas_mut(world, canvas, |world, state| {
         state
             .add_event_listener(
@@ -224,7 +224,7 @@ fn listen_for_clicks(world: &mut World, canvas: Entity, element: UIElementId, he
 }
 
 /// Publish the end of a primary click on `element` of `canvas`.
-fn click(world: &World, canvas: Entity, element: UIElementId) {
+fn click(world: &World, canvas: Entity, element: Entity) {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
     let node = state.resolve(world, element).expect("the element is live");

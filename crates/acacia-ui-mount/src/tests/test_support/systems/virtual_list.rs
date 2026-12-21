@@ -52,7 +52,7 @@ pub fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices(
         let projection = state.collections.projection(0).unwrap();
         assert_eq!(projection.mounted.len(), 6);
         let old = state
-            .collection_item_handle(world, state.identify(list_entity), &key(0), "position")
+            .collection_item_handle(world, list_entity, &key(0), "position")
             .unwrap();
         crate::systems::scroll::scroll_to(world, state, list_entity, [0.0, 2000.0]).unwrap();
         old
@@ -64,7 +64,7 @@ pub fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices(
         assert_eq!(state.resolve(&world, old), Err(crate::UIHandleRefusal::Stale));
         let projection = state.collections.projection(0).unwrap();
         assert_eq!(projection.mounted.len(), 7);
-        let list_id = state.identify(list(&world, state));
+        let list_id = list(&world, state);
         let position = state
             .collection_item_handle(&world, list_id, &key(100), "position")
             .unwrap();
@@ -102,7 +102,7 @@ pub fn variable_virtual_list_corrects_estimates_without_moving_the_visible_recor
     ui_layout_system(&mut world);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
-    let list_id = state.identify(list(&world, state));
+    let list_id = list(&world, state);
     let handle = state.collection_item_handle(&world, list_id, &anchor, "row").unwrap();
     let rect = state
         .layout_rect(&world, state.resolve(&world, handle).unwrap())

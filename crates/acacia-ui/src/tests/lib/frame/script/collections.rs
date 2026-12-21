@@ -27,7 +27,7 @@ fn wire_record(
     )
 }
 
-fn collection_element(world: &World, canvas: Entity, key: i64, local_id: &str) -> UIElementId {
+fn collection_element(world: &World, canvas: Entity, key: i64, local_id: &str) -> Entity {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     state
@@ -267,6 +267,7 @@ fn batched_collection_queries_keep_order_while_topology_settles_once() {
     let UICommandResultValueData::Element(temporary) = served(&world, intermediate) else {
         panic!("the intermediate lookup sees its earlier write");
     };
+    let temporary = u64_to_entity(temporary);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     assert_eq!(

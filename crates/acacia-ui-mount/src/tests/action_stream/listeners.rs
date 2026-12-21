@@ -133,9 +133,8 @@ impl Fixture {
         }
     }
 
-    fn element(&self, node: usize) -> acacia_ui_api::UIElementId {
-        let store = self.world.resource::<crate::UIDocumentStore>();
-        store.get(self.canvas).unwrap().identify(self.nodes[node])
+    fn element(&self, node: usize) -> Entity {
+        self.nodes[node]
     }
 
     fn listen(&mut self, node: usize, options: (bool, bool, bool), recorder: Recorder) -> UIListenerId {
@@ -159,7 +158,7 @@ impl Fixture {
 /// Register a click listener on `element`, with `(capture, passive, once)`.
 fn listen_on(
     world: &mut World,
-    element: acacia_ui_api::UIElementId,
+    element: Entity,
     (capture, passive, once): (bool, bool, bool),
     recorder: Recorder,
 ) -> UIListenerId {
@@ -226,12 +225,12 @@ fn dispatch(world: &mut World, canvas: Entity, node: Entity) -> UIDispatchOutcom
     crate::action_events::dispatch::dispatch_next(world).unwrap().2
 }
 
-fn remove(world: &mut World, element: acacia_ui_api::UIElementId, listener: UIListenerId) -> bool {
+fn remove(world: &mut World, element: Entity, listener: UIListenerId) -> bool {
     crate::UIDocumentStore::remove_event_listener(
         world,
         UICommandListenerId {
             command: UICommandId::new(1),
-            element,
+            element: entity_to_u64(element),
             listener,
         },
     )

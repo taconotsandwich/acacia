@@ -2,9 +2,10 @@
 
 use std::ops::Range;
 
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_text::ClassedRange;
-use acacia_ui_api::{UICommandError, UIElementId};
+use acacia_ui_api::UICommandError;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::resolve_range_class;
 
@@ -17,7 +18,7 @@ use crate::systems::controls::is_text_input;
 pub fn set_presentation_text_ranges(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     ranges: &[(Range<usize>, &str)],
 ) -> Result<bool, UICommandError> {
     let node = element_of(world, state, element)?;

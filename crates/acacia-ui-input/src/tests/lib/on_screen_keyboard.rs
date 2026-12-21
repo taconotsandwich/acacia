@@ -36,9 +36,8 @@ fn html_input_attributes_map_to_window_text_input_purpose() {
 
     for (selector, expected_win) in cases {
         let node = node_index(&world, entity, selector);
-        let elem = self::canvas(&world, entity).identify(node);
         with_canvas_mut(&mut world, entity, |world, state| {
-            acacia_ui_mount::try_presentation_focus(world, state, None, entity, elem).unwrap();
+            acacia_ui_mount::try_presentation_focus(world, state, None, entity, node).unwrap();
         });
         drive_window_pointer(&mut world, [0.0, 0.0], &[]);
         step_ui_input(&mut world);
@@ -128,9 +127,8 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
 
     let hud = node_index(&world, base, "#hud");
     let email = node_index(&world, base, "#email");
-    let email_elem = self::canvas(&world, base).identify(email);
     with_canvas_mut(&mut world, base, |world, state| {
-        acacia_ui_mount::try_presentation_focus(world, state, None, base, email_elem).unwrap();
+        acacia_ui_mount::try_presentation_focus(world, state, None, base, email).unwrap();
     });
     publish_ui_context_claims(&mut world);
 
@@ -271,9 +269,8 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
 
     // 5. Open on Password field, type character (draft masked in preview), then Cancel via UI/Cancel.
     let pw = node_index(&world, base, "#pw");
-    let pw_elem = self::canvas(&world, base).identify(pw);
     with_canvas_mut(&mut world, base, |world, state| {
-        acacia_ui_mount::try_presentation_focus(world, state, None, base, pw_elem).unwrap();
+        acacia_ui_mount::try_presentation_focus(world, state, None, base, pw).unwrap();
     });
     publish_ui_context_claims(&mut world);
     send_gamepad_button(&mut world, "Gamepad/South");
@@ -305,9 +302,8 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
         ("#url", "char:/", None),
     ] {
         let node = node_index(&world, base, selector);
-        let elem = self::canvas(&world, base).identify(node);
         with_canvas_mut(&mut world, base, |world, state| {
-            acacia_ui_mount::try_presentation_focus(world, state, None, base, elem).unwrap();
+            acacia_ui_mount::try_presentation_focus(world, state, None, base, node).unwrap();
         });
         publish_ui_context_claims(&mut world);
         send_gamepad_button(&mut world, "Gamepad/South");

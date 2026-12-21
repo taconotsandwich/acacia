@@ -1,10 +1,9 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::UIElementId;
 use acacia_ui_api::action::{UIEventId, UIEventKey, UIEventPhase};
 use acacia_ui_api::motion::{UIKeyframeTrackInput, UIPropertyPort, UITransitionCandidate};
 
-use super::{UIAnimationTrack, UITrackBank, UITransitionTrack, element_key};
+use super::{UIAnimationTrack, UITrackBank, UITransitionTrack};
 
 fn is_transition_movement(duration_secs: f32, delay_secs: f32) -> bool {
     duration_secs + delay_secs > 0.0
@@ -24,7 +23,7 @@ impl UITrackBank {
         world: &mut World,
         canvas: Entity,
         clock: crate::TweenClock,
-        element: UIElementId,
+        element: Entity,
         _reduced_motion: bool,
         candidates: &[UITransitionCandidate],
     ) {
@@ -35,7 +34,6 @@ impl UITrackBank {
             if candidates.is_empty() {
                 return;
             }
-            let el_key = element_key(element);
             self.canvases.entry(canvas).or_insert_with(|| super::CanvasTracks {
                 clock,
                 ..Default::default()
@@ -63,17 +61,16 @@ impl UITrackBank {
                 }
             }
             if !active.is_empty() {
-                canvas_tracks.transitions.insert(el_key, active);
+                canvas_tracks.transitions.insert(element, active);
                 canvas_tracks.needs_flush_elements.push(element);
             }
             return;
         }
-        let el_key = element_key(element);
         let events = &mut self.event_scratch;
         let canvas_tracks = self.canvases.get_mut(&canvas).expect("checked");
         canvas_tracks.clock = clock;
 
-        let mut existing = canvas_tracks.transitions.remove(&el_key).unwrap_or_default();
+        let mut existing = canvas_tracks.transitions.remove(&element).unwrap_or_default();
         let mut next = Vec::with_capacity(candidates.len().max(existing.len()));
         events.clear();
         let mut removed_any = false;
@@ -178,7 +175,7 @@ impl UITrackBank {
             canvas_tracks.pending_finalize.push(element);
         }
         if !next.is_empty() {
-            canvas_tracks.transitions.insert(el_key, next);
+            canvas_tracks.transitions.insert(element, next);
             canvas_tracks.needs_flush_elements.push(element);
         }
         if !events.is_empty() {
@@ -191,18 +188,17 @@ impl UITrackBank {
         world: &mut World,
         canvas: Entity,
         clock: crate::TweenClock,
-        element: UIElementId,
+        element: Entity,
         _reduced_motion: bool,
         inputs: &[UIKeyframeTrackInput],
     ) {
         let Some(backend) = world.get_resource::<UIPropertyPort>().map(|port| port.backend()) else {
             return;
         };
-        let el_key = element_key(element);
         let has_existing = self
             .canvases
             .get(&canvas)
-            .is_some_and(|c| c.animations.contains_key(&el_key));
+            .is_some_and(|c| c.animations.contains_key(&element));
         if inputs.is_empty() && !has_existing {
             return;
         }
@@ -214,7 +210,7 @@ impl UITrackBank {
         let canvas_tracks = self.canvases.get_mut(&canvas).expect("inserted");
         canvas_tracks.clock = clock;
 
-        let previous = canvas_tracks.animations.remove(&el_key).unwrap_or_default();
+        let previous = canvas_tracks.animations.remove(&element).unwrap_or_default();
         let mut running: Vec<Option<UIAnimationTrack>> = previous.into_iter().map(Some).collect();
         let mut mounted = Vec::with_capacity(inputs.len());
 
@@ -268,7 +264,7 @@ impl UITrackBank {
             canvas_tracks.pending_finalize.push(element);
         }
         if !mounted.is_empty() {
-            canvas_tracks.animations.insert(el_key, mounted);
+            canvas_tracks.animations.insert(element, mounted);
             canvas_tracks.needs_flush_elements.push(element);
         }
         if !events.is_empty() {

@@ -93,9 +93,7 @@ pub fn restore(
         let views = UIWorldViews::new(world);
         let view = state.scroll_view(&views);
         for anchor in anchors {
-            if state.resolve_entity(world, anchor.container).is_err()
-                || state.resolve_entity(world, anchor.node).is_err()
-            {
+            if state.resolve(world, anchor.container).is_err() || state.resolve(world, anchor.node).is_err() {
                 continue;
             }
             if view.dom.style(anchor.container).overflow_anchor == OverflowAnchor::None {

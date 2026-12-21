@@ -181,7 +181,6 @@ fn dialog_answers_dispatch_input_change_and_cancel_in_the_receiving_pass() {
     let (mut world, canvas, one, _) = page(Some(true));
     let seen = Arc::new(Mutex::new(Vec::new()));
     with_canvas_mut(&mut world, canvas, |world, state| {
-        let target = state.identify(one);
         for event_type in ["input", "change", "cancel"] {
             let options = UIListenerOptions {
                 capture: false.into(),
@@ -190,7 +189,7 @@ fn dialog_answers_dispatch_input_change_and_cancel_in_the_receiving_pass() {
             };
             let observe = Arc::new(Observe(seen.clone()));
             state
-                .add_event_listener(world, target, event_type, options, observe)
+                .add_event_listener(world, one, event_type, options, observe)
                 .unwrap();
         }
     });

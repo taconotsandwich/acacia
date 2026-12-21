@@ -180,7 +180,7 @@ pub(super) fn apply(
         return false;
     };
     seat_focus(world, state, Some(target), UIFocusModality::Keyboard);
-    if previous_source.as_ref().map(|source| source.element) == Some(state.identify(target)) {
+    if previous_source.as_ref().map(|source| source.node) == Some(target) {
         if radio && !state.is_checked(world, target) {
             super::publish::invoke(world, state, stream, canvas, window, modifiers, target, None);
             return true;

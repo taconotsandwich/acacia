@@ -45,7 +45,7 @@ pub(super) fn invoke(world: &mut World, state: &mut MountedUIInstance, root: Ent
         (expanded, key)
     };
     let element = state.collection_views[view_index].element;
-    acacia_ui_mount::set_presentation_tree_expanded(world, state, state.identify(element), &key, !expanded)
+    acacia_ui_mount::set_presentation_tree_expanded(world, state, element, &key, !expanded)
         .unwrap_or(false)
         .then_some(!expanded)
 }
@@ -83,7 +83,7 @@ pub(super) fn navigate(
     if (direction == UIFocusDirection::Right && !expanded && child.is_some())
         || (direction == UIFocusDirection::Left && expanded)
     {
-        let _ = acacia_ui_mount::set_presentation_tree_expanded(world, state, state.identify(element), &key, !expanded);
+        let _ = acacia_ui_mount::set_presentation_tree_expanded(world, state, element, &key, !expanded);
         return Some(Navigation::Expanded(root, !expanded));
     }
     let target = if direction == UIFocusDirection::Right {

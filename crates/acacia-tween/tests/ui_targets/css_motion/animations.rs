@@ -229,7 +229,7 @@ fn keyframes_discrete_flip_author_important_and_reduced_motion_reconcile() {
 
     // `reconcile_element_animations(..., reduced_motion = true, ...)` does NOT forcibly purge tracks.
     let anim_host = h.world().resource::<UIMotionPort>().host();
-    let box_el = h.element("#box");
+    let box_el = h.node("#box");
     let canvas = h.canvas;
     let fake_track = UIKeyframeTrackInput {
         name: "direct".into(),

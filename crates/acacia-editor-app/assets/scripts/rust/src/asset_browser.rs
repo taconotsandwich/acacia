@@ -1,3 +1,4 @@
+use acacia_core::Entity;
 use acacia_editor::{
     asset_tree,
     presentation::assets::{self, FolderRow},
@@ -5,7 +6,7 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_theme as theme;
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIPointerButton, UIPropertyId};
+use acacia_ui_api::{UIDocumentInstanceId, UIPointerButton, UIPropertyId};
 use acacia_ui_controls::value_edit::{ValueContext, ValueEffect};
 use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::WindowInputFrames;
@@ -45,7 +46,7 @@ impl Default for AssetBrowser {
 impl AssetBrowser {
     pub fn thumbnails(
         &self,
-        canvas: acacia_core::Entity,
+        canvas: Entity,
         snapshot: &UIPresentationSnapshot,
         elements: &Elements,
         project: &str,
@@ -69,7 +70,7 @@ impl AssetBrowser {
             .collect()
     }
 
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
         self.items.poll(snapshot)
     }
 

@@ -58,19 +58,14 @@ internal sealed partial class UIMessageBuilder : IDisposable
         U32(bytes, offset, BitConverter.SingleToUInt32Bits(value));
     }
 
-    internal static void Element(Span<byte> bytes, int offset, UIElementId value)
+    internal static void Element(Span<byte> bytes, int offset, Element value)
     {
-        U64(bytes, offset + UIAbi.UIElementId.slot, value.Slot);
-        U32(bytes, offset + UIAbi.UIElementId.generation, value.Generation);
+        ArgumentNullException.ThrowIfNull(value);
+        U64(bytes, offset, value.Inner.Bits);
     }
 
-    internal static void OptionalElement(Span<byte> bytes, int offset, UIElementId? value)
-    {
-        if (value is not { } element)
-            return;
-        U32(bytes, offset, 1);
-        Element(bytes, offset + UIAbi.UIOptionElementId.value, element);
-    }
+    internal static void OptionalElement(Span<byte> bytes, int offset, Element? value) =>
+        U64(bytes, offset, value?.Inner.Bits ?? 0);
 
     internal uint Push(ReadOnlySpan<byte> bytes, int align)
     {

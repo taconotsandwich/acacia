@@ -18,9 +18,9 @@ pub use payload::{
 
 use crate::abi::{AbiDecodeError, AbiType, UIReserved32};
 use crate::arena::UIStringRef;
-use crate::ids::{UIElementId, UIPropertyId};
+use crate::ids::UIPropertyId;
 use crate::input::UIActionModifiers;
-use crate::option::{UIOptionCollectionKey, UIOptionElementId};
+use crate::option::UIOptionCollectionKey;
 
 crate::abi_record! {
     /// Internal wire record for one published UI event inside `EngineEventQueue`
@@ -32,11 +32,11 @@ crate::abi_record! {
         pub sequence: u64,
         /// Window the action belongs to.
         pub window: u64,
-        /// Element the record is delivered at.
-        pub source: UIElementId,
-        /// Deepest element the action happened on. It is `source` itself unless
-        /// the record is the copy an ancestor asked for.
-        pub origin: UIElementId,
+        /// Element entity wire bits the record is delivered at.
+        pub source: u64,
+        /// Deepest element entity wire bits the action happened on. It is `source`
+        /// itself unless the record is the copy an ancestor asked for.
+        pub origin: u64,
         /// What the action is about.
         pub event: UIEventId,
         /// Which stage of the event this record reports.
@@ -51,8 +51,8 @@ crate::abi_record! {
         pub payload: UIActionPayload,
         /// Authored local id of the source control, captured when the action occurred.
         pub authored_id: UIStringRef,
-        /// Collection view owning the source control, for a projected row.
-        pub collection_view: UIOptionElementId,
+        /// Collection view entity wire bits owning the source control, or zero.
+        pub collection_view: u64,
         /// Stable row key at publication time, before the row can be recycled.
         pub collection_key: UIOptionCollectionKey,
         /// How this action reached its source during dispatch.
@@ -62,7 +62,7 @@ crate::abi_record! {
         pub reserved: UIReserved32,
     }
     validate(this) {
-        if this.collection_view.is_present() != this.collection_key.is_present() {
+        if (this.collection_view != 0) != this.collection_key.is_present() {
             return Err(AbiDecodeError::OutOfRange { record: "UIEventRecord", field: "collection_key" });
         }
         if this.event.payload_kind(this.phase) != Some(this.payload.kind()) {
@@ -85,7 +85,7 @@ impl UIEventRecord {
         frame: u64,
         sequence: u64,
         window: u64,
-        source: UIElementId,
+        source: u64,
         key: UIEventKey,
         modifiers: UIActionModifiers,
         payload: UIActionPayload,
@@ -105,7 +105,7 @@ impl UIEventRecord {
             modifiers,
             payload,
             authored_id: UIStringRef::EMPTY,
-            collection_view: UIOptionElementId::none(),
+            collection_view: 0,
             collection_key: UIOptionCollectionKey::none(),
             dispatch_phase: UIDispatchPhase::Target,
             reserved: UIReserved32::ZERO,

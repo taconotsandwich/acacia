@@ -113,7 +113,7 @@ fn choose_platform(app: &mut App, entity: acacia_core::Entity, token: &str, coun
 }
 
 fn run_hint(app: &mut App, entity: acacia_core::Entity) -> Option<String> {
-    let run = activity::source(app, entity, "build-player-run").element;
+    let run = activity::source(app, entity, "build-player-run").node;
     tooltips::hint(app, entity, run)
 }
 

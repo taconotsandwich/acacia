@@ -382,7 +382,7 @@ fn a_bound_write_to_the_focused_field_is_its_committed_value() {
         world: &mut World,
         state: &mut MountedUIInstance,
         queue: &mut acacia_events::EngineEventQueue,
-        target: UIElementId,
+        target: Entity,
     ) {
         let mut sink = crate::action_events::UIActionSink::new(queue);
         assert_eq!(

@@ -211,7 +211,8 @@ pub fn pointers(fixture: &mut Fixture) {
             .actions()
             .iter()
             .find(|record| {
-                record.event.what() == (UIEventId::Press, UIEventPhase::Start) && record.event.source == handle
+                record.event.what() == (UIEventId::Press, UIEventPhase::Start)
+                    && record.event.source == acacia_events::entity_to_u64(handle)
             })
             .copied()
             .expect("the contact reaches its control");
@@ -229,16 +230,14 @@ pub fn pointers(fixture: &mut Fixture) {
         );
         fixture.key("MetaLeft", false);
         fixture.frame(&[(SECONDARY, button(pointer, kind, false))]);
-        assert!(fixture.actions().iter().any(
-            |record| record.event.what() == (UIEventId::Press, UIEventPhase::End) && record.event.source == handle
-        ));
-        assert!(
-            fixture
-                .actions()
-                .iter()
-                .any(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End)
-                    && record.event.source == handle)
-        );
+        assert!(fixture.actions().iter().any(|record| {
+            record.event.what() == (UIEventId::Press, UIEventPhase::End)
+                && record.event.source == acacia_events::entity_to_u64(handle)
+        }));
+        assert!(fixture.actions().iter().any(|record| {
+            record.event.what() == (UIEventId::Command, UIEventPhase::End)
+                && record.event.source == acacia_events::entity_to_u64(handle)
+        }));
         fixture.assert_primary_untouched();
     }
 }
@@ -275,13 +274,10 @@ pub fn navigation_and_accessibility(fixture: &mut Fixture) {
     assert_eq!(platform.focus, Some(fixture.accessibility_id("second")));
 
     fixture.ask("toggle", WindowAccessibilityRequest::Invoke);
-    assert!(
-        fixture
-            .actions()
-            .iter()
-            .any(|record| record.event.changed() == Some(UIPropertyId::VALUE)
-                && record.event.source == fixture.handle("toggle"))
-    );
+    assert!(fixture.actions().iter().any(|record| {
+        record.event.changed() == Some(UIPropertyId::VALUE)
+            && record.event.source == acacia_events::entity_to_u64(fixture.handle("toggle"))
+    }));
     let toggle = fixture.accessibility_id("toggle");
     assert_eq!(
         fixture
@@ -296,13 +292,10 @@ pub fn navigation_and_accessibility(fixture: &mut Fixture) {
     fixture.ask("field", WindowAccessibilityRequest::SetText("accessible".into()));
     assert_eq!(fixture.text(), "accessible");
     fixture.ask("first", WindowAccessibilityRequest::Invoke);
-    assert!(
-        fixture
-            .actions()
-            .iter()
-            .any(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End)
-                && record.event.source == fixture.handle("first"))
-    );
+    assert!(fixture.actions().iter().any(|record| {
+        record.event.what() == (UIEventId::Command, UIEventPhase::End)
+            && record.event.source == acacia_events::entity_to_u64(fixture.handle("first"))
+    }));
     fixture.assert_primary_untouched();
 }
 
@@ -409,7 +402,7 @@ pub fn focus_loss(fixture: &mut Fixture) {
                 .actions()
                 .iter()
                 .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End)
-                    && record.event.source == handle)
+                    && record.event.source == acacia_events::entity_to_u64(handle))
                 .count(),
             1,
             "a new intentional press still activates after focus returns"

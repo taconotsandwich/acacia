@@ -4,7 +4,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
 use acacia_ui_api::motion::{UIKeyframeTrackInput, UIMotionHost, UIMotionPort, UITransitionCandidate};
-use acacia_ui_api::{UICollectionFieldId, UICollectionId, UIElementId};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 use acacia_ui_style::LengthPercentageAuto;
 use tracing::field::{Field, Visit};
 use tracing::subscriber::set_default;
@@ -146,7 +146,7 @@ fn themed_collection_shrink_stay_grow_isolates_despawned_items_and_applies_new_t
 
     let list_id = canvas(&world, entity).element_handle(&world, "list").unwrap();
     let list_entity = canvas(&world, entity).resolve(&world, list_id).unwrap();
-    let old_handles: Vec<UIElementId> = (1..=4)
+    let old_handles: Vec<Entity> = (1..=4)
         .map(|id| {
             canvas(&world, entity)
                 .collection_item_handle(&world, list_id, &key(id), "row")
@@ -565,12 +565,12 @@ fn stale_handles_stay_invalid_across_repeated_cycles_and_document_reload() {
         let handle = state
             .collection_item_handle(&world, list_id, &key(step), "row")
             .unwrap();
-        highest_gen = highest_gen.max(handle.generation);
+        highest_gen = highest_gen.max(handle.generation());
         seen_handles.push(handle);
         replace_presentation_collection(&mut world, &mut state, collection(), vec![]).unwrap();
     }
     assert!(
-        highest_gen > seen_handles[0].generation,
+        highest_gen > seen_handles[0].generation(),
         "repeated spawn/despawn cycles advance ECS entity generations"
     );
     for &handle in &seen_handles {
@@ -666,8 +666,8 @@ fn scaffold_rebuild_skips_despawned_items_and_new_items_lay_out_cleanly() {
 fn replacement_and_regrown_rows_suppress_transitions_and_start_keyframes_fresh() {
     #[derive(Default)]
     struct Recorded {
-        transitions: Vec<UIElementId>,
-        animations: Vec<(UIElementId, String)>,
+        transitions: Vec<Entity>,
+        animations: Vec<(Entity, String)>,
     }
 
     struct RecordingHost(&'static Mutex<Recorded>);
@@ -678,7 +678,7 @@ fn replacement_and_regrown_rows_suppress_transitions_and_start_keyframes_fresh()
     static HOST: RecordingHost = RecordingHost(&RECORDED);
 
     impl UIMotionHost for RecordingHost {
-        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, out: &mut Vec<UIElementId>) {
+        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, out: &mut Vec<Entity>) {
             out.clear();
         }
         fn reconcile_element_transitions(
@@ -686,7 +686,7 @@ fn replacement_and_regrown_rows_suppress_transitions_and_start_keyframes_fresh()
             _world: &mut World,
             _canvas: Entity,
             _clock: acacia_core::ClockId,
-            element: UIElementId,
+            element: Entity,
             _reduced_motion: bool,
             candidates: &[UITransitionCandidate],
         ) {
@@ -699,7 +699,7 @@ fn replacement_and_regrown_rows_suppress_transitions_and_start_keyframes_fresh()
             _world: &mut World,
             _canvas: Entity,
             _clock: acacia_core::ClockId,
-            element: UIElementId,
+            element: Entity,
             _reduced_motion: bool,
             inputs: &[UIKeyframeTrackInput],
         ) {
@@ -712,12 +712,12 @@ fn replacement_and_regrown_rows_suppress_transitions_and_start_keyframes_fresh()
             _world: &mut World,
             _canvas: Entity,
             _clock: acacia_core::ClockId,
-            _elements: &[UIElementId],
+            _elements: &[Entity],
         ) {
         }
         fn sync_canvas_clock(&self, _world: &mut World, _canvas: Entity, _clock: acacia_core::ClockId) {}
         fn clear_canvas(&self, _world: &mut World, _canvas: Entity) {}
-        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: UIElementId) {}
+        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: Entity) {}
         fn has_moving_tracks(&self, _world: &World, _canvas: Entity) -> bool {
             false
         }
@@ -757,7 +757,7 @@ fn replacement_and_regrown_rows_suppress_transitions_and_start_keyframes_fresh()
     let row1 = canvas(&world, entity).resolve(&world, row1_id).unwrap();
 
     // Replace row 1 with row 2 (opacity 1 + anim): must NOT admit a transition from row 1,
-    // and @keyframes starts fresh under row 2's new UIElementId.
+    // and @keyframes starts fresh under row 2's new entity.
     *RECORDED.lock().unwrap() = Recorded::default();
     with_canvas_mut(&mut world, entity, |world, state| {
         replace_presentation_collection(world, state, collection(), vec![make(2, "anim")]).unwrap();
@@ -849,7 +849,7 @@ fn entity_order_child_order_and_css_order_stay_independent() {
     settle(&mut world);
 
     let list_idx = node_index(&world, entity, "#list");
-    let list_id = canvas(&world, entity).identify(list_idx);
+    let list_id = list_idx;
     let entity_of = |world: &World, id: i64| {
         let state = canvas(world, entity);
         let handle = state.collection_item_handle(world, list_id, &key(id), "row").unwrap();

@@ -13,12 +13,15 @@ const ROWS: &str = concat!(
 
 /// The elements a served `FindAll` answered, read out of the snapshot's own
 /// arena.
-fn served_elements(world: &World, command: UICommandId) -> Vec<UIElementId> {
+fn served_elements(world: &World, command: UICommandId) -> Vec<Entity> {
     let UICommandResultValueData::Elements(list) = served(world, command) else {
         panic!("expected an element list");
     };
     arena_slice(snapshot(world).arena(), list)
         .expect("published elements name the snapshot's own arena")
+        .into_iter()
+        .map(u64_to_entity)
+        .collect()
 }
 
 /// One `FindAll` command for `selector`, written into `writer`'s arena.
@@ -108,8 +111,8 @@ fn a_direct_find_all_answer_owns_the_elements_it_names() {
     assert_eq!(
         message.list(list),
         Ok(vec![
-            element(&world, canvas, "first"),
-            element(&world, canvas, "second"),
+            entity_to_u64(element(&world, canvas, "first")),
+            entity_to_u64(element(&world, canvas, "second")),
         ]),
         "the elements are in the answer itself, not in the arena the command ran with"
     );

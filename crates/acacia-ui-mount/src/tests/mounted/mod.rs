@@ -7,7 +7,7 @@
 
 mod compiled;
 
-use acacia_ui_api::{UIElementId, UIStateId};
+use acacia_ui_api::UIStateId;
 use acacia_ui_core::DomTree;
 
 use acacia_ui_layout::DirtyFlags;
@@ -102,7 +102,7 @@ fn a_handle_from_before_a_remount_is_stale_and_the_new_one_resolves() {
         None,
     );
     let panel = node(&world, &first, "panel");
-    let before = first.identify(panel);
+    let before = panel;
     assert_eq!(first.resolve(&world, before), Ok(panel));
 
     first.unmount(&mut world);
@@ -120,7 +120,7 @@ fn a_handle_from_before_a_remount_is_stale_and_the_new_one_resolves() {
         "a handle from the mount this one replaced names nothing here"
     );
     let panel_after = node(&world, &second, "panel");
-    let after = second.identify(panel_after);
+    let after = panel_after;
     assert_ne!(after, before, "the remount hands out a new generation");
     assert_eq!(second.resolve(&world, after), Ok(panel_after));
     assert_eq!(second.generation(), first.generation() + 1);
@@ -135,7 +135,7 @@ fn a_handle_from_another_canvas_is_refused_as_foreign() {
     let first = MountedUIInstance::mount(&mut world, canvas_a, Arc::clone(&document), None);
     let second = MountedUIInstance::mount(&mut world, canvas_b, Arc::clone(&document), None);
     let panel = node(&world, &first, "panel");
-    let handle = first.identify(panel);
+    let handle = panel;
 
     assert_eq!(
         second.resolve(&world, handle),
@@ -144,7 +144,7 @@ fn a_handle_from_another_canvas_is_refused_as_foreign() {
     );
     assert_eq!(first.resolve(&world, handle), Ok(panel));
     assert_eq!(
-        first.resolve(&world, UIElementId::NONE),
+        first.resolve(&world, Entity::PLACEHOLDER),
         Err(UIHandleRefusal::ForeignInstance),
         "the reserved empty identity names nothing anywhere"
     );
@@ -345,7 +345,7 @@ fn a_state_write_through_a_handle_is_refused_when_the_handle_names_nothing() {
     let mut first = MountedUIInstance::mount(&mut world, canvas_a, Arc::clone(&document), None);
     let mut second = MountedUIInstance::mount(&mut world, canvas_b, Arc::clone(&document), None);
     let panel = node(&world, &first, "panel");
-    let handle = first.identify(panel);
+    let handle = panel;
     let expanded = intern_custom_state("expanded");
 
     assert_eq!(first.write_custom_state(&mut world, handle, expanded, true), Ok(true));

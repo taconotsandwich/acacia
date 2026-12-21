@@ -1,20 +1,23 @@
 use std::ops::Range;
 
-use super::UIPresentationCommands;
+use acacia_core::Entity;
+use acacia_events::entity_to_u64;
 use acacia_ui_api::{
-    UICommandId, UICommandTargetText, UIElementId, UIPresentationCommandData, UIPropertyId, UIPropertyValue,
-    UIPropertyValueData, UIStringRef, UITextRange,
+    UICommandId, UICommandTargetText, UIPresentationCommandData, UIPropertyId, UIPropertyValue, UIPropertyValueData,
+    UIStringRef, UITextRange,
 };
+
+use super::UIPresentationCommands;
 
 impl UIPresentationCommands {
     /// Read the field's text selection as UTF-8 byte offsets.
-    pub fn get_text_selection(&mut self, element: UIElementId) -> UICommandId {
+    pub fn get_text_selection(&mut self, element: Entity) -> UICommandId {
         self.get_control(element, UIPropertyId::TEXT_SELECTION)
     }
 
     /// Select from `anchor` to `focus`, UTF-8 byte offsets of the field's
     /// value; the caret is at `focus`.
-    pub fn set_text_selection(&mut self, element: UIElementId, anchor: u32, focus: u32) -> UICommandId {
+    pub fn set_text_selection(&mut self, element: Entity, anchor: u32, focus: u32) -> UICommandId {
         let range = UITextRange {
             start: anchor,
             end: focus,
@@ -28,7 +31,7 @@ impl UIPresentationCommands {
     }
 
     /// Highlight UTF-8 byte ranges in the field with authored CSS classes.
-    pub fn set_text_ranges(&mut self, element: UIElementId, ranges: &[(Range<u32>, &str)]) -> UICommandId {
+    pub fn set_text_ranges(&mut self, element: Entity, ranges: &[(Range<u32>, &str)]) -> UICommandId {
         let records: Vec<UITextRange> = ranges
             .iter()
             .map(|(range, class)| UITextRange {
@@ -42,12 +45,16 @@ impl UIPresentationCommands {
     }
 
     /// Put `text` in place of what the field has selected, as typing does.
-    pub fn try_replace_selection(&mut self, element: UIElementId, text: &str) -> UICommandId {
+    pub fn try_replace_selection(&mut self, element: Entity, text: &str) -> UICommandId {
         let command = self.claim();
         let text = self.arena.push_str(text);
         self.push(
             command,
-            UIPresentationCommandData::TryReplaceSelection(UICommandTargetText { command, element, text }),
+            UIPresentationCommandData::TryReplaceSelection(UICommandTargetText {
+                command,
+                element: entity_to_u64(element),
+                text,
+            }),
         )
     }
 }

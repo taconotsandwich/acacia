@@ -11,13 +11,14 @@
 
 use acacia_text::{FontSystem, GlyphAtlas};
 use acacia_ui_api::{
-    UIBindingId, UIBindingUpdate, UICollectionKey, UICommandError, UICommandId, UICommandResultValueData, UIElementId,
+    UIBindingId, UIBindingUpdate, UICollectionKey, UICommandError, UICommandId, UICommandResultValueData,
     UIFocusDirection, UILengthPercentage, UIPosition2, UIPropertyValue, UIPropertyValueData, UIValue, UIValueData,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_events::{entity_to_u64, u64_to_entity};
 use acacia_ui_mount::UIActionQueueExt;
 use acacia_ui_mount::mounted::UIDocumentStore;
 use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIWorldViews};
@@ -181,7 +182,7 @@ fn queue<T>(world: &mut World, write: impl FnOnce(&mut UIPresentationCommands) -
 }
 
 /// The identity of the element an authored id names on `canvas`.
-fn element(world: &World, canvas: Entity, authored_id: &str) -> UIElementId {
+fn element(world: &World, canvas: Entity, authored_id: &str) -> Entity {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)

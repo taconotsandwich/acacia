@@ -63,7 +63,7 @@ fn element_text(app: &App, entity: acacia_core::Entity, id: &str) -> String {
     acacia_ui_mount::presentation_text(&app.world, document, handle).unwrap()
 }
 
-fn element_classes(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> Vec<String> {
+fn element_classes(app: &App, entity: acacia_core::Entity, element: acacia_core::Entity) -> Vec<String> {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let node = document.resolve(&app.world, element).unwrap();
@@ -82,7 +82,7 @@ fn row_number(app: &App, entity: acacia_core::Entity, group: &str, key: &str, fi
         .unwrap_or_else(|| panic!("{group} row {key} field {field} is not a number"))
 }
 
-fn element_center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 2] {
+fn element_center(app: &App, entity: acacia_core::Entity, element: acacia_core::Entity) -> [f32; 2] {
     let [x, y, width, height] = rect(app, entity, element);
     [x + width / 2.0, y + height / 2.0]
 }

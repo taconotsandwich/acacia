@@ -330,7 +330,7 @@ pub(super) fn route_step(
                                                 .is_some(),
                                             menu: pointer::menu_button(frame, keyboard.modifiers, macos),
                                         };
-                                        captures.take(window, frame, entity, target, state.identify(target), press);
+                                        captures.take(window, frame, entity, target, press);
                                     }
                                 }
                                 let primary = pointer::Primary {
@@ -476,7 +476,7 @@ pub(super) fn route_step(
                                     if let Some((focused, purpose)) = typed.open_osk
                                         && answer.osk_open.is_none()
                                     {
-                                        answer.osk_open = Some((entity, state.identify(focused), focused, purpose));
+                                        answer.osk_open = Some((entity, focused, purpose));
                                     }
                                 }
 

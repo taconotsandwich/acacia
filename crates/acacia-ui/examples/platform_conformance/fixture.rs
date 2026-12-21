@@ -13,7 +13,6 @@ use acacia_window::{
 };
 use {
     acacia_ui::UIPlugin,
-    acacia_ui_api::UIElementId,
     acacia_ui_core::{CompiledUIDocument, CompiledUIDocumentLoader},
     acacia_ui_mount::{
         CanvasScaleMode, CanvasScreenMatchMode, MountedUIInstance, RenderMode, UIActionRecord, UICanvas,
@@ -102,7 +101,7 @@ impl Fixture {
         })
     }
 
-    pub fn handle(&self, name: &str) -> UIElementId {
+    pub fn handle(&self, name: &str) -> Entity {
         self.state().element_handle(&self.app.world, name).unwrap()
     }
 

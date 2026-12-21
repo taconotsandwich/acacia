@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::{UICollectionId, UIElementId};
+use acacia_ui_api::UICollectionId;
 use acacia_ui_mount::test_support::take;
 use acacia_ui_mount::{UICollectionChange, UICollectionRecord, UISelectionKey};
 
@@ -72,7 +72,7 @@ pub fn replace_oldest(world: &mut World, entity: acacia_core::Entity, oldest: i6
     });
 }
 
-pub fn item(world: &World, state: &MountedUIInstance, value: i64) -> UIElementId {
+pub fn item(world: &World, state: &MountedUIInstance, value: i64) -> acacia_core::Entity {
     state
         .collection_item_handle(world, state.element_handle(world, "chart").unwrap(), &key(value), "bar")
         .unwrap()

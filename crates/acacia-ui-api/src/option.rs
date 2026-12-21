@@ -6,18 +6,12 @@
 
 use crate::command::UICommandError;
 use crate::geometry::UIElementRect;
-use crate::ids::UIElementId;
 use crate::style::UILengthPercentage;
 use crate::value::{UICollectionKey, UIValue};
 
 crate::abi_option! {
     /// An optional signed 64-bit integer.
     pub struct UIOptionI64(i64);
-}
-
-crate::abi_option! {
-    /// An optional mounted element identity.
-    pub struct UIOptionElementId(UIElementId);
 }
 
 crate::abi_option! {

@@ -123,7 +123,7 @@ pub fn flush(
         return;
     };
     for pending in std::mem::take(&mut state.pending_selections) {
-        let Ok(element) = state.resolve(world, pending.id) else {
+        let Ok(element) = state.resolve(world, pending.element) else {
             continue;
         };
         publish(
@@ -148,7 +148,7 @@ fn flush_text(
     modifiers: UIActionModifiers,
 ) {
     for pending in std::mem::take(&mut state.pending_text_selections) {
-        let Ok(control) = state.resolve(world, pending.id) else {
+        let Ok(control) = state.resolve(world, pending.control) else {
             continue;
         };
         let Some(field) = state.text_field(world, control) else {

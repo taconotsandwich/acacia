@@ -231,7 +231,7 @@ impl SpriteProject {
         !acacia_ui_mount::presentation_hidden(&self.app.world, document, element).unwrap()
     }
 
-    fn has_class(&self, element: acacia_ui_api::UIElementId, class: &str) -> bool {
+    fn has_class(&self, element: acacia_core::Entity, class: &str) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         let views = acacia_ui_mount::UIWorldViews::new(&self.app.world);
@@ -242,7 +242,7 @@ impl SpriteProject {
             .any(|token| token == class)
     }
 
-    fn key_element(&self, index: usize, local: &str) -> acacia_ui_api::UIElementId {
+    fn key_element(&self, index: usize, local: &str) -> acacia_core::Entity {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document

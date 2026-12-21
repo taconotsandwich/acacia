@@ -13,15 +13,12 @@ use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::{CameraViewport, CameraViewportProviders};
 use acacia_rhi::{Handle, TextureFormat};
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
+use acacia_ui_mount::{
+    UIDocumentStore, UIElementImage, set_element_image, ui_element_image_pump, ui_element_image_system,
+};
 use acacia_ui_paint::batch::{UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList};
 use acacia_ui_paint::{UIDrawList, UIDynamicFramePumps};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
-use {
-    acacia_ui_api::UIElementId,
-    acacia_ui_mount::{
-        UIDocumentStore, UIElementImage, set_element_image, ui_element_image_pump, ui_element_image_system,
-    },
-};
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UIFrameContext,
     acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
@@ -193,7 +190,7 @@ fn draw_into(gpu: &GpuDevice, world: &World, target: Handle<RenderTexture>, top:
 }
 
 /// The gallery's `#image` element, by its canvas and handle.
-fn image_element(authored: &World) -> (Entity, UIElementId) {
+fn image_element(authored: &World) -> (Entity, Entity) {
     let store = authored.resource::<UIDocumentStore>();
     let (canvas, state) = store.iter().next().expect("the gallery canvas is mounted");
     (*canvas, state.element_handle(authored, "image").unwrap())

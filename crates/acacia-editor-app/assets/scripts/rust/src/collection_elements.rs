@@ -1,33 +1,34 @@
-use acacia_ui_api::{UICommandId, UICommandResultValueData, UIElementId};
+use acacia_core::Entity;
+use acacia_ui_api::{UICommandId, UICommandResultValueData};
 use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Default)]
 pub struct CollectionElements {
     pending: Vec<(String, UICommandId)>,
-    resolved: BTreeMap<String, UIElementId>,
+    resolved: BTreeMap<String, Entity>,
     /// Elements a fresh look-up no longer answers with, released once the
     /// collection next writes the frame's commands.
-    replaced: Vec<UIElementId>,
+    replaced: Vec<Entity>,
 }
 
 impl CollectionElements {
-    pub fn get(&self, slot: &str) -> Option<UIElementId> {
+    pub fn get(&self, slot: &str) -> Option<Entity> {
         self.resolved.get(slot).copied()
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&str, UIElementId)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&str, Entity)> {
         self.resolved.iter().map(|(slot, element)| (slot.as_str(), *element))
     }
 
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
         let mut found = Vec::new();
         self.pending.retain(|(key, command)| {
             let Some(result) = snapshot.result(*command) else {
                 return true;
             };
             let element = match result.value.data() {
-                Ok(UICommandResultValueData::Element(element)) => Some(element),
+                Ok(UICommandResultValueData::Element(bits)) => Some(crate::elements::wire_to_entity(bits)),
                 _ => None,
             };
             let held = match element {
@@ -61,7 +62,7 @@ impl CollectionElements {
     pub fn request(
         &mut self,
         commands: &mut UIPresentationCommands,
-        view: UIElementId,
+        view: Entity,
         slot: String,
         key: &str,
         local_id: &str,
@@ -80,7 +81,7 @@ impl CollectionElements {
     }
 
     /// Keep the elements `keep` answers true for, releasing the rest.
-    pub fn retain(&mut self, commands: &mut UIPresentationCommands, mut keep: impl FnMut(&str, UIElementId) -> bool) {
+    pub fn retain(&mut self, commands: &mut UIPresentationCommands, mut keep: impl FnMut(&str, Entity) -> bool) {
         self.release_replaced(commands);
         self.resolved.retain(|key, element| {
             if keep(key, *element) {
@@ -107,8 +108,8 @@ mod tests {
     fn retain_releases_dropped_elements_and_keeps_matching_ones() {
         let mut commands = UIPresentationCommands::new();
         let mut elements = CollectionElements::default();
-        let kept = UIElementId::new(7, 1);
-        let dropped = UIElementId::new(9, 2);
+        let kept = Entity::new(7, 1);
+        let dropped = Entity::new(9, 2);
         commands.declare_access(kept);
         commands.declare_access(dropped);
         elements.resolved.insert("keep".into(), kept);
@@ -126,8 +127,8 @@ mod tests {
     fn clear_releases_every_resolved_and_replaced_element() {
         let mut commands = UIPresentationCommands::new();
         let mut elements = CollectionElements::default();
-        let held = UIElementId::new(3, 1);
-        let replaced = UIElementId::new(5, 1);
+        let held = Entity::new(3, 1);
+        let replaced = Entity::new(5, 1);
         commands.declare_access(held);
         commands.declare_access(replaced);
         elements.resolved.insert("row".into(), held);
@@ -137,5 +138,11 @@ mod tests {
 
         assert_eq!(elements.get("row"), None);
         assert!(commands.declared_access().is_empty());
+    }
+
+    #[test]
+    fn wire_to_entity_decodes_live_and_zero_bits() {
+        assert_eq!(crate::elements::wire_to_entity(0), Entity::PLACEHOLDER);
+        assert_eq!(crate::elements::wire_to_entity((2_u64 << 32) | 9), Entity::new(9, 2));
     }
 }

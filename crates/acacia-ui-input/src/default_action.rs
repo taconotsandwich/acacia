@@ -1,6 +1,5 @@
 //! Defaults attached to pending events in the current input pass.
 
-use acacia_ui_api::UIElementId;
 use acacia_ui_mount::action_events::dispatch::dispatch_next;
 use acacia_ui_mount::mounted::interaction::{DefaultAction, HeldDefault, PointerActivation, PreActivation};
 
@@ -31,7 +30,6 @@ pub(super) fn hold_activation(
     } else {
         None
     };
-    let target = state.identify(target);
     hold(
         state,
         event,
@@ -80,17 +78,11 @@ fn pre_activate(world: &mut World, state: &mut MountedUIInstance, target: Entity
         Target::Toggle(control) => {
             let was_checked = state.is_checked(world, control);
             controls::toggle_checked(world, state, control);
-            Some(PreActivation::Toggle {
-                control: state.identify(control),
-                was_checked,
-            })
+            Some(PreActivation::Toggle { control, was_checked })
         }
         Target::Radio { control, previous } => {
             controls::select_radio(world, state, control)?;
-            Some(PreActivation::Radio {
-                control: state.identify(control),
-                previous: previous.map(|node| state.identify(node)),
-            })
+            Some(PreActivation::Radio { control, previous })
         }
     }
 }
@@ -158,7 +150,7 @@ fn run_pending_default(world: &mut World, canvas: Entity, event: u64, canceled: 
     }
     let context = (*ui_frame_context(world)).clone();
     with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, queue| {
-        with_optional_resource::<acacia_window::WindowMenus, _>(world, |world, mut menus| {
+        with_optional_resource::<acacia_window::WindowMenus, _>(world, |world, menus| {
             let mut stream = queue.map(UIActionSink::new);
             UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
                 let Some(position) = state.held_defaults.iter().position(|held| held.event == event) else {
@@ -166,7 +158,7 @@ fn run_pending_default(world: &mut World, canvas: Entity, event: u64, canceled: 
                 };
                 let held = state.held_defaults.remove(position);
                 let runtime_viewport = screen_camera_viewport_for_state(state, &context);
-                let mut select_host = menus.as_deref_mut().map(|menus| select::SelectMenuHost {
+                let mut select_host = menus.map(|menus| select::SelectMenuHost {
                     menus,
                     context: &context,
                     runtime_viewport,
@@ -198,7 +190,7 @@ fn run(
 ) {
     let HeldDefault { modifiers, action, .. } = held;
     let window = state.target_window;
-    let resolve = |world: &World, state: &MountedUIInstance, element: UIElementId| state.resolve(world, element).ok();
+    let resolve = |world: &World, state: &MountedUIInstance, element: Entity| state.resolve(world, element).ok();
     match action {
         DefaultAction::Activate {
             pre_activation: Some(pre_activation),

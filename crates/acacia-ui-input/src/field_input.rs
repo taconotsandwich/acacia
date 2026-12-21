@@ -233,8 +233,12 @@ pub(super) fn keyboard(
                 };
                 if !still_multiline {
                     if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
-                        let field = state.identify(focused);
-                        default_action::hold(state, event, modifiers, DefaultAction::ImplicitSubmit { field });
+                        default_action::hold(
+                            state,
+                            event,
+                            modifiers,
+                            DefaultAction::ImplicitSubmit { field: focused },
+                        );
                     } else {
                         submit_implicitly(world, state, focused, stream.as_deref_mut(), canvas, window, modifiers);
                     }

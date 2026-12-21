@@ -11,16 +11,17 @@ fn a_texture_of_zero_clears_an_element_and_an_unknown_one_is_refused() {
             StatusCode::Ok
         );
 
-        assert_eq!(acacia_ui_element_texture_set(canvas, 1, 1, 0), StatusCode::Ok);
+        let element = FfiEntity::from(acacia_core::Entity::new(1, 1));
+        assert_eq!(acacia_ui_element_texture_set(canvas, element, 0), StatusCode::Ok);
         assert_eq!(
-            acacia_ui_element_texture_set(canvas, 1, 1, 7),
+            acacia_ui_element_texture_set(canvas, element, 7),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "no texture has this handle");
 
-        assert_eq!(acacia_ui_element_render_texture_set(canvas, 1, 1, 0), StatusCode::Ok);
+        assert_eq!(acacia_ui_element_render_texture_set(canvas, element, 0), StatusCode::Ok);
         assert_eq!(
-            acacia_ui_element_render_texture_set(canvas, 1, 1, 7),
+            acacia_ui_element_render_texture_set(canvas, element, 7),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "no render texture has this handle");

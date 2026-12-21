@@ -22,7 +22,7 @@ fn attach(thread: &SessionThread, component: &'static str) {
         .unwrap();
 }
 
-fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_ui_api::UIElementId {
+fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_core::Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -35,7 +35,7 @@ fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &s
         .unwrap()
 }
 
-fn click_element(app: &mut App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) {
+fn click_element(app: &mut App, entity: acacia_core::Entity, element: acacia_core::Entity) {
     let point = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -115,8 +115,7 @@ fn enum_popup_rect(app: &App, entity: acacia_core::Entity) -> [f32; 4] {
         .unwrap();
     let views = acacia_ui_mount::UIWorldViews::new(&app.world);
     let enum_popup = acacia_ui_mount::systems::controls::select::popup(views.tree(document), enum_select).unwrap();
-    let handle = document.identify(enum_popup);
-    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, enum_popup).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
@@ -143,24 +142,23 @@ pub(super) fn filter(app: &mut App, entity: acacia_core::Entity, value: &str) {
     type_field(app, entity, &source, value);
 }
 
-fn named(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementId {
+fn named(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_core::Entity {
     let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
 
-fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 4] {
+fn rect(app: &App, entity: acacia_core::Entity, element: acacia_core::Entity) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
-fn focused(app: &App) -> Option<acacia_ui_api::UIElementId> {
+fn focused(app: &App) -> Option<acacia_core::Entity> {
     app.world
         .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
-        .get()
 }
 
 /// The field popup and the field it opened from.

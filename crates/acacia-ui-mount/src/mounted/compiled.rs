@@ -83,7 +83,12 @@ impl MountSeed {
     ) -> Self {
         register_ui_element_components(world);
         let base = super::resolve_urls::base_of(document_key);
-        let (root, authored_nodes, authored_children, mounted) = spawn_compiled_tree(world, canvas, compiled, base);
+        let SpawnedCompiledTree {
+            root,
+            authored_nodes,
+            authored_children,
+            mounted,
+        } = spawn_compiled_tree(world, canvas, compiled, base);
         let mounted_entity = |id: CompiledNodeId| mounted.get(id.value() as usize).copied().flatten();
         let collection_views: Vec<UICollectionView> = compiled
             .collection_views()
@@ -227,6 +232,13 @@ pub(crate) fn derived_text_slots(dom: &DomTree) -> Vec<UITemplateTextSlot> {
         .collect()
 }
 
+struct SpawnedCompiledTree {
+    root: Entity,
+    authored_nodes: Vec<Entity>,
+    authored_children: HashMap<Entity, Vec<Entity>>,
+    mounted: Vec<Option<Entity>>,
+}
+
 /// Spawn every node reachable from `compiled.root()` as ECS element and text
 /// entities parented under `canvas`, in document pre-order.
 fn spawn_compiled_tree(
@@ -234,7 +246,7 @@ fn spawn_compiled_tree(
     canvas: Entity,
     compiled: &CompiledUIDocument,
     base: Option<&str>,
-) -> (Entity, Vec<Entity>, HashMap<Entity, Vec<Entity>>, Vec<Option<Entity>>) {
+) -> SpawnedCompiledTree {
     let mut authored_nodes = Vec::with_capacity(compiled.nodes().len());
     let mut authored_children: HashMap<Entity, Vec<Entity>> = HashMap::new();
     let mut mounted = vec![None; compiled.nodes().len()];
@@ -299,7 +311,12 @@ fn spawn_compiled_tree(
         }
     }
 
-    (root_entity, authored_nodes, authored_children, mounted)
+    SpawnedCompiledTree {
+        root: root_entity,
+        authored_nodes,
+        authored_children,
+        mounted,
+    }
 }
 
 /// Build an authored template prototype [`DomTree`] from `compiled`.

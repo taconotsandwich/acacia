@@ -14,7 +14,7 @@ fn bindings_and_lookup_are_scoped_to_the_requested_document_instance() {
     served(&world, write);
     assert_eq!(
         served(&world, lookup),
-        UICommandResultValueData::Element(element(&world, second, "score"))
+        UICommandResultValueData::Element(entity_to_u64(element(&world, second, "score")))
     );
     let store = world.resource::<UIDocumentStore>();
     assert_eq!(

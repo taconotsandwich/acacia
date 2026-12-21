@@ -111,7 +111,7 @@ impl Editor {
         click_at(&mut self.app, at);
     }
 
-    fn click_element(&mut self, element: acacia_ui_api::UIElementId) {
+    fn click_element(&mut self, element: acacia_core::Entity) {
         let at = {
             let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(self.entity).unwrap();
@@ -127,7 +127,7 @@ impl Editor {
         click_at(&mut self.app, at);
     }
 
-    fn collection_item(&self, view: &str, key: &str, local: &str) -> acacia_ui_api::UIElementId {
+    fn collection_item(&self, view: &str, key: &str, local: &str) -> acacia_core::Entity {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document

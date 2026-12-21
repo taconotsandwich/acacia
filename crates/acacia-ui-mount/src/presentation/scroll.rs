@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{UIActionModifiers, UICommandError, UIElementId, UIScrollAlignment};
+use acacia_ui_api::{UIActionModifiers, UICommandError, UIScrollAlignment};
 
 use super::element_of;
 use crate::MountedUIInstance;
@@ -14,7 +14,7 @@ pub fn try_presentation_set_scroll_offset(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UIElementId,
+    element: Entity,
     offset: [f32; 2],
 ) -> Result<bool, UICommandError> {
     let node = element_of(world, state, element)?;
@@ -46,7 +46,7 @@ pub fn try_presentation_scroll_into_view(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UIElementId,
+    element: Entity,
     block: UIScrollAlignment,
     inline: UIScrollAlignment,
 ) -> Result<bool, UICommandError> {

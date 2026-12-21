@@ -1,8 +1,9 @@
 use acacia_ui_script::{UICollectionRow, UICollectionRows};
 use std::collections::BTreeSet;
 
+use acacia_core::Entity;
 use acacia_editor::dock::controller::{DockTab, DockWindow};
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
+use acacia_ui_api::UIDocumentInstanceId;
 use acacia_ui_controls::pointer::{Effect, Event, Phase, PointerGesture, Policy};
 use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
@@ -17,7 +18,7 @@ pub struct DockView {
     playing: bool,
     items: crate::collection_elements::CollectionElements,
     gesture: PointerGesture,
-    capture: Option<(UIElementId, u64)>,
+    capture: Option<(Entity, u64)>,
     splitter: Option<bool>,
     pointer_terminal: bool,
     /// Whether the tabs were last published mid-drag, when their hints hide.
@@ -94,7 +95,7 @@ impl DockView {
         self.splitter.is_none() && self.gesture.phase == Phase::Dragging
     }
 
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
         self.items.poll(snapshot)
     }
 

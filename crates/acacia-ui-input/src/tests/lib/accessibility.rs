@@ -304,8 +304,16 @@ fn action_on_recycled_collection_row_reaches_it_and_stale_id_is_refused() {
     let recycled_third = canvas(&world, entity)
         .collection_item_handle(&world, list_id, &key(3), "row")
         .unwrap();
-    assert_eq!(recycled_third.slot, old_second.slot, "slot was reused from the pool");
-    assert_ne!(recycled_third.generation, doc_gen, "recycled row carries its own generation");
+    assert_eq!(
+        recycled_third.index(),
+        old_second.index(),
+        "slot was reused from the pool"
+    );
+    assert_ne!(
+        recycled_third.generation(),
+        doc_gen,
+        "recycled row carries its own generation"
+    );
     let recycled_platform = platform_id_for(&world, recycled_third);
     assert_ne!(recycled_platform, old_second_platform);
 
@@ -330,7 +338,7 @@ fn action_on_recycled_collection_row_reaches_it_and_stale_id_is_refused() {
         .iter()
         .filter(|record| record.event.sequence >= cursor)
         .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
-        .map(|record| record.event.source)
+        .map(|record| acacia_events::u64_to_entity(record.event.source))
         .collect();
     assert_eq!(fired, vec![recycled_third]);
 }

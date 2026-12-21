@@ -116,14 +116,13 @@ fn numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface()
     tap_keys(&mut world, &[], &["Enter"]);
     assert_eq!(field_text(&world, entity, input), "10");
     assert_eq!(action_count(&world, cursor, (UIEventId::Submit, UIEventPhase::End)), 1);
-    let handle = canvas(&world, entity).identify(input);
     with_canvas_mut(&mut world, entity, |world, state| {
         assert_eq!(
-            acacia_ui_mount::set_presentation_number(world, state, handle, -99.0),
+            acacia_ui_mount::set_presentation_number(world, state, input, -99.0),
             Ok(true)
         );
         assert_eq!(state.direct_text_content(world, input).as_deref(), Some("-2"));
-        assert_eq!(acacia_ui_mount::presentation_number(world, state, handle), Ok(-2.0));
+        assert_eq!(acacia_ui_mount::presentation_number(world, state, input), Ok(-2.0));
     });
 }
 

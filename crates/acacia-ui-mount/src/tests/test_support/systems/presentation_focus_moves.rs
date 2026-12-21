@@ -8,7 +8,7 @@ pub fn move_focus(
     world: &mut World,
     canvas: acacia_core::Entity,
     direction: acacia_ui_api::UIFocusDirection,
-) -> Option<acacia_ui_api::UIElementId> {
+) -> Option<acacia_core::Entity> {
     with_canvas_mut(world, canvas, |world, state| {
         crate::systems::layout::with_optional_resource::<acacia_events::EngineEventQueue, _>(
             world,

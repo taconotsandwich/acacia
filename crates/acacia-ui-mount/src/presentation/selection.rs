@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UICommandError, UIElementId, UISelectionMode};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UICommandError, UISelectionMode};
 
 use super::element_of;
 use crate::MountedUIInstance;
@@ -22,7 +22,7 @@ fn selection_mode(world: &World, state: &MountedUIInstance, node: Entity) -> UIS
 fn element_selecting(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     mode: UISelectionMode,
     refusal: UICommandError,
 ) -> Result<Entity, UICommandError> {
@@ -36,7 +36,7 @@ fn element_selecting(
 pub fn presentation_selected_index(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
 ) -> Result<Option<i64>, UICommandError> {
     let node = element_selecting(
         world,
@@ -51,7 +51,7 @@ pub fn presentation_selected_index(
 pub fn set_presentation_selected_index(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     index: Option<i64>,
 ) -> Result<bool, UICommandError> {
     let node = element_selecting(
@@ -75,7 +75,7 @@ pub fn set_presentation_selected_index(
 pub fn presentation_selected_key(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
 ) -> Result<Option<UISelectionKey>, UICommandError> {
     let node = element_selecting(
         world,
@@ -90,7 +90,7 @@ pub fn presentation_selected_key(
 pub fn set_presentation_selected_key(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     key: Option<UISelectionKey>,
 ) -> Result<bool, UICommandError> {
     let node = element_selecting(
@@ -111,7 +111,7 @@ pub fn set_presentation_selected_key(
 pub fn presentation_selected_keys(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
 ) -> Result<Vec<UISelectionKey>, UICommandError> {
     let node = element_selecting(
         world,
@@ -126,7 +126,7 @@ pub fn presentation_selected_keys(
 pub fn set_presentation_selected_keys(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     keys: &[UISelectionKey],
 ) -> Result<bool, UICommandError> {
     let node = element_selecting(

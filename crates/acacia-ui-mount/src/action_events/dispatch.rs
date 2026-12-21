@@ -12,12 +12,11 @@ use acacia_events::{
     ListenerOptions, PropagationOutcome, ancestor_chain, dispatch_on_parent_chain, propagate,
 };
 use acacia_ui_api::{
-    AbiType, UIBool, UICommandError, UIDispatchOutcome, UIDispatchPhase, UIElementId, UIEventKey, UIListenerCall,
+    AbiType, UIBool, UICommandError, UIDispatchOutcome, UIDispatchPhase, UIEventKey, UIListenerCall,
     UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, dom_event_name, is_dom_event_name,
 };
 
 use super::{BorrowedSource, DeliveryTarget, UIAction, UIActionSource, action_for_delivery};
-use crate::components::{element_id_to_entity, entity_to_element_id};
 use crate::{MountedUIInstance, UIDocumentStore};
 
 fn to_listener_id(id: UIListenerId) -> Option<ListenerId> {
@@ -74,12 +73,11 @@ impl EntityEventCallback for UIEntityListenerCallback {
         if self.canvas != payload.action.canvas {
             return;
         }
-        let current_element = entity_to_element_id(context.current_target);
         let Some((record, arena)) = action_for_delivery(
             DeliveryTarget {
                 frame: payload.frame,
                 sequence: 0,
-                current_target: current_element,
+                current_target: context.current_target,
                 target: BorrowedSource::from(&payload.target_source),
                 dispatch_phase: to_ui_dispatch_phase(context.phase),
             },
@@ -165,7 +163,7 @@ impl MountedUIInstance {
     pub fn add_event_listener(
         &mut self,
         world: &mut World,
-        element: UIElementId,
+        element: Entity,
         event_type: &str,
         options: UIListenerOptions,
         callback: Arc<dyn UIListenerCallback>,
@@ -187,7 +185,7 @@ impl MountedUIInstance {
     pub fn add_event_listener_in_world(
         &self,
         world: &World,
-        element: UIElementId,
+        element: Entity,
         event_type: &str,
         options: UIListenerOptions,
         callback: Arc<dyn UIListenerCallback>,
@@ -208,7 +206,7 @@ impl MountedUIInstance {
     }
 
     /// Remove `listener` from `element` in `world`'s [`EventListeners`].
-    pub fn remove_event_listener(&mut self, world: &mut World, element: UIElementId, listener: UIListenerId) -> bool {
+    pub fn remove_event_listener(&mut self, world: &mut World, element: Entity, listener: UIListenerId) -> bool {
         let Ok(entity) = self.resolve(world, element) else {
             return false;
         };
@@ -216,7 +214,7 @@ impl MountedUIInstance {
     }
 
     /// Remove `listener` from `element` using shared [`World`] access.
-    pub fn remove_event_listener_in_world(&self, world: &World, element: UIElementId, listener: UIListenerId) -> bool {
+    pub fn remove_event_listener_in_world(&self, world: &World, element: Entity, listener: UIListenerId) -> bool {
         let Ok(entity) = self.resolve(world, element) else {
             return false;
         };
@@ -249,10 +247,7 @@ impl MountedUIInstance {
             return has_entity_path_listener(world, &listeners, source.node, event_type, key, active_only);
         }
         let bubbles = key.id.bubbles(key.phase);
-        for &ancestor_id in source.ancestors.iter().rev() {
-            let Some(ancestor) = element_id_to_entity(ancestor_id) else {
-                continue;
-            };
+        for &ancestor in source.ancestors.iter().rev() {
             if world.is_alive(ancestor) && listeners.has_listener(ancestor, event_type, Some(true), active_only) {
                 return true;
             }
@@ -260,10 +255,7 @@ impl MountedUIInstance {
         if !bubbles {
             return false;
         }
-        for &ancestor_id in &source.ancestors {
-            let Some(ancestor) = element_id_to_entity(ancestor_id) else {
-                continue;
-            };
+        for &ancestor in &source.ancestors {
             if world.is_alive(ancestor) && listeners.has_listener(ancestor, event_type, Some(false), active_only) {
                 return true;
             }
@@ -392,7 +384,7 @@ fn dispatch(world: &mut World, mut pending: PendingEvent) -> UIDispatchOutcome {
         .source
         .ancestors
         .iter()
-        .filter_map(|&id| element_id_to_entity(id))
+        .copied()
         .filter(|&entity| world.is_alive(entity))
         .collect();
     if captured_ancestors.is_empty() {

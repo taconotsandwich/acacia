@@ -7,7 +7,7 @@ use acacia_animation3d::graph::authoring::{
     ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema, animation_graph_domain,
 };
 use acacia_animation3d_editor::ik_authoring::IKPanelView;
-use acacia_core::VariableScope;
+use acacia_core::{Entity, VariableScope};
 use acacia_editor::session::EditorSession;
 use acacia_graph::{
     ConnectionDecision, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphId, GraphSchemaProvider,
@@ -16,7 +16,6 @@ use acacia_graph::{
 #[cfg(feature = "graph")]
 use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::session::schemas::{GraphConnectionProposal, GraphSchemaHookError, GraphSchemaHooks};
-use acacia_ui_api::UIElementId;
 use acacia_ui_script::UIPresentationCommands;
 
 const SKELETON: &str = "acacia.animation3d.skeleton";
@@ -188,7 +187,7 @@ impl Panel {
         GraphSourceDocument::parse(&bytes).unwrap().graph().clone()
     }
 
-    pub fn element(&self, id: &str) -> UIElementId {
+    pub fn element(&self, id: &str) -> Entity {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document
@@ -196,7 +195,7 @@ impl Panel {
             .unwrap_or_else(|| panic!("no element {id}"))
     }
 
-    pub fn item(&self, view: &str, key: &str, local: &str) -> Option<UIElementId> {
+    pub fn item(&self, view: &str, key: &str, local: &str) -> Option<Entity> {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document.collection_item_handle(
@@ -207,12 +206,12 @@ impl Panel {
         )
     }
 
-    pub fn row(&self, path: &str, local: &str) -> UIElementId {
+    pub fn row(&self, path: &str, local: &str) -> Entity {
         self.item("ik-rows", path, local)
             .unwrap_or_else(|| panic!("no {local} in row {path}"))
     }
 
-    pub fn rect(&self, element: UIElementId) -> [f32; 4] {
+    pub fn rect(&self, element: Entity) -> [f32; 4] {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element);
@@ -220,19 +219,19 @@ impl Panel {
         [rect.x, rect.y, rect.width.get(), rect.height.get()]
     }
 
-    pub fn center(&self, element: UIElementId) -> [f32; 2] {
+    pub fn center(&self, element: Entity) -> [f32; 2] {
         let [x, y, width, height] = self.rect(element);
         [x + width / 2.0, y + height / 2.0]
     }
 
-    pub fn shown(&self, element: UIElementId) -> bool {
+    pub fn shown(&self, element: Entity) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
             .is_ok_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
     }
 
-    pub fn text_of(&self, element: UIElementId) -> String {
+    pub fn text_of(&self, element: Entity) -> String {
         let store = self.app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_text(&self.app.world, store.get(self.entity).unwrap(), element).unwrap()
     }
@@ -261,7 +260,7 @@ impl Panel {
     }
 
     /// Scroll the panel until the control shows, and say where it is.
-    fn reveal(&mut self, element: UIElementId) -> [f32; 2] {
+    fn reveal(&mut self, element: Entity) -> [f32; 2] {
         self.scroll_panel(0.0);
         let panel = self.element("ik-panel");
         let offset = self.rect(element)[1] - self.rect(panel)[1];
@@ -269,7 +268,7 @@ impl Panel {
         self.center(element)
     }
 
-    fn press_element(&mut self, element: UIElementId) {
+    fn press_element(&mut self, element: Entity) {
         let point = self.reveal(element);
         click_at(&mut self.app, point);
         pointer_frame(&mut self.app, [0.0, 0.0], false);
@@ -284,7 +283,7 @@ impl Panel {
         self.press_element(self.row(path, local));
     }
 
-    pub fn option(&self, value: &str) -> Option<UIElementId> {
+    pub fn option(&self, value: &str) -> Option<Entity> {
         self.item("field-options", &format!("value\n{value}"), "field-option")
     }
 

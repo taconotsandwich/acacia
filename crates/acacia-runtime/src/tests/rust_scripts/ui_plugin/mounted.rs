@@ -1,5 +1,6 @@
 use super::*;
 use acacia_app::Plugin;
+use acacia_events::u64_to_entity;
 use acacia_loader::{
     Handle,
     loader::{AssetLoader, LoadContext},
@@ -150,7 +151,7 @@ impl acacia_script_rs::script::Update for ListenerDriver {
         }
         let Some((canvas, title)) = ctx.resource::<UIPresentationSnapshot>().and_then(|snapshot| {
             let document = snapshot.documents().first()?;
-            Some((document.canvas, document.elements.first()?.element))
+            Some((document.canvas, u64_to_entity(document.elements.first()?.element)))
         }) else {
             return;
         };
@@ -192,7 +193,7 @@ impl ListenerDriver {
 /// An app with `canvas` mounted and `ListenerDriver` attached to a fresh
 /// entity, updated until the driver has put its two `once` listeners on
 /// `#title`: the app, the canvas, `#title` and the driver's entity.
-fn listener_driver_app() -> (App, Entity, acacia_ui_api::UIElementId, Entity) {
+fn listener_driver_app() -> (App, Entity, Entity, Entity) {
     let mut app = super::super::fixture_app();
     UIPlugin.build(&mut app);
     app.add_resource(WindowState {
@@ -220,7 +221,7 @@ fn listener_driver_app() -> (App, Entity, acacia_ui_api::UIElementId, Entity) {
 }
 
 /// Whether code listens for a click on `title`.
-fn title_heard(app: &App, canvas: Entity, title: acacia_ui_api::UIElementId) -> bool {
+fn title_heard(app: &App, canvas: Entity, title: Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let mounted = store.get(canvas).unwrap();
     acacia_ui_mount::action_events::has_listener(
@@ -298,7 +299,7 @@ impl acacia_script_rs::script::Update for PresentationDriver {
                 snapshot
                     .documents()
                     .iter()
-                    .filter_map(|doc| Some((doc.canvas, doc.elements.first()?.element)))
+                    .filter_map(|doc| Some((doc.canvas, u64_to_entity(doc.elements.first()?.element))))
                     .collect()
             })
             .unwrap_or_default();
@@ -373,7 +374,7 @@ impl PresentationDriver {
     }
 }
 
-fn push_click(app: &mut App, canvas_entity: Entity, element: acacia_ui_api::UIElementId) {
+fn push_click(app: &mut App, canvas_entity: Entity, element: Entity) {
     let mut queue = app.world.resources().borrow_mut::<EngineEventQueue>().unwrap();
     let store = app.world.resource::<UIDocumentStore>();
     let mounted = store.get(canvas_entity).unwrap();

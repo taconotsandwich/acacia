@@ -43,7 +43,7 @@ pub(super) fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<ac
 }
 
 fn scroll(app: &App, canvas: acacia_core::Entity) -> (f32, f32) {
-    let element = source(app, canvas, "logs").element;
+    let element = source(app, canvas, "logs").node;
     let snapshot = app.world.resource::<acacia_ui_script::UIPresentationSnapshot>();
     let record = snapshot.element(element).unwrap();
     (record.scroll_y, record.scroll_extent_y.get())
@@ -69,13 +69,13 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
     assert!(extent > 0.0);
     assert_eq!(position, extent);
     let input = source(&app, canvas, "console-command");
-    app.world.resource_mut::<UIPresentationCommands>().focus(input.element);
+    app.world.resource_mut::<UIPresentationCommands>().focus(input.node);
     run_until_idle(&mut app);
     type_field(&mut app, canvas, &input, "help");
     let logs = source(&app, canvas, "logs");
     app.world
         .resource_mut::<UIPresentationCommands>()
-        .set_scroll_offset(logs.element, [0.0, 100.0]);
+        .set_scroll_offset(logs.node, [0.0, 100.0]);
     run_until_idle(&mut app);
     thread
         .handle()
@@ -87,12 +87,12 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     assert_eq!(
-        acacia_ui_mount::presentation_text(&app.world, document, input.element).unwrap(),
+        acacia_ui_mount::presentation_text(&app.world, document, input.node).unwrap(),
         "help"
     );
     assert_eq!(
         document.focused_node,
-        Some(document.resolve(&app.world, input.element).unwrap())
+        Some(document.resolve(&app.world, input.node).unwrap())
     );
     drop(store);
     finish_field(
@@ -105,7 +105,7 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
         acacia_ui_mount::presentation_text(
             &app.world,
             app.world.resource::<UIDocumentStore>().get(canvas).unwrap(),
-            input.element
+            input.node
         )
         .unwrap(),
         ""
@@ -188,7 +188,7 @@ fn a_log_row_takes_the_hover_fill_under_the_pointer() {
         .unwrap();
     run_until_idle(&mut app);
     run_until_idle(&mut app);
-    let logs = source(&app, canvas, "logs").element;
+    let logs = source(&app, canvas, "logs").node;
     let rect = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
@@ -244,7 +244,7 @@ fn showing_the_log_focuses_its_command_field() {
     show(&mut app, "log");
     assert!(focused(&app));
     show(&mut app, "assets");
-    let editor = source(&app, canvas, "editor").element;
+    let editor = source(&app, canvas, "editor").node;
     app.world.resource_mut::<UIPresentationCommands>().focus(editor);
     run_until_idle(&mut app);
     assert!(!focused(&app));
@@ -360,7 +360,7 @@ fn input_debugger_panel_mounts_with_its_stopped_state() {
     let panel = source(&app, canvas, "input-debugger-panel");
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
-    assert!(!acacia_ui_mount::presentation_hidden(&app.world, document, panel.element).unwrap());
+    assert!(!acacia_ui_mount::presentation_hidden(&app.world, document, panel.node).unwrap());
     drop(store);
     assert!(rows(&app, canvas, "input-debugger").is_empty());
     assert!(rows(&app, canvas, "input-trace").is_empty());

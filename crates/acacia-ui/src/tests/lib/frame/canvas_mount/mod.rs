@@ -7,7 +7,6 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
-use acacia_ui_api::UIElementId;
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
 
@@ -112,7 +111,7 @@ fn frame(world: &mut World) {
     ui_paint_system(world);
 }
 
-fn element(world: &World, canvas: acacia_core::Entity, id: &str) -> UIElementId {
+fn element(world: &World, canvas: acacia_core::Entity, id: &str) -> acacia_core::Entity {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
@@ -122,7 +121,7 @@ fn element(world: &World, canvas: acacia_core::Entity, id: &str) -> UIElementId 
 
 /// Mount a canvas of [`CHILD_DOC`] at `element` of `host`, and run the frame
 /// that places it.
-fn mount_child(world: &mut World, host: acacia_core::Entity, element: UIElementId) -> acacia_core::Entity {
+fn mount_child(world: &mut World, host: acacia_core::Entity, element: acacia_core::Entity) -> acacia_core::Entity {
     let child = world.spawn();
     world.add_component(child, overlay(loaded(CHILD_DOC), OTHER_WINDOW));
     world.add_component(child, UICanvasMount { host, element });
@@ -232,7 +231,7 @@ fn a_canvas_mounted_at_an_element_that_is_not_shown_is_laid_out_in_nothing() {
     assert_eq!(layout_size(&world, child), None);
     assert_eq!(window_rect_of(&world, child, "#fill"), None);
 
-    let stale = mount_child(&mut world, host, UIElementId::NONE);
+    let stale = mount_child(&mut world, host, acacia_core::Entity::PLACEHOLDER);
     assert_eq!(layout_size(&world, stale), None);
 }
 

@@ -55,7 +55,7 @@ fn retained_collections_pointer_dispatch_uses_current_generations_in_the_streami
     );
     let fill = state.style(&world, fresh_node).background_color;
     assert_eq!([fill.r, fill.g, fill.b, fill.a], [1.0, 0.0, 0.0, 1.0]);
-    assert_eq!(state.identify(fresh_node), fresh);
+    assert_eq!(fresh_node, fresh);
     let work = take();
     assert!(
         !work.contains(&Work::Scaffold),

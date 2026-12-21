@@ -21,7 +21,7 @@ fn virtual_list_reorder_keeps_the_visible_key_and_offset_within_it() {
     });
     ui_layout_system(&mut world);
     let before = with_canvas_mut(&mut world, entity, |world, state| {
-        let list_id = state.identify(list(world, state));
+        let list_id = list(world, state);
         let before = state.collection_item_handle(world, list_id, &key(100), "row").unwrap();
         crate::apply_presentation_collection_diff(
             world,
@@ -55,7 +55,7 @@ fn virtual_list_reorder_keeps_the_visible_key_and_offset_within_it() {
         -7.0
     );
     let position = state
-        .collection_item_handle(&world, state.identify(list_entity), &key(100), "position")
+        .collection_item_handle(&world, list_entity, &key(100), "position")
         .unwrap();
     assert_eq!(state.read_text(&world, position), Ok(Some("99".into())));
 }
@@ -95,7 +95,7 @@ fn virtual_list_relayouts_extent_changes_outside_the_visible_window() {
         state.layout_tree.layout(projection.rows.spacer.unwrap()).height,
         25_020.0
     );
-    let list_id = state.identify(list(&world, state));
+    let list_id = list(&world, state);
     let row = state.collection_item_handle(&world, list_id, &key(1), "row").unwrap();
     assert_eq!(
         state

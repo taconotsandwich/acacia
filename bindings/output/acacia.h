@@ -2795,8 +2795,7 @@ struct acacia_ffi_ui_canvas {
 
 struct acacia_ffi_ui_canvas_mount {
     uint64_t host;
-    uint64_t element_slot;
-    uint32_t element_generation;
+    uint64_t element;
 };
 
 typedef uint8_t acacia_video_error_category;
@@ -4939,8 +4938,8 @@ acacia_status_code acacia_ui_canvas_set_clock(acacia_entity entity, const uint8_
 acacia_status_code acacia_ui_canvas_get_effective_clock(acacia_entity entity, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);
 acacia_status_code acacia_ui_canvas_mount_get(acacia_entity entity, acacia_ffi_ui_canvas_mount* out_data);
 acacia_status_code acacia_ui_canvas_mount_set(acacia_entity entity, const acacia_ffi_ui_canvas_mount* data);
-acacia_status_code acacia_ui_element_render_texture_set(acacia_entity canvas_entity, uint64_t element_slot, uint32_t element_generation, uint64_t texture);
-acacia_status_code acacia_ui_element_texture_set(acacia_entity canvas_entity, uint64_t element_slot, uint32_t element_generation, uint64_t texture);
+acacia_status_code acacia_ui_element_render_texture_set(acacia_entity canvas_entity, acacia_entity element, uint64_t texture);
+acacia_status_code acacia_ui_element_texture_set(acacia_entity canvas_entity, acacia_entity element, uint64_t texture);
 uint8_t acacia_ui_presentation_canvas_alive(acacia_entity canvas_entity);
 acacia_status_code acacia_ui_presentation_execute(const uint8_t* input, int32_t input_len, uint8_t** out_message, int32_t* out_len);
 acacia_status_code acacia_ui_presentation_result_release(uint8_t* message, int32_t len);

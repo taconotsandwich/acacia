@@ -26,7 +26,7 @@ use crate::abi::{AbiDecodeError, AbiPayload8, UIBool};
 use crate::arena::UISliceRef;
 use crate::binding::UIBindingReadback;
 use crate::geometry::UIPresentationHit;
-use crate::ids::{UICommandId, UIElementId};
+use crate::ids::UICommandId;
 use crate::option::UIOptionCommandError;
 use crate::style::UIPropertyValue;
 use crate::value::UIValue;
@@ -68,8 +68,8 @@ crate::abi_union! {
             None = 0,
             /// A runtime value.
             Value = 1 (value: UIValue),
-            /// An element identity.
-            Element = 2 (element: UIElementId),
+            /// An element entity wire identifier.
+            Element = 2 (element: u64),
             /// A boolean.
             Boolean = 3 (value: UIBool),
             /// A binding readback.
@@ -80,8 +80,8 @@ crate::abi_union! {
             DocumentInstance = 7 (document: crate::UIDocumentInstanceId),
             /// The value of one property.
             Property = 8 (value: UIPropertyValue),
-            /// Element identities in document order.
-            Elements = 9 (elements: UISliceRef<UIElementId>),
+            /// Element entity wire identifiers in document order.
+            Elements = 9 (elements: UISliceRef<u64>),
             /// A listener identity minted by the engine.
             Listener = 10 (listener: crate::UIListenerId),
         }

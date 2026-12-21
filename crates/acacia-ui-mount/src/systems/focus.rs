@@ -20,9 +20,9 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_events::entity_to_u64;
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase, UIOptionElementId, UIPropertyId,
-    UIValue, UIValueData,
+    UIActionModifiers, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase, UIPropertyId, UIValue, UIValueData,
 };
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{Display, Visibility};
@@ -418,14 +418,11 @@ pub fn push_focus_change(
     // Each side names the other by the handle the instance already minted for
     // it, so the pair is consistent without asking anything else who that node
     // is.
-    let related = |source: Option<&UIActionSource>| match source {
-        Some(source) => UIOptionElementId::some(source.element),
-        None => UIOptionElementId::none(),
-    };
+    let related = |source: Option<&UIActionSource>| source.map_or(0, |source| entity_to_u64(source.node));
     let previous_element = related(previous.as_ref());
     let next_element = related(next.as_ref());
     if stream.is_some() {
-        state.note_focus_arrival(next.as_ref().map(|source| source.element));
+        state.note_focus_arrival(next.as_ref().map(|source| source.node));
     }
     if let Some(previous) = previous {
         push_ui_event(

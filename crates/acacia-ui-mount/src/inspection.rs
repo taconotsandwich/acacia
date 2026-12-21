@@ -107,7 +107,7 @@ impl From<CanvasScaleMode> for UICanvasScaleMode {
     }
 }
 
-/// Wire snapshot of a mounted element's generational [`acacia_ui_api::UIElementId`].
+/// Wire snapshot of a mounted element's generational ECS entity identity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UIElementIdSnapshot {
     pub slot: u64,
@@ -293,12 +293,11 @@ pub fn snapshot_mounted_canvas(
 
     let selected_computed_styles = selected_target.map(|entity| {
         let style = view.style(entity);
-        let id = instance.identify(entity);
         UIElementStyleDetail {
             node_index: entity.index(),
             element_id: UIElementIdSnapshot {
-                slot: id.slot,
-                generation: id.generation,
+                slot: entity.index() as u64,
+                generation: entity.generation(),
             },
             entries: extract_styles(style, UIStyleInspectionMode::All, filter_lower.as_deref()),
         }
@@ -385,7 +384,6 @@ fn collect_element(
     }
 
     let out_pos = out.len();
-    let elem_id = instance.identify(entity);
     let pseudo = view.pseudo_state(entity);
     let interactive = style.pointer_events != PointerEvents::None
         && (control_kind(view, entity).is_some()
@@ -402,8 +400,8 @@ fn collect_element(
     out.push(UIElementInspection {
         node_index: entity.index(),
         element_id: UIElementIdSnapshot {
-            slot: elem_id.slot,
-            generation: elem_id.generation,
+            slot: entity.index() as u64,
+            generation: entity.generation(),
         },
         authored_id: el.local_id.clone(),
         id_attr: el.id.clone(),

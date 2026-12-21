@@ -116,7 +116,7 @@ fn position_source(app: &App, thread: &SessionThread, entity: acacia_core::Entit
 fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mount::UIActionSource, value: &str) {
     app.world.resource_scope::<UIDocumentStore, _>(|world, store| {
         let document = store.get_mut(entity).unwrap();
-        acacia_ui_mount::set_presentation_text(world, document, source.element, value).unwrap();
+        acacia_ui_mount::set_presentation_text(world, document, source.node, value).unwrap();
         let mut queue = world
             .resources()
             .borrow_mut::<acacia_events::EngineEventQueue>()

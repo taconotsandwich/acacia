@@ -1,10 +1,10 @@
 //! Semantic action envelope and payload rules.
 
 use crate::abi::{AbiDecodeError, AbiType, UIUnitScalar};
-use crate::ids::{UIActionId, UIElementId, UIPointerId, UIPropertyId};
+use crate::ids::{UIActionId, UIPointerId, UIPropertyId};
 use crate::input::{UIActionModifiers, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType};
 use crate::navigation::UIPopupReason;
-use crate::option::{UIOptionElementId, UIOptionValue};
+use crate::option::UIOptionValue;
 use crate::value::UIValue;
 
 use crate::action::{
@@ -29,7 +29,7 @@ fn facts(delta_x: f32, delta_y: f32) -> UIPointerFacts {
 }
 
 fn event(key: UIEventKey, payload: UIActionPayload) -> Option<UIEventRecord> {
-    UIEventRecord::new(7, 9, 1, UIElementId::new(3, 1), key, UIActionModifiers::SHIFT, payload)
+    UIEventRecord::new(7, 9, 1, (1u64 << 32) | 3, key, UIActionModifiers::SHIFT, payload)
 }
 
 fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
@@ -102,7 +102,7 @@ fn an_action_round_trips_with_its_declared_payload() {
     assert_eq!(action.origin, action.source);
     assert_eq!(action.dispatch_phase, UIDispatchPhase::Target);
     assert_eq!((action.event, action.phase), (UIEventId::Click, UIEventPhase::End));
-    assert_eq!(<UIEventRecord as AbiType>::ABI_SIZE, 272);
+    assert_eq!(<UIEventRecord as AbiType>::ABI_SIZE, 216);
 }
 
 #[test]
@@ -158,15 +158,15 @@ fn every_payload_variant_round_trips() {
             delta_x: -1.0,
             delta_y: 2.0,
         }),
-        UIActionPayloadData::Focus(UIOptionElementId::some(UIElementId::new(2, 1))),
+        UIActionPayloadData::Focus((1u64 << 32) | 2),
         UIActionPayloadData::Value(UIValue::integer(3)),
         UIActionPayloadData::Command(UIActionCommand {
             action: UIActionId::from_name("play"),
             argument: UIOptionValue::none(),
         }),
         UIActionPayloadData::Drag(UIActionDrag {
-            source: UIElementId::new(1, 1),
-            target: UIOptionElementId::none(),
+            source: (1u64 << 32) | 1,
+            target: 0,
             facts: facts(0.5, 0.5),
             value: UIValue::none(),
         }),
@@ -178,7 +178,7 @@ fn every_payload_variant_round_trips() {
             reserved: crate::UIReserved32::ZERO,
         }),
         UIActionPayloadData::Popup(UIActionPopup {
-            popup: UIElementId::new(5, 1),
+            popup: (1u64 << 32) | 5,
             reason: UIPopupReason::Escape,
         }),
     ];
@@ -213,7 +213,7 @@ fn wheel_rejects_invalid_units_deltas_and_reserved_bytes() {
         assert_eq!(UIEventRecord::abi_read(&encoded(&action)), Ok(action));
     }
     let mut bytes = encoded(&action);
-    bytes[264] = 3;
+    bytes[208] = 3;
     assert!(UIEventRecord::abi_read(&bytes).is_err());
 }
 

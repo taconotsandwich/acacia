@@ -1,12 +1,13 @@
+use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{UICommandError, UIElementId};
+use acacia_ui_api::UICommandError;
 
 use crate::{MountedUIInstance, UISelectionKey};
 
 fn target(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     key: &UISelectionKey,
 ) -> Result<usize, UICommandError> {
     let node = super::element_of(world, state, element)?;
@@ -28,7 +29,7 @@ fn target(
 pub fn presentation_tree_expanded(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     key: &UISelectionKey,
 ) -> Result<bool, UICommandError> {
     let view = target(world, state, element, key)?;
@@ -41,7 +42,7 @@ pub fn presentation_tree_expanded(
 pub fn set_presentation_tree_expanded(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     key: &UISelectionKey,
     expanded: bool,
 ) -> Result<bool, UICommandError> {

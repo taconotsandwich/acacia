@@ -50,9 +50,7 @@ fn lay_out(world: &mut World) {
 fn is_visible(world: &World, entity: acacia_core::Entity, screen: acacia_core::Entity) -> bool {
     let store = world.resource::<UIDocumentStore>();
     let canvas = store.get(entity).expect("canvas");
-    canvas
-        .picture_is_visible(world, canvas.identify(screen), None)
-        .expect("live element")
+    canvas.picture_is_visible(world, screen, None).expect("live element")
 }
 
 #[test]
@@ -193,7 +191,7 @@ fn a_minimized_window_hides_the_surface() {
     let canvas = store.get(entity).expect("canvas");
     assert!(
         !canvas
-            .picture_is_visible(&world, canvas.identify(screen), Some(&windows))
+            .picture_is_visible(&world, screen, Some(&windows))
             .expect("live element")
     );
 }
@@ -212,7 +210,7 @@ fn an_unfocused_window_does_not_hide_the_surface() {
     let canvas = store.get(entity).expect("canvas");
     assert!(
         canvas
-            .picture_is_visible(&world, canvas.identify(screen), Some(&windows))
+            .picture_is_visible(&world, screen, Some(&windows))
             .expect("live element")
     );
 }
@@ -237,7 +235,7 @@ fn a_window_the_resource_does_not_name_is_visible() {
     let canvas = store.get(entity).expect("canvas");
     assert!(
         canvas
-            .picture_is_visible(&world, canvas.identify(screen), Some(&windows))
+            .picture_is_visible(&world, screen, Some(&windows))
             .expect("live element")
     );
 }

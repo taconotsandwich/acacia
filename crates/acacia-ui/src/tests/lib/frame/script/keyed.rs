@@ -23,6 +23,7 @@ fn script_keyed_focus_materializes_a_template_target_and_returns_its_handle() {
     let UICommandResultValueData::Element(focused) = served(&world, focus) else {
         panic!("focus returns an element");
     };
+    let focused = u64_to_entity(focused);
     assert_eq!(refused(&world, missing), UICommandError::UnknownElement);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
@@ -66,7 +67,7 @@ fn keyed_focus_observes_visibility_changed_earlier_in_the_command_batch() {
     let edit = collection_element(&world, canvas, 1, "edit");
     assert_eq!(
         served(&world, focus),
-        UICommandResultValueData::Element(edit)
+        UICommandResultValueData::Element(entity_to_u64(edit))
     );
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();

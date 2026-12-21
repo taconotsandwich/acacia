@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
 use acacia_script_rs::{script::ScriptCtx, script::UIListener};
-use acacia_ui_api::{UIElementId, UIListenerOptions};
+use acacia_ui_api::UIListenerOptions;
 use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
 
 use crate::{EditorShell, elements::Elements};
@@ -16,7 +16,7 @@ mod pointer;
 mod text_input;
 pub(crate) mod toolbar;
 
-pub(crate) fn listen_for_game_keys(ctx: &mut ScriptCtx<'_>, canvas: Entity, element: UIElementId) {
+pub(crate) fn listen_for_game_keys(ctx: &mut ScriptCtx<'_>, canvas: Entity, element: Entity) {
     let listener = UIListener::method(ctx, prevent_game_key_default);
     let _ = ctx.ui_presentation(canvas).add_event_listener(
         element,
@@ -67,7 +67,7 @@ impl View {
 #[derive(Clone)]
 struct Focus {
     view: View,
-    element: UIElementId,
+    element: Entity,
     window: u64,
     owner: DockWindow,
     claim: String,
@@ -76,7 +76,7 @@ struct Focus {
 #[derive(Clone, Default)]
 pub(crate) struct Viewport {
     focus: Option<Focus>,
-    hovered: Option<(View, u64, UIElementId)>,
+    hovered: Option<(View, u64, Entity)>,
     cursor: cursor::GameCursor,
     world_keys: std::collections::BTreeSet<String>,
     pub game: game_view::GameView,

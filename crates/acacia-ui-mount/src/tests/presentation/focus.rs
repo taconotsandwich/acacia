@@ -195,12 +195,12 @@ fn sequential_movement_walks_authored_order_and_wraps() {
     // Focus that is nowhere enters at the end the direction comes from.
     assert_eq!(
         move_presentation_focus(&mut world, &mut state, None, canvas, UIFocusDirection::Next),
-        Some(state.identify(order[0]))
+        Some(order[0])
     );
     for expected in [order[1], order[2], order[3], order[0]] {
         assert_eq!(
             move_presentation_focus(&mut world, &mut state, None, canvas, UIFocusDirection::Next),
-            Some(state.identify(expected))
+            Some(expected)
         );
         assert_eq!(state.focused_node, Some(expected));
     }
@@ -208,14 +208,14 @@ fn sequential_movement_walks_authored_order_and_wraps() {
     for expected in [order[3], order[2], order[1], order[0]] {
         assert_eq!(
             move_presentation_focus(&mut world, &mut state, None, canvas, UIFocusDirection::Previous),
-            Some(state.identify(expected))
+            Some(expected)
         );
     }
 
     clear_presentation_focus(&mut world, &mut state, None, canvas);
     assert_eq!(
         move_presentation_focus(&mut world, &mut state, None, canvas, UIFocusDirection::Previous),
-        Some(state.identify(order[3])),
+        Some(order[3]),
         "moving backwards from nowhere enters at the end"
     );
 }

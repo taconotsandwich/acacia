@@ -43,7 +43,7 @@ pub fn an_attached_surface_is_replaced_content_and_outranks_an_authored_src() {
     let photo = node_index(&world, entity, "#photo");
     let attached = acacia_ui_paint::UIDynamicSourceId::new(
         PRIMARY_WINDOW_ID,
-        acacia_ui_api::UIElementId::new(4, 1),
+        acacia_core::Entity::new(4, 1),
     );
     with_canvas_mut(&mut world, entity, |world, state| {
         state.set_dynamic_image_slot(world, photo, Some(attached));

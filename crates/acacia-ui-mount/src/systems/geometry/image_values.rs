@@ -126,7 +126,7 @@ impl crate::MountedUIInstance {
     pub fn image_position(
         &self,
         world: &acacia_ecs::World,
-        element: acacia_ui_api::UIElementId,
+        element: acacia_core::Entity,
         background: bool,
         metrics: Option<&acacia_ui_paint::UIImageMetrics>,
     ) -> Result<[f32; 2], crate::UIHandleRefusal> {

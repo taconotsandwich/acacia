@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{UIActionModifiers, UICommandError, UIElementId, UIPopupReason};
+use acacia_ui_api::{UIActionModifiers, UICommandError, UIPopupReason};
 
 use super::element_of;
 use crate::MountedUIInstance;
@@ -16,8 +16,8 @@ pub fn try_presentation_open_popup(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UIElementId,
-    anchor: Option<UIElementId>,
+    element: Entity,
+    anchor: Option<Entity>,
 ) -> Result<bool, UICommandError> {
     try_open(world, state, stream, canvas, element, anchor, false)
 }
@@ -27,8 +27,8 @@ pub fn try_presentation_open_modal(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UIElementId,
-    anchor: Option<UIElementId>,
+    element: Entity,
+    anchor: Option<Entity>,
 ) -> Result<bool, UICommandError> {
     try_open(world, state, stream, canvas, element, anchor, true)
 }
@@ -38,8 +38,8 @@ fn try_open(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UIElementId,
-    anchor: Option<UIElementId>,
+    element: Entity,
+    anchor: Option<Entity>,
     modal: bool,
 ) -> Result<bool, UICommandError> {
     let node = element_of(world, state, element)?;
@@ -73,7 +73,7 @@ pub fn try_presentation_close_popup(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UIElementId,
+    element: Entity,
 ) -> Result<bool, UICommandError> {
     let node = element_of(world, state, element)?;
     let node = {

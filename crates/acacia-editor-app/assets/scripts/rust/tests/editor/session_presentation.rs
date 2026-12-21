@@ -50,7 +50,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
                 .push_list(&[api::UIPresentationCommand::new(
                     api::UIPresentationCommandData::WriteControlProperty(api::UICommandTargetValue {
                         command: api::UICommandId::new(1),
-                        element: status,
+                        element: acacia_events::entity_to_u64(status),
                         property: api::UIPropertyId::TEXT,
                         value: api::UIPropertyValue::new(api::UIPropertyValueData::String(text)),
                     }),

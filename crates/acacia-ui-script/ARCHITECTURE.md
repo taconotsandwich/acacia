@@ -27,7 +27,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `commands` | `UIPresentationCommands`: typed builders over canonical records, declared element access, frame request |
 | `apply`, `query`, `collection`, `collection_focus`, `text_selection`, `tree`, `draw`, `property` | Applies one frame's commands in order, answering each with a `UICommandResult`; validates DOM string `event_type` on `AddEventListener` |
 | `value`, `arena` | Wire values to mounted values and back; `UIMessageArena`, `arena_str`, `arena_slice` |
-| `project`, `snapshot` | Projects declared elements into `UIDocumentSnapshot` (including root `UIElementId`); `UIPresentationSnapshot`; `UIScriptCommandResults` |
+| `project`, `snapshot` | Projects declared elements into `UIDocumentSnapshot` (including root `Entity`); `UIPresentationSnapshot`; `UIScriptCommandResults` |
 | `systems` | `ui_script_command_system`, `ui_script_snapshot_system` |
 | `direct` | `execute_presentation_message`, `apply_presentation_messages`, `add_canvas_event_listener`, `remove_canvas_event_listener`, `canvas_owns_element`, `canvas_owns_listener`, `remove_listeners_of` |
 | `proxy` | `UIPresentationProxy`, `UIPresentationProxyBinding`, `UIProxyError`; `src/proxy/forward.rs` holds `UIPresentationForwarder`, `UIPresentationForward`, `ForwardedUIEvent` |

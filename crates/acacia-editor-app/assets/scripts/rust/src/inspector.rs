@@ -1,10 +1,11 @@
+use acacia_core::Entity;
 use acacia_editor::{
     presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel, options},
     session::{InspectorFieldEdit, InspectorNodeAction},
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIPropertyId};
+use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
 use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::{
@@ -31,13 +32,13 @@ pub struct Inspector {
     pub picker_icons: crate::component_icons::IconImages,
     pub menus: menus::Menus,
     panel: Option<InspectorPanel>,
-    draft: Option<(UIElementId, Draft)>,
+    draft: Option<(Entity, Draft)>,
     picker: Option<picker::Picker>,
-    picker_popup: Option<UIElementId>,
+    picker_popup: Option<Entity>,
     /// The field a field popup opened from, read for its width and marked
     /// open while the popup shows.
-    picker_anchor: Option<UIElementId>,
-    replacements: Vec<(UIElementId, String)>,
+    picker_anchor: Option<Entity>,
+    replacements: Vec<(Entity, String)>,
     reset_picker: bool,
     clear_focus: Option<u64>,
     /// The target last shown, as `(id, type)`.
@@ -52,7 +53,7 @@ impl Inspector {
     /// Opens the field popup for a reference field another panel shows. The
     /// inspector hosts the one popup, so its modal handling and staleness check
     /// are the ones every reference gets.
-    pub(crate) fn open_reference(&mut self, field: crate::reference_field::ReferenceField, anchor: UIElementId) {
+    pub(crate) fn open_reference(&mut self, field: crate::reference_field::ReferenceField, anchor: Entity) {
         self.picker = Some(picker::Picker::reference(field, anchor));
         self.reset_picker = true;
     }

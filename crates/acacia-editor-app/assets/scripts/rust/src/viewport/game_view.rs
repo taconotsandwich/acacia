@@ -1,6 +1,7 @@
+use acacia_core::Entity;
 use acacia_editor::{play::PlayCursor, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
+use acacia_ui_api::UIDocumentInstanceId;
 use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::{
@@ -29,7 +30,7 @@ pub(crate) struct GameView {
     cursor: Option<PlayCursor>,
     /// What held the keyboard when Play gave it to the frame, until Play
     /// ends.
-    before_play: Option<Option<UIElementId>>,
+    before_play: Option<Option<Entity>>,
 }
 
 impl GameView {
@@ -178,7 +179,7 @@ impl GameView {
         commands: &mut UIPresentationCommands,
         elements: &Elements,
         window: u64,
-        focused: Option<UIElementId>,
+        focused: Option<Entity>,
         playing: bool,
         live: bool,
     ) {

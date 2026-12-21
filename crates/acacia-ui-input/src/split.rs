@@ -68,7 +68,7 @@ pub(super) fn pointer(
                         let initial_value = super::controls::control_value(view, owner);
                         Some(SplitGrab {
                             pointer: frame.pointer,
-                            element: state.identify(owner),
+                            element: owner,
                             offset: local[axis] - rect[axis],
                             initial_value,
                         })

@@ -35,7 +35,7 @@ pub(crate) fn type_field(
     value: &str,
 ) {
     UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, document| {
-        acacia_ui_mount::set_presentation_text(world, document, source.element, value).unwrap();
+        acacia_ui_mount::set_presentation_text(world, document, source.node, value).unwrap();
     })
     .unwrap();
     let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
@@ -86,7 +86,7 @@ pub(crate) mod fields {
         entity: acacia_core::Entity,
         row: &InspectorRow,
         local: &str,
-    ) -> acacia_ui_api::UIElementId {
+    ) -> acacia_core::Entity {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document

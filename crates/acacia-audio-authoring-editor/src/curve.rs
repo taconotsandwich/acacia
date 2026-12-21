@@ -158,9 +158,14 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
         ui.set_hidden(surface, self.editor.is_none())?;
         if std::mem::take(&mut self.focus_surface) && self.editor.is_some() {
             let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
+            let element = if surface.index() == u32::MAX && surface.generation() == 0 {
+                0
+            } else {
+                (u64::from(surface.generation()) << 32) | u64::from(surface.index())
+            };
             let command = UIPresentationCommand::new(UIPresentationCommandData::TryFocus(UICommandTarget {
                 command: UICommandId::new(1),
-                element: surface,
+                element,
             }));
             let commands = writer.push_list(&[command]).expect("single focus command fits");
             let bytes = writer

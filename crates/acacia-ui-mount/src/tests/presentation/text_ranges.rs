@@ -16,7 +16,7 @@ fn ranged_state() -> (World, MountedUIInstance) {
     ))
 }
 
-fn stored_ranges(world: &World, state: &MountedUIInstance, element: UIElementId) -> Vec<(usize, usize)> {
+fn stored_ranges(world: &World, state: &MountedUIInstance, element: Entity) -> Vec<(usize, usize)> {
     let node = element_of(world, state, element).unwrap();
     world
         .get::<crate::components::UIControlState>(node)

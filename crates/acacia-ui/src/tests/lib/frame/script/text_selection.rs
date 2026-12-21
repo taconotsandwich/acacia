@@ -10,7 +10,7 @@ const SELECTABLE: &str = concat!(
 );
 
 /// The value a field holds, read straight from the mounted document.
-fn field_value(world: &World, canvas: Entity, field: UIElementId) -> String {
+fn field_value(world: &World, canvas: Entity, field: Entity) -> String {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let node = state.resolve(world, field).unwrap();
@@ -94,7 +94,7 @@ fn a_text_selection_naming_a_class_is_refused() {
         vec![acacia_ui_api::UIPresentationCommandData::WriteControlProperty(
             acacia_ui_api::UICommandTargetValue {
                 command: UICommandId::new(1),
-                element: field,
+                element: entity_to_u64(field),
                 property: UIPropertyId::TEXT_SELECTION,
                 value: UIPropertyValue::new(UIPropertyValueData::Range(acacia_ui_api::UITextRange {
                     start: 0,

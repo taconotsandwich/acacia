@@ -28,8 +28,7 @@ input, button { display: block; width: 60px; height: 20px; }
 pub(super) fn focus(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> Entity {
     let node = node_index(world, canvas, selector);
     with_canvas_mut(world, canvas, |world, state| {
-        let element = state.identify(node);
-        acacia_ui_mount::try_presentation_focus(world, state, None, canvas, element).unwrap();
+        acacia_ui_mount::try_presentation_focus(world, state, None, canvas, node).unwrap();
     });
     node
 }
@@ -141,8 +140,7 @@ fn a_form_button_in_a_popup_answers_to_its_form() {
     let (mut world, canvas) = navigation_world(PAGE);
     let pop = node_index(&world, canvas, "#pop");
     with_canvas_mut(&mut world, canvas, |world, state| {
-        let element = state.identify(pop);
-        assert!(acacia_ui_mount::try_presentation_open_popup(world, state, None, canvas, element, None).unwrap());
+        assert!(acacia_ui_mount::try_presentation_open_popup(world, state, None, canvas, pop, None).unwrap());
     });
     settle_documents(&mut world);
     focus(&mut world, canvas, "#ok");

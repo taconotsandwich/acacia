@@ -1,6 +1,6 @@
 use super::*;
-fn id(window: u64, slot: u64, generation: u32) -> UIDynamicSourceId {
-    UIDynamicSourceId::new(WindowId(window), UIElementId::new(slot, generation))
+fn id(window: u64, slot: u32, generation: u32) -> UIDynamicSourceId {
+    UIDynamicSourceId::new(WindowId(window), Entity::new(slot, generation))
 }
 
 #[test]
@@ -63,7 +63,7 @@ fn iter_reports_every_registered_source() {
     let mut sources = UIDynamicImageSources::new();
     sources.register(id(1, 4, 1), UIDynamicSourceFormat::Rgba8);
     sources.register(id(1, 5, 1), UIDynamicSourceFormat::Rgba8);
-    let mut seen: Vec<u64> = sources.iter().map(|(id, _)| id.element.slot).collect();
+    let mut seen: Vec<u32> = sources.iter().map(|(id, _)| id.element.index()).collect();
     seen.sort_unstable();
     assert_eq!(seen, vec![4, 5]);
 }

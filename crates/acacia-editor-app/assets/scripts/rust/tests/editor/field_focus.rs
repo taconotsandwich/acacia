@@ -5,15 +5,14 @@
 //! elsewhere commit and move focus on.
 
 use super::*;
+use acacia_core::Entity;
 use acacia_editor::presentation::inspector::InspectorRow;
-use acacia_ui_api::UIElementId;
 
-fn focused(app: &App) -> Option<UIElementId> {
+fn focused(app: &App) -> Option<Entity> {
     app.world
         .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
-        .get()
 }
 
 pub(super) fn row(thread: &SessionThread, key: &str) -> InspectorRow {
@@ -71,7 +70,7 @@ pub(super) fn click_field(
     entity: acacia_core::Entity,
     key: &str,
     local: &str,
-) -> UIElementId {
+) -> Entity {
     let rows = fields::panel(thread).rows;
     let index = rows.iter().position(|row| row.field_key == key).unwrap();
     fields::scroll(app, entity, index as f32 * 26.0);

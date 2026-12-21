@@ -7,7 +7,7 @@ use crate::command::{
     UICommandFindAll, UICommandStateName, UICommandTargetValue, UIPresentationCommand, UIPresentationCommandData,
     UIPresentationCommands,
 };
-use crate::ids::{UICommandId, UIDocumentInstanceId, UIElementId, UIPropertyId};
+use crate::ids::{UICommandId, UIDocumentInstanceId, UIPropertyId};
 use crate::message::{UI_ABI_MAX_COMMAND_COUNT, UIMessage, UIMessageRootKind, UIMessageWriter};
 use crate::style::{
     UIClipPath, UIClipPathData, UIClipPolygon, UIFillRule, UIPosition2, UIPropertyValue, UIPropertyValueData,
@@ -39,7 +39,7 @@ fn set(build: impl FnOnce(&mut UIMessageWriter) -> UIPropertyValueData) -> Vec<u
     batch(|writer| {
         UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
             command: UICommandId::new(1),
-            element: UIElementId::new(1, 1),
+            element: (1u64 << 32) | 1,
             property: UIPropertyId::TEXT,
             value: UIPropertyValue::new(build(writer)),
         })

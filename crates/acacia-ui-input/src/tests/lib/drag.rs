@@ -48,12 +48,12 @@ fn a_press_that_travels_on_a_drag_source_starts_carrying_it() {
     );
     assert_eq!(
         drag.source,
-        canvas(&world, entity).identify(source),
+        acacia_events::entity_to_u64(source),
         "the payload names the element being carried"
     );
     assert_eq!(
-        drag.target.get(),
-        None,
+        drag.target,
+        0,
         "a drag that has entered nothing is over no target"
     );
     assert!(
@@ -125,12 +125,12 @@ fn a_drag_enters_and_leaves_the_targets_that_accept_it() {
     assert_eq!(node, target, "the target it crossed into hears the entry");
     assert_eq!(
         drag.source,
-        canvas(&world, entity).identify(source),
+        acacia_events::entity_to_u64(source),
         "an entry still names what is being carried"
     );
     assert_eq!(
-        drag.target.get(),
-        Some(canvas(&world, entity).identify(target)),
+        drag.target,
+        acacia_events::entity_to_u64(target),
         "and the target it is over"
     );
 
@@ -197,7 +197,7 @@ fn a_release_over_nothing_ends_the_drag_without_dropping() {
     );
     let (node, end) = drag_action(&world, (UIEventId::Drag, UIEventPhase::End));
     assert_eq!(node, source, "the source still learns the drag is over");
-    assert_eq!(end.target.get(), None, "it ended over no target");
+    assert_eq!(end.target, 0, "it ended over no target");
 }
 
 #[test]
@@ -286,8 +286,8 @@ fn a_source_that_stops_accepting_input_cancels_the_drag_it_started() {
     let (node, cancel) = drag_action(&world, (UIEventId::Drag, UIEventPhase::Cancel));
     assert_eq!(node, source, "the source hears the cancel");
     assert_eq!(
-        cancel.target.get(),
-        Some(canvas(&world, entity).identify(target)),
+        cancel.target,
+        acacia_events::entity_to_u64(target),
         "the cancel still names what it was over when it gave up"
     );
 
@@ -379,7 +379,7 @@ fn the_target_a_held_drag_is_over_hears_dragover_as_it_arrives_and_moves() {
         "the source hears the drag move before the target hears it over"
     );
     let (_, over) = drag_action(&world, dragover);
-    assert_eq!(over.target.get(), Some(canvas(&world, entity).identify(near)));
+    assert_eq!(over.target, acacia_events::entity_to_u64(near));
     assert_eq!([over.facts.delta_x, over.facts.delta_y], [5.0, 2.0]);
 
     drag_frame(&mut world, [135.0, 32.0], true);

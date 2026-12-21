@@ -30,7 +30,7 @@ fn served_property(world: &World, command: UICommandId) -> UIPropertyValueData {
 }
 
 /// The text `element` holds on `canvas`, read straight from the mount.
-fn mounted_text(world: &World, canvas: Entity, element: UIElementId) -> String {
+fn mounted_text(world: &World, canvas: Entity, element: Entity) -> String {
     let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
     acacia_ui_mount::presentation_text(world, state, element)
@@ -226,7 +226,7 @@ fn a_window_command_reaches_only_the_canvases_of_its_window() {
     assert_eq!(served(&world, cleared), UICommandResultValueData::None);
     assert_eq!(refused(&world, unmounted_clear), UICommandError::UnknownElement);
     assert_eq!(refused(&world, unmounted_move), UICommandError::UnknownElement);
-    assert_eq!(snapshot(&world).documents()[0].focused.get(), None);
+    assert_eq!(snapshot(&world).documents()[0].focused, None);
 }
 
 #[test]
@@ -251,7 +251,10 @@ fn a_document_and_its_elements_are_found_by_instance_and_authored_id() {
         served(&world, document),
         UICommandResultValueData::DocumentInstance(mounted)
     );
-    assert_eq!(served(&world, found), UICommandResultValueData::Element(caption));
+    assert_eq!(
+        served(&world, found),
+        UICommandResultValueData::Element(entity_to_u64(caption))
+    );
     assert_eq!(refused(&world, missing), UICommandError::UnknownElement);
     assert_eq!(refused(&world, other), UICommandError::UnknownElement);
 }
@@ -325,7 +328,7 @@ fn mount_at(world: &mut World, page: Entity, host: Entity, at: &str) {
 
 /// What a hit test queued for `at` on the primary window answers after a
 /// frame: the element, and the point measured from its box.
-fn hit_at(world: &mut World, at: [f32; 2]) -> (Option<UIElementId>, [f32; 2]) {
+fn hit_at(world: &mut World, at: [f32; 2]) -> (Option<Entity>, [f32; 2]) {
     let command = queue(world, |commands| {
         commands.hit_test_window(PRIMARY_WINDOW_ID.0, at[0], at[1])
     });
@@ -333,7 +336,10 @@ fn hit_at(world: &mut World, at: [f32; 2]) -> (Option<UIElementId>, [f32; 2]) {
     let UICommandResultValueData::HitTest(hit) = served(world, command) else {
         panic!("a hit test answers a hit");
     };
-    (hit.element.get(), [hit.local_x, hit.local_y])
+    (
+        (hit.element != 0).then(|| u64_to_entity(hit.element)),
+        [hit.local_x, hit.local_y],
+    )
 }
 
 #[test]
@@ -397,11 +403,11 @@ fn a_window_focus_command_reaches_a_mounted_canvas_before_its_host() {
     mount_at(&mut world, page, host, "panel");
     frame(&mut world);
     let front = element(&world, page, "front");
-    let focused = |world: &World| -> [Option<UIElementId>; 2] {
+    let focused = |world: &World| -> [Option<Entity>; 2] {
         [host, page].map(|canvas| {
             let documents = snapshot(world);
             let document = documents.documents().iter().find(|document| document.canvas == canvas);
-            document.expect("each canvas publishes its document").focused.get()
+            document.expect("each canvas publishes its document").focused
         })
     };
 
@@ -409,7 +415,7 @@ fn a_window_focus_command_reaches_a_mounted_canvas_before_its_host() {
     frame(&mut world);
     assert_eq!(
         served(&world, moved),
-        UICommandResultValueData::Element(front),
+        UICommandResultValueData::Element(entity_to_u64(front)),
         "focus moves on the page, which the window meets before its host"
     );
     assert_eq!(
@@ -464,7 +470,7 @@ impl Drop for CountedListener {
 /// and the release counter of the callable it made, if it made one.
 fn add_listener(
     world: &mut World,
-    element: UIElementId,
+    element: Entity,
     callback: u64,
     owner: acacia_ui_api::UIListenerHostKind,
     instance: Option<u64>,
@@ -476,7 +482,7 @@ fn add_listener(
         let event_type = writer.push_str("click").unwrap();
         vec![UIPresentationCommandData::AddEventListener(acacia_ui_api::UICommandListener {
             command: UICommandId::new(1),
-            element,
+            element: entity_to_u64(element),
             callback,
             event_type,
             options: acacia_ui_api::UIListenerOptions {
@@ -555,8 +561,8 @@ fn the_resolver_is_asked_only_for_a_listener_the_batch_installs() {
 
     let (mut world, canvas) = world(CONTROLS);
     let go = element(&world, canvas, "go");
-    let stale = acacia_ui_api::UIElementId::new(go.slot, go.generation + 1);
-    let unknown = acacia_ui_api::UIElementId::new(u64::MAX - 1, 1);
+    let stale = Entity::new(go.index(), go.generation() + 1);
+    let unknown = Entity::new(u32::MAX - 1, 1);
 
     let (outcome, made) = add_listener(&mut world, stale, 7, Managed, None);
     assert_eq!(outcome, Err(UICommandError::StaleGeneration));
@@ -569,7 +575,7 @@ fn the_resolver_is_asked_only_for_a_listener_the_batch_installs() {
         let event_type = writer.push_str("click").unwrap();
         vec![UIPresentationCommandData::AddEventListener(acacia_ui_api::UICommandListener {
             command: UICommandId::new(1),
-            element: go,
+            element: entity_to_u64(go),
             callback: 7,
             event_type,
             options: acacia_ui_api::UIListenerOptions {

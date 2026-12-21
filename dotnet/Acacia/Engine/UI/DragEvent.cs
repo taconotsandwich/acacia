@@ -8,8 +8,8 @@ public sealed class DragEvent : UIEvent
 {
     internal DragEvent(
         in UIEventInit init,
-        UIElementId source,
-        UIElementId? dropTarget,
+        Element source,
+        Element? dropTarget,
         float clientX,
         float clientY,
         UIValue value
@@ -23,8 +23,8 @@ public sealed class DragEvent : UIEvent
         Value = value;
     }
 
-    public UIElementId Source { get; }
-    public UIElementId? DropTarget { get; }
+    public Element Source { get; }
+    public Element? DropTarget { get; }
     public float ClientX { get; }
     public float ClientY { get; }
     public UIValue Value { get; }

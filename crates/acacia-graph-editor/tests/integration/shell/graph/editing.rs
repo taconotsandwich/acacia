@@ -4,13 +4,13 @@ use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent};
 
-fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 4] {
+fn rect(app: &App, entity: acacia_core::Entity, element: acacia_core::Entity) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
-fn property(app: &App, entity: acacia_core::Entity) -> acacia_ui_api::UIElementId {
+fn property(app: &App, entity: acacia_core::Entity) -> acacia_core::Entity {
     item(
         app,
         entity,

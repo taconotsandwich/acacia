@@ -276,8 +276,7 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
             .iter()
             .find(|doc| doc.canvas == entity)
             .unwrap()
-            .focused
-            .get(),
+            .focused,
         app.world
             .resource::<UIDocumentStore>()
             .get(entity)
@@ -477,7 +476,6 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
             .find(|doc| doc.canvas == entity)
             .unwrap()
             .focused
-            .get()
     };
     assert_eq!(focused(&app), Some(first), "enum initial focus");
     viewport::keys(&mut app, &[("ArrowDown", true), ("ArrowDown", false)]);

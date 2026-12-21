@@ -100,7 +100,7 @@ fn populate(
         let mut current = Some(target);
         while let Some(node) = current {
             if !world.get::<UIElement>(node).is_some_and(|el| el.is_select_picker) {
-                chain.push((node, state.identify(node)));
+                chain.push(node);
             }
             current = ui_parent(world, state.root(), node);
         }

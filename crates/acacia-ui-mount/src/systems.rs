@@ -4,8 +4,8 @@ use std::ops::Deref;
 use acacia_core::Entity;
 use acacia_ecs::{Borrow, Resource, World};
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIElementId, UIEventId, UIEventKey,
-    UIEventPhase, UIPropertyId, UIValue,
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIEventId, UIEventKey, UIEventPhase,
+    UIPropertyId, UIValue,
 };
 use acacia_ui_paint::UIScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
@@ -442,7 +442,7 @@ impl UIActionSource {
         source
     }
 
-    pub(crate) fn ancestors_of(world: &World, instance: &MountedUIInstance, node: Entity) -> Vec<UIElementId> {
+    pub(crate) fn ancestors_of(world: &World, instance: &MountedUIInstance, node: Entity) -> Vec<Entity> {
         let views = UIWorldViews::new(world);
         let view = views.tree(instance);
         let mut ancestors = Vec::new();
@@ -452,7 +452,7 @@ impl UIActionSource {
                 break;
             }
             if !view.is_select_picker(index) {
-                ancestors.push(instance.identify(index));
+                ancestors.push(index);
             }
             ancestor = view.parent(index);
         }
@@ -464,7 +464,7 @@ impl UIActionSource {
             let projection = instance.collections.projection(view_idx)?;
             let root = projection.mounted[item].1.root;
             Some((
-                instance.identify(instance.collection_views[view_idx].element),
+                instance.collection_views[view_idx].element,
                 world.get::<crate::components::UIElement>(root)?.item_key.clone()?,
             ))
         });
@@ -474,7 +474,6 @@ impl UIActionSource {
             .unwrap_or_default();
         Self {
             node,
-            element: instance.identify(node),
             authored_id,
             collection,
             ancestors: Vec::new(),

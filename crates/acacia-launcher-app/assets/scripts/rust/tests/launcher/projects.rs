@@ -40,7 +40,7 @@ fn listed(fixture: &Fixture, key: &str) -> bool {
         .is_some()
 }
 
-fn classes(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> Vec<String> {
+fn classes(fixture: &Fixture, element: Entity) -> Vec<String> {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     let node = document.resolve(&fixture.app.world, element).unwrap();
@@ -48,7 +48,7 @@ fn classes(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> Vec<String
     views.tree(document).classes(node).to_vec()
 }
 
-fn visible(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> bool {
+fn visible(fixture: &Fixture, element: Entity) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     !document.is_hidden_at(

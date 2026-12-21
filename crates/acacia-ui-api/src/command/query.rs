@@ -1,4 +1,4 @@
-use crate::{UICollectionId, UICollectionKey, UICommandId, UIDocumentInstanceId, UIElementId, UIStringRef};
+use crate::{UICollectionId, UICollectionKey, UICommandId, UIDocumentInstanceId, UIStringRef};
 crate::abi_record! {
     pub struct UICommandCanvas {
         pub command: UICommandId,
@@ -17,7 +17,7 @@ crate::abi_record! {
 crate::abi_record! {
     pub struct UICommandFindItem {
         pub command: UICommandId,
-        pub view: UIElementId,
+        pub view: u64,
         pub key: UICollectionKey,
         pub authored_id: UIStringRef,
     }

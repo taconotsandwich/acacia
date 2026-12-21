@@ -74,5 +74,5 @@ fn repopulated_item_restores_style_and_input_after_an_empty_frame() {
             .iter()
             .any(|record| record.node == fresh_node && record.event.what() == (UIEventId::Command, UIEventPhase::End))
     );
-    assert_eq!(canvas(&world, entity).identify(fresh_node), fresh);
+    assert_eq!(fresh_node, fresh);
 }

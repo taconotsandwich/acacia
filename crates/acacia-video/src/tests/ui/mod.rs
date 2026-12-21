@@ -474,11 +474,11 @@ fn disappearing_or_empty_node_releases_stream() {
     );
     let store = world.resource::<UIDocumentStore>();
     let canvas = store.get(entity).expect("canvas");
-    let video = video_index(&world, canvas);
+    let video_node = video_index(&world, canvas);
     let views = UIWorldViews::new(&world);
-    assert!(views.tree(canvas).image_source(video).is_none());
+    assert!(views.tree(canvas).image_source(video_node).is_none());
     assert_eq!(
-        canvas.style(&world, video).background_image,
+        canvas.style(&world, video_node).background_image,
         [acacia_ui_style::BackgroundImage::Url("replacement.png".to_owned())]
     );
     std::fs::remove_file(video).ok();
@@ -663,11 +663,10 @@ fn without_an_authored_id_the_playback_follows_the_index() {
 fn dynamic_source_action_and_backing_transform_handle_nv12_format_and_padding() {
     use crate::ui::bind::upload_extent_and_transform;
     use crate::ui::presentation::{DynamicSourceAction, dynamic_source_action};
-    use acacia_ui_api::UIElementId;
     use acacia_ui_paint::{UIDynamicSourceFormat, UIDynamicSourceId};
     use acacia_window::WindowId;
 
-    let id = UIDynamicSourceId::new(WindowId(1), UIElementId::new(1, 1));
+    let id = UIDynamicSourceId::new(WindowId(1), acacia_core::Entity::new(1, 1));
     assert_eq!(
         dynamic_source_action(None, None, UIDynamicSourceFormat::Nv12),
         DynamicSourceAction::Attach

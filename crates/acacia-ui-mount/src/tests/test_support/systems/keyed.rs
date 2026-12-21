@@ -46,7 +46,7 @@ pub fn focus_key(
     canvas: acacia_core::Entity,
     value: i64,
     local: &str,
-) -> acacia_ui_api::UIElementId {
+) -> acacia_core::Entity {
     let list_handle = state.element_handle(world, "list").unwrap();
     crate::try_presentation_collection_focus(world, state, None, canvas, list_handle, &key(value), local).unwrap()
 }

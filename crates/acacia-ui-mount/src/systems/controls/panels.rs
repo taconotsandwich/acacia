@@ -1,5 +1,6 @@
 use acacia_core::{Entity, Rect};
 use acacia_ecs::World;
+use acacia_events::entity_to_u64;
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIActionPopup, UICommandError, UIEventId, UIEventPhase, UIFocusDirection,
     UIPopupReason,
@@ -356,7 +357,7 @@ pub fn flush_toggle_events(
             UIEventPhase::End
         };
         let source = UIActionSource::new(world, state, details);
-        let popup = source.element;
+        let popup = entity_to_u64(source.node);
         push_ui_event(
             world,
             state,

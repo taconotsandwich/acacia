@@ -7,12 +7,12 @@
 //! [`UIEvent::as_drag`], [`UIEvent::as_toggle`], and [`UIEvent::as_command`].
 
 use acacia_core::Entity;
-use acacia_events::PropagationOutcome;
+use acacia_events::{PropagationOutcome, u64_to_entity};
 
 use crate::abi::{AbiDecodeError, AbiType};
 use crate::action::{UIActionPayloadData, UIDispatchPhase, UIEventId, UIEventPhase, UIEventRecord, dom_event_name};
 use crate::arena::UIStringRef;
-use crate::ids::{UIActionId, UIElementId, UIPointerId, UIPropertyId};
+use crate::ids::{UIActionId, UIPointerId, UIPropertyId};
 use crate::input::{UIActionModifiers, UIPointerButton, UIPointerButtons, UIPointerType, UIWheelDeltaMode};
 #[cfg(feature = "ecs")]
 use crate::listener::{UIDispatchOutcome, UIListenerCall};
@@ -49,7 +49,7 @@ pub struct KeyboardEvent {
 /// Focus event data for `"focus"`, `"blur"`, `"focusin"`, and `"focusout"`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FocusEvent {
-    pub related_target: Option<UIElementId>,
+    pub related_target: Option<Entity>,
 }
 
 /// Control input and change event data for `"input"`, `"change"`, and input
@@ -74,8 +74,8 @@ pub struct WheelEvent {
 /// `"dragenter"`, `"dragover"`, `"drop"`, and `"dragleave"`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DragEvent {
-    pub source: UIElementId,
-    pub drop_target: Option<UIElementId>,
+    pub source: Entity,
+    pub drop_target: Option<Entity>,
     pub client_x: f32,
     pub client_y: f32,
     pub value: UIValue,
@@ -84,7 +84,7 @@ pub struct DragEvent {
 /// Popup and disclosure toggle event data for `"toggle"`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToggleEvent {
-    pub popup: UIElementId,
+    pub popup: Entity,
     pub is_open: bool,
     pub reason: UIPopupReason,
 }
@@ -116,8 +116,8 @@ enum UIEventDetail {
 pub struct UIEvent {
     canvas: Entity,
     event_type: String,
-    target: UIElementId,
-    current_target: UIElementId,
+    target: Entity,
+    current_target: Entity,
     dispatch_phase: UIDispatchPhase,
     bubbles: bool,
     cancelable: bool,
@@ -128,7 +128,7 @@ pub struct UIEvent {
     window: u64,
     modifiers: UIActionModifiers,
     authored_id: String,
-    collection_view: Option<UIElementId>,
+    collection_view: Option<Entity>,
     collection_key: Option<UICollectionKey>,
     subject: u32,
     passive: bool,
@@ -143,12 +143,12 @@ impl UIEvent {
     }
 
     /// Deepest element the event originated on.
-    pub const fn target(&self) -> UIElementId {
+    pub const fn target(&self) -> Entity {
         self.target
     }
 
     /// Element whose listener is currently handling the event.
-    pub const fn current_target(&self) -> UIElementId {
+    pub const fn current_target(&self) -> Entity {
         self.current_target
     }
 
@@ -204,7 +204,7 @@ impl UIEvent {
 
     /// Collection view owning the target element, when it belongs to a
     /// projected collection item.
-    pub const fn collection_view(&self) -> Option<UIElementId> {
+    pub const fn collection_view(&self) -> Option<Entity> {
         self.collection_view
     }
 
@@ -387,7 +387,7 @@ impl UIEvent {
             });
         };
         let authored_id = read_arena_str(arena, record.authored_id)?.to_owned();
-        let collection_view = record.collection_view.get();
+        let collection_view = wire_optional_entity(record.collection_view);
         let collection_key = match record.collection_key.get() {
             Some(key) => Some(UICollectionKey::from_wire(key, arena)?),
             None => None,
@@ -396,8 +396,8 @@ impl UIEvent {
         Ok(Self {
             canvas,
             event_type: name.to_owned(),
-            target: record.origin,
-            current_target: record.source,
+            target: u64_to_entity(record.origin),
+            current_target: u64_to_entity(record.source),
             dispatch_phase: record.dispatch_phase,
             bubbles: record.event.bubbles(record.phase),
             cancelable: record.event.cancelable(record.phase),
@@ -453,7 +453,7 @@ fn decode_detail(record: &UIEventRecord, arena: &[u8]) -> Result<UIEventDetail, 
         })),
         UIActionPayloadData::Scroll(scroll) => Ok(UIEventDetail::Scroll([scroll.delta_x, scroll.delta_y])),
         UIActionPayloadData::Focus(related) => Ok(UIEventDetail::Focus(FocusEvent {
-            related_target: related.get(),
+            related_target: wire_optional_entity(related),
         })),
         UIActionPayloadData::Value(value) => {
             let value = UIValue::from_wire(value, arena)?;
@@ -487,14 +487,14 @@ fn decode_detail(record: &UIEventRecord, arena: &[u8]) -> Result<UIEventDetail, 
             }))
         }
         UIActionPayloadData::Drag(drag) => Ok(UIEventDetail::Drag(DragEvent {
-            source: drag.source,
-            drop_target: drag.target.get(),
+            source: u64_to_entity(drag.source),
+            drop_target: wire_optional_entity(drag.target),
             client_x: drag.facts.window_x,
             client_y: drag.facts.window_y,
             value: UIValue::from_wire(drag.value, arena)?,
         })),
         UIActionPayloadData::Popup(popup) => Ok(UIEventDetail::Toggle(ToggleEvent {
-            popup: popup.popup,
+            popup: u64_to_entity(popup.popup),
             is_open: record.phase == UIEventPhase::Start,
             reason: popup.reason,
         })),
@@ -506,6 +506,10 @@ fn decode_detail(record: &UIEventRecord, arena: &[u8]) -> Result<UIEventDetail, 
             client_y: wheel.facts.window_y,
         })),
     }
+}
+
+fn wire_optional_entity(bits: u64) -> Option<Entity> {
+    (bits != 0).then(|| u64_to_entity(bits))
 }
 
 pub(crate) fn read_arena_str(arena: &[u8], text: UIStringRef) -> Result<&str, AbiDecodeError> {

@@ -201,8 +201,8 @@ fn the_picker_is_one_internal_popup_styled_as_its_inputs_picker_box() {
             assert!(view.is_picker_node(host));
             assert_eq!(view.parent(host), Some(state.root()));
             assert_ne!(
-                state.identify(host),
-                acacia_ui_api::UIElementId::NONE,
+                host,
+                acacia_core::Entity::PLACEHOLDER,
                 "the popup is named while its input is"
             );
             let style = view.style(host);

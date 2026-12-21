@@ -34,7 +34,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
     let displayed = acacia_ui_mount::presentation_text(
         &app.world,
         app.world.resource::<UIDocumentStore>().get(entity).unwrap(),
-        source.element,
+        source.node,
     )
     .unwrap();
     type_field(&mut app, entity, &source, "not a number");
@@ -43,7 +43,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
         acacia_ui_mount::presentation_text(
             &app.world,
             app.world.resource::<UIDocumentStore>().get(entity).unwrap(),
-            source.element
+            source.node
         )
         .unwrap(),
         displayed
@@ -60,7 +60,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
         acacia_ui_mount::presentation_text(
             &app.world,
             app.world.resource::<UIDocumentStore>().get(entity).unwrap(),
-            source.element
+            source.node
         )
         .unwrap(),
         displayed

@@ -288,8 +288,7 @@ fn node_rect(app: &App, entity: acacia_core::Entity, selector: &str) -> acacia_u
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let node = document.query_selector(&app.world, selector).unwrap();
-    let element = acacia_ui_mount::UIActionSource::new(&app.world, document, node).element;
-    acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap()
+    acacia_ui_mount::presentation_element_rect(&app.world, document, node).unwrap()
 }
 
 /// The rect of the element `local` in the item `key` of the collection `view`.

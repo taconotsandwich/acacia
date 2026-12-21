@@ -97,7 +97,7 @@ impl crate::mounted::MountedUIInstance {
     pub fn image_style(
         &self,
         world: &World,
-        element: acacia_ui_api::UIElementId,
+        element: Entity,
     ) -> Result<acacia_ui_paint::UIObjectImageLayout, crate::mounted::UIHandleRefusal> {
         let node = self.resolve(world, element)?;
         Ok(crate::systems::geometry::image_values::ui_object_image_layout(
@@ -108,7 +108,7 @@ impl crate::mounted::MountedUIInstance {
     pub fn picture_is_visible(
         &self,
         world: &World,
-        element: acacia_ui_api::UIElementId,
+        element: Entity,
         windows: Option<&acacia_window::Windows>,
     ) -> Result<bool, crate::mounted::UIHandleRefusal> {
         let node = self.resolve(world, element)?;

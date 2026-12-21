@@ -453,7 +453,7 @@ fn hiding_or_reloading_the_asset_panel_discards_its_inline_draft() {
     thread.stop().unwrap();
 }
 
-fn entry(app: &App, entity: acacia_core::Entity, key: &str) -> acacia_ui_api::UIElementId {
+fn entry(app: &App, entity: acacia_core::Entity, key: &str) -> acacia_core::Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document

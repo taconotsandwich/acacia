@@ -166,7 +166,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let state = canvas(&world, entity);
     assert_eq!(state.value_at(&world, day, "value").as_deref(), Some("2025-05-17"));
     assert_eq!(
-        acacia_ui_mount::presentation_value_as_number(&world, &state, state.identify(day)),
+        acacia_ui_mount::presentation_value_as_number(&world, &state, day),
         Ok(Some(1_747_440_000_000.0))
     );
 }

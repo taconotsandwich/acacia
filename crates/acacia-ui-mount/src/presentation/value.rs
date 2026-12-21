@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{UICommandError, UIElementId};
+use acacia_ui_api::UICommandError;
 use acacia_ui_layout::DirtyFlags;
 
 use super::element_of;
@@ -14,7 +14,7 @@ use crate::systems::controls::{ControlKind, control_kind, control_value, progres
 fn numeric_of(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     refusal: UICommandError,
 ) -> Result<Entity, UICommandError> {
     let node = element_of(world, state, element)?;
@@ -34,7 +34,7 @@ fn numeric_of(
 fn two_state_of(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     refusal: UICommandError,
 ) -> Result<Entity, UICommandError> {
     let node = element_of(world, state, element)?;
@@ -48,7 +48,7 @@ fn two_state_of(
 fn element_node(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     refusal: UICommandError,
 ) -> Result<Entity, UICommandError> {
     let node = element_of(world, state, element)?;
@@ -58,11 +58,7 @@ fn element_node(
     Ok(node)
 }
 
-pub fn presentation_number(
-    world: &World,
-    state: &MountedUIInstance,
-    element: UIElementId,
-) -> Result<f64, UICommandError> {
+pub fn presentation_number(world: &World, state: &MountedUIInstance, element: Entity) -> Result<f64, UICommandError> {
     let node = numeric_of(world, state, element, UICommandError::WrongValueKind)?;
     let views = UIWorldViews::new(world);
     Ok(f64::from(control_value(views.tree(state), node)))
@@ -71,7 +67,7 @@ pub fn presentation_number(
 pub fn set_presentation_number(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     value: f64,
 ) -> Result<bool, UICommandError> {
     let node = numeric_of(world, state, element, UICommandError::PropertyNotWritable)?;
@@ -84,11 +80,7 @@ pub fn set_presentation_number(
     Ok(changed)
 }
 
-pub fn presentation_checked(
-    world: &World,
-    state: &MountedUIInstance,
-    element: UIElementId,
-) -> Result<bool, UICommandError> {
+pub fn presentation_checked(world: &World, state: &MountedUIInstance, element: Entity) -> Result<bool, UICommandError> {
     let node = two_state_of(world, state, element, UICommandError::WrongValueKind)?;
     Ok(state.is_checked(world, node))
 }
@@ -96,18 +88,14 @@ pub fn presentation_checked(
 pub fn set_presentation_checked(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     checked: bool,
 ) -> Result<bool, UICommandError> {
     let node = two_state_of(world, state, element, UICommandError::PropertyNotWritable)?;
     Ok(set_checked(world, state, node, checked))
 }
 
-pub fn presentation_enabled(
-    world: &World,
-    state: &MountedUIInstance,
-    element: UIElementId,
-) -> Result<bool, UICommandError> {
+pub fn presentation_enabled(world: &World, state: &MountedUIInstance, element: Entity) -> Result<bool, UICommandError> {
     let node = element_node(world, state, element, UICommandError::WrongValueKind)?;
     Ok(!state.is_disabled(world, node))
 }
@@ -115,7 +103,7 @@ pub fn presentation_enabled(
 pub fn set_presentation_enabled(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     enabled: bool,
 ) -> Result<bool, UICommandError> {
     let node = element_node(world, state, element, UICommandError::PropertyNotWritable)?;
@@ -134,11 +122,7 @@ pub(crate) fn set_enabled_at(world: &mut World, state: &mut MountedUIInstance, n
     true
 }
 
-pub fn presentation_hidden(
-    world: &World,
-    state: &MountedUIInstance,
-    element: UIElementId,
-) -> Result<bool, UICommandError> {
+pub fn presentation_hidden(world: &World, state: &MountedUIInstance, element: Entity) -> Result<bool, UICommandError> {
     let node = element_node(world, state, element, UICommandError::WrongValueKind)?;
     Ok(state.is_hidden_at(world, node))
 }
@@ -146,7 +130,7 @@ pub fn presentation_hidden(
 pub fn set_presentation_hidden(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     hidden: bool,
 ) -> Result<bool, UICommandError> {
     let node = element_node(world, state, element, UICommandError::PropertyNotWritable)?;

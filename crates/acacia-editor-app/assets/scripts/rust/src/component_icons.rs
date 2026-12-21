@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
+use acacia_core::Entity;
 use acacia_editor::state::AssetEntry;
-use acacia_ui_api::UIElementId;
 use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::{
@@ -24,13 +24,13 @@ pub struct IconImages {
 }
 
 pub struct IconView<'a> {
-    pub view: Option<UIElementId>,
+    pub view: Option<Entity>,
     pub image: &'a str,
     pub container: &'a str,
 }
 
 impl IconImages {
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
         self.elements.poll(snapshot)
     }
 
@@ -41,7 +41,7 @@ impl IconImages {
         self.refresh = false;
     }
 
-    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, view: Option<UIElementId>) -> bool {
+    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, view: Option<Entity>) -> bool {
         let viewport = view
             .and_then(|view| snapshot.element(view))
             .filter(|record| record.visible.get())
@@ -90,9 +90,9 @@ impl IconImages {
 
     pub fn thumbnails(
         &self,
-        canvas: acacia_core::Entity,
+        canvas: Entity,
         snapshot: &UIPresentationSnapshot,
-        clip: Option<UIElementId>,
+        clip: Option<Entity>,
         project: &str,
     ) -> Vec<ThumbnailTarget> {
         let Some(clip) = thumbnails::clip(snapshot, clip) else {

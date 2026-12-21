@@ -5,7 +5,7 @@ use super::*;
 use acacia_animation3d_editor::retarget_authoring::{
     RetargetEditorSnapshot, RetargetGoalSpace, RetargetMapDocument, RetargetTranslation, UnmappedBonePolicy,
 };
-use acacia_ui_api::UIElementId;
+use acacia_core::Entity;
 
 impl SkeletalClipFixture {
     /// Make the Animation panel the large one and create a map from it.
@@ -36,7 +36,7 @@ impl SkeletalClipFixture {
         RetargetMapDocument::parse(&bytes).unwrap()
     }
 
-    fn named(&self, id: &str) -> UIElementId {
+    fn named(&self, id: &str) -> Entity {
         let store = self.app.world.resource::<UIDocumentStore>();
         store
             .get(self.entity)
@@ -45,7 +45,7 @@ impl SkeletalClipFixture {
             .unwrap()
     }
 
-    fn item(&self, view: &str, key: &str, local: &str) -> Option<UIElementId> {
+    fn item(&self, view: &str, key: &str, local: &str) -> Option<Entity> {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document.collection_item_handle(
@@ -56,11 +56,11 @@ impl SkeletalClipFixture {
         )
     }
 
-    fn cell(&self, view: &str, row: usize, local: &str) -> UIElementId {
+    fn cell(&self, view: &str, row: usize, local: &str) -> Entity {
         self.item(view, &row.to_string(), local).unwrap()
     }
 
-    fn source(&self, element: UIElementId) -> acacia_ui_mount::UIActionSource {
+    fn source(&self, element: Entity) -> acacia_ui_mount::UIActionSource {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         let node = document.resolve(&self.app.world, element).unwrap();
@@ -79,7 +79,7 @@ impl SkeletalClipFixture {
     }
 
     /// Scroll the panel until the control shows, and say where it is.
-    fn reveal(&mut self, element: UIElementId) -> [f32; 2] {
+    fn reveal(&mut self, element: Entity) -> [f32; 2] {
         self.scroll_panel(0.0);
         let top = |fixture: &Self, element| {
             let store = fixture.app.world.resource::<UIDocumentStore>();
@@ -93,7 +93,7 @@ impl SkeletalClipFixture {
         hierarchy::center(&self.app, self.entity, element)
     }
 
-    fn press_element(&mut self, element: UIElementId) {
+    fn press_element(&mut self, element: Entity) {
         let point = self.reveal(element);
         click_at(&mut self.app, point);
     }
@@ -107,13 +107,13 @@ impl SkeletalClipFixture {
     }
 
     /// Type into a field and press Enter.
-    fn enter(&mut self, element: UIElementId, value: &str) {
+    fn enter(&mut self, element: Entity, value: &str) {
         let source = self.source(element);
         type_field(&mut self.app, self.entity, &source, value);
         submit_field(&mut self.app, self.entity, source);
     }
 
-    fn option(&self, value: &str) -> Option<UIElementId> {
+    fn option(&self, value: &str) -> Option<Entity> {
         let key = format!("value\n{value}");
         self.item("field-options", &key, "field-option")
     }

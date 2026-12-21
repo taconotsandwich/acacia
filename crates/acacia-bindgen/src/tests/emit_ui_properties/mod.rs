@@ -142,14 +142,14 @@ fn the_committed_enum_agrees_with_the_registry_identifiers() {
 fn typed_accessors_follow_what_each_row_allows() {
     let accessors = emitted(CSHARP_PROPERTY_ACCESSORS_PATH);
     let has = |member: &str| accessors.contains(member);
-    assert!(has("bool TryGetChecked(UIElementId element, out bool value)"));
-    assert!(has("bool TrySetChecked(UIElementId element, bool value)"));
+    assert!(has("bool TryGetChecked(Element element, out bool value)"));
+    assert!(has("bool TrySetChecked(Element element, bool value)"));
     // A value is a number on a range control and text on a text field.
-    assert!(has("bool TryGetValue(UIElementId element, out double value)"));
-    assert!(has("bool TryGetValue(UIElementId element, out string value)"));
+    assert!(has("bool TryGetValue(Element element, out double value)"));
+    assert!(has("bool TryGetValue(Element element, out string value)"));
     // A selection may hold nothing.
-    assert!(has("bool TryGetSelectedIndex(UIElementId element, out long? value)"));
-    assert!(has("bool TrySetSelectedIndex(UIElementId element, long? value)"));
+    assert!(has("bool TryGetSelectedIndex(Element element, out long? value)"));
+    assert!(has("bool TrySetSelectedIndex(Element element, long? value)"));
     assert!(has("TryClearControl(element, ControlSelectedIndex)"));
     // An empty list is how several keys hold nothing.
     assert!(!has("TryClearControl(element, ControlSelectedKeys)"));

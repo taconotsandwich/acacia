@@ -15,11 +15,11 @@ const DIRECT_DOC: &str = concat!(
 
 /// The property value one direct read of `property` on `element` answers,
 /// with the answer it lives in.
-fn direct_read(world: &mut World, element: UIElementId, property: UIPropertyId) -> (Vec<u8>, UIPropertyValueData) {
+fn direct_read(world: &mut World, element: Entity, property: UIPropertyId) -> (Vec<u8>, UIPropertyValueData) {
     let read = batch(|_| {
         vec![UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
             command: UICommandId::new(1),
-            element,
+            element: entity_to_u64(element),
             property,
         })]
     });
@@ -88,23 +88,23 @@ fn control_property_commands_refuse_css_longhands_and_bind_only_state() {
         vec![
             UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
                 command: UICommandId::new(1),
-                element: note,
+                element: entity_to_u64(note),
                 property: opacity,
             }),
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(2),
-                element: note,
+                element: entity_to_u64(note),
                 property: opacity,
                 value: UIPropertyValue::new(UIPropertyValueData::Number(0.5)),
             }),
             UIPresentationCommandData::ClearControlProperty(UICommandTargetProperty {
                 command: UICommandId::new(3),
-                element: note,
+                element: entity_to_u64(note),
                 property: opacity,
             }),
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(4),
-                element: note,
+                element: entity_to_u64(note),
                 property: UIPropertyId::STROKE_WIDTH,
                 value: UIPropertyValue::new(UIPropertyValueData::Number(2.0)),
             }),
@@ -140,13 +140,13 @@ fn a_color_input_reads_and_takes_its_value_as_a_colour_string() {
         vec![
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(1),
-                element: tint,
+                element: entity_to_u64(tint),
                 property: UIPropertyId::VALUE,
                 value: UIPropertyValue::new(UIPropertyValueData::String(text)),
             }),
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(2),
-                element: tint,
+                element: entity_to_u64(tint),
                 property: UIPropertyId::VALUE,
                 value: UIPropertyValue::new(UIPropertyValueData::Number(0.5)),
             }),
@@ -204,10 +204,10 @@ fn a_file_input_reads_its_files_as_path_keys_and_takes_only_an_empty_value() {
     let run = batch(|writer| {
         let named = writer.push_str("C:\\fakepath\\three.txt").unwrap();
         let empty = writer.push_str("").unwrap();
-        let write = |command: u64, element: UIElementId, text| {
+        let write = |command: u64, element: Entity, text| {
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(command),
-                element,
+                element: entity_to_u64(element),
                 property: UIPropertyId::VALUE,
                 value: UIPropertyValue::new(UIPropertyValueData::String(text)),
             })
@@ -215,7 +215,7 @@ fn a_file_input_reads_its_files_as_path_keys_and_takes_only_an_empty_value() {
         vec![
             UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
                 command: UICommandId::new(1),
-                element: card,
+                element: entity_to_u64(card),
                 property: UIPropertyId::FILES,
             }),
             write(2, upload, named),
@@ -264,8 +264,8 @@ fn a_direct_find_all_answer_owns_the_matched_element_list() {
     let UICommandResultValueData::Elements(list) = results[0].value.data().expect("value decodes") else {
         panic!("find_all answers an element list");
     };
-    let found: Vec<UIElementId> = message.list(list).expect("elements are in the answer itself");
-    assert_eq!(found, [first, second]);
+    let found: Vec<u64> = message.list(list).expect("elements are in the answer itself");
+    assert_eq!(found, [entity_to_u64(first), entity_to_u64(second)]);
 }
 
 #[test]
@@ -279,10 +279,10 @@ fn a_text_input_writes_its_value_as_a_string_while_a_non_text_control_refuses_it
     let run = batch(|writer| {
         let updated = writer.push_str("updated").unwrap();
         let rejected = writer.push_str("nope").unwrap();
-        let write = |command: u64, element: UIElementId, text| {
+        let write = |command: u64, element: Entity, text| {
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(command),
-                element,
+                element: entity_to_u64(element),
                 property: UIPropertyId::VALUE,
                 value: UIPropertyValue::new(UIPropertyValueData::String(text)),
             })

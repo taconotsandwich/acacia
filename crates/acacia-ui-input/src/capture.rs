@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 
 use acacia_core::Entity;
-use acacia_ui_api::{UIElementId, UIPointerButton, UIPointerId};
+use acacia_ui_api::{UIPointerButton, UIPointerId};
 use acacia_window::WindowId;
 
 use super::*;
@@ -40,7 +40,6 @@ pub(super) struct Capture {
     pub(super) canvas: Entity,
     /// The element itself, as a mounted UI entity on that canvas.
     pub(super) node: Entity,
-    element: UIElementId,
     disclosure: bool,
     /// The button whose release asks for a context menu, when the press
     /// asked for one.
@@ -90,7 +89,6 @@ impl UIPointerCapture {
         frame: &UIInputPointerFrame,
         canvas: Entity,
         node: Entity,
-        element: UIElementId,
         press: Press,
     ) {
         self.held.insert(
@@ -98,7 +96,6 @@ impl UIPointerCapture {
             Capture {
                 canvas,
                 node,
-                element,
                 disclosure: press.disclosure,
                 menu: press.menu,
                 origin: frame.position,
@@ -199,7 +196,7 @@ pub(super) fn release_stale(world: &mut World) {
         };
         captures.retain(|window, _, capture| {
             store.get(capture.canvas).is_some_and(|state| {
-                state.target_window == window && state.resolve(world, capture.element) == Ok(capture.node)
+                state.target_window == window && state.resolve(world, capture.node) == Ok(capture.node)
             })
         });
     });

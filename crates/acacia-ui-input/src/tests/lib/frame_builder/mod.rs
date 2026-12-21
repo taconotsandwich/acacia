@@ -56,8 +56,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let (mut world, entity) = input_canvas(doc, 200, 100);
     let btn = node_index(&world, entity, "#btn");
     with_canvas_mut(&mut world, entity, |world, state| {
-        let el = state.identify(btn);
-        acacia_ui_mount::try_presentation_focus(world, state, None, entity, el).unwrap();
+        acacia_ui_mount::try_presentation_focus(world, state, None, entity, btn).unwrap();
     });
 
     // Frame 1: KeyG down -> UIEventId::Key Start
@@ -205,8 +204,7 @@ button { width: 120px; height: 24px; }
     let second = node_index(&world, entity, "#second");
     let popup = node_index(&world, entity, "#popup");
     with_canvas_mut(&mut world, entity, |world, state| {
-        let el = state.identify(first);
-        acacia_ui_mount::try_presentation_focus(world, state, None, entity, el).unwrap();
+        acacia_ui_mount::try_presentation_focus(world, state, None, entity, first).unwrap();
     });
 
     // Clear window pointer frames so ZERO pointer activity exists.

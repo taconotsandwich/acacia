@@ -127,12 +127,7 @@ fn unsigned_inspector_fields_refuse_a_signed_commit_without_restricting_drafts()
     thread.stop().unwrap();
 }
 
-pub(super) fn element(
-    app: &App,
-    entity: acacia_core::Entity,
-    row: &InspectorRow,
-    local: &str,
-) -> acacia_ui_api::UIElementId {
+pub(super) fn element(app: &App, entity: acacia_core::Entity, row: &InspectorRow, local: &str) -> acacia_core::Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -299,7 +294,7 @@ fn vector_axes_and_invalid_border_follow_the_edited_row() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let style = document.style(&app.world, document.resolve(&app.world, source.element).unwrap());
+        let style = document.style(&app.world, document.resolve(&app.world, source.node).unwrap());
         assert_eq!(style.border_color.top.r, 1.0);
         let green = f32::from(acacia_editor_theme::ERROR_TEXT.green) / 255.0;
         assert!((style.border_color.top.g - green).abs() < 0.002);

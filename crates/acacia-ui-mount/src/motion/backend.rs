@@ -2,7 +2,7 @@ use acacia_core::{ClockId, Entity};
 use acacia_ecs::World;
 use acacia_ui_api::action::UIEventKey;
 use acacia_ui_api::motion::{UIAnimTarget, UICssPropertyWrite, UIPropertyBackend, UIPropertyWriteLayer};
-use acacia_ui_api::{UIActionModifiers, UIActionPayloadData, UIElementId};
+use acacia_ui_api::{UIActionModifiers, UIActionPayloadData};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{UIDamage, descriptor};
 use acacia_value::Value;
@@ -16,7 +16,7 @@ use crate::mounted::UIDocumentStore;
 pub struct MountUIPropertyBackend;
 
 impl UIPropertyBackend for MountUIPropertyBackend {
-    fn is_element_alive(&self, world: &World, canvas: Entity, element: UIElementId) -> bool {
+    fn is_element_alive(&self, world: &World, canvas: Entity, element: Entity) -> bool {
         if !world.is_alive(canvas) {
             return false;
         }
@@ -49,7 +49,7 @@ impl UIPropertyBackend for MountUIPropertyBackend {
         world: &mut World,
         canvas: Entity,
         writes: &[UICssPropertyWrite],
-        finalize_composited_nodes: &[UIElementId],
+        finalize_composited_nodes: &[Entity],
     ) {
         UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
             let mut active_composited: Vec<Entity> = Vec::new();
@@ -139,7 +139,7 @@ impl UIPropertyBackend for MountUIPropertyBackend {
         });
     }
 
-    fn publish_motion_events(&self, world: &mut World, canvas: Entity, events: &[(UIElementId, UIEventKey)]) {
+    fn publish_motion_events(&self, world: &mut World, canvas: Entity, events: &[(Entity, UIEventKey)]) {
         if events.is_empty() {
             return;
         }

@@ -1,3 +1,4 @@
+use acacia_core::Entity;
 use acacia_editor::{
     presentation::{
         TreeView,
@@ -9,7 +10,7 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIPropertyId, presentation::UICollectionKey};
+use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId, presentation::UICollectionKey};
 use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::{
@@ -68,7 +69,7 @@ fn command(
 pub(super) struct Picker {
     target: Target,
     view: TreeView,
-    pub anchor: Option<UIElementId>,
+    pub anchor: Option<Entity>,
     /// The width of the field that opened the picker, measured the frame after
     /// the click; the popup opens once it is known and follows it after.
     pub width: Option<f32>,
@@ -77,7 +78,7 @@ pub(super) struct Picker {
 }
 
 impl Picker {
-    fn new(target: Target, anchor: Option<UIElementId>) -> Self {
+    fn new(target: Target, anchor: Option<Entity>) -> Self {
         Self {
             target,
             view: TreeView::default(),
@@ -87,11 +88,11 @@ impl Picker {
         }
     }
 
-    pub fn components(stamp: String, anchor: Option<UIElementId>) -> Self {
+    pub fn components(stamp: String, anchor: Option<Entity>) -> Self {
         Self::new(Target::Components(stamp), anchor)
     }
 
-    pub fn field(row: InspectorRow, target_stamp: String, anchor: UIElementId) -> Self {
+    pub fn field(row: InspectorRow, target_stamp: String, anchor: Entity) -> Self {
         let target = if matches!(row.editor_kind.as_str(), "asset" | "node") {
             Target::Reference(ReferenceField {
                 kind: row.editor_kind.clone(),
@@ -108,7 +109,7 @@ impl Picker {
         Self::new(target, Some(anchor))
     }
 
-    pub fn reference(field: ReferenceField, anchor: UIElementId) -> Self {
+    pub fn reference(field: ReferenceField, anchor: Entity) -> Self {
         Self::new(Target::Reference(field), Some(anchor))
     }
 

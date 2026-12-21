@@ -7,8 +7,8 @@ use acacia_ecs::World;
 use acacia_ui_api as api;
 use acacia_ui_script::{UIPresentationProxy, apply_presentation_messages};
 use {
-    acacia_events::EngineEventQueue,
-    acacia_ui_api::{UIElementId, UIEventId, UIEventPhase},
+    acacia_events::{EngineEventQueue, entity_to_u64},
+    acacia_ui_api::{UIEventId, UIEventPhase},
     acacia_ui_mount::{UIActionQueueExt, UIDocumentStore},
 };
 
@@ -120,7 +120,7 @@ fn shell(handle: &SessionHandle) -> (World, Entity) {
     (world, canvas)
 }
 
-fn element(world: &World, canvas: Entity, authored_id: &str) -> UIElementId {
+fn element(world: &World, canvas: Entity, authored_id: &str) -> Entity {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
@@ -128,20 +128,20 @@ fn element(world: &World, canvas: Entity, authored_id: &str) -> UIElementId {
         .expect("the panel authors the id")
 }
 
-fn text(world: &World, canvas: Entity, element: UIElementId) -> String {
+fn text(world: &World, canvas: Entity, element: Entity) -> String {
     let store = world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_text(world, store.get(canvas).expect("the canvas mounts"), element)
         .expect("the element has a text run")
 }
 
 /// One command batch setting `element`'s text, as managed code writes one.
-fn set_text(element: UIElementId, text: &str) -> Vec<u8> {
+fn set_text(element: Entity, text: &str) -> Vec<u8> {
     let mut writer = api::UIMessageWriter::new(api::UIMessageRootKind::PresentationCommands);
     let text = writer.push_str(text).unwrap();
     let command = api::UIPresentationCommand::new(api::UIPresentationCommandData::WriteControlProperty(
         api::UICommandTargetValue {
             command: api::UICommandId::new(1),
-            element,
+            element: entity_to_u64(element),
             property: api::UIPropertyId::TEXT,
             value: api::UIPropertyValue::new(api::UIPropertyValueData::String(text)),
         },
@@ -156,7 +156,7 @@ fn set_text(element: UIElementId, text: &str) -> Vec<u8> {
 }
 
 /// Have editor code on the session thread write `text` to `element`.
-fn write(handle: &SessionHandle, element: UIElementId, text: &'static str) {
+fn write(handle: &SessionHandle, element: Entity, text: &'static str) {
     let written = handle.with_services(move |_| {
         UIPresentationProxy::bound().map(|proxy| proxy.execute(&set_text(element, text)).is_ok())
     });
@@ -164,7 +164,7 @@ fn write(handle: &SessionHandle, element: UIElementId, text: &'static str) {
 }
 
 /// Report a click on `element`, as the shell's input does.
-fn click(world: &mut World, canvas: Entity, element: UIElementId) {
+fn click(world: &mut World, canvas: Entity, element: Entity) {
     let pointer = acacia_ui_api::UIPointerFacts {
         pointer: acacia_ui_api::UIPointerId::new(1),
         pointer_type: acacia_ui_api::UIPointerType::Mouse,
@@ -180,7 +180,7 @@ fn click(world: &mut World, canvas: Entity, element: UIElementId) {
     assert!(world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
         acacia_ui_mount::UIActionSource {
-            element,
+            node: element,
             ..Default::default()
         },
         1,

@@ -276,7 +276,7 @@ fn release_covered(
             continue;
         }
         UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
-            let held = state.focused_node.map(|node| state.identify(node));
+            let held = state.focused_node;
             let Some(previous) = hand_focus(
                 world,
                 state,

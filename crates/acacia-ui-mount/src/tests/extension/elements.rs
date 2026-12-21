@@ -40,7 +40,7 @@ fn lent_document(document: Arc<CompiledUIDocument>) -> Lent {
             .filter(|&node| tree.tag(node) == FIXTURE_TAG)
             .map(|node| UIExtensionElement {
                 canvas,
-                element: instance.identify(node),
+                element: node,
                 node,
             })
             .collect()
@@ -179,7 +179,7 @@ fn a_handle_from_another_canvas_is_refused() {
         .expect("document has a surface");
     let foreign = UIExtensionElement {
         canvas: mine.canvas,
-        element: theirs.identify(their_node),
+        element: their_node,
         node: their_node,
     };
     let unmounted = UIExtensionElement {

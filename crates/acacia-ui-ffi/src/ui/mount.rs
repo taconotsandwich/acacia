@@ -4,11 +4,7 @@ use super::*;
 // ---------------------------------------------------------------------------
 
 /// The mount of a canvas drawn on its own window.
-const UNMOUNTED: FfiUICanvasMount = FfiUICanvasMount {
-    host: 0,
-    element_slot: 0,
-    element_generation: 0,
-};
+const UNMOUNTED: FfiUICanvasMount = FfiUICanvasMount { host: 0, element: 0 };
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -27,8 +23,7 @@ pub extern "C" fn acacia_ui_canvas_mount_get(entity: FfiEntity, out_data: Out<'_
                 .get_component::<acacia_ui_mount::UICanvasMount>(e)
                 .map_or(UNMOUNTED, |mount| FfiUICanvasMount {
                     host: FfiEntity::from(mount.host).0,
-                    element_slot: mount.element.slot,
-                    element_generation: mount.element.generation,
+                    element: acacia_events::entity_to_u64(mount.element),
                 });
             out_data.write(mount);
             StatusCode::Ok
@@ -64,7 +59,7 @@ pub extern "C" fn acacia_ui_canvas_mount_set(entity: FfiEntity, data: In<'_, Ffi
             let ffi = data;
             let mount = bits_to_optional_entity(ffi.host).map(|host| acacia_ui_mount::UICanvasMount {
                 host,
-                element: acacia_ui_api::UIElementId::new(ffi.element_slot, ffi.element_generation),
+                element: bits_to_optional_entity(ffi.element).unwrap_or(acacia_core::Entity::PLACEHOLDER),
             });
             match acacia_ui_mount::set_canvas_mount(world, e, mount) {
                 Ok(()) => StatusCode::Ok,

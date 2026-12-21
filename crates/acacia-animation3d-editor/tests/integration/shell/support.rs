@@ -33,7 +33,7 @@ pub(crate) fn type_field(
 ) {
     {
         UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, document| {
-            acacia_ui_mount::set_presentation_text(world, document, source.element, value).unwrap();
+            acacia_ui_mount::set_presentation_text(world, document, source.node, value).unwrap();
             let world_ref = &*world;
             let mut queue = world_ref
                 .resources()
@@ -121,7 +121,7 @@ pub(crate) mod fields {
         entity: acacia_core::Entity,
         row: &InspectorRow,
         local: &str,
-    ) -> acacia_ui_api::UIElementId {
+    ) -> acacia_core::Entity {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document
@@ -154,7 +154,7 @@ pub(crate) mod fields {
 pub(crate) mod hierarchy {
     use super::*;
 
-    pub(crate) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 2] {
+    pub(crate) fn center(app: &App, entity: acacia_core::Entity, element: acacia_core::Entity) -> [f32; 2] {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
@@ -208,7 +208,7 @@ pub(crate) mod menus {
 pub(crate) mod pickers {
     use super::*;
 
-    fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_ui_api::UIElementId {
+    fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_core::Entity {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document
@@ -221,7 +221,7 @@ pub(crate) mod pickers {
             .unwrap()
     }
 
-    fn click_element(app: &mut App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) {
+    fn click_element(app: &mut App, entity: acacia_core::Entity, element: acacia_core::Entity) {
         let point = {
             let store = app.world.resource::<UIDocumentStore>();
             let document = store.get(entity).unwrap();

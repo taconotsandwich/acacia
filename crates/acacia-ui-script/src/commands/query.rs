@@ -1,5 +1,8 @@
-use super::UIPresentationCommands;
+use acacia_core::Entity;
+use acacia_events::entity_to_u64;
 use acacia_ui_api::*;
+
+use super::UIPresentationCommands;
 impl UIPresentationCommands {
     pub fn document_instance(&mut self, canvas: u64) -> UICommandId {
         let command = self.claim();
@@ -34,14 +37,14 @@ impl UIPresentationCommands {
             }),
         )
     }
-    pub fn find_collection_item(&mut self, view: UIElementId, key: UICollectionKey, authored_id: &str) -> UICommandId {
+    pub fn find_collection_item(&mut self, view: Entity, key: UICollectionKey, authored_id: &str) -> UICommandId {
         let command = self.claim();
         let authored_id = self.arena.push_str(authored_id);
         self.push(
             command,
             UIPresentationCommandData::TryFindCollectionItem(UICommandFindItem {
                 command,
-                view,
+                view: entity_to_u64(view),
                 key,
                 authored_id,
             }),

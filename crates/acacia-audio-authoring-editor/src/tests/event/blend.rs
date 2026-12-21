@@ -10,8 +10,8 @@ use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
 use acacia_editor_rs::native::PresentationUIEvent;
 use acacia_editor_rs::ui::{
-    AbiType, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIElementId, UIEvent, UIEventId, UIEventPhase,
-    UIEventRecord, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
+    AbiType, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIEvent, UIEventId, UIEventPhase, UIEventRecord,
+    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
 };
 use acacia_editor_rs::{CurveEditor, CurvePoint};
 
@@ -183,7 +183,7 @@ fn pointer((event, phase): (UIEventId, UIEventPhase), at: [f32; 2]) -> UIEvent {
         1,
         1,
         1,
-        UIElementId::new(1, 1),
+        (1_u64 << 32) | 1,
         event.at(phase),
         UIActionModifiers::EMPTY,
         UIActionPayload::new(UIActionPayloadData::Pointer(facts)),

@@ -18,7 +18,7 @@ fn visibility_binding(world: &mut World, canvas: Entity, visible: bool) {
     });
 }
 
-fn presented_visibility(world: &World, screen: UIElementId, visible: bool) {
+fn presented_visibility(world: &World, screen: Entity, visible: bool) {
     let published = snapshot(world);
     let record = published.element(screen).unwrap();
     assert_eq!(bool::from(record.visible), visible);

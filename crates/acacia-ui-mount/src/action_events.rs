@@ -19,8 +19,8 @@ use acacia_events::{
 };
 use acacia_ui_api::{
     AbiDecodeError, AbiType, UI_ABI_MAX_ACTION_COUNT, UIActionModifiers, UIActionPayload, UICollectionKey,
-    UIDispatchPhase, UIElementId, UIEvent, UIEventKey, UIEventPhase, UIEventRecord, UIMessageWriter,
-    UIOptionCollectionKey, UIOptionElementId, UISliceRef, UIStringRef, UIValue, UIValueData,
+    UIDispatchPhase, UIEvent, UIEventKey, UIEventPhase, UIEventRecord, UIMessageWriter, UIOptionCollectionKey,
+    UISliceRef, UIStringRef, UIValue, UIValueData,
 };
 
 /// How many frames of events the unified queue retains (re-exported for UI tests).
@@ -43,17 +43,15 @@ pub struct UIActionRecord {
 #[derive(Clone, Debug)]
 pub struct UIActionSource {
     pub node: Entity,
-    pub element: UIElementId,
     pub authored_id: String,
-    pub collection: Option<(UIElementId, crate::UISelectionKey)>,
-    pub ancestors: Vec<UIElementId>,
+    pub collection: Option<(Entity, crate::UISelectionKey)>,
+    pub ancestors: Vec<Entity>,
 }
 
 impl Default for UIActionSource {
     fn default() -> Self {
         Self {
             node: Entity::PLACEHOLDER,
-            element: UIElementId::NONE,
             authored_id: String::new(),
             collection: None,
             ancestors: Vec::new(),
@@ -155,7 +153,7 @@ impl<'a> UIActionSink<'a> {
             key,
             modifiers,
             payload,
-            origin: source.element,
+            origin: source.node,
         };
         deliver_source_to_queue(
             self.queue,
@@ -186,25 +184,15 @@ impl<'a> UIActionSink<'a> {
             let source = UIActionSource::new(world, instance, node);
             return self.push_mounted(world, instance, canvas, source, window, key, modifiers, payload);
         }
-        let origin = instance.identify(node);
         let action = UIAction {
             canvas,
             window,
             key,
             modifiers,
             payload,
-            origin,
+            origin: node,
         };
-        deliver_node_to_queue(
-            self.queue,
-            &mut self.scratch_arena,
-            world,
-            instance,
-            node,
-            &action,
-            UIDispatchPhase::Target,
-            &self.staging,
-        )
+        self.deliver_node(world, instance, &action)
     }
 
     /// Publish an event whose source was captured before a state transition.
@@ -227,7 +215,7 @@ impl<'a> UIActionSink<'a> {
             key,
             modifiers,
             payload,
-            origin: source.element,
+            origin: source.node,
         };
         if !deliver_source_to_queue(
             self.queue,
@@ -441,15 +429,14 @@ pub fn encode_ui_event_for_engine_arena(
         ui_phase_to_engine_phase(action.phase),
     );
     draft.source_entity = canvas;
-    draft.source_id = action.source.slot;
-    draft.target_id = action.origin.slot;
+    draft.source_id = action.source;
+    draft.target_id = action.origin;
     draft.subject_u64 = u64::from(action.subject);
     draft.u64_aux = action.window;
     draft.u32_0 = action.subject;
     draft.u32_1 = action.modifiers.bits();
     draft.u32_2 = node.index();
     draft.u32_3 = node.generation();
-    let _ = entity_to_u64(canvas);
     Some((draft, out))
 }
 
@@ -459,22 +446,20 @@ struct UIAction {
     key: UIEventKey,
     modifiers: UIActionModifiers,
     payload: UIActionPayload,
-    origin: UIElementId,
+    origin: Entity,
 }
 
 #[derive(Clone, Copy)]
 struct BorrowedSource<'a> {
     node: Entity,
-    element: UIElementId,
     authored_id: &'a str,
-    collection: Option<(UIElementId, &'a crate::UISelectionKey)>,
+    collection: Option<(Entity, &'a crate::UISelectionKey)>,
 }
 
 impl<'a> From<&'a UIActionSource> for BorrowedSource<'a> {
     fn from(source: &'a UIActionSource) -> Self {
         Self {
             node: source.node,
-            element: source.element,
             authored_id: &source.authored_id,
             collection: source.collection.as_ref().map(|(view, key)| (*view, key)),
         }
@@ -499,38 +484,43 @@ fn deliver_source_to_queue(
     )
 }
 
-fn deliver_node_to_queue(
-    queue: &mut EngineEventQueue,
-    scratch_arena: &mut Vec<u8>,
-    world: &acacia_ecs::World,
-    instance: &crate::mounted::MountedUIInstance,
-    node: Entity,
-    action: &UIAction,
-    dispatch_phase: UIDispatchPhase,
-    staging: &[u8],
-) -> bool {
-    let collection_root = instance.projected_item(node).and_then(|(view_idx, item)| {
-        let projection = instance.collections.projection(view_idx)?;
-        let root = projection.mounted[item].1.root;
-        let view_element = instance.identify(instance.collection_views[view_idx].element);
-        let guard = world.get::<crate::components::UIElement>(root)?;
-        Some((view_element, guard))
-    });
-    let collection = collection_root
-        .as_ref()
-        .and_then(|(view_element, guard)| Some((*view_element, guard.item_key.as_ref()?)));
-    let element_guard = world.get::<crate::components::UIElement>(node);
-    let authored_id = element_guard
-        .as_deref()
-        .and_then(crate::components::UIElement::authored_id)
-        .unwrap_or("");
-    let target = BorrowedSource {
-        node,
-        element: instance.identify(node),
-        authored_id,
-        collection,
-    };
-    deliver_borrowed_to_queue(queue, scratch_arena, target, action, dispatch_phase, staging)
+impl UIActionSink<'_> {
+    fn deliver_node(
+        &mut self,
+        world: &acacia_ecs::World,
+        instance: &crate::mounted::MountedUIInstance,
+        action: &UIAction,
+    ) -> bool {
+        let node = action.origin;
+        let collection_root = instance.projected_item(node).and_then(|(view_idx, item)| {
+            let projection = instance.collections.projection(view_idx)?;
+            let root = projection.mounted[item].1.root;
+            let view_element = instance.collection_views[view_idx].element;
+            let guard = world.get::<crate::components::UIElement>(root)?;
+            Some((view_element, guard))
+        });
+        let collection = collection_root
+            .as_ref()
+            .and_then(|(view_element, guard)| Some((*view_element, guard.item_key.as_ref()?)));
+        let element_guard = world.get::<crate::components::UIElement>(node);
+        let authored_id = element_guard
+            .as_deref()
+            .and_then(crate::components::UIElement::authored_id)
+            .unwrap_or("");
+        let target = BorrowedSource {
+            node,
+            authored_id,
+            collection,
+        };
+        deliver_borrowed_to_queue(
+            self.queue,
+            &mut self.scratch_arena,
+            target,
+            action,
+            UIDispatchPhase::Target,
+            &self.staging,
+        )
+    }
 }
 
 fn deliver_borrowed_to_queue(
@@ -549,7 +539,7 @@ fn deliver_borrowed_to_queue(
         DeliveryTarget {
             frame: queue.frame(),
             sequence: queue.next_cursor(),
-            current_target: source.element,
+            current_target: source.node,
             target: source,
             dispatch_phase,
         },
@@ -578,8 +568,8 @@ fn deliver_borrowed_to_queue(
             return false;
         }
         draft.source_entity = action.canvas;
-        draft.source_id = source.element.slot;
-        draft.target_id = action.origin.slot;
+        draft.source_id = entity_to_u64(source.node);
+        draft.target_id = entity_to_u64(action.origin);
         draft.subject_u64 = u64::from(action.key.subject);
         draft.u64_aux = action.window;
         draft.u32_0 = action.key.subject;
@@ -602,7 +592,7 @@ fn deliver_borrowed_to_queue(
 struct DeliveryTarget<'a> {
     frame: u64,
     sequence: u64,
-    current_target: UIElementId,
+    current_target: Entity,
     target: BorrowedSource<'a>,
     dispatch_phase: UIDispatchPhase,
 }
@@ -617,7 +607,7 @@ fn action_for_delivery(
         delivery.frame,
         delivery.sequence,
         action.window,
-        delivery.current_target,
+        entity_to_u64(delivery.current_target),
         action.key,
         action.modifiers,
         action.payload,
@@ -634,14 +624,14 @@ fn action_for_delivery(
                     UICollectionKey::text(text)
                 }
             };
-            (UIOptionElementId::some(view), UIOptionCollectionKey::some(key))
+            (entity_to_u64(view), UIOptionCollectionKey::some(key))
         }
-        None => (UIOptionElementId::none(), UIOptionCollectionKey::none()),
+        None => (0, UIOptionCollectionKey::none()),
     };
     let payload = copy_payload(action.payload, staging, &mut arena)?;
 
     let mut event = event;
-    event.origin = action.origin;
+    event.origin = entity_to_u64(action.origin);
     event.authored_id = authored_id;
     event.collection_view = collection_view;
     event.collection_key = collection_key;

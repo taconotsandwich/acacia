@@ -6,9 +6,8 @@ pub fn key_claims_are_reported_without_stopping_ui_navigation() {
     let (mut world, canvas) = navigation_world(PAGE);
     world.insert_resource(acacia_input::InputResource::new());
     let target = node_index(&world, canvas, "#target");
-    let element = self::canvas(&world, canvas).identify(target);
     with_canvas_mut(&mut world, canvas, |world, state| {
-        acacia_ui_mount::try_presentation_focus(world, state, None, canvas, element).unwrap();
+        acacia_ui_mount::try_presentation_focus(world, state, None, canvas, target).unwrap();
     });
     assert_eq!(report(&mut world), (true, Vec::new()));
 
@@ -40,8 +39,7 @@ pub fn bound_key_claims_update_the_gameplay_report() {
     let target = node_index(&world, canvas, "#target");
     for keys in ["*", "", "ArrowLeft", ""] {
         with_canvas_mut(&mut world, canvas, |world, state| {
-            let element = state.identify(target);
-            acacia_ui_mount::try_presentation_focus(world, state, None, canvas, element).unwrap();
+            acacia_ui_mount::try_presentation_focus(world, state, None, canvas, target).unwrap();
             acacia_ui_mount::set_presentation_binding(
                 world,
                 state,

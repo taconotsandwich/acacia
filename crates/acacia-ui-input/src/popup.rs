@@ -616,8 +616,8 @@ pub(super) fn invoke_command(
     );
     if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
         let action = DefaultAction::RunCommand {
-            invoker: state.identify(invoker),
-            target: state.identify(popup),
+            invoker,
+            target: popup,
             command,
         };
         super::default_action::hold(state, event, modifiers, action);
@@ -761,7 +761,6 @@ pub(super) fn submit_or_cancel(
     );
     // A submission a listener may cancel closes the popup once it has not.
     if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
-        let popup = state.identify(popup);
         super::default_action::hold(state, event, modifiers, DefaultAction::SubmitPopup { popup });
         return true;
     }

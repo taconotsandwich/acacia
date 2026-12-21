@@ -18,7 +18,6 @@ pub use crate::UICollectionRecord;
 pub use crate::UICommandError;
 pub use crate::UIDispatchPhase;
 pub use crate::UIDocumentInstanceId;
-pub use crate::UIElementId;
 pub use crate::UIElementRect;
 pub use crate::UIEvent;
 pub use crate::UIFillRule;

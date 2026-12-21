@@ -232,7 +232,7 @@ fn forward_text(session: &mut acacia_editor::session::EditorSession, event: Wind
     };
 }
 
-pub(super) fn is_live(snapshot: &UIPresentationSnapshot, element: UIElementId) -> bool {
+pub(super) fn is_live(snapshot: &UIPresentationSnapshot, element: Entity) -> bool {
     snapshot.element(element).is_some_and(|element| {
         element.visible.get()
             && element.enabled.get()

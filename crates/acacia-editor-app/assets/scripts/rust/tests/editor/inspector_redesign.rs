@@ -41,12 +41,11 @@ fn popup_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
         .is_open_popup(node)
 }
 
-fn focused_element(app: &App) -> Option<acacia_ui_api::UIElementId> {
+fn focused_element(app: &App) -> Option<acacia_core::Entity> {
     app.world
         .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
-        .get()
 }
 
 #[test]

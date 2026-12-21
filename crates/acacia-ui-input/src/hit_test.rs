@@ -47,7 +47,7 @@ pub(super) fn release_lands(
 /// Whether `node` is still an element input may be addressed to: in the tree
 /// the interaction started on, and not inside a disabled control.
 pub(super) fn node_accepts_input(world: &World, state: &MountedUIInstance, node: Entity) -> bool {
-    state.resolve_entity(world, node).is_ok() && {
+    state.resolve(world, node).is_ok() && {
         let views = UIWorldViews::new(world);
         !is_within_disabled_control(views.tree(state), node)
     }

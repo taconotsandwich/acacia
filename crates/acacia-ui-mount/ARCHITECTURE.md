@@ -57,7 +57,7 @@ Package: `acacia-ui`. Zone: runtime.
    closed `UICommandError` set.
 3. Missing packages, schema versions or extensions refuse mount whole
    (`UIPackageRefusal`). A canvas given another document mounts it afresh;
-   `UIElementId` handles issue once per mount, earlier-mount ones refused.
+   each mount spawns fresh ECS entities, so earlier-mount handles are refused.
 4. Popups project element entities without copying or reparenting subgraphs.
    Unanchored `<dialog>` keeps CSS top-layer positioning; modal `<dialog>`
    adds a viewport `::backdrop`. A closed authored popup is hidden by the
@@ -72,10 +72,10 @@ Package: `acacia-ui`. Zone: runtime.
 8. Container queries, then `anchor()` insets, settle by repeated layout passes;
    what never settles is reported, not cut off by an iteration cap.
 9. Semantics share paint/hit-test `display` and `visibility` gating
-   (`UITreeView::is_shown`). Each `UIElementId` maps to an opaque `WindowAccessibilityNodeId` on
-   `UIDocumentStore`, retired with its generation. An `inert` subtree
-   leaves the tree, as does all outside an open modal popup; a canvas a
-   host modal scope covers publishes nothing.
+   (`UITreeView::is_shown`). Each element `Entity` maps to an opaque
+   `WindowAccessibilityNodeId` on `UIDocumentStore`, retired with its
+   generation. An `inert` subtree leaves the tree, as does all outside an
+   open modal popup; a canvas a host modal scope covers publishes nothing.
 10. Paint never samples an element's render texture directly: it is copied
     once a frame before paint and paint reads the copy.
 11. A non-empty `title` creates one internal `popover="hint"` under the

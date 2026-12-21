@@ -1,9 +1,8 @@
 use super::*;
 use acacia_animation3d_editor::montage_authoring::{Montage, MontageEditorSnapshot, PlaybackStop, SlotReplacement};
-use acacia_core::Asset;
+use acacia_core::{Asset, Entity};
 use acacia_curve::Ease;
 use acacia_editor::session::EditorSession;
-use acacia_ui_api::UIElementId;
 use acacia_ui_script::UIPresentationCommands;
 
 use super::skeletal_clip::rig;
@@ -75,7 +74,7 @@ impl Panel {
         self.temp.path().join("project").join(self.view().source_path)
     }
 
-    fn element(&self, id: &str) -> UIElementId {
+    fn element(&self, id: &str) -> Entity {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document
@@ -83,7 +82,7 @@ impl Panel {
             .unwrap_or_else(|| panic!("no element {id}"))
     }
 
-    fn row(&self, collection: &str, key: &str, id: &str) -> UIElementId {
+    fn row(&self, collection: &str, key: &str, id: &str) -> Entity {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document
@@ -96,7 +95,7 @@ impl Panel {
             .unwrap_or_else(|| panic!("no element {id} in row {key} of {collection}"))
     }
 
-    fn text_of(&self, element: UIElementId) -> String {
+    fn text_of(&self, element: Entity) -> String {
         let store = self.app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_text(&self.app.world, store.get(self.entity).unwrap(), element).unwrap()
     }
@@ -110,7 +109,7 @@ impl Panel {
     }
 
     /// The panel scrolled to show `element`, and where the middle of it is then.
-    fn reveal(&mut self, element: UIElementId) -> [f32; 2] {
+    fn reveal(&mut self, element: Entity) -> [f32; 2] {
         let panel = self.element("montage-panel");
         self.scroll(panel, 0.0);
         let offset = self.rect(element).y - self.rect(panel).y - 8.0;
@@ -119,7 +118,7 @@ impl Panel {
         [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     }
 
-    fn scroll(&mut self, panel: UIElementId, offset: f32) {
+    fn scroll(&mut self, panel: Entity, offset: f32) {
         self.app
             .world
             .resource_mut::<UIPresentationCommands>()
@@ -127,13 +126,13 @@ impl Panel {
         run_until_idle(&mut self.app);
     }
 
-    fn rect(&self, element: UIElementId) -> acacia_ui_api::UIElementRect {
+    fn rect(&self, element: Entity) -> acacia_ui_api::UIElementRect {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap()
     }
 
-    fn click(&mut self, element: UIElementId) {
+    fn click(&mut self, element: Entity) {
         let point = self.reveal(element);
         click_at(&mut self.app, point);
     }
@@ -147,7 +146,7 @@ impl Panel {
     }
 
     /// Clicks into the field, replaces what it holds and presses Enter.
-    fn fill_element(&mut self, element: UIElementId, value: &str) {
+    fn fill_element(&mut self, element: Entity, value: &str) {
         self.click(element);
         viewport::keys(&mut self.app, &[("End", true), ("End", false)]);
         viewport::keys(

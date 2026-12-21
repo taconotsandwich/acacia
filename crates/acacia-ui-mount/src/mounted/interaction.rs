@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_text::TextSelection;
-use acacia_ui_api::{UIActionModifiers, UIElementId, UIPointerFacts, UIPointerId};
+use acacia_ui_api::{UIActionModifiers, UIPointerFacts, UIPointerId};
 
 /// What one canvas's drag is doing.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -41,7 +41,6 @@ pub(crate) struct TypedField {
 /// published, and where the selection stood before the first move.
 pub(crate) struct PendingTextSelection {
     pub control: Entity,
-    pub id: UIElementId,
     pub before: TextSelection,
     pub edited: bool,
 }
@@ -49,7 +48,7 @@ pub(crate) struct PendingTextSelection {
 #[derive(Clone, Copy, Debug)]
 pub struct SplitGrab {
     pub pointer: UIPointerId,
-    pub element: UIElementId,
+    pub element: Entity,
     pub offset: f32,
     pub initial_value: f32,
 }
@@ -97,7 +96,7 @@ pub struct HeldDefault {
 pub enum DefaultAction {
     /// A click's activation behaviour: invoke `target` as the click would.
     Activate {
-        target: UIElementId,
+        target: Entity,
         /// The clicking pointer; none for a click keys or assistive
         /// technology made.
         pointer: Option<PointerActivation>,
@@ -109,15 +108,15 @@ pub enum DefaultAction {
     },
     /// Submit a field's form implicitly (HTML §4.10.21.2), the default of
     /// Enter in the field.
-    ImplicitSubmit { field: UIElementId },
+    ImplicitSubmit { field: Entity },
     /// Close the popup a button inside it submitted.
-    SubmitPopup { popup: UIElementId },
+    SubmitPopup { popup: Entity },
     /// Reset a form (HTML §4.10.21.4).
-    ResetForm { form: UIElementId },
+    ResetForm { form: Entity },
     /// Run a built-in command (HTML §4.10.6) that `invoker` names at `target`.
     RunCommand {
-        invoker: UIElementId,
-        target: UIElementId,
+        invoker: Entity,
+        target: Entity,
         command: String,
     },
 }
@@ -136,11 +135,8 @@ pub struct PointerActivation {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PreActivation {
     /// A checkbox the click flipped, and whether it was checked before.
-    Toggle { control: UIElementId, was_checked: bool },
+    Toggle { control: Entity, was_checked: bool },
     /// A radio the click checked, and the member of its group that was
     /// checked before, if one was.
-    Radio {
-        control: UIElementId,
-        previous: Option<UIElementId>,
-    },
+    Radio { control: Entity, previous: Option<Entity> },
 }

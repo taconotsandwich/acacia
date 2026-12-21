@@ -424,7 +424,7 @@ fn attaching_a_source_registers_it_and_repaints_the_element() {
     let id = harness.attached(canvas, surface).expect("the element presents one");
     let store = harness.world.get_resource::<UIDocumentStore>().expect("installed");
     let instance = store.get(canvas).expect("mounted");
-    assert_eq!(id.element, instance.identify(surface));
+    assert_eq!(id.element, surface);
     assert_eq!(id.window, instance.target_window);
     assert!(
         harness
@@ -522,8 +522,8 @@ fn a_fresh_mount_with_the_same_generation_replaces_its_attachment_rows() {
     let after_node = harness.nodes_with_tag(canvas, FIXTURE_TAG)[0];
     harness.run();
     let after = harness.attached(canvas, after_node).unwrap();
-    assert_eq!(before.element.generation, after.element.generation);
-    assert_ne!(before.element.slot, after.element.slot);
+    assert_eq!(before.element.generation(), after.element.generation());
+    assert_ne!(before.element.index(), after.element.index());
     assert_eq!(harness.source_count(), 1);
     let calls = harness.take_calls();
     assert!(matches!(calls[0], Call::Unmount(element) if element.element == before.element));

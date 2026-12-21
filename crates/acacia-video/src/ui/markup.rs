@@ -35,8 +35,8 @@ pub(super) fn surface_id(
         .flatten()
         .filter(|id| !id.is_empty())
     {
-        Some(id) => VideoSurfaceId::authored(element.canvas, id),
-        None => VideoSurfaceId::positional(element.canvas, dom_position(world, element.canvas, element.node)),
+        Some(id) => VideoSurfaceId::authored(element.canvas, &id),
+        None => VideoSurfaceId::positional(element.canvas, dom_position(world, element.canvas, element.element)),
     }
 }
 
@@ -61,15 +61,15 @@ pub(super) fn authored_surface(
 ) -> AuthoredSurface {
     let attr = |name| elements.value(world, element, name).ok().flatten();
     AuthoredSurface {
-        src: attr("src").unwrap_or("").to_string(),
-        looping: attr("loop") == Some("true"),
-        autoplay: attr("autoplay") == Some("true"),
+        src: attr("src").unwrap_or_default(),
+        looping: attr("loop").as_deref() == Some("true"),
+        autoplay: attr("autoplay").as_deref() == Some("true"),
         speed: attr("playbackrate")
             .and_then(|s| s.parse::<f32>().ok())
             .filter(|speed| speed.is_finite())
             .unwrap_or(1.0),
-        poster: attr("poster").map(str::to_owned),
-        error_poster: attr("error-poster").map(str::to_owned),
+        poster: attr("poster"),
+        error_poster: attr("error-poster"),
         poster_when_stopped: attr("poster-when-stopped").map(|value| value == "true"),
     }
 }

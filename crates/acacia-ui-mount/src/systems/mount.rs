@@ -29,7 +29,7 @@ pub struct CanvasMount {
     /// The element that held focus here when a modal scope up on a host took
     /// the window's keys from this canvas, which focus goes back to once
     /// nothing covers it.
-    pub(crate) covered_focus: Option<acacia_ui_api::UIElementId>,
+    pub(crate) covered_focus: Option<Entity>,
 }
 
 impl CanvasMount {
@@ -180,7 +180,7 @@ pub(crate) fn place_with_motion(
         mount.placement = placement;
         let media = media_for_canvas(state, frame_context, preferences);
         if state.last_style_environment != Some(media) {
-            resolve_styles_with_motion(world, state, media, motion);
+            resolve_styles_with_motion(world, state, media, motion, false);
         }
     });
 }

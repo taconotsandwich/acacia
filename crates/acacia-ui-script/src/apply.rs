@@ -22,13 +22,13 @@ mod text_selection;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_events::{entity_to_u64, u64_to_entity};
 use std::sync::Arc;
 
 use acacia_ui_api::{
     UIBindingId, UIBindingReadback, UIBindingUpdate, UICommandError, UICommandListener, UICommandResult,
-    UICommandResultValue, UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIFocusDirection,
-    UIListenerCallback, UIPresentationCommand, UIPresentationCommandData, UIPresentationHit, UIPropertyId, UISliceRef,
-    UIValue,
+    UICommandResultValue, UICommandResultValueData, UIDocumentInstanceId, UIFocusDirection, UIListenerCallback,
+    UIPresentationCommand, UIPresentationCommandData, UIPresentationHit, UIPropertyId, UISliceRef, UIValue,
 };
 use acacia_window::WindowId;
 
@@ -129,52 +129,77 @@ fn apply_one(
 ) -> Result<UICommandResultValue, UICommandError> {
     use UIPresentationCommandData as Command;
     match data {
-        Command::ReadControlProperty(args) => property::get(world, store, args.element, args.property, out),
+        Command::ReadControlProperty(args) => {
+            property::get(world, store, u64_to_entity(args.element), args.property, out)
+        }
         Command::WriteControlProperty(args) => changed(property::set(
             world,
             store,
             stream,
-            args.element,
+            u64_to_entity(args.element),
             args.property,
             &args.value,
             arena,
         )),
-        Command::ClearControlProperty(args) => changed(property::clear(world, store, args.element, args.property)),
+        Command::ClearControlProperty(args) => changed(property::clear(
+            world,
+            store,
+            u64_to_entity(args.element),
+            args.property,
+        )),
         Command::TryFocusCollectionItem(args) => collection_focus::focus(world, store, stream, args, arena),
         Command::TryReplaceSelection(args) => text_selection::replace(world, store, stream, args, arena),
-        Command::TryGetTreeExpanded(args) => boolean_value(read(world, store, args.element, |world, state| {
-            super::tree::expanded(world, state, args, arena)
-        })),
-        Command::TrySetTreeExpanded(args) => changed(write(world, store, args.element, |world, state| {
-            super::tree::set_expanded(world, state, args, arena)
-        })),
-        Command::ReplaceDrawList(args) => changed(write(world, store, args.element, |world, state| {
-            super::draw::replace(world, state, args, arena)
-        })),
+        Command::TryGetTreeExpanded(args) => {
+            let element = u64_to_entity(args.element);
+            boolean_value(read(world, store, element, |world, state| {
+                super::tree::expanded(world, state, args, arena)
+            }))
+        }
+        Command::TrySetTreeExpanded(args) => {
+            let element = u64_to_entity(args.element);
+            changed(write(world, store, element, |world, state| {
+                super::tree::set_expanded(world, state, args, arena)
+            }))
+        }
+        Command::ReplaceDrawList(args) => {
+            let element = u64_to_entity(args.element);
+            changed(write(world, store, element, |world, state| {
+                super::draw::replace(world, state, args, arena)
+            }))
+        }
         Command::TryGetDocumentInstance(_)
         | Command::TryFindElement(_)
         | Command::TryFindCollectionItem(_)
         | Command::TryGetCollectionCount(_)
         | Command::ResolveState(_) => super::query::apply(world, store, arena, data),
         Command::FindAll(args) => super::query::find_all(world, store, arena, out, args),
-        Command::TryGetState(args) => boolean_value(read(world, store, args.element, |world, state| {
-            state.custom_state(world, args.element, args.state).map_err(refusal)
-        })),
-        Command::TrySetState(args) => changed(write(world, store, args.element, |world, state| {
-            state
-                .write_custom_state(world, args.element, args.state, args.enabled.get())
-                .map_err(refusal)
-        })),
-        Command::TrySetClass(args) => changed(write(world, store, args.element, |world, state| {
-            set_presentation_class(
-                world,
-                state,
-                args.element,
-                arena_text(arena, args.class)?,
-                args.enabled.get(),
-            )
-        })),
-        Command::TryFocus(args) => focus_element(world, store, stream, args.element),
+        Command::TryGetState(args) => {
+            let element = u64_to_entity(args.element);
+            boolean_value(read(world, store, element, |world, state| {
+                state.custom_state(world, element, args.state).map_err(refusal)
+            }))
+        }
+        Command::TrySetState(args) => {
+            let element = u64_to_entity(args.element);
+            changed(write(world, store, element, |world, state| {
+                state
+                    .write_custom_state(world, element, args.state, args.enabled.get())
+                    .map_err(refusal)
+            }))
+        }
+        Command::TrySetClass(args) => {
+            let element = u64_to_entity(args.element);
+            changed(write(world, store, element, |world, state| {
+                set_presentation_class(
+                    world,
+                    state,
+                    element,
+                    arena_text(arena, args.class)?,
+                    args.enabled.get(),
+                )
+            }))
+        }
+        Command::TryFocus(args) => focus_element(world, store, stream, u64_to_entity(args.element)),
         Command::ClearFocus(args) => clear_window_focus(world, store, stream, window_canvases(order, args.window)),
         Command::MoveFocus(args) => move_window_focus(
             world,
@@ -189,9 +214,21 @@ fn apply_one(
         Command::TryGetBinding(args) => get_binding(store, args.document_instance, args.binding, out),
         Command::ApplyBindings(args) => apply_binding_batch(world, store, args.document_instance, args.updates, arena),
         Command::HitTestWindow(args) => hit_value(hit_test(world, store, args.window, [args.window_x, args.window_y])),
-        Command::TryOpenPopup(args) => open_popup(world, store, stream, args.popup, args.anchor.get()),
-        Command::TryOpenModal(args) => open_modal(world, store, stream, args.popup, args.anchor.get()),
-        Command::TryClosePopup(args) => close_popup(world, store, stream, args.element),
+        Command::TryOpenPopup(args) => open_popup(
+            world,
+            store,
+            stream,
+            u64_to_entity(args.popup),
+            (args.anchor != 0).then(|| u64_to_entity(args.anchor)),
+        ),
+        Command::TryOpenModal(args) => open_modal(
+            world,
+            store,
+            stream,
+            u64_to_entity(args.popup),
+            (args.anchor != 0).then(|| u64_to_entity(args.anchor)),
+        ),
+        Command::TryClosePopup(args) => close_popup(world, store, stream, u64_to_entity(args.element)),
         Command::ReplaceCollection(args) => replace_collection(
             world,
             store,
@@ -209,19 +246,23 @@ fn apply_one(
             arena,
         ),
         Command::AddEventListener(args) => add_event_listener(world, store, arena, args, callbacks),
-        Command::RemoveEventListener(args) => boolean_value(write(world, store, args.element, |world, state| {
-            state.resolve(world, args.element)?;
-            Ok(state.remove_event_listener(world, args.element, args.listener))
-        })),
+        Command::RemoveEventListener(args) => {
+            let element = u64_to_entity(args.element);
+            boolean_value(write(world, store, element, |world, state| {
+                state.resolve(world, element)?;
+                Ok(state.remove_event_listener(world, element, args.listener))
+            }))
+        }
         Command::TryScrollIntoView(args) => {
-            let canvas = owner(world, store, args.element)?;
+            let element = u64_to_entity(args.element);
+            let canvas = owner(world, store, element)?;
             let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
             changed(try_presentation_scroll_into_view(
                 world,
                 state,
                 stream,
                 canvas,
-                args.element,
+                element,
                 args.block,
                 args.inline,
             ))
@@ -238,7 +279,7 @@ fn refusal(handle: UIHandleRefusal) -> UICommandError {
 fn read<T>(
     world: &World,
     store: &UIDocumentStore,
-    element: UIElementId,
+    element: Entity,
     read: impl FnOnce(&World, &MountedUIInstance) -> Result<T, UICommandError>,
 ) -> Result<T, UICommandError> {
     let canvas = owner(world, store, element)?;
@@ -260,11 +301,12 @@ fn add_event_listener(
     if !acacia_ui_api::is_dom_event_name(event_type) {
         return Err(UICommandError::TransactionRejected);
     }
-    write(world, store, args.element, |world, state| {
-        state.resolve(world, args.element)?;
+    let element = u64_to_entity(args.element);
+    write(world, store, element, |world, state| {
+        state.resolve(world, element)?;
         let callback = callbacks(args.callback).ok_or(UICommandError::TransactionRejected)?;
         state
-            .add_event_listener(world, args.element, event_type, args.options, callback)
+            .add_event_listener(world, element, event_type, args.options, callback)
             .map(|listener| UICommandResultValue::new(UICommandResultValueData::Listener(listener)))
     })
 }
@@ -273,7 +315,7 @@ fn add_event_listener(
 fn write<T>(
     world: &mut World,
     store: &mut UIDocumentStore,
-    element: UIElementId,
+    element: Entity,
     write: impl FnOnce(&mut World, &mut MountedUIInstance) -> Result<T, UICommandError>,
 ) -> Result<T, UICommandError> {
     let canvas = owner(world, store, element)?;
@@ -298,7 +340,7 @@ fn focus_element(
     world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
-    element: UIElementId,
+    element: Entity,
 ) -> Result<UICommandResultValue, UICommandError> {
     let canvas = owner(world, store, element)?;
     let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
@@ -310,8 +352,8 @@ fn open_popup(
     world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
-    element: UIElementId,
-    anchor: Option<UIElementId>,
+    element: Entity,
+    anchor: Option<Entity>,
 ) -> Result<UICommandResultValue, UICommandError> {
     let canvas = owner(world, store, element)?;
     let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
@@ -323,8 +365,8 @@ fn open_modal(
     world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
-    element: UIElementId,
-    anchor: Option<UIElementId>,
+    element: Entity,
+    anchor: Option<Entity>,
 ) -> Result<UICommandResultValue, UICommandError> {
     let canvas = owner(world, store, element)?;
     let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
@@ -336,7 +378,7 @@ fn close_popup(
     world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
-    element: UIElementId,
+    element: Entity,
 ) -> Result<UICommandResultValue, UICommandError> {
     let canvas = owner(world, store, element)?;
     let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
@@ -383,7 +425,9 @@ fn move_window_focus(
             continue;
         };
         if let Some(element) = move_presentation_focus(world, state, stream.as_deref_mut(), canvas, direction) {
-            return Ok(UICommandResultValue::new(UICommandResultValueData::Element(element)));
+            return Ok(UICommandResultValue::new(UICommandResultValueData::Element(
+                entity_to_u64(element),
+            )));
         }
     }
     Ok(UICommandResultValue::none())

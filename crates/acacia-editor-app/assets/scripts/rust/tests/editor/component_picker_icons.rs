@@ -2,12 +2,7 @@ use super::component_icons::{assert_icon, fixture_icon, item};
 use super::*;
 use acacia_api_desc::EditorIcons;
 
-fn project_target(
-    app: &App,
-    thread: &SessionThread,
-    entity: acacia_core::Entity,
-    key: &str,
-) -> acacia_ui_api::UIElementId {
+fn project_target(app: &App, thread: &SessionThread, entity: acacia_core::Entity, key: &str) -> acacia_core::Entity {
     let image = item(app, entity, "component-options", key, "component-option-icon-image");
     let container = item(app, entity, "component-options", key, "component-option-icon");
     let snapshot = thread.handle().read().snapshot;

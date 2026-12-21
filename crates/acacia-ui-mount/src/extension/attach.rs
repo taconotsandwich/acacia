@@ -4,7 +4,6 @@ use std::collections::BTreeMap;
 
 use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
-use acacia_ui_api::UIElementId;
 
 use crate::ecs_dom::UIWorldViews;
 use crate::mounted::UIDocumentStore;
@@ -14,7 +13,7 @@ use super::UIMountedExtensions;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UIExtensionElement {
     pub canvas: Entity,
-    pub element: UIElementId,
+    pub element: Entity,
     pub node: Entity,
 }
 
@@ -25,7 +24,7 @@ pub(super) struct AttachedRow {
 }
 
 struct CanvasAttachments {
-    root: UIElementId,
+    root: Entity,
     rows: Vec<AttachedRow>,
 }
 
@@ -70,7 +69,7 @@ impl UIExtensionAttachments {
         self.canvases.retain(|entity, attached| {
             let still_mounted = store
                 .get(*entity)
-                .is_some_and(|instance| instance.identify(instance.root()) == attached.root);
+                .is_some_and(|instance| instance.root() == attached.root);
             if !still_mounted {
                 departed.extend(attached.rows.iter().copied());
             }
@@ -98,7 +97,7 @@ impl UIExtensionAttachments {
                     extension,
                     element: UIExtensionElement {
                         canvas: entity,
-                        element: instance.identify(node),
+                        element: node,
                         node,
                     },
                 });
@@ -107,7 +106,7 @@ impl UIExtensionAttachments {
             self.canvases.insert(
                 entity,
                 CanvasAttachments {
-                    root: instance.identify(instance.root()),
+                    root: instance.root(),
                     rows,
                 },
             );

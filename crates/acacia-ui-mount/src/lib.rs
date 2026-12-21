@@ -25,11 +25,11 @@ pub use text_edit_queue::{UITextEditCommand, UITextEditQueue};
 pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
 pub use acacia_ui_api::{
     AbiType, UIActionCommand, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll,
-    UIBindingId, UICollectionFieldId, UICollectionId, UICommandError, UIDrawKind, UIElementId, UIElementRect,
-    UIEventId, UIEventKey, UIEventPhase, UIEventRecord, UIFillRule, UIFocusDirection, UIMessage, UIOptionElementId,
-    UIOptionValue, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPresentationHit,
-    UIPropertyId, UIPropertyValue, UIPropertyValueData, UIPropertyValueKind, UIScrollAlignment, UISelectionMode,
-    UIStateId, UIUnitScalar, UIValue, UIValueData,
+    UIBindingId, UICollectionFieldId, UICollectionId, UICommandError, UIDrawKind, UIElementRect, UIEventId, UIEventKey,
+    UIEventPhase, UIEventRecord, UIFillRule, UIFocusDirection, UIMessage, UIOptionValue, UIPointerButton,
+    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPresentationHit, UIPropertyId, UIPropertyValue,
+    UIPropertyValueData, UIPropertyValueKind, UIScrollAlignment, UISelectionMode, UIStateId, UIUnitScalar, UIValue,
+    UIValueData,
 };
 use acacia_ui_core::css_loader;
 pub use acacia_ui_core::{
@@ -50,7 +50,7 @@ pub use canvas::{
 pub use canvas_state::{UIDebugHighlight, UIDocumentAssets};
 pub use components::{
     SelectionStyle, UIComputedStyle, UIControlState, UIElement, UIHandleRefusal, UILayoutState, UIPartStyles, UIText,
-    UITextState, VectorImageSource, element_id_to_entity, entity_to_element_id, register_ui_element_components,
+    UITextState, VectorImageSource, register_ui_element_components,
 };
 pub use ecs_dom::{UITreeView, UIWorldViews};
 pub use element_image::{

@@ -9,11 +9,11 @@ use acacia_ui_api::{
 use acacia_ui_mount::action_events::UI_RETAINED_ACTION_FRAMES;
 
 /// Report one click on the stream the way the input pass reports one.
-fn push_click(world: &mut World, canvas: Entity, source: UIElementId) {
+fn push_click(world: &mut World, canvas: Entity, source: Entity) {
     let pushed = world.resource_mut::<acacia_events::EngineEventQueue>().push_ui_action(
         canvas,
         acacia_ui_mount::UIActionSource {
-            element: source,
+            node: source,
             ..Default::default()
         },
         WINDOW,
@@ -25,14 +25,14 @@ fn push_click(world: &mut World, canvas: Entity, source: UIElementId) {
 }
 
 /// Report one text change carrying `text`.
-fn push_text(world: &mut World, canvas: Entity, source: UIElementId, text: &str) {
+fn push_text(world: &mut World, canvas: Entity, source: Entity, text: &str) {
     let queue = world.resource_mut::<acacia_events::EngineEventQueue>();
     let mut sink = acacia_ui_mount::action_events::UIActionSink::new(queue);
     let text = sink.push_text(text).expect("the frame arena holds the text");
     let pushed = sink.push(
         canvas,
         acacia_ui_mount::UIActionSource {
-            element: source,
+            node: source,
             ..Default::default()
         },
         WINDOW,
@@ -64,7 +64,7 @@ fn row_context_survives_retirement_of_the_producing_frame() {
     assert!(sink.push(
         canvas,
         acacia_ui_mount::UIActionSource {
-            element: source,
+            node: source,
             authored_id: "field-value".to_owned(),
             collection: Some((
                 source,

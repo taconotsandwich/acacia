@@ -201,47 +201,6 @@ impl UIKeywordId {
     }
 }
 
-crate::abi_record! {
-    /// Identity of one mounted element.
-    ///
-    /// `slot` indexes the mounted identity table whose internal key is the
-    /// full collision-free authored tuple: document instance, component
-    /// instance path, and authored identifier. `generation` distinguishes
-    /// successive occupants of the same slot, so a stale handle is rejected
-    /// instead of addressing an unrelated element.
-    pub struct UIElementId {
-        /// Index into the mounted identity table.
-        pub slot: u64,
-        /// Mount generation of the occupant this identity refers to.
-        pub generation: u32,
-        /// Reserved; always zero.
-        pub reserved: crate::abi::UIReserved32,
-    }
-}
-
-impl UIElementId {
-    /// The identity no mounted element ever has.
-    pub const NONE: Self = Self {
-        slot: 0,
-        generation: 0,
-        reserved: crate::abi::UIReserved32::ZERO,
-    };
-
-    /// Identity of the occupant of `slot` at `generation`.
-    pub const fn new(slot: u64, generation: u32) -> Self {
-        Self {
-            slot,
-            generation,
-            reserved: crate::abi::UIReserved32::ZERO,
-        }
-    }
-
-    /// Whether this is the reserved empty identity.
-    pub const fn is_none(self) -> bool {
-        self.slot == 0 && self.generation == 0
-    }
-}
-
 #[cfg(test)]
 #[path = "tests/ids/mod.rs"]
 mod tests;

@@ -8,7 +8,6 @@
 use acacia_core::{Entity, Rect};
 use acacia_text::Direction;
 use acacia_text::{ShapedLine, TextAffinity, TextFieldState, TextSelection, clamp_grapheme_boundary};
-use acacia_ui_api::UIElementId;
 use acacia_ui_style::Transform;
 use acacia_window::{
     WindowAccessibilityActions, WindowAccessibilityNode, WindowAccessibilityNodeId, WindowAccessibilityRole,
@@ -44,7 +43,7 @@ struct BuiltRun {
 pub(super) fn build_field_text_runs(
     view: UITreeView<'_, '_>,
     state: &MountedUIInstance,
-    owner: UIElementId,
+    owner: Entity,
     control: Entity,
     node_bounds: [f32; 4],
     origin: [f32; 2],

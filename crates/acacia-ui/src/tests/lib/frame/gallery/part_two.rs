@@ -71,16 +71,16 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     );
     app.update();
 
-    let (elem, node_idx) = {
+    let node_idx = {
         let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         let idx = state.query_selector(&app.world, "#badge").unwrap();
         assert_eq!(state.style(&app.world, idx).opacity, 0.25);
-        (state.identify(idx), idx)
+        idx
     };
 
     UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, state| {
-        set_presentation_class(world, state, elem, "dim", true).unwrap();
+        set_presentation_class(world, state, node_idx, "dim", true).unwrap();
     })
     .unwrap();
     app.update();
@@ -95,7 +95,7 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     );
 
     UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, state| {
-        set_presentation_class(world, state, elem, "featured", true).unwrap();
+        set_presentation_class(world, state, node_idx, "featured", true).unwrap();
     })
     .unwrap();
     app.update();
@@ -110,7 +110,7 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     );
 
     UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, state| {
-        set_presentation_class(world, state, elem, "featured", false).unwrap();
+        set_presentation_class(world, state, node_idx, "featured", false).unwrap();
     })
     .unwrap();
     app.update();
@@ -125,7 +125,7 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     );
 
     UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, state| {
-        set_presentation_class(world, state, elem, "dim", false).unwrap();
+        set_presentation_class(world, state, node_idx, "dim", false).unwrap();
     })
     .unwrap();
     app.update();
@@ -312,18 +312,14 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
     );
     app.update();
 
-    let (hud, email, email_elem) = {
+    let (hud, email) = {
         let store = app.world.resource::<UIDocumentStore>();
         let st = store.get(entity).unwrap();
         let email = st.query_selector(&app.world, "#email").unwrap();
-        (
-            st.query_selector(&app.world, "#hud").unwrap(),
-            email,
-            st.identify(email),
-        )
+        (st.query_selector(&app.world, "#hud").unwrap(), email)
     };
     UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, state| {
-        try_presentation_focus(world, state, None, entity, email_elem).unwrap();
+        try_presentation_focus(world, state, None, entity, email).unwrap();
     })
     .unwrap();
     app.update();

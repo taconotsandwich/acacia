@@ -61,12 +61,11 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
     let add = |h: &mut UIAppHarness, node: Entity, events: &[&str], stop: bool| {
         let canvas = h.canvas;
         UIDocumentStore::with_instance_mut(&mut h.app.world, canvas, |world, state| {
-            let el = state.identify(node);
             for &event_type in events {
                 state
                     .add_event_listener(
                         world,
-                        el,
+                        node,
                         event_type,
                         acacia_ui_api::UIListenerOptions {
                             capture: false.into(),
@@ -442,14 +441,12 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
             passive: true.into(),
             once: false.into(),
         };
-        let tr_el = state.identify(tr_node);
         for event_type in ["transitionstart", "transitionend", "transitioncancel"] {
             state
-                .add_event_listener(world, tr_el, event_type, options, Arc::new(NoopListener))
+                .add_event_listener(world, tr_node, event_type, options, Arc::new(NoopListener))
                 .unwrap();
         }
         for node in [multi_node, frac_node, single_node, neg_node] {
-            let el = state.identify(node);
             for event_type in [
                 "animationstart",
                 "animationiteration",
@@ -457,7 +454,7 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
                 "animationcancel",
             ] {
                 state
-                    .add_event_listener(world, el, event_type, options, Arc::new(NoopListener))
+                    .add_event_listener(world, node, event_type, options, Arc::new(NoopListener))
                     .unwrap();
             }
         }

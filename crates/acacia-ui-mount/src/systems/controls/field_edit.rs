@@ -44,19 +44,16 @@ pub fn apply_op(
     };
     if change.selection_moved {
         let edited = change.value.is_some();
-        let id = state.identify(control);
         match state
             .pending_text_selections
             .iter_mut()
             .find(|pending| pending.control == control)
         {
             Some(pending) => {
-                pending.id = id;
                 pending.edited |= edited;
             }
             None => state.pending_text_selections.push(PendingTextSelection {
                 control,
-                id,
                 before,
                 edited,
             }),

@@ -7,11 +7,12 @@
 
 use std::ops::Range;
 
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UIBool, UICollectionKey, UICommandError, UICommandResultValue, UICommandResultValueData, UIElementId,
-    UILengthPercentage, UILengthPercentageUnit, UIPropertyAccess, UIPropertyId, UIPropertyValue, UIPropertyValueData,
-    UISliceRef, UIStateProperty, UIStringRef, UITextRange,
+    UIBool, UICollectionKey, UICommandError, UICommandResultValue, UICommandResultValueData, UILengthPercentage,
+    UILengthPercentageUnit, UIPropertyAccess, UIPropertyId, UIPropertyValue, UIPropertyValueData, UISliceRef,
+    UIStateProperty, UIStringRef, UITextRange,
 };
 use acacia_value::Value;
 
@@ -53,7 +54,7 @@ fn row(
 pub(super) fn get(
     world: &World,
     store: &UIDocumentStore,
-    element: UIElementId,
+    element: Entity,
     property: UIPropertyId,
     out: &mut UIMessageArena,
 ) -> Result<UICommandResultValue, UICommandError> {
@@ -68,7 +69,7 @@ pub(super) fn get(
 fn state_value(
     world: &World,
     store: &UIDocumentStore,
-    element: UIElementId,
+    element: Entity,
     property: UIPropertyId,
     out: &mut UIMessageArena,
 ) -> Result<Option<UIPropertyValueData>, UICommandError> {
@@ -153,7 +154,7 @@ pub(super) fn set(
     world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
-    element: UIElementId,
+    element: Entity,
     property: UIPropertyId,
     value: &UIPropertyValue,
     arena: &[u8],
@@ -167,7 +168,7 @@ fn set_state(
     world: &mut World,
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
-    element: UIElementId,
+    element: Entity,
     row: &UIStateProperty,
     value: &UIPropertyValue,
     arena: &[u8],
@@ -283,7 +284,7 @@ fn set_state(
 pub(super) fn clear(
     world: &mut World,
     store: &mut UIDocumentStore,
-    element: UIElementId,
+    element: Entity,
     property: UIPropertyId,
 ) -> Result<bool, UICommandError> {
     let _ = row(property, UIPropertyAccess::CLEAR, UICommandError::PropertyNotWritable)?;

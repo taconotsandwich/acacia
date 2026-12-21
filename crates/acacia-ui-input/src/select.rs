@@ -425,13 +425,12 @@ pub(super) fn keyboard(
         }
         control::set_active(world, state, select, Some(option));
         if up {
-            let handle = state.identify(option);
             let _ = acacia_ui_mount::try_presentation_scroll_into_view(
                 world,
                 state,
                 stream.as_deref_mut(),
                 canvas,
-                handle,
+                option,
                 acacia_ui_api::UIScrollAlignment::Nearest,
                 acacia_ui_api::UIScrollAlignment::Nearest,
             );

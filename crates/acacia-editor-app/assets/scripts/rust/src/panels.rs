@@ -4,9 +4,10 @@
 //! runs where the shell's own panels run the same step, and a panel answers
 //! only for its own elements, popups and actions.
 
+use acacia_core::Entity;
 use acacia_editor::{dock::controller::DockWindow, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionId, UIDocumentInstanceId, UIElementId};
+use acacia_ui_api::{UIActionId, UIDocumentInstanceId};
 use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowInputFrames, WindowMenu, Windows};
 
@@ -24,7 +25,7 @@ pub trait ShellPanel: Send + Sync {
     fn dock_panel(&self) -> &'static str;
 
     /// The elements it found in this snapshot, which the document grants it.
-    fn poll(&mut self, _snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
+    fn poll(&mut self, _snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
         Vec::new()
     }
 
@@ -54,7 +55,7 @@ pub trait ShellPanel: Send + Sync {
     }
 
     /// The reference field `event` opens, and the element its popup anchors to.
-    fn reference_field(&self, _event: &UIEvent, _session: &SessionHandle) -> Option<(ReferenceField, UIElementId)> {
+    fn reference_field(&self, _event: &UIEvent, _session: &SessionHandle) -> Option<(ReferenceField, Entity)> {
         None
     }
 

@@ -3,13 +3,14 @@ use std::collections::HashMap;
 use crate::pose_layers::{PoseLayerKind, PoseLayerRow, pose_layer_stack};
 use crate::pose_preview::{ANIMATION_GRAPH_DOMAIN_KEY, PoseMaskView};
 use crate::session::PoseMaskEditing;
+use acacia_core::Entity;
 use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_graph_editor::session::GraphEditing;
 #[cfg(feature = "graph")]
 use acacia_graph_editor::snapshot::GraphSnapshot;
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
+use acacia_ui_api::UIDocumentInstanceId;
 use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
@@ -20,7 +21,7 @@ use acacia_editor_ui::presentation::{flag, text};
 pub(super) struct Drafts {
     /// What each field started from and holds now.
     held: HashMap<String, (String, String)>,
-    replacements: Vec<(UIElementId, String)>,
+    replacements: Vec<(Entity, String)>,
 }
 
 impl Drafts {

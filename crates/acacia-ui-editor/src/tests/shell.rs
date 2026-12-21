@@ -39,11 +39,12 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
         let state = store.get(canvas).unwrap();
         let node = state.find_authored_node(&app.world, "box").unwrap();
         let source = acacia_ui_mount::UIActionSource::new(&app.world, state, node);
+        let source_bits = (u64::from(source.node.generation()) << 32) | u64::from(source.node.index());
         let mut record = acacia_ui_api::UIEventRecord::new(
             0,
             0,
             0,
-            source.element,
+            source_bits,
             acacia_ui_api::UIEventId::Reset.at(acacia_ui_api::UIEventPhase::End),
             acacia_ui_api::UIActionModifiers::EMPTY,
             acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::None),

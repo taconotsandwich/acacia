@@ -37,7 +37,8 @@ html, body { margin: 0; padding: 0; }
         .find(|record| record.event.what() == (UIEventId::Click, UIEventPhase::End))
         .unwrap();
     assert_eq!(
-        click.event.source, label,
+        click.event.source,
+        acacia_events::entity_to_u64(label),
         "pointer actions retain the actual hit element"
     );
     let commands = actions
@@ -45,7 +46,7 @@ html, body { margin: 0; padding: 0; }
         .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
         .collect::<Vec<_>>();
     assert_eq!(commands.len(), 1);
-    assert_eq!(commands[0].event.source, owner);
+    assert_eq!(commands[0].event.source, acacia_events::entity_to_u64(owner));
     assert_eq!(
         commands[0].event.payload.data().unwrap(),
         UIActionPayloadData::Command(UIActionCommand {
@@ -101,14 +102,15 @@ span { display: block; width: 100px; height: 40px; }
         .iter()
         .find(|record| record.event.what() == (UIEventId::Click, UIEventPhase::End))
         .unwrap();
-    assert_eq!(click.event.source, label);
+    assert_eq!(click.event.source, acacia_events::entity_to_u64(label));
     let actions2 = stream.ui_actions();
     let command = actions2
         .iter()
         .find(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
         .unwrap();
     assert_eq!(
-        command.event.source, item,
+        command.event.source,
+        acacia_events::entity_to_u64(item),
         "gameplay can identify the invoked collection row"
     );
 }

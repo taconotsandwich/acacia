@@ -202,7 +202,7 @@ pub fn writable(
     element: Entity,
     target: CompiledBindingTarget,
 ) -> Result<(), UICommandError> {
-    if state.resolve_entity(world, element).is_err() {
+    if state.resolve(world, element).is_err() {
         return Err(UICommandError::UnknownElement);
     }
     let Some(el) = world.get::<UIElement>(element) else {

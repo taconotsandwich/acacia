@@ -16,8 +16,8 @@ use acacia_scripting_build::script_test_assembly::{ScriptTestAssemblyPaths, buil
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_ui::UIPlugin;
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayload, UIActionPayloadData, UICollectionId, UIElementId, UIEventId, UIEventPhase,
-    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UICollectionId, UIEventId, UIEventPhase, UIPointerButton,
+    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
 };
 use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
 use acacia_ui_core::{CompiledUIDocument, CompiledUIDocumentLoader};
@@ -225,7 +225,7 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
 
 /// One click on `element` of `canvas`, reported the way the input pass reports
 /// one.
-fn click(app: &mut App, canvas: Entity, element: UIElementId) {
+fn click(app: &mut App, canvas: Entity, element: Entity) {
     let facts = UIPointerFacts {
         pointer: UIPointerId::new(1),
         pointer_type: UIPointerType::Mouse,
@@ -241,7 +241,7 @@ fn click(app: &mut App, canvas: Entity, element: UIElementId) {
     assert!(app.world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
         UIActionSource {
-            element,
+            node: element,
             ..Default::default()
         },
         SECONDARY.0,

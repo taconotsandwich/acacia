@@ -33,7 +33,7 @@ pub(crate) fn type_field(
 ) {
     {
         UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, document| {
-            acacia_ui_mount::set_presentation_text(world, document, source.element, value).unwrap();
+            acacia_ui_mount::set_presentation_text(world, document, source.node, value).unwrap();
             let world_ref = &*world;
             let mut queue = world_ref
                 .resources()

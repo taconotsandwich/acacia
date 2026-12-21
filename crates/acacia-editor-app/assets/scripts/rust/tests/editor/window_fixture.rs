@@ -3,12 +3,12 @@
 //! window to the same behavior.
 
 use super::*;
+use acacia_core::Entity;
 use acacia_editor_host::managed_editor::{
     fixture::{build_fixture_assembly, managed_editor_dir},
     presentation::EditorDeclarationSnapshot,
 };
 use acacia_editor_ui::{authoring::EditorAuthoring, dock::EditorDock};
-use acacia_ui_api::UIElementId;
 
 #[derive(Clone, Copy)]
 pub(super) enum Backend {
@@ -48,7 +48,7 @@ impl WindowEditor {
         read(&self.app.world, store.get(self.canvas).unwrap())
     }
 
-    pub fn element(&self, id: &str) -> UIElementId {
+    pub fn element(&self, id: &str) -> Entity {
         self.read(|world, document| document.element_handle(world, id).unwrap())
     }
 

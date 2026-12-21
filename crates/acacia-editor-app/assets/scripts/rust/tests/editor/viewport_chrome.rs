@@ -137,7 +137,7 @@ pub(super) fn choose_profile(app: &mut App, entity: acacia_core::Entity, index: 
 }
 
 fn hint(app: &mut App, entity: acacia_core::Entity, id: &str) -> Option<String> {
-    let element = activity::source(app, entity, id).element;
+    let element = activity::source(app, entity, id).node;
     tooltips::hint(app, entity, element)
 }
 

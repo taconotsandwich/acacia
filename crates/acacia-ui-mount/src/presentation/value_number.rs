@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{UICommandError, UIElementId};
+use acacia_ui_api::UICommandError;
 
 use super::element_of;
 use crate::ecs_dom::{UITreeView, UIWorldViews};
@@ -69,7 +69,7 @@ pub(crate) fn set_value_as_number_at(
 pub fn presentation_value_as_number(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
 ) -> Result<Option<f64>, UICommandError> {
     let node = element_of(world, state, element)?;
     let views = UIWorldViews::new(world);
@@ -83,7 +83,7 @@ pub fn presentation_value_as_number(
 pub fn set_presentation_value_as_number(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     number: Option<f64>,
 ) -> Result<bool, UICommandError> {
     let node = element_of(world, state, element)?;

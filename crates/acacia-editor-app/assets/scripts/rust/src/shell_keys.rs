@@ -43,7 +43,7 @@ impl EditorShell {
                 .documents()
                 .iter()
                 .find(|document| document.canvas == canvas)
-                .and_then(|document| document.focused.get())
+                .and_then(|document| document.focused)
         });
         let popup_before = self.menus.popup_open();
         let mut changed = focus_changed

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_api_desc::EditorIcons;
-use acacia_ui_api::UIElementId;
+use acacia_core::Entity;
 
 pub(super) fn fixture_icon(
     icon: &'static str,
@@ -31,7 +31,7 @@ pub(super) fn fixture_icon(
     (temp, app, thread, entity)
 }
 
-pub(super) fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> UIElementId {
+pub(super) fn item(app: &App, entity: Entity, view: &str, key: &str, local: &str) -> Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -44,7 +44,7 @@ pub(super) fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str
         .unwrap_or_else(|| panic!("missing icon element {view}/{key}/{local}"))
 }
 
-pub(super) fn assert_icon(app: &App, entity: acacia_core::Entity, element: UIElementId, name: &str, size: f32) {
+pub(super) fn assert_icon(app: &App, entity: Entity, element: Entity, name: &str, size: f32) {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let node = document.resolve(&app.world, element).unwrap();

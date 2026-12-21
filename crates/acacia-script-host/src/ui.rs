@@ -5,8 +5,7 @@ use core::any::Any;
 
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 use acacia_ui_api::{
-    UIDispatchOutcome, UIElementId, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId,
-    UIListenerOptions,
+    UIDispatchOutcome, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions,
 };
 use acacia_ui_script::{
     UIEvent, UIPresentationCommands, add_canvas_event_listener, canvas_owns_element, canvas_owns_listener,
@@ -76,7 +75,7 @@ impl<'a, 'w> UIPresentation<'a, 'w> {
     /// belongs to this canvas. The listener's slot owns it from then on.
     pub fn add_event_listener(
         &mut self,
-        element: UIElementId,
+        element: Entity,
         event_type: &str,
         options: UIListenerOptions,
         listener: UIListener,
@@ -95,7 +94,7 @@ impl<'a, 'w> UIPresentation<'a, 'w> {
     }
 
     /// Remove `listener` from `element` when it is a listener on this canvas.
-    pub fn remove_event_listener(&mut self, element: UIElementId, listener: UIListenerId) -> bool {
+    pub fn remove_event_listener(&mut self, element: Entity, listener: UIListenerId) -> bool {
         let Some(commands) = self.ctx.resource_mut::<UIPresentationCommands>() else {
             return false;
         };

@@ -34,14 +34,13 @@ pub struct FfiUICanvas {
 }
 
 /// FFI-safe UICanvasMount data: the canvas `host` (an entity handle, 0 for a
-/// canvas drawn on its own window) and the element of it, by slot and
-/// generation, whose content box the mounted canvas fills.
+/// canvas drawn on its own window) and the element entity of it whose content
+/// box the mounted canvas fills.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FfiUICanvasMount {
     pub host: u64,
-    pub element_slot: u64,
-    pub element_generation: u32,
+    pub element: u64,
 }
 
 pub(crate) fn render_mode_to_u8(mode: acacia_ui_mount::RenderMode) -> u8 {

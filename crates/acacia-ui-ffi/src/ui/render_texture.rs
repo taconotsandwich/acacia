@@ -3,48 +3,45 @@ use super::*;
 // Images a script hands an element of a canvas
 // ---------------------------------------------------------------------------
 
-/// Show the render texture `texture` in the element of the canvas on
-/// `canvas_entity` that `element_slot` and `element_generation` name, or with
-/// a `texture` of 0 stop showing the one it was handed. An element that is
-/// not a live element of the canvas, a texture that is not registered or not
-/// of the default format, and an element something else already shows an
-/// image in are refused with `InvalidArgument`, leaving the element as it was.
+/// Show the render texture `texture` in the `element` of the canvas on
+/// `canvas_entity`, or with a `texture` of 0 stop showing the one it was
+/// handed. An element that is not a live element of the canvas, a texture that
+/// is not registered or not of the default format, and an element something
+/// else already shows an image in are refused with `InvalidArgument`, leaving
+/// the element as it was.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_element_render_texture_set(
     canvas_entity: FfiEntity,
-    element_slot: u64,
-    element_generation: u32,
+    element: FfiEntity,
     texture: u64,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         set_image(
             canvas_entity,
-            acacia_ui_api::UIElementId::new(element_slot, element_generation),
+            bits_to_optional_entity(element.0).unwrap_or(acacia_core::Entity::PLACEHOLDER),
             (texture != 0).then_some(acacia_ui_mount::UIElementImage::RenderTexture(texture)),
         )
     })
 }
 
-/// Show the runtime texture `texture` in the element of the canvas on
-/// `canvas_entity` that `element_slot` and `element_generation` name, or with
-/// a `texture` of 0 stop showing the one it was handed. An element that is
-/// not a live element of the canvas, a texture that is not registered, not
-/// Rgba8UnormSrgb or not yet applied to the GPU, and an element something else
-/// already shows an image in are refused with `InvalidArgument`, leaving the
-/// element as it was.
+/// Show the runtime texture `texture` in the `element` of the canvas on
+/// `canvas_entity`, or with a `texture` of 0 stop showing the one it was
+/// handed. An element that is not a live element of the canvas, a texture that
+/// is not registered, not Rgba8UnormSrgb or not yet applied to the GPU, and an
+/// element something else already shows an image in are refused with
+/// `InvalidArgument`, leaving the element as it was.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_element_texture_set(
     canvas_entity: FfiEntity,
-    element_slot: u64,
-    element_generation: u32,
+    element: FfiEntity,
     texture: u64,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         set_image(
             canvas_entity,
-            acacia_ui_api::UIElementId::new(element_slot, element_generation),
+            bits_to_optional_entity(element.0).unwrap_or(acacia_core::Entity::PLACEHOLDER),
             (texture != 0).then_some(acacia_ui_mount::UIElementImage::Texture(texture)),
         )
     })
@@ -52,7 +49,7 @@ pub extern "C" fn acacia_ui_element_texture_set(
 
 fn set_image(
     canvas_entity: FfiEntity,
-    element: acacia_ui_api::UIElementId,
+    element: acacia_core::Entity,
     image: Option<acacia_ui_mount::UIElementImage>,
 ) -> StatusCode {
     match with_world_mut(|world| {

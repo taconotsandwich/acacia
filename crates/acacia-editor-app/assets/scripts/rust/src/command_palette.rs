@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
 
+use acacia_core::Entity;
 use acacia_editor::state::EditorPanelSnapshot;
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIPropertyId};
+use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
 use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowMenu, WindowMenuEntry};
 
@@ -41,7 +42,7 @@ pub enum PaletteEvent {
 #[derive(Clone, Default)]
 pub struct CommandPalette {
     open: bool,
-    dialog: Option<UIElementId>,
+    dialog: Option<Entity>,
     query: String,
     selected: usize,
     focus_attempts: u8,
@@ -173,7 +174,7 @@ impl CommandPalette {
     pub fn handle_keys(
         &mut self,
         presses: &[acacia_window::WindowKeyPress],
-        focused: Option<UIElementId>,
+        focused: Option<Entity>,
         elements: &Elements,
         commands: &mut UIPresentationCommands,
     ) -> Option<PaletteTarget> {

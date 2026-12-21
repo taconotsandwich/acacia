@@ -5,7 +5,7 @@ use crate::{
 use acacia_core::Entity;
 use acacia_ui_api::{
     AbiDecodeError, UICommandCanvas, UICommandError, UICommandFindElement, UICommandId, UICommandResultValueData,
-    UICommandTargetValue, UIDirectResult, UIElementId, UIEvent, UIMessage, UIMessageRootKind, UIMessageWriter,
+    UICommandTargetValue, UIDirectResult, UIEvent, UIMessage, UIMessageRootKind, UIMessageWriter,
     UIPresentationCommand, UIPresentationCommandData, UIPropertyId, UIPropertyValue, UIPropertyValueData,
     presentation::UIPresentationEncodeError,
 };
@@ -20,6 +20,22 @@ mod writes;
 pub(crate) use owner::GuiOwner;
 #[doc(hidden)]
 pub use owner::Surface;
+
+pub(crate) fn entity_to_wire(entity: Entity) -> u64 {
+    if entity == Entity::PLACEHOLDER {
+        0
+    } else {
+        ((entity.generation() as u64) << 32) | (entity.index() as u64)
+    }
+}
+
+pub(crate) fn wire_to_entity(bits: u64) -> Entity {
+    if bits == 0 {
+        Entity::PLACEHOLDER
+    } else {
+        Entity::new(bits as u32, (bits >> 32) as u32)
+    }
+}
 
 /// Why reading GUI UI events from the host failed.
 #[derive(Debug)]
@@ -354,7 +370,7 @@ impl UIPresentation {
     pub fn is_mounted(&self) -> Result<bool, UIPresentationError> {
         Ok(self.document_instance()?.is_some())
     }
-    pub fn find_element(&self, id: &str) -> Result<Option<UIElementId>, UIPresentationError> {
+    pub fn find_element(&self, id: &str) -> Result<Option<Entity>, UIPresentationError> {
         if id.trim().is_empty() {
             return Err(UIPresentationError::EmptyElementId);
         }
@@ -368,17 +384,17 @@ impl UIPresentation {
                 authored_id: writer.push_str(id)?,
             }))
         })? {
-            Some(UICommandResultValueData::Element(element)) => Ok(Some(element)),
+            Some(UICommandResultValueData::Element(bits)) => Ok(Some(wire_to_entity(bits))),
             None => Ok(None),
             _ => Err(UIPresentationError::InvalidElementResult),
         }
     }
-    pub fn set_text(&self, element: UIElementId, text: &str) -> Result<bool, UIPresentationError> {
+    pub fn set_text(&self, element: Entity, text: &str) -> Result<bool, UIPresentationError> {
         self.command(|writer| {
             let text = writer.push_str(text)?;
             Ok(UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(1),
-                element,
+                element: entity_to_wire(element),
                 property: UIPropertyId::TEXT,
                 value: UIPropertyValue::new(UIPropertyValueData::String(text)),
             }))

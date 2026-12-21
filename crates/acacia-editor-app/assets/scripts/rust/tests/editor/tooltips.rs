@@ -40,14 +40,14 @@ fn text(view: acacia_ui_mount::UITreeView<'_, '_>, node: acacia_core::Entity) ->
 }
 
 /// The words shown while the pointer rests on the middle of `element`.
-pub(super) fn hint(app: &mut App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> Option<String> {
+pub(super) fn hint(app: &mut App, entity: acacia_core::Entity, element: acacia_core::Entity) -> Option<String> {
     let point = hierarchy::center(app, entity, element);
     rest(app, point);
     shown(app, entity).map(|(words, _)| words)
 }
 
 /// The element `local` of the item `key` of the collection `view`.
-fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_ui_api::UIElementId {
+fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_core::Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -60,7 +60,7 @@ fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &s
         .unwrap()
 }
 
-fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementId {
+fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_core::Entity {
     let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
@@ -316,9 +316,9 @@ fn hierarchy_chevrons_say_which_way_they_fold() {
         })
         .unwrap();
     run_until_idle(&mut app);
-    let label = hierarchy::source(&app, entity, &parent, "hierarchy-label").element;
+    let label = hierarchy::source(&app, entity, &parent, "hierarchy-label").node;
     assert_eq!(hint(&mut app, entity, label), None);
-    let chevron = hierarchy::source(&app, entity, &parent, "hierarchy-disclosure").element;
+    let chevron = hierarchy::source(&app, entity, &parent, "hierarchy-disclosure").node;
     assert_eq!(hint(&mut app, entity, chevron).as_deref(), Some("Collapse"));
     app.shutdown().unwrap();
     thread.stop().unwrap();

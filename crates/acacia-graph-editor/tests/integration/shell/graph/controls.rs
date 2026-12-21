@@ -281,7 +281,6 @@ fn graph_tab_passes_over_checkboxes_and_dropdowns() {
             .find(|document| document.canvas == entity)
             .unwrap()
             .focused
-            .get()
     };
     let first = point(&app, entity, &format!("property:{SOURCE}:position"), "graph-property-0");
     let tab = |app: &mut App| viewport::keys(app, &[("Tab", true), ("Tab", false)]);
@@ -289,7 +288,7 @@ fn graph_tab_passes_over_checkboxes_and_dropdowns() {
         viewport::keys(app, &[("ShiftLeft", true), ("Tab", true)]);
         viewport::keys(app, &[("Tab", false), ("ShiftLeft", false)]);
     };
-    let left_the_property = |landed: Option<acacia_ui_api::UIElementId>| {
+    let left_the_property = |landed: Option<acacia_core::Entity>| {
         landed.is_some_and(|element| !channels.contains(&element) && !skipped.contains(&element))
     };
     click_at(&mut app, first);

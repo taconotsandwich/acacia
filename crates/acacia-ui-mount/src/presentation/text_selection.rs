@@ -4,7 +4,7 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_text::{TextAffinity, TextFieldOp, TextFieldState, TextSelection};
-use acacia_ui_api::{UIActionModifiers, UICommandError, UIElementId};
+use acacia_ui_api::{UIActionModifiers, UICommandError};
 
 use super::element_of;
 use crate::action_events::UIActionSink;
@@ -17,7 +17,7 @@ use crate::{MountedUIInstance, UIActionSource};
 pub fn presentation_text_selection(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
 ) -> Result<(usize, usize), UICommandError> {
     let node = element_of(world, state, element)?;
     let views = UIWorldViews::new(world);
@@ -37,7 +37,7 @@ pub fn presentation_text_selection(
 pub fn set_presentation_text_selection(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     anchor: usize,
     focus: usize,
 ) -> Result<bool, UICommandError> {
@@ -77,7 +77,7 @@ pub fn try_presentation_replace_selection(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UIElementId,
+    element: Entity,
     text: &str,
 ) -> Result<bool, UICommandError> {
     let node = element_of(world, state, element)?;

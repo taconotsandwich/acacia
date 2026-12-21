@@ -129,8 +129,8 @@ fn recycled_collection_rows_issue_fresh_opaque_ids_and_retire_old_ones() {
     let gamma = canvas(&world, entity)
         .collection_item_handle(&world, list_id, &key(3), "row")
         .unwrap();
-    assert_eq!(gamma.slot, old_beta.slot, "Gamma reused Beta's pooled slot");
-    assert_ne!(gamma.generation, old_beta.generation);
+    assert_eq!(gamma.index(), old_beta.index(), "Gamma reused Beta's pooled slot");
+    assert_ne!(gamma.generation(), old_beta.generation());
     let gamma_platform = platform_id_for(&world, gamma);
     assert_ne!(gamma_platform, old_beta_platform);
     assert_eq!(stated(&recycled_update, gamma_platform).name.as_deref(), Some("Gamma"));

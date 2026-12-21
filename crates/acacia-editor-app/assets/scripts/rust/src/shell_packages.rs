@@ -1,11 +1,7 @@
 use super::*;
 
 impl EditorShell {
-    pub(super) fn poll_package_elements(
-        &mut self,
-        snapshot: &UIPresentationSnapshot,
-        found: &mut Vec<acacia_ui_api::UIElementId>,
-    ) {
+    pub(super) fn poll_package_elements(&mut self, snapshot: &UIPresentationSnapshot, found: &mut Vec<Entity>) {
         for panel in self.panels.iter_mut() {
             found.extend(panel.poll(snapshot));
         }

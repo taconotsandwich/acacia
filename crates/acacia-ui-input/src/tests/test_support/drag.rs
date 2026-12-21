@@ -18,14 +18,14 @@ pub fn a_release_over_a_compatible_target_drops_on_it_and_then_ends() {
     assert_eq!(node, target, "the drop is addressed to what received it");
     assert_eq!(
         drop.source,
-        canvas(&world, entity).identify(source),
+        acacia_events::entity_to_u64(source),
         "the drop names what was carried onto it"
     );
     let (node, end) = drag_action(&world, (UIEventId::Drag, UIEventPhase::End));
     assert_eq!(node, source, "the source learns its drag is over");
     assert_eq!(
-        end.target.get(),
-        Some(canvas(&world, entity).identify(target)),
+        end.target,
+        acacia_events::entity_to_u64(target),
         "and where it ended up"
     );
 }

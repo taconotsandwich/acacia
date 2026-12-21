@@ -150,7 +150,6 @@ fn submit_or_reset_form(
             push_form_reset(world, state, stream.as_deref_mut(), canvas, window, modifiers, form);
             match stream.as_deref().and_then(UIActionSink::pending_default) {
                 Some(event) => {
-                    let form = state.identify(form);
                     default_action::hold(state, event, modifiers, DefaultAction::ResetForm { form });
                 }
                 None => {

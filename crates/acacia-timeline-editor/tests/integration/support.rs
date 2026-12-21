@@ -33,7 +33,7 @@ pub(crate) fn type_field(
 ) {
     {
         UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, document| {
-            acacia_ui_mount::set_presentation_text(world, document, source.element, value).unwrap();
+            acacia_ui_mount::set_presentation_text(world, document, source.node, value).unwrap();
             let world_ref = &*world;
             let mut queue = world_ref
                 .resources()
@@ -62,7 +62,7 @@ pub(crate) fn type_field(
 }
 
 /// The middle of `element`.
-fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 2] {
+fn center(app: &App, entity: acacia_core::Entity, element: acacia_core::Entity) -> [f32; 2] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
@@ -98,7 +98,7 @@ pub(crate) mod fields {
         entity: acacia_core::Entity,
         row: &InspectorRow,
         local: &str,
-    ) -> acacia_ui_api::UIElementId {
+    ) -> acacia_core::Entity {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document
@@ -130,14 +130,13 @@ pub(crate) mod fields {
 
 pub(crate) mod field_focus {
     use super::*;
-    use acacia_ui_api::UIElementId;
+    use acacia_core::Entity;
 
-    fn focused(app: &App) -> Option<UIElementId> {
+    fn focused(app: &App) -> Option<Entity> {
         app.world
             .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .documents()[0]
             .focused
-            .get()
     }
 
     /// Type `text` into the focused field, as the platform commits it.
@@ -178,7 +177,7 @@ pub(crate) mod field_focus {
         entity: acacia_core::Entity,
         key: &str,
         local: &str,
-    ) -> UIElementId {
+    ) -> Entity {
         let rows = fields::panel(thread).rows;
         let index = rows.iter().position(|row| row.field_key == key).unwrap();
         fields::scroll(app, entity, index as f32 * 26.0);
@@ -286,11 +285,7 @@ pub(crate) mod tooltips {
     }
 
     /// The words shown while the pointer rests on the middle of `element`.
-    pub(crate) fn hint(
-        app: &mut App,
-        entity: acacia_core::Entity,
-        element: acacia_ui_api::UIElementId,
-    ) -> Option<String> {
+    pub(crate) fn hint(app: &mut App, entity: acacia_core::Entity, element: acacia_core::Entity) -> Option<String> {
         let point = center(app, entity, element);
         pointer_frame(app, point, false);
         run_until_idle(app);

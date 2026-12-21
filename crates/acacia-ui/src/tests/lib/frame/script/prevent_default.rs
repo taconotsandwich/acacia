@@ -26,7 +26,7 @@ fn box_checked(world: &World, canvas: Entity) -> bool {
 /// registration does.
 fn listen_once(
     world: &mut World,
-    element: UIElementId,
+    element: Entity,
     event_type: &str,
     listener: std::sync::Arc<dyn UIListenerCallback>,
 ) {
@@ -96,8 +96,8 @@ fn listener_mutations_are_visible_before_queued_focus_dispatch() {
     use std::sync::{Arc, Mutex};
 
     struct React {
-        input: acacia_ui_api::UIElementId,
-        modal: acacia_ui_api::UIElementId,
+        input: Entity,
+        modal: Entity,
         seen: Arc<Mutex<Vec<UIEventId>>>,
     }
     impl UIListenerCallback for React {

@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{UICommandError, UIElementId};
+use acacia_ui_api::UICommandError;
 
 use crate::action_events::UIActionSink;
 use crate::ecs_dom::UIWorldViews;
@@ -12,10 +12,10 @@ pub fn try_presentation_collection_focus(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UIElementId,
+    element: Entity,
     key: &UISelectionKey,
     local_id: &str,
-) -> Result<UIElementId, UICommandError> {
+) -> Result<Entity, UICommandError> {
     let node = super::element_of(world, state, element)?;
     let view = state.keyed_view(node).ok_or(UICommandError::WrongValueKind)?;
     let template = state
@@ -47,8 +47,8 @@ pub fn try_presentation_collection_focus(
         crate::systems::UIFocusModality::Programmatic,
     );
     let next = crate::UIActionSource::new(world, state, target);
-    let element = next.element;
-    if previous.as_ref().map(|source| source.element) != Some(element) {
+    let element = next.node;
+    if previous.as_ref().map(|source| source.node) != Some(element) {
         let mut stream = stream;
         crate::systems::focus::flush_field_commit(
             world,

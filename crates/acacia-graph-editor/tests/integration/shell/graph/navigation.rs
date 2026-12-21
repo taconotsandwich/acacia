@@ -95,7 +95,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
             .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .documents()
             .iter()
-            .any(|doc| doc.focused.get() == Some(canvas_id))
+            .any(|doc| doc.focused == Some(canvas_id))
     );
     assert!(
         thread

@@ -82,7 +82,7 @@ fn queue<T>(world: &mut World, write: impl FnOnce(&mut UIPresentationCommands) -
 }
 
 /// The identity of the element an authored id names on `canvas`.
-fn element(world: &World, canvas: Entity, authored_id: &str) -> UIElementId {
+fn element(world: &World, canvas: Entity, authored_id: &str) -> Entity {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)

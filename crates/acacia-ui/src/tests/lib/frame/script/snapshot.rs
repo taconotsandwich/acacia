@@ -25,7 +25,7 @@ fn a_snapshot_carries_the_declared_elements_and_no_others() {
     assert_eq!(published.documents().len(), 1);
     let records = &published.documents()[0].elements;
     assert_eq!(records.len(), 1, "one declaration is one record");
-    assert_eq!(records[0].element, caption);
+    assert_eq!(records[0].element, entity_to_u64(caption));
     assert!(
         published.element(switch).is_none(),
         "an element nobody declared is absent rather than empty, which is what \
@@ -387,7 +387,7 @@ fn a_declared_record_element_is_published_under_the_mount_that_projected_it() {
             .expect("every mount publishes a document")
             .elements
             .iter()
-            .map(|record| record.element)
+            .map(|record| u64_to_entity(record.element))
             .collect::<Vec<_>>()
     };
     assert_eq!(of(canvas), [list, label], "in slot order, ranges in the order taken");

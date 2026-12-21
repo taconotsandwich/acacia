@@ -1,5 +1,6 @@
+use acacia_core::Entity;
 use acacia_editor::state::{EditorPanelSnapshot, ToolIcon};
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
+use acacia_ui_api::UIDocumentInstanceId;
 use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::{
@@ -15,7 +16,7 @@ pub(crate) struct DeclaredTools {
 }
 
 impl DeclaredTools {
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
         self.items.poll(snapshot)
     }
 

@@ -155,6 +155,6 @@ pub(crate) fn settle_with_motion(
     for node in readers {
         state.mark_dirty_slot(world, node, DirtyFlags::STYLE_DIRTY);
     }
-    crate::systems::style::resolve_styles_with_motion(world, state, media, motion);
+    crate::systems::style::resolve_styles_with_motion(world, state, media, motion, false);
     state.any_dirty(world, DirtyFlags::LAYOUT_DIRTY)
 }

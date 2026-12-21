@@ -3,7 +3,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use acacia_core::{ClockId, Color, Entity};
 use acacia_ecs::World;
 use acacia_ui_api::motion::{UIKeyframeTrackInput, UIMotionHost, UIMotionPort, UITransitionCandidate};
-use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId, UICommandError, UIElementId};
+use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId, UICommandError};
 use acacia_ui_core::compiled::collection::CompiledListLayout;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{LengthPercentage, LengthPercentageAuto};
@@ -491,17 +491,17 @@ fn virtual_row_uses_variable_measurement_when_row_size_reads_bound_property() {
 
 #[test]
 fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_reuse() {
-    static TRANSITIONS: LazyLock<Mutex<Vec<UIElementId>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+    static TRANSITIONS: LazyLock<Mutex<Vec<Entity>>> = LazyLock::new(|| Mutex::new(Vec::new()));
     struct MotionRecorder;
     static HOST: MotionRecorder = MotionRecorder;
     impl UIMotionHost for MotionRecorder {
-        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, _out: &mut Vec<UIElementId>) {}
+        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, _out: &mut Vec<Entity>) {}
         fn reconcile_element_transitions(
             &self,
             _world: &mut World,
             _canvas: Entity,
             _clock: ClockId,
-            element: UIElementId,
+            element: Entity,
             _reduced_motion: bool,
             candidates: &[UITransitionCandidate],
         ) {
@@ -514,22 +514,15 @@ fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_r
             _world: &mut World,
             _canvas: Entity,
             _clock: ClockId,
-            _element: UIElementId,
+            _element: Entity,
             _reduced_motion: bool,
             _tracks: &[UIKeyframeTrackInput],
         ) {
         }
-        fn flush_restyled_elements(
-            &self,
-            _world: &mut World,
-            _canvas: Entity,
-            _clock: ClockId,
-            _elements: &[UIElementId],
-        ) {
-        }
+        fn flush_restyled_elements(&self, _world: &mut World, _canvas: Entity, _clock: ClockId, _elements: &[Entity]) {}
         fn sync_canvas_clock(&self, _world: &mut World, _canvas: Entity, _clock: ClockId) {}
         fn clear_canvas(&self, _world: &mut World, _canvas: Entity) {}
-        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: UIElementId) {}
+        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: Entity) {}
         fn has_moving_tracks(&self, _world: &World, _canvas: Entity) -> bool {
             false
         }

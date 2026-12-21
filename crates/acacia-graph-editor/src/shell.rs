@@ -1,8 +1,8 @@
 use crate::frame::GraphSessionHandle;
 use crate::graph_surface::{GraphPanel, GraphView};
 use crate::snapshot::GraphSnapshot;
+use acacia_core::Entity;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIElementId;
 use acacia_ui_script::UIPresentationSnapshot;
 
 use acacia_editor_ui::{
@@ -82,7 +82,7 @@ impl Graph {
         self.menus.cancel(session);
     }
 
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
         self.items.poll(snapshot)
     }
 
@@ -227,7 +227,7 @@ impl ShellPanel for Graph {
         "graph"
     }
 
-    fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
+    fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
         Graph::poll(self, snapshot)
     }
 
@@ -258,7 +258,7 @@ impl ShellPanel for Graph {
         &self,
         event: &acacia_ui_script::UIEvent,
         _session: &SessionHandle,
-    ) -> Option<(ReferenceField, UIElementId)> {
+    ) -> Option<(ReferenceField, Entity)> {
         Graph::reference_field(self, event)
     }
 

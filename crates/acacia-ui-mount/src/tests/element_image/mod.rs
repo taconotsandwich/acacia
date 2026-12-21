@@ -15,7 +15,6 @@ use acacia_ui_core::{CompiledUIDocument, DomTree};
 use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceId, UIImageSource};
 
 use super::{UIElementImage, UIElementImageRefusal, UIElementImages, set_element_image, ui_element_image_system};
-use crate::UIElementId;
 use crate::mounted::{MountedUIInstance, UIDocumentStore, UIHandleRefusal};
 
 /// A body holding one image element.
@@ -33,7 +32,7 @@ struct Harness {
     world: World,
     canvas: Entity,
     node: Entity,
-    element: UIElementId,
+    element: Entity,
 }
 
 impl Harness {
@@ -42,7 +41,7 @@ impl Harness {
         let canvas = world.spawn();
         let instance = MountedUIInstance::mount(&mut world, canvas, built(), None);
         let node = instance.query_selector(&world, "img").expect("document has an img");
-        let element = instance.identify(node);
+        let element = node;
         let mut store = UIDocumentStore::new();
         store.insert(canvas, instance);
         world.insert_resource(store);
@@ -182,7 +181,7 @@ fn refusals_leave_the_element_as_it_was() {
     assert_eq!(harness.drawn(), None);
 
     let target = harness.target(TextureFormat::Rgba8UnormSrgb);
-    let stale = UIElementId::new(harness.element.slot, harness.element.generation + 1);
+    let stale = Entity::new(harness.element.index(), harness.element.generation() + 1);
     assert_eq!(
         set_element_image(
             &mut harness.world,
@@ -255,7 +254,7 @@ fn a_source_does_not_outlive_its_canvas_or_its_element() {
         .query_selector(&harness.world, "img")
         .expect("document has an img");
     harness.node = new_node;
-    harness.element = reloaded.identify(new_node);
+    harness.element = new_node;
     UIDocumentStore::mount(&mut harness.world, harness.canvas, reloaded);
     ui_element_image_system(&mut harness.world);
     assert_eq!(harness.sources(), 0);

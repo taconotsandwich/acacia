@@ -5,9 +5,10 @@
 
 use std::collections::BTreeMap;
 
+use acacia_core::Entity;
 use acacia_editor::presentation::inspector::InspectorRow;
 use acacia_editor::state::FieldRange;
-use acacia_ui_api::{UIElementId, UIPointerButton, UIPropertyId};
+use acacia_ui_api::{UIPointerButton, UIPropertyId};
 use acacia_ui_controls::value_edit::{ValueContext, ValueEdit, ValueEvent};
 use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
@@ -71,7 +72,7 @@ fn context(row: &InspectorRow) -> ValueContext<'_> {
 }
 
 impl Ranges {
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
         self.parts.poll(snapshot)
     }
 
@@ -191,7 +192,7 @@ impl Ranges {
     pub fn publish(
         &mut self,
         commands: &mut UIPresentationCommands,
-        view: Option<UIElementId>,
+        view: Option<Entity>,
         rows: &[&InspectorRow],
         refresh: bool,
     ) {

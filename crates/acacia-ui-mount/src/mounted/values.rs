@@ -3,7 +3,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{UIElementId, UIStateId};
+use acacia_ui_api::UIStateId;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UIDynamicSourceId;
 use acacia_ui_style::PseudoState;
@@ -684,7 +684,7 @@ impl MountedUIInstance {
     }
 
     /// One value of the element `handle` names.
-    pub fn value(&self, world: &World, handle: UIElementId, name: &str) -> Result<Option<String>, UIHandleRefusal> {
+    pub fn value(&self, world: &World, handle: Entity, name: &str) -> Result<Option<String>, UIHandleRefusal> {
         let element = self.resolve(world, handle)?;
         Ok(self.value_at(world, element, name))
     }
@@ -693,7 +693,7 @@ impl MountedUIInstance {
     pub fn set_value(
         &mut self,
         world: &mut World,
-        handle: UIElementId,
+        handle: Entity,
         name: &str,
         value: &str,
     ) -> Result<bool, UIHandleRefusal> {
@@ -702,13 +702,13 @@ impl MountedUIInstance {
     }
 
     /// The text of the element `handle` names.
-    pub fn read_text(&self, world: &World, handle: UIElementId) -> Result<Option<String>, UIHandleRefusal> {
+    pub fn read_text(&self, world: &World, handle: Entity) -> Result<Option<String>, UIHandleRefusal> {
         let element = self.resolve(world, handle)?;
         Ok(self.direct_text_content(world, element))
     }
 
     /// Replace the text of the writable text slot `handle` names.
-    pub fn write_text(&mut self, world: &mut World, handle: UIElementId, value: &str) -> Result<bool, UIHandleRefusal> {
+    pub fn write_text(&mut self, world: &mut World, handle: Entity, value: &str) -> Result<bool, UIHandleRefusal> {
         let element = self.resolve(world, handle)?;
         self.write_text_slot(world, element, value)
     }
@@ -717,7 +717,7 @@ impl MountedUIInstance {
     pub fn write_class(
         &mut self,
         world: &mut World,
-        handle: UIElementId,
+        handle: Entity,
         class_name: &str,
         enabled: bool,
     ) -> Result<bool, UIHandleRefusal> {
@@ -726,7 +726,7 @@ impl MountedUIInstance {
     }
 
     /// Whether the element `handle` names has one custom presentation state.
-    pub fn custom_state(&self, world: &World, handle: UIElementId, state: UIStateId) -> Result<bool, UIHandleRefusal> {
+    pub fn custom_state(&self, world: &World, handle: Entity, state: UIStateId) -> Result<bool, UIHandleRefusal> {
         let element = self.resolve(world, handle)?;
         Ok(self.custom_state_at(world, element, state))
     }
@@ -735,7 +735,7 @@ impl MountedUIInstance {
     pub fn write_custom_state(
         &mut self,
         world: &mut World,
-        handle: UIElementId,
+        handle: Entity,
         state: UIStateId,
         enabled: bool,
     ) -> Result<bool, UIHandleRefusal> {

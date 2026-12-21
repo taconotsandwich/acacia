@@ -56,7 +56,6 @@ fn smooth_programmatic_scroll_runs_on_tween_ui_motion_host() {
     let mut harness = UIAppHarness::new(SMOOTH_DOC);
     let demand = attach_demand(&mut harness);
     let viewport = harness.node("#viewport");
-    let element = harness.element("#viewport");
 
     harness
         .world_mut()
@@ -73,7 +72,7 @@ fn smooth_programmatic_scroll_runs_on_tween_ui_motion_host() {
                     state,
                     Some(&mut stream),
                     canvas,
-                    element,
+                    viewport,
                     [0.0, 100.0],
                 )
             })

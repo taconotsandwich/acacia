@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use acacia_core::Entity;
 use acacia_text::FontMetrics;
-use acacia_ui_api::UIElementId;
 use acacia_ui_api::motion::{
     UIAnimTarget, UIFillMode, UIIterationCount, UIKeyframeTrackInput, UIPlayState, UIPlaybackDirection,
     UIPropertyTrackCurve, UITransitionCandidate,
@@ -15,7 +15,7 @@ use super::{CanvasMotionBatch, ElementMotionUpdate};
 
 pub(super) fn record_element_motion(
     batch: &mut CanvasMotionBatch,
-    element: UIElementId,
+    element: Entity,
     check_transitions: bool,
     transitions: Vec<UITransitionCandidate>,
     animations: Vec<UIKeyframeTrackInput>,

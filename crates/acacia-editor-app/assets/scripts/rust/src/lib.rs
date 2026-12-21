@@ -2,9 +2,10 @@
 
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}
 
+use acacia_core::Entity;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::script::{ScriptCtx, UIListener, Update, script};
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIListenerOptions};
+use acacia_ui_api::{UIDocumentInstanceId, UIListenerOptions};
 use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{TextInputClaims, WindowCommands, WindowInputFrames, WindowMenus, Windows};
 use dock::EditorDock;
@@ -144,7 +145,7 @@ pub struct EditorShell {
 }
 
 impl EditorShell {
-    fn bind_listeners(&mut self, cx: &mut ScriptCtx, canvas: acacia_core::Entity, root: UIElementId) {
+    fn bind_listeners(&mut self, cx: &mut ScriptCtx, canvas: Entity, root: Entity) {
         let options = UIListenerOptions {
             capture: true.into(),
             passive: true.into(),
@@ -536,7 +537,7 @@ impl Update for EditorShell {
                         .documents()
                         .iter()
                         .find(|document| document.canvas == canvas)
-                        .and_then(|document| document.focused.get())
+                        .and_then(|document| document.focused)
                 });
                 let target = cx.resource_mut::<UIPresentationCommands>().and_then(|mut commands| {
                     self.palette

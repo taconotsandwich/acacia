@@ -18,10 +18,9 @@
 //! travel is never also a pan -- and the drag ends when that pointer lifts,
 //! wherever it is, or is cancelled when the platform cancels its press.
 
+use acacia_events::entity_to_u64;
 use acacia_input::gesture::GestureRecognizer;
-use acacia_ui_api::{
-    UIActionDrag, UIActionPayloadData, UIOptionElementId, UIPointerButton, UIPointerFacts, UIPointerId, UIValue,
-};
+use acacia_ui_api::{UIActionDrag, UIActionPayloadData, UIPointerButton, UIPointerFacts, UIPointerId, UIValue};
 
 use super::publish::pointer_facts;
 use super::routing::RoutedFrame;
@@ -310,7 +309,7 @@ fn finish(
 /// element that stopped accepting input included -- that is usually why it is
 /// giving up, and the source that started a drag always learns it is over.
 fn is_addressable(world: &World, state: &MountedUIInstance, node: Entity) -> bool {
-    state.resolve_entity(world, node).is_ok()
+    state.resolve(world, node).is_ok()
 }
 
 /// Give up the drag, telling whoever is still there to hear it. The target
@@ -360,10 +359,7 @@ fn publish(
         return;
     };
     let value = dragged_value(world, stream, state, report.source);
-    let target = match report.target {
-        Some(node) => UIOptionElementId::some(state.identify(node)),
-        None => UIOptionElementId::none(),
-    };
+    let target = report.target.map_or(0, entity_to_u64);
     push_ui_event(
         world,
         state,
@@ -374,7 +370,7 @@ fn publish(
         report.key,
         frame.modifiers,
         UIActionPayloadData::Drag(UIActionDrag {
-            source: state.identify(report.source),
+            source: entity_to_u64(report.source),
             target,
             facts: report.facts,
             value,

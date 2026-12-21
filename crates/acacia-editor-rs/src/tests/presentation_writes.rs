@@ -2,17 +2,19 @@
 //! windows in the editor tests hold the same writes to what they do to a
 //! mounted document; these hold the messages and the edges no document reaches.
 
+use crate::gui::{entity_to_wire, wire_to_entity};
 use crate::native::{HostRequest, PresentationOperation};
 use crate::ui::{
     UIBindingId, UICollectionChangeData, UICollectionFieldId, UICollectionId, UICollectionKeyKind, UICommandError,
-    UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult, UIDocumentInstanceId, UIElementId,
-    UIMessage, UIMessageRootKind, UIMessageWriter, UIPresentationCommandData, UIPropertyId, UIPropertyValueData,
-    UIStateId, UIValueData,
+    UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult, UIDocumentInstanceId, UIMessage,
+    UIMessageRootKind, UIMessageWriter, UIPresentationCommandData, UIPropertyId, UIPropertyValueData, UIStateId,
+    UIValueData,
     presentation::{
         UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionRecord, UIValue,
     },
 };
 use crate::{EditorGui, EditorPluginSession, EditorWindow, UIPresentation, editor_window, json};
+use acacia_core::Entity;
 use std::{cell::RefCell, rc::Rc};
 
 thread_local! {
@@ -30,8 +32,11 @@ impl EditorWindow for WriterWindow {
     }
 }
 
-const ELEMENT: UIElementId = UIElementId::new(7, 1);
 const INSTANCE: UIDocumentInstanceId = UIDocumentInstanceId::new(9);
+
+fn element() -> Entity {
+    Entity::new(7, 1)
+}
 
 fn presentation() -> UIPresentation {
     GUI.with(|held| held.borrow().as_ref().unwrap().presentation().unwrap().unwrap())
@@ -45,10 +50,11 @@ fn row(key: impl Into<UICollectionKey>, label: &str) -> UICollectionRecord {
 fn writes() {
     let outcome = (|| {
         let ui = presentation();
-        assert!(ui.set_class(ELEMENT, "armed", true)?);
+        let target = element();
+        assert!(ui.set_class(target, "armed", true)?);
         let state = ui.resolve_state("hot")?;
         assert_eq!(state, UIStateId::new(5));
-        assert!(ui.set_state(ELEMENT, state, true)?);
+        assert!(ui.set_state(target, state, true)?);
         assert!(ui.set_binding("caption", "managed title")?);
         assert!(ui.apply_bindings(&[
             UIBindingWrite::new("first", 3_i64),
@@ -74,10 +80,10 @@ fn writes() {
                 UICollectionChange::Clear,
             ],
         )?);
-        assert!(ui.set_number(ELEMENT, 0.5)?);
-        assert!(ui.set_checked(ELEMENT, true)?);
-        assert!(ui.set_enabled(ELEMENT, false)?);
-        assert!(ui.set_hidden(ELEMENT, true)?);
+        assert!(ui.set_number(target, 0.5)?);
+        assert!(ui.set_checked(target, true)?);
+        assert!(ui.set_enabled(target, false)?);
+        assert!(ui.set_hidden(target, true)?);
         Ok(())
     })();
     OUTCOME.with(|held| *held.borrow_mut() = Some(outcome));
@@ -87,9 +93,10 @@ fn writes() {
 fn refusals() {
     let outcome = (|| {
         let ui = presentation();
-        assert!(!ui.set_text(ELEMENT, "refused")?);
+        let target = element();
+        assert!(!ui.set_text(target, "refused")?);
         assert_eq!(ui.last_command_error(), Some(UICommandError::UnknownElement));
-        assert!(!ui.set_number(ELEMENT, 7.0)?);
+        assert!(!ui.set_number(target, 7.0)?);
         assert_eq!(ui.last_command_error(), Some(UICommandError::UnknownElement));
         assert!(ui.resolve_state("hot").is_err());
         Ok(())
@@ -101,8 +108,9 @@ fn refusals() {
 fn bad_arguments() {
     let outcome = {
         let ui = presentation();
-        assert!(ui.set_number(ELEMENT, f64::NAN).is_err());
-        assert!(ui.set_number(ELEMENT, f64::INFINITY).is_err());
+        let target = element();
+        assert!(ui.set_number(target, f64::NAN).is_err());
+        assert!(ui.set_number(target, f64::INFINITY).is_err());
         assert!(ui.set_binding("caption", f64::NAN).is_err());
         assert!(
             ui.replace_collection(
@@ -226,6 +234,7 @@ fn writes_put_the_canonical_commands_on_the_wire() {
     let UIPresentationCommandData::TrySetClass(class) = commands[0] else {
         panic!("{:?}", commands[0]);
     };
+    assert_eq!(class.element, entity_to_wire(element()));
     assert_eq!(messages[0].string(class.class), Ok("armed"));
     assert!(class.enabled.get());
 
@@ -236,6 +245,7 @@ fn writes_put_the_canonical_commands_on_the_wire() {
     let UIPresentationCommandData::TrySetState(state) = commands[2] else {
         panic!("{:?}", commands[2]);
     };
+    assert_eq!(state.element, entity_to_wire(element()));
     assert_eq!(state.state, UIStateId::new(5));
     assert!(state.enabled.get());
 
@@ -301,7 +311,7 @@ fn writes_put_the_canonical_commands_on_the_wire() {
         let UIPresentationCommandData::WriteControlProperty(set) = commands[index] else {
             panic!("{:?}", commands[index]);
         };
-        assert_eq!(set.element, ELEMENT);
+        assert_eq!(set.element, entity_to_wire(element()));
         (set.property, set.value.data().unwrap())
     };
     let (property, value) = typed(7);
@@ -343,4 +353,14 @@ fn owned_values_convert_from_their_plain_spellings() {
         UICollectionKey::from("key".to_string()),
         UICollectionKey::Text("key".into())
     );
+}
+
+#[test]
+fn entity_wire_helpers_round_trip_live_and_placeholder_entities() {
+    let live = Entity::new(7, 2);
+    let bits = entity_to_wire(live);
+    assert_eq!(bits, (2_u64 << 32) | 7);
+    assert_eq!(wire_to_entity(bits), live);
+    assert_eq!(entity_to_wire(Entity::PLACEHOLDER), 0);
+    assert_eq!(wire_to_entity(0), Entity::PLACEHOLDER);
 }

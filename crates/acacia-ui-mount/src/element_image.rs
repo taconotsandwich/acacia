@@ -28,7 +28,6 @@ use acacia_ui_paint::{
     UIDynamicSourceId, UIDynamicTextureFrame,
 };
 
-use crate::UIElementId;
 use crate::mounted::{UIDocumentStore, UIHandleRefusal};
 
 /// The format paint samples a copy in: the color format of a render texture
@@ -108,12 +107,8 @@ struct Shown {
     revision: u64,
 }
 
-/// A canvas and the slot and generation of one of its elements.
-type ElementKey = (Entity, u64, u32);
-
-fn element_key(canvas: Entity, element: UIElementId) -> ElementKey {
-    (canvas, element.slot, element.generation)
-}
+/// A canvas and one of its elements.
+type ElementKey = (Entity, Entity);
 
 /// The elements scripts handed an image, by canvas and element.
 #[derive(Default)]
@@ -141,8 +136,8 @@ impl UIElementImages {
     }
 
     /// The image `element` of `canvas` was handed, while it still shows it.
-    pub fn image(&self, canvas: Entity, element: UIElementId) -> Option<UIElementImage> {
-        self.shown.get(&element_key(canvas, element)).map(|shown| shown.image)
+    pub fn image(&self, canvas: Entity, element: Entity) -> Option<UIElementImage> {
+        self.shown.get(&(canvas, element)).map(|shown| shown.image)
     }
 }
 
@@ -157,7 +152,7 @@ impl UIElementImages {
 pub fn set_element_image(
     world: &mut World,
     canvas: Entity,
-    element: UIElementId,
+    element: Entity,
     image: Option<UIElementImage>,
 ) -> Result<(), UIElementImageRefusal> {
     if !world.resources().contains::<UIDynamicImageSources>() {
@@ -180,7 +175,7 @@ pub(crate) fn set_element_image_with(
     store: &mut UIDocumentStore,
     sources: &mut UIDynamicImageSources,
     canvas: Entity,
-    element: UIElementId,
+    element: Entity,
     image: Option<UIElementImage>,
 ) -> Result<(), UIElementImageRefusal> {
     if let Some(image) = image {
@@ -201,10 +196,10 @@ fn set_element_image_inner(
     store: &mut UIDocumentStore,
     sources: &mut UIDynamicImageSources,
     canvas: Entity,
-    element: UIElementId,
+    element: Entity,
     image: Option<UIElementImage>,
 ) -> Result<(), UIElementImageRefusal> {
-    let key = element_key(canvas, element);
+    let key = (canvas, element);
     let Some(instance) = store.get_mut(canvas) else {
         if image.is_none() {
             clear_unmounted_image(images.shown.remove(&key), sources);
@@ -385,8 +380,7 @@ pub fn ui_element_image_system(world: &mut World) {
             targets: targets.as_deref(),
             textures: textures.as_deref(),
         };
-        images.shown.retain(|&(canvas, slot, generation), shown| {
-            let element = UIElementId::new(slot, generation);
+        images.shown.retain(|&(canvas, element), shown| {
             let resolved = store
                 .get(canvas)
                 .and_then(|instance| instance.resolve(world, element).ok().map(|node| (instance, node)));

@@ -31,7 +31,7 @@ pub fn parents(world: &World, view_dom: UITreeView<'_, '_>, state: &MountedUIIns
         let Some(parent_item) = projection.item_of(parent_key) else {
             continue;
         };
-        let parent = state.identify(projection.mounted[parent_item].1.root);
+        let parent = projection.mounted[parent_item].1.root;
         let Some(parent_index) = nodes.iter().position(|node| node.id == parent) else {
             continue;
         };

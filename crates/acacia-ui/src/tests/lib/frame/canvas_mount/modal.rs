@@ -99,9 +99,8 @@ fn a_host_modal_keeps_the_keys_of_a_canvas_mounted_outside_it_from_answering() {
     let panel = element(&world, host, "panel");
     let child = mount_controls(&mut world, host, panel);
     let field = node_index(&world, child, "#field");
-    let field_elem = canvas(&world, child).identify(field);
     with_canvas_mut(&mut world, child, |world, state| {
-        acacia_ui_mount::try_presentation_focus(world, state, None, child, field_elem).unwrap();
+        acacia_ui_mount::try_presentation_focus(world, state, None, child, field).unwrap();
     });
     hold_keys(&mut world, &["KeyS"]);
     assert_eq!(

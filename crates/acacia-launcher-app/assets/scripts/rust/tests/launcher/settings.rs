@@ -375,13 +375,11 @@ fn settings_subpanel_details_collapse_and_expand_on_summary_click() {
         })
         .find(|&node| view.tag(node) == "details")
         .expect("About subpanel is a <details>");
-        let sum = view
-            .children(details)
+        view.children(details)
             .iter()
             .copied()
             .find(|&node| view.tag(node) == "summary")
-            .expect("About subpanel has a <summary>");
-        document.identify(sum)
+            .expect("About subpanel has a <summary>")
     };
     fixture.click(summary);
     assert!(!fixture.shows(version), "clicking summary collapses the body");

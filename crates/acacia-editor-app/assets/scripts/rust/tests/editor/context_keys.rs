@@ -125,7 +125,7 @@ fn a_context_menu_opens_as_the_secondary_button_comes_up() {
     let (first, _) = hierarchy::roots(&thread);
     run_until_idle(&mut app);
     let row = hierarchy::source(&app, entity, &first, "hierarchy-row");
-    let at = hierarchy::center(&app, entity, row.element);
+    let at = hierarchy::center(&app, entity, row.node);
     held(&mut app, at, &["RightButton"]);
     assert!(!hierarchy::menu_open(&app, entity), "the press alone raises nothing");
     held(&mut app, at, &[]);
@@ -197,7 +197,7 @@ fn a_press_moves_focus_as_slint_does() {
     let input = activity::source(&app, entity, "console-command");
     app.world
         .resource_mut::<acacia_ui_script::UIPresentationCommands>()
-        .focus(input.element);
+        .focus(input.node);
     run_until_idle(&mut app);
     assert_eq!(focused(&app, entity), Some(input.node));
     for control in ["log-clear", "log-info"] {

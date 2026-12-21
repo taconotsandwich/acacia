@@ -26,8 +26,11 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
     assert_eq!(scrolls, 1);
     let (again, gone, stale) = queue(&mut world, |commands| (
         commands.set_scroll_offset(viewport, [0.0, 200.0]),
-        commands.set_scroll_offset(UIElementId::NONE, [0.0, 0.0]),
-        commands.set_scroll_offset(UIElementId::new(viewport.slot, viewport.generation + 1), [0.0, 0.0]),
+        commands.set_scroll_offset(Entity::PLACEHOLDER, [0.0, 0.0]),
+        commands.set_scroll_offset(
+            Entity::new(viewport.index(), viewport.generation().wrapping_add(1)),
+            [0.0, 0.0],
+        ),
     ));
     frame(&mut world);
     assert_eq!(served(&world, again), UICommandResultValueData::None);
@@ -73,9 +76,9 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
     let (again, gone, stale) = queue(&mut world, |commands| {
         (
             commands.scroll_into_view(target, Start, Nearest),
-            commands.scroll_into_view(UIElementId::NONE, Start, Nearest),
+            commands.scroll_into_view(Entity::PLACEHOLDER, Start, Nearest),
             commands.scroll_into_view(
-                UIElementId::new(target.slot, target.generation.wrapping_add(1)),
+                Entity::new(target.index(), target.generation().wrapping_add(1)),
                 Start,
                 Nearest,
             ),

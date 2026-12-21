@@ -28,7 +28,8 @@ use acacia_ui_mount::systems::geometry::image_values::ui_object_image_layout;
 /// A `src` is looked up every frame, as the image upload looks up a raster
 /// one, so a drawing imported after its document mounted still turns up.
 pub(super) fn resolve_vector_images(world: &mut World, server: &AssetServer) {
-    let mut changed_by_canvas: Vec<(Entity, Vec<(Entity, Option<VectorImageSource>)>)> = Vec::new();
+    type CanvasVectorChanges = (Entity, Vec<(Entity, Option<VectorImageSource>)>);
+    let mut changed_by_canvas: Vec<CanvasVectorChanges> = Vec::new();
     {
         let Some(store) = world.get_resource::<UIDocumentStore>() else {
             return;

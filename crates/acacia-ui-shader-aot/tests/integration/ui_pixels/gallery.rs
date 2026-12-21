@@ -367,7 +367,8 @@ fn dynamic_image_gpu_lifecycle_rejects_oversized_frames_and_retires_recycled_han
                     .has_image_source(&UIImageSource::Asset("mask.png".into()))
             );
             let mut replacement = source;
-            replacement.element.generation += 1;
+            replacement.element =
+                acacia_core::Entity::new(replacement.element.index(), replacement.element.generation() + 1);
             world
                 .resource_mut::<UIDynamicImageSources>()
                 .register(replacement, UIDynamicSourceFormat::Rgba8);

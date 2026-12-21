@@ -1,7 +1,7 @@
 use super::*;
+use acacia_core::Entity;
 use acacia_editor::dock::controller::{DockTab, DockWindow};
 use acacia_editor_ui::dock::EditorDock;
-use acacia_ui_api::UIElementId;
 use acacia_window::{WindowEvent, WindowEventKind, WindowId, WindowInputFrames};
 use extension_shortcuts::WINDOW;
 
@@ -31,7 +31,7 @@ fn show_window(app: &mut App, thread: &SessionThread) {
     run_until_idle(app);
 }
 
-fn item(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, id: &str) -> UIElementId {
+fn item(app: &App, entity: Entity, collection: &str, key: &str, id: &str) -> Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -44,16 +44,16 @@ fn item(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, id:
         .unwrap()
 }
 
-fn focused(app: &App, entity: acacia_core::Entity) -> Option<UIElementId> {
+fn focused(app: &App, entity: Entity) -> Option<Entity> {
     app.world
         .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()
         .iter()
         .find(|document| document.canvas == entity)
-        .and_then(|document| document.focused.get())
+        .and_then(|document| document.focused)
 }
 
-fn focus(app: &mut App, entity: acacia_core::Entity, element: UIElementId) {
+fn focus(app: &mut App, entity: Entity, element: Entity) {
     app.world
         .resource_scope::<UIDocumentStore, _>(|world, store| {
             acacia_ui_mount::try_presentation_focus(world, store.get_mut(entity).unwrap(), None, entity, element)

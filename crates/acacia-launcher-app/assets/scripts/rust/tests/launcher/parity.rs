@@ -26,7 +26,7 @@ pub(crate) fn select(fixture: &mut Fixture, path: &Path) {
     fixture.click(fixture.item("projects", path.to_str().unwrap(), "project-card"));
 }
 
-fn has_class(fixture: &Fixture, element: acacia_ui_api::UIElementId, class: &str) -> bool {
+fn has_class(fixture: &Fixture, element: Entity, class: &str) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let mounted = store.get(fixture.canvas).unwrap();
     let node = mounted.resolve(&fixture.app.world, element).unwrap();

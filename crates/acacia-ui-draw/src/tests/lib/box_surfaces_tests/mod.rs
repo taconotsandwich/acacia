@@ -169,8 +169,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     metrics.replace_resolved(&resolved);
     let state = canvas(&world, entity);
     let pic_node = state.query_selector(&world, "#pic").unwrap();
-    let pic_id = state.identify(pic_node);
-    let offset = state.image_position(&world, pic_id, false, Some(&metrics)).unwrap();
+    let offset = state.image_position(&world, pic_node, false, Some(&metrics)).unwrap();
     assert_eq!(offset, [0.0, 10.0]);
 
     // hit-test-alpha frames inside content-box: pointer in border/padding misses #pic.

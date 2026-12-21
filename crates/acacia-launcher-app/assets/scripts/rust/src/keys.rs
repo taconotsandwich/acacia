@@ -11,9 +11,10 @@
 
 use std::path::Path;
 
+use acacia_core::Entity;
 use acacia_launcher::presentation::list::ProjectRow;
 use acacia_ui_api::{
-    UIActionId, UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId, presentation::UICollectionKey,
+    UIActionId, UICommandId, UICommandResultValueData, UIDocumentInstanceId, presentation::UICollectionKey,
 };
 use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowKeyModifiers, WindowKeyPress};
@@ -24,9 +25,9 @@ use crate::state::{LauncherState, Tab};
 #[derive(Clone, Default)]
 pub(crate) struct Keys {
     /// The project row focus is on, when it is on one.
-    row: Option<UIElementId>,
+    row: Option<Entity>,
     /// The filter field, once the document has said which element it is.
-    filter: Option<UIElementId>,
+    filter: Option<Entity>,
     /// The question that asks the document for the filter field.
     lookup: Option<UICommandId>,
     /// Whether `/` asked for the filter field and it has not had focus yet.
@@ -45,8 +46,8 @@ impl Keys {
     /// Take the filter field from the snapshot that answers for it.
     pub(crate) fn poll(&mut self, snapshot: &UIPresentationSnapshot) {
         if let Some(result) = self.lookup.and_then(|lookup| snapshot.result(lookup)) {
-            if let Ok(UICommandResultValueData::Element(element)) = result.value.data() {
-                self.filter = Some(element);
+            if let Ok(UICommandResultValueData::Element(bits)) = result.value.data() {
+                self.filter = Some(crate::wire_to_entity(bits));
             }
             self.lookup = None;
         }
@@ -92,12 +93,7 @@ impl Keys {
     /// Answer this frame's presses, with focus on `focused`. The sheet owns
     /// the keys while it is open, and a control focus is on takes the arrows
     /// and Enter itself.
-    pub(crate) fn press(
-        &mut self,
-        state: &mut LauncherState,
-        presses: &[WindowKeyPress],
-        focused: Option<UIElementId>,
-    ) {
+    pub(crate) fn press(&mut self, state: &mut LauncherState, presses: &[WindowKeyPress], focused: Option<Entity>) {
         let accelerator = WindowKeyModifiers {
             meta: cfg!(target_os = "macos"),
             control: !cfg!(target_os = "macos"),

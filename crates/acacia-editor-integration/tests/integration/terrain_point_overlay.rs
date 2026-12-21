@@ -53,7 +53,7 @@ fn window_focus(app: &mut App, focused: bool) {
 
 fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mount::UIActionSource, value: &str) {
     UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, document| {
-        acacia_ui_mount::set_presentation_text(world, document, source.element, value).unwrap();
+        acacia_ui_mount::set_presentation_text(world, document, source.node, value).unwrap();
     })
     .unwrap();
     let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
@@ -280,7 +280,7 @@ impl PointEditor {
     fn text(&self, id: &str) -> String {
         let (canvas, source) = self.control(id);
         let store = self.app.world.resource::<UIDocumentStore>();
-        acacia_ui_mount::presentation_text(&self.app.world, store.get(canvas).unwrap(), source.element).unwrap()
+        acacia_ui_mount::presentation_text(&self.app.world, store.get(canvas).unwrap(), source.node).unwrap()
     }
 
     fn clear_undo(&mut self) {

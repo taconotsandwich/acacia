@@ -4,12 +4,12 @@
 
 use crate::editor_driver::{fixture, host_frame, run_until_idle};
 use acacia_app::App;
+use acacia_core::Entity;
 use acacia_editor::presentation::{
     asset_structure::AssetStructurePanel,
     inspector::{InspectorPanel, InspectorRow},
 };
 use acacia_editor_host::session_thread::SessionThread;
-use acacia_ui_api::UIElementId;
 use acacia_ui_mount::{UIDocumentStore, UISelectionKey};
 use acacia_window::PRIMARY_WINDOW_ID;
 
@@ -35,12 +35,12 @@ fn secondary(app: &mut App, point: [f32; 2]) {
     run_until_idle(app);
 }
 
-fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
+fn visible(app: &App, entity: acacia_core::Entity, element: Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     !acacia_ui_mount::presentation_hidden(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
 
-fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UIElementId {
+fn named(app: &App, entity: acacia_core::Entity, id: &str) -> Entity {
     let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
@@ -60,7 +60,7 @@ fn panel(thread: &SessionThread) -> InspectorPanel {
     InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
 }
 
-fn element(app: &App, entity: acacia_core::Entity, row: &InspectorRow, local: &str) -> UIElementId {
+fn element(app: &App, entity: acacia_core::Entity, row: &InspectorRow, local: &str) -> Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -89,7 +89,7 @@ fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
     }
 }
 
-fn center(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32; 2] {
+fn center(app: &App, entity: acacia_core::Entity, element: Entity) -> [f32; 2] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();

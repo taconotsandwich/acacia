@@ -263,9 +263,8 @@ fn the_dialog_keeps_the_design_label_gaps() {
     let document = store.get(entity).unwrap();
     let views = acacia_ui_mount::UIWorldViews::new(&app.world);
     let view = views.tree(document);
-    let rect = |node: acacia_core::Entity| {
-        acacia_ui_mount::presentation_element_rect(&app.world, document, document.identify(node)).unwrap()
-    };
+    let rect =
+        |node: acacia_core::Entity| acacia_ui_mount::presentation_element_rect(&app.world, document, node).unwrap();
     let node = |id: &str| {
         document
             .resolve(&app.world, document.element_handle(&app.world, id).unwrap())

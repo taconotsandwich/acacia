@@ -3,10 +3,10 @@
 //! avatar a dragged tab shows at the pointer.
 
 use super::*;
+use acacia_core::Entity;
 use acacia_editor_ui::dock::{DockAction, DockAvatar, EditorDock};
-use acacia_ui_api::UIElementId;
 
-fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &str) -> UIElementId {
+fn item(app: &App, entity: Entity, list: &str, key: &str, local: &str) -> Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -19,19 +19,19 @@ fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &s
         .unwrap()
 }
 
-fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UIElementId {
+fn named(app: &App, entity: Entity, id: &str) -> Entity {
     let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
 
-fn rect(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32; 4] {
+fn rect(app: &App, entity: Entity, element: Entity) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
-fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
+fn visible(app: &App, entity: Entity, element: Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     !document.is_hidden_at(&app.world, document.resolve(&app.world, element).unwrap())
@@ -123,7 +123,7 @@ fn a_dragged_tab_shows_its_panel_at_the_pointer_until_the_drag_ends() {
     thread.stop().unwrap();
 }
 
-fn red(app: &App, entity: acacia_core::Entity, element: UIElementId) -> f32 {
+fn red(app: &App, entity: Entity, element: Entity) -> f32 {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document

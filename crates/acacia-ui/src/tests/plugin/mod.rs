@@ -321,7 +321,7 @@ fn removing_a_canvas_removes_the_mount_that_placed_it() {
     });
     let mount = UICanvasMount {
         host,
-        element: acacia_ui_api::UIElementId::new(1, 1),
+        element: acacia_core::Entity::new(1, 1),
     };
     app.world.add_component(child, mount);
 

@@ -163,7 +163,7 @@ pub(super) fn jump(
     };
     seat_focus(world, state, Some(target), UIFocusModality::Keyboard);
     let next = UIActionSource::new(world, state, target);
-    if previous.as_ref().map(|source| source.element) != Some(next.element) {
+    if previous.as_ref().map(|source| source.node) != Some(next.node) {
         focus::flush_field_commit(
             world,
             state,

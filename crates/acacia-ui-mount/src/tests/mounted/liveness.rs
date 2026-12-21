@@ -40,10 +40,6 @@ fn mounted_ui_entities_are_parented_under_canvas_and_despawn_on_unmount() {
         inst_b.resolve(&world, box_handle),
         Err(UIHandleRefusal::ForeignInstance)
     );
-    assert_eq!(
-        inst_b.resolve_entity(&world, box_entity),
-        Err(UIHandleRefusal::ForeignInstance)
-    );
 
     // Unmounting canvas A despawns its entire element and text subtree.
     inst_a.unmount(&mut world);

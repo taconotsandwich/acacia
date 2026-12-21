@@ -105,7 +105,7 @@ pub fn ui_layout_system(world: &mut World) {
                     let split_changed = super::controls::split::settle(world, state);
                     let collection_changed = collections::settle(world, state);
                     if split_changed || collection_changed {
-                        super::style::resolve_styles_with_motion(world, state, media, batch.as_deref_mut());
+                        super::style::resolve_styles_with_motion(world, state, media, batch.as_deref_mut(), false);
                         continue;
                     }
                     if containers::settle_with_motion(world, state, media, &mut history, batch.as_deref_mut()) {
@@ -116,7 +116,7 @@ pub fn ui_layout_system(world: &mut World) {
                     }
                 }
 
-                if let Some(font_system) = font_system.as_deref_mut() {
+                if let Some(font_system) = font_system {
                     reshape_text_at_final_widths(world, state, font_system);
                     reshape_control_display_text(world, state, font_system);
                     reshape_generated_content(state, font_system);

@@ -50,7 +50,7 @@ fn results(bytes: &[u8]) -> Vec<UICommandResult> {
 fn direct_commands_resolve_handles_and_own_result_text() {
     let mut world = setup();
     enter_world(&mut world, |scope| {
-        let (canvas, _, _) = scope.with_mut(mount_test_document);
+        let (canvas, _) = scope.with_mut(mount_test_document);
         let instance = scope.with_mut(|world| {
             world
                 .resource::<acacia_ui_mount::UIDocumentStore>()
@@ -124,7 +124,7 @@ fn direct_commands_resolve_handles_and_own_result_text() {
 fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
     let mut world = setup();
     enter_world(&mut world, |scope| {
-        let (canvas, _, _) = scope.with_mut(mount_test_document);
+        let (canvas, _) = scope.with_mut(mount_test_document);
         let element = scope.with_mut(|world| {
             world
                 .resource::<acacia_ui_mount::UIDocumentStore>()
@@ -133,16 +133,17 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
                 .element_handle(world, "label")
                 .unwrap()
         });
+        let element_bits = acacia_events::entity_to_u64(element);
         for followup in [
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(2),
-                element,
+                element: element_bits,
                 property: UIPropertyId::TEXT_RANGES,
                 value: UIPropertyValue::new(UIPropertyValueData::RangeList(UISliceRef::new(8, 1))),
             }),
             UIPresentationCommandData::TryFocusCollectionItem(UICommandCollectionFocus {
                 command: UICommandId::new(2),
-                element,
+                element: element_bits,
                 key: UICollectionKey::text(UIStringRef {
                     offset: u32::MAX,
                     byte_len: 1,
@@ -151,7 +152,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
             }),
             UIPresentationCommandData::TryFocusCollectionItem(UICommandCollectionFocus {
                 command: UICommandId::new(2),
-                element,
+                element: element_bits,
                 key: UICollectionKey::integer(0),
                 local_id: UIStringRef {
                     offset: u32::MAX,
@@ -160,7 +161,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
             }),
             UIPresentationCommandData::TryReplaceSelection(UICommandTargetText {
                 command: UICommandId::new(2),
-                element,
+                element: element_bits,
                 text: UIStringRef {
                     offset: u32::MAX,
                     byte_len: 1,
@@ -173,7 +174,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
                 .push_list(&[
                     UIPresentationCommand::new(UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                         command: UICommandId::new(1),
-                        element,
+                        element: element_bits,
                         property: UIPropertyId::TEXT,
                         value: UIPropertyValue::new(UIPropertyValueData::String(text)),
                     })),
@@ -286,6 +287,7 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
     }
     enter_world(&mut world, |_| {
         let (document_instance, view) = mounts[1];
+        let view_bits = acacia_events::entity_to_u64(view);
         let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
         let empty = UICollectionKey::text(writer.push_str("").unwrap());
         let keys = [UICollectionKey::integer(0), empty];
@@ -327,13 +329,13 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
                 UIPresentationCommand::new(UIPresentationCommandData::ReadControlProperty(
                     UICommandTargetProperty {
                         command: UICommandId::new(3),
-                        element: view,
+                        element: view_bits,
                         property: UIPropertyId::SELECTED_KEYS,
                     },
                 )),
                 UIPresentationCommand::new(UIPresentationCommandData::TryFindCollectionItem(UICommandFindItem {
                     command: UICommandId::new(4),
-                    view,
+                    view: view_bits,
                     key: empty,
                     authored_id,
                 })),
@@ -390,7 +392,7 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
 fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     let mut world = setup();
     let canvas = enter_world(&mut world, |scope| {
-        let (canvas, _, _) = scope.with_mut(mount_test_document);
+        let (canvas, _) = scope.with_mut(mount_test_document);
         canvas
     })
     .expect("no world is bound");
@@ -415,12 +417,13 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     assert!(!reaches(unpresented));
     let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
     let text = writer.push_str("proxied").unwrap();
+    let label_bits = acacia_events::entity_to_u64(label);
     let written = call(
         writer,
         &[UIPresentationCommand::new(
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(1),
-                element: label,
+                element: label_bits,
                 property: UIPropertyId::TEXT,
                 value: UIPropertyValue::new(UIPropertyValueData::String(text)),
             }),
@@ -432,7 +435,7 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
         .push_list(&[UIPresentationCommand::new(
             UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
                 command: UICommandId::new(2),
-                element: label,
+                element: label_bits,
                 property: UIPropertyId::TEXT,
             }),
         )])

@@ -2,8 +2,8 @@
 //! skeleton the panel solves on.
 
 use acacia_animation3d_editor::ik_authoring::IKPanelView;
+use acacia_core::Entity;
 use acacia_editor_ui::dock::EditorDock;
-use acacia_ui_api::UIElementId;
 
 use crate::rig;
 
@@ -58,7 +58,7 @@ fn leaf_of(app: &App, panel: &str) -> usize {
         .unwrap()
 }
 
-fn find(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> Option<UIElementId> {
+fn find(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> Option<Entity> {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.collection_item_handle(
@@ -69,7 +69,7 @@ fn find(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &s
     )
 }
 
-fn shown(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
+fn shown(app: &App, entity: acacia_core::Entity, element: Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui_mount::presentation_element_rect(&app.world, document, element)
@@ -85,13 +85,13 @@ fn issues(app: &App, entity: acacia_core::Entity) -> Vec<String> {
 }
 
 /// A control of the Graph panel's row for the skeleton setting.
-fn skeleton_row(app: &App, entity: acacia_core::Entity, thread: &SessionThread, local: &str) -> UIElementId {
+fn skeleton_row(app: &App, entity: acacia_core::Entity, thread: &SessionThread, local: &str) -> Entity {
     let key = property_key(document(thread).id, Keys::PROPERTY_SKELETON);
     find(app, entity, "graph-settings", &key, local).unwrap_or_else(|| panic!("no {local} in the settings row"))
 }
 
 /// Press `element` and let the pointer go away from it.
-fn press(app: &mut App, entity: acacia_core::Entity, element: UIElementId) {
+fn press(app: &mut App, entity: acacia_core::Entity, element: Entity) {
     let at = center(app, entity, element);
     click_at(app, at);
     pointer_frame(app, [0.0, 0.0], false);

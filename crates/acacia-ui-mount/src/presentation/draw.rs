@@ -1,9 +1,9 @@
 //! What a script draws into a `<canvas>` element.
 
-use acacia_core::Color;
+use acacia_core::{Color, Entity};
 use acacia_ecs::World;
 use acacia_text::ShapedText;
-use acacia_ui_api::{UICommandError, UIDrawKind, UIElementId, UIFillRule};
+use acacia_ui_api::{UICommandError, UIDrawKind, UIFillRule};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::LineHeight;
 
@@ -65,7 +65,7 @@ pub struct DrawShapes {
 pub fn replace_presentation_draw_list(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     items: Vec<UIDrawItem>,
 ) -> Result<bool, UICommandError> {
     let node = super::element_of(world, state, element)?;
@@ -97,7 +97,7 @@ pub fn replace_presentation_draw_list(
 pub fn presentation_draw_list(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
 ) -> Result<Vec<UIDrawItem>, UICommandError> {
     let node = super::element_of(world, state, element)?;
     let layout = world.get::<UILayoutState>(node).ok_or(crate::UIHandleRefusal::Stale)?;

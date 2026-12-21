@@ -49,12 +49,12 @@ fn follow_until(fixture: &mut Fixture, project: &Path, done: impl Fn(&OpeningPro
     fixture.settle();
 }
 
-fn number(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> f64 {
+fn number(fixture: &Fixture, element: Entity) -> f64 {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_number(&fixture.app.world, store.get(fixture.canvas).unwrap(), element).unwrap()
 }
 
-fn enabled(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> bool {
+fn enabled(fixture: &Fixture, element: Entity) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     let views = acacia_ui_mount::UIWorldViews::new(&fixture.app.world);
@@ -67,11 +67,11 @@ fn text(fixture: &Fixture, id: &str) -> String {
     fixture.label(fixture.element(id))
 }
 
-fn step_row(fixture: &Fixture, index: usize, id: &str) -> acacia_ui_api::UIElementId {
+fn step_row(fixture: &Fixture, index: usize, id: &str) -> Entity {
     fixture.item("startup-steps", &format!("step:{index}"), id)
 }
 
-fn segment(fixture: &Fixture, index: usize, id: &str) -> acacia_ui_api::UIElementId {
+fn segment(fixture: &Fixture, index: usize, id: &str) -> Entity {
     fixture.item("opening-segments", &format!("segment:{index}"), id)
 }
 

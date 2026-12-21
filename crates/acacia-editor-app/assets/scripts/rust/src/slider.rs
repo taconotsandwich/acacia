@@ -1,4 +1,5 @@
-use acacia_ui_api::{UIBindingId, UIDocumentInstanceId, UIElementId, UIPointerButton, UIPropertyId, UIValue};
+use acacia_core::Entity;
+use acacia_ui_api::{UIBindingId, UIDocumentInstanceId, UIPointerButton, UIPropertyId, UIValue};
 use acacia_ui_controls::{
     pointer::{Effect, Event, PointerGesture, Policy},
     value_edit::{ValueContext, ValueEdit, ValueEffect, ValueEvent},
@@ -13,7 +14,7 @@ pub struct Slider {
     id: &'static str,
     edit: ValueEdit,
     gesture: PointerGesture,
-    capture: Option<(UIElementId, u64)>,
+    capture: Option<(Entity, u64)>,
     clicked: bool,
     cancelled: bool,
     draft: String,
@@ -22,7 +23,7 @@ pub struct Slider {
     slider_rect: Option<[f32; 4]>,
     hold_value: bool,
     press_point: [f32; 2],
-    restore: Option<(UIElementId, f32)>,
+    restore: Option<(Entity, f32)>,
 }
 
 impl Slider {
@@ -59,7 +60,7 @@ impl Slider {
         Some(self.edit.transition(ValueEvent::Cancel, context))
     }
 
-    pub fn measure(&mut self, snapshot: &UIPresentationSnapshot, element: impl Fn(&str) -> Option<UIElementId>) {
+    pub fn measure(&mut self, snapshot: &UIPresentationSnapshot, element: impl Fn(&str) -> Option<Entity>) {
         self.slider_rect = element(self.id)
             .and_then(|element| snapshot.element(element))
             .filter(|element| element.visible.get())
@@ -72,7 +73,7 @@ impl Slider {
         context: &ValueContext<'_>,
         snapshot: &UIPresentationSnapshot,
         frames: &WindowInputFrames,
-        element: impl Fn(&str) -> Option<UIElementId>,
+        element: impl Fn(&str) -> Option<Entity>,
     ) -> Option<ValueEffect> {
         self.measure(snapshot, &element);
         let (source, window) = self.capture?;
@@ -228,7 +229,7 @@ impl Slider {
         &self.draft
     }
 
-    pub fn paint(&mut self, commands: &mut UIPresentationCommands, element: impl Fn(&str) -> Option<UIElementId>) {
+    pub fn paint(&mut self, commands: &mut UIPresentationCommands, element: impl Fn(&str) -> Option<Entity>) {
         if let Some((element, value)) = self.restore.take() {
             commands.set_number(element, value.into());
         }

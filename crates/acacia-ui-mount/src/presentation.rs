@@ -20,9 +20,9 @@ mod value_number;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{UIActionId, UICommandError, UIElementId, UIStateId};
+use acacia_ui_api::{UIActionId, UICommandError, UIStateId};
 
-use crate::components::{UIElement, UIHandleRefusal, UIText, element_id_to_entity};
+use crate::components::{UIElement, UIHandleRefusal, UIText};
 use crate::ecs_dom::UITreeView;
 use crate::{MountedUIInstance, UIDocumentStore};
 
@@ -63,15 +63,15 @@ impl From<UIHandleRefusal> for UICommandError {
 }
 
 /// The canvas whose mount answers for `element`.
-pub fn element_owner(world: &World, store: &UIDocumentStore, element: UIElementId) -> Result<Entity, UICommandError> {
-    let Some(entity) = element_id_to_entity(element) else {
+pub fn element_owner(world: &World, store: &UIDocumentStore, element: Entity) -> Result<Entity, UICommandError> {
+    if element == Entity::PLACEHOLDER {
         return Err(UICommandError::UnknownElement);
-    };
-    if world.is_alive(entity) {
+    }
+    if world.is_alive(element) {
         let canvas = world
-            .get::<UIElement>(entity)
+            .get::<UIElement>(element)
             .map(|el| el.canvas)
-            .or_else(|| world.get::<UIText>(entity).map(|text| text.canvas));
+            .or_else(|| world.get::<UIText>(element).map(|text| text.canvas));
         if let Some(canvas) = canvas
             && store.contains(canvas)
         {
@@ -79,23 +79,19 @@ pub fn element_owner(world: &World, store: &UIDocumentStore, element: UIElementI
         }
         return Err(UICommandError::UnknownElement);
     }
-    if world.is_stale_entity(entity) {
+    if world.is_stale_entity(element) {
         return Err(UICommandError::StaleGeneration);
     }
     Err(UICommandError::UnknownElement)
 }
 
 /// The entity `element` names on this instance, or why it names none.
-pub fn element_of(world: &World, state: &MountedUIInstance, element: UIElementId) -> Result<Entity, UICommandError> {
+pub fn element_of(world: &World, state: &MountedUIInstance, element: Entity) -> Result<Entity, UICommandError> {
     state.resolve(world, element).map_err(Into::into)
 }
 
 /// The text of an element's writable text slot.
-pub fn presentation_text(
-    world: &World,
-    state: &MountedUIInstance,
-    element: UIElementId,
-) -> Result<String, UICommandError> {
+pub fn presentation_text(world: &World, state: &MountedUIInstance, element: Entity) -> Result<String, UICommandError> {
     let node = element_of(world, state, element)?;
     if state.text_slot_of(node).is_none() {
         return Err(UICommandError::WrongValueKind);
@@ -107,7 +103,7 @@ pub fn presentation_text(
 pub fn set_presentation_text(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     value: &str,
 ) -> Result<bool, UICommandError> {
     let node = element_of(world, state, element)?;
@@ -122,7 +118,7 @@ pub fn set_presentation_text(
 pub fn set_presentation_class(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     class_name: &str,
     enabled: bool,
 ) -> Result<bool, UICommandError> {
@@ -134,7 +130,7 @@ pub fn set_presentation_class(
 pub fn set_presentation_state(
     world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     state_name: &str,
     enabled: bool,
 ) -> Result<bool, UICommandError> {
@@ -147,7 +143,7 @@ pub fn set_presentation_state(
 pub fn presentation_state(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     state_name: &str,
 ) -> Result<bool, UICommandError> {
     let node = element_of(world, state, element)?;

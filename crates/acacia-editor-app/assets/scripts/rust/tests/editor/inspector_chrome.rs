@@ -2,8 +2,8 @@
 //! as Slint's inspector draws and answers them.
 
 use super::*;
+use acacia_core::Entity;
 use acacia_editor::presentation::inspector::InspectorRow;
-use acacia_ui_api::UIElementId;
 
 fn binding(app: &App, entity: acacia_core::Entity, name: &str) -> Option<acacia_ui_mount::UIBindingValue> {
     acacia_ui_mount::presentation_binding(
@@ -13,22 +13,21 @@ fn binding(app: &App, entity: acacia_core::Entity, name: &str) -> Option<acacia_
     .unwrap()
 }
 
-fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
+fn visible(app: &App, entity: Entity, element: Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     !acacia_ui_mount::presentation_hidden(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
 
-fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UIElementId {
+fn named(app: &App, entity: Entity, id: &str) -> Entity {
     let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
 
-fn focused(app: &App) -> Option<UIElementId> {
+fn focused(app: &App) -> Option<Entity> {
     app.world
         .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
-        .get()
 }
 
 fn popup_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
@@ -98,7 +97,7 @@ pub(super) fn search_picker(app: &mut App, entity: acacia_core::Entity, text: &s
 }
 
 /// The component picker row keyed `key` ("kind\nvalue"), if it is listed.
-fn picker_option(app: &App, entity: acacia_core::Entity, key: &str) -> Option<UIElementId> {
+fn picker_option(app: &App, entity: Entity, key: &str) -> Option<Entity> {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.collection_item_handle(
