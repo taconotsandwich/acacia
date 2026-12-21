@@ -32,13 +32,13 @@ pub enum EditorContextError {
     OutsideCallback,
     Events(EditorEventError),
     HostRejected(String),
-    DecodeSnapSettings(serde_json::Error),
+    DecodeSnapSettings(Box<dyn std::error::Error + Send + Sync>),
     MissingCommandId,
     MissingCommandQuery,
     MissingWindowId,
     CommandNotExecutable { id: String },
     CommandCallback { id: String, detail: String },
-    EncodeResponse(serde_json::Error),
+    EncodeResponse(Box<dyn std::error::Error + Send + Sync>),
     WindowSessionUnavailable,
     WindowRetired,
 }
@@ -67,7 +67,7 @@ impl std::error::Error for EditorContextError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Events(error) => Some(error),
-            Self::DecodeSnapSettings(error) | Self::EncodeResponse(error) => Some(error),
+            Self::DecodeSnapSettings(error) | Self::EncodeResponse(error) => Some(error.as_ref()),
             Self::UnavailableOnThread
             | Self::OutsideCallback
             | Self::HostRejected(_)
@@ -82,6 +82,17 @@ impl std::error::Error for EditorContextError {
     }
 }
 
+impl EditorContextError {
+    pub(crate) fn from_decode_snap_settings(error: serde_json::Error) -> Self {
+        Self::DecodeSnapSettings(Box::new(error))
+    }
+
+    #[cfg(feature = "plugin")]
+    pub(crate) fn from_encode_response(error: serde_json::Error) -> Self {
+        Self::EncodeResponse(Box::new(error))
+    }
+}
+
 impl From<EditorEventError> for EditorContextError {
     fn from(error: EditorEventError) -> Self {
         Self::Events(error)
@@ -90,7 +101,14 @@ impl From<EditorEventError> for EditorContextError {
 
 pub struct EditorEvent {
     pub kind: EditorEventKind,
-    pub data: Value,
+    pub(crate) data: Value,
+}
+
+impl EditorEvent {
+    /// Read a string field from the event payload, when present.
+    pub fn field_str(&self, name: &str) -> Option<&str> {
+        self.data.get(name).and_then(Value::as_str)
+    }
 }
 
 type Handler = Rc<dyn Fn(&EditorEvent)>;

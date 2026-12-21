@@ -112,7 +112,7 @@ impl LiveLink {
         let weak = Rc::downgrade(&state);
         let subscription = context.subscribe(EditorEventKind::PlayModeChanged, move |event| {
             if let Some(state) = weak.upgrade() {
-                state.follow(event.data.get("state").and_then(|state| state.as_str()));
+                state.follow(event.field_str("state"));
             }
         })?;
         state.subscription.set(Some(subscription));

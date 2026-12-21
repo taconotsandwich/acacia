@@ -122,10 +122,7 @@ pub fn follow_play(playing: &Arc<AtomicBool>) -> Result<u64, PreviewOutputError>
     playing.store(state.as_str() != Some("Edit"), Ordering::Release);
     let playing = playing.clone();
     Ok(context.subscribe(EditorEventKind::PlayModeChanged, move |event| {
-        playing.store(
-            event.data.get("state").and_then(|state| state.as_str()) != Some("Edit"),
-            Ordering::Release,
-        );
+        playing.store(event.field_str("state") != Some("Edit"), Ordering::Release);
     })?)
 }
 

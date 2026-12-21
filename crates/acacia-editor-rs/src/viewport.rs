@@ -8,7 +8,7 @@ impl EditorContext {
             acacia_editor_protocol::routes::api::VIEWPORTS_VIEWPORT_SNAP_SETTINGS,
             serde_json::json!({"id": id}),
         )?;
-        serde_json::from_value(value).map_err(EditorContextError::DecodeSnapSettings)
+        serde_json::from_value(value).map_err(EditorContextError::from_decode_snap_settings)
     }
 
     pub fn set_viewport_snap_settings(&self, id: &str, settings: SnapSettings) -> Result<(), EditorContextError> {

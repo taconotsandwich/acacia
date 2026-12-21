@@ -342,10 +342,7 @@ impl ProgrammerPreview {
         let subscription = context
             .events
             .subscribe(EditorEventKind::PlayModeChanged, move |event| {
-                follow.store(
-                    event.data.get("state").and_then(|state| state.as_str()) != Some("Edit"),
-                    Ordering::Release,
-                );
+                follow.store(event.field_str("state") != Some("Edit"), Ordering::Release);
             })
             .map_err(|error| error.to_string())?;
         let plan = AuditionPlan {

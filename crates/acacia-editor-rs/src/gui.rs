@@ -85,7 +85,7 @@ pub enum EditorDomError {
     EditorGui(EditorGuiError),
     Remounted,
     EditorContext(EditorContextError),
-    DecodeResponse(serde_json::Error),
+    DecodeResponse(Box<dyn std::error::Error + Send + Sync>),
     EmptyElementId,
     EmptyStateName,
     UnresolvedState,
@@ -112,13 +112,19 @@ impl std::error::Error for EditorDomError {
         match self {
             Self::EditorGui(error) => Some(error),
             Self::EditorContext(error) => Some(error),
-            Self::DecodeResponse(error) => Some(error),
+            Self::DecodeResponse(error) => Some(error.as_ref()),
             Self::Remounted
             | Self::EmptyElementId
             | Self::EmptyStateName
             | Self::UnresolvedState
             | Self::NonFiniteNumber => None,
         }
+    }
+}
+
+impl EditorDomError {
+    pub(crate) fn from_decode_response(error: serde_json::Error) -> Self {
+        Self::DecodeResponse(Box::new(error))
     }
 }
 
@@ -296,13 +302,14 @@ impl Document {
     }
 
     pub(crate) fn apply(&self, op: EditorDomOp) -> Result<bool, EditorDomError> {
-        serde_json::from_value(self.reach(PresentationOperation::Apply { op })?).map_err(EditorDomError::DecodeResponse)
+        serde_json::from_value(self.reach(PresentationOperation::Apply { op })?)
+            .map_err(EditorDomError::from_decode_response)
     }
 
     /// Mounted document instance identifier, or `None` while unmounted.
     pub fn document_instance(&self) -> Result<Option<UIDocumentInstanceId>, EditorDomError> {
         let raw: Option<u64> = serde_json::from_value(self.reach(PresentationOperation::DocumentInstance)?)
-            .map_err(EditorDomError::DecodeResponse)?;
+            .map_err(EditorDomError::from_decode_response)?;
         Ok(raw.filter(|&id| id != 0).map(UIDocumentInstanceId::new))
     }
 
@@ -313,8 +320,8 @@ impl Document {
 
     /// Root element of the mounted document, when mounted.
     pub fn root(&self) -> Result<Option<Element>, EditorDomError> {
-        let raw: Option<u64> =
-            serde_json::from_value(self.reach(PresentationOperation::Root)?).map_err(EditorDomError::DecodeResponse)?;
+        let raw: Option<u64> = serde_json::from_value(self.reach(PresentationOperation::Root)?)
+            .map_err(EditorDomError::from_decode_response)?;
         Ok(raw
             .filter(|&bits| bits != 0)
             .map(|bits| Element::new(self.clone(), wire_to_entity(bits))))
@@ -327,7 +334,7 @@ impl Document {
             return Ok(None);
         }
         let valid: bool = serde_json::from_value(self.reach(PresentationOperation::GetElement { element: bits })?)
-            .map_err(EditorDomError::DecodeResponse)?;
+            .map_err(EditorDomError::from_decode_response)?;
         Ok(valid.then(|| Element::new(self.clone(), entity)))
     }
 
@@ -338,7 +345,7 @@ impl Document {
         }
         let raw: Option<u64> =
             serde_json::from_value(self.reach(PresentationOperation::GetElementById { id: id.to_owned() })?)
-                .map_err(EditorDomError::DecodeResponse)?;
+                .map_err(EditorDomError::from_decode_response)?;
         Ok(raw
             .filter(|&bits| bits != 0)
             .map(|bits| Element::new(self.clone(), wire_to_entity(bits))))

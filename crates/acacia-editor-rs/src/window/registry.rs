@@ -124,7 +124,8 @@ impl Windows {
                 windows: vec![descriptor.clone()],
                 ..Default::default()
             },
-        )?;
+        )
+        .map_err(EditorWindowError::from_declaration)?;
         let mut registrations = self.registrations.borrow_mut();
         if registrations.contains_key(&descriptor.id) || self.open.borrow().contains_key(&descriptor.id) {
             return Err(EditorWindowError::DuplicateWindowId { id: descriptor.id });

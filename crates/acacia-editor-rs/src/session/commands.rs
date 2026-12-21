@@ -143,5 +143,5 @@ fn query(plugins: &PluginScope, method: &str, arguments: &Value) -> Result<Value
             serde_json::to_value(document.commands)
         }
     };
-    encoded.map_err(crate::EditorContextError::EncodeResponse)
+    encoded.map_err(crate::EditorContextError::from_encode_response)
 }
