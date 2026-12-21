@@ -69,7 +69,10 @@ fn entering_inherits_kinematic_linear_and_angular_velocity_in_either_plugin_orde
                 .0
                 .abs_diff_eq(start + velocity * 0.1, 1e-4)
         );
-        assert_eq!(app.world.get::<Rigidbody3D>(body).unwrap().body_type, BodyType::Dynamic);
+        assert_eq!(
+            app.world.get::<Rigidbody3D>(body).unwrap().body_type(),
+            BodyType::Dynamic
+        );
     }
 }
 
@@ -102,7 +105,10 @@ fn recovery_retains_displaced_root_and_then_returns_bodies_to_animation() {
         app.world.get::<RagdollControl>(controller).unwrap().phase(),
         RagdollPhase::Recovering
     );
-    assert_eq!(app.world.get::<Rigidbody3D>(body).unwrap().body_type, BodyType::Dynamic);
+    assert_eq!(
+        app.world.get::<Rigidbody3D>(body).unwrap().body_type(),
+        BodyType::Dynamic
+    );
     tick(&mut app);
     assert!(bone_world(&app, controller).abs_diff_eq(before, 1e-4));
     assert_eq!(
@@ -110,7 +116,7 @@ fn recovery_retains_displaced_root_and_then_returns_bodies_to_animation() {
         RagdollPhase::Animated
     );
     assert_eq!(
-        app.world.get::<Rigidbody3D>(body).unwrap().body_type,
+        app.world.get::<Rigidbody3D>(body).unwrap().body_type(),
         BodyType::Kinematic
     );
     assert!((app.world.get::<WorldTransform3D>(controller).unwrap().position.x - 4.0).abs() < 1e-4);
@@ -215,7 +221,7 @@ fn invalid_controller_does_not_change_body_types_or_swallow_root_motion() {
     app.world.insert(controller, control);
     tick(&mut app);
     assert_eq!(
-        app.world.get::<Rigidbody3D>(body).unwrap().body_type,
+        app.world.get::<Rigidbody3D>(body).unwrap().body_type(),
         BodyType::Kinematic
     );
     assert!(!app.world.get::<RagdollControl>(controller).unwrap().owns_root_motion());

@@ -182,7 +182,7 @@ fn plan(
         if owners.get(&body) != Some(&1)
             || rigidbody
                 .as_ref()
-                .is_none_or(|row| row.get().body_type == BodyType::Static)
+                .is_none_or(|row| row.get().body_type() == BodyType::Static)
             || world.get_component::<Transform3D>(body).is_none()
         {
             return Err(RagdollError::Body(body));

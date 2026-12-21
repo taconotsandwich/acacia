@@ -27,11 +27,11 @@ fn navigation_overlay_rasterizes_loaded_debug_mesh() {
         "NavigationEditorOverlay",
         "CaptureNavigationOverlayQueue",
     );
-    renderer
-        .app
-        .world
-        .resource_mut::<NavigationWorld3D>()
-        .load_nav_mesh(0, square_nav_mesh());
+    acacia_navigation3d::engine::load_nav_mesh(
+        renderer.app.world.resource_mut::<NavigationWorld3D>(),
+        0,
+        square_nav_mesh(),
+    );
     {
         let config = renderer.app.world.resource_mut::<NavDebugConfig>();
         config.flags = NavDebugFlags::WALKABLE_POLYGONS | NavDebugFlags::POLYGON_EDGES;

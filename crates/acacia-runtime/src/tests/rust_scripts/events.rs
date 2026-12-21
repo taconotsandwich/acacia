@@ -162,14 +162,15 @@ fn a_linked_script_responds_to_a_real_physics_collision() {
             .get::<Rigidbody3D>(ball)
             .expect("the ball keeps its rigidbody");
         assert_eq!(
-            body.gravity_scale, LANDED_GRAVITY_SCALE,
+            body.gravity_scale(),
+            LANDED_GRAVITY_SCALE,
             "the {arm} script saw its collision but its write never reached the world"
         );
         assert!(
-            body.linear_damping >= 1.0,
+            body.linear_damping() >= 1.0,
             "the {arm} script's world write must carry the contact-point count it \
              read, got {}",
-            body.linear_damping
+            body.linear_damping()
         );
     }
 
@@ -179,7 +180,7 @@ fn a_linked_script_responds_to_a_real_physics_collision() {
         app.world
             .get::<Rigidbody3D>(floor)
             .expect("the floor keeps its rigidbody")
-            .gravity_scale,
-        Rigidbody3D::default().gravity_scale
+            .gravity_scale(),
+        Rigidbody3D::default().gravity_scale()
     );
 }

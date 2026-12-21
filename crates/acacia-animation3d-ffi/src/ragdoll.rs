@@ -81,7 +81,7 @@ fn validate_bodies(world: &World, entity: Entity, mapping: &RagdollMapping) -> R
         let body = world
             .get_component::<Rigidbody3D>(bone.body)
             .ok_or_else(|| error(StatusCode::ComponentNotFound, "ragdoll body has no Rigidbody3D"))?;
-        if body.body_type == BodyType::Static {
+        if body.body_type() == BodyType::Static {
             return Err(error(StatusCode::InvalidArgument, "ragdoll cannot drive a static body"));
         }
         let mut already_bound = false;
