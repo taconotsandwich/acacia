@@ -54,7 +54,7 @@ impl<T: ComponentEditor> Clone for InspectorGui<T> {
 }
 impl<T: ComponentEditor> std::ops::Deref for InspectorGui<T> {
     type Target = EditorGui<Rc<T>>;
-    fn deref(&self) -> &Self::Target {
+    fn deref(&self) -> &EditorGui<Rc<T>> {
         &self.gui
     }
 }

@@ -21,9 +21,9 @@ pub struct TestFailure {
     pub kind: FailureKind,
     pub message: String,
     #[serde(default)]
-    pub expected: Option<Box<Value>>,
+    pub(crate) expected: Option<Box<Value>>,
     #[serde(default)]
-    pub actual: Option<Box<Value>>,
+    pub(crate) actual: Option<Box<Value>>,
     #[serde(default)]
     pub source: Option<SourceLocation>,
     #[serde(default)]
@@ -56,6 +56,18 @@ impl TestFailure {
             ..Self::new(FailureKind::Assertion, message)
         }
     }
+
+    pub fn expected(&self) -> Option<String> {
+        self.expected.as_deref().map(format_json_value)
+    }
+
+    pub fn actual(&self) -> Option<String> {
+        self.actual.as_deref().map(format_json_value)
+    }
+}
+
+fn format_json_value(value: &Value) -> String {
+    value.as_str().map(str::to_owned).unwrap_or_else(|| value.to_string())
 }
 
 impl std::fmt::Display for TestFailure {

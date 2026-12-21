@@ -21,11 +21,12 @@ impl ScriptTest for AuthoringFrames {
     fn resume(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         match test.frame() {
             1 => {
-                test.editor_route(
+                acacia_test::engine::editor_route(
+                    test,
                     api::WORLD_WORLD_NODES_CREATE_NODE,
                     json!({"options":{"name":"CaptureNode","dimension":"3d"}}),
                 )?;
-                let nodes = test.editor_route(api::WORLD_WORLD_NODES_GET_ROOT_NODES, json!({}))?;
+                let nodes = acacia_test::engine::editor_route(test, api::WORLD_WORLD_NODES_GET_ROOT_NODES, json!({}))?;
                 self.node = nodes
                     .as_array()
                     .unwrap()
@@ -35,10 +36,11 @@ impl ScriptTest for AuthoringFrames {
                     .as_str()
                     .unwrap()
                     .into();
-                test.editor_route(api::WORLD_SELECTION_SET, json!({"node":self.node}))?;
+                acacia_test::engine::editor_route(test, api::WORLD_SELECTION_SET, json!({"node":self.node}))?;
             }
             2 => {
-                test.editor_route(
+                acacia_test::engine::editor_route(
+                    test,
                     api::WORLD_WORLD_NODES_SET_TRANSFORM3_D,
                     json!({"node":self.node,"transform":{
                         "position":[3.0,0.0,0.0],"rotation":[0.0,0.0,0.0,1.0],"scale":[1.0,1.0,1.0]
@@ -46,10 +48,14 @@ impl ScriptTest for AuthoringFrames {
                 )?;
             }
             _ => {
-                test.editor_route(api::UNDO_EDITOR_UNDO_UNDO, json!({}))?;
+                acacia_test::engine::editor_route(test, api::UNDO_EDITOR_UNDO_UNDO, json!({}))?;
             }
         }
-        let transform = test.editor_route(api::WORLD_WORLD_NODES_GET_TRANSFORM3_D, json!({"node":self.node}))?;
+        let transform = acacia_test::engine::editor_route(
+            test,
+            api::WORLD_WORLD_NODES_GET_TRANSFORM3_D,
+            json!({"node":self.node}),
+        )?;
         let x = if test.frame() == 2 { 3.0 } else { 0.0 };
         assert_eq!(
             transform,

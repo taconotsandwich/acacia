@@ -86,7 +86,7 @@ impl AppleProcessing {
             Expect::equal(gain, status.automatic_gain_control)?;
         }
         Expect::is_true(!session.is_suspended())?;
-        test.observe("processing", json!({"phase": name, "frames": self.frames,
+        acacia_test::engine::observe_value(test, "processing", json!({"phase": name, "frames": self.frames,
             "echo_cancellation": status.echo_cancellation, "noise_suppression": status.noise_suppression,
             "automatic_gain_control": status.automatic_gain_control, "suspended": session.is_suspended()}))?;
         match self.phase {
@@ -106,7 +106,8 @@ impl AppleProcessing {
                             reason: "another input requires the opposite session-wide setting",
                         };
                         Expect::equal(conflict.to_string(), error.to_string())?;
-                        test.observe(
+                        acacia_test::engine::observe_value(
+                            test,
                             "processing_conflict",
                             json!({"rejected": true, "error": error.to_string()}),
                         )?;
@@ -122,7 +123,8 @@ impl AppleProcessing {
             3 => {
                 self.session = None;
                 let confirmed = status.automatic_gain_control != State::Unknown;
-                test.observe(
+                acacia_test::engine::observe_value(
+                    test,
                     "processing_support",
                     json!({
                         "agc_readback_confirmed": confirmed,
@@ -207,7 +209,8 @@ fn require_gain_rejection(
     Expect::is_true(error.contains(
         "automatic_gain_control: the device did not confirm the required processing setting",
     ))?;
-    test.observe(
+    acacia_test::engine::observe_value(
+        test,
         "processing_requirement",
         json!({
             "requested": requested, "rejected": true, "error": error,

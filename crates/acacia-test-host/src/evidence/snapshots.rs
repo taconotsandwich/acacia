@@ -75,8 +75,7 @@ impl SnapshotStore {
         tolerance: SnapshotTolerance,
         artifacts: &mut Vec<String>,
     ) -> Result<(), TestFailure> {
-        tolerance
-            .validate()
+        acacia_test::engine::validate_snapshot_tolerance(tolerance)
             .map_err(|error| TestFailure::assertion(error.to_string()))?;
         if name.is_empty()
             || Path::new(name)
@@ -129,8 +128,8 @@ impl SnapshotStore {
             "snapshot {name:?} differs at {} (up to 32 differences retained)",
             differences[0].path
         ));
-        failure.expected = Some(Box::new(expected));
-        failure.actual = Some(Box::new(actual.clone()));
+        acacia_test::engine::set_failure_expected(&mut failure, Some(expected));
+        acacia_test::engine::set_failure_actual(&mut failure, Some(actual.clone()));
         Err(failure)
     }
 }

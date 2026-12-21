@@ -3,7 +3,7 @@ use std::io;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
-pub enum HttpError {
+pub enum HttpServerError {
     #[error("HTTP server is already running")]
     AlreadyRunning,
     #[error("HTTP server is not running")]

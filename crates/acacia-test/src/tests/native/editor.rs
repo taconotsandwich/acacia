@@ -5,17 +5,17 @@ use std::{cell::RefCell, rc::Rc};
 struct EditorCase;
 impl ScriptTest for EditorCase {
     fn before_each(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
-        test.editor_route("prepare", 0.into())?;
+        crate::engine::editor_route(test, "prepare", 0.into())?;
         Ok(())
     }
     fn resume(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
-        let response = test.editor_route("body", 1.into())?;
+        let response = crate::engine::editor_route(test, "body", 1.into())?;
         assert_eq!(response, 2);
         Ok(TestStep::WaitFrames(10))
     }
     fn after_each(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         assert!(cx.is_alive(cx.entity()));
-        test.editor_route("cleanup", 2.into())?;
+        crate::engine::editor_route(test, "cleanup", 2.into())?;
         Ok(())
     }
 }
@@ -55,8 +55,6 @@ fn editor_transport_lives_through_scoped_cleanup_and_cannot_be_installed_after_s
     assert!(weak.upgrade().is_some());
     clear().unwrap();
     assert!(weak.upgrade().is_none());
-    let failure = TestContext::default()
-        .editor_route("body", serde_json::Value::Null)
-        .unwrap_err();
+    let failure = crate::engine::editor_route(&TestContext::default(), "body", serde_json::Value::Null).unwrap_err();
     assert_eq!(failure.kind, FailureKind::Capability);
 }

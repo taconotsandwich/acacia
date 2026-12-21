@@ -2531,23 +2531,139 @@ acacia-ecs	Acacia.Engine	variant	TagMatch	Exact	unit	script
 acacia-ecs	Acacia.Engine	variant	TagQueryMode	All	unit	script
 acacia-ecs	Acacia.Engine	variant	TagQueryMode	Any	unit	script
 acacia-ecs	Acacia.Engine	variant	TagQueryMode	None	unit	script
+acacia-editor-rs	Acacia.Editor	const	DeclaredEditorTool	ID		script
+acacia-editor-rs	Acacia.Editor	const	EditorEventKind	ALL		script
+acacia-editor-rs	Acacia.Editor	const	EditorWindow	HAS_UPDATE		script
+acacia-editor-rs	Acacia.Editor	const	TreeObject	FIELDS		script
+acacia-editor-rs	Acacia.Editor	const	TreeObject	FORMER_NAMES		script
+acacia-editor-rs	Acacia.Editor	const	TreeObject	KEYS		script
+acacia-editor-rs	Acacia.Editor	const	TreeObject	NAME		script
+acacia-editor-rs	Acacia.Editor	const	TreeObject	SIMPLE_NAME		script
+acacia-editor-rs	Acacia.Editor	const	TreeObject	TYPE_ID		script
+acacia-editor-rs	Acacia.Editor	const	TreeObject	VERSION		script
+acacia-editor-rs	Acacia.Editor	data_enum	AssetPreviewState			script
+acacia-editor-rs	Acacia.Editor	data_enum	BuildPipelineError			script
+acacia-editor-rs	Acacia.Editor	data_enum	EditorContextError			script
+acacia-editor-rs	Acacia.Editor	data_enum	EditorDomError			script
+acacia-editor-rs	Acacia.Editor	data_enum	EditorGuiError			script
+acacia-editor-rs	Acacia.Editor	data_enum	EditorLightingError			script
+acacia-editor-rs	Acacia.Editor	data_enum	EditorWindowError			script
+acacia-editor-rs	Acacia.Editor	data_enum	GizmoDrawError			script
+acacia-editor-rs	Acacia.Editor	data_enum	InspectorFieldError			script
+acacia-editor-rs	Acacia.Editor	data_enum	InspectorGuiError			script
+acacia-editor-rs	Acacia.Editor	data_enum	InspectorTargetError			script
 acacia-editor-rs	Acacia.Editor	data_enum	PropertyValue			script
+acacia-editor-rs	Acacia.Editor	data_enum	SettingsPageError			script
+acacia-editor-rs	Acacia.Editor	data_enum	ToolDrawError			script
 acacia-editor-rs	Acacia.Editor	data_enum	ValidationResult			script
+acacia-editor-rs	Acacia.Editor	enum	AssetChangeKind			script
+acacia-editor-rs	Acacia.Editor	enum	BuildConfiguration			script
+acacia-editor-rs	Acacia.Editor	enum	BuildResultKind			script
+acacia-editor-rs	Acacia.Editor	enum	BuildTarget			script
+acacia-editor-rs	Acacia.Editor	enum	EditorEventError			script
+acacia-editor-rs	Acacia.Editor	enum	EditorEventKind			script
 acacia-editor-rs	Acacia.Editor	enum	HandleChange			script
+acacia-editor-rs	Acacia.Editor	enum	ToolPointerButton			script
+acacia-editor-rs	Acacia.Editor	enum	ToolPointerPhase			script
+acacia-editor-rs	Acacia.Editor	enum	ToolResponse			script
+acacia-editor-rs	Acacia.Editor	field	AssetChangeEvent	asset		script
+acacia-editor-rs	Acacia.Editor	field	AssetChangeEvent	kind		script
+acacia-editor-rs	Acacia.Editor	field	AssetChangeEvent	old_path		script
+acacia-editor-rs	Acacia.Editor	field	AssetChangeEvent	path		script
+acacia-editor-rs	Acacia.Editor	field	AssetChanges	changes		script
+acacia-editor-rs	Acacia.Editor	field	AssetPreviewAnswer	request		script
+acacia-editor-rs	Acacia.Editor	field	AssetPreviewAnswer	state		script
+acacia-editor-rs	Acacia.Editor	field	AssetPreviewAsset	data_type		script
+acacia-editor-rs	Acacia.Editor	field	AssetPreviewAsset	id		script
+acacia-editor-rs	Acacia.Editor	field	AssetPreviewAsset	kind		script
+acacia-editor-rs	Acacia.Editor	field	AssetPreviewAsset	path		script
+acacia-editor-rs	Acacia.Editor	field	AssetPreviewAsset	revision		script
+acacia-editor-rs	Acacia.Editor	field	AssetPreviewRequest	asset		script
+acacia-editor-rs	Acacia.Editor	field	AssetPreviewRequest	project		script
+acacia-editor-rs	Acacia.Editor	field	AssetPreviewRequest	request		script
+acacia-editor-rs	Acacia.Editor	field	BuildOptions	clean		script
+acacia-editor-rs	Acacia.Editor	field	BuildOptions	run_after_build		script
+acacia-editor-rs	Acacia.Editor	field	BuildOptions	wait_for_completion		script
+acacia-editor-rs	Acacia.Editor	field	BuildProfile	aot		script
+acacia-editor-rs	Acacia.Editor	field	BuildProfile	configuration		script
+acacia-editor-rs	Acacia.Editor	field	BuildProfile	development		script
+acacia-editor-rs	Acacia.Editor	field	BuildProfile	id		script
+acacia-editor-rs	Acacia.Editor	field	BuildProfile	name		script
+acacia-editor-rs	Acacia.Editor	field	BuildProfile	output_path		script
+acacia-editor-rs	Acacia.Editor	field	BuildProfile	role		script
+acacia-editor-rs	Acacia.Editor	field	BuildProfile	startup_node_asset		script
+acacia-editor-rs	Acacia.Editor	field	BuildProfile	target		script
+acacia-editor-rs	Acacia.Editor	field	BuildReport	bundle_size		script
+acacia-editor-rs	Acacia.Editor	field	BuildReport	duration		script
+acacia-editor-rs	Acacia.Editor	field	BuildReport	errors		script
+acacia-editor-rs	Acacia.Editor	field	BuildReport	executable_path		script
+acacia-editor-rs	Acacia.Editor	field	BuildReport	output_path		script
+acacia-editor-rs	Acacia.Editor	field	BuildReport	profile		script
+acacia-editor-rs	Acacia.Editor	field	BuildReport	result		script
+acacia-editor-rs	Acacia.Editor	field	BuildReport	stages		script
+acacia-editor-rs	Acacia.Editor	field	BuildReport	warnings		script
+acacia-editor-rs	Acacia.Editor	field	BuildStageTiming	action		script
+acacia-editor-rs	Acacia.Editor	field	BuildStageTiming	component		script
+acacia-editor-rs	Acacia.Editor	field	BuildStageTiming	duration_ms		script
+acacia-editor-rs	Acacia.Editor	field	BuildStageTiming	stage		script
+acacia-editor-rs	Acacia.Editor	field	BundleSizeGroup	bytes		script
+acacia-editor-rs	Acacia.Editor	field	BundleSizeGroup	name		script
+acacia-editor-rs	Acacia.Editor	field	BundleSizeSummary	data_bytes		script
+acacia-editor-rs	Acacia.Editor	field	BundleSizeSummary	exe_bytes		script
+acacia-editor-rs	Acacia.Editor	field	BundleSizeSummary	groups		script
+acacia-editor-rs	Acacia.Editor	field	BundleSizeSummary	other_bytes		script
+acacia-editor-rs	Acacia.Editor	field	BundleSizeSummary	root		script
+acacia-editor-rs	Acacia.Editor	field	BundleSizeSummary	scripts_bytes		script
+acacia-editor-rs	Acacia.Editor	field	BundleSizeSummary	staticlib_bytes		script
+acacia-editor-rs	Acacia.Editor	field	BundleSizeSummary	total_bytes		script
+acacia-editor-rs	Acacia.Editor	field	EditorEvent	kind		script
+acacia-editor-rs	Acacia.Editor	field	EditorToolDescriptor	component_target		script
+acacia-editor-rs	Acacia.Editor	field	EditorToolDescriptor	dimensions		script
+acacia-editor-rs	Acacia.Editor	field	EditorToolDescriptor	display_name		script
+acacia-editor-rs	Acacia.Editor	field	EditorToolDescriptor	icon		script
+acacia-editor-rs	Acacia.Editor	field	EditorToolDescriptor	id		script
+acacia-editor-rs	Acacia.Editor	field	EditorToolDescriptor	order		script
 acacia-editor-rs	Acacia.Editor	field	HandleInteraction	active		script
 acacia-editor-rs	Acacia.Editor	field	HandleInteraction	change		script
 acacia-editor-rs	Acacia.Editor	field	HandleInteraction	hot		script
 acacia-editor-rs	Acacia.Editor	field	OptionsSection	is_registered		script
 acacia-editor-rs	Acacia.Editor	field	OptionsSection	schema		script
+acacia-editor-rs	Acacia.Editor	field	PersistenceFieldSchema	name		script
+acacia-editor-rs	Acacia.Editor	field	PersistenceFieldSchema	type_name		script
+acacia-editor-rs	Acacia.Editor	field	PersistenceTypeSchema	display_name		script
+acacia-editor-rs	Acacia.Editor	field	PersistenceTypeSchema	fields		script
+acacia-editor-rs	Acacia.Editor	field	PersistenceTypeSchema	name		script
+acacia-editor-rs	Acacia.Editor	field	PersistenceTypeSchema	options_type_id		script
 acacia-editor-rs	Acacia.Editor	field	SaveBrowserEntry	has_metadata		script
 acacia-editor-rs	Acacia.Editor	field	SaveBrowserEntry	slot		script
 acacia-editor-rs	Acacia.Editor	field	ToolKeyEvent	key		script
 acacia-editor-rs	Acacia.Editor	field	ToolKeyEvent	modifiers		script
 acacia-editor-rs	Acacia.Editor	field	ToolKeyEvent	pressed		script
+acacia-editor-rs	Acacia.Editor	field	ToolModifiers	alt		script
+acacia-editor-rs	Acacia.Editor	field	ToolModifiers	control		script
+acacia-editor-rs	Acacia.Editor	field	ToolModifiers	meta		script
+acacia-editor-rs	Acacia.Editor	field	ToolModifiers	shift		script
+acacia-editor-rs	Acacia.Editor	field	ToolPointerEvent	button		script
+acacia-editor-rs	Acacia.Editor	field	ToolPointerEvent	modifiers		script
+acacia-editor-rs	Acacia.Editor	field	ToolPointerEvent	phase		script
+acacia-editor-rs	Acacia.Editor	field	ToolPointerEvent	position		script
+acacia-editor-rs	Acacia.Editor	field	ToolPointerEvent	ray_direction		script
+acacia-editor-rs	Acacia.Editor	field	ToolPointerEvent	ray_origin		script
+acacia-editor-rs	Acacia.Editor	field	ToolPointerEvent	view_projection		script
+acacia-editor-rs	Acacia.Editor	field	ToolPointerEvent	view_size		script
+acacia-editor-rs	Acacia.Editor	field	WindowProperties	has_unsaved_changes		script
+acacia-editor-rs	Acacia.Editor	field	WindowProperties	max_size		script
+acacia-editor-rs	Acacia.Editor	field	WindowProperties	min_size		script
+acacia-editor-rs	Acacia.Editor	field	WindowProperties	title		script
+acacia-editor-rs	Acacia.Editor	method	AssetChangeKind	as_str	self	script
+acacia-editor-rs	Acacia.Editor	method	AssetChangeKind	from_wire	assoc|fallible	script
 acacia-editor-rs	Acacia.Editor	method	AssetPostprocessor	on_postprocess_all_assets	trait|fallible	script
+acacia-editor-rs	Acacia.Editor	method	AssetPreviewAnswer	pending	assoc	script
+acacia-editor-rs	Acacia.Editor	method	AssetPreviewAnswer	ready	assoc	script
 acacia-editor-rs	Acacia.Editor	method	AssetPreviewProvider	open	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	AssetPreviewProvider	poll	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	AssetPreviewProvider	release	trait|fallible	script
+acacia-editor-rs	Acacia.Editor	method	BuildConfiguration	profile	self	script
 acacia-editor-rs	Acacia.Editor	method	BuildPipeline	build	assoc|fallible	script
 acacia-editor-rs	Acacia.Editor	method	BuildPipeline	build_and_run	assoc|fallible	script
 acacia-editor-rs	Acacia.Editor	method	BuildPipeline	build_profile	assoc|fallible	script
@@ -2557,6 +2673,13 @@ acacia-editor-rs	Acacia.Editor	method	BuildPipeline	get_profiles	assoc|fallible	
 acacia-editor-rs	Acacia.Editor	method	BuildPipeline	set_active_profile	assoc|fallible	script
 acacia-editor-rs	Acacia.Editor	method	BuildProcessor	on_postprocess_build	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	BuildProcessor	on_preprocess_build	trait|fallible	script
+acacia-editor-rs	Acacia.Editor	method	BuildProfile	platform	assoc	script
+acacia-editor-rs	Acacia.Editor	method	BuildProfileId	is_empty	self	script
+acacia-editor-rs	Acacia.Editor	method	BuildProfileId	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	BuildResultKind	as_str	self	script
+acacia-editor-rs	Acacia.Editor	method	BuildResultKind	from_wire	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	BuildTarget	from_token	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	BuildTarget	token	self	script
 acacia-editor-rs	Acacia.Editor	method	ComponentEditor	create_inspector_gui	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	ComponentEditor	frame_bounds	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	ComponentEditor	on_added	trait|fallible	script
@@ -2565,6 +2688,26 @@ acacia-editor-rs	Acacia.Editor	method	ComponentEditor	on_disable	trait|fallible	
 acacia-editor-rs	Acacia.Editor	method	ComponentEditor	on_enable	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	ComponentEditor	supports_multi_edit	trait	script
 acacia-editor-rs	Acacia.Editor	method	ComponentEditor	validate	trait|fallible	script
+acacia-editor-rs	Acacia.Editor	method	CssStyleDeclaration	remove_property	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	CssStyleDeclaration	set_property	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Document	apply_bindings	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Document	apply_collection_diff	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Document	clear_focus	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Document	document_instance	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Document	get_element	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Document	get_element_by_id	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Document	is_mounted	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Document	replace_collection	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Document	resolve_state	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Document	root	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Document	set_binding	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	DomTokenList	add	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	DomTokenList	remove	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	DomTokenList	replace	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	DomTokenList	set	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	EditorEvent	field_str	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	EditorEventKind	as_str	self	script
+acacia-editor-rs	Acacia.Editor	method	EditorEventKind	from_wire	assoc|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorEvents	subscribe	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorEvents	unsubscribe	self	script
 acacia-editor-rs	Acacia.Editor	method	EditorGizmos	draw_arc	assoc|fallible	script
@@ -2616,6 +2759,7 @@ acacia-editor-rs	Acacia.Editor	method	EditorTool	on_will_be_deactivated	trait|fa
 acacia-editor-rs	Acacia.Editor	method	EditorTools	get_registered_tools	assoc|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorTools	set_active	assoc|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorTools	set_active_type	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	EditorWindow	capture_fields	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorWindow	create_gui	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorWindow	discard_changes	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorWindow	on_asset_opened	trait|fallible	script
@@ -2630,11 +2774,45 @@ acacia-editor-rs	Acacia.Editor	method	EditorWindow	on_lost_focus	trait|fallible	
 acacia-editor-rs	Acacia.Editor	method	EditorWindow	on_project_changed	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorWindow	on_selection_changed	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorWindow	on_update	trait|fallible	script
+acacia-editor-rs	Acacia.Editor	method	EditorWindow	restore_fields	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorWindow	save_changes	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorWindow	save_changes_message	trait	script
 acacia-editor-rs	Acacia.Editor	method	EditorWindows	open	assoc|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorWindows	open_new	assoc|fallible	script
 acacia-editor-rs	Acacia.Editor	method	EditorWindows	try_find	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	blur	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	class_list	self	script
+acacia-editor-rs	Acacia.Editor	method	Element	close	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	entity	self	script
+acacia-editor-rs	Acacia.Editor	method	Element	focus	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	hide_popover	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	remove_attribute	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	replace_selection	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	scroll_into_view	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_attribute	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_checked	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_disabled	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_enabled	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_expanded	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_hidden	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_input_mode	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_number	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_read_only	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_scroll_offset	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_selected_index	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_selected_key	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_selected_keys	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_state	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_text_content	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_text_ranges	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_text_selection	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_tree_expanded	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_value	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	set_value_as_number	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	show_modal	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	show_popover	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	Element	style	self	script
+acacia-editor-rs	Acacia.Editor	method	Element	toggle_popover	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	FieldDrawer	create_field_gui	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	FieldDrawer	supports_multi_edit	trait	script
 acacia-editor-rs	Acacia.Editor	method	FieldHandle	argument	self|fallible	script
@@ -2656,6 +2834,12 @@ acacia-editor-rs	Acacia.Editor	method	InspectorTarget	get	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	InspectorTarget	path	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	InspectorTarget	set	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	OptionsSection	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	PersistenceFieldSchema	new	assoc	script
+acacia-editor-rs	Acacia.Editor	method	PersistenceRegistry	get_options_schemas	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	PersistenceRegistry	get_save_schemas	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	PersistenceRegistry	register_options	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	PersistenceRegistry	register_save	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	PersistenceTypeSchema	new	assoc	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	array	assoc	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_asset	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	PropertyValue	as_bool	self|fallible	script
@@ -2707,45 +2891,206 @@ acacia-editor-rs	Acacia.Editor	method	ToolDrawContext	triangle	self|fallible	scr
 acacia-editor-rs	Acacia.Editor	method	ToolDrawContext	wire_box	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	ToolDrawContext	wire_disc	self|fallible	script
 acacia-editor-rs	Acacia.Editor	method	ToolDrawContext	wire_sphere	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	ToolModifiers	bits	self	script
+acacia-editor-rs	Acacia.Editor	method	ToolResponse	from_code	assoc|fallible	script
+acacia-editor-rs	Acacia.Editor	method	TreeObject	read_fields	trait|fallible	script
+acacia-editor-rs	Acacia.Editor	method	TreeObject	write_fields	trait|fallible	script
 acacia-editor-rs	Acacia.Editor	method	ValidationResult	refuse	assoc	script
+acacia-editor-rs	Acacia.Editor	method	WindowHandle	close	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	WindowHandle	id	self	script
+acacia-editor-rs	Acacia.Editor	method	WindowHandle	instance	self	script
+acacia-editor-rs	Acacia.Editor	method	WindowHandle	properties	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	WindowHandle	properties_mut	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	WindowHandle	repaint	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	WindowProperties	set_update_interval	self|fallible	script
+acacia-editor-rs	Acacia.Editor	method	WindowProperties	update_interval	self	script
+acacia-editor-rs	Acacia.Editor	struct	AssetChangeEvent		pub_fields=kind,asset,path,old_path	script
+acacia-editor-rs	Acacia.Editor	struct	AssetChanges		pub_fields=changes	script
+acacia-editor-rs	Acacia.Editor	struct	AssetPreviewAnswer		pub_fields=request,state	script
+acacia-editor-rs	Acacia.Editor	struct	AssetPreviewAsset		pub_fields=id,path,kind,data_type,revision	script
+acacia-editor-rs	Acacia.Editor	struct	AssetPreviewRequest		pub_fields=request,project,asset	script
+acacia-editor-rs	Acacia.Editor	struct	BuildOptions		pub_fields=clean,run_after_build,wait_for_completion	script
 acacia-editor-rs	Acacia.Editor	struct	BuildPipeline			script
+acacia-editor-rs	Acacia.Editor	struct	BuildProfile		pub_fields=id,name,target,configuration,role,output_path,startup_node_asset,development,aot	script
+acacia-editor-rs	Acacia.Editor	struct	BuildProfileId			script
+acacia-editor-rs	Acacia.Editor	struct	BuildReport		pub_fields=profile,result,output_path,executable_path,duration,warnings,errors,stages,bundle_size	script
+acacia-editor-rs	Acacia.Editor	struct	BuildStageTiming		pub_fields=stage,component,action,duration_ms	script
+acacia-editor-rs	Acacia.Editor	struct	BundleSizeGroup		pub_fields=name,bytes	script
+acacia-editor-rs	Acacia.Editor	struct	BundleSizeSummary		pub_fields=root,exe_bytes,staticlib_bytes,scripts_bytes,data_bytes,groups,other_bytes,total_bytes	script
+acacia-editor-rs	Acacia.Editor	struct	CssStyleDeclaration			script
+acacia-editor-rs	Acacia.Editor	struct	Document			script
+acacia-editor-rs	Acacia.Editor	struct	DomTokenList			script
+acacia-editor-rs	Acacia.Editor	struct	EditorEvent			script
 acacia-editor-rs	Acacia.Editor	struct	EditorEvents			script
 acacia-editor-rs	Acacia.Editor	struct	EditorGizmos			script
 acacia-editor-rs	Acacia.Editor	struct	EditorGui			script
 acacia-editor-rs	Acacia.Editor	struct	EditorHandles			script
 acacia-editor-rs	Acacia.Editor	struct	EditorLighting			script
+acacia-editor-rs	Acacia.Editor	struct	EditorToolDescriptor		pub_fields=id,display_name,dimensions,icon,order,component_target	script
 acacia-editor-rs	Acacia.Editor	struct	EditorTools			script
 acacia-editor-rs	Acacia.Editor	struct	EditorWindows			script
+acacia-editor-rs	Acacia.Editor	struct	Element			script
 acacia-editor-rs	Acacia.Editor	struct	FieldHandle			script
 acacia-editor-rs	Acacia.Editor	struct	HandleInteraction		pub_fields=active,hot,change	script
 acacia-editor-rs	Acacia.Editor	struct	InspectorGui			script
 acacia-editor-rs	Acacia.Editor	struct	InspectorTarget			script
 acacia-editor-rs	Acacia.Editor	struct	OptionsSection		pub_fields=schema,is_registered	script
+acacia-editor-rs	Acacia.Editor	struct	PersistenceFieldSchema		pub_fields=name,type_name	script
+acacia-editor-rs	Acacia.Editor	struct	PersistenceRegistry			script
+acacia-editor-rs	Acacia.Editor	struct	PersistenceTypeSchema		pub_fields=name,display_name,options_type_id,fields	script
 acacia-editor-rs	Acacia.Editor	struct	SaveBrowser			script
 acacia-editor-rs	Acacia.Editor	struct	SaveBrowserEntry		pub_fields=slot,has_metadata	script
 acacia-editor-rs	Acacia.Editor	struct	ToolDrawContext			script
 acacia-editor-rs	Acacia.Editor	struct	ToolKeyEvent		pub_fields=key,pressed,modifiers	script
+acacia-editor-rs	Acacia.Editor	struct	ToolModifiers		pub_fields=shift,control,alt,meta	script
+acacia-editor-rs	Acacia.Editor	struct	ToolPointerEvent		pub_fields=phase,button,modifiers,position,ray_origin,ray_direction,view_projection,view_size	script
+acacia-editor-rs	Acacia.Editor	struct	WindowHandle			script
+acacia-editor-rs	Acacia.Editor	struct	WindowProperties			script
 acacia-editor-rs	Acacia.Editor	trait	AssetPostprocessor			script
 acacia-editor-rs	Acacia.Editor	trait	AssetPreviewProvider			script
 acacia-editor-rs	Acacia.Editor	trait	BuildProcessor			script
 acacia-editor-rs	Acacia.Editor	trait	ComponentEditor			script
+acacia-editor-rs	Acacia.Editor	trait	DeclaredEditorTool			script
 acacia-editor-rs	Acacia.Editor	trait	EditorOverlay			script
 acacia-editor-rs	Acacia.Editor	trait	EditorTool			script
 acacia-editor-rs	Acacia.Editor	trait	EditorWindow			script
 acacia-editor-rs	Acacia.Editor	trait	FieldDrawer			script
+acacia-editor-rs	Acacia.Editor	trait	InspectorValue			script
+acacia-editor-rs	Acacia.Editor	trait	InspectorWriteValue			script
 acacia-editor-rs	Acacia.Editor	trait	SettingsPage			script
+acacia-editor-rs	Acacia.Editor	trait	TreeObject			script
+acacia-editor-rs	Acacia.Editor	variant	AssetChangeKind	Deleted	unit	script
+acacia-editor-rs	Acacia.Editor	variant	AssetChangeKind	Imported	unit	script
+acacia-editor-rs	Acacia.Editor	variant	AssetChangeKind	Moved	unit	script
+acacia-editor-rs	Acacia.Editor	variant	AssetPreviewState	Pending	unit	script
+acacia-editor-rs	Acacia.Editor	variant	AssetPreviewState	Ready	data	script
+acacia-editor-rs	Acacia.Editor	variant	BuildConfiguration	Debug	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildConfiguration	Release	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildPipelineError	DecodeResponse	data	script
+acacia-editor-rs	Acacia.Editor	variant	BuildPipelineError	EditorContext	data	script
+acacia-editor-rs	Acacia.Editor	variant	BuildResultKind	Cancelled	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildResultKind	Failed	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildResultKind	Succeeded	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildTarget	Android	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildTarget	Bare	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildTarget	Fedora	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildTarget	Ios	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildTarget	IosSimulator	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildTarget	Linux	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildTarget	MacOS	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildTarget	SteamOS	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildTarget	Ubuntu	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildTarget	Web	unit	script
+acacia-editor-rs	Acacia.Editor	variant	BuildTarget	Windows	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorContextError	CommandCallback	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorContextError	CommandNotExecutable	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorContextError	DecodeSnapSettings	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorContextError	EncodeResponse	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorContextError	Events	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorContextError	HostRejected	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorContextError	MissingCommandId	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorContextError	MissingCommandQuery	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorContextError	MissingWindowId	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorContextError	OutsideCallback	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorContextError	UnavailableOnThread	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorContextError	WindowRetired	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorContextError	WindowSessionUnavailable	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorDomError	DecodeResponse	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorDomError	EditorContext	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorDomError	EditorGui	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorDomError	EmptyElementId	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorDomError	EmptyStateName	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorDomError	NonFiniteNumber	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorDomError	Remounted	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorDomError	UnresolvedState	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorEventError	SessionUnloaded	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorEventError	SubscriptionLimitReached	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorEventKind	AssetsChanged	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorEventKind	BuildFinished	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorEventKind	BuildStarted	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorEventKind	ConsoleEntryReceived	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorEventKind	HierarchyChanged	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorEventKind	PlayModeChanged	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorEventKind	ProfilerFrameReceived	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorEventKind	SelectionChanged	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorEventKind	Terrain2DPointSelectionChanged	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorEventKind	Tilemap3DBrushChanged	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorEventKind	UndoChanged	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorEventKind	WorldChanged	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	EditorContext	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	EmptyActionElementId	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	InvalidDocumentPath	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	SurfaceRetired	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	TooManyRepaintRequests	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorGuiError	WindowRetired	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorLightingError	EditorContext	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorLightingError	MissingJobId	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	AmbiguousRegistration	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	DuplicateWindowId	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	EditorContext	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	InvalidDeclaration	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	NonPositiveUpdateInterval	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	Open	data	script
+acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	PropertiesAlreadyBorrowed	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	PropertiesAlreadyEditing	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	Retired	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	SessionRetiring	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	SessionUnavailable	unit	script
+acacia-editor-rs	Acacia.Editor	variant	EditorWindowError	TooManyRepaintRequests	unit	script
+acacia-editor-rs	Acacia.Editor	variant	GizmoDrawError	NonFiniteValue	unit	script
+acacia-editor-rs	Acacia.Editor	variant	GizmoDrawError	OutsideDrawCallback	unit	script
+acacia-editor-rs	Acacia.Editor	variant	GizmoDrawError	ZeroVector	data	script
 acacia-editor-rs	Acacia.Editor	variant	HandleChange	Changed	unit	script
 acacia-editor-rs	Acacia.Editor	variant	HandleChange	Ended	unit	script
 acacia-editor-rs	Acacia.Editor	variant	HandleChange	None	unit	script
 acacia-editor-rs	Acacia.Editor	variant	HandleChange	Started	unit	script
+acacia-editor-rs	Acacia.Editor	variant	InspectorFieldError	DecodeArgument	data	script
+acacia-editor-rs	Acacia.Editor	variant	InspectorFieldError	DecodeValue	data	script
+acacia-editor-rs	Acacia.Editor	variant	InspectorFieldError	EditorContext	data	script
+acacia-editor-rs	Acacia.Editor	variant	InspectorFieldError	MissingAttributeArgument	data	script
+acacia-editor-rs	Acacia.Editor	variant	InspectorGuiError	DefaultFieldsAlreadyAdded	unit	script
+acacia-editor-rs	Acacia.Editor	variant	InspectorGuiError	EditorGui	data	script
+acacia-editor-rs	Acacia.Editor	variant	InspectorTargetError	ComponentValuesNotObject	unit	script
+acacia-editor-rs	Acacia.Editor	variant	InspectorTargetError	DecodeField	data	script
+acacia-editor-rs	Acacia.Editor	variant	InspectorTargetError	EncodeField	data	script
+acacia-editor-rs	Acacia.Editor	variant	InspectorTargetError	InvalidPath	data	script
+acacia-editor-rs	Acacia.Editor	variant	InspectorTargetError	MissingField	data	script
+acacia-editor-rs	Acacia.Editor	variant	InspectorTargetError	UnsupportedValueType	unit	script
 acacia-editor-rs	Acacia.Editor	variant	PropertyValue	Array	data	script
 acacia-editor-rs	Acacia.Editor	variant	PropertyValue	Enum	data	script
 acacia-editor-rs	Acacia.Editor	variant	PropertyValue	Node	data	script
 acacia-editor-rs	Acacia.Editor	variant	PropertyValue	Null	unit	script
 acacia-editor-rs	Acacia.Editor	variant	PropertyValue	Table	data	script
 acacia-editor-rs	Acacia.Editor	variant	PropertyValue	Value	data	script
+acacia-editor-rs	Acacia.Editor	variant	SettingsPageError	EditorContext	data	script
+acacia-editor-rs	Acacia.Editor	variant	SettingsPageError	InvalidFieldValue	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ToolDrawError	InvalidScreenSize	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ToolDrawError	NilMeshAsset	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ToolDrawError	NonFiniteValue	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ToolDrawError	ZeroVector	data	script
+acacia-editor-rs	Acacia.Editor	variant	ToolPointerButton	Middle	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ToolPointerButton	None	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ToolPointerButton	Primary	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ToolPointerButton	Secondary	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ToolPointerPhase	Down	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ToolPointerPhase	Drag	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ToolPointerPhase	Move	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ToolPointerPhase	Up	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ToolResponse	Captured	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ToolResponse	Handled	unit	script
+acacia-editor-rs	Acacia.Editor	variant	ToolResponse	Ignored	unit	script
 acacia-editor-rs	Acacia.Editor	variant	ValidationResult	Ok	unit	script
 acacia-editor-rs	Acacia.Editor	variant	ValidationResult	Refuse	data	script
+acacia-editor-rs	Acacia.Editor	variant_field	AssetPreviewState::Ready	detail		script
+acacia-editor-rs	Acacia.Editor	variant_field	AssetPreviewState::Ready	message		script
+acacia-editor-rs	Acacia.Editor	variant_field	EditorContextError::CommandCallback	detail		script
+acacia-editor-rs	Acacia.Editor	variant_field	EditorContextError::CommandCallback	id		script
+acacia-editor-rs	Acacia.Editor	variant_field	EditorContextError::CommandNotExecutable	id		script
+acacia-editor-rs	Acacia.Editor	variant_field	EditorWindowError::DuplicateWindowId	id		script
+acacia-editor-rs	Acacia.Editor	variant_field	GizmoDrawError::ZeroVector	field		script
+acacia-editor-rs	Acacia.Editor	variant_field	InspectorFieldError::MissingAttributeArgument	name		script
+acacia-editor-rs	Acacia.Editor	variant_field	InspectorTargetError::InvalidPath	path		script
+acacia-editor-rs	Acacia.Editor	variant_field	InspectorTargetError::MissingField	field		script
 acacia-editor-rs	Acacia.Editor	variant_field	PropertyValue::Array	items		script
 acacia-editor-rs	Acacia.Editor	variant_field	PropertyValue::Enum	type_name		script
 acacia-editor-rs	Acacia.Editor	variant_field	PropertyValue::Enum	value		script
@@ -2754,6 +3099,7 @@ acacia-editor-rs	Acacia.Editor	variant_field	PropertyValue::Node	value		script
 acacia-editor-rs	Acacia.Editor	variant_field	PropertyValue::Table	fields		script
 acacia-editor-rs	Acacia.Editor	variant_field	PropertyValue::Value	type_name		script
 acacia-editor-rs	Acacia.Editor	variant_field	PropertyValue::Value	value		script
+acacia-editor-rs	Acacia.Editor	variant_field	ToolDrawError::ZeroVector	field		script
 acacia-editor-rs	Acacia.Editor	variant_field	ValidationResult::Refuse	fix		script
 acacia-editor-rs	Acacia.Editor	variant_field	ValidationResult::Refuse	message		script
 acacia-environment	Acacia.Engine	const	AtmosphereMedium	EARTH		script
@@ -3154,17 +3500,53 @@ acacia-gpu	Acacia.Engine	variant	TextureFormat	Rgba16Float	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFormat	Rgba32Float	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFormat	Rgba8Unorm	unit	script
 acacia-gpu	Acacia.Engine	variant	TextureFormat	Rgba8UnormSrgb	unit	script
+acacia-http-server	Acacia.Engine	data_enum	HttpServerError			script
 acacia-http-server	Acacia.Engine	enum	ExecutionKind			script
 acacia-http-server	Acacia.Engine	enum	HttpServerState			script
+acacia-http-server	Acacia.Engine	field	HttpLimits	max_concurrent_requests		script
+acacia-http-server	Acacia.Engine	field	HttpLimits	max_connections		script
+acacia-http-server	Acacia.Engine	field	HttpLimits	max_pending_bytes		script
+acacia-http-server	Acacia.Engine	field	HttpLimits	max_pending_requests		script
+acacia-http-server	Acacia.Engine	field	HttpLimits	max_request_body_bytes		script
+acacia-http-server	Acacia.Engine	field	HttpLimits	max_request_header_bytes		script
+acacia-http-server	Acacia.Engine	field	HttpLimits	max_request_headers		script
+acacia-http-server	Acacia.Engine	field	HttpLimits	max_request_target_bytes		script
+acacia-http-server	Acacia.Engine	field	HttpLimits	max_response_body_bytes		script
+acacia-http-server	Acacia.Engine	field	HttpLimits	max_response_header_bytes		script
+acacia-http-server	Acacia.Engine	field	HttpLimits	max_response_headers		script
+acacia-http-server	Acacia.Engine	field	HttpLimits	request_timeout		script
 acacia-http-server	Acacia.Engine	field	HttpResponse	body		script
 acacia-http-server	Acacia.Engine	field	HttpResponse	headers		script
 acacia-http-server	Acacia.Engine	field	HttpResponse	status		script
 acacia-http-server	Acacia.Engine	field	HttpServerOptions	bind_addr		script
 acacia-http-server	Acacia.Engine	field	HttpServerOptions	limits		script
 acacia-http-server	Acacia.Engine	field	HttpServerOptions	shutdown_grace		script
+acacia-http-server	Acacia.Engine	field	HttpServerStatus	bound_addr		script
 acacia-http-server	Acacia.Engine	field	HttpServerStatus	generation		script
 acacia-http-server	Acacia.Engine	field	HttpServerStatus	ready		script
 acacia-http-server	Acacia.Engine	field	HttpServerStatus	state		script
+acacia-http-server	Acacia.Engine	field	HttpStartInfo	bound_addr		script
+acacia-http-server	Acacia.Engine	field	HttpStartInfo	generation		script
+acacia-http-server	Acacia.Engine	field	HttpStats	aborted_requests		script
+acacia-http-server	Acacia.Engine	field	HttpStats	accepted_connections		script
+acacia-http-server	Acacia.Engine	field	HttpStats	accepted_requests		script
+acacia-http-server	Acacia.Engine	field	HttpStats	active_connections		script
+acacia-http-server	Acacia.Engine	field	HttpStats	active_requests		script
+acacia-http-server	Acacia.Engine	field	HttpStats	completed_requests		script
+acacia-http-server	Acacia.Engine	field	HttpStats	generation		script
+acacia-http-server	Acacia.Engine	field	HttpStats	peak_pending_bytes		script
+acacia-http-server	Acacia.Engine	field	HttpStats	peak_pending_requests		script
+acacia-http-server	Acacia.Engine	field	HttpStats	pending_bytes		script
+acacia-http-server	Acacia.Engine	field	HttpStats	pending_requests		script
+acacia-http-server	Acacia.Engine	field	HttpStats	queued_requests		script
+acacia-http-server	Acacia.Engine	field	HttpStats	received_requests		script
+acacia-http-server	Acacia.Engine	field	HttpStats	rejected_connections		script
+acacia-http-server	Acacia.Engine	field	HttpStats	rejected_requests		script
+acacia-http-server	Acacia.Engine	field	HttpStats	request_bytes		script
+acacia-http-server	Acacia.Engine	field	HttpStats	response_bytes		script
+acacia-http-server	Acacia.Engine	field	HttpStats	timed_out_requests		script
+acacia-http-server	Acacia.Engine	field	RouteParam	name		script
+acacia-http-server	Acacia.Engine	field	RouteParam	value		script
 acacia-http-server	Acacia.Engine	field	ServerHttpRequest	body		script
 acacia-http-server	Acacia.Engine	field	ServerHttpRequest	execution		script
 acacia-http-server	Acacia.Engine	field	ServerHttpRequest	generation		script
@@ -3175,17 +3557,28 @@ acacia-http-server	Acacia.Engine	field	ServerHttpRequest	remote_address		script
 acacia-http-server	Acacia.Engine	field	ServerHttpRequest	request_id		script
 acacia-http-server	Acacia.Engine	field	ServerHttpRequest	route_id		script
 acacia-http-server	Acacia.Engine	field	ServerHttpRequest	target		script
+acacia-http-server	Acacia.Engine	method	HttpHeaders	append	self|fallible	script
+acacia-http-server	Acacia.Engine	method	HttpHeaders	contains_key	self	script
+acacia-http-server	Acacia.Engine	method	HttpHeaders	entries	self	script
+acacia-http-server	Acacia.Engine	method	HttpHeaders	get	self|fallible	script
+acacia-http-server	Acacia.Engine	method	HttpHeaders	get_all	self	script
+acacia-http-server	Acacia.Engine	method	HttpHeaders	get_bytes	self|fallible	script
+acacia-http-server	Acacia.Engine	method	HttpHeaders	insert	self|fallible	script
+acacia-http-server	Acacia.Engine	method	HttpHeaders	is_empty	self	script
+acacia-http-server	Acacia.Engine	method	HttpHeaders	len	self	script
+acacia-http-server	Acacia.Engine	method	HttpHeaders	new	assoc	script
+acacia-http-server	Acacia.Engine	method	HttpHeaders	remove	self	script
+acacia-http-server	Acacia.Engine	method	HttpResponse	append_header	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpResponse	json	assoc	script
 acacia-http-server	Acacia.Engine	method	HttpResponse	new	assoc	script
+acacia-http-server	Acacia.Engine	method	HttpResponse	with_header	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	begin_stop	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	clear_routes	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	complete	self|fallible	script
-acacia-http-server	Acacia.Engine	method	HttpServer	drain_aborted_requests	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	fatal_error	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	new	assoc	script
 acacia-http-server	Acacia.Engine	method	HttpServer	register_route	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	report_fatal_error	self	script
-acacia-http-server	Acacia.Engine	method	HttpServer	request_probe	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	set_ready	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	start	self|fallible	script
 acacia-http-server	Acacia.Engine	method	HttpServer	stats	self	script
@@ -3195,16 +3588,37 @@ acacia-http-server	Acacia.Engine	method	HttpServer	try_next_request	self|fallibl
 acacia-http-server	Acacia.Engine	method	HttpServerOptions	localhost	assoc	script
 acacia-http-server	Acacia.Engine	method	ServerHttpRequest	path	self	script
 acacia-http-server	Acacia.Engine	method	ServerHttpRequest	remaining_time	self	script
+acacia-http-server	Acacia.Engine	struct	HttpHeaders			script
+acacia-http-server	Acacia.Engine	struct	HttpLimits		pub_fields=max_request_target_bytes,max_request_headers,max_request_header_bytes,max_request_body_bytes,max_response_headers,max_response_header_bytes,max_response_body_bytes,max_pending_requests,max_pending_bytes,max_connections,max_concurrent_requests,request_timeout	script
 acacia-http-server	Acacia.Engine	struct	HttpResponse		pub_fields=status,headers,body	script
 acacia-http-server	Acacia.Engine	struct	HttpServer			script
 acacia-http-server	Acacia.Engine	struct	HttpServerOptions		pub_fields=bind_addr,limits,shutdown_grace	script
 acacia-http-server	Acacia.Engine	struct	HttpServerStatus		pub_fields=state,generation,bound_addr,ready	script
+acacia-http-server	Acacia.Engine	struct	HttpStartInfo		pub_fields=generation,bound_addr	script
+acacia-http-server	Acacia.Engine	struct	HttpStats		pub_fields=generation,accepted_connections,active_connections,rejected_connections,received_requests,accepted_requests,completed_requests,rejected_requests,timed_out_requests,aborted_requests,request_bytes,response_bytes,active_requests,pending_requests,pending_bytes,queued_requests,peak_pending_requests,peak_pending_bytes	script
+acacia-http-server	Acacia.Engine	struct	RouteId			script
+acacia-http-server	Acacia.Engine	struct	RouteParam		pub_fields=name,value	script
 acacia-http-server	Acacia.Engine	struct	ServerHttpRequest			script
 acacia-http-server	Acacia.Engine	variant	ExecutionKind	Service	unit	script
 acacia-http-server	Acacia.Engine	variant	ExecutionKind	World	unit	script
+acacia-http-server	Acacia.Engine	variant	HttpServerError	AlreadyRunning	unit	script
+acacia-http-server	Acacia.Engine	variant	HttpServerError	Backpressure	unit	script
+acacia-http-server	Acacia.Engine	variant	HttpServerError	Bind	data	script
+acacia-http-server	Acacia.Engine	variant	HttpServerError	BufferTooSmall	data	script
+acacia-http-server	Acacia.Engine	variant	HttpServerError	DuplicateRoute	unit	script
+acacia-http-server	Acacia.Engine	variant	HttpServerError	InvalidConfig	data	script
+acacia-http-server	Acacia.Engine	variant	HttpServerError	InvalidResponse	data	script
+acacia-http-server	Acacia.Engine	variant	HttpServerError	InvalidRoute	data	script
+acacia-http-server	Acacia.Engine	variant	HttpServerError	NoRequest	unit	script
+acacia-http-server	Acacia.Engine	variant	HttpServerError	NotRunning	unit	script
+acacia-http-server	Acacia.Engine	variant	HttpServerError	RequestChanged	unit	script
+acacia-http-server	Acacia.Engine	variant	HttpServerError	ReservedRoute	unit	script
+acacia-http-server	Acacia.Engine	variant	HttpServerError	Runtime	data	script
+acacia-http-server	Acacia.Engine	variant	HttpServerError	StaleCompletion	unit	script
 acacia-http-server	Acacia.Engine	variant	HttpServerState	Running	unit	script
 acacia-http-server	Acacia.Engine	variant	HttpServerState	Stopped	unit	script
 acacia-http-server	Acacia.Engine	variant	HttpServerState	Stopping	unit	script
+acacia-http-server	Acacia.Engine	variant_field	HttpServerError::BufferTooSmall	required		script
 acacia-image	Acacia.Engine	method	Texture	height	self	script
 acacia-image	Acacia.Engine	method	Texture	mip_level_count	self	script
 acacia-image	Acacia.Engine	method	Texture	width	self	script
@@ -6412,8 +6826,17 @@ acacia-terrain	Acacia.Engine	variant	TerrainError	PointIndex	unit	script
 acacia-test	Acacia.Testing	attribute		acacia_test	proc_macro_attribute	script
 acacia-test	Acacia.Testing	attribute		after_each	proc_macro_attribute	script
 acacia-test	Acacia.Testing	attribute		before_each	proc_macro_attribute	script
+acacia-test	Acacia.Testing	data_enum	InputRecordingError			script
+acacia-test	Acacia.Testing	data_enum	TestStep			script
+acacia-test	Acacia.Testing	data_enum	TestWindow			script
+acacia-test	Acacia.Testing	data_enum	UITestKey			script
+acacia-test	Acacia.Testing	enum	FailureKind			script
+acacia-test	Acacia.Testing	enum	TestGpuAdapter			script
 acacia-test	Acacia.Testing	enum	TestHost			script
+acacia-test	Acacia.Testing	enum	TestPhase			script
 acacia-test	Acacia.Testing	enum	TestPresentation			script
+acacia-test	Acacia.Testing	field	ImageTolerance	changed_pixel_ratio		script
+acacia-test	Acacia.Testing	field	ImageTolerance	channel_delta		script
 acacia-test	Acacia.Testing	field	InputRecording	commands		script
 acacia-test	Acacia.Testing	field	InputRecording	duration_frames		script
 acacia-test	Acacia.Testing	field	InputRecording	fixed_delta		script
@@ -6421,12 +6844,13 @@ acacia-test	Acacia.Testing	field	InputRecording	frame_delta		script
 acacia-test	Acacia.Testing	field	ObservedEvent	fixed_tick		script
 acacia-test	Acacia.Testing	field	ObservedEvent	frame		script
 acacia-test	Acacia.Testing	field	ObservedEvent	value		script
-acacia-test	Acacia.Testing	field	RecordedInput	command		script
 acacia-test	Acacia.Testing	field	RecordedInput	frame		script
+acacia-test	Acacia.Testing	field	SnapshotTolerance	absolute		script
+acacia-test	Acacia.Testing	field	SnapshotTolerance	relative		script
+acacia-test	Acacia.Testing	field	SourceLocation	file		script
+acacia-test	Acacia.Testing	field	SourceLocation	line		script
 acacia-test	Acacia.Testing	field	TestContext	fixture		script
 acacia-test	Acacia.Testing	field	TestContext	input		script
-acacia-test	Acacia.Testing	field	TestFailure	actual		script
-acacia-test	Acacia.Testing	field	TestFailure	expected		script
 acacia-test	Acacia.Testing	field	TestFailure	fixed_tick		script
 acacia-test	Acacia.Testing	field	TestFailure	frame		script
 acacia-test	Acacia.Testing	field	TestFailure	kind		script
@@ -6459,7 +6883,6 @@ acacia-test	Acacia.Testing	method	InputRecording	to_json	self|fallible	script
 acacia-test	Acacia.Testing	method	TestContext	attach_file	self	script
 acacia-test	Acacia.Testing	method	TestContext	attach_text	self	script
 acacia-test	Acacia.Testing	method	TestContext	capture_frame	self|fallible	script
-acacia-test	Acacia.Testing	method	TestContext	editor_route	self|fallible	script
 acacia-test	Acacia.Testing	method	TestContext	expect_log	self	script
 acacia-test	Acacia.Testing	method	TestContext	fixed_tick	self	script
 acacia-test	Acacia.Testing	method	TestContext	frame	self	script
@@ -6469,8 +6892,11 @@ acacia-test	Acacia.Testing	method	TestContext	phase	self	script
 acacia-test	Acacia.Testing	method	TestContext	ui_element	self	script
 acacia-test	Acacia.Testing	method	TestContext	ui_window	self	script
 acacia-test	Acacia.Testing	method	TestContext	watch_events	self	script
+acacia-test	Acacia.Testing	method	TestFailure	actual	self|fallible	script
 acacia-test	Acacia.Testing	method	TestFailure	assertion	assoc	script
+acacia-test	Acacia.Testing	method	TestFailure	expected	self|fallible	script
 acacia-test	Acacia.Testing	method	TestFailure	new	assoc	script
+acacia-test	Acacia.Testing	method	TestFixture	node	self|fallible	script
 acacia-test	Acacia.Testing	method	TestInput	begin_record	self|fallible	script
 acacia-test	Acacia.Testing	method	TestInput	end_record	self|fallible	script
 acacia-test	Acacia.Testing	method	TestInput	move_pointer	self	script
@@ -6504,21 +6930,62 @@ acacia-test	Acacia.Testing	method	TestUIWindow	focus	self	script
 acacia-test	Acacia.Testing	method	TestUIWindow	resize	self	script
 acacia-test	Acacia.Testing	struct	EventProbe			script
 acacia-test	Acacia.Testing	struct	Expect			script
+acacia-test	Acacia.Testing	struct	ImageTolerance		pub_fields=channel_delta,changed_pixel_ratio	script
 acacia-test	Acacia.Testing	struct	InputRecording		pub_fields=frame_delta,fixed_delta,duration_frames,commands	script
 acacia-test	Acacia.Testing	struct	ObservedEvent		pub_fields=value,frame,fixed_tick	script
-acacia-test	Acacia.Testing	struct	RecordedInput		pub_fields=frame,command	script
+acacia-test	Acacia.Testing	struct	RecordedInput			script
+acacia-test	Acacia.Testing	struct	SnapshotTolerance		pub_fields=absolute,relative	script
+acacia-test	Acacia.Testing	struct	SourceLocation		pub_fields=file,line	script
 acacia-test	Acacia.Testing	struct	TestContext			script
-acacia-test	Acacia.Testing	struct	TestFailure		pub_fields=kind,message,expected,actual,source,frame,fixed_tick	script
+acacia-test	Acacia.Testing	struct	TestFailure			script
+acacia-test	Acacia.Testing	struct	TestFixture			script
 acacia-test	Acacia.Testing	struct	TestInput			script
 acacia-test	Acacia.Testing	struct	TestOptions		pub_fields=fixture,host,presentation,gpu_adapter,requires,frame_delta,fixed_delta,max_frames,timeout_ms,tags	script
 acacia-test	Acacia.Testing	struct	TestUIElement			script
 acacia-test	Acacia.Testing	struct	TestUIWindow			script
+acacia-test	Acacia.Testing	trait	Event			script
+acacia-test	Acacia.Testing	trait	TestValue			script
+acacia-test	Acacia.Testing	variant	FailureKind	Assertion	unit	script
+acacia-test	Acacia.Testing	variant	FailureKind	Canceled	unit	script
+acacia-test	Acacia.Testing	variant	FailureKind	Capability	unit	script
+acacia-test	Acacia.Testing	variant	FailureKind	Infrastructure	unit	script
+acacia-test	Acacia.Testing	variant	FailureKind	Script	unit	script
+acacia-test	Acacia.Testing	variant	FailureKind	Setup	unit	script
+acacia-test	Acacia.Testing	variant	FailureKind	Teardown	unit	script
+acacia-test	Acacia.Testing	variant	FailureKind	Timeout	unit	script
+acacia-test	Acacia.Testing	variant	InputRecordingError	ClockMismatch	data	script
+acacia-test	Acacia.Testing	variant	InputRecordingError	InvalidClock	data	script
+acacia-test	Acacia.Testing	variant	InputRecordingError	InvalidCommand	unit	script
+acacia-test	Acacia.Testing	variant	InputRecordingError	Json	data	script
+acacia-test	Acacia.Testing	variant	InputRecordingError	OutOfOrderOrOutOfRange	data	script
+acacia-test	Acacia.Testing	variant	InputRecordingError	ZeroDuration	unit	script
+acacia-test	Acacia.Testing	variant	TestGpuAdapter	Hardware	unit	script
+acacia-test	Acacia.Testing	variant	TestGpuAdapter	Software	unit	script
 acacia-test	Acacia.Testing	variant	TestHost	App	unit	script
 acacia-test	Acacia.Testing	variant	TestHost	Editor	unit	script
 acacia-test	Acacia.Testing	variant	TestHost	Player	unit	script
+acacia-test	Acacia.Testing	variant	TestPhase	FixedUpdate	unit	script
+acacia-test	Acacia.Testing	variant	TestPhase	Teardown	unit	script
+acacia-test	Acacia.Testing	variant	TestPhase	Update	unit	script
 acacia-test	Acacia.Testing	variant	TestPresentation	Headless	unit	script
 acacia-test	Acacia.Testing	variant	TestPresentation	Offscreen	unit	script
 acacia-test	Acacia.Testing	variant	TestPresentation	Windowed	unit	script
+acacia-test	Acacia.Testing	variant	TestStep	Complete	unit	script
+acacia-test	Acacia.Testing	variant	TestStep	WaitFixedTicks	data	script
+acacia-test	Acacia.Testing	variant	TestStep	WaitFrames	data	script
+acacia-test	Acacia.Testing	variant	TestWindow	Id	data	script
+acacia-test	Acacia.Testing	variant	TestWindow	Title	data	script
+acacia-test	Acacia.Testing	variant	UITestKey	Integer	data	script
+acacia-test	Acacia.Testing	variant	UITestKey	Text	data	script
+acacia-test	Acacia.Testing	variant_field	InputRecordingError::ClockMismatch	live_fixed_delta		script
+acacia-test	Acacia.Testing	variant_field	InputRecordingError::ClockMismatch	live_frame_delta		script
+acacia-test	Acacia.Testing	variant_field	InputRecordingError::ClockMismatch	recording_fixed_delta		script
+acacia-test	Acacia.Testing	variant_field	InputRecordingError::ClockMismatch	recording_frame_delta		script
+acacia-test	Acacia.Testing	variant_field	InputRecordingError::InvalidClock	fixed_delta		script
+acacia-test	Acacia.Testing	variant_field	InputRecordingError::InvalidClock	frame_delta		script
+acacia-test	Acacia.Testing	variant_field	InputRecordingError::OutOfOrderOrOutOfRange	duration_frames		script
+acacia-test	Acacia.Testing	variant_field	InputRecordingError::OutOfOrderOrOutOfRange	frame		script
+acacia-test	Acacia.Testing	variant_field	InputRecordingError::OutOfOrderOrOutOfRange	previous_frame		script
 acacia-text	Acacia.Engine	method	Font	family	self	script
 acacia-text	Acacia.Engine	method	Font	weight	self	script
 acacia-text	Acacia.Engine	struct	Font			script

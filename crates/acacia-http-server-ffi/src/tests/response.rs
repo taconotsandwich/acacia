@@ -17,12 +17,12 @@ fn decodes_repeated_response_headers() {
     assert_eq!(headers.get_all("x-test").iter().count(), 2);
     assert!(matches!(
         decode_response_headers(&bytes, 1),
-        Err(HttpError::InvalidResponse(_))
+        Err(HttpServerError::InvalidResponse(_))
     ));
 
     let unsupported = HTTP_RESPONSE_HEADER_FRAME_VERSION + 1;
     bytes[4..6].copy_from_slice(&unsupported.to_le_bytes());
-    let Err(HttpError::InvalidResponse(message)) = decode_response_headers(&bytes, 2) else {
+    let Err(HttpServerError::InvalidResponse(message)) = decode_response_headers(&bytes, 2) else {
         panic!("an unsupported response header frame version must fail");
     };
     assert_eq!(

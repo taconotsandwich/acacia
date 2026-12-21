@@ -1,8 +1,13 @@
 use std::fmt;
 
 use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
-use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
+
+/// A value readable from an [`InspectorTarget`] field or [`FieldHandle`](crate::FieldHandle) attribute argument.
+pub trait InspectorValue: crate::engine::InspectorValueSeal + Sized {}
+
+/// A value writable to an [`InspectorTarget`] field.
+pub trait InspectorWriteValue: crate::engine::InspectorWriteValueSeal {}
 
 /// Why reading or editing a component field through [`InspectorTarget`] failed.
 #[derive(Debug)]
@@ -10,8 +15,8 @@ pub enum InspectorTargetError {
     ComponentValuesNotObject,
     InvalidPath { path: String },
     MissingField { field: String },
-    DecodeField(serde_json::Error),
-    EncodeField(serde_json::Error),
+    DecodeField(Box<dyn std::error::Error + Send + Sync>),
+    EncodeField(Box<dyn std::error::Error + Send + Sync>),
     UnsupportedValueType,
 }
 
@@ -30,12 +35,22 @@ impl fmt::Display for InspectorTargetError {
 impl std::error::Error for InspectorTargetError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::DecodeField(error) | Self::EncodeField(error) => Some(error),
+            Self::DecodeField(error) | Self::EncodeField(error) => Some(error.as_ref()),
             Self::ComponentValuesNotObject
             | Self::InvalidPath { .. }
             | Self::MissingField { .. }
             | Self::UnsupportedValueType => None,
         }
+    }
+}
+
+impl InspectorTargetError {
+    fn from_decode_field(error: serde_json::Error) -> Self {
+        Self::DecodeField(Box::new(error))
+    }
+
+    fn from_encode_field(error: serde_json::Error) -> Self {
+        Self::EncodeField(Box::new(error))
     }
 }
 
@@ -68,17 +83,19 @@ impl InspectorTarget {
         parse_target_path(field)?;
         Ok(field.into())
     }
-    pub fn get<T: DeserializeOwned>(&self, field: &str) -> Result<T, InspectorTargetError> {
+    pub fn get<T: InspectorValue>(&self, field: &str) -> Result<T, InspectorTargetError> {
         let mut value = &self.values;
         for segment in parse_target_path(field)? {
             value = segment_get(&segment, value).ok_or_else(|| InspectorTargetError::MissingField {
                 field: field.to_owned(),
             })?;
         }
-        serde_json::from_value(value.clone()).map_err(InspectorTargetError::DecodeField)
+        T::from_inspector_json(value.clone()).map_err(InspectorTargetError::from_decode_field)
     }
-    pub fn set<T: Serialize>(&mut self, field: &str, value: T) -> Result<(), InspectorTargetError> {
-        let value = serde_json::to_value(value).map_err(InspectorTargetError::EncodeField)?;
+    pub fn set<T: InspectorWriteValue>(&mut self, field: &str, value: T) -> Result<(), InspectorTargetError> {
+        let value = value
+            .to_inspector_json()
+            .map_err(InspectorTargetError::from_encode_field)?;
         let text = match &value {
             Value::String(text) => text.clone(),
             Value::Bool(_) | Value::Number(_) => value.to_string(),

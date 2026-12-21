@@ -18,7 +18,7 @@ use acacia_editor_protocol::routes::api;
 #[derive(Debug)]
 pub enum BuildPipelineError {
     EditorContext(EditorContextError),
-    DecodeResponse(serde_json::Error),
+    DecodeResponse(Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl fmt::Display for BuildPipelineError {
@@ -34,8 +34,14 @@ impl std::error::Error for BuildPipelineError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::EditorContext(error) => Some(error),
-            Self::DecodeResponse(error) => Some(error),
+            Self::DecodeResponse(error) => Some(error.as_ref()),
         }
+    }
+}
+
+impl BuildPipelineError {
+    fn from_decode_response(error: serde_json::Error) -> Self {
+        Self::DecodeResponse(Box::new(error))
     }
 }
 
@@ -58,7 +64,7 @@ pub struct BuildPipeline;
 
 fn invoke<T: DeserializeOwned>(route: &str, arguments: Value) -> Result<T, BuildPipelineError> {
     serde_json::from_value(EditorContext::current()?.invoke(route, arguments)?)
-        .map_err(BuildPipelineError::DecodeResponse)
+        .map_err(BuildPipelineError::from_decode_response)
 }
 
 impl BuildPipeline {

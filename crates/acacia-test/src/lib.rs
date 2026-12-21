@@ -17,6 +17,7 @@ pub use observation::Observation;
 pub use recording::{InputRecording, InputRecordingError, RecordedInput};
 pub use result::{FailureKind, TestEvent, TestFailure, TestLog, TestResult, TestStatus};
 
+pub mod engine;
 pub mod script;
 
 #[cfg(test)]

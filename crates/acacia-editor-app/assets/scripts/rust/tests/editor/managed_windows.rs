@@ -93,7 +93,10 @@ fn palette_editor(backend: Backend) -> ([tempfile::TempDir; 2], App, SessionThre
             acacia_project::cargo_workspace::write_default(project.path(), &["editor"]).unwrap();
             let manifest = project.path().join("acacia.toml");
             let contents =
-                std::fs::read_to_string(&manifest).unwrap() + "\n[editor_plugins]\npalette = { path = \"editor\" }\n";
+                std::fs::read_to_string(&manifest)
+                    .unwrap()
+                    .replacen("[project]\n", "[project]\nkind = \"tool\"\n", 1)
+                    + "\n[editor_plugins]\npalette = { path = \"editor\" }\n";
             std::fs::write(manifest, contents).unwrap();
             acacia_editor::project::run_build_scripts_blocking(
                 &acacia_editor::project::BuildScriptsParams {

@@ -1,9 +1,8 @@
 use acacia_ffi_abi::{self as abi, ArgError, Out};
-use bytes::Bytes;
 use http::StatusCode;
 
 use crate::response::decode_response_headers;
-use acacia_http_server::{HttpError, HttpResponse, RequestAborted};
+use acacia_http_server::{HttpResponse, HttpServerError, RequestAborted, engine};
 
 use super::FfiHttpRequestProbe;
 use super::support::{bad_arg, bounded_len, invalid, map_error, ok, with_server};
@@ -17,7 +16,7 @@ pub extern "C" fn acacia_http_server_request_probe(out_probe: Out<'_, FfiHttpReq
             if out_probe.is_null() {
                 return bad_arg("out_probe", ArgError::Null { len: None });
             }
-            match with_server(|server| server.request_probe()?.ok_or(HttpError::NoRequest)) {
+            match with_server(|server| engine::request_probe(server)?.ok_or(HttpServerError::NoRequest)) {
                 Ok(probe) => {
                     out_probe.write(FfiHttpRequestProbe {
                         generation: probe.generation,
@@ -63,7 +62,7 @@ pub unsafe extern "C" fn acacia_http_server_request_copy(
                 Ok(output) => output,
                 Err(err) => return bad_arg("output_ptr", err),
             };
-            match with_server(|server| server.copy_next_request(generation, request_id, output)) {
+            match with_server(|server| engine::copy_next_request(server, generation, request_id, output)) {
                 Ok(written) => {
                     out_written.write(written as u64);
                     ok()
@@ -100,7 +99,7 @@ pub unsafe extern "C" fn acacia_http_server_aborted_drain(
                 Ok(output) => output,
                 Err(err) => return bad_arg("output_ptr", err),
             };
-            match with_server(|server| server.drain_aborted_requests(output)) {
+            match with_server(|server| engine::drain_aborted_requests(server, output)) {
                 Ok(written) => {
                     out_written.write(written as u64);
                     ok()
@@ -134,7 +133,7 @@ pub unsafe extern "C" fn acacia_http_server_complete(
                 Err(error) => return invalid(&format!("invalid HTTP response status: {error}")),
             };
             let (max_header_frame_bytes, max_headers, max_body_bytes) =
-                match with_server(|server| server.completion_wire_limits(generation, request_id)) {
+                match with_server(|server| engine::completion_wire_limits(server, generation, request_id)) {
                     Ok(limits) => limits,
                     Err(code) => return code,
                 };
@@ -162,8 +161,8 @@ pub unsafe extern "C" fn acacia_http_server_complete(
             };
             let response = HttpResponse {
                 status,
-                headers,
-                body: Bytes::copy_from_slice(body),
+                headers: engine::headers_from_map(headers),
+                body: body.to_vec(),
             };
             match with_server(|server| server.complete(generation, request_id, response)) {
                 Ok(()) => ok(),

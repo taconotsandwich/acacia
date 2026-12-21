@@ -21,7 +21,7 @@ const TEST_FEATURE: &str = "acacia-tests";
 /// no dev-dependency into it, so a game's own tests may name any crate.
 const DEPENDENCY_TABLES: [&str; 2] = ["dependencies", "build-dependencies"];
 
-/// One plugin crate as `[native_plugins]` declares it.
+/// One plugin crate as `[native_plugins]` or `[editor_plugins]` declares it.
 pub(super) struct PluginCrate<'a> {
     pub key: &'a str,
     pub crate_dir: &'a Path,

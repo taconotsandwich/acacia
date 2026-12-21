@@ -97,8 +97,9 @@ impl LiveLifecycle {
             .as_ref()
             .unwrap()
             .observe(cx, test, capture, phase)?;
-        test.observe("input_diagnostics", capture.diagnostics())?;
-        test.observe(
+        acacia_test::engine::observe_value(test, "input_diagnostics", capture.diagnostics())?;
+        acacia_test::engine::observe_value(
+            test,
             "diagnostics",
             cx.resource::<Audio>().unwrap().diagnostics(),
         )?;
@@ -132,7 +133,8 @@ impl ScriptTest for LiveLifecycle {
         test: &mut TestContext,
     ) -> Result<TestStep, TestFailure> {
         if Instant::now() >= self.deadline.unwrap() {
-            test.observe(
+            acacia_test::engine::observe_value(
+                test,
                 "timeout",
                 json!({"phase": format!("{:?}", self.phase),
                 "output_error": cx.resource::<Audio>().unwrap().output_error(),
@@ -196,7 +198,7 @@ impl ScriptTest for LiveLifecycle {
                         Expect::near(0.125, f64::from(frame[0]), 0.001)?;
                         Expect::near(-0.25, f64::from(frame[1]), 0.001)?;
                     }
-                    test.observe("recording", json!({"frames": status.frames, "dropped_frames": status.dropped_frames,
+                    acacia_test::engine::observe_value(test, "recording", json!({"frames": status.frames, "dropped_frames": status.dropped_frames,
                         "discontinuities": status.discontinuities, "finished": status.finished,
                         "sample_rate": recording.clip.sample_rate, "channels": recording.clip.channels}))?;
                     self.checkpoint(cx);
@@ -219,7 +221,8 @@ impl ScriptTest for LiveLifecycle {
                     super::offline::signal(&audio.render(512).map_err(failure)?)?;
                     Expect::equal(before + 512, audio.clock_handle().current_samples())?;
                     Expect::equal(position, capture.position())?;
-                    test.observe(
+                    acacia_test::engine::observe_value(
+                        test,
                         "switch",
                         json!({"manual_frames": 512, "input_suspended": true,
                         "dsp_before": before, "dsp_after": audio.clock_handle().current_samples()}),
@@ -253,7 +256,8 @@ impl ScriptTest for LiveLifecycle {
             }
             Phase::Disconnected if self.saw(AudioNotice::OutputDeviceFailed) => {
                 let audio = cx.resource::<Audio>().unwrap();
-                test.observe(
+                acacia_test::engine::observe_value(
+                    test,
                     "disconnection",
                     json!({
                         "output_error": audio.output_error(),
@@ -302,7 +306,8 @@ impl ScriptTest for LiveLifecycle {
                         audio.reconcile_voices();
                         Expect::is_true(audio.voice_monitor(self.voice.unwrap()).is_none())?;
                         self.voice = None;
-                        test.observe(
+                        acacia_test::engine::observe_value(
+                            test,
                             "cleanup",
                             json!({"voice_released": true, "capture_closed": true,
                             "device_open": false, "server_resources": state}),
@@ -333,7 +338,8 @@ impl ScriptTest for LiveLifecycle {
                 .map_err(failure)?;
         }
         if let Some(notices) = &self.notices {
-            test.observe(
+            acacia_test::engine::observe_value(
+                test,
                 "notices",
                 notices
                     .entries()

@@ -60,8 +60,8 @@ fn reports_retain_failed_status_failure_details_and_xml_safe_text() {
     let directory = tempfile::tempdir().unwrap();
     let mut failure = TestFailure::assertion("expected <ready> & \"visible\"\0");
     failure.frame = Some(4);
-    failure.expected = Some(Box::new(serde_json::json!("ready")));
-    failure.actual = Some(Box::new(serde_json::json!("loading")));
+    acacia_test::engine::set_failure_expected(&mut failure, Some(serde_json::json!("ready")));
+    acacia_test::engine::set_failure_actual(&mut failure, Some(serde_json::json!("loading")));
     let result = TestResult {
         descriptor: descriptor(),
         status: TestStatus::Failed,

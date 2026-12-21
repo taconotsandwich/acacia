@@ -2,15 +2,18 @@ use super::TestInput;
 use super::TestPhase;
 use crate::{FailureKind, TestCommand, TestFailure};
 use acacia_script_host::reference::NodeRef;
-use serde::Serialize;
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
+pub trait TestValue: crate::engine::TestValueSeal {}
+
+impl<T: crate::engine::TestValueSeal + ?Sized> TestValue for T {}
+
 #[derive(Default)]
-pub struct Fixture {
+pub struct TestFixture {
     aliases: BTreeMap<String, NodeRef>,
 }
 
-impl Fixture {
+impl TestFixture {
     #[track_caller]
     pub fn node(&self, alias: &str) -> Result<NodeRef, TestFailure> {
         self.aliases
@@ -22,7 +25,7 @@ impl Fixture {
 
 pub struct TestContext {
     pub input: TestInput,
-    pub fixture: Fixture,
+    pub fixture: TestFixture,
     pub(crate) phase: TestPhase,
     pub(crate) frame: u64,
     pub(crate) fixed_tick: u64,
@@ -46,7 +49,7 @@ impl TestContext {
     pub(crate) fn new(aliases: BTreeMap<String, NodeRef>) -> Self {
         let commands = CommandQueue::default();
         Self {
-            fixture: Fixture { aliases },
+            fixture: TestFixture { aliases },
             input: TestInput::new(commands.clone()),
             frame: 0,
             fixed_tick: 0,
@@ -60,12 +63,35 @@ impl TestContext {
         self.phase
     }
 
-    pub fn editor_route(&self, api: &str, arguments: serde_json::Value) -> Result<serde_json::Value, TestFailure> {
+    pub(crate) fn invoke_editor_route(
+        &self,
+        api: &str,
+        arguments: serde_json::Value,
+    ) -> Result<serde_json::Value, TestFailure> {
         let host = self
             .editor_host
             .as_ref()
             .ok_or_else(|| TestFailure::new(FailureKind::Capability, "editor routes require an Editor test host"))?;
         host(api, arguments)
+    }
+
+    pub(crate) fn push_observation(&mut self, name: String, value: serde_json::Value) {
+        self.commands.push(TestCommand::Observe { name, value });
+    }
+
+    pub(crate) fn push_snapshot(
+        &mut self,
+        name: String,
+        value: serde_json::Value,
+        tolerance: crate::SnapshotTolerance,
+        source: crate::SourceLocation,
+    ) {
+        self.commands.push(TestCommand::MatchSnapshot {
+            name,
+            value,
+            tolerance,
+            source: Some(source),
+        });
     }
     pub fn watch_events<E: acacia_ecs::Event + Clone>(
         &mut self,
@@ -95,13 +121,11 @@ impl TestContext {
     pub fn fixed_tick(&self) -> u64 {
         self.fixed_tick
     }
-    pub fn observe<T: Serialize>(&mut self, name: impl Into<String>, value: T) -> Result<(), TestFailure> {
-        let value = serde_json::to_value(value)
+    pub fn observe<T: TestValue>(&mut self, name: impl Into<String>, value: T) -> Result<(), TestFailure> {
+        let value = value
+            .to_test_json()
             .map_err(|error| TestFailure::new(FailureKind::Script, format!("cannot serialize observation: {error}")))?;
-        self.commands.push(TestCommand::Observe {
-            name: name.into(),
-            value,
-        });
+        self.push_observation(name.into(), value);
         Ok(())
     }
 
@@ -113,7 +137,7 @@ impl TestContext {
     }
 
     #[track_caller]
-    pub fn match_snapshot<T: Serialize>(
+    pub fn match_snapshot<T: TestValue>(
         &mut self,
         name: impl Into<String>,
         value: T,
@@ -122,19 +146,19 @@ impl TestContext {
         tolerance
             .validate()
             .map_err(|error| TestFailure::assertion(error.to_string()))?;
-        let value = serde_json::to_value(value).map_err(|error| {
+        let value = value.to_test_json().map_err(|error| {
             TestFailure::new(FailureKind::Script, format!("cannot serialize selected state: {error}"))
         })?;
         let caller = std::panic::Location::caller();
-        self.commands.push(TestCommand::MatchSnapshot {
-            name: name.into(),
+        self.push_snapshot(
+            name.into(),
             value,
             tolerance,
-            source: Some(crate::SourceLocation {
+            crate::SourceLocation {
                 file: caller.file().into(),
                 line: caller.line(),
-            }),
-        });
+            },
+        );
         Ok(())
     }
 

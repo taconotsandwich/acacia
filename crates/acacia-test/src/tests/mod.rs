@@ -95,6 +95,8 @@ fn result_round_trip_preserves_failure_locations_and_rejects_a_false_pass() {
     let mut failure = TestFailure::assertion("position differs");
     failure.expected = Some(Box::new(json!([1, 2])));
     failure.actual = Some(Box::new(json!([1, 3])));
+    assert_eq!(failure.expected().as_deref(), Some("[1,2]"));
+    assert_eq!(failure.actual().as_deref(), Some("[1,3]"));
     failure.frame = Some(7);
     failure.fixed_tick = Some(4);
     assert_eq!(failure.source.as_ref().unwrap().file, file!());

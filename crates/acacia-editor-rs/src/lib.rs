@@ -28,7 +28,7 @@ pub use acacia_value as value;
 #[cfg(feature = "plugin")]
 pub use inspectors::{
     ComponentEditor, FieldDrawer, FieldHandle, InspectorFieldError, InspectorGui, InspectorGuiError, InspectorTarget,
-    InspectorTargetError, PropertyValue, ValidationResult,
+    InspectorTargetError, InspectorValue, InspectorWriteValue, PropertyValue, ValidationResult,
 };
 #[cfg(feature = "plugin")]
 pub use panels::{
@@ -209,6 +209,7 @@ pub mod __private {
     pub use crate::window_state::{capture_window, restore_window};
 }
 
+pub mod engine;
 pub mod script;
 
 #[cfg(all(test, feature = "plugin"))]

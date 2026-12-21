@@ -26,7 +26,7 @@ pub struct SnapshotTolerance {
 }
 
 impl SnapshotTolerance {
-    pub fn validate(self) -> Result<(), SnapshotToleranceError> {
+    pub(crate) fn validate(self) -> Result<(), SnapshotToleranceError> {
         if [self.absolute, self.relative]
             .iter()
             .all(|value| value.is_finite() && *value >= 0.0)

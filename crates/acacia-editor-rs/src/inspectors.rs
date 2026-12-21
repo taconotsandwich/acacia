@@ -18,15 +18,15 @@ mod transport;
 pub use gui::{InspectorGui, InspectorGuiError};
 pub use property_value::PropertyValue;
 pub(crate) use registry::Inspectors;
-pub use target::{InspectorTarget, InspectorTargetError, ValidationResult};
+pub use target::{InspectorTarget, InspectorTargetError, InspectorValue, InspectorWriteValue, ValidationResult};
 
 /// Why reading or writing an inspector field through [`FieldHandle`] failed.
 #[derive(Debug)]
 pub enum InspectorFieldError {
     MissingAttributeArgument { name: String },
-    DecodeArgument(serde_json::Error),
+    DecodeArgument(Box<dyn std::error::Error + Send + Sync>),
     EditorContext(EditorContextError),
-    DecodeValue(serde_json::Error),
+    DecodeValue(Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl fmt::Display for InspectorFieldError {
@@ -42,10 +42,20 @@ impl fmt::Display for InspectorFieldError {
 impl std::error::Error for InspectorFieldError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::DecodeArgument(error) | Self::DecodeValue(error) => Some(error),
+            Self::DecodeArgument(error) | Self::DecodeValue(error) => Some(error.as_ref()),
             Self::EditorContext(error) => Some(error),
             Self::MissingAttributeArgument { .. } => None,
         }
+    }
+}
+
+impl InspectorFieldError {
+    fn from_decode_argument(error: serde_json::Error) -> Self {
+        Self::DecodeArgument(Box::new(error))
+    }
+
+    fn from_decode_value(error: serde_json::Error) -> Self {
+        Self::DecodeValue(Box::new(error))
     }
 }
 
@@ -144,20 +154,20 @@ impl FieldHandle {
     pub fn has_argument(&self, name: &str) -> bool {
         self.arguments.get(name).is_some()
     }
-    pub fn argument<T: serde::de::DeserializeOwned>(&self, name: &str) -> Result<T, InspectorFieldError> {
+    pub fn argument<T: InspectorValue>(&self, name: &str) -> Result<T, InspectorFieldError> {
         let value = self
             .arguments
             .get(name)
             .cloned()
             .ok_or_else(|| InspectorFieldError::MissingAttributeArgument { name: name.to_owned() })?;
-        serde_json::from_value(value).map_err(InspectorFieldError::DecodeArgument)
+        T::from_inspector_json(value).map_err(InspectorFieldError::from_decode_argument)
     }
     fn get_value_for(&self, node: &str) -> Result<PropertyValue, InspectorFieldError> {
         let value = crate::EditorContext::current()?.invoke(
             acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_GET_VALUE,
             json!({"node": node, "componentType": self.component, "path": self.path}),
         )?;
-        serde_json::from_value(value).map_err(InspectorFieldError::DecodeValue)
+        serde_json::from_value(value).map_err(InspectorFieldError::from_decode_value)
     }
     pub fn get_value(&self) -> Result<PropertyValue, InspectorFieldError> {
         self.get_value_for(self.node())

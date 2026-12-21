@@ -345,7 +345,7 @@ pub async fn shutdown(host: &mut dyn Host, session: Option<crate::TestSession>) 
         .collect::<Vec<_>>()
         .join("; ");
     let mut failure = failures[0].clone();
-    failure.actual = Some(Box::new(serde_json::json!({ "failures": failures })));
+    acacia_test::engine::set_failure_actual(&mut failure, Some(serde_json::json!({ "failures": failures })));
     failure.kind = FailureKind::Teardown;
     failure.message = message;
     Err(failure)

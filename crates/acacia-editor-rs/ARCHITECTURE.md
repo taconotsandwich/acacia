@@ -38,7 +38,8 @@ Package: none. Zone: runtime.
 | `host` | `LoadedEditorImage`, `EditorHostCallback` |
 | `agentic`, `assets`, `build`, `context`, `lighting`, `persistence` | Agentic tools, `AssetPostprocessor`, `BuildProcessor` and `BuildPipeline`, `EditorContext` and events, `EditorLighting`, `OptionsSection`/`SaveBrowserEntry`/`OptionsProjectSettings`/`SaveBrowser` |
 | `package_assets`, `graph_schemas` | Embedded package assets; graph schemas behind `graph` |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `src/engine.rs` | Engine-only helpers (`editor_event_data`, `new_editor_event`, `replace_element_draw_list`) and sealed inspector value traits (`InspectorValueSeal`, `InspectorWriteValueSeal`) |
+| `src/script.rs` | Explicit opt-in script API re-exports closed over script and std/glam types |
 
 ## Key types
 
@@ -121,4 +122,5 @@ Package: none. Zone: runtime.
   as `editor_window`, `editor_tool` and `component_editor`.
 - `export_editor_plugin!` in an editor image crate.
 - `LoadedEditorImage::load` in the host.
-- `script`: opt-in script surface re-exporting editor extension traits, GUI and handle types; the facade's `editor` feature composes it into `acacia::editor` and its submodules, one per `Acacia.Editor` namespace.
+- `script`: opt-in script surface re-exporting editor extension traits, GUI, handle, protocol, error and sealed inspector value types; the facade's `editor` feature composes it into `acacia::editor` and its submodules, one per `Acacia.Editor` namespace.
+- `engine`: cross-crate engine plumbing not re-exported by the facade.

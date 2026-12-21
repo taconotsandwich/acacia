@@ -79,7 +79,7 @@ fn authored_native_project_discovers_and_executes_in_the_production_worker() {
         .iter()
         .find(|failure| failure.kind == FailureKind::Script)
         .expect("ordinary gameplay panic must fail the case");
-    let actual = fault.actual.as_ref().expect("dispatch context");
+    let actual = acacia_test::engine::failure_actual(fault).expect("dispatch context");
     assert_eq!(actual["script"], "native_conformance::GameplayPanic");
     assert_eq!(actual["callback"], "Update");
     assert!(actual["frame"].as_u64().is_some());

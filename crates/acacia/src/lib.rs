@@ -104,7 +104,10 @@ pub mod compute {
 #[cfg(any(feature = "editor", feature = "editor-assets"))]
 pub mod editor {
     #[cfg(feature = "editor")]
-    pub use acacia_editor_rs::script::{EditorEvents, EditorGui, EditorLighting};
+    pub use acacia_editor_rs::script::{
+        CssStyleDeclaration, Document, DomTokenList, EditorContextError, EditorDomError, EditorEvent, EditorEventError,
+        EditorEventKind, EditorEvents, EditorGui, EditorGuiError, EditorLighting, EditorLightingError, Element,
+    };
 
     /// `Acacia.Editor.Assets`: the importer API, with `editor-assets`, and asset
     /// postprocessors, with `editor`.
@@ -121,55 +124,71 @@ pub mod editor {
             RuntimeRole, Sha256Digest, Sha256DigestParseError, TextureFormatOverride, invoke_importer,
         };
         #[cfg(feature = "editor")]
-        pub use acacia_editor_rs::script::AssetPostprocessor;
+        pub use acacia_editor_rs::script::{
+            AssetChangeEvent, AssetChangeKind, AssetChanges, AssetPostprocessor, AssetPreviewAnswer, AssetPreviewAsset,
+            AssetPreviewRequest, AssetPreviewState,
+        };
     }
 
     /// `Acacia.Editor.Authoring`: editor tools and asset previews.
     #[cfg(feature = "editor")]
     pub mod authoring {
         pub use acacia_editor_rs::script::{
-            AssetPreviewProvider, EditorTool, EditorTools, ToolDrawContext, ToolKeyEvent,
+            AssetPreviewProvider, DeclaredEditorTool, EditorTool, EditorToolDescriptor, EditorTools, ToolDrawContext,
+            ToolDrawError, ToolKeyEvent, ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase,
+            ToolResponse,
         };
     }
 
     /// `Acacia.Editor.Build`: build processors.
     #[cfg(feature = "editor")]
     pub mod build {
-        pub use acacia_editor_rs::script::{BuildPipeline, BuildProcessor};
+        pub use acacia_editor_rs::script::{
+            BuildConfiguration, BuildOptions, BuildPipeline, BuildPipelineError, BuildProcessor, BuildProfile,
+            BuildProfileId, BuildReport, BuildResultKind, BuildStageTiming, BuildTarget, BundleSizeGroup,
+            BundleSizeSummary,
+        };
     }
 
     /// `Acacia.Editor.Inspection`: component editors and field drawers.
     #[cfg(feature = "editor")]
     pub mod inspection {
         pub use acacia_editor_rs::script::{
-            ComponentEditor, FieldDrawer, FieldHandle, InspectorGui, InspectorTarget, PropertyValue, ValidationResult,
+            ComponentEditor, FieldDrawer, FieldHandle, InspectorFieldError, InspectorGui, InspectorGuiError,
+            InspectorTarget, InspectorTargetError, InspectorValue, InspectorWriteValue, PropertyValue,
+            ValidationResult,
         };
     }
 
     /// `Acacia.Editor.Persistence`: options sections and the save browser.
     #[cfg(feature = "editor")]
     pub mod persistence {
-        pub use acacia_editor_rs::script::{OptionsSection, SaveBrowser, SaveBrowserEntry};
+        pub use acacia_editor_rs::script::{
+            OptionsSection, PersistenceFieldSchema, PersistenceRegistry, PersistenceTypeSchema, SaveBrowser,
+            SaveBrowserEntry, TreeObject,
+        };
     }
 
     /// `Acacia.Editor.Settings`: settings pages.
     #[cfg(feature = "editor")]
     pub mod settings {
-        pub use acacia_editor_rs::script::SettingsPage;
+        pub use acacia_editor_rs::script::{SettingsPage, SettingsPageError};
     }
 
     /// `Acacia.Editor.Viewports`: gizmos, handles and overlays.
     #[cfg(feature = "editor")]
     pub mod viewports {
         pub use acacia_editor_rs::script::{
-            EditorGizmos, EditorHandles, EditorOverlay, HandleChange, HandleInteraction,
+            EditorGizmos, EditorHandles, EditorOverlay, GizmoDrawError, HandleChange, HandleInteraction,
         };
     }
 
     /// `Acacia.Editor.Windows`: editor windows.
     #[cfg(feature = "editor")]
     pub mod windows {
-        pub use acacia_editor_rs::script::{EditorWindow, EditorWindows};
+        pub use acacia_editor_rs::script::{
+            EditorWindow, EditorWindowError, EditorWindows, WindowHandle, WindowProperties,
+        };
     }
 }
 #[cfg(feature = "acacia-environment3d")]

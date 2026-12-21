@@ -128,10 +128,8 @@ fn gameplay_faults_fail_managed_cases_even_when_the_case_body_passes() {
     assert_eq!(result.status, TestStatus::Failed);
     assert_eq!(result.failures.len(), 2);
     for callback in ["Update", "OnDestroy"] {
-        assert!(
-            result.failures.iter().any(|failure| failure.kind == FailureKind::Script
-                && failure.actual.as_ref().unwrap()["callback"] == callback)
-        );
+        assert!(result.failures.iter().any(|failure| failure.kind == FailureKind::Script
+            && acacia_test::engine::failure_actual(failure).unwrap()["callback"] == callback));
     }
     assert!(!host.active);
     assert!(native::drain_gameplay_faults().is_empty());

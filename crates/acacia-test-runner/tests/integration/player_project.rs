@@ -78,7 +78,7 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
         .iter()
         .find(|failure| failure.kind == FailureKind::Script)
         .expect("packaged gameplay panic must fail the case");
-    let actual = failure.actual.as_ref().expect("dispatch context");
+    let actual = acacia_test::engine::failure_actual(failure).expect("dispatch context");
     assert_eq!(actual["script"], "player_conformance::Gameplay");
     assert_eq!(actual["callback"], "Update");
     assert!(actual["frame"].as_u64().is_some_and(|frame| frame > 0));

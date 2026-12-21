@@ -9,7 +9,11 @@ pub(super) fn build(project: &Path, source: &str) {
     std::fs::write(editor.join("Cargo.toml"), format!("[package]\nname = \"rust-panels\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-editor-rs = {{ path = {:?} }}\nacacia-script-rs = {{ path = {:?} }}\n", crates.join("acacia-editor-rs"), crates.join("acacia-script-rs"))).unwrap();
     std::fs::write(editor.join("src/lib.rs"), source).unwrap();
     let manifest = project.join("acacia.toml");
-    let contents = std::fs::read_to_string(&manifest).unwrap() + "\n[editor_plugins]\npanels = { path = \"editor\" }\n";
+    let contents =
+        std::fs::read_to_string(&manifest)
+            .unwrap()
+            .replacen("[project]\n", "[project]\nkind = \"tool\"\n", 1)
+            + "\n[editor_plugins]\npanels = { path = \"editor\" }\n";
     std::fs::write(manifest, contents).unwrap();
     acacia_editor::project::run_build_scripts_blocking(
         &acacia_editor::project::BuildScriptsParams {

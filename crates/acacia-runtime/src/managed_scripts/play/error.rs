@@ -110,7 +110,7 @@ pub enum ManagedPlayShutdownError {
     StopStandaloneSessions(#[source] acacia_scripting_core::dispatch::ManagedPlayError),
     #[cfg(feature = "acacia-http-server")]
     #[error("failed to stop managed play HTTP server: {0}")]
-    StopHttpServer(#[source] acacia_http_server::HttpError),
+    StopHttpServer(#[source] acacia_http_server::HttpServerError),
     #[error("{0}")]
     ResetPacketStorage(#[source] acacia_script_cs::ffi::script::ScriptPacketStorageError),
     #[error("{0}")]

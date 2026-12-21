@@ -200,7 +200,7 @@ impl PlayerWorker {
         user_root: PathBuf,
         update: bool,
     ) -> Result<TestSessionResponse, TestFailure> {
-        options.validate().map_err(setup)?;
+        acacia_test::engine::validate_test_options(&options).map_err(setup)?;
         if options.host != TestHost::Player || options.presentation == TestPresentation::Windowed {
             return Err(capability(
                 "packaged worker requires Player with Headless or Offscreen presentation",

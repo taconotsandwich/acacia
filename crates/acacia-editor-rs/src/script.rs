@@ -1,51 +1,48 @@
 //! Script-facing API re-exports.
 
-#[cfg(feature = "plugin")]
-pub use crate::AssetPostprocessor;
-#[cfg(feature = "plugin")]
-pub use crate::AssetPreviewProvider;
 pub use crate::BuildPipeline;
+pub use crate::BuildPipelineError;
 pub use crate::BuildProcessor;
-#[cfg(feature = "plugin")]
-pub use crate::ComponentEditor;
+pub use crate::EditorContextError;
+pub use crate::EditorEvent;
+pub use crate::EditorEventError;
 pub use crate::EditorEvents;
-#[cfg(feature = "plugin")]
-pub use crate::EditorGizmos;
-#[cfg(feature = "plugin")]
-pub use crate::EditorGui;
-#[cfg(feature = "plugin")]
-pub use crate::EditorHandles;
+pub use crate::EditorGuiError;
 pub use crate::EditorLighting;
-#[cfg(feature = "plugin")]
-pub use crate::EditorOverlay;
+pub use crate::EditorLightingError;
 pub use crate::EditorTool;
-#[cfg(feature = "plugin")]
-pub use crate::EditorTools;
-#[cfg(feature = "plugin")]
-pub use crate::EditorWindow;
-#[cfg(feature = "plugin")]
-pub use crate::EditorWindows;
-#[cfg(feature = "plugin")]
-pub use crate::FieldDrawer;
-#[cfg(feature = "plugin")]
-pub use crate::FieldHandle;
-#[cfg(feature = "plugin")]
-pub use crate::HandleChange;
-#[cfg(feature = "plugin")]
-pub use crate::HandleInteraction;
-#[cfg(feature = "plugin")]
-pub use crate::InspectorGui;
-#[cfg(feature = "plugin")]
-pub use crate::InspectorTarget;
 pub use crate::OptionsSection;
-#[cfg(feature = "plugin")]
-pub use crate::PropertyValue;
-#[cfg(feature = "plugin")]
-pub use crate::SaveBrowser;
 pub use crate::SaveBrowserEntry;
-#[cfg(feature = "plugin")]
-pub use crate::SettingsPage;
 pub use crate::ToolDrawContext;
+pub use crate::ToolDrawError;
 pub use crate::ToolKeyEvent;
 #[cfg(feature = "plugin")]
-pub use crate::ValidationResult;
+pub use crate::{
+    AssetPostprocessor, AssetPreviewProvider, ComponentEditor, CssStyleDeclaration, DeclaredEditorTool, Document,
+    DomTokenList, EditorDomError, EditorGizmos, EditorGui, EditorHandles, EditorOverlay, EditorTools, EditorWindow,
+    EditorWindowError, EditorWindows, Element, FieldDrawer, FieldHandle, GizmoDrawError, HandleChange,
+    HandleInteraction, InspectorFieldError, InspectorGui, InspectorGuiError, InspectorTarget, InspectorTargetError,
+    InspectorValue, InspectorWriteValue, PropertyValue, SaveBrowser, SettingsPage, SettingsPageError, ValidationResult,
+    WindowHandle, WindowProperties,
+};
+
+pub use acacia_core::{PersistenceFieldSchema, PersistenceTypeSchema};
+#[cfg(feature = "plugin")]
+pub use acacia_editor_protocol::assets::{
+    AssetChangeEvent, AssetChangeKind, AssetChanges, AssetPreviewAnswer, AssetPreviewAsset, AssetPreviewRequest,
+    AssetPreviewState,
+};
+pub use acacia_editor_protocol::build::{
+    BuildConfiguration, BuildOptions, BuildProfile, BuildProfileId, BuildReport, BuildResultKind, BuildStageTiming,
+    BuildTarget, BundleSizeGroup, BundleSizeSummary,
+};
+pub use acacia_editor_protocol::events::EditorEventKind;
+pub use acacia_editor_protocol::viewport::{
+    ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase, ToolResponse,
+};
+#[cfg(feature = "plugin")]
+pub use acacia_script_host::ctx::PersistenceRegistry;
+#[cfg(feature = "plugin")]
+pub use acacia_script_host::editor::EditorToolDescriptor;
+#[cfg(feature = "plugin")]
+pub use acacia_tree::TreeObject;

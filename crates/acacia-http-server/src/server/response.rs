@@ -7,7 +7,7 @@ use http_body_util::Full;
 use hyper::Response;
 
 use crate::route::OperationalRoute;
-use crate::{HttpError, HttpLimits};
+use crate::{HttpLimits, HttpServerError};
 
 use super::bridge::RunShared;
 use super::{HttpResponse, HttpStats};
@@ -63,38 +63,38 @@ pub(super) fn service_unavailable_hyper_response() -> HttpResult {
 }
 
 pub(super) fn into_hyper_response(response: HttpResponse) -> HttpResult {
-    let mut result = Response::new(Full::new(response.body));
+    let mut result = Response::new(Full::new(Bytes::from(response.body)));
     *result.status_mut() = response.status;
-    *result.headers_mut() = response.headers;
+    *result.headers_mut() = response.headers.inner;
     result
 }
 
-pub(super) fn validate_response(limits: &HttpLimits, response: &HttpResponse) -> Result<(), HttpError> {
+pub(super) fn validate_response(limits: &HttpLimits, response: &HttpResponse) -> Result<(), HttpServerError> {
     if response.status.is_informational() {
-        return Err(HttpError::InvalidResponse(
+        return Err(HttpServerError::InvalidResponse(
             "informational statuses cannot be a final handler response".to_owned(),
         ));
     }
     if matches!(response.status, StatusCode::NO_CONTENT | StatusCode::NOT_MODIFIED) && !response.body.is_empty() {
-        return Err(HttpError::InvalidResponse(format!(
+        return Err(HttpServerError::InvalidResponse(format!(
             "status {} cannot carry a response body",
             response.status
         )));
     }
     if response.headers.len() > limits.max_response_headers {
-        return Err(HttpError::InvalidResponse(format!(
+        return Err(HttpServerError::InvalidResponse(format!(
             "response has more than {} headers",
             limits.max_response_headers
         )));
     }
-    if header_bytes(&response.headers) > limits.max_response_header_bytes {
-        return Err(HttpError::InvalidResponse(format!(
+    if header_bytes(&response.headers.inner) > limits.max_response_header_bytes {
+        return Err(HttpServerError::InvalidResponse(format!(
             "response headers exceed {} bytes",
             limits.max_response_header_bytes
         )));
     }
     if response.body.len() > limits.max_response_body_bytes {
-        return Err(HttpError::InvalidResponse(format!(
+        return Err(HttpServerError::InvalidResponse(format!(
             "response body exceeds {} bytes",
             limits.max_response_body_bytes
         )));
@@ -111,7 +111,7 @@ pub(super) fn validate_response(limits: &HttpLimits, response: &HttpResponse) ->
         "upgrade",
     ] {
         if response.headers.contains_key(name) {
-            return Err(HttpError::InvalidResponse(format!(
+            return Err(HttpServerError::InvalidResponse(format!(
                 "{name} is owned by the HTTP server"
             )));
         }

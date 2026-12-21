@@ -9,10 +9,10 @@ use http::{HeaderMap, Method};
 use tokio::sync::oneshot;
 
 use crate::route::{ExecutionKind, RouteId, RouteParam, RouteTable};
-use crate::{HttpError, HttpLimits};
+use crate::{HttpLimits, HttpServerError};
 
 use super::response::{service_unavailable_response, validate_response};
-use super::{HttpResponse, HttpStats, RequestAborted, RequestProbe, ServerHttpRequest, lock};
+use super::{HttpHeaders, HttpResponse, HttpStats, RequestAborted, RequestProbe, ServerHttpRequest, lock};
 
 #[derive(Default)]
 pub(super) struct StatsAtomic {
@@ -244,15 +244,17 @@ impl RunShared {
         &self,
         draft: HttpRequestDraft,
         cost: usize,
-    ) -> Result<(u64, oneshot::Receiver<HttpResponse>), HttpError> {
+    ) -> Result<(u64, oneshot::Receiver<HttpResponse>), HttpServerError> {
         let mut admission = lock(&self.admission);
         if admission.pending >= self.limits.max_pending_requests {
-            return Err(HttpError::Backpressure);
+            return Err(HttpServerError::Backpressure);
         }
 
         let request_id = self.next_request_id.fetch_add(1, Ordering::Relaxed);
         if request_id == u64::MAX {
-            return Err(HttpError::Runtime("request identifier space exhausted".to_owned()));
+            return Err(HttpServerError::Runtime(
+                "request identifier space exhausted".to_owned(),
+            ));
         }
         let request = ServerHttpRequest {
             generation: self.generation,
@@ -262,9 +264,9 @@ impl RunShared {
             method: draft.method,
             target: draft.target,
             remote_address: draft.remote_address,
-            headers: draft.headers,
+            headers: HttpHeaders { inner: draft.headers },
             params: draft.params,
-            body: draft.body,
+            body: draft.body.to_vec(),
             deadline: draft.deadline,
         };
         let (sender, receiver) = oneshot::channel();
@@ -343,14 +345,14 @@ impl RunShared {
         self.stats.aborted_requests.fetch_add(aborted, Ordering::Relaxed);
     }
 
-    pub(super) fn complete(&self, request_id: u64, response: HttpResponse) -> Result<(), HttpError> {
+    pub(super) fn complete(&self, request_id: u64, response: HttpResponse) -> Result<(), HttpServerError> {
         validate_response(&self.limits, &response)?;
         let mut bridge = lock(&self.bridge);
         let Some(responder) = bridge.responders.get(&request_id) else {
-            return Err(HttpError::StaleCompletion);
+            return Err(HttpServerError::StaleCompletion);
         };
         if !responder.claimed {
-            return Err(HttpError::StaleCompletion);
+            return Err(HttpServerError::StaleCompletion);
         }
         let responder = bridge
             .responders
@@ -359,7 +361,7 @@ impl RunShared {
         if responder.sender.send(response).is_err() {
             self.queue_claimed_abort(&mut bridge, request_id);
             self.stats.aborted_requests.fetch_add(1, Ordering::Relaxed);
-            return Err(HttpError::StaleCompletion);
+            return Err(HttpServerError::StaleCompletion);
         }
         bridge.abort_reservations = bridge
             .abort_reservations
@@ -368,7 +370,7 @@ impl RunShared {
         Ok(())
     }
 
-    pub(super) fn try_next(&self) -> Result<Option<ServerHttpRequest>, HttpError> {
+    pub(super) fn try_next(&self) -> Result<Option<ServerHttpRequest>, HttpServerError> {
         let mut bridge = lock(&self.bridge);
         let Some(request_id) = bridge.queue.front().map(|pending| pending.request.request_id) else {
             return Ok(None);
@@ -392,17 +394,22 @@ impl RunShared {
         })
     }
 
-    pub(super) fn copy_next(&self, generation: u64, request_id: u64, output: &mut [u8]) -> Result<usize, HttpError> {
+    pub(super) fn copy_next(
+        &self,
+        generation: u64,
+        request_id: u64,
+        output: &mut [u8],
+    ) -> Result<usize, HttpServerError> {
         let mut bridge = lock(&self.bridge);
         let Some(pending) = bridge.queue.front() else {
-            return Err(HttpError::NoRequest);
+            return Err(HttpServerError::NoRequest);
         };
         if pending.request.generation != generation || pending.request.request_id != request_id {
-            return Err(HttpError::RequestChanged);
+            return Err(HttpServerError::RequestChanged);
         }
         let required = crate::wire::encoded_request_len(&pending.request);
         if output.len() < required {
-            return Err(HttpError::BufferTooSmall { required });
+            return Err(HttpServerError::BufferTooSmall { required });
         }
         self.claim(&mut bridge, request_id)?;
         let pending = bridge.queue.front().expect("claimed queue head must remain present");
@@ -412,14 +419,14 @@ impl RunShared {
         Ok(written)
     }
 
-    fn claim(&self, bridge: &mut BridgeState, request_id: u64) -> Result<(), HttpError> {
+    fn claim(&self, bridge: &mut BridgeState, request_id: u64) -> Result<(), HttpServerError> {
         if bridge
             .aborted
             .len()
             .checked_add(bridge.abort_reservations)
             .is_none_or(|used| used >= self.limits.max_pending_requests)
         {
-            return Err(HttpError::Backpressure);
+            return Err(HttpServerError::Backpressure);
         }
         let responder = bridge
             .responders

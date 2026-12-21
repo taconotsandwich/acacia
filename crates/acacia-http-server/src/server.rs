@@ -3,10 +3,10 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, Plugin};
-use bytes::Bytes;
-use http::header::CONTENT_TYPE;
+use http::header::{CONTENT_TYPE, HeaderName};
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 
+use crate::HttpServerError;
 use crate::route::{ExecutionKind, RouteId, RouteParam};
 
 mod bridge;
@@ -15,6 +15,74 @@ mod response;
 mod transport;
 
 pub use self::lifecycle::{HttpServer, HttpStartAdmission, install_start_admission};
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HttpHeaders {
+    pub(crate) inner: HeaderMap,
+}
+
+impl HttpHeaders {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.inner.is_empty()
+    }
+
+    pub fn len(&self) -> usize {
+        self.inner.len()
+    }
+
+    pub fn contains_key(&self, name: &str) -> bool {
+        self.inner.contains_key(name)
+    }
+
+    pub fn get(&self, name: &str) -> Option<&str> {
+        self.inner.get(name).and_then(|value| value.to_str().ok())
+    }
+
+    pub fn get_bytes(&self, name: &str) -> Option<&[u8]> {
+        self.inner.get(name).map(HeaderValue::as_bytes)
+    }
+
+    pub fn get_all(&self, name: &str) -> Vec<&str> {
+        self.inner
+            .get_all(name)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .collect()
+    }
+
+    pub fn insert(&mut self, name: &str, value: &str) -> Result<(), HttpServerError> {
+        let name = HeaderName::from_bytes(name.as_bytes())
+            .map_err(|error| HttpServerError::InvalidResponse(format!("invalid HTTP header name: {error}")))?;
+        let value = HeaderValue::from_str(value)
+            .map_err(|error| HttpServerError::InvalidResponse(format!("invalid HTTP header value: {error}")))?;
+        self.inner.insert(name, value);
+        Ok(())
+    }
+
+    pub fn append(&mut self, name: &str, value: &str) -> Result<(), HttpServerError> {
+        let name = HeaderName::from_bytes(name.as_bytes())
+            .map_err(|error| HttpServerError::InvalidResponse(format!("invalid HTTP header name: {error}")))?;
+        let value = HeaderValue::from_str(value)
+            .map_err(|error| HttpServerError::InvalidResponse(format!("invalid HTTP header value: {error}")))?;
+        self.inner.append(name, value);
+        Ok(())
+    }
+
+    pub fn remove(&mut self, name: &str) -> bool {
+        self.inner.remove(name).is_some()
+    }
+
+    pub fn entries(&self) -> Vec<(&str, &str)> {
+        self.inner
+            .iter()
+            .filter_map(|(name, value)| Some((name.as_str(), value.to_str().ok()?)))
+            .collect()
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct ServerHttpRequest {
@@ -25,9 +93,9 @@ pub struct ServerHttpRequest {
     pub method: Method,
     pub target: String,
     pub remote_address: SocketAddr,
-    pub headers: HeaderMap,
+    pub headers: HttpHeaders,
     pub params: Vec<RouteParam>,
-    pub body: Bytes,
+    pub body: Vec<u8>,
     deadline: Instant,
 }
 
@@ -44,26 +112,36 @@ impl ServerHttpRequest {
 #[derive(Clone, Debug)]
 pub struct HttpResponse {
     pub status: StatusCode,
-    pub headers: HeaderMap,
-    pub body: Bytes,
+    pub headers: HttpHeaders,
+    pub body: Vec<u8>,
 }
 
 impl HttpResponse {
-    pub fn new(status: StatusCode, body: impl Into<Bytes>) -> Self {
+    pub fn new(status: StatusCode, body: impl Into<Vec<u8>>) -> Self {
         Self {
             status,
-            headers: HeaderMap::new(),
+            headers: HttpHeaders::new(),
             body: body.into(),
         }
     }
 
-    pub fn json(status: StatusCode, body: impl Into<Bytes>) -> Self {
+    pub fn json(status: StatusCode, body: impl Into<Vec<u8>>) -> Self {
         let mut response = Self::new(status, body);
-        response.headers.insert(
+        response.headers.inner.insert(
             CONTENT_TYPE,
             HeaderValue::from_static("application/json; charset=utf-8"),
         );
         response
+    }
+
+    pub fn with_header(mut self, name: &str, value: &str) -> Result<Self, HttpServerError> {
+        self.headers.insert(name, value)?;
+        Ok(self)
+    }
+
+    pub fn append_header(mut self, name: &str, value: &str) -> Result<Self, HttpServerError> {
+        self.headers.append(name, value)?;
+        Ok(self)
     }
 }
 
@@ -84,7 +162,6 @@ pub struct HttpStartInfo {
 pub struct HttpServerStatus {
     pub state: HttpServerState,
     pub generation: u64,
-    #[doc(hidden)]
     pub bound_addr: Option<SocketAddr>,
     pub ready: bool,
 }

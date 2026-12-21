@@ -50,6 +50,7 @@ impl ProviderFixture {
                 ))
             }
             Backend::Rust => {
+                manifest = manifest.replacen("[project]\n", "[project]\nkind = \"tool\"\n", 1);
                 manifest.push_str("[editor_plugins]\nfixture = { path = \"editor\" }\n");
                 let plugin = project.path().join("editor");
                 std::fs::create_dir_all(plugin.join("src")).unwrap();

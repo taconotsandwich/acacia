@@ -2,7 +2,9 @@ use std::io::Write;
 use std::net::{TcpListener, TcpStream};
 use std::time::{Duration, Instant};
 
-use acacia_http_server::{ExecutionKind, HttpError, HttpResponse, HttpServer, HttpServerOptions, Method, StatusCode};
+use acacia_http_server::{
+    ExecutionKind, HttpResponse, HttpServer, HttpServerError, HttpServerOptions, Method, StatusCode,
+};
 
 use crate::common;
 
@@ -82,7 +84,7 @@ async fn ephemeral_round_trip_and_operations_endpoints() {
     assert_eq!(request.execution, ExecutionKind::World);
     assert_eq!(request.params[0].name, "session_id");
     assert_eq!(request.params[0].value, "arena-7");
-    assert_eq!(request.body, "payload");
+    assert_eq!(request.body, b"payload");
     assert_eq!(request.target, "/sessions/arena-7?region=ap");
     server
         .complete(
@@ -96,7 +98,10 @@ async fn ephemeral_round_trip_and_operations_endpoints() {
     assert_eq!(response.body, br#"{"accepted":true}"#);
     assert!(response.headers.contains("application/json"));
     let mut aborted = [acacia_http_server::RequestAborted::default(); 1];
-    assert_eq!(server.drain_aborted_requests(&mut aborted).unwrap(), 0);
+    assert_eq!(
+        acacia_http_server::engine::drain_aborted_requests(&server, &mut aborted).unwrap(),
+        0
+    );
 
     let metrics = raw_request(started.bound_addr, "GET", "/metrics", vec![], b"").await;
     let metrics = String::from_utf8(metrics.body).unwrap();
@@ -119,7 +124,10 @@ async fn timeout_removes_an_unclaimed_request() {
     assert_eq!(response.status, StatusCode::GATEWAY_TIMEOUT.as_u16());
     assert!(server.try_next_request().unwrap().is_none());
     let mut aborted = [acacia_http_server::RequestAborted::default(); 1];
-    assert_eq!(server.drain_aborted_requests(&mut aborted).unwrap(), 0);
+    assert_eq!(
+        acacia_http_server::engine::drain_aborted_requests(&server, &mut aborted).unwrap(),
+        0
+    );
     assert_eq!(server.stats().timed_out_requests, 1);
     server.stop().unwrap();
 }
@@ -141,10 +149,16 @@ async fn claimed_timeout_emits_one_batched_abort_notification() {
     assert_eq!(response.status, StatusCode::GATEWAY_TIMEOUT.as_u16());
 
     let mut aborted = [acacia_http_server::RequestAborted::default(); 2];
-    assert_eq!(server.drain_aborted_requests(&mut aborted).unwrap(), 1);
+    assert_eq!(
+        acacia_http_server::engine::drain_aborted_requests(&server, &mut aborted).unwrap(),
+        1
+    );
     assert_eq!(aborted[0].generation, request.generation);
     assert_eq!(aborted[0].request_id, request.request_id);
-    assert_eq!(server.drain_aborted_requests(&mut aborted).unwrap(), 0);
+    assert_eq!(
+        acacia_http_server::engine::drain_aborted_requests(&server, &mut aborted).unwrap(),
+        0
+    );
     server.stop().unwrap();
 }
 
@@ -171,7 +185,7 @@ async fn undrained_aborts_backpressure_claims_without_dropping_records() {
         tokio::task::spawn_blocking(move || common::request(started.bound_addr, "GET", "/abort-capacity", &[], b""));
     let probe_deadline = Instant::now() + Duration::from_secs(2);
     loop {
-        if server.request_probe().unwrap().is_some() {
+        if acacia_http_server::engine::request_probe(&server).unwrap().is_some() {
             break;
         }
         assert!(
@@ -180,10 +194,13 @@ async fn undrained_aborts_backpressure_claims_without_dropping_records() {
         );
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
-    assert!(matches!(server.try_next_request(), Err(HttpError::Backpressure)));
+    assert!(matches!(server.try_next_request(), Err(HttpServerError::Backpressure)));
 
     let mut aborted = [acacia_http_server::RequestAborted::default(); 1];
-    assert_eq!(server.drain_aborted_requests(&mut aborted).unwrap(), 1);
+    assert_eq!(
+        acacia_http_server::engine::drain_aborted_requests(&server, &mut aborted).unwrap(),
+        1
+    );
     assert_eq!(aborted[0].request_id, first.request_id);
 
     let second = server
@@ -198,7 +215,10 @@ async fn undrained_aborts_backpressure_claims_without_dropping_records() {
         )
         .unwrap();
     assert_eq!(second_response.await.unwrap().status, StatusCode::OK.as_u16());
-    assert_eq!(server.drain_aborted_requests(&mut aborted).unwrap(), 0);
+    assert_eq!(
+        acacia_http_server::engine::drain_aborted_requests(&server, &mut aborted).unwrap(),
+        0
+    );
     server.stop().unwrap();
 }
 
@@ -304,7 +324,7 @@ async fn restart_rejects_stale_completion() {
     let first = server.start(test_config()).unwrap();
     assert!(matches!(
         server.register_route(Method::GET, "/generation", ExecutionKind::Service),
-        Err(HttpError::AlreadyRunning)
+        Err(HttpServerError::AlreadyRunning)
     ));
     server.stop().unwrap();
     let rewired = server
@@ -315,7 +335,7 @@ async fn restart_rejects_stale_completion() {
     assert!(second.generation > first.generation);
     assert!(matches!(
         server.complete(first.generation, 1, HttpResponse::new(StatusCode::OK, "stale")),
-        Err(HttpError::StaleCompletion)
+        Err(HttpServerError::StaleCompletion)
     ));
     server.stop().unwrap();
 }
@@ -333,7 +353,7 @@ async fn clearing_routes_replaces_the_next_run_route_snapshot() {
     assert_eq!(replacement.0, 1);
 
     let started = server.start(test_config()).unwrap();
-    assert!(matches!(server.clear_routes(), Err(HttpError::AlreadyRunning)));
+    assert!(matches!(server.clear_routes(), Err(HttpServerError::AlreadyRunning)));
     let old = raw_request(started.bound_addr, "GET", "/old", vec![], b"").await;
     assert_eq!(old.status, StatusCode::NOT_FOUND.as_u16());
 
@@ -370,7 +390,7 @@ fn bind_failure_is_synchronous_and_the_server_can_retry() {
     let mut config = test_config();
     config.bind_addr = occupied_address;
 
-    assert!(matches!(server.start(config.clone()), Err(HttpError::Bind(_))));
+    assert!(matches!(server.start(config.clone()), Err(HttpServerError::Bind(_))));
     assert_eq!(server.status().state, acacia_http_server::HttpServerState::Stopped);
     assert!(server.status().bound_addr.is_none());
 
@@ -387,7 +407,7 @@ fn connection_limit_above_the_runtime_ceiling_is_rejected_before_start() {
         .checked_add(1)
         .expect("Tokio semaphore ceiling leaves room for an invalid value");
 
-    assert!(matches!(server.start(config), Err(HttpError::InvalidConfig(_))));
+    assert!(matches!(server.start(config), Err(HttpServerError::InvalidConfig(_))));
     assert_eq!(server.status().state, acacia_http_server::HttpServerState::Stopped);
 }
 
@@ -442,7 +462,7 @@ async fn stop_drains_a_managed_response_within_the_grace_period() {
     server.begin_stop().unwrap();
     assert_eq!(server.status().state, acacia_http_server::HttpServerState::Stopping);
     assert!(!server.status().ready);
-    assert!(matches!(server.set_ready(true), Err(HttpError::NotRunning)));
+    assert!(matches!(server.set_ready(true), Err(HttpServerError::NotRunning)));
     assert!(!server.status().ready);
     server
         .complete(

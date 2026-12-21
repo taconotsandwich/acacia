@@ -138,7 +138,10 @@ fn shutdown_reports_console_loss_and_script_errors_then_releases_case_state() {
     assert!(failure.message.contains("Script: unexpected error"));
     assert!(failure.message.contains("cleanup script failed"));
     assert_eq!(
-        failure.actual.as_ref().unwrap()["failures"].as_array().unwrap().len(),
+        acacia_test::engine::failure_actual(&failure).unwrap()["failures"]
+            .as_array()
+            .unwrap()
+            .len(),
         2
     );
     assert!(!worker.host.is_active());

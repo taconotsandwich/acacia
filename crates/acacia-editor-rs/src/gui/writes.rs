@@ -54,7 +54,7 @@ impl Document {
         let raw: Option<u32> = serde_json::from_value(self.reach(PresentationOperation::ResolveState {
             name: trimmed.to_owned(),
         })?)
-        .map_err(EditorDomError::DecodeResponse)?;
+        .map_err(EditorDomError::from_decode_response)?;
         raw.filter(|&id| id != 0)
             .map(UIStateId::new)
             .ok_or(EditorDomError::UnresolvedState)
@@ -404,9 +404,7 @@ impl Element {
         })
     }
 
-    /// Replace the draw list of a `<canvas>` element.
-    #[doc(hidden)]
-    pub fn replace_draw_list(&self, items: Vec<EditorDrawItem>) -> Result<bool, EditorDomError> {
+    pub(crate) fn replace_draw_list_inner(&self, items: Vec<EditorDrawItem>) -> Result<bool, EditorDomError> {
         let (canvas, element) = self.bits();
         self.doc.apply(EditorDomOp::ReplaceDrawList { canvas, element, items })
     }

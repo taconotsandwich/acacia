@@ -117,8 +117,7 @@ impl Default for TestOptions {
 }
 
 impl TestOptions {
-    #[doc(hidden)]
-    pub fn validate(&self) -> Result<(), TestOptionsError> {
+    pub(crate) fn validate(&self) -> Result<(), TestOptionsError> {
         for (field, delta) in [
             ("frame_delta", Some(self.frame_delta)),
             ("fixed_delta", self.fixed_delta),

@@ -14,6 +14,7 @@ pub(crate) fn encoded_request_len(request: &ServerHttpRequest) -> usize {
         .saturating_add(
             request
                 .headers
+                .inner
                 .iter()
                 .map(|(name, value)| {
                     8usize
@@ -58,7 +59,7 @@ pub(crate) fn encode_request(request: &ServerHttpRequest, output: &mut [u8]) -> 
     writer.bytes(request.method.as_str().as_bytes());
     writer.bytes(request.target.as_bytes());
     writer.bytes(remote.as_bytes());
-    for (name, value) in &request.headers {
+    for (name, value) in &request.headers.inner {
         writer.u32(name.as_str().len() as u32);
         writer.u32(value.as_bytes().len() as u32);
         writer.bytes(name.as_str().as_bytes());

@@ -167,10 +167,7 @@ impl Update for NativeServerProbe {
                 _ => HttpResponse::new(StatusCode::NOT_FOUND, ""),
             };
             let response = if request.path() == "/ticket" {
-                let origin = request
-                    .headers
-                    .get("origin")
-                    .and_then(|value| value.to_str().ok());
+                let origin = request.headers.get("origin");
                 tickets::with_cors(response, origin)
             } else {
                 response

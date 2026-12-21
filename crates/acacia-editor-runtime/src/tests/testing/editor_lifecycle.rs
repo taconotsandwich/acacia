@@ -16,17 +16,19 @@ struct AuthoringCase {
 impl ScriptTest for AuthoringCase {
     fn resume(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         if let Some(original) = &self.original {
-            test.editor_route(api::UNDO_EDITOR_UNDO_UNDO, json!({}))?;
-            let node = test.editor_route(api::WORLD_WORLD_NODES_GET_NODE, json!({"node":self.id}))?;
+            acacia_test::engine::editor_route(test, api::UNDO_EDITOR_UNDO_UNDO, json!({}))?;
+            let node =
+                acacia_test::engine::editor_route(test, api::WORLD_WORLD_NODES_GET_NODE, json!({"node":self.id}))?;
             if node["name"] != *original {
                 return Err(TestFailure::assertion("authoring undo did not restore the fixture"));
             }
             return Ok(TestStep::Complete);
         }
-        let nodes = test.editor_route(api::WORLD_WORLD_NODES_GET_ROOT_NODES, json!({}))?;
+        let nodes = acacia_test::engine::editor_route(test, api::WORLD_WORLD_NODES_GET_ROOT_NODES, json!({}))?;
         self.id = nodes[0]["node"].as_str().unwrap().to_owned();
         self.original = Some(nodes[0]["name"].clone());
-        test.editor_route(
+        acacia_test::engine::editor_route(
+            test,
             api::WORLD_WORLD_NODES_RENAME,
             json!({"node":self.id,"name":"Temporary change"}),
         )?;
@@ -34,7 +36,7 @@ impl ScriptTest for AuthoringCase {
     }
 
     fn after_each(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
-        test.editor_route(api::EDITOR_APPLICATION_SAVE_ALL, json!({}))?;
+        acacia_test::engine::editor_route(test, api::EDITOR_APPLICATION_SAVE_ALL, json!({}))?;
         test.observe("editor_cleanup", true)
     }
 }

@@ -65,13 +65,14 @@ pub fn with_cors(mut response: HttpResponse, origin: Option<&str>) -> HttpRespon
     if allowed.split(',').any(|candidate| candidate == origin) {
         response
             .headers
-            .insert("access-control-allow-origin", origin.parse().unwrap());
+            .insert("access-control-allow-origin", origin)
+            .unwrap();
         for (name, value) in [
             ("vary", "Origin"),
             ("access-control-allow-methods", "POST"),
             ("access-control-allow-headers", "Content-Type"),
         ] {
-            response.headers.insert(name, value.parse().unwrap());
+            response.headers.insert(name, value).unwrap();
         }
     }
     response
