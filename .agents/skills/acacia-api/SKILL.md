@@ -14,14 +14,12 @@ keep the two languages, and the C ABI under them, saying the same thing.
    case convention differs: Rust `snake_case` functions, fields and modules
    and `PascalCase` types; C# `PascalCase` types and members. Same words, in
    the same order.
-2. A public member that exists in one language exists in the other, under
-   the same name. A C#-only member gets a Rust twin, and the other way round.
-   An item that deliberately has no Rust twin carries
-   `[NoRustTwin("reason")]` in C#, and the reason says why. A Rust script
-   item that deliberately has no C# twin is declared in C# too, with
-   `[assembly: NoCSharpTwin("rust_crate::Item", "reason")]` in the assembly
-   that would hold the twin: the crate name with underscores, `::`, then the
-   item as the twin check names it (`acacia_ui_api::UIRect::from_points`).
+2. The engine uses the `Rust <= C#` model: Rust is the minimal native
+   engine API floor, and C# is a superset of it. Every Rust `script` item
+   has a matching C# twin under the same name (`ACAAPI008` and `ACAAPI010`).
+   A C#-authored system or helper that deliberately has no Rust twin
+   carries `[NoRustTwin("reason")]` in C#, and the reason says why
+   (`ACAAPI007` stays a warning). Do not add `[NoCSharpTwin]` entries.
    Both attributes are internal to each script-facing assembly, so games
    never see them. Rust has no such marker.
 3. When a name is a keyword in one language, both languages take the new
@@ -72,7 +70,12 @@ keep the two languages, and the C ABI under them, saying the same thing.
      bit methods need no twin;
    - Rust `name`, `as_str` and `from_name` on an enum need no C# twin, since
      C# has `ToString` and `Enum.Parse`;
-   - a C# exception's `Error` property and the Rust `XError` it carries.
+   - a C# exception's `Error` property and the Rust `XError` it carries;
+   - a C# `event` and Rust `subscribe` / `unsubscribe` taking an event kind;
+   - `Acacia.Engine.Mathematics` types and the `glam` types the script API
+     mentions;
+   - a C# `protected virtual` lifecycle or override hook and its Rust trait
+     method twin.
 8. These pairs count as twins too: a C# property `X` and Rust `x`,
    `get_x` or `is_x`, with `set_x` when the setter is public; Rust `x` and
    `x_mut` and the one C# member `X`; a Rust builder method `with_<field>`
@@ -95,7 +98,9 @@ keep the two languages, and the C ABI under them, saying the same thing.
    - a Rust sentinel `INVALID` and the C# `IsValid` property, inverted:
      the sentinel is the C# value whose `IsValid` is false;
    - a Rust accessor `as_<x>()` and the C# property `<X>Value`, such as
-     `as_bool` and `BoolValue`;
+     `as_bool` and `BoolValue`, or an `as_<subclass>` downcast helper for
+     a C# subclass form;
+   - Rust `::new` and a matching C# constructor;
    - the Rust words `vec2`, `vec3`, `vec4` and `quat` and the C# words
      `Vector2`, `Vector3`, `Vector4` and `Quaternion` anywhere in a member
      name: `vec3` and the factory `Vector3`, `as_vec3` and `Vector3Value`.
@@ -105,6 +110,65 @@ keep the two languages, and the C ABI under them, saying the same thing.
     `pub use` of the path that defines it, never a glob. A Rust type that no
     script module exports is not script API, and its name can change without
     breaking games.
+
+## Script types, crate layout, and writes
+
+### Kinds of script types
+
+| Kind | Examples | Shape |
+|---|---|---|
+| Value | events, settings, math types, enums | Public fields; pairs with a C# data constructor |
+| Component | `LineRenderer`, `Rigidbody3D`, `Transform3D` | World type; no public fields; `x()` / `set_x()`; built from `Default` plus `with_x()` |
+| Service | `Input`, `Audio`, `Time` | World resource; C# static class of the same name when bound; otherwise shaped like a component |
+| Trait | `PersistenceBackend`; `Material` (sealed) | Implementable by games only if all methods are script API; sealed otherwise (C# interface vs class) |
+
+- **World types.** Every component and resource stored in the world has
+  no public fields. Rust exposes `x()` and `set_x()` accessors and builds
+  values with `Default` plus `with_x()`. The C# property name is the Rust
+  accessor name in Pascal case, and its setter throws exactly when the Rust
+  setter returns `Result`. Struct literals of world types stay inside the
+  owning crate.
+- **Sealed traits.** Methods the engine requires beyond the script API live
+  on a supertrait in `<crate>::engine`. Games cannot name `engine`, so they
+  cannot implement the supertrait.
+
+### Crate layout
+
+- `<crate>::script`: the game-facing API only; the `acacia` facade
+  re-exports it with explicit `pub use` items.
+- `<crate>::engine`: what other engine crates need; never re-exported. A
+  world type with engine-side state holds it in
+  `pub(crate) state: engine::<Type>State`; other engine crates access it
+  through `<Type>State::of(&x)` and `<Type>State::of_mut(&mut x)`. Keep
+  `engine` free of per-type engine traits: only seal supertraits and traits
+  whose implementers are all engine crates belong there.
+- `<crate>::__private`: `#[doc(hidden)]` named items that the crate's
+  macros expand to. `#[doc(hidden)]` is allowed ONLY on `__private`, never
+  elsewhere on a script item.
+- Everything else is `pub(crate)` or private.
+
+### Closure
+
+Every type a script item mentions (in signatures, public fields, `Deref`
+targets, trait bounds, and associated types of trait impls) must itself be a
+script item or come from `std`, `core`, `alloc`, `glam`, or `uuid`. The one
+exception is a seal supertrait in `<crate>::engine`.
+
+### Writes: `check_*` and `apply_*`
+
+Every world write splits into two functions in the domain crate's `engine`
+module:
+
+- pure `check_set_x(current: &X, args: A) -> Result<V, E>`;
+- infallible `apply_set_x(target: &mut X, validated: V)`.
+
+The Rust `set_x` calls `check` then `apply`. The C ABI export routes
+through `acacia_scripting_core::checked_write`: it reads through the
+script overlay when deferred (live world otherwise), runs `check`
+immediately, records `set_last_error` and returns the mapped `StatusCode`
+without modifying the overlay or queue on `Err`, and on `Ok` updates an
+overlay clone plus `push_world_command` when deferred or applies directly
+in `write_world` when immediate. Never discard errors on the deferred path.
 
 ## Acronyms
 
@@ -200,9 +264,9 @@ checked against these rules item by item.
     itself runs `dotnet test
     dotnet/Acacia/Analyzers/Tests/Acacia.Analyzers.Tests.csproj` and
     `cargo test -p acacia-dev-policy`.
-- A missing twin is a warning and never fails a build. Every other naming
-  finding is an error: two names for one item, acronym or dimension spelling,
-  namespace, file layout, a public nested type, a `[NoRustTwin]` or
-  `[NoCSharpTwin]` without a reason, and a `[NoCSharpTwin]` that names no Rust
-  item of its assembly, names an item that has a C# twin, or lists a path
-  twice.
+- `ACAAPI007` (a C# item with no Rust twin and no `[NoRustTwin]`) stays a
+  warning; `ACAAPI008` and `ACAAPI010` enforce that every Rust `script` item
+  has a matching C# twin with one shared name. Every other naming finding is
+  an error: two names for one item, acronym or dimension spelling,
+  namespace, file layout, a public nested type, and a `[NoRustTwin]` without
+  a reason.
