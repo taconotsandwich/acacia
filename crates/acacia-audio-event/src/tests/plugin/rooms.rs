@@ -471,7 +471,10 @@ fn a_room_owns_one_reverb_zone_that_follows_it() {
         .get_component_mut::<WorldTransform3D>(entity)
         .unwrap()
         .position = moved;
-    app.world.get_component_mut::<Zone3D>(entity).unwrap().profile = updated_profile;
+    app.world
+        .get_component_mut::<Zone3D>(entity)
+        .unwrap()
+        .set_profile(updated_profile);
     app.run_once();
     {
         let audio = app.world.resource::<AudioState>();
@@ -888,7 +891,7 @@ fn listener_2d_zone_layers_filter_reverb_and_2d_room_tones_do_not_restart() {
         0,
         Some(profile_layer2),
     );
-    app.world.get_component_mut::<Zone2D>(hall).unwrap().layers = 0b10;
+    app.world.get_component_mut::<Zone2D>(hall).unwrap().set_layers(0b10);
     spawn_room_2d(
         &mut app,
         AudioRoom {

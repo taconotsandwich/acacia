@@ -102,7 +102,7 @@ fn assert_terrain(actual: &Terrain2D, expected: &Terrain2D) {
     assert_eq!(actual.update_collider(), expected.update_collider());
     assert_eq!(actual.collider_detail(), expected.collider_detail());
     assert_eq!(actual.collider_offset(), expected.collider_offset());
-    acacia_terrain::engine::terrain2d::validate_terrain_2d(&actual).expect("loaded terrain remains valid");
+    acacia_terrain::engine::terrain2d::validate_terrain_2d(actual).expect("loaded terrain remains valid");
 }
 
 #[test]
