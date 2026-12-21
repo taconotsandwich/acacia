@@ -58,7 +58,8 @@ public sealed record NodeKindDescriptor
             if (port.Flags.HasFlag(PortFlags.Dynamic) && !AllowsDynamic(DynamicPorts, port.Direction))
             {
                 throw new InvalidOperationException(
-                    $"Node kind '{Reference}' declares dynamic port '{port.Reference}' outside its {DynamicPorts} policy."
+                    $"Node kind '{Reference}' declares dynamic port '{port.Reference}' "
+                        + $"outside its {DynamicPorts} policy."
                 );
             }
         }

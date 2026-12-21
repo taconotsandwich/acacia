@@ -71,7 +71,13 @@ public sealed class GraphPluginHostTests
         var connections = CallOk(
             session,
             "graphConnections",
-            $$"""{"domain":"acacia.test.graph","graph":{{GraphJson.Serialize(doc)}},"proposals":[{"output":"{{outPort}}","input":"{{inPort}}"}]}"""
+            $$"""
+            {
+              "domain": "acacia.test.graph",
+              "graph": {{GraphJson.Serialize(doc)}},
+              "proposals": [{ "output": "{{outPort}}", "input": "{{inPort}}" }]
+            }
+            """
         );
         var decision = GraphJson.Deserialize<ConnectionDecision>(connections[0]);
         Assert.IsType<ConnectionDecision.Rejected>(decision);
@@ -94,14 +100,27 @@ public sealed class GraphPluginHostTests
         var actions = CallOk(
             session,
             "graphContextActions",
-            $$"""{"domain":"acacia.test.graph","graph":{{GraphJson.Serialize(doc)}},"target":{{GraphJson.Serialize(target)}}}"""
+            $$"""
+            {
+              "domain": "acacia.test.graph",
+              "graph": {{GraphJson.Serialize(doc)}},
+              "target": {{GraphJson.Serialize(target)}}
+            }
+            """
         );
         Assert.Equal("test.action.ping", actions[0].GetProperty("id").GetString());
 
         var outcome = CallOk(
             session,
             "graphExecuteContextAction",
-            $$"""{"domain":"acacia.test.graph","graph":{{GraphJson.Serialize(doc)}},"action":"test.action.ping","target":{{GraphJson.Serialize(target)}}}"""
+            $$"""
+            {
+              "domain": "acacia.test.graph",
+              "graph": {{GraphJson.Serialize(doc)}},
+              "action": "test.action.ping",
+              "target": {{GraphJson.Serialize(target)}}
+            }
+            """
         );
         Assert.Equal("pong", outcome.GetProperty("message").GetString());
 
@@ -136,7 +155,14 @@ public sealed class GraphPluginHostTests
         var liveReading = CallOk(
             session,
             "graphLiveMapSnapshot",
-            $$"""{"domain":"acacia.test.graph","assetId":"{{new AssetId(Guid.NewGuid())}}","document":{{GraphJson.Serialize(doc)}},"snapshot":{{GraphJson.Serialize(snapshot)}}}"""
+            $$"""
+            {
+              "domain": "acacia.test.graph",
+              "assetId": "{{new AssetId(Guid.NewGuid())}}",
+              "document": {{GraphJson.Serialize(doc)}},
+              "snapshot": {{GraphJson.Serialize(snapshot)}}
+            }
+            """
         );
         var decodedReading = GraphJson.Deserialize<GraphLiveReading>(liveReading);
         Assert.Single(decodedReading.Targets);

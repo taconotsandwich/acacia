@@ -95,7 +95,29 @@ public sealed class GraphEditorSessionTests
                         $$$"""{"sessionId":"{{{sessionA}}}","assetId":"{{{assetA}}}"}"""
                     ),
                     EditorRoutes.AUTHORING_GRAPH_LIST_SESSIONS => Ok(
-                        $$$"""{"activeSessionId":"{{{sessionB}}}","sessions":[{"sessionId":"{{{sessionA}}}","assetId":"{{{assetA}}}","sourcePath":"assets/a.graph","domain":"acacia.demo","revision":4,"active":false},{"sessionId":"{{{sessionB}}}","assetId":"{{{assetB}}}","sourcePath":"assets/b.graph","domain":"acacia.demo","revision":7,"active":true}]}"""
+                        $$"""
+                        {
+                          "activeSessionId": "{{sessionB}}",
+                          "sessions": [
+                            {
+                              "sessionId": "{{sessionA}}",
+                              "assetId": "{{assetA}}",
+                              "sourcePath": "assets/a.graph",
+                              "domain": "acacia.demo",
+                              "revision": 4,
+                              "active": false
+                            },
+                            {
+                              "sessionId": "{{sessionB}}",
+                              "assetId": "{{assetB}}",
+                              "sourcePath": "assets/b.graph",
+                              "domain": "acacia.demo",
+                              "revision": 7,
+                              "active": true
+                            }
+                          ]
+                        }
+                        """
                     ),
                     EditorRoutes.AUTHORING_GRAPH_SET_ACTIVE_SESSION
                     or EditorRoutes.AUTHORING_GRAPH_EMBED_IN_WINDOW
@@ -105,7 +127,14 @@ public sealed class GraphEditorSessionTests
                     EditorRoutes.AUTHORING_GRAPH_SELECT
                     or EditorRoutes.AUTHORING_GRAPH_SET_VIEWPORT
                     or EditorRoutes.AUTHORING_GRAPH_FRAME_SELECTION => Ok(
-                        $$$$"""{"pan":[1.0,2.0],"zoom":1.5,"selection":[{"kind":"node","id":"{{{{nodeId}}}}"}],"primary":{"kind":"node","id":"{{{{nodeId}}}}"}}"""
+                        $$"""
+                        {
+                          "pan": [1.0, 2.0],
+                          "zoom": 1.5,
+                          "selection": [{ "kind": "node", "id": "{{nodeId}}" }],
+                          "primary": { "kind": "node", "id": "{{nodeId}}" }
+                        }
+                        """
                     ),
                     EditorRoutes.AUTHORING_GRAPH_CREATE_NODE
                     or EditorRoutes.AUTHORING_GRAPH_MOVE_NODE
@@ -118,19 +147,58 @@ public sealed class GraphEditorSessionTests
                     or EditorRoutes.AUTHORING_GRAPH_SET_VARIABLE_DEFAULT
                     or EditorRoutes.AUTHORING_GRAPH_REMOVE_VARIABLE => EditOutcomeJson(),
                     EditorRoutes.AUTHORING_GRAPH_LIVE_STATE => Ok(
-                        """{"active":true,"frame":12,"targets":[],"target":null,"pinnedTarget":null,"stale":false,"runningRevision":5,"authoredRevision":5,"nodes":{},"edges":{},"diagnostic":null}"""
+                        """
+                        {
+                          "active": true,
+                          "frame": 12,
+                          "targets": [],
+                          "target": null,
+                          "pinnedTarget": null,
+                          "stale": false,
+                          "runningRevision": 5,
+                          "authoredRevision": 5,
+                          "nodes": {},
+                          "edges": {},
+                          "diagnostic": null
+                        }
+                        """
                     ),
                     EditorRoutes.AUTHORING_GRAPH_CONTEXT_ACTIONS => Ok(
                         """[{"id":"demo.ping","label":"Ping","category":"Demo","shortcut":null,"enabled":true}]"""
                     ),
                     EditorRoutes.AUTHORING_GRAPH_EXECUTE_CONTEXT_ACTION => Ok(
-                        $$$"""{"edit":null,"openAsset":"{{{assetA}}}","revealNode":{"graph":"{{{graphId}}}","node":"{{{nodeId}}}"},"message":"done"}"""
+                        $$"""
+                        {
+                          "edit": null,
+                          "openAsset": "{{assetA}}",
+                          "revealNode": { "graph": "{{graphId}}", "node": "{{nodeId}}" },
+                          "message": "done"
+                        }
+                        """
                     ),
                     EditorRoutes.AUTHORING_GRAPH_SEARCH_ENTRIES => Ok(
-                        """[{"reference":"acacia.demo.dyn","version":0,"title":"Dynamic","category":"Demo","capabilities":"SELECTABLE","dynamic_ports":"none"}]"""
+                        """
+                        [
+                          {
+                            "reference": "acacia.demo.dyn",
+                            "version": 0,
+                            "title": "Dynamic",
+                            "category": "Demo",
+                            "capabilities": "SELECTABLE",
+                            "dynamic_ports": "none"
+                          }
+                        ]
+                        """
                     ),
                     EditorRoutes.AUTHORING_GRAPH_NODE_PREVIEWS => Ok(
-                        $$$"""[{"node":"{{{nodeId}}}","payload":{"kind":"rgba8","width":1,"height":1,"pixels":[1,2,3,255]}}]"""
+                        $$"""
+                        [
+                          {
+                            "node": "{{nodeId}}",
+                            "payload": { "kind": "rgba8", "width": 1, "height": 1, "pixels": [1, 2, 3, 255] }
+                          }
+                        ]
+                        """
                     ),
                     EditorRoutes.AUTHORING_GRAPH_CLOSE or EditorRoutes.AUTHORING_GRAPH_SET_DEBUG_TARGET => Ok("null"),
                     _ => throw new InvalidOperationException($"Unexpected route {api}"),

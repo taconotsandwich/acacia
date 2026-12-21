@@ -2617,6 +2617,7 @@ files = [
   "Graphs/GraphGroup.cs",
   "Graphs/GraphId.cs",
   "Graphs/GraphImportState.cs",
+  "Graphs/GraphJson.Commands.cs",
   "Graphs/GraphJson.Primitives.cs",
   "Graphs/GraphJson.Unions.cs",
   "Graphs/GraphJson.cs",

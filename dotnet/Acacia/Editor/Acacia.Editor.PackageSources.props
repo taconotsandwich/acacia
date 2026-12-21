@@ -279,6 +279,7 @@
     <Compile Include="Graphs/GraphGroup.cs" />
     <Compile Include="Graphs/GraphId.cs" />
     <Compile Include="Graphs/GraphImportState.cs" />
+    <Compile Include="Graphs/GraphJson.Commands.cs" />
     <Compile Include="Graphs/GraphJson.Primitives.cs" />
     <Compile Include="Graphs/GraphJson.Unions.cs" />
     <Compile Include="Graphs/GraphJson.cs" />

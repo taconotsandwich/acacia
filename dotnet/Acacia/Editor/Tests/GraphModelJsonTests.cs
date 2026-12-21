@@ -168,8 +168,30 @@ public sealed class GraphModelJsonTests
         Assert.Equal("acacia.demo.prop", decodedDiag.Property);
         Assert.Equal(new GraphElementId.Port(portId), decodedDiag.Element);
 
-        var camelLiveJson =
-            $$$"""{"active":true,"frame":7,"targets":[],"target":null,"pinnedTarget":"{{{Guid.Empty:D}}}","stale":true,"runningRevision":2,"authoredRevision":3,"nodes":{"{{{nodeId}}}":{"status":"active","progress":0.5,"value":"ok","diagnostic":null}},"edges":{"{{{edgeId}}}":{"active":true,"progress":0.25}},"diagnostic":null}""";
+        var camelLiveJson = $$"""
+            {
+              "active": true,
+              "frame": 7,
+              "targets": [],
+              "target": null,
+              "pinnedTarget": "{{Guid.Empty:D}}",
+              "stale": true,
+              "runningRevision": 2,
+              "authoredRevision": 3,
+              "nodes": {
+                "{{nodeId}}": {
+                  "status": "active",
+                  "progress": 0.5,
+                  "value": "ok",
+                  "diagnostic": null
+                }
+              },
+              "edges": {
+                "{{edgeId}}": { "active": true, "progress": 0.25 }
+              },
+              "diagnostic": null
+            }
+            """;
         var live = GraphJson.Deserialize<GraphLiveState>(camelLiveJson);
         Assert.True(live.Active);
         Assert.Equal(7UL, live.Frame);
