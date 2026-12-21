@@ -146,14 +146,30 @@ fn get_resolutions_writes_heightmap_and_splatmap_resolution() {
     let terrain_entity = spawn_terrain(&mut world);
     let data = Handle::<TerrainData>::new(AssetId::new());
     data.set_loading();
-    data.set_loaded(TerrainData {
-        splatmap_resolution: 8,
-        ..flat_terrain_data()
-    });
+    data.set_loaded(acacia_terrain::engine::terrain3d::new_terrain_data(
+        acacia_terrain::engine::terrain3d::TerrainDataFields {
+            splatmap_resolution: 8,
+            ..acacia_terrain::engine::terrain3d::TerrainDataFields {
+                grid_size: UVec2::new(1, 1),
+                tile_world_size: 4.0,
+                height_range: (0.0, 100.0),
+                heightmap_resolution: 4,
+                heightmap_format: HeightmapFormat::R16Unorm,
+                splatmap_resolution: 4,
+                layers: Vec::new(),
+                collision_resolution: 0,
+                friction: 1.0,
+                restitution: 0.0,
+                collision_groups_membership: u32::MAX,
+                collision_groups_filter: u32::MAX,
+                tile_path_prefix: String::new(),
+            }
+        },
+    ));
     world
         .get_component_mut::<Terrain3D>(terrain_entity)
         .expect("fixture terrain")
-        .terrain_data = data;
+        .set_terrain_data(data);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         let mut heightmap = Slot::new(0_u32);
@@ -172,7 +188,7 @@ fn get_resolutions_rejects_unloaded_terrain_data() {
     world
         .get_component_mut::<Terrain3D>(terrain_entity)
         .expect("fixture terrain")
-        .terrain_data = Handle::new(AssetId::new());
+        .set_terrain_data(Handle::new(AssetId::new()));
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         let mut heightmap = Slot::new(0_u32);
@@ -190,17 +206,33 @@ fn get_physics_writes_the_terrain_data_collider_material() {
     let terrain_entity = spawn_terrain(&mut world);
     let data = Handle::<TerrainData>::new(AssetId::new());
     data.set_loading();
-    data.set_loaded(TerrainData {
-        friction: 0.25,
-        restitution: 0.5,
-        collision_groups_membership: 0b0101,
-        collision_groups_filter: 0b0011_0000,
-        ..flat_terrain_data()
-    });
+    data.set_loaded(acacia_terrain::engine::terrain3d::new_terrain_data(
+        acacia_terrain::engine::terrain3d::TerrainDataFields {
+            friction: 0.25,
+            restitution: 0.5,
+            collision_groups_membership: 0b0101,
+            collision_groups_filter: 0b0011_0000,
+            ..acacia_terrain::engine::terrain3d::TerrainDataFields {
+                grid_size: UVec2::new(1, 1),
+                tile_world_size: 4.0,
+                height_range: (0.0, 100.0),
+                heightmap_resolution: 4,
+                heightmap_format: HeightmapFormat::R16Unorm,
+                splatmap_resolution: 4,
+                layers: Vec::new(),
+                collision_resolution: 0,
+                friction: 1.0,
+                restitution: 0.0,
+                collision_groups_membership: u32::MAX,
+                collision_groups_filter: u32::MAX,
+                tile_path_prefix: String::new(),
+            }
+        },
+    ));
     world
         .get_component_mut::<Terrain3D>(terrain_entity)
         .expect("fixture terrain")
-        .terrain_data = data;
+        .set_terrain_data(data);
     with_scoped_world(&mut world, || {
         let mut physics = Slot::new(FfiTerrainPhysics {
             friction: f32::NAN,
@@ -230,7 +262,7 @@ fn get_physics_reports_unloaded_data_missing_terrain_and_null_out() {
     world
         .get_component_mut::<Terrain3D>(terrain_entity)
         .expect("fixture terrain")
-        .terrain_data = Handle::new(AssetId::new());
+        .set_terrain_data(Handle::new(AssetId::new()));
     let bare = world.spawn();
     with_scoped_world(&mut world, || {
         let mut physics = Slot::new(FfiTerrainPhysics {
@@ -282,23 +314,22 @@ fn sample_height_respects_terrain_world_origin() {
     data_handle.set_loaded(flat_terrain_data());
     world.add_component(
         terrain_entity,
-        Terrain3D {
-            terrain_data: data_handle,
-            grid_size: UVec2::new(1, 1),
-            tile_world_size: 4.0,
-            world_origin_xz: glam::Vec2::new(100.0, 50.0),
-            streaming_config: StreamingConfig {
+        Terrain3D::default()
+            .with_terrain_data(data_handle)
+            .with_grid_size(UVec2::new(1, 1))
+            .with_tile_world_size(4.0)
+            .with_world_origin_xz(glam::Vec2::new(100.0, 50.0))
+            .with_streaming_config(StreamingConfig {
                 load_distance: 1_000.0,
                 hysteresis_margin: 100.0,
                 memory_budget_mb: 0,
                 max_concurrent_loads: u32::MAX,
                 mip_streaming: true,
                 auto_save: false,
-            },
-            clipmap_levels: 6,
-            clipmap_base_resolution: 64,
-            collision_resolution: 0,
-        },
+            })
+            .with_clipmap_levels(6)
+            .with_clipmap_base_resolution(64)
+            .with_collision_resolution(0),
     );
     spawn_active_tile(&mut world, terrain_entity);
     with_scoped_world(&mut world, || {

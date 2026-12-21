@@ -585,7 +585,7 @@ fn create_tile_blob_is_byte_identical_across_runs() {
                 .tile_data
                 .clone()
                 .unwrap();
-            handle.get().unwrap().heightmap.clone()
+            acacia_terrain::engine::terrain3d::terrain_tile_data_heightmap(&handle.get().unwrap()).to_vec()
         };
 
         let first = encode();

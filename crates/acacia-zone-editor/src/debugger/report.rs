@@ -6,7 +6,7 @@ use std::hash::{Hash, Hasher};
 use acacia_core::{SettingBlock, SettingSchema, SettingValue};
 use acacia_ecs::{Entity, Name, World, WorldTransform2D, WorldTransform3D};
 use acacia_node::NodeComponentRegistry;
-use acacia_zone::{ZoneLayerMask, ZoneOverrideRegistry, ZoneQuery2D, ZoneQuery3D, ZoneResolveMode, Zones};
+use acacia_zone::{ZoneLayerMask, ZoneOverrideRegistry, ZoneQuery2D, ZoneQuery3D, ZoneResolveMode};
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 

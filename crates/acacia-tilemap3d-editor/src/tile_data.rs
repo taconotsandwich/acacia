@@ -152,7 +152,8 @@ fn execute(text: &str) -> Result<Value, String> {
     match result {
         Some(result) => Ok(result),
         None => {
-            let bytes = data.to_bytes().map_err(|error| error.to_string())?;
+            let bytes =
+                acacia_tilemap::engine::tilemap3d::tile_data_3d_to_bytes(&data).map_err(|error| error.to_string())?;
             Ok(json!(BASE64.encode(bytes)))
         }
     }

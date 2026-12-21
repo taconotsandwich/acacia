@@ -246,6 +246,10 @@ pub mod terrain3d {
         &data.layers
     }
 
+    pub fn terrain_data_layers_mut(data: &mut TerrainData) -> &mut Vec<TerrainLayer> {
+        &mut data.layers
+    }
+
     pub fn terrain_data_heightmap_format(data: &TerrainData) -> HeightmapFormat {
         data.heightmap_format
     }
@@ -312,6 +316,10 @@ pub mod terrain3d {
 
     pub fn terrain_tile_data_coord(tile: &TerrainTileData) -> UVec2 {
         tile.coord
+    }
+
+    pub fn terrain_tile_data_set_coord(tile: &mut TerrainTileData, coord: UVec2) {
+        tile.coord = coord;
     }
 
     pub fn terrain_tile_data_heightmap(tile: &TerrainTileData) -> &[u8] {
