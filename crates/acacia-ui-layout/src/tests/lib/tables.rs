@@ -686,3 +686,98 @@ fn table_cell_percent_padding_resolves_against_row_width_excluding_border_spacin
     assert!((t.tree.layout(td).width - 100.0).abs() < 0.01);
     assert!((t.tree.layout(content).x - 30.0).abs() < 0.01);
 }
+
+#[test]
+fn fixed_border_box_cell_floors_at_padding_and_percent_padding_keeps_column_width() {
+    let mut t = Table::new();
+    let mut style = table_style(0.0);
+    style.table_layout = TableLayout::Fixed;
+    style.width = LengthPercentageAuto::Px(300.0);
+    let table = t.part(None, style, TableSpans::default());
+    let row = t.display(table, Display::TableRow);
+    let td1 = t.part(
+        Some(row),
+        ComputedStyle {
+            display: Display::TableCell,
+            box_sizing: BoxSizing::BorderBox,
+            width: LengthPercentageAuto::Px(30.0),
+            padding: Sides {
+                left: LengthPercentage::Px(50.0),
+                right: LengthPercentage::Px(50.0),
+                ..Sides::all(LengthPercentage::Px(0.0))
+            },
+            ..Default::default()
+        },
+        TableSpans::default(),
+    );
+    let td2 = t.display(row, Display::TableCell);
+    let td3 = t.display(row, Display::TableCell);
+    t.compute();
+    assert!((t.tree.layout(td1).width - 100.0).abs() < 0.01);
+    assert!((t.tree.layout(td2).width - 100.0).abs() < 0.01);
+    assert!((t.tree.layout(td3).width - 100.0).abs() < 0.01);
+
+    let mut t2 = Table::new();
+    let tab2 = t2.part(None, table_style(0.0), TableSpans::default());
+    let row2 = t2.display(tab2, Display::TableRow);
+    let cell_style = ComputedStyle {
+        display: Display::TableCell,
+        width: LengthPercentageAuto::Px(100.0),
+        border_width: Sides::all(LengthPercentage::Px(10.0)),
+        border_style: Sides::all(BorderStyle::Solid),
+        padding: Sides::all(LengthPercentage::Percent(30.0)),
+        ..Default::default()
+    };
+    let c1 = t2.part(Some(row2), cell_style.clone(), TableSpans::default());
+    t2.block(c1, 50.0, 50.0);
+    let c2 = t2.part(Some(row2), cell_style, TableSpans::default());
+    t2.block(c2, 50.0, 50.0);
+    t2.compute();
+    assert!((t2.tree.layout(tab2).width - 240.0).abs() < 0.01);
+    assert!((t2.tree.layout(c1).width - 120.0).abs() < 0.01);
+}
+
+#[test]
+fn table_first_row_baseline_uses_first_row_even_when_empty_or_non_baseline() {
+    let mut t = Table::new();
+    let mut style = table_style(0.0);
+    style.border_width = Sides::all(LengthPercentage::Px(15.0));
+    style.border_style = Sides::all(BorderStyle::Solid);
+    let table = t.part(None, style.clone(), TableSpans::default());
+    t.part(
+        Some(table),
+        ComputedStyle {
+            display: Display::TableRow,
+            height: LengthPercentageAuto::Px(20.0),
+            ..Default::default()
+        },
+        TableSpans::default(),
+    );
+    let r2 = t.display(table, Display::TableRow);
+    let td2 = t.cell(r2, 20.0, 10.0, TableSpans::default());
+    t.tree.set_explicit_baseline(td2, Some(8.0));
+    t.compute();
+    // Empty first row sets the table baseline at the top of row 0 (15px),
+    // not row 1's baseline.
+    assert_eq!(t.tree.resolved_baseline(table), Some(15.0));
+
+    let mut t2 = Table::new();
+    let tab2 = t2.part(None, style, TableSpans::default());
+    let r = t2.display(tab2, Display::TableRow);
+    let td = t2.part(
+        Some(r),
+        ComputedStyle {
+            display: Display::TableCell,
+            vertical_align: VerticalAlign::Middle,
+            padding: Sides::all(LengthPercentage::Px(4.0)),
+            height: LengthPercentageAuto::Px(40.0),
+            ..Default::default()
+        },
+        TableSpans::default(),
+    );
+    let _ = td;
+    t2.compute();
+    // Non-baseline cell in row 0 uses the cell's bottom content edge:
+    // border_top (15) + row_height (48) - padding_bottom (4) = 59.
+    assert_eq!(t2.tree.resolved_baseline(tab2), Some(59.0));
+}

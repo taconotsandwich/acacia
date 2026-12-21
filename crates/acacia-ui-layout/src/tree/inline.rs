@@ -262,7 +262,7 @@ impl InlineContext<'_, '_, '_> {
             } else {
                 self.tree
                     .last_baseline(child)
-                    .or_else(|| (!is_table && output.baselines.first.is_none()).then_some(output.size.height + margin.bottom))
+                    .or_else(|| (!is_table).then_some(output.size.height + margin.bottom))
             }
         };
         AtomicLayout {

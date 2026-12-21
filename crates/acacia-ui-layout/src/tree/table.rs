@@ -776,6 +776,13 @@ where
             width: Some(width),
             height: (!cell.anonymous).then_some(height),
         };
+        perform.known_dimensions_are_definite.height = cell.anonymous
+            || table_inner_height.is_some()
+            || length(
+                view.tree.node(cell.node).style.size.height.into_raw(),
+                table_inner_height,
+            )
+            .is_some();
         perform.parent_size.width = row_width;
         if cell.anonymous {
             perform.parent_size.height = Some(height);
@@ -785,6 +792,9 @@ where
             height: AvailableSpace::Definite(height),
         };
         let mut output = view.compute_child_layout(cell.node, perform);
+        if !cell.anonymous {
+            output.size = Size { width, height };
+        }
         let at = Point {
             x: column_x[cell.column],
             y: row_y[cell.row],
@@ -871,7 +881,19 @@ where
         });
     }
 
-    let baseline = (0..row_count).find_map(|row| ascent[row].map(|ascent| row_y[row] + ascent));
+    let baseline = if row_count == 0 {
+        None
+    } else if let Some(first_ascent) = ascent[0] {
+        Some(row_y[0] + first_ascent)
+    } else {
+        let mut fallback: Option<f32> = None;
+        for cell in grid.cells.iter().filter(|cell| cell.row == 0 && !cell.anonymous) {
+            let bottom_edge = frame(&view.tree.node(cell.node).style, row_width).bottom;
+            let content_bottom = (row_y[0] + heights[0] - bottom_edge).max(row_y[0]);
+            fallback = Some(fallback.map_or(content_bottom, |best| best.max(content_bottom)));
+        }
+        Some(fallback.unwrap_or(row_y[0]))
+    };
     view.tree
         .node_mut(table)
         .table

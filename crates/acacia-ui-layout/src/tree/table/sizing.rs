@@ -224,14 +224,15 @@ pub(super) fn fixed_widths(tree: &LayoutTree, grid: &Grid, inner: f32, spacing: 
             continue;
         };
         let cell_pct = percent(style.size.width.into_raw()).is_some();
-        let adjust = if style.box_sizing == BoxSizing::ContentBox {
-            let padding = style.padding.resolve_or_zero(Some(inner), no_calc);
-            let border = style.border.resolve_or_zero(Some(inner), no_calc);
-            padding.left + padding.right + border.left + border.right
+        let padding = style.padding.resolve_or_zero(Some(inner), no_calc);
+        let border = style.border.resolve_or_zero(Some(inner), no_calc);
+        let edges = padding.left + padding.right + border.left + border.right;
+        let outer = if style.box_sizing == BoxSizing::ContentBox {
+            width + edges
         } else {
-            0.0
+            width.max(edges)
         };
-        let each = ((width + adjust - spacing * (cell.columns - 1) as f32) / cell.columns as f32).max(0.0);
+        let each = ((outer - spacing * (cell.columns - 1) as f32) / cell.columns as f32).max(0.0);
         for index in cell.column..cell.column + cell.columns {
             if widths[index].is_none() {
                 widths[index] = Some(each);
