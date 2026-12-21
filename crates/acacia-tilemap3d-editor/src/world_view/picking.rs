@@ -12,7 +12,8 @@ fn nearest_tilemap3d_hit(world: &acacia_ecs::World, origin: Vec3, dir: Vec3) -> 
         let Some(transform) = world.get_component::<WorldTransform3D>(entity) else {
             return;
         };
-        if let Some(hit) = tilemap.raycast(origin, dir, f32::INFINITY, &transform)
+        if let Some(hit) =
+            acacia_tilemap::engine::tilemap3d::tilemap_3d_raycast(tilemap, origin, dir, f32::INFINITY, &transform)
             && nearest.is_none_or(|(best, _)| hit.distance < best)
         {
             nearest = Some((hit.distance, entity));

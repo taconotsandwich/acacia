@@ -18,14 +18,14 @@ impl WorldViewExtension for ShapeProfileAssets {
     fn preload_assets(&self, world: &World) {
         preload_world_view_assets::<ShapeProfile>(
             world,
-            collect_world_view_asset_ids::<Terrain2D>(world, |terrain| terrain.profile.id()),
+            collect_world_view_asset_ids::<Terrain2D>(world, |terrain| terrain.profile().id()),
         );
     }
 
     fn asset_status(&self, world: &World) -> WorldViewAssetStatus {
         single_world_view_asset_status::<Terrain2D, ShapeProfile>(
             world,
-            |terrain| terrain.profile.id(),
+            |terrain| terrain.profile().id(),
             |status, count| status.shape_profiles = count,
         )
     }

@@ -191,7 +191,11 @@ fn zones_enable_motion_blur_and_control_amount_and_radius() {
         let edge = pixel(&view.frame(&gpu), 15);
         assert!(edge[0] >= 48 && edge[2] >= 24, "zone blur at {samples}x: {edge:?}");
         for (x, amount, radius) in [(24.0, 0.0, 0.1), (32.0, 1.0, 0.0)] {
-            view.app.world.get_component_mut::<Zone3D>(zone).unwrap().profile = loaded(profile(amount, radius));
+            view.app
+                .world
+                .get_component_mut::<Zone3D>(zone)
+                .unwrap()
+                .set_profile(loaded(profile(amount, radius)));
             view.move_cube(x);
             let sharp = view.frame(&gpu);
             assert!(Pixel::Reddish.matches(pixel(&sharp, x as u32 - 1)));
