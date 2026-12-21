@@ -496,24 +496,7 @@ where
     /// baseline set on the node or measured for its content.
     fn measure_leaf(&mut self, node_id: taffy::NodeId, inputs: LayoutInput) -> LayoutOutput {
         let LayoutNode { style, data, .. } = self.tree.node_mut(node_id);
-        let delegate = &mut *self.delegate;
-        let mut output = taffy::compute_leaf_layout(
-            inputs,
-            style,
-            |_, _| 0.0,
-            |known, available| delegate.measure(known, available, node_id, Some(&mut *data), style),
-        );
-        if output.baselines.first.is_none() {
-            if let Some(baseline) = data.explicit_baseline {
-                output.baselines = taffy::Baselines::from_first(Some(baseline));
-            } else if let Some(content_baseline) = data.measured_baseline {
-                use taffy::ResolveOrZero;
-                let padding_top = style.padding.top.resolve_or_zero(inputs.parent_size.width, |_, _| 0.0);
-                let border_top = style.border.top.resolve_or_zero(inputs.parent_size.width, |_, _| 0.0);
-                output.baselines = taffy::Baselines::from_first(Some(padding_top + border_top + content_baseline));
-            }
-        }
-        output
+        super::leaf::measure_leaf(node_id, inputs, style, data, &mut *self.delegate)
     }
 
     fn compute_node_uncached(

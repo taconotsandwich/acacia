@@ -31,7 +31,7 @@ Package: `acacia-ui`. Zone: runtime.
 |---|---|
 | `tree` | `LayoutTree`, `UINodeData`, `LayoutError`; `compute_with_measure`, placing boxes from the root, containing blocks and hoisted out-of-flow children |
 | `src/tree/inline.rs` | `InlineLayoutDelegate`, `InlineContext`, `InlineWidth`, `InlineOutput`, `AtomicLayout`; `compute_with_inline` and inline context layout |
-| `src/tree/taffy_view.rs` | `LayoutTreeView`, the `taffy` trait implementations over the tree: dispatch to inline, block, flex, grid and table layout, caching, `calc()` and top-layer deferral |
+| `src/tree/taffy_view.rs`, `leaf.rs` | `LayoutTreeView`, `taffy` trait impls (dispatch, caching, `calc()`, top-layer deferral) and leaf/replaced sizing |
 | `src/tree/table.rs`, `src/tree/table/` | table layout: `grid` (captions, columns, row groups in display order, rows, cell slots), `sizing` (cell width bounds, automatic and fixed column widths), row heights, collapsed borders and placement |
 | `table` | `TableBox`, `TableRole`, `TableFormat`, `TableCellSpec`, `CellAlign`, `TableSpans`, `table_box`, and the `TableGeometry` (with `CollapsedBorders` and `CollapsedSegment`) a laid-out table reports |
 | `convert` | `computed_to_taffy`, `computed_to_taffy_for_element`, `scrollbar_bar_thickness`, `establishes_fixed_containing_block` |

@@ -164,8 +164,7 @@ impl InlineContext<'_, '_, '_> {
         let basis = parent_size.width;
         let style = &self.tree.node(child).style;
         let margin = style.margin.resolve_or_zero(basis, |_, _| 0.0);
-        let auto_width = style.size.width.is_auto();
-        let stretch_width = style.size.width.is_stretch();
+        let width_tag = style.size.width.into_raw().tag();
         let stretch_height = style.size.height.is_stretch();
         let room = if available.is_finite() {
             (available - margin.left - margin.right).max(0.0)
@@ -199,19 +198,22 @@ impl InlineContext<'_, '_, '_> {
             .size
             .width
         };
-        let width = if stretch_width && let Some(cb_w) = parent_size.width {
-            (cb_w - margin.left - margin.right).max(0.0)
-        } else if auto_width {
-            let max_content = measure(&mut view, AvailableSpace::MaxContent);
-            if max_content <= room {
-                max_content
-            } else {
-                measure(&mut view, AvailableSpace::MinContent).max(room)
+        let width = match width_tag {
+            taffy::CompactLength::STRETCH_TAG if parent_size.width.is_some() => {
+                (parent_size.width.unwrap_or(0.0) - margin.left - margin.right).max(0.0)
             }
-        } else if room.is_finite() {
-            measure(&mut view, AvailableSpace::Definite(room))
-        } else {
-            measure(&mut view, AvailableSpace::MaxContent)
+            taffy::CompactLength::MIN_CONTENT_TAG => measure(&mut view, AvailableSpace::MinContent),
+            taffy::CompactLength::MAX_CONTENT_TAG => measure(&mut view, AvailableSpace::MaxContent),
+            taffy::CompactLength::AUTO_TAG | taffy::CompactLength::FIT_CONTENT_KEYWORD_TAG => {
+                let max_content = measure(&mut view, AvailableSpace::MaxContent);
+                if max_content <= room {
+                    max_content
+                } else {
+                    measure(&mut view, AvailableSpace::MinContent).max(room)
+                }
+            }
+            _ if room.is_finite() => measure(&mut view, AvailableSpace::Definite(room)),
+            _ => measure(&mut view, AvailableSpace::MaxContent),
         };
         let known_height = if stretch_height {
             parent_size.height.map(|h| (h - margin.top - margin.bottom).max(0.0))

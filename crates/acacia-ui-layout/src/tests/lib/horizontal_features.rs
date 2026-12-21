@@ -216,3 +216,85 @@ fn stretch_min_and_max_limits_resolve_against_definite_and_indefinite_parents() 
         "indefinite min-height: stretch on a flex item resolves to 0, not automatic min size"
     );
 }
+
+#[test]
+fn replaced_leaf_intrinsic_keywords_and_constraints() {
+    use crate::computed_to_taffy_for_element;
+
+    let mut tree = LayoutTree::new();
+    let root = tree.add_test_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(400.0),
+            height: LengthPercentageAuto::Px(100.0),
+            ..Default::default()
+        }),
+        0,
+    );
+    let mut leaves = Vec::new();
+    for (idx, keyword) in [
+        LengthPercentageAuto::MinContent,
+        LengthPercentageAuto::MaxContent,
+        LengthPercentageAuto::FitContent,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let leaf = tree.add_test_node(
+            computed_to_taffy_for_element(
+                &ComputedStyle {
+                    display: Display::Block,
+                    width: keyword,
+                    height: LengthPercentageAuto::Percent(100.0),
+                    ..Default::default()
+                },
+                true,
+            ),
+            idx as u32 + 1,
+        );
+        tree.add_child(root, leaf);
+        leaves.push(leaf);
+    }
+    let stretched_min = tree.add_test_node(
+        computed_to_taffy_for_element(
+            &ComputedStyle {
+                display: Display::Block,
+                min_height: LengthPercentageAuto::Stretch,
+                ..Default::default()
+            },
+            true,
+        ),
+        10,
+    );
+    tree.add_child(root, stretched_min);
+
+    tree.compute_with_measure(400.0, 100.0, |known, available, node, _, _style| {
+        if node == stretched_min {
+            return taffy::Size {
+                width: known.width.unwrap_or(50.0),
+                height: known.height.unwrap_or(50.0),
+            };
+        }
+        // 2:1 natural ratio (20x10): transfer definite height through ratio,
+        // and fall back to available width if a definite width leaks through.
+        let spec_w = known.width.or_else(|| available.width.into_option());
+        let spec_h = known.height.or_else(|| available.height.into_option());
+        match (spec_w, spec_h) {
+            (Some(w), Some(h)) => taffy::Size { width: w, height: h },
+            (Some(w), None) => taffy::Size { width: w, height: w / 2.0 },
+            (None, Some(h)) => taffy::Size { width: h * 2.0, height: h },
+            (None, None) => taffy::Size {
+                width: 20.0,
+                height: 10.0,
+            },
+        }
+    });
+    for leaf in leaves {
+        let rect = tree.layout(leaf);
+        assert!((rect.width - 200.0).abs() < 0.01, "got width {}", rect.width);
+        assert!((rect.height - 100.0).abs() < 0.01, "got height {}", rect.height);
+    }
+    let rect = tree.layout(stretched_min);
+    assert!((rect.width - 100.0).abs() < 0.01, "got width {}", rect.width);
+    assert!((rect.height - 100.0).abs() < 0.01, "got height {}", rect.height);
+}
