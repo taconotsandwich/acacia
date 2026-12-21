@@ -19,6 +19,9 @@ use acacia_render::{
     install_render_pipeline_host, render_pipeline_system,
 };
 use acacia_rendering_ffi::render_pipeline::{
+    acacia_raster_pass_begin, acacia_raster_pass_clear, acacia_raster_pass_end, acacia_raster_pass_write_color,
+    acacia_render_graph_frame_output, acacia_render_pipeline_frame_abort_graph,
+    acacia_render_pipeline_frame_begin_graph, acacia_render_pipeline_frame_execute_graph,
     acacia_render_pipeline_frame_render_camera, acacia_render_pipeline_frame_render_cameras,
     enter_render_pipeline_frame,
 };
@@ -331,6 +334,37 @@ fn frame_c_abi_drives_cameras_passes_and_unwind_recovery() {
     assert_eq!(target.render_failure(), None);
     assert_eq!(acacia_render_pipeline_frame_render_cameras(), StatusCode::NotReady);
     assert_eq!(world.resource::<RenderedCameras>().0, [Some(10), Some(20), Some(30)]);
+
+    struct ExecuteGraphHost(Arc<Mutex<Option<StatusCode>>>);
+    impl RenderPipelineCallback for ExecuteGraphHost {
+        fn render_frame(&self, frame: &mut AcaciaRenderPipelineFrame<'_>) -> Result<(), RenderPipelineOverrideError> {
+            let status = enter_render_pipeline_frame(frame, || {
+                assert_eq!(acacia_render_pipeline_frame_begin_graph(), StatusCode::Ok);
+                let (st, out) = out_value(|ptr| acacia_render_graph_frame_output(ptr));
+                assert_eq!(st, StatusCode::Ok);
+                assert_ne!(out, 0);
+                // SAFETY: static byte string.
+                let begin_pass = unsafe { acacia_raster_pass_begin(b"ffi_clear".as_ptr(), 9) };
+                assert_eq!(begin_pass, StatusCode::Ok);
+                assert_eq!(acacia_raster_pass_write_color(out), StatusCode::Ok);
+                assert_eq!(
+                    acacia_raster_pass_clear(1, 0.25, 0.5, 0.75, 1.0, 0, 1.0),
+                    StatusCode::Ok
+                );
+                assert_eq!(acacia_raster_pass_end(), StatusCode::Ok);
+                acacia_render_pipeline_frame_execute_graph()
+            });
+            *self.0.lock().unwrap() = Some(status);
+            Ok(())
+        }
+    }
+
+    let graph_status = Arc::new(Mutex::new(None));
+    install_render_pipeline_host(&mut world, Arc::new(ExecuteGraphHost(Arc::clone(&graph_status))));
+    render_pipeline_system(&mut world);
+    assert_eq!(target.render_failure(), None);
+    assert_eq!(*graph_status.lock().unwrap(), Some(StatusCode::Ok));
+    acacia_render_pipeline_frame_abort_graph();
 
     if let Some(gpu) = world.remove_resource::<GpuDevice>() {
         gpu.poll_and_destroy().expect("frame FFI GPU resources retire");

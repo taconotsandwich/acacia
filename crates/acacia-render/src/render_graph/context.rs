@@ -131,6 +131,19 @@ impl<'w> RenderGraphContext<'w> {
     pub fn sample_count(&self) -> u32 {
         self.sample_count
     }
+
+    pub(crate) fn to_desc(&self) -> RenderGraphContextDesc {
+        RenderGraphContextDesc {
+            camera: self.camera.clone(),
+            frame_index: self.frame_index,
+            history_valid: self.history_valid,
+            previous_view_projection: self.previous_view_projection,
+            view_projection: self.view_projection,
+            render_width: self.render_width,
+            render_height: self.render_height,
+            sample_count: self.sample_count,
+        }
+    }
 }
 
 fn resolve_camera(graph: &RhiRenderGraph, world: &World) -> AcaciaRenderCamera {

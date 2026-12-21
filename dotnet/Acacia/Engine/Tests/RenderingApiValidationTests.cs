@@ -44,6 +44,9 @@ public class RenderingApiValidationTests
                 TextureFormat.Rg8Unorm,
                 TextureFormat.R8Unorm,
                 TextureFormat.Rg16Float,
+                TextureFormat.Depth32Float,
+                TextureFormat.Depth24Plus,
+                TextureFormat.Depth24PlusStencil8,
             }
         )
         {
@@ -56,7 +59,16 @@ public class RenderingApiValidationTests
     public void Texture_RejectsInvalidEnumsBeforeNativeCall()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new RuntimeTexture(16, 16, (TextureFormat)255));
-        foreach (var format in new[] { TextureFormat.Rgba32Float, TextureFormat.Rg11B10Ufloat })
+        foreach (
+            var format in new[]
+            {
+                TextureFormat.Rgba32Float,
+                TextureFormat.Rg11B10Ufloat,
+                TextureFormat.Depth32Float,
+                TextureFormat.Depth24Plus,
+                TextureFormat.Depth24PlusStencil8,
+            }
+        )
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new RuntimeTexture(16, 16, format));
         }

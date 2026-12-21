@@ -95,6 +95,42 @@ pub enum RenderGraphError {
     UnsupportedOperation { reason: &'static str },
 }
 
+impl RenderGraphError {
+    pub(crate) const fn code(&self) -> u32 {
+        match self {
+            Self::ResourceNotFound(_) => 0,
+            Self::ResourceNotTexture(_) => 1,
+            Self::ResourceNotBuffer(_) => 2,
+            Self::ResourceNotWritten(_) => 3,
+            Self::OrphanWriter { .. } => 4,
+            Self::CyclicDependency => 5,
+            Self::NoOutput => 6,
+            Self::DuplicateResource(_) => 7,
+            Self::DepthResolveUnavailable(_) => 8,
+            Self::GpuFailure { .. } => 9,
+            Self::InvalidHandle => 10,
+            Self::InvalidTargetName { .. } => 11,
+            Self::InvalidDimensions { .. } => 12,
+            Self::InvalidMipLevels { .. } => 13,
+            Self::InvalidScale { .. } => 14,
+            Self::InvalidSampleCount { .. } => 15,
+            Self::InvalidSize { .. } => 16,
+            Self::InvalidBufferUsage => 17,
+            Self::InvalidColor => 18,
+            Self::InvalidDepth { .. } => 19,
+            Self::InvalidSigma { .. } => 20,
+            Self::IncompatibleTarget { .. } => 21,
+            Self::SameSourceAndDestination { .. } => 22,
+            Self::InvalidKernelName { .. } => 23,
+            Self::InvalidWorkgroups { .. } => 24,
+            Self::InvalidParameterName { .. } => 25,
+            Self::InvalidParameterValue { .. } => 26,
+            Self::InvalidInstanceCount { .. } => 27,
+            Self::UnsupportedOperation { .. } => 28,
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/error/mod.rs"]
 mod tests;

@@ -139,11 +139,36 @@ impl RegisteredScriptFeatures {
     }
 }
 
+/// Full metadata descriptor for registering a host-driven render feature.
+#[derive(Debug, Clone)]
+pub struct HostRenderFeatureDesc {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub event: Option<RenderPassEvent>,
+    pub order: i32,
+    pub is_active: bool,
+    pub in_capture: bool,
+    pub rendering_paths: crate::RenderingPaths,
+    pub jitter: bool,
+    pub reads_motion: bool,
+    pub drawn_on_demand: bool,
+    pub draws_once_per_frame: bool,
+}
+
 struct HostRenderFeature {
     id: &'static str,
     name: String,
-    event: RenderPassEvent,
+    description: String,
+    event: Option<RenderPassEvent>,
     order: i32,
+    is_active: bool,
+    in_capture: bool,
+    rendering_paths: crate::RenderingPaths,
+    jitter: bool,
+    reads_motion: bool,
+    drawn_on_demand: bool,
+    draws_once_per_frame: bool,
 }
 
 impl AcaciaRenderFeature for HostRenderFeature {
@@ -155,12 +180,44 @@ impl AcaciaRenderFeature for HostRenderFeature {
         &self.name
     }
 
+    fn description(&self) -> &str {
+        &self.description
+    }
+
     fn event(&self) -> Option<RenderPassEvent> {
-        Some(self.event)
+        self.event
     }
 
     fn order(&self) -> i32 {
         self.order
+    }
+
+    fn is_active(&self) -> bool {
+        self.is_active
+    }
+
+    fn in_capture(&self) -> bool {
+        self.in_capture
+    }
+
+    fn rendering_paths(&self) -> crate::RenderingPaths {
+        self.rendering_paths
+    }
+
+    fn jitter(&self) -> bool {
+        self.jitter
+    }
+
+    fn reads_motion(&self) -> bool {
+        self.reads_motion
+    }
+
+    fn drawn_on_demand(&self) -> bool {
+        self.drawn_on_demand
+    }
+
+    fn draws_once_per_frame(&self) -> bool {
+        self.draws_once_per_frame
     }
 
     fn add_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
@@ -365,17 +422,53 @@ pub fn register_host_render_feature(
     event: RenderPassEvent,
     order: i32,
 ) -> Result<(), ScriptFeatureSubmissionError> {
-    let id = intern_feature_id(feature_id)?;
-    let display_name = if name.trim().is_empty() {
-        feature_id.to_owned()
+    register_host_render_feature_with_desc(
+        world,
+        kind,
+        renderer,
+        HostRenderFeatureDesc {
+            id: feature_id.to_owned(),
+            name: name.to_owned(),
+            description: String::new(),
+            event: Some(event),
+            order,
+            is_active: true,
+            in_capture: true,
+            rendering_paths: crate::RenderingPaths::ALL,
+            jitter: false,
+            reads_motion: false,
+            drawn_on_demand: false,
+            draws_once_per_frame: false,
+        },
+    )
+}
+
+/// Register a host-driven render feature with full [`AcaciaRenderFeature`] metadata.
+pub fn register_host_render_feature_with_desc(
+    world: &mut World,
+    kind: CameraSourceKind,
+    renderer: Option<AssetId>,
+    desc: HostRenderFeatureDesc,
+) -> Result<(), ScriptFeatureSubmissionError> {
+    let id = intern_feature_id(&desc.id)?;
+    let display_name = if desc.name.trim().is_empty() {
+        desc.id.clone()
     } else {
-        name.to_owned()
+        desc.name
     };
     let feature: Arc<dyn NativeRenderFeature> = Arc::new(HostRenderFeature {
         id,
         name: display_name,
-        event,
-        order,
+        description: desc.description,
+        event: desc.event,
+        order: desc.order,
+        is_active: desc.is_active,
+        in_capture: desc.in_capture,
+        rendering_paths: desc.rendering_paths,
+        jitter: desc.jitter,
+        reads_motion: desc.reads_motion,
+        drawn_on_demand: desc.drawn_on_demand,
+        draws_once_per_frame: desc.draws_once_per_frame,
     });
     place_feature(world, kind, renderer, feature.clone())?;
     ensure_registered_features(world);

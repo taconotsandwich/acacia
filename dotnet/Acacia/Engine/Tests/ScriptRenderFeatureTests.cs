@@ -1,5 +1,4 @@
 #nullable enable
-using System.Buffers.Binary;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Post;
 using Acacia.Engine.Rendering;
@@ -27,17 +26,44 @@ public sealed class ScriptRenderFeatureTests
     }
 
     [Fact]
-    public void AcaciaRenderFeatureAsset_DefaultsEventAndOrderToNullAndSerializesInPayload()
+    public void AcaciaRenderFeatureAsset_DefaultsEventAndOrderToNullAndExposesUnifiedMetadata()
     {
         var bloom = new AcaciaBloomFeatureAsset();
         Assert.Null(bloom.Event);
         Assert.Null(bloom.Order);
+        Assert.True(bloom.IsActive);
+        Assert.True(bloom.InCapture);
+        Assert.Equal(RenderingPaths.All, bloom.RenderingPaths);
+        Assert.False(bloom.Jitter);
+        Assert.False(bloom.ReadsMotion);
+        Assert.False(bloom.DrawnOnDemand);
+        Assert.False(bloom.DrawsOncePerFrame);
 
         bloom.Event = RenderPassEvent.PostProcessing;
         bloom.Order = 50;
+        bloom.Enabled = false;
         Assert.Equal(RenderPassEvent.PostProcessing, bloom.Event);
         Assert.Equal(50, bloom.Order);
+        Assert.False(bloom.IsActive);
         Assert.Throws<ArgumentOutOfRangeException>(() => bloom.Event = (RenderPassEvent)999);
+    }
+
+    [Fact]
+    public void RenderingPaths_TracksSupportedPaths()
+    {
+        Assert.False(RenderingPaths.None.Contains(RenderingPath.Forward));
+        Assert.True(RenderingPaths.All.Contains(RenderingPath.Forward));
+        Assert.True(RenderingPaths.All.Contains(RenderingPath.ForwardPlus));
+        Assert.True(RenderingPaths.All.Contains(RenderingPath.Deferred));
+
+        var forwardOnly = RenderingPaths.Only(RenderingPath.Forward);
+        Assert.True(forwardOnly.Contains(RenderingPath.Forward));
+        Assert.False(forwardOnly.Contains(RenderingPath.Deferred));
+
+        var combined = forwardOnly.With(RenderingPath.Deferred);
+        Assert.True(combined.Contains(RenderingPath.Forward));
+        Assert.False(combined.Contains(RenderingPath.ForwardPlus));
+        Assert.True(combined.Contains(RenderingPath.Deferred));
     }
 
     [Fact]
@@ -67,64 +93,41 @@ public sealed class ScriptRenderFeatureTests
     }
 
     [Fact]
-    public void AcaciaRenderTarget_ExposesBuiltInsAndNamedLookup()
+    public void RenderGraph_ValidatesDescriptorsAndHandles()
     {
-        Assert.True(AcaciaRenderTarget.CameraColor.IsBuiltIn);
-        Assert.True(AcaciaRenderTarget.CameraDepth.IsBuiltIn);
-        Assert.True(AcaciaRenderTarget.CameraLdr.IsBuiltIn);
-        Assert.True(AcaciaRenderTarget.FrameOutput.IsBuiltIn);
-        Assert.Equal("camera_color", AcaciaRenderTarget.CameraColor.Name);
-        Assert.Equal("camera_depth", AcaciaRenderTarget.CameraDepth.Name);
-        Assert.Equal("camera_ldr", AcaciaRenderTarget.CameraLdr.Name);
-        Assert.Equal("frame_output", AcaciaRenderTarget.FrameOutput.Name);
+        var graph = RenderGraph.CreateRecording();
+        RenderTextureHandle color = graph.CameraColor()!.Value;
+        Assert.True(color.IsValid);
+        Assert.False(RenderTextureHandle.Invalid.IsValid);
+        Assert.False(RenderBufferHandle.Invalid.IsValid);
 
-        var named = AcaciaRenderTarget.Named("albedo");
-        Assert.False(named.IsBuiltIn);
-        Assert.Equal("albedo", named.Name);
-        Assert.Equal(AcaciaRenderTarget.Named("albedo"), named);
-        Assert.Throws<ArgumentException>(() => AcaciaRenderTarget.Named("   "));
+        RenderTextureHandle temp = graph.CreateTexture(
+            new GraphTextureDesc("temp_depth", TextureFormat.Depth32Float)
+            {
+                Size = new GraphTextureSize.Fixed(128, 128),
+            }
+        );
+        Assert.True(temp.IsValid);
+        Assert.Equal(temp, graph.Texture("temp_depth"));
+
+        RenderBufferHandle buf = graph.CreateBuffer(
+            new GraphBufferDesc("scratch", 256) { Usage = GraphBufferUsage.Storage | GraphBufferUsage.CopySrc }
+        );
+        Assert.True(buf.IsValid);
+
+        Assert.Throws<RenderGraphException>(() =>
+            graph.AddRasterPass("same_blit", pass => pass.Blit(new BlitDesc(color, color)))
+        );
+        Assert.Throws<RenderGraphException>(() =>
+            graph.AddRasterPass("bad_blur", pass => pass.Blur(new BlurDesc(color, temp, -1.0f)))
+        );
+        Assert.Throws<RenderGraphException>(() =>
+            graph.AddComputePass("bad_dispatch", pass => pass.Dispatch(new ComputeDispatchDesc(1, "cs_main", 0, 1, 1)))
+        );
     }
 
     [Fact]
-    public void AcaciaRenderPasses_EncodesVersionedHeaderAndRejectsInvalidDescriptors()
-    {
-        var passes = new AcaciaRenderPasses();
-        Assert.True(passes.IsEmpty);
-        passes
-            .ClearTarget(new ClearTargetPass(AcaciaRenderTarget.CameraColor) { Name = "clear_pass", Color = Color.Red })
-            .Blur(
-                new BlurPass(AcaciaRenderTarget.CameraColor, AcaciaRenderTarget.Named("blurred"))
-                {
-                    Name = "blur_pass",
-                    Sigma = 2.5f,
-                    PublishSceneColor = true,
-                }
-            );
-        Assert.Equal(2, passes.Count);
-        Assert.False(passes.IsEmpty);
-
-        byte[] bytes = passes.ToBytes();
-        Assert.Equal((byte)'A', bytes[0]);
-        Assert.Equal((byte)'R', bytes[1]);
-        Assert.Equal((byte)'P', bytes[2]);
-        Assert.Equal((byte)'B', bytes[3]);
-        Assert.Equal(AcaciaRenderPasses.FormatVersion, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4, 2)));
-        Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(6, 2)));
-        Assert.Equal(2u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(8, 4)));
-
-        var sameTargetBlit = new AcaciaRenderPasses().Blit(
-            new BlitPass(AcaciaRenderTarget.CameraColor, AcaciaRenderTarget.CameraColor)
-        );
-        Assert.Throws<InvalidOperationException>(() => sameTargetBlit.ToBytes());
-
-        var badSigma = new AcaciaRenderPasses().Blur(
-            new BlurPass(AcaciaRenderTarget.CameraColor, AcaciaRenderTarget.Named("out")) { Sigma = -1.0f }
-        );
-        Assert.Throws<ArgumentOutOfRangeException>(() => badSigma.ToBytes());
-    }
-
-    [Fact]
-    public void CustomRenderFeatureSubclass_RecordsPassesAndIdentifiesAsScriptFeature()
+    public void CustomRenderFeatureSubclass_RecordsRenderGraphPassesAndIdentifiesAsScriptFeature()
     {
         var feature = new CustomOutlineFeatureAsset
         {
@@ -142,17 +145,22 @@ public sealed class ScriptRenderFeatureTests
             CullingMask = 0x3F,
             ClearMode = CameraClearMode.SolidColor,
         };
-        var passes = new AcaciaRenderPasses();
-        feature.RecordPasses(passes, camera);
+        var graph = RenderGraph.CreateRecording();
+        var context = new RenderGraphContext(camera, 1, false, null, null, 1280, 720, 1);
+        feature.RecordPasses(graph, context);
+        feature.RecordFramePasses(graph, context);
 
         Assert.Equal(1, feature.AddPassesCallCount);
+        Assert.Equal(1, feature.AddFramePassesCallCount);
         Assert.Same(camera, feature.LastCamera);
-        Assert.Equal(2, passes.Count);
-        Assert.NotEmpty(passes.ToBytes());
+        Assert.Equal(2, graph.RecordedPasses.Count);
+        Assert.Equal("custom_outline", graph.RecordedPasses[0].Name);
+        Assert.Equal("outline_tint", graph.RecordedPasses[1].Name);
+        Assert.Equal(graph.Texture("outline_tinted"), graph.CameraColor());
     }
 
     [Fact]
-    public void AcaciaRendererAsset_SubmitScriptFeaturePasses_RoundTripsNativePlacementAndRejectsBadBuffers()
+    public void AcaciaRendererAsset_RegisterScriptFeature_RoundTripsNativePlacementAndRejectsInvalidFlags()
     {
         if (
             !NativeFfiFixture.IsAvailable(
@@ -162,7 +170,7 @@ public sealed class ScriptRenderFeatureTests
                 "acacia_test_world_assemble_renderers",
                 "acacia_renderer_get_feature_count",
                 "acacia_renderer_get_feature_id",
-                "acacia_render_pipeline_submit_script_feature_passes"
+                "acacia_render_feature_register"
             )
         )
             return;
@@ -174,39 +182,36 @@ public sealed class ScriptRenderFeatureTests
             Assert.Equal(StatusCode.Ok, NativeTestFixtures.acacia_test_world_assemble_renderers(1));
             var renderer = new AcaciaRenderer3DAsset();
             var feature = new CustomOutlineFeatureAsset { Event = RenderPassEvent.AfterOpaques, Order = 20 };
-            var camera = new AcaciaRenderCamera(640, 360) { Kind = CameraSourceKind.Camera3D, IsMain = true };
 
-            renderer.SubmitScriptFeaturePasses(feature, camera);
-            Assert.Equal(1, feature.AddPassesCallCount);
+            renderer.RegisterScriptFeature(feature);
 
             var features = renderer.GetFeatures();
             Assert.Contains(features, info => info.Id == feature.FeatureId.Value && info.Enabled);
 
-            // Reject a buffer with an unknown format version cleanly without crashing.
-            byte[] badVersion = [(byte)'A', (byte)'R', (byte)'P', (byte)'B', 0, 0, 0, 0, 0, 0, 0, 0];
-            BinaryPrimitives.WriteUInt16LittleEndian(
-                badVersion.AsSpan(4, 2),
-                (ushort)(AcaciaRenderPasses.FormatVersion + 1)
-            );
-            byte[] idBytes = System.Text.Encoding.UTF8.GetBytes("csharp::BadVersion");
+            // Reject unknown metadata flags cleanly without crashing.
+            byte[] idBytes = System.Text.Encoding.UTF8.GetBytes("csharp::BadFlags");
+            byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes("BadFlags");
             byte[] eventBytes = System.Text.Encoding.UTF8.GetBytes("AfterOpaques");
             unsafe
             {
                 fixed (byte* idPtr = idBytes)
+                fixed (byte* namePtr = nameBytes)
                 fixed (byte* eventPtr = eventBytes)
-                fixed (byte* passesPtr = badVersion)
                 {
-                    var status = NativeMethods.acacia_render_pipeline_submit_script_feature_passes(
+                    var status = NativeMethods.acacia_render_feature_register(
                         (uint)CameraSourceKind.Camera3D,
                         IntPtr.Zero,
                         (IntPtr)idPtr,
                         idBytes.Length,
+                        (IntPtr)namePtr,
+                        nameBytes.Length,
+                        IntPtr.Zero,
+                        0,
                         (IntPtr)eventPtr,
                         eventBytes.Length,
                         0,
-                        0,
-                        (IntPtr)passesPtr,
-                        badVersion.Length
+                        1u << 30,
+                        RenderingPaths.All.Bits
                     );
                     Assert.Equal(StatusCode.InvalidArgument, status);
                 }

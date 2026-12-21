@@ -267,42 +267,42 @@ impl RenderFrame<'_> {
         result
     }
 
-    /// Build and execute script [`crate::RenderGraph`] passes natively on this
-    /// frame's graph with the frame target imported as the output resource.
-    pub(crate) fn execute_script_graph(
+    /// Construct an owned frame-scoped [`crate::RenderGraph`] with the frame
+    /// target imported as the output resource, plus its context snapshot.
+    pub(crate) fn begin_script_graph(
         &mut self,
-        world: &mut World,
-        build: impl FnOnce(&mut crate::RenderGraph, &crate::RenderGraphContext<'_>) -> Result<(), crate::RenderGraphError>,
-    ) -> Result<(), crate::RenderGraphError> {
-        let saved_frame_scoped = self.graph.frame_scoped;
-        self.graph.frame_scoped = true;
-        self.graph.clear();
+        world: &World,
+    ) -> (crate::RenderGraph, crate::render_graph::RenderGraphContextDesc) {
+        let mut rhi = RhiRenderGraph::new(self.frame_target.width.max(1), self.frame_target.height.max(1));
+        rhi.frame_scoped = true;
         let viewport = crate::camera::CameraViewportPixels {
             x: 0,
             y: 0,
             width: self.frame_target.width.max(1),
             height: self.frame_target.height.max(1),
         };
-        configure_graph_extents(self.graph, viewport, self.target_settings);
-        self.graph.set_sample_count(self.target_settings.sample_count());
-        self.graph.set_color_load();
-        self.graph.set_depth_clear(false);
-        self.graph
-            .import_texture(self.frame_target.output_resource(), self.frame_target.texture);
-        self.graph.set_output(self.frame_target.output_resource());
+        configure_graph_extents(&mut rhi, viewport, self.target_settings);
+        rhi.set_sample_count(self.target_settings.sample_count());
+        rhi.set_color_load();
+        rhi.set_depth_clear(false);
+        rhi.import_texture(self.frame_target.output_resource(), self.frame_target.texture);
+        rhi.set_output(self.frame_target.output_resource());
+        let ctx_desc = crate::RenderGraphContext::for_frame(&rhi, world).to_desc();
+        let script_graph = crate::RenderGraph::from_rhi(rhi, Some(world));
+        (script_graph, ctx_desc)
+    }
 
-        let owned_rhi = std::mem::replace(self.graph, RhiRenderGraph::new(1, 1));
-        let mut script_graph = crate::RenderGraph::from_rhi(owned_rhi, Some(world));
-        let build_result = {
-            let ctx = crate::RenderGraphContext::for_frame(&script_graph.rhi, world);
-            build(&mut script_graph, &ctx)
-        };
+    /// Execute a previously built frame-scoped [`crate::RenderGraph`] natively
+    /// on this frame.
+    pub(crate) fn finish_script_graph(
+        &mut self,
+        world: &mut World,
+        script_graph: crate::RenderGraph,
+    ) -> Result<(), crate::RenderGraphError> {
+        let saved_frame_scoped = self.graph.frame_scoped;
         *self.graph = script_graph.into_rhi();
+        self.graph.frame_scoped = true;
 
-        if let Err(error) = build_result {
-            self.graph.frame_scoped = saved_frame_scoped;
-            return Err(error);
-        }
         if self.graph.pass_count() == 0 {
             self.graph.frame_scoped = saved_frame_scoped;
             return Ok(());
@@ -331,6 +331,21 @@ impl RenderFrame<'_> {
                 })
             }
         }
+    }
+
+    /// Build and execute script [`crate::RenderGraph`] passes natively on this
+    /// frame's graph with the frame target imported as the output resource.
+    pub(crate) fn execute_script_graph<F>(&mut self, world: &mut World, build: F) -> Result<(), crate::RenderGraphError>
+    where
+        F: FnOnce(&mut crate::RenderGraph, &crate::RenderGraphContext<'_>) -> Result<(), crate::RenderGraphError>,
+    {
+        let (mut script_graph, ctx_desc) = self.begin_script_graph(world);
+        let build_result = {
+            let ctx = crate::RenderGraphContext::standalone(ctx_desc, Some(world));
+            build(&mut script_graph, &ctx)
+        };
+        build_result?;
+        self.finish_script_graph(world, script_graph)
     }
 
     /// Render and copy this output, returning whether both submissions succeeded.

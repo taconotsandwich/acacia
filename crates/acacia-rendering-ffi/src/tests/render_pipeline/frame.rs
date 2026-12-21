@@ -1,6 +1,10 @@
 use acacia_scripting_core::StatusCode;
 
-use super::{acacia_render_pipeline_frame_render_camera, acacia_render_pipeline_frame_render_cameras};
+use super::{
+    acacia_render_pipeline_frame_abort_graph, acacia_render_pipeline_frame_begin_graph,
+    acacia_render_pipeline_frame_execute_graph, acacia_render_pipeline_frame_render_camera,
+    acacia_render_pipeline_frame_render_cameras,
+};
 
 #[test]
 fn frame_exports_reject_calls_outside_active_frame() {
@@ -13,6 +17,9 @@ fn frame_exports_reject_calls_outside_active_frame() {
         acacia_render_pipeline_frame_render_camera(-1, 1, 1, 0),
         StatusCode::NotReady
     );
+    assert_eq!(acacia_render_pipeline_frame_begin_graph(), StatusCode::NotReady);
+    assert_eq!(acacia_render_pipeline_frame_execute_graph(), StatusCode::NotReady);
+    acacia_render_pipeline_frame_abort_graph();
 }
 
 #[test]

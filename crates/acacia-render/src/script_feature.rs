@@ -9,8 +9,9 @@ mod types;
 
 pub(crate) use host::{CurrentScriptRenderCamera, replay_script_features};
 pub use host::{
-    RegisteredScriptFeatures, ScriptFeatureCallback, ScriptFeatureHost, ScriptFeatureSubmissionError,
-    install_script_feature_host, register_host_render_feature, register_render_feature,
+    HostRenderFeatureDesc, RegisteredScriptFeatures, ScriptFeatureCallback, ScriptFeatureHost,
+    ScriptFeatureSubmissionError, install_script_feature_host, register_host_render_feature,
+    register_host_render_feature_with_desc, register_render_feature,
 };
 pub use types::AcaciaRenderCamera;
 

@@ -32,6 +32,42 @@ pub use crate::render_graph::{
     RenderGraphMaterialExecutorBackend, RenderGraphRendererListInvocation,
 };
 pub use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
+pub use crate::script_feature::{HostRenderFeatureDesc, register_host_render_feature_with_desc};
+
+/// Convert a [`RenderGraphError`] into its stable numeric code for FFI error mapping.
+pub const fn render_graph_error_code(error: &RenderGraphError) -> u32 {
+    error.code()
+}
+
+/// Begin a standalone frame-scoped [`RenderGraph`] for C ABI `execute_graph` calls.
+pub fn begin_frame_script_graph(
+    frame: &mut crate::driver::AcaciaRenderPipelineFrame<'_>,
+) -> (RenderGraph, RenderGraphContextDesc) {
+    frame.begin_script_graph()
+}
+
+/// Execute a frame-scoped [`RenderGraph`] previously started by [`begin_frame_script_graph`].
+pub fn finish_frame_script_graph(
+    frame: &mut crate::driver::AcaciaRenderPipelineFrame<'_>,
+    graph: RenderGraph,
+) -> Result<(), RenderGraphError> {
+    frame.finish_script_graph(graph)
+}
+
+/// Snapshot owned metadata fields from a [`RenderGraphContext`].
+pub fn render_graph_context_desc(ctx: &RenderGraphContext<'_>) -> RenderGraphContextDesc {
+    ctx.to_desc()
+}
+
+/// Unpack raw bitmask bits into a [`crate::RenderingPaths`] set.
+pub const fn rendering_paths_from_bits(bits: u8) -> crate::RenderingPaths {
+    crate::RenderingPaths::from_bits(bits)
+}
+
+/// Pack a [`crate::RenderingPaths`] set into its raw bitmask bits.
+pub const fn rendering_paths_bits(paths: crate::RenderingPaths) -> u8 {
+    paths.bits()
+}
 
 /// Convert an [`acacia_gpu::GpuError`] into a script-safe [`RenderGraphError`].
 pub fn render_graph_error_from_gpu(error: GpuError) -> RenderGraphError {
@@ -144,6 +180,26 @@ pub const fn buffer_handle_from_raw(raw: u64) -> RenderBufferHandle {
 /// Look up an existing named buffer in a [`RenderGraph`] for engine features.
 pub fn buffer_handle(graph: &RenderGraph, name: &str) -> Option<RenderBufferHandle> {
     graph.buffer_handle(name)
+}
+
+/// Validate a texture handle against `graph` for immediate FFI boundary checks.
+pub fn validate_texture_handle(graph: &RenderGraph, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    graph.validate_texture_handle(handle).map(|_| ())
+}
+
+/// Validate a color texture handle against `graph` for immediate FFI boundary checks.
+pub fn validate_color_texture_handle(graph: &RenderGraph, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    graph.validate_color_texture_handle(handle).map(|_| ())
+}
+
+/// Validate a depth texture handle against `graph` for immediate FFI boundary checks.
+pub fn validate_depth_texture_handle(graph: &RenderGraph, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
+    graph.validate_depth_texture_handle(handle).map(|_| ())
+}
+
+/// Validate a buffer handle against `graph` for immediate FFI boundary checks.
+pub fn validate_buffer_handle(graph: &RenderGraph, handle: RenderBufferHandle) -> Result<(), RenderGraphError> {
+    graph.validate_buffer_handle(handle).map(|_| ())
 }
 
 /// Convert [`GraphBufferUsage`] flags into RHI [`BufferUsages`].

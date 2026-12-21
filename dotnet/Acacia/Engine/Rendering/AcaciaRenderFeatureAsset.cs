@@ -25,6 +25,13 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
     [EndGroup]
     private int? _order;
 
+    public new AssetId Id
+    {
+        get => base.Id;
+        internal set => base.Id = value;
+    }
+
+    [NoRustTwin("Serialized authoring toggle on AcaciaRenderFeatureAsset; IsActive pairs with Rust is_active.")]
     public bool Enabled
     {
         get => _enabled;
@@ -49,7 +56,27 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
     }
 
     internal virtual AcaciaRenderFeatureId FeatureId => new(GetType().FullName ?? GetType().Name);
+
+    [NoRustTwin("Editor display name on AcaciaRenderFeatureAsset; Name pairs with Rust name.")]
     public virtual string DisplayName => FeatureId.ToString();
+
+    public virtual string Name => DisplayName;
+
+    public virtual string Description => string.Empty;
+
+    public virtual bool IsActive => _enabled;
+
+    public virtual bool InCapture => true;
+
+    public virtual RenderingPaths RenderingPaths => RenderingPaths.All;
+
+    public virtual bool Jitter => false;
+
+    public virtual bool ReadsMotion => false;
+
+    public virtual bool DrawnOnDemand => false;
+
+    public virtual bool DrawsOncePerFrame => false;
 
     /// <summary>True when this feature can be serialized into the native render pipeline today.</summary>
     internal bool IsNativeBacked => AcaciaRendererAsset.IsNativeBackedFeatureId(FeatureId);
@@ -57,10 +84,15 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
     /// <summary>True when this feature is a user-defined script feature rather than a built-in feature.</summary>
     internal bool IsScriptFeature => !IsNativeBacked && !AcaciaRendererAsset.IsKnownFeatureId(FeatureId);
 
-    /// <summary>Declare per-camera passes for a script render feature.</summary>
-    protected virtual void AddPasses(AcaciaRenderPasses passes, AcaciaRenderCamera camera) { }
+    /// <summary>Declare per-camera passes on <paramref name="graph"/>.</summary>
+    protected virtual void AddPasses(RenderGraph graph, RenderGraphContext context) { }
 
-    internal void RecordPasses(AcaciaRenderPasses passes, AcaciaRenderCamera camera) => AddPasses(passes, camera);
+    /// <summary>Declare frame-scoped passes run once per frame before any camera output.</summary>
+    protected virtual void AddFramePasses(RenderGraph graph, RenderGraphContext context) { }
+
+    internal void RecordPasses(RenderGraph graph, RenderGraphContext context) => AddPasses(graph, context);
+
+    internal void RecordFramePasses(RenderGraph graph, RenderGraphContext context) => AddFramePasses(graph, context);
 
     internal virtual IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         Array.Empty<AcaciaRenderFeatureSetting>();

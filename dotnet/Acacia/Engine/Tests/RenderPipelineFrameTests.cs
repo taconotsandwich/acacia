@@ -49,10 +49,18 @@ internal sealed class RecordingPipeline : AcaciaRenderPipeline
 
         if (_owner.ExecuteCustomClear)
         {
-            var passes = new AcaciaRenderPasses().ClearTarget(
-                new ClearTargetPass(AcaciaRenderTarget.FrameOutput) { Name = "csharp_custom_clear", Color = Color.Blue }
+            frame.ExecuteGraph(
+                (graph, _) =>
+                {
+                    if (graph.FrameOutput() is not { } output)
+                        return;
+                    graph.AddRasterPass("csharp_custom_clear", pass =>
+                    {
+                        pass.WriteColor(output);
+                        pass.Clear(new ClearDesc { Color = Color.Blue });
+                    });
+                }
             );
-            frame.ExecutePasses(passes);
         }
     }
 }
@@ -80,7 +88,7 @@ public sealed class RenderPipelineFrameTests
             ],
             () => renderCamerasCalls++,
             _ => throw new InvalidOperationException("RenderCamera should not be called by default Render."),
-            _ => throw new InvalidOperationException("ExecutePasses should not be called by default Render.")
+            _ => throw new InvalidOperationException("ExecuteGraph should not be called by default Render.")
         );
 
         pipeline.ExecuteFrame(frame);
@@ -97,7 +105,7 @@ public sealed class RenderPipelineFrameTests
     }
 
     [Fact]
-    public void CustomRenderPipeline_ControlsCameraOrderAndExecutesDeclaredPasses()
+    public void CustomRenderPipeline_ControlsCameraOrderAndExecutesRenderGraph()
     {
         var asset = new RecordingPipelineAsset { ReverseCameraOrder = true, ExecuteCustomClear = true };
         var pipeline = asset.CreatePipelineInstance();
@@ -110,7 +118,7 @@ public sealed class RenderPipelineFrameTests
             FrameIndex = 1,
         };
         var renderedOrder = new List<AcaciaRenderCamera>();
-        var executedBuffers = new List<byte[]>();
+        var executedGraphs = new List<RenderGraph>();
 
         var frame = new AcaciaRenderPipelineFrame(
             [first, second],
@@ -120,7 +128,13 @@ public sealed class RenderPipelineFrameTests
                 renderedOrder.Add(camera);
                 return true;
             },
-            passes => executedBuffers.Add(passes.ToBytes())
+            build =>
+            {
+                var graph = RenderGraph.CreateRecording(withCameraTargets: false);
+                var context = new RenderGraphContext(null, 0, false, null, null, 1280, 720, 1);
+                build(graph, context);
+                executedGraphs.Add(graph);
+            }
         );
 
         pipeline.ExecuteFrame(frame);
@@ -130,8 +144,9 @@ public sealed class RenderPipelineFrameTests
         Assert.Same(pipeline, asset.ObservedCurrentDuringRender[0]);
         Assert.Equal([first, second], asset.ObservedCameras);
         Assert.Equal([second, first], renderedOrder);
-        Assert.Single(executedBuffers);
-        Assert.NotEmpty(executedBuffers[0]);
+        RenderGraph recorded = Assert.Single(executedGraphs);
+        var pass = Assert.Single(recorded.RecordedPasses);
+        Assert.Equal("csharp_custom_clear", pass.Name);
     }
 
     [Fact]
@@ -142,21 +157,18 @@ public sealed class RenderPipelineFrameTests
                 "rendering.pipeline-frame",
                 "acacia_render_pipeline_frame_render_cameras",
                 "acacia_render_pipeline_frame_render_camera",
-                "acacia_render_pipeline_frame_execute_passes"
+                "acacia_render_pipeline_frame_begin_graph",
+                "acacia_render_pipeline_frame_execute_graph"
             )
         )
             return;
 
         var camera = new AcaciaRenderCamera(640, 360) { Kind = CameraSourceKind.Camera3D, FrameIndex = 0 };
         var frame = new AcaciaRenderPipelineFrame([camera]);
-        var passes = new AcaciaRenderPasses().ClearTarget(
-            new ClearTargetPass(AcaciaRenderTarget.FrameOutput) { Name = "outside_frame_clear", Color = Color.Black }
-        );
 
         Assert.Throws<InvalidOperationException>(() => frame.RenderCameras());
         Assert.Throws<InvalidOperationException>(() => frame.RenderCamera(camera));
-        Assert.Throws<InvalidOperationException>(() => frame.ExecutePasses(new AcaciaRenderPasses()));
-        Assert.Throws<InvalidOperationException>(() => frame.ExecutePasses(passes));
+        Assert.Throws<InvalidOperationException>(() => frame.ExecuteGraph((_, _) => { }));
     }
 
     [Fact]
@@ -177,7 +189,8 @@ public sealed class RenderPipelineFrameTests
                 "acacia_renderer_move_feature",
                 "acacia_renderer_remove_feature",
                 "acacia_renderer_insert_feature",
-                "acacia_renderer_get_setting_info"
+                "acacia_renderer_get_setting_info",
+                "acacia_render_feature_register"
             )
         )
             return;
@@ -223,8 +236,7 @@ public sealed class RenderPipelineFrameTests
             Assert.DoesNotContain(renderer.GetFeatures(), info => info.Id == AcaciaRenderFeatureIdValues.Bloom);
 
             var scriptFeature = new CustomOutlineFeatureAsset { Event = RenderPassEvent.AfterOpaques, Order = 20 };
-            var camera = new AcaciaRenderCamera(640, 360) { Kind = CameraSourceKind.Camera3D, IsMain = true };
-            renderer.SubmitScriptFeaturePasses(scriptFeature, camera);
+            renderer.RegisterScriptFeature(scriptFeature);
             string scriptId = scriptFeature.FeatureId.Value;
 
             AcaciaRenderFeatureInfo insertedScript = Assert.Single(renderer.GetFeatures(), info => info.Id == scriptId);

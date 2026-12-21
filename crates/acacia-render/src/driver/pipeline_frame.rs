@@ -117,6 +117,14 @@ impl<'a> AcaciaRenderPipelineFrame<'a> {
         self.frame.execute_script_graph(self.world, build)
     }
 
+    pub(crate) fn begin_script_graph(&mut self) -> (RenderGraph, crate::render_graph::RenderGraphContextDesc) {
+        self.frame.begin_script_graph(self.world)
+    }
+
+    pub(crate) fn finish_script_graph(&mut self, graph: RenderGraph) -> Result<(), RenderGraphError> {
+        self.frame.finish_script_graph(self.world, graph)
+    }
+
     fn plan_once_per_frame_for_all_cameras(&mut self) {
         self.frame.plan(
             self.world,

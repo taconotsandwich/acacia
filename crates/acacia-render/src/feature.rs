@@ -73,6 +73,14 @@ impl RenderingPaths {
     pub const fn contains(self, path: RenderingPath) -> bool {
         self.0 & Self::only(path).0 != 0
     }
+
+    pub(crate) const fn bits(self) -> u8 {
+        self.0
+    }
+
+    pub(crate) const fn from_bits(bits: u8) -> Self {
+        Self(bits & Self::ALL.0)
+    }
 }
 
 /// A point in a renderer's frame that render features draw at. A renderer

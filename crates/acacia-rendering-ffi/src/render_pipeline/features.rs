@@ -42,7 +42,7 @@ pub(super) unsafe fn parse_renderer_id(ptr: *const u8) -> Result<Option<AssetId>
     Ok((id != AssetId::NIL).then_some(id))
 }
 
-fn parse_event(event: &str) -> Result<Option<RenderPassEvent>, StatusCode> {
+pub(super) fn parse_event(event: &str) -> Result<Option<RenderPassEvent>, StatusCode> {
     if event.is_empty() {
         return Ok(None);
     }
