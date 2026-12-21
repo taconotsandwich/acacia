@@ -140,7 +140,7 @@ bundle *args: vendor-ready (local-ready "pkgconf" "ffmpeg" "libclang" "nasm")
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} bundle "$0" "$@"; done
     . {{ quote(justfile_directory() / ".config/just/local-env") }}
     acacia_local_env {{ quote(justfile_directory()) }}
-    exec cargo run --quiet -p acacia-dev-bundle --locked --features acacia-ui,scripting-rs -- "$@"
+    exec cargo run --quiet -p acacia-dev-bundle --locked --features headed -- "$@"
 
 # Check package contracts; `sync` checks generated features, `plan` prints the editor plan of core unless one is named.
 [group("build")]

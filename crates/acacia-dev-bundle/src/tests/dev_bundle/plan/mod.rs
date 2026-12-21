@@ -170,3 +170,64 @@ fn custom_profile_file_and_package_list_use_the_same_resolved_build_plan() {
     assert!(!from_file.plan.packages.contains("acacia-navigation2d"));
     assert!(!from_file.plan.packages.contains("acacia-navigation3d"));
 }
+
+#[test]
+fn headless_selections_without_script_rs_omit_scripting_rs() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let output = tempfile::tempdir().unwrap();
+    for selector in ["core", "acacia-ui", "acacia-rendering2d"] {
+        let plan = prepare_bundle_plan(&root, output.path(), &format!("test-headless-{selector}"), selector).unwrap();
+        assert!(
+            !super::super::requires_headed_app(&plan.artifacts),
+            "{selector} should be headless"
+        );
+        assert!(
+            !plan.import_features.iter().any(|feature| feature == "scripting-rs"),
+            "{selector}: headless import_features must omit scripting-rs, got {:?}",
+            plan.import_features
+        );
+        assert!(
+            !plan
+                .resolved_packages
+                .iter()
+                .any(|package| package == "acacia-script-rs"),
+            "{selector}: headless resolved_packages must omit acacia-script-rs, got {:?}",
+            plan.resolved_packages
+        );
+    }
+
+    // The `headless` profile expands `*` (every non-editor package), so it is
+    // CLI-only while intentionally carrying `acacia-script-rs`.
+    let headless = prepare_bundle_plan(&root, output.path(), "test-headless-profile", "headless").unwrap();
+    assert!(!super::super::requires_headed_app(&headless.artifacts));
+    assert!(headless.resolved_packages.iter().any(|p| p == "acacia-script-rs"));
+    assert!(headless.import_features.iter().any(|f| f == "scripting-rs"));
+}
+
+#[test]
+fn wide_selections_produce_no_duplicate_import_features_or_cargo_args() {
+    use std::collections::BTreeSet;
+
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let output = tempfile::tempdir().unwrap();
+    for selector in ["full", "acacia-editor,acacia-script-rs"] {
+        let plan = prepare_bundle_plan(&root, output.path(), &format!("test-wide-{selector}"), selector).unwrap();
+        let unique_plan: BTreeSet<&str> = plan.import_features.iter().map(String::as_str).collect();
+        assert_eq!(
+            unique_plan.len(),
+            plan.import_features.len(),
+            "{selector}: duplicate import_features: {:?}",
+            plan.import_features
+        );
+
+        let args = super::super::cargo::import_worker_cargo_args(false, &plan.import_features);
+        let features_pos = args.iter().position(|arg| arg == "--features").unwrap();
+        let feature_list: Vec<&str> = args[features_pos + 1].split(',').collect();
+        let unique_args: BTreeSet<&str> = feature_list.iter().copied().collect();
+        assert_eq!(
+            unique_args.len(),
+            feature_list.len(),
+            "{selector}: duplicate import-worker cargo features: {feature_list:?}"
+        );
+    }
+}

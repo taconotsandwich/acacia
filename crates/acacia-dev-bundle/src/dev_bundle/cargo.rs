@@ -114,7 +114,11 @@ pub(super) fn import_worker_cargo_args(release: bool, import_features: &[String]
         args.push("--release".to_string());
     }
     let mut features = vec!["import-worker".to_string()];
-    features.extend(import_features.iter().cloned());
+    for feature in import_features {
+        if !features.iter().any(|existing| existing == feature) {
+            features.push(feature.clone());
+        }
+    }
     args.push("--features".to_string());
     args.push(features.join(","));
     args

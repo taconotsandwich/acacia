@@ -12,6 +12,8 @@ use acacia_project::manifest::BuildFeaturesSection;
 
 use super::{BundleError, file_ops::write_text_file};
 
+pub(super) const HEADED_APPS: [&str; 2] = ["acacia-editor", "acacia-launcher"];
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BuildSelectorSource {
     Profile,

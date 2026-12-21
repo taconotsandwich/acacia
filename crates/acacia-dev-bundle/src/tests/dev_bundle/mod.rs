@@ -120,7 +120,7 @@ fn staged_and_intermediate_apps_sit_under_a_noindex_directory() {
     // Spotlight registers every app bundle it indexes as a launchable Acacia.
     let output = std::path::Path::new("/cache/engine/0123456789abcdef");
     let mut paths = vec![macos_app_dir(output), package::dmg_source_dir(output)];
-    for name in ["acacia-editor", "acacia-launcher"] {
+    for name in HEADED_APPS {
         for profile in [BuildProfile::Dev, BuildProfile::Release] {
             paths.push(project::application_bundle_dir(
                 output,
@@ -179,7 +179,8 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
             "acacia-input",
             "acacia-rendering",
             "acacia-ui",
-            "acacia-window"
+            "acacia-window",
+            "scripting-rs",
         ]
     );
 
@@ -189,6 +190,7 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
     assert!(manifest.requested.iter().any(|i| i == "acacia-editor"));
     assert!(manifest.enabled.iter().any(|i| i == "acacia-editor"));
     assert!(manifest.enabled.iter().any(|i| i == "acacia-ui"));
+    assert!(manifest.enabled.iter().any(|i| i == "acacia-script-rs"));
     assert!(!manifest.enabled.iter().any(|i| i == "acacia-rendering3d"));
 }
 
@@ -588,19 +590,59 @@ fn headless_and_full_engine_profiles_both_stage_the_cli() {
 }
 
 #[test]
-fn only_headed_apps_need_the_ui_and_rust_scripting_features() {
-    require_headed_app_packages(false).unwrap();
-    let headed = require_headed_app_packages(true);
-    if cfg!(all(feature = "acacia-ui", feature = "scripting-rs")) {
+fn only_headed_apps_need_the_headed_feature() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    require_headed_app_packages(&root, false, false).unwrap();
+    let headed = require_headed_app_packages(&root, false, true);
+    if cfg!(feature = "headed") {
         headed.unwrap();
     } else {
         let error = headed.unwrap_err();
-        assert!(matches!(error, BundleError::MissingHeadedAppFeatures), "{error}");
         assert!(
-            error.to_string().contains("--features acacia-ui,scripting-rs"),
+            matches!(
+                error,
+                BundleError::MissingHeadedAppFeatures {
+                    ref app,
+                    ref package,
+                    ref features,
+                } if HEADED_APPS.contains(&app.as_str()) && !package.is_empty() && !features.is_empty()
+            ),
             "{error}"
         );
-        assert!(error.to_string().contains("just bundle"), "{error}");
+        if let BundleError::MissingHeadedAppFeatures { package, features, .. } = &error {
+            let message = error.to_string();
+            assert!(message.contains(package), "{message}");
+            for feature in features {
+                assert!(message.contains(feature), "{message}");
+            }
+            assert!(message.contains("--features headed"), "{message}");
+            assert!(message.contains("just bundle"), "{message}");
+        }
+    }
+}
+
+#[test]
+fn preflight_headed_applications_matches_compiled_features() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let result = project::preflight_headed_applications(&root, false);
+    if cfg!(feature = "headed") {
+        result.unwrap();
+    } else {
+        let error = result.unwrap_err();
+        assert!(
+            matches!(
+                error,
+                BundleError::MissingHeadedAppFeatures {
+                    ref app,
+                    ref package,
+                    ref features,
+                } if HEADED_APPS.contains(&app.as_str()) && !package.is_empty() && !features.is_empty()
+            ),
+            "{error}"
+        );
+        let message = error.to_string();
+        assert!(message.contains("--features headed"), "{message}");
+        assert!(message.contains("just bundle"), "{message}");
     }
 }
 

@@ -432,9 +432,10 @@ fn rewrite_step_handles_full_only_default_and_narrow_targets() {
         ],
     );
     assert_eq!(
-        rewrite_step(&script_rs, &inventory, &two_d),
+        rewrite_step(&script_rs, &inventory, &core),
         RewriteOutcome::LeftOut(OUTSIDE_PROFILE_REASON.to_owned())
     );
+    assert_eq!(rewrite_step(&script_rs, &inventory, &two_d), RewriteOutcome::Unchanged);
     let with_rs = resolve_editor_engine_packages(["acacia-script-rs"]).unwrap();
     assert_eq!(
         rewrite_step(&script_rs, &inventory, &with_rs),
