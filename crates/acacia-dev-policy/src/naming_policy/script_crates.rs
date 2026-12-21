@@ -1,7 +1,13 @@
-//! Crate-to-assembly mapping and portable feature sets for Rust crates whose
-//! `pub mod script` participates in the Rust <-> C# twin check.
+//! Crate-to-assembly mapping and catalog-derived feature sets for Rust crates
+//! whose `pub mod script` participates in the Rust <-> C# twin check.
 //!
 //! Any crate without a `pub mod script` contributes nothing to the twin list.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use acacia_engine_packages::cargo_workspace::{CargoWorkspace, FeatureSelection};
+use acacia_engine_packages::{CargoFeatureContext, generated_cargo_features_for_context};
 
 /// Target C# assembly for a Rust workspace crate's `pub mod script` exports.
 ///
@@ -15,74 +21,53 @@ const TARGET_ASSEMBLY_MAP: &[(&str, &str)] = &[
     ("acacia-test-derive", "Acacia.Testing"),
 ];
 
-/// Portable Cargo features enabled when running `cargo-public-api` on crates
-/// whose script-facing items are feature-gated (without pulling host-only OS
-/// or audio backends).
-const PORTABLE_CRATE_FEATURES: &[(&str, &str)] = &[
-    (
-        "acacia-script-rs",
-        "std,plugin,ui,profiler,replication,assets,node-components,dimension-2d,dimension-3d",
-    ),
-    (
-        "acacia-script-host",
-        "std,plugin,ui,profiler,replication,assets,node-components,dimension-2d,dimension-3d",
-    ),
-    ("acacia-core", "std"),
-    ("acacia-value", "std"),
-    ("acacia-curve", "std"),
-    ("acacia-ecs", "std,dimension-2d,dimension-3d"),
-    ("acacia-app", "std,console,dimension-2d,dimension-3d"),
-    ("acacia-asset", "std"),
-    ("acacia-loader", "std"),
-    (
-        "acacia-node",
-        "std,console,dimension-2d,dimension-3d,managed-scripting,scripting",
-    ),
-    ("acacia-tree", "std"),
-    ("acacia-zone", "dimension-2d,dimension-3d"),
-    ("acacia-input", "action-maps"),
-    ("acacia-gizmos", "dimension-2d,dimension-3d"),
-    ("acacia-gpu", "compute"),
-    ("acacia-render2d", "render,lighting-2d"),
-    ("acacia-post", "post3d"),
-    ("acacia-environment", "runtime,runtime-render"),
-    ("acacia-water", "runtime-render,physics-3d"),
-    ("acacia-cloth", "runtime,runtime-render"),
-    ("acacia-animation2d", "render"),
-    ("acacia-animation3d", "runtime,runtime-render,physics"),
-    ("acacia-audio-device", "script-bridge"),
-    ("acacia-audio-effects", "convolution"),
-    (
-        "acacia-audio-event",
-        "dimension-2d,dimension-3d,analysis,convolution,hrtf,script-bridge",
-    ),
-    ("acacia-audio-event-model", "convolution"),
-    ("acacia-audio-voice", "convolution"),
-    ("acacia-audio-analysis", "analysis"),
-    ("acacia-audio-source-graph", "convolution"),
-    ("acacia-navigation2d", "physics-2d"),
-    (
-        "acacia-net",
-        "dimension-2d,dimension-3d,native-script-replication,script-bridge",
-    ),
-    ("acacia-particles2d", "physics-2d"),
-    ("acacia-particles3d", "physics-3d"),
-    (
-        "acacia-terrain",
-        "terrain2d,terrain3d,dimension-2d,dimension-3d,render-2d,render-3d,physics-2d,physics-3d",
-    ),
-    (
-        "acacia-tilemap",
-        "tilemap2d,tilemap3d,dimension-3d,render,render-3d,physics-2d,physics-3d,navigation-2d,navigation-3d",
-    ),
-    (
-        "acacia-tween",
-        "dimension-2d,dimension-3d,camera-2d,camera-3d,material,audio,ui",
-    ),
-    ("acacia-video", "ui"),
-    ("acacia-editor-rs", "plugin,graph"),
-    ("acacia-test", "native"),
+/// Portable game capability features enabled on `acacia-runtime` alongside the
+/// package catalog's runtime features when deriving per-crate features.
+const RUNTIME_CAPABILITY_FEATURES: &[&str] = &[
+    "profiler",
+    "input-maps",
+    "node-references",
+    "audio-analysis",
+    "audio-convolution",
+    "audio-hrtf",
+    "dimension-2d",
+    "dimension-3d",
 ];
+
+/// Portable features enabled on the `acacia` facade alongside the package
+/// catalog's facade features when deriving per-crate features.
+const FACADE_CAPABILITY_FEATURES: &[&str] = &[
+    "std",
+    "script",
+    "editor",
+    "editor-assets",
+    "profiler",
+    "dimension-2d",
+    "dimension-3d",
+    "audio-analysis",
+];
+
+/// Host-only OS or audio backend features omitted when running
+/// `cargo-public-api` so the inventory stays portable across hosts.
+const HOST_ONLY_FEATURES: &[&str] = &[
+    "accessibility",
+    "asio",
+    "editor-native-dialogs",
+    "gilrs",
+    "jack",
+    "pipewire",
+    "pulseaudio",
+    "rfd",
+    "send_wrapper",
+    "wayland",
+    "wayland-decorations",
+    "web-worklet",
+    "x11",
+];
+
+/// Test-only crates with `pub mod script` that are not reachable from
+/// `acacia-runtime` or `acacia`.
+const NON_CATALOG_SCRIPT_CRATES: &[(&str, &[&str])] = &[("acacia-test", &["native"])];
 
 /// Return the C# assembly (`Acacia.Engine`, `Acacia.Editor`, or
 /// `Acacia.Testing`) that `package`'s `pub mod script` items twin against.
@@ -98,13 +83,83 @@ pub fn target_assembly_for_crate(package: &str) -> &'static str {
     "Acacia.Engine"
 }
 
-/// Return the portable Cargo feature list to pass to `cargo-public-api` for
-/// `package`, or an empty string if defaults suffice.
-pub fn features_for_crate(package: &str) -> &'static str {
-    for &(name, features) in PORTABLE_CRATE_FEATURES {
-        if name == package {
-            return features;
+/// Derive the portable Cargo feature set for every crate reachable from the
+/// game composition roots (`acacia-runtime` and `acacia`) with every catalog
+/// package turned on.
+pub fn derive_crate_features(root: &Path) -> Result<BTreeMap<String, Vec<String>>, String> {
+    let workspace = CargoWorkspace::read(root).map_err(|error| format!("read cargo workspace: {error}"))?;
+
+    let mut runtime_features: BTreeSet<String> = generated_cargo_features_for_context(CargoFeatureContext::Runtime)
+        .into_iter()
+        .map(|feature| feature.name)
+        .collect();
+    runtime_features.extend(RUNTIME_CAPABILITY_FEATURES.iter().map(|&f| f.to_owned()));
+    let runtime_selection = FeatureSelection {
+        default_features: false,
+        all_features: false,
+        features: runtime_features.into_iter().collect(),
+    };
+    let runtime_crates = workspace
+        .compiled_crates(&["acacia-runtime"], &runtime_selection, false)
+        .map_err(|error| format!("resolve acacia-runtime catalog features: {error}"))?;
+
+    let mut facade_features: BTreeSet<String> = generated_cargo_features_for_context(CargoFeatureContext::Facade)
+        .into_iter()
+        .map(|feature| feature.name)
+        .collect();
+    facade_features.extend(FACADE_CAPABILITY_FEATURES.iter().map(|&f| f.to_owned()));
+    let facade_selection = FeatureSelection {
+        default_features: false,
+        all_features: false,
+        features: facade_features.into_iter().collect(),
+    };
+    let facade_crates = workspace
+        .compiled_crates(&["acacia"], &facade_selection, false)
+        .map_err(|error| format!("resolve acacia facade catalog features: {error}"))?;
+
+    let mut merged = merge_resolved_features([runtime_crates, facade_crates]);
+    for &(crate_name, extras) in NON_CATALOG_SCRIPT_CRATES {
+        let slot = merged.entry(crate_name.to_owned()).or_default();
+        let mut combined: BTreeSet<String> = slot.iter().cloned().collect();
+        combined.extend(extras.iter().map(|&f| f.to_owned()));
+        *slot = combined.into_iter().collect();
+    }
+    Ok(merged)
+}
+
+/// Merge resolved per-crate feature maps while omitting `default` and
+/// host-only OS/audio backend features.
+pub fn merge_resolved_features(
+    maps: impl IntoIterator<Item = BTreeMap<String, BTreeSet<String>>>,
+) -> BTreeMap<String, Vec<String>> {
+    let mut combined: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for map in maps {
+        for (crate_name, features) in map {
+            let slot = combined.entry(crate_name).or_default();
+            for feature in features {
+                if feature != "default" && !is_host_only_feature(&feature) {
+                    slot.insert(feature);
+                }
+            }
         }
     }
-    ""
+    combined
+        .into_iter()
+        .map(|(crate_name, features)| (crate_name, features.into_iter().collect()))
+        .collect()
+}
+
+/// Returns true when `feature` selects a host-only OS or audio backend that
+/// should be omitted from portable `cargo-public-api` builds.
+pub fn is_host_only_feature(feature: &str) -> bool {
+    HOST_ONLY_FEATURES.contains(&feature)
+}
+
+/// Format the derived comma-separated feature list to pass to
+/// `cargo-public-api` for `package`, or an empty string if none apply.
+pub fn features_for_crate(derived: &BTreeMap<String, Vec<String>>, package: &str) -> String {
+    derived
+        .get(package)
+        .map(|features| features.join(","))
+        .unwrap_or_default()
 }

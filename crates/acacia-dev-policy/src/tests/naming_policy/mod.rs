@@ -16,6 +16,7 @@ use super::type_alias::{expand_type_aliases_with_provider, parse_alias_target};
 use super::vague_error_variant;
 
 mod public_api_parser;
+mod script_surface_audit;
 
 #[test]
 fn c_abi_accepts_valid_domain_operation_symbols() {

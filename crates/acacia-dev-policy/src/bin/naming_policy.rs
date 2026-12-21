@@ -7,6 +7,7 @@
 //! - `naming-policy rust-public-api --write`
 //! - `naming-policy rust-public-api --check`
 //! - `naming-policy script-seed [--output <path>] [--rust-api <path>]`
+//! - `naming-policy script-surface-audit [--verbose]`
 
 #![forbid(unsafe_code)]
 
@@ -15,7 +16,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use acacia_dev_policy::naming_policy::{self, rust_public_api, script_seed};
+use acacia_dev_policy::naming_policy::{self, rust_public_api, script_seed, script_surface_audit};
 use acacia_dev_support::workspace_root;
 
 fn main() -> ExitCode {
@@ -39,10 +40,15 @@ fn main() -> ExitCode {
         }
         Some("rust-public-api") => run_public_api(&root, &args[1..]),
         Some("script-seed") => run_script_seed(&root, &args[1..]),
+        Some("script-surface-audit") => {
+            let verbose = args.iter().any(|arg| arg == "--verbose" || arg == "-v");
+            run_script_surface_audit(&root, verbose)
+        }
         _ => {
             eprintln!(
                 "usage: naming-policy <report [--verbose] | check [--verbose] \
-                 | rust-public-api <--write|--check> | script-seed [--output <path>] [--rust-api <path>]>"
+                 | rust-public-api <--write|--check> | script-seed [--output <path>] [--rust-api <path>] \
+                 | script-surface-audit [--verbose]>"
             );
             ExitCode::from(2)
         }
@@ -166,4 +172,35 @@ fn run_script_seed(root: &std::path::Path, args: &[String]) -> ExitCode {
         print!("{rendered}");
     }
     ExitCode::SUCCESS
+}
+
+fn run_script_surface_audit(root: &std::path::Path, verbose: bool) -> ExitCode {
+    let reports = match script_surface_audit::run_workspace_audit(root) {
+        Ok(reports) => reports,
+        Err(error) => {
+            eprintln!("naming-policy script-surface-audit: {error}");
+            return ExitCode::from(2);
+        }
+    };
+
+    let mut total = 0usize;
+    for report in &reports {
+        total += report.violations.len();
+        println!("{}: {} findings", report.rule, report.violations.len());
+        for (location, count) in report.top_locations(10) {
+            println!("  {count:>4}  {location}");
+        }
+        if verbose {
+            for violation in &report.violations {
+                println!("  {violation}");
+            }
+        }
+    }
+    println!("total script-surface audit findings: {total}");
+
+    if total > 0 {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
 }

@@ -1838,6 +1838,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-dev-catalog",
  "acacia-dev-support",
+ "acacia-engine-packages",
  "cargo_metadata",
  "serde_json",
  "syn 3.0.9",

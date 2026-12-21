@@ -210,6 +210,255 @@ acacia-app	Acacia.Engine	variant	FrameUpdateMode	OnDemand	unit	script
 acacia-app	Acacia.Engine	variant	WindowMode	Borderless	unit	script
 acacia-app	Acacia.Engine	variant	WindowMode	Exclusive	unit	script
 acacia-app	Acacia.Engine	variant	WindowMode	Windowed	unit	script
+acacia-asset	Acacia.Engine	data_enum	AssetRegistryError			script
+acacia-asset	Acacia.Engine	data_enum	ImportAnalysisError			script
+acacia-asset	Acacia.Engine	data_enum	ImporterRequest			script
+acacia-asset	Acacia.Engine	data_enum	ImporterResponse			script
+acacia-asset	Acacia.Engine	data_enum	ImporterSettingType			script
+acacia-asset	Acacia.Engine	enum	ImportStage			script
+acacia-asset	Acacia.Engine	field	ImportOutput	asset_id		script
+acacia-asset	Acacia.Engine	field	ImportOutput	dependencies		script
+acacia-asset	Acacia.Engine	field	ImportOutput	output_path		script
+acacia-asset	Acacia.Engine	field	ImportOutput	subasset		script
+acacia-asset	Acacia.Engine	field	ImportOutput	type_name		script
+acacia-asset	Acacia.Engine	field	ImportProgressUpdate	completed		script
+acacia-asset	Acacia.Engine	field	ImportProgressUpdate	stage		script
+acacia-asset	Acacia.Engine	field	ImportProgressUpdate	total		script
+acacia-asset	Acacia.Engine	field	ImportResult	outputs		script
+acacia-asset	Acacia.Engine	field	ImportValidateSettingsRequest	settings		script
+acacia-asset	Acacia.Engine	field	ImporterMetadata	algorithm_version		script
+acacia-asset	Acacia.Engine	field	ImporterMetadata	extensions		script
+acacia-asset	Acacia.Engine	field	ImporterMetadata	id		script
+acacia-asset	Acacia.Engine	field	ImporterMetadata	package		script
+acacia-asset	Acacia.Engine	field	ImporterMetadata	stage		script
+acacia-asset	Acacia.Engine	fn		invoke_importer	mods=asset,import_action|fallible	script
+acacia-asset	Acacia.Engine	method	AssetKey	as_str	self	script
+acacia-asset	Acacia.Engine	method	AssetKey	builtin	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	AssetKey	deterministic_id	self	script
+acacia-asset	Acacia.Engine	method	AssetKey	fragment	self|fallible	script
+acacia-asset	Acacia.Engine	method	AssetKey	is_editor_only	self	script
+acacia-asset	Acacia.Engine	method	AssetKey	package	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	AssetKey	package_name	self|fallible	script
+acacia-asset	Acacia.Engine	method	AssetKey	parse	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	AssetKey	path_without_scheme	self	script
+acacia-asset	Acacia.Engine	method	AssetKey	project	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	AssetKey	scheme	self	script
+acacia-asset	Acacia.Engine	method	AssetKey	subasset_id	self|fallible	script
+acacia-asset	Acacia.Engine	method	AssetKey	with_subasset	self|fallible	script
+acacia-asset	Acacia.Engine	method	AssetRegistryError	import_field	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportAnalysis	action_variant	self	script
+acacia-asset	Acacia.Engine	method	ImportAnalysis	asset_dependencies	self	script
+acacia-asset	Acacia.Engine	method	ImportAnalysis	claimed_sources	self	script
+acacia-asset	Acacia.Engine	method	ImportAnalysis	new	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImportAnalysis	resolved_asset_references	self	script
+acacia-asset	Acacia.Engine	method	ImportAnalysis	source_inputs	self	script
+acacia-asset	Acacia.Engine	method	ImportAnalysis	validate_for	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportAnalysis	with_action_variant	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportAnalysis	with_asset_dependencies	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportAnalysis	with_claimed_sources	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportAnalysis	with_resolved_asset_reference_map	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportAnalysis	with_resolved_asset_references	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportAnalysis	with_source_inputs	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportAnalyzeRequest	asset_id	self	script
+acacia-asset	Acacia.Engine	method	ImportAnalyzeRequest	asset_ids_by_key	self	script
+acacia-asset	Acacia.Engine	method	ImportAnalyzeRequest	asset_root	self	script
+acacia-asset	Acacia.Engine	method	ImportAnalyzeRequest	new	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImportAnalyzeRequest	resolve_asset_reference	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportAnalyzeRequest	settings	self	script
+acacia-asset	Acacia.Engine	method	ImportAnalyzeRequest	source_key	self	script
+acacia-asset	Acacia.Engine	method	ImportAnalyzeRequest	source_path	self	script
+acacia-asset	Acacia.Engine	method	ImportAnalyzeRequest	target	self	script
+acacia-asset	Acacia.Engine	method	ImportAssetDependency	asset_id	self	script
+acacia-asset	Acacia.Engine	method	ImportAssetDependency	new	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImportAssetDependency	object_sha256	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportAssetDependency	references	self	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	asset_dependencies	self	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	asset_id	self	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	asset_root	self	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	identity	self	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	importer	self	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	new	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	output_dir	self	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	output_path	self	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	read_asset_dependency	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	resolve_asset_reference	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	settings	self	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	source_inputs	self	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	source_key	self	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	source_path	self	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	subasset_id	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	target	self	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	validate_result	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportExecuteRequest	with_dependency_objects	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportPrimaryInput	asset_id	self	script
+acacia-asset	Acacia.Engine	method	ImportPrimaryInput	content_sha256	self	script
+acacia-asset	Acacia.Engine	method	ImportPrimaryInput	new	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImportPrimaryInput	source_key	self	script
+acacia-asset	Acacia.Engine	method	ImportProgressSink	is_cancelled	trait	script
+acacia-asset	Acacia.Engine	method	ImportProgressSink	report	trait	script
+acacia-asset	Acacia.Engine	method	ImportProgressUpdate	new	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImportResult	single	assoc	script
+acacia-asset	Acacia.Engine	method	ImportSourceInput	content_sha256	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImportSourceInput	is_claimed	self	script
+acacia-asset	Acacia.Engine	method	ImportSourceInput	new	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImportSourceInput	source_key	self	script
+acacia-asset	Acacia.Engine	method	ImportTarget	architecture	self	script
+acacia-asset	Acacia.Engine	method	ImportTarget	cache_key	self	script
+acacia-asset	Acacia.Engine	method	ImportTarget	editor	assoc	script
+acacia-asset	Acacia.Engine	method	ImportTarget	for_role	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImportTarget	max_texture_size	self	script
+acacia-asset	Acacia.Engine	method	ImportTarget	new	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImportTarget	platform	self	script
+acacia-asset	Acacia.Engine	method	ImportTarget	role	self	script
+acacia-asset	Acacia.Engine	method	ImportTarget	sha256	self	script
+acacia-asset	Acacia.Engine	method	ImportTarget	standard	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImportTarget	texture_format	self	script
+acacia-asset	Acacia.Engine	method	Importer	analyze	trait|fallible	script
+acacia-asset	Acacia.Engine	method	Importer	execute	trait|fallible	script
+acacia-asset	Acacia.Engine	method	Importer	metadata	trait	script
+acacia-asset	Acacia.Engine	method	Importer	settings_schema	trait	script
+acacia-asset	Acacia.Engine	method	Importer	validate_settings	trait|fallible	script
+acacia-asset	Acacia.Engine	method	ImporterMetadata	new	assoc	script
+acacia-asset	Acacia.Engine	method	ImporterSettingField	boolean	assoc	script
+acacia-asset	Acacia.Engine	method	ImporterSettingField	choice	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImporterSettingField	default_value	self	script
+acacia-asset	Acacia.Engine	method	ImporterSettingField	float	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImporterSettingField	integer	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImporterSettingField	new	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImporterSettingField	optional	assoc	script
+acacia-asset	Acacia.Engine	method	ImporterSettingField	setting_type	self	script
+acacia-asset	Acacia.Engine	method	ImporterSettingType	choice	assoc	script
+acacia-asset	Acacia.Engine	method	ImporterSettingType	optional_default	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImporterSettingType	value_type	self	script
+acacia-asset	Acacia.Engine	method	ImporterSettings	canonical_bytes	self	script
+acacia-asset	Acacia.Engine	method	ImporterSettings	empty	assoc	script
+acacia-asset	Acacia.Engine	method	ImporterSettings	get	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImporterSettings	new	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImporterSettings	values	self	script
+acacia-asset	Acacia.Engine	method	ImporterSettingsSchema	defaults	self	script
+acacia-asset	Acacia.Engine	method	ImporterSettingsSchema	editable_fields	self	script
+acacia-asset	Acacia.Engine	method	ImporterSettingsSchema	empty	assoc	script
+acacia-asset	Acacia.Engine	method	ImporterSettingsSchema	fields	self	script
+acacia-asset	Acacia.Engine	method	ImporterSettingsSchema	materialize_optional_defaults	self|fallible	script
+acacia-asset	Acacia.Engine	method	ImporterSettingsSchema	new	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImporterSettingsSchema	new_versioned	assoc|fallible	script
+acacia-asset	Acacia.Engine	method	ImporterSettingsSchema	validate	self|fallible	script
+acacia-asset	Acacia.Engine	struct	AssetKey			script
+acacia-asset	Acacia.Engine	struct	ImportAnalysis			script
+acacia-asset	Acacia.Engine	struct	ImportAnalyzeRequest			script
+acacia-asset	Acacia.Engine	struct	ImportAssetDependency			script
+acacia-asset	Acacia.Engine	struct	ImportExecuteRequest			script
+acacia-asset	Acacia.Engine	struct	ImportOutput		pub_fields=asset_id,subasset,type_name,output_path,dependencies	script
+acacia-asset	Acacia.Engine	struct	ImportPrimaryInput			script
+acacia-asset	Acacia.Engine	struct	ImportProgressUpdate		pub_fields=stage,completed,total	script
+acacia-asset	Acacia.Engine	struct	ImportResult		pub_fields=outputs	script
+acacia-asset	Acacia.Engine	struct	ImportSourceInput			script
+acacia-asset	Acacia.Engine	struct	ImportTarget			script
+acacia-asset	Acacia.Engine	struct	ImportValidateSettingsRequest		pub_fields=settings	script
+acacia-asset	Acacia.Engine	struct	ImporterMetadata		pub_fields=id,algorithm_version,package,extensions,stage	script
+acacia-asset	Acacia.Engine	struct	ImporterSettingField			script
+acacia-asset	Acacia.Engine	struct	ImporterSettings			script
+acacia-asset	Acacia.Engine	struct	ImporterSettingsSchema			script
+acacia-asset	Acacia.Engine	trait	ImportProgressSink			script
+acacia-asset	Acacia.Engine	trait	Importer			script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	Duplicate	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	IO	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	Import	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	ImportField	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	ImportRecoveryPending	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	ImportWriteFenceAcquire	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	ImportWriteFenceBusy	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	ImportWriteFenceOpen	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	ImportWriterLeaseAcquire	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	ImportWriterLeaseOpen	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	ImportWriterLeaseResolve	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	InvalidAssetKey	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	InvalidImportSourcePath	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	ManifestOutputRejected	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	NotFound	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	Toml	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	TomlSer	data	script
+acacia-asset	Acacia.Engine	variant	AssetRegistryError	UnsupportedSchema	data	script
+acacia-asset	Acacia.Engine	variant	ImportAnalysisError	ClaimedSourceNotDeclared	data	script
+acacia-asset	Acacia.Engine	variant	ImportAnalysisError	DuplicateAssetDependency	data	script
+acacia-asset	Acacia.Engine	variant	ImportAnalysisError	DuplicateClaimedSource	data	script
+acacia-asset	Acacia.Engine	variant	ImportAnalysisError	DuplicateSourceInput	data	script
+acacia-asset	Acacia.Engine	variant	ImportAnalysisError	EmptyResolvedAssetReference	unit	script
+acacia-asset	Acacia.Engine	variant	ImportAnalysisError	InvalidFilesystemInput	data	script
+acacia-asset	Acacia.Engine	variant	ImportAnalysisError	NonCanonicalActionVariant	unit	script
+acacia-asset	Acacia.Engine	variant	ImportAnalysisError	ReferenceDependencyNotDeclared	data	script
+acacia-asset	Acacia.Engine	variant	ImportAnalysisError	ResolvedReferenceMismatch	data	script
+acacia-asset	Acacia.Engine	variant	ImportAnalysisError	SourceDependsOnItself	data	script
+acacia-asset	Acacia.Engine	variant	ImportAnalysisError	UnknownAssetDependency	data	script
+acacia-asset	Acacia.Engine	variant	ImportAnalysisError	UnresolvedAssetReference	data	script
+acacia-asset	Acacia.Engine	variant	ImportStage	Aggregate	unit	script
+acacia-asset	Acacia.Engine	variant	ImportStage	Source	unit	script
+acacia-asset	Acacia.Engine	variant	ImporterRequest	Analyze	data	script
+acacia-asset	Acacia.Engine	variant	ImporterRequest	Execute	data	script
+acacia-asset	Acacia.Engine	variant	ImporterRequest	ValidateSettings	data	script
+acacia-asset	Acacia.Engine	variant	ImporterResponse	Analyzed	data	script
+acacia-asset	Acacia.Engine	variant	ImporterResponse	Executed	data	script
+acacia-asset	Acacia.Engine	variant	ImporterResponse	SettingsValidated	unit	script
+acacia-asset	Acacia.Engine	variant	ImporterSettingType	Array	data	script
+acacia-asset	Acacia.Engine	variant	ImporterSettingType	Boolean	unit	script
+acacia-asset	Acacia.Engine	variant	ImporterSettingType	Choice	data	script
+acacia-asset	Acacia.Engine	variant	ImporterSettingType	Float	data	script
+acacia-asset	Acacia.Engine	variant	ImporterSettingType	Integer	data	script
+acacia-asset	Acacia.Engine	variant	ImporterSettingType	Map	data	script
+acacia-asset	Acacia.Engine	variant	ImporterSettingType	Object	data	script
+acacia-asset	Acacia.Engine	variant	ImporterSettingType	Optional	data	script
+acacia-asset	Acacia.Engine	variant	ImporterSettingType	String	unit	script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ImportField	field		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ImportField	message		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ImportRecoveryPending	path		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ImportWriteFenceAcquire	path		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ImportWriteFenceAcquire	source		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ImportWriteFenceBusy	path		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ImportWriteFenceOpen	path		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ImportWriteFenceOpen	source		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ImportWriterLeaseAcquire	path		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ImportWriterLeaseAcquire	source		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ImportWriterLeaseOpen	path		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ImportWriterLeaseOpen	source		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ImportWriterLeaseResolve	project_root		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ImportWriterLeaseResolve	source		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::InvalidImportSourcePath	asset_root		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::InvalidImportSourcePath	source_path		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ManifestOutputRejected	cause		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ManifestOutputRejected	object_path		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ManifestOutputRejected	object_sha256		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ManifestOutputRejected	source_key		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ManifestOutputRejected	stage		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ManifestOutputRejected	target_key		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::ManifestOutputRejected	target_role		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::UnsupportedSchema	expected		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::UnsupportedSchema	kind		script
+acacia-asset	Acacia.Engine	variant_field	AssetRegistryError::UnsupportedSchema	version		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::ClaimedSourceNotDeclared	path		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::DuplicateAssetDependency	asset_id		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::DuplicateClaimedSource	path		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::DuplicateSourceInput	path		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::InvalidFilesystemInput	asset_root		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::InvalidFilesystemInput	path		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::InvalidFilesystemInput	reason		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::ReferenceDependencyNotDeclared	asset_id		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::ReferenceDependencyNotDeclared	reference		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::ResolvedReferenceMismatch	declared		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::ResolvedReferenceMismatch	reference		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::ResolvedReferenceMismatch	resolved		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::SourceDependsOnItself	asset_id		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::UnknownAssetDependency	asset_id		script
+acacia-asset	Acacia.Engine	variant_field	ImportAnalysisError::UnresolvedAssetReference	reference		script
+acacia-asset	Acacia.Engine	variant_field	ImporterSettingType::Array	element		script
+acacia-asset	Acacia.Engine	variant_field	ImporterSettingType::Choice	values		script
+acacia-asset	Acacia.Engine	variant_field	ImporterSettingType::Float	maximum		script
+acacia-asset	Acacia.Engine	variant_field	ImporterSettingType::Float	minimum		script
+acacia-asset	Acacia.Engine	variant_field	ImporterSettingType::Integer	maximum		script
+acacia-asset	Acacia.Engine	variant_field	ImporterSettingType::Integer	minimum		script
+acacia-asset	Acacia.Engine	variant_field	ImporterSettingType::Map	value		script
+acacia-asset	Acacia.Engine	variant_field	ImporterSettingType::Object	fields		script
+acacia-asset	Acacia.Engine	variant_field	ImporterSettingType::Optional	default		script
+acacia-asset	Acacia.Engine	variant_field	ImporterSettingType::Optional	value		script
 acacia-audio	Acacia.Engine	const	AudioBackend	ALL		script
 acacia-audio	Acacia.Engine	const	AudioEffectKind	ALL		script
 acacia-audio	Acacia.Engine	const	Fade	NONE		script
@@ -218,6 +467,7 @@ acacia-audio	Acacia.Engine	data_enum	AudioEffectConfig			script
 acacia-audio	Acacia.Engine	data_enum	AudioEffectParameterShape			script
 acacia-audio	Acacia.Engine	data_enum	AudioEffectParameterValue			script
 acacia-audio	Acacia.Engine	data_enum	AudioNotice			script
+acacia-audio	Acacia.Engine	data_enum	AudioPlacement			script
 acacia-audio	Acacia.Engine	data_enum	AudioScheduledTime			script
 acacia-audio	Acacia.Engine	data_enum	MidiFileEventKind			script
 acacia-audio	Acacia.Engine	data_enum	Quantization			script
@@ -234,7 +484,6 @@ acacia-audio	Acacia.Engine	enum	AudioInputProcessingMode			script
 acacia-audio	Acacia.Engine	enum	AudioInputProcessingState			script
 acacia-audio	Acacia.Engine	enum	AudioMemoryCategory			script
 acacia-audio	Acacia.Engine	enum	AudioOutputMode			script
-acacia-audio	Acacia.Engine	enum	AudioPlacement			script
 acacia-audio	Acacia.Engine	enum	AudioPlaybackState			script
 acacia-audio	Acacia.Engine	enum	AudioRenderState			script
 acacia-audio	Acacia.Engine	enum	AudioSessionState			script
@@ -597,11 +846,15 @@ acacia-audio	Acacia.Engine	method	AudioEffectProcessor	tail_samples_with_params	
 acacia-audio	Acacia.Engine	method	AudioEffectProcessor	write_snapshot	trait|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	close_all	self	script
 acacia-audio	Acacia.Engine	method	AudioInput	error	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioInput	managed_session	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioInput	managed_session_mut	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	new	assoc	script
 acacia-audio	Acacia.Engine	method	AudioInput	open	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	permission	self	script
 acacia-audio	Acacia.Engine	method	AudioInput	processing_capabilities	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	AudioInput	release_managed	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	request_permission	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioInput	retain_managed	self	script
 acacia-audio	Acacia.Engine	method	AudioInput	take_permission_change	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioInput	track	self	script
 acacia-audio	Acacia.Engine	method	AudioInput	watch	self|fallible	script
@@ -642,6 +895,8 @@ acacia-audio	Acacia.Engine	method	AudioMixer	bus_volume	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	buses	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	cancel_automation	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	clear_sidechain	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	constant_q	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	constant_q_running	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	deactivate_snapshot	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	effect	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	effect_cost	self|fallible	script
@@ -665,9 +920,14 @@ acacia-audio	Acacia.Engine	method	AudioMixer	modulator	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	modulator_handle	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	move_effect	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	new	assoc|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	onset	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	onset_running	self	script
+acacia-audio	Acacia.Engine	method	AudioMixer	poll_onset	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	preset_load_state	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	processors	self	script
+acacia-audio	Acacia.Engine	method	AudioMixer	read_constant_q	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	read_loudness_histogram	self	script
+acacia-audio	Acacia.Engine	method	AudioMixer	read_spectrum	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	reap_pcm	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	register_snapshot	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	release_modulator	self|fallible	script
@@ -680,6 +940,7 @@ acacia-audio	Acacia.Engine	method	AudioMixer	reset_costs	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	reset_effect_cost	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	reset_envelope	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	reset_loudness	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	reset_onset	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	restart_modulator	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	sample_rate	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	schedule_automation	self|fallible	script
@@ -701,12 +962,21 @@ acacia-audio	Acacia.Engine	method	AudioMixer	set_sidechain	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	set_vca_volume	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	snapshot	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	snapshot_active	self	script
+acacia-audio	Acacia.Engine	method	AudioMixer	spectrum	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	spectrum_running	self	script
+acacia-audio	Acacia.Engine	method	AudioMixer	start_constant_q	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	start_envelope	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	start_loudness	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	start_onset	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	start_recording	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	start_spectrum	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	stop_constant_q	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	stop_envelope	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	stop_loudness	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	stop_onset	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	stop_spectrum	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	subscribe_pcm	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	update_impulse_responses	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	update_snapshots	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	vca_volume	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	vcas	self	script
@@ -922,6 +1192,8 @@ acacia-audio	Acacia.Engine	method	AudioState	time_stretch	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioState	time_stretch_lookahead_frames	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioState	trigger_graph	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioState	try_send	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioState	update_impulse_responses	self	script
+acacia-audio	Acacia.Engine	method	AudioState	update_room_reflections	self	script
 acacia-audio	Acacia.Engine	method	AudioState	voice_ambisonic_options	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioState	voice_effect_latency_frames	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioState	voice_geometry_occlusion	self|fallible	script
@@ -1182,6 +1454,10 @@ acacia-audio	Acacia.Engine	variant	AudioNotice	SessionStateChanged	data	script
 acacia-audio	Acacia.Engine	variant	AudioNotice	Subdivision	data	script
 acacia-audio	Acacia.Engine	variant	AudioOutputMode	Manual	unit	script
 acacia-audio	Acacia.Engine	variant	AudioOutputMode	Realtime	unit	script
+acacia-audio	Acacia.Engine	variant	AudioPlacement	At2D	data	script
+acacia-audio	Acacia.Engine	variant	AudioPlacement	At3D	data	script
+acacia-audio	Acacia.Engine	variant	AudioPlacement	Attached2D	data	script
+acacia-audio	Acacia.Engine	variant	AudioPlacement	Attached3D	data	script
 acacia-audio	Acacia.Engine	variant	AudioPlaybackState	Inactive	unit	script
 acacia-audio	Acacia.Engine	variant	AudioPlaybackState	Paused	unit	script
 acacia-audio	Acacia.Engine	variant	AudioPlaybackState	Playing	unit	script
@@ -2024,10 +2300,22 @@ acacia-curve	Acacia.Engine	variant_field	Ease::Steps	count		script
 acacia-curve	Acacia.Engine	variant_field	Ease::Steps	position		script
 acacia-dylib	Acacia.Engine	const		EDITOR_SERVICE	mods=abi,dylib	script
 acacia-dylib	Acacia.Engine	const		EDITOR_SERVICE_VERSION	mods=abi,dylib	script
+acacia-dylib	Acacia.Engine	const		NATIVE_IMPORTER_ABI	mods=dylib,native_importer	script
 acacia-dylib	Acacia.Engine	const		PLUGIN_OK	mods=abi,dylib	script
 acacia-dylib	Acacia.Engine	field	EditorService	add_command		script
 acacia-dylib	Acacia.Engine	field	EditorService	call		script
 acacia-dylib	Acacia.Engine	field	EditorService	subscribe		script
+acacia-dylib	Acacia.Engine	field	NativeBytes	data		script
+acacia-dylib	Acacia.Engine	field	NativeBytes	len		script
+acacia-dylib	Acacia.Engine	field	NativeImporterDeclaration	declaration		script
+acacia-dylib	Acacia.Engine	field	NativeImporterDeclaration	invoke		script
+acacia-dylib	Acacia.Engine	field	NativeImporterManifest	abi_version		script
+acacia-dylib	Acacia.Engine	field	NativeImporterManifest	importer_count		script
+acacia-dylib	Acacia.Engine	field	NativeImporterManifest	importers		script
+acacia-dylib	Acacia.Engine	field	NativeImporterManifest	release_response		script
+acacia-dylib	Acacia.Engine	field	NativeImporterResponse	context		script
+acacia-dylib	Acacia.Engine	field	NativeImporterResponse	payload		script
+acacia-dylib	Acacia.Engine	field	NativeImporterResponse	status		script
 acacia-dylib	Acacia.Engine	field	PluginExport	function		script
 acacia-dylib	Acacia.Engine	field	PluginExport	name		script
 acacia-dylib	Acacia.Engine	field	PluginExport	signature		script
@@ -2037,7 +2325,14 @@ acacia-dylib	Acacia.Engine	field	PluginHost	set_error		script
 acacia-dylib	Acacia.Engine	field	PluginHost	struct_size		script
 acacia-dylib	Acacia.Engine	fn		set_last_error	mods=dylib,last_error	script
 acacia-dylib	Acacia.Engine	macro		export_plugin		script
+acacia-dylib	Acacia.Engine	method	NativeBytes	from_static	assoc	script
+acacia-dylib	Acacia.Engine	method	NativeImporterResponse	failure	assoc	script
+acacia-dylib	Acacia.Engine	method	NativeImporterResponse	success	assoc	script
 acacia-dylib	Acacia.Engine	struct	EditorService		pub_fields=subscribe,add_command,call	script
+acacia-dylib	Acacia.Engine	struct	NativeBytes		pub_fields=data,len	script
+acacia-dylib	Acacia.Engine	struct	NativeImporterDeclaration		pub_fields=declaration,invoke	script
+acacia-dylib	Acacia.Engine	struct	NativeImporterManifest		pub_fields=abi_version,importers,importer_count,release_response	script
+acacia-dylib	Acacia.Engine	struct	NativeImporterResponse		pub_fields=status,payload,context	script
 acacia-dylib	Acacia.Engine	struct	PluginExport		pub_fields=name,function,signature	script
 acacia-dylib	Acacia.Engine	struct	PluginHost		pub_fields=struct_size,abi_version,get_service,set_error	script
 acacia-ecs	Acacia.Engine	attribute		component	derive_helper	script
@@ -5758,10 +6053,12 @@ acacia-ui-api	Acacia.Engine	variant_field	UICollectionChange::Update	fields		scr
 acacia-ui-api	Acacia.Engine	variant_field	UICollectionChange::Update	key		script
 acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	element	self|fallible	script
 acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	instances	self	script
+acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	new	assoc|fallible	script
 acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	source	self	script
 acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	string	self	script
 acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	tables	self	script
 acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	text	self|fallible	script
+acacia-ui-core	Acacia.Engine	method	CompiledUIDocument	to_bytes	self	script
 acacia-ui-core	Acacia.Engine	struct	CascadingStyleSheets		pub_fields=stylesheet	script
 acacia-ui-core	Acacia.Engine	struct	CompiledUIDocument			script
 acacia-ui-mount	Acacia.Engine	enum	CanvasScaleMode			script
@@ -6087,3 +6384,16 @@ acacia-zone	Acacia.Engine	variant_field	ZoneShape3D::ConvexHull	points		script
 acacia-zone	Acacia.Engine	variant_field	ZoneShape3D::Cylinder	half_height		script
 acacia-zone	Acacia.Engine	variant_field	ZoneShape3D::Cylinder	radius		script
 acacia-zone	Acacia.Engine	variant_field	ZoneShape3D::Sphere	radius		script
+glam	Acacia.Engine	struct	Affine2			script
+glam	Acacia.Engine	struct	Affine3A			script
+glam	Acacia.Engine	struct	BVec2			script
+glam	Acacia.Engine	struct	BVec3			script
+glam	Acacia.Engine	struct	IVec2			script
+glam	Acacia.Engine	struct	IVec3			script
+glam	Acacia.Engine	struct	Mat3			script
+glam	Acacia.Engine	struct	Mat4			script
+glam	Acacia.Engine	struct	Quat			script
+glam	Acacia.Engine	struct	UVec2			script
+glam	Acacia.Engine	struct	Vec2			script
+glam	Acacia.Engine	struct	Vec3			script
+glam	Acacia.Engine	struct	Vec4			script

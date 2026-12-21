@@ -7,13 +7,15 @@ use std::path::Path;
 use std::process::Command;
 
 use super::derive_attributes::{self, DeriveAttributeCatalog};
-use super::script_crates::{features_for_crate, target_assembly_for_crate};
+use super::script_crates::{derive_crate_features, features_for_crate, target_assembly_for_crate};
 use super::script_module;
 use super::type_alias;
 
 /// Checked-in Rust public API list consumed by `Acacia.Analyzers`.
+pub mod glam_types;
 mod parser;
 
+use glam_types::{collect_mentioned_glam_types, glam_type_entries};
 use parser::PublicApiParser;
 
 pub const RUST_PUBLIC_API_PATH: &str = ".config/rust-public-api.tsv";
@@ -97,46 +99,71 @@ pub fn generate_tsv(root: &Path) -> Result<String, String> {
     let pins = read_pins(root)?;
     verify_tool_pin(&pins)?;
 
+    let derived_features = derive_crate_features(root)?;
     let script_crates = script_module::discover_script_crates(root)?;
     let attr_catalog = derive_attributes::collect_attribute_catalog(root)?;
     let target_dir = root.join("target/acacia-dev/public-api");
     let mut entries = BTreeSet::new();
     let mut crate_cache: BTreeMap<String, Vec<RustApiEntry>> = BTreeMap::new();
+    let mut raw_cache: BTreeMap<String, String> = BTreeMap::new();
+    let mut mentioned_glam_types = BTreeSet::new();
     let total = script_crates.len();
 
     for (idx, info) in script_crates.iter().enumerate() {
         eprintln!("rust-public-api: [{}/{}] {}", idx + 1, total, info.package);
         let target_assembly = target_assembly_for_crate(&info.package);
-        let features = features_for_crate(&info.package);
-        let raw = run_cargo_public_api(root, &target_dir, &pins.miri_toolchain, &info.package, features)?;
+        let features = features_for_crate(&derived_features, &info.package);
+        let raw = run_cargo_public_api(root, &target_dir, &pins.miri_toolchain, &info.package, &features)?;
         let pub_structs = derive_attributes::collect_pub_struct_field_order(root, &info.package)?;
         let all_crate_entries =
             parse_public_api_output_with_structs(&info.package, target_assembly, &raw, &pub_structs);
         crate_cache.insert(info.package.clone(), all_crate_entries);
-        for entry in parse_script_api_output_with_structs(
+        let script_entries = parse_script_api_output_with_structs(
             &info.package,
             target_assembly,
             &raw,
             &pub_structs,
             &info.exported_names,
             &attr_catalog,
-        ) {
-            entries.insert(entry);
-        }
+        );
+        let script_type_names: BTreeSet<String> = script_entries
+            .iter()
+            .filter(|e| !e.type_name.is_empty())
+            .map(|e| e.type_name.split("::").next().unwrap_or(&e.type_name).to_owned())
+            .collect();
+        mentioned_glam_types.extend(collect_mentioned_glam_types(&raw, &script_type_names));
+        raw_cache.insert(info.package.clone(), raw);
+        entries.extend(script_entries);
     }
 
     for info in &script_crates {
-        expand_foreign_exports(
+        let foreign_glam = expand_foreign_exports(
             root,
             &target_dir,
             &pins.miri_toolchain,
+            &derived_features,
             info,
             &mut crate_cache,
+            &mut raw_cache,
             &mut entries,
         )?;
+        mentioned_glam_types.extend(foreign_glam);
     }
 
-    expand_workspace_type_aliases(root, &target_dir, &pins.miri_toolchain, &mut crate_cache, &mut entries)?;
+    expand_workspace_type_aliases(
+        root,
+        &target_dir,
+        &pins.miri_toolchain,
+        &derived_features,
+        &mut crate_cache,
+        &mut raw_cache,
+        &mut entries,
+    )?;
+
+    if !mentioned_glam_types.is_empty() {
+        eprintln!("rust-public-api: [glam] {} types", mentioned_glam_types.len());
+        entries.extend(glam_type_entries(&mentioned_glam_types));
+    }
 
     Ok(render_tsv(&pins, &entries))
 }
@@ -147,26 +174,37 @@ pub fn generate_all_public_seed_tsv(root: &Path, packages: &[&str]) -> Result<St
     let pins = read_pins(root)?;
     verify_tool_pin(&pins)?;
 
+    let derived_features = derive_crate_features(root)?;
     let target_dir = root.join("target/acacia-dev/public-api");
     let mut entries = BTreeSet::new();
     let mut crate_cache: BTreeMap<String, Vec<RustApiEntry>> = BTreeMap::new();
+    let mut raw_cache: BTreeMap<String, String> = BTreeMap::new();
     let total = packages.len();
 
     for (idx, &package) in packages.iter().enumerate() {
         eprintln!("rust-public-api (seed): [{}/{}] {}", idx + 1, total, package);
         let target_assembly = target_assembly_for_crate(package);
-        let features = features_for_crate(package);
-        let raw = run_cargo_public_api(root, &target_dir, &pins.miri_toolchain, package, features)?;
+        let features = features_for_crate(&derived_features, package);
+        let raw = run_cargo_public_api(root, &target_dir, &pins.miri_toolchain, package, &features)?;
         let pub_structs = derive_attributes::collect_pub_struct_field_order(root, package)?;
         let all_crate_entries = parse_public_api_output_with_structs(package, target_assembly, &raw, &pub_structs);
         crate_cache.insert(package.to_owned(), all_crate_entries.clone());
+        raw_cache.insert(package.to_owned(), raw);
         for mut item in all_crate_entries {
             item.is_script_api = true;
             entries.insert(item);
         }
     }
 
-    expand_workspace_type_aliases(root, &target_dir, &pins.miri_toolchain, &mut crate_cache, &mut entries)?;
+    expand_workspace_type_aliases(
+        root,
+        &target_dir,
+        &pins.miri_toolchain,
+        &derived_features,
+        &mut crate_cache,
+        &mut raw_cache,
+        &mut entries,
+    )?;
 
     for attr_entry in derive_attributes::collect_workspace_attributes(root)? {
         entries.insert(attr_entry);
@@ -178,26 +216,36 @@ pub fn generate_all_public_seed_tsv(root: &Path, packages: &[&str]) -> Result<St
 /// Adds the members of every script export that another workspace crate
 /// defines, read from that crate's own listing and filed under the exporting
 /// crate, so a thin crate that re-exports a runtime still lists its API.
+#[expect(clippy::too_many_arguments)]
 fn expand_foreign_exports(
     root: &Path,
     target_dir: &Path,
     toolchain: &str,
+    derived_features: &BTreeMap<String, Vec<String>>,
     info: &script_module::ScriptModuleInfo,
     crate_cache: &mut BTreeMap<String, Vec<RustApiEntry>>,
+    raw_cache: &mut BTreeMap<String, String>,
     entries: &mut BTreeSet<RustApiEntry>,
-) -> Result<(), String> {
+) -> Result<BTreeSet<String>, String> {
     let target_assembly = target_assembly_for_crate(&info.package);
+    let mut glam_types = BTreeSet::new();
     for (name, source) in &info.foreign_sources {
         if !root.join("crates").join(source).join("src/lib.rs").is_file() {
             continue;
         }
         if !crate_cache.contains_key(source) {
             eprintln!("rust-public-api: [foreign-export] {source}");
-            let raw = run_cargo_public_api(root, target_dir, toolchain, source, features_for_crate(source))?;
+            let features = features_for_crate(derived_features, source);
+            let raw = run_cargo_public_api(root, target_dir, toolchain, source, &features)?;
             let pub_structs = derive_attributes::collect_pub_struct_field_order(root, source)?;
             let parsed =
                 parse_public_api_output_with_structs(source, target_assembly_for_crate(source), &raw, &pub_structs);
             crate_cache.insert(source.clone(), parsed);
+            raw_cache.insert(source.clone(), raw);
+        }
+        let exported_set = BTreeSet::from([name.clone()]);
+        if let Some(raw) = raw_cache.get(source) {
+            glam_types.extend(collect_mentioned_glam_types(raw, &exported_set));
         }
         let variant_prefix = format!("{name}::");
         for member in &crate_cache[source] {
@@ -210,14 +258,16 @@ fn expand_foreign_exports(
             }
         }
     }
-    Ok(())
+    Ok(glam_types)
 }
 
 fn expand_workspace_type_aliases(
     root: &Path,
     target_dir: &Path,
     toolchain: &str,
+    derived_features: &BTreeMap<String, Vec<String>>,
     crate_cache: &mut BTreeMap<String, Vec<RustApiEntry>>,
+    raw_cache: &mut BTreeMap<String, String>,
     entries: &mut BTreeSet<RustApiEntry>,
 ) -> Result<(), String> {
     type_alias::expand_type_aliases_with_provider(entries, |pkg| {
@@ -229,11 +279,12 @@ fn expand_workspace_type_aliases(
         }
         eprintln!("rust-public-api: [alias-target] {pkg}");
         let target_assembly = target_assembly_for_crate(pkg);
-        let features = features_for_crate(pkg);
-        let raw = run_cargo_public_api(root, target_dir, toolchain, pkg, features)?;
+        let features = features_for_crate(derived_features, pkg);
+        let raw = run_cargo_public_api(root, target_dir, toolchain, pkg, &features)?;
         let pub_structs = derive_attributes::collect_pub_struct_field_order(root, pkg)?;
         let parsed = parse_public_api_output_with_structs(pkg, target_assembly, &raw, &pub_structs);
         crate_cache.insert(pkg.to_owned(), parsed.clone());
+        raw_cache.insert(pkg.to_owned(), raw);
         Ok(Some(parsed))
     })
 }
@@ -291,7 +342,7 @@ pub fn check_freshness(root: &Path) -> Result<(), String> {
     ))
 }
 
-fn run_cargo_public_api(
+pub(super) fn run_cargo_public_api(
     root: &Path,
     target_dir: &Path,
     toolchain: &str,
@@ -302,7 +353,7 @@ fn run_cargo_public_api(
     cmd.current_dir(root)
         .env("RUSTUP_TOOLCHAIN", toolchain)
         .env("CARGO_TARGET_DIR", target_dir)
-        .args(["-sss", "--color=never", "-p", package]);
+        .args(["-sss", "--color=never", "-p", package, "--no-default-features"]);
     if !features.is_empty() {
         cmd.args(["--features", features]);
     }
@@ -433,12 +484,12 @@ fn entry(
 }
 
 /// Returns true when a `cargo-public-api` path is exported through `<crate>::script::...`.
-fn is_script_module_path(path: &str) -> bool {
+pub(super) fn is_script_module_path(path: &str) -> bool {
     let segs = split_path_segments(path);
     segs.len() >= 3 && strip_generics(segs[1]) == "script"
 }
 
-fn is_script_decl_path(rest: &str) -> bool {
+pub(super) fn is_script_decl_path(rest: &str) -> bool {
     let end = find_single_colon(rest).unwrap_or(rest.len());
     let head = rest[..end]
         .split(['=', '{', ';', ' ', '('])
@@ -448,11 +499,11 @@ fn is_script_decl_path(rest: &str) -> bool {
     is_script_module_path(head)
 }
 
-fn is_excluded_type(name: &str) -> bool {
+pub(super) fn is_excluded_type(name: &str) -> bool {
     name.starts_with("Ffi") || name.ends_with("Ffi") || name == "NativeMethods"
 }
 
-fn strip_leading_attrs(mut line: &str) -> &str {
+pub(super) fn strip_leading_attrs(mut line: &str) -> &str {
     loop {
         if let Some(rest) = line.strip_prefix("#[")
             && let Some(end) = rest.find("] ")
@@ -464,7 +515,7 @@ fn strip_leading_attrs(mut line: &str) -> &str {
     }
 }
 
-fn strip_fn_prefix(line: &str) -> Option<&str> {
+pub(super) fn strip_fn_prefix(line: &str) -> Option<&str> {
     let mut rest = line.strip_prefix("pub ")?;
     loop {
         if let Some(next) = rest.strip_prefix("const ") {
@@ -482,7 +533,7 @@ fn strip_fn_prefix(line: &str) -> Option<&str> {
     rest.strip_prefix("fn ")
 }
 
-fn is_trait_impl_header(line: &str) -> bool {
+pub(super) fn is_trait_impl_header(line: &str) -> bool {
     let mut depth = 0usize;
     let bytes = line.as_bytes();
     for (idx, &byte) in bytes.iter().enumerate() {
@@ -496,7 +547,7 @@ fn is_trait_impl_header(line: &str) -> bool {
     false
 }
 
-fn split_fn_signature(rest: &str) -> (&str, &str) {
+pub(super) fn split_fn_signature(rest: &str) -> (&str, &str) {
     match find_top_level_paren(rest) {
         Some(idx) => (rest[..idx].trim(), &rest[idx + 1..]),
         None => (rest.trim(), ""),
@@ -516,7 +567,7 @@ fn takes_self(params: &str) -> bool {
     receiver.strip_prefix("mut ").unwrap_or(receiver).starts_with("self")
 }
 
-fn find_top_level_paren(rest: &str) -> Option<usize> {
+pub(super) fn find_top_level_paren(rest: &str) -> Option<usize> {
     let mut depth = 0usize;
     for (idx, ch) in rest.char_indices() {
         match ch {
@@ -588,7 +639,7 @@ fn free_item_module_home(path: &str) -> Option<String> {
     (!home.is_empty()).then(|| home.to_owned())
 }
 
-fn find_single_colon(text: &str) -> Option<usize> {
+pub(super) fn find_single_colon(text: &str) -> Option<usize> {
     let bytes = text.as_bytes();
     let mut depth = 0usize;
     let mut idx = 0usize;
@@ -610,7 +661,7 @@ fn find_single_colon(text: &str) -> Option<usize> {
     None
 }
 
-fn strip_generics(segment: &str) -> &str {
+pub(super) fn strip_generics(segment: &str) -> &str {
     segment.split('<').next().unwrap_or(segment).trim()
 }
 
@@ -640,7 +691,7 @@ pub(super) fn split_path_segments(path: &str) -> Vec<&str> {
     segments
 }
 
-fn last_type_ident(rest: &str) -> Option<String> {
+pub(super) fn last_type_ident(rest: &str) -> Option<String> {
     let end = find_single_colon(rest).unwrap_or(rest.len());
     let head = rest[..end]
         .split(['=', '{', ';', ' ', '('])
@@ -652,7 +703,7 @@ fn last_type_ident(rest: &str) -> Option<String> {
     (!last.is_empty()).then(|| last.to_owned())
 }
 
-fn last_ident(path: &str) -> Option<String> {
+pub(super) fn last_ident(path: &str) -> Option<String> {
     let segs = split_path_segments(path);
     let last = strip_generics(segs.last()?);
     (!last.is_empty()).then(|| last.to_owned())
@@ -661,7 +712,7 @@ fn last_ident(path: &str) -> Option<String> {
 /// Splits `a::b::Type<T>::member<U>` into `(Type, member)` when the second-to-last
 /// segment starts with an uppercase letter (a type or trait). Returns `None` for
 /// module-level items like `a::b::free_fn`.
-fn split_owner_and_member(path: &str) -> Option<(String, String)> {
+pub(super) fn split_owner_and_member(path: &str) -> Option<(String, String)> {
     let segs = split_path_segments(path);
     if segs.len() < 2 {
         return None;
