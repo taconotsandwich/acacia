@@ -9,14 +9,14 @@ fn builtin_tooltip_and_picker_use_fixed_ua_defaults_and_refuse_author_hooks() {
     let dom = TestDom::single("button");
     let button_style = StyleResolver::resolve(
         &dom,
-        0,
+        ent(0),
         None,
         &[],
         StyleContext::on(MediaEnvironment::default()),
     );
     let default = StyleResolver::resolve_builtin_tooltip(
         &dom,
-        0,
+        ent(0),
         true,
         &button_style,
         StyleContext::on(MediaEnvironment::default()),
@@ -33,7 +33,7 @@ fn builtin_tooltip_and_picker_use_fixed_ua_defaults_and_refuse_author_hooks() {
     assert_eq!(
         StyleResolver::resolve_builtin_tooltip(
             &dom,
-            0,
+            ent(0),
             false,
             &button_style,
             StyleContext::on(MediaEnvironment::default()),
@@ -44,7 +44,7 @@ fn builtin_tooltip_and_picker_use_fixed_ua_defaults_and_refuse_author_hooks() {
     assert_eq!(
         StyleResolver::resolve_builtin_picker(
             &dom,
-            0,
+            ent(0),
             true,
             &button_style,
             StyleContext::on(MediaEnvironment::default()),
@@ -55,7 +55,7 @@ fn builtin_tooltip_and_picker_use_fixed_ua_defaults_and_refuse_author_hooks() {
     assert_eq!(
         StyleResolver::resolve_builtin_picker(
             &dom,
-            0,
+            ent(0),
             false,
             &button_style,
             StyleContext::on(MediaEnvironment::default()),

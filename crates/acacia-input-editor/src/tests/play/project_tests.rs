@@ -84,6 +84,8 @@ input { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
         app.add_plugin(acacia_ui::UIPlugin);
         let canvas = app.world.lookup_by_id(node).unwrap();
         let mounted = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(
+            &mut app.world,
+            canvas,
             &document,
             None,
             acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
@@ -133,7 +135,8 @@ input { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
         let canvas = play.world().lookup_by_id(node).unwrap();
         let store = play.world().resource::<UIDocumentStore>();
         let mounted = store.get(canvas).unwrap();
-        assert!(presentation_checked(mounted, mounted.element_handle("choice").unwrap()).unwrap());
+        let element = mounted.element_handle(play.world(), "choice").unwrap();
+        assert!(presentation_checked(play.world(), mounted, element).unwrap());
     }
     perform(&mut backend, acacia_test::UITestAction::ExpectChecked { value: true }).unwrap();
     assert!(

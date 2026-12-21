@@ -8,7 +8,7 @@ fn css_load_system_drops_unresolvable_pending_key() {
 
     let entity = world.spawn();
     let doc = empty_doc(Vec::new());
-    let mut state = build_test_state(&doc, None);
+    let mut state = crate::test_support::systems::build_test_state_on(&mut world, entity, &doc, None);
     state.pending_css_keys = vec!["missing/theme.css".to_string()];
     state.pending_css_keys.reserve(4);
     let capacity = state.pending_css_keys.capacity();
@@ -45,11 +45,12 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
 
     let entity = world.spawn();
     let doc = empty_doc(Vec::new());
-    let mut state = build_test_state(&doc, None);
+    let mut state = crate::test_support::systems::build_test_state_on(&mut world, entity, &doc, None);
     // Start with no dirty flags so the restyle dirtying is observable.
-    state.for_each_live_node_mut(|mut node| {
-        node.clear_dirty(DirtyFlags::all());
-    });
+    let all: Vec<Entity> = UIWorldViews::new(&world).tree(&state).pre_order().collect();
+    for node in all {
+        state.clear_dirty(&mut world, node, DirtyFlags::all());
+    }
     let inline_count = state.stylesheets.len();
     state.css_handles.push(handle);
     world
@@ -72,12 +73,9 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
         "loaded handle should remain bound for external stylesheet hot reload"
     );
     assert!(
-        state
-            .view()
-            .live_node(state.root())
-            .unwrap()
-            .state()
-            .dirty
+        UIWorldViews::new(&world)
+            .tree(state)
+            .dirty(state.root())
             .contains(DirtyFlags::STYLE_DIRTY),
         "root should be marked STYLE_DIRTY so styles re-resolve"
     );
@@ -95,7 +93,8 @@ fn css_restyle_system_replaces_mounted_sheet_after_asset_reload() {
     world.register_event::<acacia_loader::AssetEvent>();
     world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
-    let mut state = build_test_state(&empty_doc(Vec::new()), None);
+    let mut state =
+        crate::test_support::systems::build_test_state_on(&mut world, entity, &empty_doc(Vec::new()), None);
     state.css_handles.push(handle);
     world
         .resource_mut::<UIDocumentStore>()
@@ -128,12 +127,9 @@ fn css_restyle_system_replaces_mounted_sheet_after_asset_reload() {
     );
     assert_eq!(state.stylesheets[inline], replacement);
     assert!(
-        state
-            .view()
-            .live_node(state.root())
-            .unwrap()
-            .state()
-            .dirty
+        UIWorldViews::new(&world)
+            .tree(state)
+            .dirty(state.root())
             .contains(DirtyFlags::STYLE_DIRTY),
         "replacing an external sheet should restyle the mounted canvas"
     );
@@ -147,11 +143,12 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
     let handle = server.load_from_bytes::<CascadingStyleSheets>(css_id, b".x { color: red; }");
     let removal_handle = handle.clone();
 
-    let mut state = build_test_state(&empty_doc(Vec::new()), None);
-    state.css_handles.push(handle);
     let mut world = World::new();
     world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
+    let mut state =
+        crate::test_support::systems::build_test_state_on(&mut world, entity, &empty_doc(Vec::new()), None);
+    state.css_handles.push(handle);
     world
         .resource_mut::<UIDocumentStore>()
         .insert(entity, state);
@@ -166,13 +163,12 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
             .len(),
         2
     );
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .for_each_live_node_mut(|mut node| {
-            node.clear_dirty(DirtyFlags::all());
-        });
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        let all: Vec<Entity> = UIWorldViews::new(world).tree(state).pre_order().collect();
+        for node in all {
+            state.clear_dirty(world, node, DirtyFlags::all());
+        }
+    });
 
     assert!(removal_handle.set_missing());
     ui_css_restyle_system(&mut world);
@@ -183,12 +179,9 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
     assert!(state.external_stylesheets.iter().all(Option::is_none));
     assert!(state.css_handles.is_empty());
     assert!(
-        state
-            .view()
-            .live_node(state.root())
-            .unwrap()
-            .state()
-            .dirty
+        UIWorldViews::new(&world)
+            .tree(state)
+            .dirty(state.root())
             .contains(DirtyFlags::STYLE_DIRTY),
         "removing a mounted external sheet must restyle the canvas"
     );
@@ -221,17 +214,22 @@ fn linked_canvas(
     let mut server = AssetServer::new();
     server.register_loader(crate::css_loader::CssLoader);
     let handle = server.load_from_bytes::<CascadingStyleSheets>(acacia_core::AssetId::new(), css);
-    let mut state = build_test_state(&crate::test_support::document(markup), Some("ui/menu.html"));
-    assert_eq!(state.pending_css_keys, ["ui/theme.css"]);
-    state.pending_css_keys.clear();
-    state.css_asset_orders.insert(handle.id(), 0);
-    state.css_handles.push(handle.clone());
 
     let mut world = World::new();
     world.register_event::<acacia_loader::AssetEvent>();
     world.insert_resource(server);
     world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
+    let mut state = crate::test_support::systems::build_test_state_on(
+        &mut world,
+        entity,
+        &crate::test_support::document(markup),
+        Some("ui/menu.html"),
+    );
+    assert_eq!(state.pending_css_keys, ["ui/theme.css"]);
+    state.pending_css_keys.clear();
+    state.css_asset_orders.insert(handle.id(), 0);
+    state.css_handles.push(handle.clone());
     world
         .resource_mut::<UIDocumentStore>()
         .insert(entity, state);
@@ -247,14 +245,12 @@ fn box_size(
     acacia_ui_style::LengthPercentageAuto,
     acacia_ui_style::LengthPercentageAuto,
 ) {
-    let state = world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap();
-    resolve_styles_for_canvas(state, MediaEnvironment::default(), 0.0);
-    let index = state.dom().query_selector("#box").expect("box");
-    let style = state.style(index);
-    (style.width, style.height)
+    crate::test_support::systems::with_canvas_mut(world, entity, |world, state| {
+        resolve_styles_for_canvas(world, state, MediaEnvironment::default(), 0.0);
+        let index = state.query_selector(world, "#box").expect("box");
+        let style = state.style(world, index);
+        (style.width, style.height)
+    })
 }
 
 #[test]
@@ -336,13 +332,11 @@ fn a_sheet_linked_twice_cascades_at_both_links() {
 #[test]
 fn a_restored_snapshot_keeps_each_linked_sheet_at_its_link() {
     let (mut world, entity, _) = linked_canvas(LINK_BETWEEN_STYLES, b".box { width: 20px; }");
-    let state = world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap();
-    let placed = state.stylesheets.clone();
-    let bytes = crate::snapshot::capture(state).unwrap();
-    crate::snapshot::restore(state, &bytes).unwrap();
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        let placed = state.stylesheets.clone();
+        let bytes = crate::snapshot::capture(world, state).unwrap();
+        crate::snapshot::restore(world, state, &bytes).unwrap();
 
-    assert_eq!(state.stylesheets, placed);
+        assert_eq!(state.stylesheets, placed);
+    });
 }

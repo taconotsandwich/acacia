@@ -32,28 +32,30 @@ pub(crate) fn type_field(
     value: &str,
 ) {
     {
-        let mut store = app.world.resources().borrow_mut::<UIDocumentStore>().unwrap();
-        let document = store.get_mut(entity).unwrap();
-        acacia_ui_mount::set_presentation_text(document, source.element, value).unwrap();
-        let mut queue = app
-            .world
-            .resources()
-            .borrow_mut::<acacia_events::EngineEventQueue>()
-            .unwrap();
-        queue.begin_frame();
-        let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
-        let value = stream.push_text(value).unwrap();
-        assert!(stream.push_mounted(
-            document,
-            entity,
-            source.clone(),
-            0,
-            acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
-            acacia_ui_api::UIActionModifiers::EMPTY,
-            acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
-                acacia_ui_api::UIValue::text(value)
-            ))
-        ));
+        UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, document| {
+            acacia_ui_mount::set_presentation_text(world, document, source.node, value).unwrap();
+            let world_ref = &*world;
+            let mut queue = world_ref
+                .resources()
+                .borrow_mut::<acacia_events::EngineEventQueue>()
+                .unwrap();
+            queue.begin_frame();
+            let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
+            let value = stream.push_text(value).unwrap();
+            assert!(stream.push_mounted(
+                world_ref,
+                document,
+                entity,
+                source.clone(),
+                0,
+                acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
+                acacia_ui_api::UIActionModifiers::EMPTY,
+                acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
+                    acacia_ui_api::UIValue::text(value)
+                ))
+            ));
+        })
+        .unwrap();
     }
     while acacia_ui_mount::action_events::dispatch::dispatch_next(&mut app.world).is_some() {}
     run_until_idle(app);
@@ -106,11 +108,11 @@ pub(crate) mod menus {
     pub(crate) fn point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let element = document.element_handle(popup).unwrap();
+        let element = document.element_handle(&app.world, popup).unwrap();
         let element = item
             .map(|key| {
                 document
-                    .collection_item_handle(element, &UISelectionKey::Text(key.into()), "menu-command")
+                    .collection_item_handle(&app.world, element, &UISelectionKey::Text(key.into()), "menu-command")
                     .unwrap()
             })
             .unwrap_or(element);
@@ -136,8 +138,10 @@ pub(crate) mod tooltips {
     /// The words of the tooltip open on `entity`, and its classes, when one is.
     pub(crate) fn shown(app: &App, entity: acacia_core::Entity) -> Option<(String, Vec<String>)> {
         let store = app.world.resource::<UIDocumentStore>();
-        let view = store.get(entity).unwrap().view();
-        let mut open = (0..view.len() as u32)
+        let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+        let view = views.tree(store.get(entity).unwrap());
+        let mut open = view
+            .pre_order()
             .filter(|&node| view.is_open_popup(node) && view.classes(node).iter().any(|class| class == "tooltip"));
         let tooltip = open.next()?;
         assert_eq!(open.next(), None, "one tooltip at a time");
@@ -145,7 +149,7 @@ pub(crate) mod tooltips {
     }
 
     /// The words a tooltip shows.
-    fn words(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
+    fn words(view: acacia_ui_mount::UITreeView<'_, '_>, node: acacia_core::Entity) -> String {
         if view.classes(node).iter().any(|class| class == "tooltip-text") {
             return text(view, node);
         }
@@ -153,7 +157,7 @@ pub(crate) mod tooltips {
     }
 
     /// The text of `node` and everything inside it.
-    fn text(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
+    fn text(view: acacia_ui_mount::UITreeView<'_, '_>, node: acacia_core::Entity) -> String {
         let own = view.text(node).unwrap_or_default().to_owned();
         view.children(node)
             .iter()

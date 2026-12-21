@@ -12,7 +12,7 @@ use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_gpu::GpuDevice;
 use acacia_render::{AcaciaRenderer, FrameTargetDescriptor};
-use {acacia_ui_api::UIElementId, acacia_ui_mount::UIDocumentStore};
+use acacia_ui_mount::UIDocumentStore;
 
 use crate::support;
 
@@ -112,13 +112,13 @@ impl Rig {
     }
 
     /// The shell element `id`, if the shell has one.
-    pub fn element(&self, id: &str) -> Option<UIElementId> {
+    pub fn element(&self, id: &str) -> Option<Entity> {
         let store = self.app.world.resource::<UIDocumentStore>();
-        store.get(self.canvas)?.element_handle(id)
+        store.get(self.canvas)?.element_handle(&self.app.world, id)
     }
 
     /// The center of `element`, where a pointer aims at it.
-    pub fn center(&self, element: UIElementId) -> [f32; 2] {
+    pub fn center(&self, element: Entity) -> [f32; 2] {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).expect("the shell is mounted");
         let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)

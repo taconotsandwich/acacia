@@ -32,16 +32,18 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
     assert!(after.contains("12.5"), "{after}");
     let source = position_source(&app, &thread, entity);
     let displayed = acacia_ui_mount::presentation_text(
+        &app.world,
         app.world.resource::<UIDocumentStore>().get(entity).unwrap(),
-        source.element,
+        source.node,
     )
     .unwrap();
     type_field(&mut app, entity, &source, "not a number");
     submit_field(&mut app, entity, source.clone());
     assert_eq!(
         acacia_ui_mount::presentation_text(
+            &app.world,
             app.world.resource::<UIDocumentStore>().get(entity).unwrap(),
-            source.element
+            source.node
         )
         .unwrap(),
         displayed
@@ -56,8 +58,9 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
     assert_eq!(thread.handle().read().snapshot.selected_node_position, after);
     assert_eq!(
         acacia_ui_mount::presentation_text(
+            &app.world,
             app.world.resource::<UIDocumentStore>().get(entity).unwrap(),
-            source.element
+            source.node
         )
         .unwrap(),
         displayed
@@ -144,10 +147,10 @@ fn a_new_inspector_target_blurs_the_field_and_drops_its_edit() {
     let (field, source) = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let field = document.element_handle("inspector-name").unwrap();
-        let node = document.resolve(field).unwrap();
+        let field = document.element_handle(&app.world, "inspector-name").unwrap();
+        let node = document.resolve(&app.world, field).unwrap();
         assert_eq!(document.focused_node, Some(node), "a click focuses the name");
-        (field, acacia_ui_mount::UIActionSource::new(document, node))
+        (field, acacia_ui_mount::UIActionSource::new(&app.world, document, node))
     };
     type_field(&mut app, entity, &source, "Parked");
     thread.handle().command(|session| session.create_node()).unwrap();
@@ -159,7 +162,7 @@ fn a_new_inspector_target_blurs_the_field_and_drops_its_edit() {
         let document = store.get(entity).unwrap();
         assert_eq!(document.focused_node, None, "the field blurs");
         assert_eq!(
-            acacia_ui_mount::presentation_text(document, field).unwrap(),
+            acacia_ui_mount::presentation_text(&app.world, document, field).unwrap(),
             target.name
         );
     }
@@ -193,8 +196,8 @@ fn key_in_the_focusing_frame_types_and_fires_no_shortcut() {
     let shown = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let field = document.element_handle("inspector-name").unwrap();
-        acacia_ui_mount::presentation_text(document, field).unwrap()
+        let field = document.element_handle(&app.world, "inspector-name").unwrap();
+        acacia_ui_mount::presentation_text(&app.world, document, field).unwrap()
     };
     let name = shown(&app);
     let point = menus::point(&app, entity, "inspector-name", None);
@@ -261,10 +264,14 @@ fn click_on_second_field_after_drafting_the_first_reaches_it() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let select = document
-            .resolve(document.element_handle("field-enum-select").unwrap())
+            .resolve(
+                &app.world,
+                document.element_handle(&app.world, "field-enum-select").unwrap(),
+            )
             .unwrap();
-        acacia_ui_mount::systems::controls::select::popup(document.view(), select)
-            .is_some_and(|popup| document.view().is_open_popup(popup))
+        let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+        let view = views.tree(document);
+        acacia_ui_mount::systems::controls::select::popup(view, select).is_some_and(|popup| view.is_open_popup(popup))
     };
     assert!(open, "the click reaches the dropdown and opens it");
     app.shutdown().unwrap();

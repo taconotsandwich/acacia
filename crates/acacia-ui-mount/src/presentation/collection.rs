@@ -1,23 +1,14 @@
 //! The collection surface of one mounted instance.
-//!
-//! A collection is a named list of keyed records the document projects through
-//! an item template. Writing one is one transaction: the whole list the write
-//! would leave behind is checked first -- every key unique, every field one the
-//! document declares, every value the kind that field carries, and every field
-//! the templates read answered -- and only then is any of it stored. A refused
-//! write leaves the collection, the tree and every node's damage exactly as
-//! they were.
-//!
-//! Storing and projecting happen in the same call, so a collection never holds
-//! records the canvas is not showing.
 
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_api::{UICollectionFieldId, UICollectionId, UICommandError};
 use acacia_ui_core::CompiledItemSource;
 
 use crate::MountedUIInstance;
+use crate::ecs_dom::UIWorldViews;
 use crate::mounted::{UICollectionChange, UICollectionRecord, UISelectionKey};
 
-/// What one collection currently holds, in projected order.
 pub fn presentation_collection(
     state: &MountedUIInstance,
     collection: UICollectionId,
@@ -25,24 +16,18 @@ pub fn presentation_collection(
     records_of(state, collection).map(<[UICollectionRecord]>::to_vec)
 }
 
-/// Replace everything one collection holds, reporting whether anything changed.
 pub fn replace_presentation_collection(
+    world: &mut World,
     state: &mut MountedUIInstance,
     collection: UICollectionId,
     records: Vec<UICollectionRecord>,
 ) -> Result<bool, UICommandError> {
-    validate(state, collection, &records)?;
-    Ok(commit(state, collection, records))
+    validate(world, state, collection, &records)?;
+    Ok(commit(world, state, collection, records))
 }
 
-/// Apply `changes` to one collection as one transaction, reporting whether
-/// anything changed.
-///
-/// The changes are folded in order onto what the collection holds, and a
-/// change that names a record the fold does not have -- because it was never
-/// there, or because an earlier change in the same batch removed it -- rejects
-/// the batch rather than being skipped.
 pub fn apply_presentation_collection_diff(
+    world: &mut World,
     state: &mut MountedUIInstance,
     collection: UICollectionId,
     changes: &[UICollectionChange],
@@ -51,19 +36,16 @@ pub fn apply_presentation_collection_diff(
     for change in changes {
         apply_change(&mut records, change)?;
     }
-    validate(state, collection, &records).map_err(|_| UICommandError::TransactionRejected)?;
-    Ok(commit(state, collection, records))
+    validate(world, state, collection, &records).map_err(|_| UICommandError::TransactionRejected)?;
+    Ok(commit(world, state, collection, records))
 }
 
-/// What the collection `collection` holds, or why it holds nothing.
 fn records_of(state: &MountedUIInstance, collection: UICollectionId) -> Result<&[UICollectionRecord], UICommandError> {
     state
         .collection_records(collection)
         .ok_or(UICommandError::UnknownElement)
 }
 
-/// Fold one change into `records`, refusing one that names a record the fold
-/// does not hold.
 fn apply_change(records: &mut Vec<UICollectionRecord>, change: &UICollectionChange) -> Result<(), UICommandError> {
     match change {
         UICollectionChange::Insert { after, record } => {
@@ -109,8 +91,6 @@ fn apply_change(records: &mut Vec<UICollectionRecord>, change: &UICollectionChan
     Ok(())
 }
 
-/// Where a record placed after `after` goes, refusing an `after` that names no
-/// record.
 fn place_after(records: &[UICollectionRecord], after: Option<&UISelectionKey>) -> Result<usize, UICommandError> {
     match after {
         Some(key) => require(records, key).map(|at| at + 1),
@@ -118,23 +98,16 @@ fn place_after(records: &[UICollectionRecord], after: Option<&UISelectionKey>) -
     }
 }
 
-/// Where `key` stands, refusing a key that names no record.
 fn require(records: &[UICollectionRecord], key: &UISelectionKey) -> Result<usize, UICommandError> {
     position_of(records, key).ok_or(UICommandError::TransactionRejected)
 }
 
-/// Where `key` stands among `records`.
 fn position_of(records: &[UICollectionRecord], key: &UISelectionKey) -> Option<usize> {
     records.iter().position(|record| record.key == *key)
 }
 
-/// Check that `records` may become what `collection` holds.
-///
-/// Every field is checked against what the document declared for it, and every
-/// record against what the templates projecting this collection read, so a
-/// record that would leave an element showing the record before it is refused
-/// rather than projected.
 pub fn validate(
+    world: &World,
     state: &MountedUIInstance,
     collection: UICollectionId,
     records: &[UICollectionRecord],
@@ -144,11 +117,13 @@ pub fn validate(
     }
     let required = required_fields(state, collection);
     let mut other_select_keys = Vec::new();
+    let views = UIWorldViews::new(world);
+    let dom = views.tree(state);
     for (view_index, view) in state.collection_views.iter().enumerate() {
         if view.collection != collection {
             continue;
         }
-        let Some(select) = crate::systems::controls::select::collection_owner(state.view(), view.element) else {
+        let Some(select) = crate::systems::controls::select::collection_owner(dom, view.element) else {
             continue;
         };
         let template_is_option = state
@@ -158,7 +133,6 @@ pub fn validate(
         if !template_is_option {
             continue;
         }
-        let dom = state.view();
         for option in crate::systems::controls::select::options(dom, select) {
             if state.projected_item(option).map(|(owner_view, _)| owner_view) == Some(view_index) {
                 continue;
@@ -212,7 +186,6 @@ fn duplicate_fields(fields: &[(UICollectionFieldId, super::UIBindingValue)]) -> 
         .any(|(index, (field, _))| fields[index + 1..].iter().any(|(other, _)| other == field))
 }
 
-/// Every field the templates projecting `collection` read.
 fn required_fields(state: &MountedUIInstance, collection: UICollectionId) -> Vec<UICollectionFieldId> {
     let mut fields = Vec::new();
     for view in state.collection_views_of(collection) {
@@ -230,25 +203,33 @@ fn required_fields(state: &MountedUIInstance, collection: UICollectionId) -> Vec
     fields
 }
 
-/// Store `records` and project them, reporting whether anything changed.
-fn commit(state: &mut MountedUIInstance, collection: UICollectionId, records: Vec<UICollectionRecord>) -> bool {
+fn commit(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    collection: UICollectionId,
+    records: Vec<UICollectionRecord>,
+) -> bool {
     let previous = state.collection_records(collection).unwrap_or_default().to_vec();
-    let mut selects: Vec<(u32, bool)> = Vec::new();
-    let mut non_select_views: Vec<u32> = Vec::new();
-    for view in state.collection_views_of(collection) {
-        if let Some(select) = crate::systems::controls::select::collection_owner(state.view(), view.element) {
-            if !selects.iter().any(|&(known, _)| known == select) {
-                let had_enabled = crate::systems::controls::select::has_enabled_option(state.view(), select);
-                selects.push((select, had_enabled));
+    let mut selects: Vec<(Entity, bool)> = Vec::new();
+    let mut non_select_views: Vec<Entity> = Vec::new();
+    {
+        let views = UIWorldViews::new(world);
+        let dom = views.tree(state);
+        for view in state.collection_views_of(collection) {
+            if let Some(select) = crate::systems::controls::select::collection_owner(dom, view.element) {
+                if !selects.iter().any(|&(known, _)| known == select) {
+                    let had_enabled = crate::systems::controls::select::has_enabled_option(dom, select);
+                    selects.push((select, had_enabled));
+                }
+            } else {
+                non_select_views.push(view.element);
             }
-        } else {
-            non_select_views.push(view.element);
         }
     }
     let selections: Vec<_> = non_select_views
         .into_iter()
         .map(|element| {
-            let mut selection = state.selection_at(element).clone();
+            let mut selection = state.selection_at(world, element);
             selection
                 .keys
                 .retain(|key| records.iter().any(|record| &record.key == key));
@@ -264,18 +245,16 @@ fn commit(state: &mut MountedUIInstance, collection: UICollectionId, records: Ve
             (element, selection)
         })
         .collect();
-    state.remap_removed_focus(collection, &records);
+    state.remap_removed_focus(world, collection, &records);
     if !state.write_collection_records(collection, records) {
         return false;
     }
-    state.project_collection(collection);
+    state.project_collection(world, collection);
     for (select, had_enabled) in selects {
-        crate::systems::controls::select::reconcile_options(state, select, had_enabled);
+        crate::systems::controls::select::reconcile_options(world, state, select, had_enabled);
     }
     for (element, selection) in selections {
-        if let Some(mut live) = state.live_node_mut(element) {
-            live.set_selection(selection);
-        }
+        state.set_selection_slot(world, element, selection);
     }
     true
 }

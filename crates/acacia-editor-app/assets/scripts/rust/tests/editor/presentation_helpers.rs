@@ -7,7 +7,7 @@ use super::*;
 use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId};
 use acacia_ui_mount::{
     UIBindingValue, UISelectionKey, presentation_binding, presentation_checked, presentation_collection,
-    presentation_enabled, presentation_number, presentation_state, presentation_text, presentation_visible,
+    presentation_enabled, presentation_hidden, presentation_number, presentation_state, presentation_text,
 };
 
 const PLUGIN: WindowPlugin<'static> = WindowPlugin {
@@ -16,7 +16,7 @@ const PLUGIN: WindowPlugin<'static> = WindowPlugin {
     document: include_str!("presentation_helpers/Probe.html"),
     managed_source: include_str!("presentation_helpers/probe_window.cs"),
     rust_source: include_str!("presentation_helpers/probe_window.rs"),
-    rust_dependencies: &[],
+    rust_dependencies: &["acacia-core"],
 };
 
 #[test]
@@ -32,7 +32,7 @@ fn rust_window_presentation_helpers_change_the_mounted_document() {
 fn rows(editor: &WindowEditor) -> Vec<(UISelectionKey, String)> {
     let label = UICollectionFieldId::from_name("label");
     editor
-        .read(|document| presentation_collection(document, UICollectionId::from_name("rows")))
+        .read(|_, document| presentation_collection(document, UICollectionId::from_name("rows")))
         .unwrap()
         .into_iter()
         .map(|record| {
@@ -67,16 +67,23 @@ fn presentation_helpers(backend: Backend) {
     let authored = editor.rect("probe-note");
     assert_eq!((authored.width.get(), authored.height.get()), (180.0, 24.0));
     assert_eq!(
-        editor.read(|document| presentation_text(document, title)).as_deref(),
+        editor
+            .read(|world, document| presentation_text(world, document, title))
+            .as_deref(),
         Ok("authored title")
     );
     assert_eq!(rows(&editor), []);
-    assert!(editor.read(|document| presentation_enabled(document, mute)).unwrap());
+    assert!(
+        editor
+            .read(|world, document| presentation_enabled(world, document, mute))
+            .unwrap()
+    );
 
     editor.click("probe-apply");
+    let status = editor.element("probe-status");
     assert_eq!(
         editor
-            .read(|document| presentation_text(document, editor.element("probe-status")))
+            .read(|world, document| presentation_text(world, document, status))
             .as_deref(),
         Ok("applied"),
         "every helper answered that it took the write"
@@ -89,19 +96,23 @@ fn presentation_helpers(backend: Backend) {
     );
     assert_eq!(styled.height.get(), 48.0, "the class write matches the authored rule");
     assert_eq!(
-        editor.read(|document| presentation_state(document, note, "armed")),
+        editor.read(|world, document| presentation_state(world, document, note, "armed")),
         Ok(true)
     );
     assert_eq!(
-        editor.read(|document| presentation_text(document, title)).as_deref(),
+        editor
+            .read(|world, document| presentation_text(world, document, title))
+            .as_deref(),
         Ok("managed title")
     );
     assert_eq!(
-        editor.read(|document| presentation_binding(document, UIBindingId::from_name("caption"))),
+        editor.read(|_, document| presentation_binding(document, UIBindingId::from_name("caption"))),
         Ok(Some(UIBindingValue::text("managed title".into())))
     );
     assert_eq!(
-        editor.read(|document| presentation_text(document, detail)).as_deref(),
+        editor
+            .read(|world, document| presentation_text(world, document, detail))
+            .as_deref(),
         Ok("managed detail")
     );
     assert_eq!(
@@ -113,10 +124,22 @@ fn presentation_helpers(backend: Backend) {
         ],
         "the diff applied after the replacement, in order"
     );
-    assert_eq!(editor.read(|document| presentation_number(document, gain)), Ok(0.25));
-    assert_eq!(editor.read(|document| presentation_checked(document, mute)), Ok(true));
-    assert_eq!(editor.read(|document| presentation_enabled(document, mute)), Ok(false));
-    assert_eq!(editor.read(|document| presentation_visible(document, gain)), Ok(true));
+    assert_eq!(
+        editor.read(|world, document| presentation_number(world, document, gain)),
+        Ok(0.25)
+    );
+    assert_eq!(
+        editor.read(|world, document| presentation_checked(world, document, mute)),
+        Ok(true)
+    );
+    assert_eq!(
+        editor.read(|world, document| presentation_enabled(world, document, mute)),
+        Ok(false)
+    );
+    assert_eq!(
+        editor.read(|world, document| presentation_hidden(world, document, gain)),
+        Ok(false)
+    );
 
     editor.click("probe-restore");
     let restored = editor.rect("probe-note");
@@ -126,10 +149,13 @@ fn presentation_helpers(backend: Backend) {
         "clearing the style and the class gives the authored box back"
     );
     assert_eq!(
-        editor.read(|document| presentation_state(document, note, "armed")),
+        editor.read(|world, document| presentation_state(world, document, note, "armed")),
         Ok(false)
     );
-    assert_eq!(editor.read(|document| presentation_visible(document, gain)), Ok(false));
+    assert_eq!(
+        editor.read(|world, document| presentation_hidden(world, document, gain)),
+        Ok(true)
+    );
     assert_eq!(rows(&editor), [], "Clear empties the collection");
 
     editor.click("probe-refused");

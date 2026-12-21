@@ -50,7 +50,7 @@ fn results(bytes: &[u8]) -> Vec<UICommandResult> {
 fn direct_commands_resolve_handles_and_own_result_text() {
     let mut world = setup();
     enter_world(&mut world, |scope| {
-        let (canvas, _, _) = scope.with_mut(mount_test_document);
+        let (canvas, _) = scope.with_mut(mount_test_document);
         let instance = scope.with_mut(|world| {
             world
                 .resource::<acacia_ui_mount::UIDocumentStore>()
@@ -124,25 +124,26 @@ fn direct_commands_resolve_handles_and_own_result_text() {
 fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
     let mut world = setup();
     enter_world(&mut world, |scope| {
-        let (canvas, _, _) = scope.with_mut(mount_test_document);
+        let (canvas, _) = scope.with_mut(mount_test_document);
         let element = scope.with_mut(|world| {
             world
                 .resource::<acacia_ui_mount::UIDocumentStore>()
                 .get(canvas)
                 .unwrap()
-                .element_handle("label")
+                .element_handle(world, "label")
                 .unwrap()
         });
+        let element_bits = acacia_events::entity_to_u64(element);
         for followup in [
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(2),
-                element,
+                element: element_bits,
                 property: UIPropertyId::TEXT_RANGES,
                 value: UIPropertyValue::new(UIPropertyValueData::RangeList(UISliceRef::new(8, 1))),
             }),
             UIPresentationCommandData::TryFocusCollectionItem(UICommandCollectionFocus {
                 command: UICommandId::new(2),
-                element,
+                element: element_bits,
                 key: UICollectionKey::text(UIStringRef {
                     offset: u32::MAX,
                     byte_len: 1,
@@ -151,7 +152,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
             }),
             UIPresentationCommandData::TryFocusCollectionItem(UICommandCollectionFocus {
                 command: UICommandId::new(2),
-                element,
+                element: element_bits,
                 key: UICollectionKey::integer(0),
                 local_id: UIStringRef {
                     offset: u32::MAX,
@@ -160,7 +161,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
             }),
             UIPresentationCommandData::TryReplaceSelection(UICommandTargetText {
                 command: UICommandId::new(2),
-                element,
+                element: element_bits,
                 text: UIStringRef {
                     offset: u32::MAX,
                     byte_len: 1,
@@ -173,7 +174,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
                 .push_list(&[
                     UIPresentationCommand::new(UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                         command: UICommandId::new(1),
-                        element,
+                        element: element_bits,
                         property: UIPropertyId::TEXT,
                         value: UIPropertyValue::new(UIPropertyValueData::String(text)),
                     })),
@@ -193,6 +194,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
             scope.with_mut(|world| {
                 assert_eq!(
                     acacia_ui_mount::presentation_text(
+                        world,
                         world
                             .resource::<acacia_ui_mount::UIDocumentStore>()
                             .get(canvas)
@@ -268,11 +270,16 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
         let document = acacia_ui_core::CompiledUIDocumentLoader
             .load(&compiled_document(markup), &mut context)
             .unwrap();
-        let state =
-            acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(&document, None, canvas_build_config());
-        let view = state.element_handle("pick").unwrap();
-        let instance = state.document_instance();
         let canvas = world.spawn();
+        let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(
+            &mut world,
+            canvas,
+            &document,
+            None,
+            canvas_build_config(),
+        );
+        let view = state.element_handle(&world, "pick").unwrap();
+        let instance = state.document_instance();
         world
             .resource_mut::<acacia_ui_mount::UIDocumentStore>()
             .insert(canvas, state);
@@ -280,6 +287,7 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
     }
     enter_world(&mut world, |_| {
         let (document_instance, view) = mounts[1];
+        let view_bits = acacia_events::entity_to_u64(view);
         let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
         let empty = UICollectionKey::text(writer.push_str("").unwrap());
         let keys = [UICollectionKey::integer(0), empty];
@@ -321,13 +329,13 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
                 UIPresentationCommand::new(UIPresentationCommandData::ReadControlProperty(
                     UICommandTargetProperty {
                         command: UICommandId::new(3),
-                        element: view,
+                        element: view_bits,
                         property: UIPropertyId::SELECTED_KEYS,
                     },
                 )),
                 UIPresentationCommand::new(UIPresentationCommandData::TryFindCollectionItem(UICommandFindItem {
                     command: UICommandId::new(4),
-                    view,
+                    view: view_bits,
                     key: empty,
                     authored_id,
                 })),
@@ -384,7 +392,7 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
 fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     let mut world = setup();
     let canvas = enter_world(&mut world, |scope| {
-        let (canvas, _, _) = scope.with_mut(mount_test_document);
+        let (canvas, _) = scope.with_mut(mount_test_document);
         canvas
     })
     .expect("no world is bound");
@@ -392,7 +400,7 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
         .resource::<acacia_ui_mount::UIDocumentStore>()
         .get(canvas)
         .unwrap()
-        .element_handle("label")
+        .element_handle(&world, "label")
         .unwrap();
     let unpresented = world.spawn();
     let mut forwarder = acacia_ui_script::UIPresentationForwarder::default();
@@ -409,12 +417,13 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     assert!(!reaches(unpresented));
     let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
     let text = writer.push_str("proxied").unwrap();
+    let label_bits = acacia_events::entity_to_u64(label);
     let written = call(
         writer,
         &[UIPresentationCommand::new(
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(1),
-                element: label,
+                element: label_bits,
                 property: UIPropertyId::TEXT,
                 value: UIPropertyValue::new(UIPropertyValueData::String(text)),
             }),
@@ -426,7 +435,7 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
         .push_list(&[UIPresentationCommand::new(
             UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
                 command: UICommandId::new(2),
-                element: label,
+                element: label_bits,
                 property: UIPropertyId::TEXT,
             }),
         )])
@@ -440,10 +449,10 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     assert_eq!(execute(&read).0, StatusCode::Unsupported, "a live read needs the world");
     drop(binding);
 
-    acacia_ui_script::apply_presentation_messages(&world, &proxy.take_recorded());
+    acacia_ui_script::apply_presentation_messages(&mut world, &proxy.take_recorded());
     let store = world.resource::<acacia_ui_mount::UIDocumentStore>();
     assert_eq!(
-        acacia_ui_mount::presentation_text(store.get(canvas).unwrap(), label).unwrap(),
+        acacia_ui_mount::presentation_text(&world, store.get(canvas).unwrap(), label).unwrap(),
         "proxied"
     );
 }

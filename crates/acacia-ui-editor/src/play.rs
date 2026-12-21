@@ -33,7 +33,7 @@ fn canvas_snapshots(world: &World) -> Result<Vec<PlayUICanvasSnapshot>, PlayErro
         })?;
         snapshots.push(PlayUICanvasSnapshot {
             node_id,
-            presentation: acacia_ui_mount::snapshot::capture(state)
+            presentation: acacia_ui_mount::snapshot::capture(world, state)
                 .map_err(|error| PlayError::backend(error.to_string()))?,
         });
     }

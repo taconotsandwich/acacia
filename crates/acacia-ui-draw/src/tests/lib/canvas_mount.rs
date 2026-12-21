@@ -10,9 +10,9 @@ use acacia_core::{AssetId, Entity};
 use acacia_events::EngineEventQueue;
 use acacia_loader::Handle;
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBool, UIDispatchOutcome, UIElementId, UIEventId,
-    UIEventPhase, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions,
-    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBool, UIDispatchOutcome, UIEventId, UIEventPhase,
+    UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, UIPointerButton,
+    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
 };
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::UIActionSink;
@@ -94,7 +94,7 @@ fn mount_child(world: &mut World, host: Entity) -> Entity {
     let panel = world
         .resource::<UIDocumentStore>()
         .get(host)
-        .and_then(|state| state.element_handle("panel"))
+        .and_then(|state| state.element_handle(world, "panel"))
         .expect("the host holds the panel");
     let child = world.spawn();
     world.add_component(child, overlay(CHILD_DOC));
@@ -205,29 +205,29 @@ impl UIListenerCallback for Heard {
 
 /// Register `heard` as a passive listener for the end of a click on
 /// `element` of `canvas`.
-fn listen_for_clicks(world: &mut World, canvas: Entity, element: UIElementId, heard: &Heard) -> UIListenerId {
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(canvas)
-        .expect("the canvas is mounted")
-        .add_event_listener(
-            element,
-            "click",
-            UIListenerOptions {
-                capture: UIBool::new(false),
-                passive: UIBool::new(true),
-                once: UIBool::new(false),
-            },
-            Arc::new(heard.clone()),
-        )
-        .expect("the element takes the listener")
+fn listen_for_clicks(world: &mut World, canvas: Entity, element: Entity, heard: &Heard) -> UIListenerId {
+    with_canvas_mut(world, canvas, |world, state| {
+        state
+            .add_event_listener(
+                world,
+                element,
+                "click",
+                UIListenerOptions {
+                    capture: UIBool::new(false),
+                    passive: UIBool::new(true),
+                    once: UIBool::new(false),
+                },
+                Arc::new(heard.clone()),
+            )
+            .expect("the element takes the listener")
+    })
 }
 
 /// Publish the end of a primary click on `element` of `canvas`.
-fn click(world: &World, canvas: Entity, element: UIElementId) {
+fn click(world: &World, canvas: Entity, element: Entity) {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
-    let node = state.resolve(element).expect("the element is live");
+    let node = state.resolve(world, element).expect("the element is live");
     let mut queue = world.resources().borrow_mut::<EngineEventQueue>().unwrap();
     let pointer = UIPointerFacts {
         pointer: UIPointerId::new(1),
@@ -242,6 +242,7 @@ fn click(world: &World, canvas: Entity, element: UIElementId) {
         click_count: 1,
     };
     assert!(UIActionSink::new(&mut queue).push_node(
+        world,
         state,
         canvas,
         node,
@@ -270,14 +271,14 @@ fn a_listener_on_a_mounted_canvas_outlives_paint_and_hears_its_clicks() {
     let fill = world
         .resource::<UIDocumentStore>()
         .get(child)
-        .and_then(|state| state.element_handle("fill"))
+        .and_then(|state| state.element_handle(&world, "fill"))
         .expect("the mounted canvas holds the fill");
     let listener = listen_for_clicks(&mut world, child, fill, &heard);
     frame(&mut world);
     frame(&mut world);
 
     assert!(
-        world.resource::<UIDocumentStore>().owns_listener(child, fill, listener),
+        UIDocumentStore::owns_listener(&world, child, fill, listener),
         "the listener's slot is still on the mounted canvas"
     );
     click(&world, child, fill);

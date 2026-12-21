@@ -1,4 +1,5 @@
 use super::*;
+use crate::components::UITextState;
 /// The caret's x offset from the text origin for a UTF-8 byte position.
 pub fn caret_offset_x(shaped: Option<&ShapedText>, text: &str, caret: usize) -> f32 {
     let Some(line) = shaped.and_then(|shaped| shaped.lines.first()) else {
@@ -15,36 +16,43 @@ pub fn caret_offset_x(shaped: Option<&ShapedText>, text: &str, caret: usize) -> 
 /// caret lands on the cluster edge the click looked like it landed on. A field
 /// with nothing shaped, empty or showing only its placeholder, has exactly one
 /// caret position.
-pub fn text_input_hit(state: &MountedUIInstance, control: u32, position: [f32; 2]) -> Option<TextHit> {
-    let (layout, transform) = text_input_layout(state, control)?;
-    let layout = field_scroll::scrolled(&layout, field_scroll::field_scroll(state, control, &layout));
+pub fn text_input_hit(
+    world: &World,
+    state: &MountedUIInstance,
+    control: Entity,
+    position: [f32; 2],
+) -> Option<TextHit> {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    let (layout, transform) = text_input_layout(view, state, control)?;
+    let layout = field_scroll::scrolled(&layout, field_scroll::field_scroll(view, state, control, &layout));
     let position = transform.inverse()?.apply(position);
-    let Some((shaped, text)) = text_input_shape(state, control) else {
+    let Some((shaped, text)) = text_input_shape(view, control) else {
         return Some(TextHit {
             offset: 0,
             affinity: TextAffinity::Downstream,
         });
     };
-    let origin_x = text_origin_x(&layout, state.style(control).text_align, shaped, position[1] - layout.y);
+    let origin_x = text_origin_x(&layout, view.style(control).text_align, shaped, position[1] - layout.y);
     let mut hit = shaped.hit_test(text, [position[0] - origin_x, position[1] - layout.y]);
-    if field_variant::is_password(state.view(), control) {
-        hit.offset = acacia_text::unmasked_offset(&field_variant::display_source(state, control), hit.offset);
+    if field_variant::is_password(view, control) {
+        hit.offset = acacia_text::unmasked_offset(&field_variant::display_source(view, control), hit.offset);
     }
     Some(hit)
 }
 
 /// The shape a text input's caret addresses and the source text it was shaped
-/// from: the display text derived under the control's own node index, or `None`
+/// from: the display text derived under the control's own entity, or `None`
 /// while the field holds nothing the caret can address.
 ///
 /// A placeholder is displayed rather than held, so a field showing one is shaped
 /// but has no text to place a caret in.
-pub(super) fn text_input_shape(state: &MountedUIInstance, control: u32) -> Option<(&ShapedText, &str)> {
-    if placeholder_display_text(state.view(), control).is_some() {
+pub(super) fn text_input_shape<'a>(view: UITreeView<'a, '_>, control: Entity) -> Option<(&'a ShapedText, &'a str)> {
+    if placeholder_display_text(view, control).is_some() {
         return None;
     }
-    let shaped = state.shaped_text.get(&control)?;
-    let key = state.shaped_text_keys.get(&control)?;
+    let shaped = view.shaped_text(control)?;
+    let key = view.shaped_text_key(control)?;
     Some((shaped, key.text.as_str()))
 }
 
@@ -133,24 +141,26 @@ pub(crate) fn text_input_caret(line: &TextInputLine, shaped: Option<&ShapedText>
 /// -- the platform's candidate window among them -- stands where the caret the
 /// user sees does. While an input method is composing, the caret it reports
 /// inside its preedit is the one that counts.
-pub fn text_input_caret_rect(state: &MountedUIInstance, control: u32) -> Option<Rect> {
-    if !is_text_input(state.view(), control) {
+pub fn text_input_caret_rect(world: &World, state: &MountedUIInstance, control: Entity) -> Option<Rect> {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    if !is_text_input(view, control) {
         return None;
     }
-    let (layout, transform) = text_input_layout(state, control)?;
-    let layout = field_scroll::scrolled(&layout, field_scroll::field_scroll(state, control, &layout));
-    let style = state.style(control);
-    let (shaped, text) = match text_input_shape(state, control) {
+    let (layout, transform) = text_input_layout(view, state, control)?;
+    let layout = field_scroll::scrolled(&layout, field_scroll::field_scroll(view, state, control, &layout));
+    let style = view.style(control);
+    let (shaped, text) = match text_input_shape(view, control) {
         Some((shaped, text)) => (Some(shaped), text),
         None => (None, ""),
     };
     let line = text_input_line(
         &layout,
         style.text_align,
-        state.view().line_height(style, style.font_size),
+        view.line_height(style, style.font_size),
         shaped,
     );
-    let caret = text_input_caret(&line, shaped, text, display_caret(state, control));
+    let caret = text_input_caret(&line, shaped, text, display_caret(view, control));
     let [x, y, width, height] = transform.map_rect([caret.x, caret.y, caret.width, caret.height]);
     Some(Rect { x, y, width, height })
 }
@@ -158,26 +168,28 @@ pub fn text_input_caret_rect(state: &MountedUIInstance, control: u32) -> Option<
 /// Where in its display text `control` shows its caret: the selection's caret,
 /// the input method's caret inside its preedit while composing, and the masked
 /// position in a password field.
-pub fn display_caret(state: &MountedUIInstance, control: u32) -> usize {
-    let field = state.text_field(control);
+pub fn display_caret(view: UITreeView<'_, '_>, control: Entity) -> usize {
+    let field = view.field(control);
     let selection = field.map_or_else(TextSelection::default, TextFieldState::selection);
     let caret = field.and_then(TextFieldState::composition).map_or_else(
         || selection.caret(),
         |active| active.display_caret(selection.range().start),
     );
-    if field_variant::is_password(state.view(), control) {
-        acacia_text::masked_offset(&field_variant::display_source(state, control), caret)
+    if field_variant::is_password(view, control) {
+        acacia_text::masked_offset(&field_variant::display_source(view, control), caret)
     } else {
         caret
     }
 }
 
-pub fn vertical_text_hit(state: &MountedUIInstance, control: u32, down: bool) -> Option<TextHit> {
-    let (shaped, text) = text_input_shape(state, control)?;
-    let selection = state.text_field(control)?.selection();
+pub fn vertical_text_hit(world: &World, state: &MountedUIInstance, control: Entity, down: bool) -> Option<TextHit> {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    let (shaped, text) = text_input_shape(view, control)?;
+    let selection = view.field(control)?.selection();
     let rect = shaped.caret_rect(text, selection.caret(), selection.affinity())?;
-    let (layout, _) = text_input_layout(state, control)?;
-    let align = state.style(control).text_align;
+    let (layout, _) = text_input_layout(view, state, control)?;
+    let align = view.style(control).text_align;
     let top = rect.top + rect.height * if down { 1.5 } else { -0.5 };
     let x = text_origin_x(&layout, align, shaped, rect.top) + rect.x - text_origin_x(&layout, align, shaped, top);
     Some(shaped.hit_test(text, [x, top]))
@@ -189,7 +201,7 @@ pub fn vertical_text_hit(state: &MountedUIInstance, control: u32, down: bool) ->
 
 /// Whether this node is a text input, the only control with display text that
 /// is derived rather than stored as an ordered text child.
-pub fn is_text_input(view: MountedDom<'_>, idx: u32) -> bool {
+pub fn is_text_input(view: UITreeView<'_, '_>, idx: Entity) -> bool {
     control_kind(view, idx) == Some(ControlKind::TextInput)
 }
 
@@ -200,7 +212,7 @@ pub fn is_text_input(view: MountedDom<'_>, idx: u32) -> bool {
 /// children that hold the committed value, and the uncommitted composition --
 /// so the hint never enters the document, the control value, or the text a
 /// script reads back through `direct_text_content`.
-pub fn placeholder_display_text<'a>(view: MountedDom<'a>, idx: u32) -> Option<&'a str> {
+pub fn placeholder_display_text<'a>(view: UITreeView<'a, '_>, idx: Entity) -> Option<&'a str> {
     if !is_text_input(view, idx) {
         return None;
     }
@@ -220,8 +232,7 @@ pub fn placeholder_display_text<'a>(view: MountedDom<'a>, idx: u32) -> Option<&'
 /// run a parent paints for it -- it is written onto the element itself and has
 /// to be derived here to be shaped at all. `None` means the element paints the
 /// text children it was authored with, which is what every other element does.
-pub(crate) fn control_display_text(state: &MountedUIInstance, idx: u32) -> Option<String> {
-    let view = state.view();
+pub(crate) fn control_display_text(view: UITreeView<'_, '_>, idx: Entity) -> Option<String> {
     if super::select::is_select(view, idx) {
         // A select written with its own button shows that instead.
         return super::select::button(view, idx)
@@ -231,7 +242,7 @@ pub(crate) fn control_display_text(state: &MountedUIInstance, idx: u32) -> Optio
     if !is_text_input(view, idx) {
         return None;
     }
-    let display = field_variant::display_source(state, idx);
+    let display = field_variant::display_source(view, idx);
     if !display.is_empty() {
         return Some(if field_variant::is_password(view, idx) {
             acacia_text::mask_text(&display)
@@ -247,26 +258,22 @@ pub(crate) fn control_display_text(state: &MountedUIInstance, idx: u32) -> Optio
 /// selection the composition opened on. A field that displays anything but
 /// its value -- a password's mask, or the placeholder of an empty field --
 /// draws none.
-pub(crate) fn control_display_ranges(state: &MountedUIInstance, idx: u32) -> Vec<acacia_text::ClassedRange> {
-    let view = state.view();
-    let Some(live) = view.live_node(idx) else {
+pub(crate) fn control_display_ranges(view: UITreeView<'_, '_>, idx: Entity) -> Vec<acacia_text::ClassedRange> {
+    let Some(control) = view.control_component(idx) else {
         return Vec::new();
     };
-    let ranges = &live.state().text_ranges;
+    let ranges = &control.text_ranges;
     if ranges.is_empty()
         || !is_text_input(view, idx)
         || field_variant::is_password(view, idx)
-        || field_variant::display_source(state, idx).is_empty()
+        || field_variant::display_source(view, idx).is_empty()
     {
         return Vec::new();
     }
-    let Some((field, active)) = state
-        .text_field(idx)
-        .and_then(|field| Some((field, field.composition()?)))
-    else {
+    let Some((field, active)) = view.field(idx).and_then(|field| Some((field, field.composition()?))) else {
         return ranges.clone();
     };
-    let value = state.direct_text_content(idx).unwrap_or_default();
+    let value = view.direct_text_content(idx).unwrap_or_default();
     let replaced = field.selection().range();
     let start = acacia_text::clamp_grapheme_boundary(&value, replaced.start);
     let end = acacia_text::clamp_grapheme_boundary(&value, replaced.end.max(start));
@@ -286,13 +293,15 @@ pub(crate) fn control_display_ranges(state: &MountedUIInstance, idx: u32) -> Vec
         .collect()
 }
 
-/// Drop the derived shape stored under a control's own node index. Called when
+/// Drop the derived shape stored on a control entity. Called when
 /// the derived text disappears -- a composition commits or cancels, or a value
 /// arrives and takes the field's display back from its placeholder.
-pub(crate) fn remove_control_display_shape(state: &mut MountedUIInstance, control: u32) {
-    state.shaped_text.remove(&control);
-    state.shaped_text_keys.remove(&control);
-    state.shaped_text_atlas_keys.remove(&control);
+pub(crate) fn remove_control_display_shape(world: &mut World, _state: &mut MountedUIInstance, control: Entity) {
+    if let Some(text_state) = world.get_component_mut::<UITextState>(control) {
+        text_state.shaped = None;
+        text_state.measure_key = None;
+        text_state.atlas_key = None;
+    }
 }
 
 /// The colour a derived placeholder paints with: the authored
@@ -306,20 +315,19 @@ pub fn placeholder_color(style: &ComputedStyle, authored_placeholder: Option<Col
     })
 }
 
-pub(crate) fn text_input_layout(state: &MountedUIInstance, control: u32) -> Option<(Rect, acacia_ui_style::Transform)> {
+pub(crate) fn text_input_layout(
+    view: UITreeView<'_, '_>,
+    state: &MountedUIInstance,
+    control: Entity,
+) -> Option<(Rect, acacia_ui_style::Transform)> {
     let coordinates = crate::systems::coordinates::absolute_node_coordinates(
-        state.view(),
+        view,
         &state.layout_tree,
         &state.inline_layout,
         control,
     )?;
-    let node = state.view().live_node(control)?.state().taffy_node?;
-    let text = crate::systems::coordinates::field_text_rect(
-        state.view(),
-        &state.layout_tree,
-        control,
-        node,
-        coordinates.border_box,
-    );
+    let node = view.taffy_node(control)?;
+    let text =
+        crate::systems::coordinates::field_text_rect(view, &state.layout_tree, control, node, coordinates.border_box);
     Some((text, coordinates.transform))
 }

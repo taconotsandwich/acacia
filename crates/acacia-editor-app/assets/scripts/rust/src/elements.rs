@@ -1,27 +1,37 @@
 use std::collections::BTreeMap;
 
-use acacia_ui_api::{UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId};
+use acacia_core::Entity;
+use acacia_ui_api::{UICommandId, UICommandResultValueData, UIDocumentInstanceId};
 use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
+
+pub(crate) fn wire_to_entity(bits: u64) -> Entity {
+    if bits == 0 {
+        Entity::PLACEHOLDER
+    } else {
+        Entity::new(bits as u32, (bits >> 32) as u32)
+    }
+}
 
 #[derive(Clone, Default)]
 pub struct Elements {
     document: Option<(UIDocumentInstanceId, u32)>,
     pending: Vec<(&'static str, UICommandId)>,
-    resolved: BTreeMap<&'static str, UIElementId>,
+    resolved: BTreeMap<&'static str, Entity>,
 }
 
 impl Elements {
-    pub fn get(&self, name: &str) -> Option<UIElementId> {
+    pub fn get(&self, name: &str) -> Option<Entity> {
         self.resolved.get(name).copied()
     }
 
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
         let mut found = Vec::new();
         self.pending.retain(|(name, command)| {
             let Some(result) = snapshot.result(*command) else {
                 return true;
             };
-            if let Ok(UICommandResultValueData::Element(element)) = result.value.data() {
+            if let Ok(UICommandResultValueData::Element(bits)) = result.value.data() {
+                let element = wire_to_entity(bits);
                 self.resolved.insert(name, element);
                 found.push(element);
             }

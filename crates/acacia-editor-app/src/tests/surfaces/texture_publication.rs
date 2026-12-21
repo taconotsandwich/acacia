@@ -65,16 +65,16 @@ fn replace_preview(generation: u64) {
         .capture_frame(ViewportSurfaceKind::RuntimeGameView, std::time::Duration::from_secs(5))
         .unwrap();
     let world = &mut renderer.app_mut().world;
-    let source = {
-        let document = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
-        let element = document.element_handle("game").unwrap();
-        let source = acacia_ui_paint::UIDynamicSourceId::new(PRIMARY_WINDOW_ID, element);
-        document
-            .resolve_live_node_mut(element)
-            .unwrap()
-            .set_dynamic_image(Some(source));
-        source
-    };
+    let source = world
+        .resource_scope::<UIDocumentStore, _>(|world, store| {
+            let document = store.get_mut(canvas).unwrap();
+            let element = document.element_handle(world, "game").unwrap();
+            let source = acacia_ui_paint::UIDynamicSourceId::new(PRIMARY_WINDOW_ID, element);
+            let entity = document.resolve(world, element).unwrap();
+            document.set_dynamic_image_slot(world, entity, Some(source));
+            source
+        })
+        .unwrap();
     world
         .resource_mut::<UIDynamicImageSources>()
         .register(source, UIDynamicSourceFormat::Texture);

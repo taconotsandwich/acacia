@@ -82,7 +82,25 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
     );
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let compiled = acacia_ui_compiler::compile_ui_document("image-gallery.html", &markup, &manifest).unwrap();
+    let mut world = World::new();
+    world.insert_resource(WindowState {
+        width,
+        height: SIZE,
+        scale_factor: 1.0,
+        ..Default::default()
+    });
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
+    world.insert_resource(acacia_text::FontSystem::new());
+    world.insert_resource(GlyphAtlas::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
+    let entity = world.spawn();
     let mut state = build_canvas_state_from_doc(
+        &mut world,
+        entity,
         &compiled,
         None,
         UICanvasBuildConfig {
@@ -104,28 +122,14 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
         },
     );
     if dynamic {
-        let handle = state.element_handle("image").unwrap();
-        state
-            .resolve_live_node_mut(handle)
-            .unwrap()
-            .set_dynamic_image(Some(UIDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)));
+        let handle = state.element_handle(&world, "image").unwrap();
+        let node = state.resolve(&world, handle).unwrap();
+        state.set_dynamic_image_slot(
+            &mut world,
+            node,
+            Some(UIDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)),
+        );
     }
-    let mut world = World::new();
-    world.insert_resource(WindowState {
-        width,
-        height: SIZE,
-        scale_factor: 1.0,
-        ..Default::default()
-    });
-    world.insert_resource(UIFrameContext::default());
-    world.insert_resource(UIDocumentStore::new());
-    world.insert_resource(acacia_text::FontSystem::new());
-    world.insert_resource(GlyphAtlas::new());
-    world.insert_resource(UIDrawList::new());
-    world.insert_resource(UIOverlayDrawList::new());
-    world.insert_resource(UIScreenCameraDrawList::new());
-    world.insert_resource(UIWorldSpaceDrawList::new());
-    let entity = world.spawn();
     world.resource_mut::<UIDocumentStore>().insert(entity, state);
     settle(&mut world);
     world
@@ -363,7 +367,8 @@ fn dynamic_image_gpu_lifecycle_rejects_oversized_frames_and_retires_recycled_han
                     .has_image_source(&UIImageSource::Asset("mask.png".into()))
             );
             let mut replacement = source;
-            replacement.element.generation += 1;
+            replacement.element =
+                acacia_core::Entity::new(replacement.element.index(), replacement.element.generation() + 1);
             world
                 .resource_mut::<UIDynamicImageSources>()
                 .register(replacement, UIDynamicSourceFormat::Rgba8);
@@ -533,15 +538,15 @@ fn a_script_draw_list_paints_its_shapes_and_text_where_it_placed_them() {
         ),
         shape(acacia_ui_api::UIDrawKind::Text, [8.0, 40.0, 0.0, 0.0], [1.0; 4], "W"),
     ];
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let (_, state) = store.iter_mut().next().unwrap();
-        let element = state.element_handle("draw").unwrap();
+    let canvas = *world.resource::<UIDocumentStore>().iter().next().unwrap().0;
+    UIDocumentStore::with_instance_mut(&mut world, canvas, |world, state| {
+        let element = state.element_handle(world, "draw").unwrap();
         assert_eq!(
-            acacia_ui_mount::replace_presentation_draw_list(state, element, items),
+            acacia_ui_mount::replace_presentation_draw_list(world, state, element, items),
             Ok(true)
         );
-    }
+    })
+    .unwrap();
     settle(&mut world);
     let pixels = draw(&gpu, &mut world);
     assert_pixel(&pixels, [20, 20], [0, 255, 0, 255], 2);

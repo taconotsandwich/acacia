@@ -31,15 +31,19 @@ fn label(gpu: &acacia_gpu::GpuDevice, text: &str, extra: &str) -> Vec<u8> {
 /// A field holding "HHH" in white 20px glyphs, 2px in, with `ranges` put on
 /// it; the class `hot` paints red.
 fn field(gpu: &acacia_gpu::GpuDevice, ranges: &[(Range<usize>, &str)]) -> Vec<u8> {
-    field_with(gpu, "", |state, _| {
-        let element = state.element_handle("field").unwrap();
-        acacia_ui_mount::set_presentation_text_ranges(state, element, ranges).unwrap();
+    field_with(gpu, "", |world, state, _| {
+        let element = state.element_handle(world, "field").unwrap();
+        acacia_ui_mount::set_presentation_text_ranges(world, state, element, ranges).unwrap();
     })
 }
 
 /// The field [`field`] draws, with `extra` added to the sheet and `prepare`
 /// run on its mounted document and canvas before the frame.
-fn field_with(gpu: &acacia_gpu::GpuDevice, extra: &str, prepare: impl Fn(&mut MountedUIInstance, Entity)) -> Vec<u8> {
+fn field_with(
+    gpu: &acacia_gpu::GpuDevice,
+    extra: &str,
+    prepare: impl Fn(&mut World, &mut MountedUIInstance, Entity),
+) -> Vec<u8> {
     let css = format!(
         "#image {{ display: none; }} \
         #field {{ position: absolute; left: 2px; top: 4px; width: 60px; height: 30px; \
@@ -52,9 +56,9 @@ fn field_with(gpu: &acacia_gpu::GpuDevice, extra: &str, prepare: impl Fn(&mut Mo
         false,
         SIZE,
     );
-    for (canvas, state) in fixture.resource_mut::<UIDocumentStore>().iter_mut() {
-        prepare(state, *canvas);
-    }
+    UIDocumentStore::for_each_instance_mut(&mut fixture, |world, canvas, state| {
+        prepare(world, state, canvas);
+    });
     ui_style_resolution_system(&mut fixture);
     ui_layout_system(&mut fixture);
     ui_text_shaping_system(&mut fixture);
@@ -346,10 +350,10 @@ fn a_selection_a_script_makes_paints_its_run_in_the_selection_colour() {
         return;
     };
     let plain = field(&gpu, &[]);
-    let selected = field_with(&gpu, "#field::selection { color: red; }", |state, canvas| {
-        let element = state.element_handle("field").unwrap();
-        acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
-        acacia_ui_mount::set_presentation_text_selection(state, element, 2, 1).unwrap();
+    let selected = field_with(&gpu, "#field::selection { color: red; }", |world, state, canvas| {
+        let element = state.element_handle(world, "field").unwrap();
+        acacia_ui_mount::try_presentation_focus(world, state, None, canvas, element).unwrap();
+        acacia_ui_mount::set_presentation_text_selection(world, state, element, 2, 1).unwrap();
     });
     assert_only_the_middle_letter_is_red(&plain, &selected);
 }

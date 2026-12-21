@@ -27,8 +27,9 @@ fn control_kind_classifies_by_tag() {
         ("progress", &[][..], None),
         ("div", &[][..], None),
     ] {
-        let state = mounted(tag, attrs);
-        assert_eq!(control_kind(state.view(), CONTROL), kind, "<{tag}>");
+        let (world, state, control) = mounted(tag, attrs);
+        let views = UIWorldViews::new(&world);
+        assert_eq!(control_kind(views.tree(&state), control), kind, "<{tag}>");
     }
 }
 
@@ -45,18 +46,21 @@ fn an_input_button_shows_its_value_or_its_default_label() {
         (&[("type", "reset"), ("value", "")][..], None),
         (&[("value", "typed")][..], None),
     ] {
-        let state = mounted("input", attrs);
-        assert_eq!(state.view().text(CONTROL), label, "{attrs:?}");
+        let (world, state, control) = mounted("input", attrs);
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&state);
+        assert_eq!(view.text(control), label, "{attrs:?}");
         assert_eq!(
-            crate::systems::controls::input_button_label(state.view(), CONTROL),
+            crate::systems::controls::input_button_label(view, control),
             label,
             "{attrs:?}"
         );
     }
-    let mut state = mounted("input", &[("type", "button")]);
-    assert!(state.live_node_mut(CONTROL).unwrap().set_value("value", "Go"));
-    assert_eq!(state.view().text(CONTROL), Some("Go"));
-    assert_eq!(mounted("div", &[("value", "x")]).view().text(CONTROL), None);
+    let (mut world, mut state, control) = mounted("input", &[("type", "button")]);
+    assert!(state.set_value_slot(&mut world, control, "value", "Go"));
+    assert_eq!(UIWorldViews::new(&world).tree(&state).text(control), Some("Go"));
+    let (div_world, div_state, div_control) = mounted("div", &[("value", "x")]);
+    assert_eq!(UIWorldViews::new(&div_world).tree(&div_state).text(div_control), None);
 }
 
 /// A hidden input is no labelable element, so a label naming it labels
@@ -67,29 +71,45 @@ fn a_label_labels_no_hidden_input() {
         r#"<!DOCTYPE html><html><body><label id="a" for="h">A</label><input id="h" type="hidden">"#,
         r#"<label id="b" for="s">B</label><input id="s" type="submit"></body></html>"#,
     );
-    let state = crate::MountedUIInstance::new(std::sync::Arc::new(crate::test_support::document(html)), None);
-    let id = |name: &str| state.find_authored_node(name).expect(name);
-    assert_eq!(label::labeled_control(state.view(), id("a")), None);
-    assert_eq!(label::labeled_control(state.view(), id("b")), Some(id("s")));
+    let mut world = World::new();
+    let canvas = world.spawn();
+    let state = crate::MountedUIInstance::mount(
+        &mut world,
+        canvas,
+        std::sync::Arc::new(crate::test_support::document(html)),
+        None,
+    );
+    let id = |name: &str| state.find_authored_node(&world, name).expect(name);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
+    assert_eq!(label::labeled_control(view, id("a")), None);
+    assert_eq!(label::labeled_control(view, id("b")), Some(id("s")));
 }
 
 #[test]
 fn is_checked_treats_present_non_false_as_on() {
-    assert!(!mounted("input", &[("type", "checkbox")]).is_checked(CONTROL));
-    assert!(mounted("input", &[("type", "checkbox"), ("checked", "true")]).is_checked(CONTROL));
-    assert!(mounted("input", &[("type", "checkbox"), ("checked", "checked")]).is_checked(CONTROL));
-    assert!(!mounted("input", &[("type", "checkbox"), ("checked", "false")]).is_checked(CONTROL));
+    for (attrs, expected) in [
+        (&[("type", "checkbox")][..], false),
+        (&[("type", "checkbox"), ("checked", "true")][..], true),
+        (&[("type", "checkbox"), ("checked", "checked")][..], true),
+        (&[("type", "checkbox"), ("checked", "false")][..], false),
+    ] {
+        let (world, state, control) = mounted("input", attrs);
+        assert_eq!(state.is_checked(&world, control), expected, "{attrs:?}");
+    }
 }
 
 /// A checkbox the instance wrote reads as checked while the document it
 /// mounted keeps saying what the author wrote.
 #[test]
 fn a_written_checked_value_shadows_the_authored_one() {
-    let mut state = mounted("input", &[("type", "checkbox"), ("checked", "false")]);
-    assert!(state.live_node_mut(CONTROL).unwrap().set_value("checked", "true"));
-    assert!(state.is_checked(CONTROL));
+    let (mut world, mut state, control) = mounted("input", &[("type", "checkbox"), ("checked", "false")]);
+    assert!(state.set_value_slot(&mut world, control, "checked", "true"));
+    assert!(state.is_checked(&world, control));
     assert_eq!(
-        state.dom().node(CONTROL).attribute("checked"),
+        UIWorldViews::new(&world)
+            .tree(&state)
+            .authored_attribute(control, "checked"),
         Some("false"),
         "the authored attribute is never rewritten"
     );
@@ -97,18 +117,20 @@ fn a_written_checked_value_shadows_the_authored_one() {
 
 #[test]
 fn a_range_input_defaults_to_zero_through_hundred_at_midpoint() {
-    let state = mounted("input", &[("type", "range")]);
-    assert_eq!(control_range(state.view(), CONTROL), (0.0, 100.0));
-    assert_eq!(control_value(state.view(), CONTROL), 50.0);
+    let (world, state, control) = mounted("input", &[("type", "range")]);
+    let views = UIWorldViews::new(&world);
+    assert_eq!(control_range(views.tree(&state), control), (0.0, 100.0));
+    assert_eq!(control_value(views.tree(&state), control), 50.0);
 }
 
 /// A number field that names no bounds keeps any finite value, below zero as
 /// well as above it.
 #[test]
 fn a_number_field_without_bounds_keeps_a_value_below_zero() {
-    let state = mounted("input", &[("type", "number"), ("value", "-5")]);
-    assert_eq!(control_range(state.view(), CONTROL), (-f32::MAX, f32::MAX));
-    assert_eq!(control_value(state.view(), CONTROL), -5.0);
+    let (world, state, control) = mounted("input", &[("type", "number"), ("value", "-5")]);
+    let views = UIWorldViews::new(&world);
+    assert_eq!(control_range(views.tree(&state), control), (-f32::MAX, f32::MAX));
+    assert_eq!(control_value(views.tree(&state), control), -5.0);
 }
 
 /// HTML §4.10.5.1.13: a range input steps by 1 unless `step` says
@@ -131,18 +153,25 @@ fn a_range_input_value_lands_on_its_step() {
     ] {
         let mut all = vec![("type", "range")];
         all.extend_from_slice(attrs);
-        let state = mounted("input", &all);
-        assert_eq!(control_value(state.view(), CONTROL), value, "{attrs:?}");
+        let (world, state, control) = mounted("input", &all);
+        assert_eq!(
+            control_value(UIWorldViews::new(&world).tree(&state), control),
+            value,
+            "{attrs:?}"
+        );
     }
-    let mut state = mounted(
+    let (mut world, mut state, control) = mounted(
         "input",
         &[("type", "range"), ("min", "0"), ("max", "10"), ("step", "3")],
     );
-    assert_eq!(set_control_value(&mut state, CONTROL, 7.4), Some(6.0));
-    assert_eq!(state.view().value(CONTROL, "value"), Some("6"));
-    let mut number = mounted("input", &[("type", "number"), ("step", "3")]);
+    assert_eq!(set_control_value(&mut world, &mut state, control, 7.4), Some(6.0));
     assert_eq!(
-        set_control_value(&mut number, CONTROL, 7.4),
+        UIWorldViews::new(&world).tree(&state).value(control, "value"),
+        Some("6")
+    );
+    let (mut num_world, mut number, num_control) = mounted("input", &[("type", "number"), ("step", "3")]);
+    assert_eq!(
+        set_control_value(&mut num_world, &mut number, num_control, 7.4),
         Some(7.4),
         "a number field is not snapped to its step"
     );
@@ -150,40 +179,42 @@ fn a_range_input_value_lands_on_its_step() {
 
 #[test]
 fn a_control_value_clamps_into_its_range() {
-    let mut state = mounted(
+    let (mut world, mut state, control) = mounted(
         "input",
         &[("type", "range"), ("min", "10"), ("max", "20"), ("value", "100")],
     );
-    assert_eq!(control_value(state.view(), CONTROL), 20.0);
-    state.live_node_mut(CONTROL).unwrap().set_value("value", "-5");
-    assert_eq!(control_value(state.view(), CONTROL), 10.0);
-    state.live_node_mut(CONTROL).unwrap().set_value("value", "15");
-    assert!((slider_fraction(state.view(), CONTROL) - 0.5).abs() < 1e-6);
+    assert_eq!(control_value(UIWorldViews::new(&world).tree(&state), control), 20.0);
+    state.set_value_slot(&mut world, control, "value", "-5");
+    assert_eq!(control_value(UIWorldViews::new(&world).tree(&state), control), 10.0);
+    state.set_value_slot(&mut world, control, "value", "15");
+    assert!((slider_fraction(UIWorldViews::new(&world).tree(&state), control) - 0.5).abs() < 1e-6);
 }
 
 #[test]
 fn slider_fraction_is_zero_for_degenerate_range() {
-    let state = mounted("input", &[("type", "range"), ("min", "5"), ("max", "5")]);
-    assert_eq!(slider_fraction(state.view(), CONTROL), 0.0);
+    let (world, state, control) = mounted("input", &[("type", "range"), ("min", "5"), ("max", "5")]);
+    assert_eq!(slider_fraction(UIWorldViews::new(&world).tree(&state), control), 0.0);
 }
 
 #[test]
 fn slider_rejects_non_finite_numeric_attributes() {
-    let state = mounted(
+    let (world, state, control) = mounted(
         "input",
         &[("type", "range"), ("min", "NaN"), ("max", "inf"), ("value", "-inf")],
     );
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
 
-    assert_eq!(control_range(state.view(), CONTROL), (0.0, 100.0));
-    assert_eq!(control_value(state.view(), CONTROL), 50.0);
-    assert!((slider_fraction(state.view(), CONTROL) - 0.5).abs() < 1e-6);
+    assert_eq!(control_range(view, control), (0.0, 100.0));
+    assert_eq!(control_value(view, control), 50.0);
+    assert!((slider_fraction(view, control) - 0.5).abs() < 1e-6);
 }
 
 #[test]
 fn slider_math_stays_finite_when_f32_range_span_overflows() {
     let min = -3.4e38_f32;
     let max = 3.4e38_f32;
-    let state = mounted(
+    let (world, state, control) = mounted(
         "input",
         &[
             ("type", "range"),
@@ -193,7 +224,7 @@ fn slider_math_stays_finite_when_f32_range_span_overflows() {
         ],
     );
 
-    assert!((slider_fraction(state.view(), CONTROL) - 0.5).abs() < 1e-6);
+    assert!((slider_fraction(UIWorldViews::new(&world).tree(&state), control) - 0.5).abs() < 1e-6);
     assert!(acacia_ui_controls::value_at_fraction(min, max, 0.25).is_finite());
     assert_eq!(acacia_ui_controls::value_at_fraction(min, max, 0.0), min);
     assert_eq!(acacia_ui_controls::value_at_fraction(min, max, 1.0), max);
@@ -207,38 +238,44 @@ fn caret_offset_x_is_zero_without_glyphs() {
 
 #[test]
 fn a_progress_bar_shows_the_fraction_of_its_maximum_and_ignores_min() {
-    let state = mounted("progress", &[("min", "10"), ("max", "50"), ("value", "20")]);
+    let (world, state, control) = mounted("progress", &[("min", "10"), ("max", "50"), ("value", "20")]);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     assert_eq!(
-        progress::display(state.view(), CONTROL),
+        progress::display(view, control),
         Some(acacia_ui_controls::ProgressDisplay::Determinate(0.4))
     );
-    assert!(!state.view().is_indeterminate(CONTROL));
+    assert!(!view.is_indeterminate(control));
 }
 
 #[test]
 fn a_progress_bar_without_a_valid_value_is_indeterminate() {
-    let missing = mounted("progress", &[("max", "10")]);
+    let (missing_world, missing, missing_control) = mounted("progress", &[("max", "10")]);
+    let missing_views = UIWorldViews::new(&missing_world);
+    let missing_view = missing_views.tree(&missing);
     assert_eq!(
-        progress::display(missing.view(), CONTROL),
+        progress::display(missing_view, missing_control),
         Some(acacia_ui_controls::ProgressDisplay::Indeterminate)
     );
     assert!(
-        missing.view().is_indeterminate(CONTROL),
+        missing_view.is_indeterminate(missing_control),
         "a progress bar without a value matches :indeterminate"
     );
 
-    let invalid = mounted("progress", &[("max", "10"), ("value", "not-a-number")]);
+    let (invalid_world, invalid, invalid_control) = mounted("progress", &[("max", "10"), ("value", "not-a-number")]);
+    let invalid_views = UIWorldViews::new(&invalid_world);
+    let invalid_view = invalid_views.tree(&invalid);
     assert_eq!(
-        progress::display(invalid.view(), CONTROL),
+        progress::display(invalid_view, invalid_control),
         Some(acacia_ui_controls::ProgressDisplay::Indeterminate)
     );
-    assert!(invalid.view().is_indeterminate(CONTROL));
+    assert!(invalid_view.is_indeterminate(invalid_control));
 }
 
 #[test]
 fn only_a_progress_bar_has_a_progress_display() {
-    let state = mounted("input", &[("type", "range"), ("value", "0.5")]);
-    assert_eq!(progress::display(state.view(), CONTROL), None);
+    let (world, state, control) = mounted("input", &[("type", "range"), ("value", "0.5")]);
+    assert_eq!(progress::display(UIWorldViews::new(&world).tree(&state), control), None);
 }
 
 #[test]
@@ -251,9 +288,17 @@ fn label_activatable_target_skips_nested_controls_and_command_elements() {
         r#"<button id="target"></button><span id="outside"></span>"#,
         r#"</body></html>"#,
     );
-    let state = crate::MountedUIInstance::new(std::sync::Arc::new(crate::test_support::document(html)), None);
-    let view = state.view();
-    let id = |name: &str| state.find_authored_node(name).expect(name);
+    let mut world = World::new();
+    let canvas = world.spawn();
+    let state = crate::MountedUIInstance::mount(
+        &mut world,
+        canvas,
+        std::sync::Arc::new(crate::test_support::document(html)),
+        None,
+    );
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
+    let id = |name: &str| state.find_authored_node(&world, name).expect(name);
     assert_eq!(label::activatable_target(view, id("inside")), Some(id("target")));
     assert_eq!(label::activatable_target(view, id("cmd")), None);
     assert_eq!(label::activatable_target(view, id("nested")), None);
@@ -284,12 +329,13 @@ fn indeterminate_checkbox_centers_its_dash_vertically() {
         composition_range: None,
         clip: None,
     };
-    append_control_parts(&mut geo, state.view(), mix, &rect, &rect, paint_state, 1.0);
+    let views = UIWorldViews::new(&world);
+    append_control_parts(&mut geo, views.tree(&state), mix, &rect, &rect, paint_state, 1.0);
     assert_eq!(geo.control_rects.len(), 1);
     assert!((geo.control_rects[0].position[1] - 6.72).abs() < 1e-4);
 }
 
-use crate::test_support::systems::controls::{CONTROL, mounted};
+use crate::test_support::systems::controls::mounted;
 
 /// A text rect the field's clip does not cut keeps the position and size it
 /// was given, fractions and all; a side the clip cuts ends at the clip, and a

@@ -4,22 +4,22 @@
 //! focus scope: focus stays where it was.
 
 use super::*;
-use acacia_ui_api::UIElementId;
+use acacia_core::Entity;
 
-pub(super) fn focused(app: &App) -> Option<UIElementId> {
+pub(super) fn focused(app: &App) -> Option<Entity> {
     app.world
         .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
-        .get()
 }
 
-fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &str) -> UIElementId {
+fn item(app: &App, entity: Entity, list: &str, key: &str, local: &str) -> Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
-            document.element_handle(list).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, list).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
@@ -28,11 +28,15 @@ fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &s
 
 /// Click the hierarchy filter, which takes focus, as a person does before
 /// pressing somewhere else.
-pub(super) fn focus_the_filter(app: &mut App, entity: acacia_core::Entity) -> UIElementId {
+pub(super) fn focus_the_filter(app: &mut App, entity: Entity) -> Entity {
     click_at(app, menus::point(app, entity, "hierarchy-filter", None));
     let filter = {
         let store = app.world.resource::<UIDocumentStore>();
-        store.get(entity).unwrap().element_handle("hierarchy-filter").unwrap()
+        store
+            .get(entity)
+            .unwrap()
+            .element_handle(&app.world, "hierarchy-filter")
+            .unwrap()
     };
     assert_eq!(focused(app), Some(filter), "a click focuses the filter");
     filter
@@ -85,7 +89,11 @@ fn a_press_on_a_log_row_selects_it_and_leaves_the_command_field_focused() {
     run_until_idle(&mut app);
     let field = {
         let store = app.world.resource::<UIDocumentStore>();
-        store.get(entity).unwrap().element_handle("console-command").unwrap()
+        store
+            .get(entity)
+            .unwrap()
+            .element_handle(&app.world, "console-command")
+            .unwrap()
     };
     assert_eq!(focused(&app), Some(field), "showing the log focuses its field");
     let row = item(&app, entity, "logs", "0", "log-row");

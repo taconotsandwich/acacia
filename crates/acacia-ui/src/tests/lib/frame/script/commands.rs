@@ -38,7 +38,7 @@ fn every_queued_command_is_answered_once_by_its_own_identity() {
             commands.set_checked(switch, true),
             // An identity no mount ever handed out: still a command, so still
             // an answer.
-            commands.get_text(UIElementId::NONE),
+            commands.get_text(Entity::PLACEHOLDER),
         )
     });
     frame(&mut world);
@@ -102,11 +102,11 @@ fn a_write_is_visible_to_a_read_queued_behind_it_in_the_same_frame() {
 fn a_handle_from_an_earlier_mount_is_refused_as_stale_not_as_unknown() {
     let (mut world, canvas) = world(CONTROLS);
     let live = element(&world, canvas, "caption");
-    let stale = UIElementId::new(live.slot, live.generation.wrapping_add(1));
+    let stale = Entity::new(live.index(), live.generation().wrapping_add(1));
 
     let (unknown, expired) = queue(&mut world, |commands| {
         (
-            commands.get_text(UIElementId::NONE),
+            commands.get_text(Entity::PLACEHOLDER),
             commands.get_text(stale),
         )
     });
@@ -132,13 +132,10 @@ fn a_remount_makes_the_handles_it_replaced_stale() {
 
     let replacement = acacia_ui_mount::test_support::document(CONTROLS.replace("old", "fresh").as_str());
     assert!(
-        acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
-            world
-                .resource_mut::<UIDocumentStore>()
-                .get_mut(canvas)
-                .expect("the canvas is mounted"),
-            &replacement,
-        ),
+        UIDocumentStore::with_instance_mut(&mut world, canvas, |world, state| {
+            acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(world, state, &replacement)
+        })
+        .expect("the canvas is mounted"),
         "the replacement document differs"
     );
 

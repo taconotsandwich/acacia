@@ -5,9 +5,9 @@
 //! the table's bottom and right edges where it reaches them, in place of its
 //! own border.
 
-use acacia_core::Rect;
+use acacia_core::{Entity, Rect};
 use acacia_ui_layout::{CollapsedBorders, CollapsedSegment, LayoutTree, TableCellSlot, TableGeometry, TableRole};
-use acacia_ui_mount::mounted::MountedDom;
+use acacia_ui_mount::ecs_dom::UITreeView;
 use acacia_ui_mount::systems::geometry::boxes::effective_border_widths;
 use acacia_ui_paint::{UIBorderStyle, UIRectBorder, UIRectInstance};
 use acacia_ui_style::{BorderCollapse, ComputedStyle, Display, EmptyCells, LengthPercentage, Sides};
@@ -50,7 +50,7 @@ fn hidden_cell(style: &ComputedStyle) -> ComputedStyle {
 /// Whether the cell at `idx` is empty: it holds no in-flow or floating
 /// box, and no text but white space its `white-space` collapses away (CSS
 /// 2.1 §17.6.1.1).
-fn is_empty_cell(view: MountedDom<'_>, idx: u32) -> bool {
+fn is_empty_cell(view: UITreeView<'_, '_>, idx: Entity) -> bool {
     use acacia_text::WhiteSpace;
     use acacia_ui_style::Position;
 
@@ -62,7 +62,7 @@ fn is_empty_cell(view: MountedDom<'_>, idx: u32) -> bool {
     };
     blank(view.text(idx))
         && view.children(idx).iter().all(|&child| {
-            if view.node(child).is_text() {
+            if view.is_text(child) {
                 return blank(view.text(child));
             }
             let style = view.style(child);
@@ -73,13 +73,13 @@ fn is_empty_cell(view: MountedDom<'_>, idx: u32) -> bool {
 /// How the table part at `idx`, laid out at `layout`, paints, or `None`
 /// when it paints as any other box.
 pub(super) fn table_paint(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
-    idx: u32,
+    idx: Entity,
     layout: &Rect,
     opacity: f32,
 ) -> Option<TablePaint> {
-    let node = view.live_node(idx)?.state().taffy_node?;
+    let node = view.taffy_node(idx)?;
     let part = layout_tree.table_box(node)?;
     let style = view.style(idx);
     match part.role {
@@ -137,7 +137,7 @@ pub(super) fn table_paint(
 
 /// The segments a cell paints, at table `origin` in the cell's space.
 fn cell_segments(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
     geometry: &TableGeometry,
     borders: &CollapsedBorders,
@@ -173,7 +173,7 @@ fn cell_segments(
         if width <= 0.0 || height <= 0.0 {
             return;
         }
-        let owner = view.style(layout_tree.node_data(owner).dom_index);
+        let owner = view.style(layout_tree.node_data(owner).entity);
         let colors = &owner.border_color;
         let color = [colors.top, colors.right, colors.bottom, colors.left][side];
         let styles = &owner.border_style;

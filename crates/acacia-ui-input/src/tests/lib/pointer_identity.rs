@@ -52,7 +52,7 @@ fn pointer_facts(record: &acacia_ui_mount::action_events::UIActionRecord) -> aca
 }
 
 /// The node the first action of `kind` targets, and the facts it carries.
-fn action_for(world: &World, kind: (UIEventId, UIEventPhase)) -> (u32, acacia_ui_api::UIPointerFacts) {
+fn action_for(world: &World, kind: (UIEventId, UIEventPhase)) -> (Entity, acacia_ui_api::UIPointerFacts) {
     let stream = world.resource::<acacia_events::EngineEventQueue>();
     let actions = stream.ui_actions();
     let record = actions
@@ -260,7 +260,7 @@ fn press_drift_release(
     entity: acacia_core::Entity,
     press: [f32; 2],
     release: [f32; 2],
-) -> Option<u32> {
+) -> Option<Entity> {
     pointer_frame(world, press, &["LeftButton"]);
     pointer_frame(world, release, &["LeftButton"]);
     let over = canvas(world, entity).hovered_node;
@@ -418,17 +418,16 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let canvas_entity = entity;
 
     pointer_frame(&mut world, [10.0, 20.0], &["LeftButton"]);
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(canvas_entity).unwrap();
+    with_canvas_mut(&mut world, canvas_entity, |world, state| {
         let _ = acacia_ui_mount::systems::popup::open(
+            world,
             state,
             None,
             canvas_entity,
             cover,
             acacia_ui_api::UIActionModifiers::default(),
         );
-    }
+    });
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     pointer_frame(&mut world, [60.0, 20.0], &[]);
 

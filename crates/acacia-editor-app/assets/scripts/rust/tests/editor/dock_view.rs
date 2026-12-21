@@ -3,37 +3,38 @@
 //! avatar a dragged tab shows at the pointer.
 
 use super::*;
+use acacia_core::Entity;
 use acacia_editor_ui::dock::{DockAction, DockAvatar, EditorDock};
-use acacia_ui_api::UIElementId;
 
-fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &str) -> UIElementId {
+fn item(app: &App, entity: Entity, list: &str, key: &str, local: &str) -> Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
-            document.element_handle(list).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, list).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap()
 }
 
-fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UIElementId {
+fn named(app: &App, entity: Entity, id: &str) -> Entity {
     let store = app.world.resource::<UIDocumentStore>();
-    store.get(entity).unwrap().element_handle(id).unwrap()
+    store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
 
-fn rect(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32; 4] {
+fn rect(app: &App, entity: Entity, element: Entity) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
-fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
+fn visible(app: &App, entity: Entity, element: Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.is_visible_at(document.resolve(element).unwrap())
+    !document.is_hidden_at(&app.world, document.resolve(&app.world, element).unwrap())
 }
 
 fn near(a: f32, b: f32) -> bool {
@@ -122,10 +123,13 @@ fn a_dragged_tab_shows_its_panel_at_the_pointer_until_the_drag_ends() {
     thread.stop().unwrap();
 }
 
-fn red(app: &App, entity: acacia_core::Entity, element: UIElementId) -> f32 {
+fn red(app: &App, entity: Entity, element: Entity) -> f32 {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.style(document.resolve(element).unwrap()).background_color.r
+    document
+        .style(&app.world, document.resolve(&app.world, element).unwrap())
+        .background_color
+        .r
 }
 
 fn set_avatar(app: &mut App, avatar: Option<DockAvatar>) {
@@ -213,7 +217,7 @@ fn a_narrow_leaf_keeps_its_active_tab_marked_while_its_titles_shrink() {
     let title = item(&app, entity, "dock-tabs", &panel, "dock-tab-title");
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let style = |element| document.style(document.resolve(element).unwrap());
+    let style = |element| document.style(&app.world, document.resolve(&app.world, element).unwrap());
     let panel_r = f32::from(acacia_editor_theme::PANEL_BG.red) / 255.0;
     assert!((style(tab).background_color.r - panel_r).abs() < 0.002);
     assert_eq!(style(title).font_size, 10.0);

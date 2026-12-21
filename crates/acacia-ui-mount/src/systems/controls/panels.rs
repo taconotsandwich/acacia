@@ -1,4 +1,6 @@
 use acacia_core::{Entity, Rect};
+use acacia_ecs::World;
+use acacia_events::entity_to_u64;
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIActionPopup, UICommandError, UIEventId, UIEventPhase, UIFocusDirection,
     UIPopupReason,
@@ -8,8 +10,9 @@ use acacia_ui_style::{Display, GeneratedContent, ListStyleType, PseudoElement, V
 
 use crate::UIBindingValue;
 use crate::action_events::UIActionSink;
+use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order};
 use crate::geometry_cache::NodeGeometry;
-use crate::mounted::{MountedDom, MountedSelection, MountedUIInstance, UISelectionKey};
+use crate::mounted::{MountedSelection, MountedUIInstance, UISelectionKey};
 use crate::systems::{UIActionSource, push_ui_event};
 
 use super::{fill_rect, paint_color};
@@ -20,33 +23,32 @@ const MARKER_SIZE: f32 = 0.5;
 /// font size.
 const MARKER_GAP: f32 = 0.25;
 
-pub fn tabs_owner(view: MountedDom<'_>, tab: u32) -> Option<u32> {
-    view.parent(tab)
-        .filter(|&parent| view.node(parent).tag == "acacia-tabs")
+pub fn tabs_owner(view: UITreeView<'_, '_>, tab: Entity) -> Option<Entity> {
+    view.parent(tab).filter(|&parent| view.tag(parent) == "acacia-tabs")
 }
 
-pub fn details_owner(view: MountedDom<'_>, summary: u32) -> Option<u32> {
+pub fn details_owner(view: UITreeView<'_, '_>, summary: Entity) -> Option<Entity> {
     view.parent(summary)
-        .filter(|&parent| view.node(parent).tag == "details" && details_summary(view, parent) == Some(summary))
+        .filter(|&parent| view.tag(parent) == "details" && details_summary(view, parent) == Some(summary))
 }
 
 /// The `summary` a `details` shows while closed: its first one.
-pub(crate) fn details_summary(view: MountedDom<'_>, details: u32) -> Option<u32> {
+pub(crate) fn details_summary(view: UITreeView<'_, '_>, details: Entity) -> Option<Entity> {
     view.children(details)
         .iter()
         .copied()
-        .find(|&node| view.node(node).tag == "summary")
+        .find(|&node| view.tag(node) == "summary")
 }
 
-pub fn tabs(view: MountedDom<'_>, owner: u32) -> Vec<u32> {
+pub fn tabs(view: UITreeView<'_, '_>, owner: Entity) -> Vec<Entity> {
     view.children(owner)
         .iter()
         .copied()
-        .filter(|&node| view.node(node).tag == "acacia-tab")
+        .filter(|&node| view.tag(node) == "acacia-tab")
         .collect()
 }
 
-fn selected(view: MountedDom<'_>, owner: u32) -> Option<u32> {
+fn selected(view: UITreeView<'_, '_>, owner: Entity) -> Option<Entity> {
     let selection = view.selection(owner);
     let members = tabs(view, owner);
     selection
@@ -55,12 +57,12 @@ fn selected(view: MountedDom<'_>, owner: u32) -> Option<u32> {
         .and_then(|index| members.get(index).copied())
 }
 
-fn key(view: MountedDom<'_>, tab: u32) -> UISelectionKey {
+fn key(view: UITreeView<'_, '_>, tab: Entity) -> UISelectionKey {
     UISelectionKey::Text(view.value(tab, "value").unwrap_or_default().to_owned())
 }
 
-pub fn normalize(view: MountedDom<'_>, owner: u32, selection: MountedSelection) -> Option<MountedSelection> {
-    if view.node(owner).tag != "acacia-tabs" {
+pub fn normalize(view: UITreeView<'_, '_>, owner: Entity, selection: MountedSelection) -> Option<MountedSelection> {
+    if view.tag(owner) != "acacia-tabs" {
         return Some(selection);
     }
     let members = tabs(view, owner);
@@ -82,8 +84,8 @@ pub fn normalize(view: MountedDom<'_>, owner: u32, selection: MountedSelection) 
 }
 
 pub(crate) fn validate_selection(
-    view: MountedDom<'_>,
-    owner: u32,
+    view: UITreeView<'_, '_>,
+    owner: Entity,
     selection: &MountedSelection,
 ) -> Result<(), UICommandError> {
     normalize(view, owner, selection.clone())
@@ -91,48 +93,61 @@ pub(crate) fn validate_selection(
         .ok_or(UICommandError::WrongValueKind)
 }
 
-pub fn initialize(state: &mut MountedUIInstance) {
+pub fn initialize(world: &mut World, state: &mut MountedUIInstance) {
     let mut open_groups: Vec<String> = Vec::new();
-    let mut cursor = 0u32;
-    while let Some(owner) = state.next_live_index(cursor) {
-        cursor = owner + 1;
-        match state.view().node(owner).tag.as_str() {
+    for owner in collect_pre_order(world, state.root()) {
+        let tag = {
+            let views = UIWorldViews::new(world);
+            views.tree(state).tag(owner).to_owned()
+        };
+        match tag.as_str() {
             "details" => {
-                if expanded(state.view(), owner)
-                    && let Some(group) = details_group_name(state.view(), owner)
-                {
-                    if open_groups.iter().any(|known| known == group) {
-                        set_expanded(state, owner, false);
+                let group = {
+                    let views = UIWorldViews::new(world);
+                    let view = views.tree(state);
+                    expanded(view, owner)
+                        .then(|| details_group_name(view, owner).map(str::to_owned))
+                        .flatten()
+                };
+                if let Some(group) = group {
+                    if open_groups.iter().any(|known| known == &group) {
+                        set_expanded(world, state, owner, false);
                     } else {
-                        open_groups.push(group.to_owned());
+                        open_groups.push(group);
                     }
                 }
             }
-            "acacia-split-view" => super::split::sync_panes(state, owner),
+            "acacia-split-view" => super::split::sync_panes(world, state, owner),
             "acacia-tabs" => {
-                let members = tabs(state.view(), owner);
-                let initial = state
-                    .value_at(owner, "value")
-                    .and_then(|value| {
-                        members
-                            .iter()
-                            .copied()
-                            .find(|&tab| state.value_at(tab, "value") == Some(value))
-                    })
-                    .or_else(|| {
-                        members
-                            .iter()
-                            .copied()
-                            .find(|&tab| !super::is_within_disabled_control(state.view(), tab))
-                    });
-                if let Some(tab) = initial {
-                    let position = members.iter().position(|&node| node == tab).unwrap();
-                    if let Some(mut live) = state.live_node_mut(owner) {
-                        live.set_selection(MountedSelection {
+                let initial_position = {
+                    let views = UIWorldViews::new(world);
+                    let view = views.tree(state);
+                    let members = tabs(view, owner);
+                    let initial = view
+                        .value(owner, "value")
+                        .and_then(|value| {
+                            members
+                                .iter()
+                                .copied()
+                                .find(|&tab| view.value(tab, "value") == Some(value))
+                        })
+                        .or_else(|| {
+                            members
+                                .iter()
+                                .copied()
+                                .find(|&tab| !super::is_within_disabled_control(view, tab))
+                        });
+                    initial.and_then(|tab| members.iter().position(|&node| node == tab))
+                };
+                if let Some(position) = initial_position {
+                    state.set_selection_slot(
+                        world,
+                        owner,
+                        MountedSelection {
                             index: Some(position as i64),
                             keys: Vec::new(),
-                        });
-                    }
+                        },
+                    );
                 }
             }
             _ => {}
@@ -142,82 +157,85 @@ pub fn initialize(state: &mut MountedUIInstance) {
 }
 
 /// The non-empty exclusive accordion group name on a `<details>`, if any.
-fn details_group_name(view: MountedDom<'_>, details: u32) -> Option<&str> {
+fn details_group_name<'a>(view: UITreeView<'a, '_>, details: Entity) -> Option<&'a str> {
     view.value(details, "name").filter(|name| !name.is_empty())
 }
 
 /// Other live open `<details>` elements in the same tree sharing `group`.
-fn other_open_in_group(view: MountedDom<'_>, owner: u32, group: &str) -> Vec<u32> {
-    view.live_nodes()
-        .map(|live| live.index())
+fn other_open_in_group(view: UITreeView<'_, '_>, owner: Entity, group: &str) -> Vec<Entity> {
+    view.pre_order()
         .filter(|&node| {
             node != owner
-                && view.node(node).tag == "details"
+                && view.tag(node) == "details"
                 && expanded(view, node)
                 && details_group_name(view, node) == Some(group)
         })
         .collect()
 }
 
-pub fn is_selected(view: MountedDom<'_>, node: u32) -> Option<bool> {
+pub fn is_selected(view: UITreeView<'_, '_>, node: Entity) -> Option<bool> {
     let owner = tabs_owner(view, node)?;
-    if view.node(node).tag == "acacia-tab" {
+    if view.tag(node) == "acacia-tab" {
         return Some(selected(view, owner) == Some(node));
     }
     let chosen = selected(view, owner);
     Some(chosen.is_some_and(|tab| view.value(tab, "value") == view.value(node, "value")))
 }
 
-pub fn expanded(view: MountedDom<'_>, owner: u32) -> bool {
+pub fn expanded(view: UITreeView<'_, '_>, owner: Entity) -> bool {
     view.value(owner, "open").is_some()
 }
 
-pub fn set_expanded(state: &mut MountedUIInstance, owner: u32, value: bool) -> bool {
-    let split = super::split::is_split(state.view(), owner);
-    state.live_node_mut(owner).is_some_and(|mut live| match (value, split) {
-        (true, _) => live.set_value("open", "true"),
-        (false, true) => live.set_value("open", "false"),
-        (false, false) => live.remove_value("open"),
-    })
+pub fn set_expanded(world: &mut World, state: &mut MountedUIInstance, owner: Entity, value: bool) -> bool {
+    if !world.is_alive(owner) {
+        return false;
+    }
+    let split = {
+        let views = UIWorldViews::new(world);
+        super::split::is_split(views.tree(state), owner)
+    };
+    match (value, split) {
+        (true, _) => state.set_value_slot(world, owner, "open", "true"),
+        (false, true) => state.set_value_slot(world, owner, "open", "false"),
+        (false, false) => state.clear_value_slot(world, owner, "open"),
+    }
 }
 
 /// Whether `node` is a panel of an `acacia-tabs` whose tab is not selected.
 /// Such a panel reads as `hidden`, so the engine-element sheet needs no rule
 /// for it and a browser showing the same markup hides it the same way.
-pub(crate) fn is_unselected_panel(view: MountedDom<'_>, node: u32) -> bool {
-    view.node(node).is_element()
-        && view.node(node).tag != "acacia-tab"
+pub(crate) fn is_unselected_panel(view: UITreeView<'_, '_>, node: Entity) -> bool {
+    view.is_element(node)
+        && view.tag(node) != "acacia-tab"
         && tabs_owner_of_child(view, node).is_some()
         && !is_selected(view, node).unwrap_or(false)
 }
 
-fn tabs_owner_of_child(view: MountedDom<'_>, node: u32) -> Option<u32> {
-    view.parent(node)
-        .filter(|&parent| view.node(parent).tag == "acacia-tabs")
+fn tabs_owner_of_child(view: UITreeView<'_, '_>, node: Entity) -> Option<Entity> {
+    view.parent(node).filter(|&parent| view.tag(parent) == "acacia-tabs")
 }
 
 /// Whether the closed `details` or unselected tab panel above `node` hides
 /// it from focus, semantics and labels. Styles read the panel's `hidden`
 /// value and the `details` gate through [`details_shown`].
-pub fn shown(view: MountedDom<'_>, node: u32) -> bool {
+pub fn shown(view: UITreeView<'_, '_>, node: Entity) -> bool {
     details_shown(view, node) && !ancestors_and_self(view, node).any(|current| is_unselected_panel(view, current))
 }
 
-fn ancestors_and_self(view: MountedDom<'_>, node: u32) -> impl Iterator<Item = u32> + '_ {
+fn ancestors_and_self<'a, 'w>(view: UITreeView<'a, 'w>, node: Entity) -> impl Iterator<Item = Entity> + 'a {
     std::iter::successors(Some(node), move |&current| view.parent(current))
 }
 
 /// The `details` gate: the cascade turns a closed one into `display: none`
 /// for layout and painting.
-pub(crate) fn details_shown(view: MountedDom<'_>, node: u32) -> bool {
+pub(crate) fn details_shown(view: UITreeView<'_, '_>, node: Entity) -> bool {
     let mut current = node;
     while let Some(parent) = view.parent(current) {
-        if view.node(parent).tag == "details"
+        if view.tag(parent) == "details"
             && details_summary(view, parent) != Some(current)
             && (!expanded(view, parent)
                 || view
-                    .parts
-                    .get(parent, PseudoElement::DetailsContent)
+                    .part_style(parent, PseudoElement::DetailsContent)
                     .is_some_and(|style| style.display == Display::None))
         {
             return false;
@@ -227,60 +245,89 @@ pub(crate) fn details_shown(view: MountedDom<'_>, node: u32) -> bool {
     true
 }
 
-pub(crate) fn selection_changed(state: &mut MountedUIInstance, owner: u32) {
-    if state.view().node(owner).tag != "acacia-tabs" {
+pub(crate) fn selection_changed(world: &mut World, state: &mut MountedUIInstance, owner: Entity) {
+    let (is_tabs, fallback) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        if view.tag(owner) != "acacia-tabs" {
+            (false, None)
+        } else {
+            (true, selected(view, owner))
+        }
+    };
+    if !is_tabs {
         return;
     }
-    if let Some(mut live) = state.live_node_mut(owner) {
-        live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
-    }
-    let fallback = selected(state.view(), owner);
-    restore_hidden_focus(state, owner, fallback);
+    state.mark_dirty_slot(world, owner, DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
+    restore_hidden_focus(world, state, owner, fallback);
 }
 
-pub(crate) fn value_changed(state: &mut MountedUIInstance, owner: u32, name: &str, was_details_open: bool) {
-    match (state.view().node(owner).tag.as_str(), name) {
+pub(crate) fn value_changed(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    owner: Entity,
+    name: &str,
+    was_details_open: bool,
+) {
+    let tag = {
+        let views = UIWorldViews::new(world);
+        views.tree(state).tag(owner).to_owned()
+    };
+    match (tag.as_str(), name) {
         ("details", "open") => {
-            let now_open = expanded(state.view(), owner);
+            let (now_open, summary, group) = {
+                let views = UIWorldViews::new(world);
+                let view = views.tree(state);
+                (
+                    expanded(view, owner),
+                    details_summary(view, owner),
+                    details_group_name(view, owner).map(str::to_owned),
+                )
+            };
             // The body's `::details-content` and the summary's marker are
             // drawn from the open state, so both restyle and repaint with it.
-            if let Some(mut live) = state.live_node_mut(owner) {
-                live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY | DirtyFlags::PAINT_DIRTY);
+            state.mark_dirty_slot(
+                world,
+                owner,
+                DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY | DirtyFlags::PAINT_DIRTY,
+            );
+            if let Some(summary) = summary {
+                state.mark_dirty_slot(world, summary, DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
             }
-            let summary = details_summary(state.view(), owner);
-            if let Some(summary) = summary
-                && let Some(mut live) = state.live_node_mut(summary)
-            {
-                live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
-            }
-            restore_hidden_focus(state, owner, summary);
+            restore_hidden_focus(world, state, owner, summary);
             if was_details_open != now_open {
-                if now_open && let Some(group) = details_group_name(state.view(), owner).map(str::to_owned) {
-                    for other in other_open_in_group(state.view(), owner, &group) {
-                        set_expanded(state, other, false);
+                if now_open && let Some(group) = group {
+                    let others = {
+                        let views = UIWorldViews::new(world);
+                        other_open_in_group(views.tree(state), owner, &group)
+                    };
+                    for other in others {
+                        set_expanded(world, state, other, false);
                     }
                 }
                 state.pending_details_toggles.push((owner, now_open));
             }
         }
         ("details", "name") => {
-            if expanded(state.view(), owner)
-                && let Some(group) = details_group_name(state.view(), owner).map(str::to_owned)
-                && !other_open_in_group(state.view(), owner, &group).is_empty()
-            {
-                set_expanded(state, owner, false);
+            let close_self = {
+                let views = UIWorldViews::new(world);
+                let view = views.tree(state);
+                expanded(view, owner)
+                    && details_group_name(view, owner)
+                        .is_some_and(|group| !other_open_in_group(view, owner, group).is_empty())
+            };
+            if close_self {
+                set_expanded(world, state, owner, false);
             }
         }
         ("acacia-tabs", "value") => {
             let selection = MountedSelection {
                 index: None,
                 keys: vec![UISelectionKey::Text(
-                    state.value_at(owner, "value").unwrap_or_default().to_owned(),
+                    state.value_at(world, owner, "value").unwrap_or_default(),
                 )],
             };
-            if let Some(mut live) = state.live_node_mut(owner) {
-                live.set_selection(selection);
-            }
+            state.set_selection_slot(world, owner, selection);
         }
         _ => {}
     }
@@ -289,6 +336,7 @@ pub(crate) fn value_changed(state: &mut MountedUIInstance, owner: u32, name: &st
 /// Publish every queued `<details>` `toggle` event (`UIEventId::Popup` `Start`
 /// when opened, `End` when closed) in the order the state transitions happened.
 pub fn flush_toggle_events(
+    world: &World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
@@ -300,7 +348,7 @@ pub fn flush_toggle_events(
     let window = state.target_window;
     let toggles = std::mem::take(&mut state.pending_details_toggles);
     for (details, now_open) in toggles {
-        if !state.is_live(details) {
+        if !world.is_alive(details) {
             continue;
         }
         let phase = if now_open {
@@ -308,9 +356,10 @@ pub fn flush_toggle_events(
         } else {
             UIEventPhase::End
         };
-        let source = UIActionSource::new(state, details);
-        let popup = source.element;
+        let source = UIActionSource::new(world, state, details);
+        let popup = entity_to_u64(source.node);
         push_ui_event(
+            world,
             state,
             stream.as_deref_mut(),
             canvas,
@@ -326,37 +375,58 @@ pub fn flush_toggle_events(
     }
 }
 
-fn restore_hidden_focus(state: &mut MountedUIInstance, owner: u32, fallback: Option<u32>) {
+fn restore_hidden_focus(world: &mut World, state: &mut MountedUIInstance, owner: Entity, fallback: Option<Entity>) {
     let Some(focused) = state.focused_node else {
         return;
     };
-    if !crate::systems::focus::contains(state.view(), owner, focused) || shown(state.view(), focused) {
+    let should_move = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        crate::systems::focus::contains(view, owner, focused) && !shown(view, focused)
+    };
+    if !should_move {
         return;
     }
-    let fallback = fallback.filter(|&node| !super::is_within_disabled_control(state.view(), node));
-    crate::systems::focus::seat_focus(state, fallback, state.focus_modality);
+    let fallback = fallback.filter(|&node| {
+        let views = UIWorldViews::new(world);
+        !super::is_within_disabled_control(views.tree(state), node)
+    });
+    crate::systems::focus::seat_focus(world, state, fallback, state.focus_modality);
 }
 
-pub fn invoke(state: &mut MountedUIInstance, control: u32) -> Option<(u32, UIBindingValue)> {
-    if super::split::is_split(state.view(), control) {
-        let expanded = !super::split::expanded(state.view(), control);
-        if let Some(mut live) = state.live_node_mut(control) {
-            live.set_value("open", if expanded { "true" } else { "false" });
-        }
-        return Some((
-            control,
-            UIBindingValue::number(f64::from(super::control_value(state.view(), control))),
-        ));
+pub fn invoke(world: &mut World, state: &mut MountedUIInstance, control: Entity) -> Option<(Entity, UIBindingValue)> {
+    let (is_split, split_expanded, is_tab) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        (
+            super::split::is_split(view, control),
+            super::split::expanded(view, control),
+            view.tag(control) == "acacia-tab",
+        )
+    };
+    if is_split {
+        let expanded = !split_expanded;
+        state.set_value_slot(world, control, "open", if expanded { "true" } else { "false" });
+        let value = {
+            let views = UIWorldViews::new(world);
+            super::control_value(views.tree(state), control)
+        };
+        return Some((control, UIBindingValue::number(f64::from(value))));
     }
-    if state.view().node(control).tag == "acacia-tab" {
-        let owner = tabs_owner(state.view(), control)?;
-        let value = key(state.view(), control);
-        if !state.live_node_mut(owner).is_some_and(|mut live| {
-            live.set_selection(MountedSelection {
+    if is_tab {
+        let (owner, value) = {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            (tabs_owner(view, control)?, key(view, control))
+        };
+        if !state.set_selection_slot(
+            world,
+            owner,
+            MountedSelection {
                 index: None,
                 keys: vec![value.clone()],
-            })
-        }) {
+            },
+        ) {
             return None;
         }
         let UISelectionKey::Text(text) = value else {
@@ -364,14 +434,18 @@ pub fn invoke(state: &mut MountedUIInstance, control: u32) -> Option<(u32, UIBin
         };
         return Some((owner, UIBindingValue::text(text)));
     }
-    let owner = details_owner(state.view(), control)?;
-    let value = !expanded(state.view(), owner);
-    set_expanded(state, owner, value);
+    let (owner, value) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let owner = details_owner(view, control)?;
+        (owner, !expanded(view, owner))
+    };
+    set_expanded(world, state, owner, value);
     Some((owner, UIBindingValue::boolean(value)))
 }
 
-pub(crate) fn tab_stop(view: MountedDom<'_>, node: u32) -> bool {
-    if view.node(node).tag != "acacia-tab" {
+pub(crate) fn tab_stop(view: UITreeView<'_, '_>, node: Entity) -> bool {
+    if view.tag(node) != "acacia-tab" {
         return true;
     }
     let Some(owner) = tabs_owner(view, node) else {
@@ -387,7 +461,7 @@ pub(crate) fn tab_stop(view: MountedDom<'_>, node: u32) -> bool {
         == Some(node)
 }
 
-pub fn tab_step(view: MountedDom<'_>, tab: u32, direction: UIFocusDirection) -> Option<u32> {
+pub fn tab_step(view: UITreeView<'_, '_>, tab: Entity, direction: UIFocusDirection) -> Option<Entity> {
     let owner = tabs_owner(view, tab)?;
     let vertical = view.value(owner, "aria-orientation") == Some("vertical");
     let delta = match (vertical, direction) {
@@ -412,7 +486,13 @@ pub fn tab_step(view: MountedDom<'_>, tab: u32, direction: UIFocusDirection) -> 
 /// `summary::marker` styles it as a part: the marker takes its `color` and
 /// `font-size`, and `content: none` hides it. `list-style-type: none` on the
 /// summary hides it too.
-pub(crate) fn append_marker(geo: &mut NodeGeometry, view: MountedDom<'_>, summary: u32, content: &Rect, opacity: f32) {
+pub(crate) fn append_marker(
+    geo: &mut NodeGeometry,
+    view: UITreeView<'_, '_>,
+    summary: Entity,
+    content: &Rect,
+    opacity: f32,
+) {
     let Some(details) = details_owner(view, summary) else {
         return;
     };
@@ -420,7 +500,7 @@ pub(crate) fn append_marker(geo: &mut NodeGeometry, view: MountedDom<'_>, summar
     if own.display != Display::ListItem || own.list_style_type == ListStyleType::None {
         return;
     }
-    let style = view.parts.get(summary, PseudoElement::Marker).unwrap_or(own);
+    let style = view.part_style(summary, PseudoElement::Marker).unwrap_or(own);
     if matches!(style.content, GeneratedContent::None)
         || style.display == Display::None
         || style.visibility != Visibility::Visible
@@ -456,28 +536,28 @@ pub(crate) fn append_marker(geo: &mut NodeGeometry, view: MountedDom<'_>, summar
 /// The body is no box of its own, so what it takes is what paints over that
 /// area, drawn under the body's children.
 pub fn append_details_content(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     tree: &LayoutTree,
-    details: u32,
+    details: Entity,
     rect: Rect,
     opacity: f32,
     geo: &mut NodeGeometry,
 ) {
-    if view.node(details).tag != "details" || !expanded(view, details) {
+    if view.tag(details) != "details" || !expanded(view, details) {
         return;
     }
-    let Some(style) = view.parts.get(details, PseudoElement::DetailsContent) else {
+    let Some(style) = view.part_style(details, PseudoElement::DetailsContent) else {
         return;
     };
     if style.display == Display::None || style.visibility != Visibility::Visible || style.opacity <= 0.0 {
         return;
     }
-    let Some(node) = view.live_node(details).and_then(|live| live.state().taffy_node) else {
+    let Some(node) = view.taffy_node(details) else {
         return;
     };
     let content = crate::systems::coordinates::content_rect(tree, node, rect);
     let top = details_summary(view, details)
-        .and_then(|summary| view.live_node(summary)?.state().taffy_node)
+        .and_then(|summary| view.taffy_node(summary))
         .map_or(content.y, |summary| {
             let summary = tree.layout(summary);
             (rect.y + summary.y + summary.height).max(content.y)

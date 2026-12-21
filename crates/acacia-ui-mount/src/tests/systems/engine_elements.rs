@@ -20,20 +20,25 @@ const TABS: &str = r#"<style>html, body { margin: 0; }</style>
 fn an_unselected_tab_panel_reads_as_hidden_and_the_selected_one_does_not() {
     let (world, entity) = input_canvas(TABS, 300, 200);
     let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     let value = |selector: &str| {
         let node = node_index(&world, entity, selector);
-        state.view().value(node, "hidden").map(str::to_owned)
+        view.value(node, "hidden").map(str::to_owned)
     };
     assert_eq!(value("#pa"), Some(String::new()), "the panel of tab a is not selected");
     assert_eq!(value("#pb"), None, "the panel of the selected tab shows");
     assert_eq!(value("#ta"), None, "a tab is never hidden by its tabs");
     let pa = node_index(&world, entity, "#pa");
     assert!(
-        state.view().attributes(pa).iter().any(|(name, _)| name == "hidden"),
+        view.attributes(pa).iter().any(|(name, _)| name == "hidden"),
         "the attribute list a mirror reads carries it"
     );
-    assert_eq!(state.style(pa).display, Display::None);
-    assert_ne!(state.style(node_index(&world, entity, "#pb")).display, Display::None);
+    assert_eq!(state.style(&world, pa).display, Display::None);
+    assert_ne!(
+        state.style(&world, node_index(&world, entity, "#pb")).display,
+        Display::None
+    );
 }
 
 #[test]
@@ -41,8 +46,11 @@ fn an_authored_hidden_on_a_tab_panel_is_kept() {
     let (world, entity) = input_canvas(TABS, 300, 200);
     let state = canvas(&world, entity);
     let pc = node_index(&world, entity, "#pc");
-    assert_eq!(state.view().value(pc, "hidden"), Some("authored"));
-    assert_eq!(state.style(pc).display, Display::None);
+    assert_eq!(
+        UIWorldViews::new(&world).tree(&state).value(pc, "hidden"),
+        Some("authored")
+    );
+    assert_eq!(state.style(&world, pc).display, Display::None);
 }
 
 #[test]
@@ -51,7 +59,7 @@ fn the_engine_element_sheet_gives_each_element_its_box_without_a_link() {
     let state = canvas(&world, entity);
     for selector in ["#tabs", "#ta", "#pb"] {
         assert_eq!(
-            state.style(node_index(&world, entity, selector)).display,
+            state.style(&world, node_index(&world, entity, selector)).display,
             Display::Block,
             "{selector}"
         );
@@ -68,9 +76,11 @@ const SPLIT: &str = r#"<style>html, body { margin: 0; } #split { width: 206px; h
 fn the_panes_of_a_split_keep_their_share_in_their_style_attribute() {
     let (world, entity) = input_canvas(SPLIT, 300, 200);
     let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     let first = node_index(&world, entity, "#first");
     let second = node_index(&world, entity, "#second");
-    let style = |node| state.view().value(node, "style").unwrap_or_default().to_owned();
+    let style = |node| view.value(node, "style").unwrap_or_default().to_owned();
     assert!(
         style(first).starts_with("color: red;"),
         "the authored declarations stay first: {}",
@@ -78,8 +88,8 @@ fn the_panes_of_a_split_keep_their_share_in_their_style_attribute() {
     );
     assert!(style(first).contains("order: 0"), "{}", style(first));
     assert!(style(second).contains("order: 1"), "{}", style(second));
-    let first_rect = state.layout_rect(first).unwrap();
-    let second_rect = state.layout_rect(second).unwrap();
+    let first_rect = state.layout_rect(&world, first).unwrap();
+    let second_rect = state.layout_rect(&world, second).unwrap();
     assert_eq!(first_rect.width, 50.0, "a quarter of the 200 px the gap leaves");
     assert_eq!(second_rect.width, 150.0);
     assert_eq!(

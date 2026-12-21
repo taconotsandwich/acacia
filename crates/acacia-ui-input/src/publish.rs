@@ -20,7 +20,7 @@ use super::*;
 /// runtime), if any. Its id is that of the whole command, `--` included, as
 /// a `CommandEvent`'s `command` is (HTML §4.10.6), so a custom command never
 /// shares an id with a built-in one of the same name.
-pub(super) fn command_action_at(view: MountedDom<'_>, node: u32) -> Option<UIActionId> {
+pub(super) fn command_action_at(view: UITreeView<'_, '_>, node: Entity) -> Option<UIActionId> {
     let command = view.value(node, "command")?.trim();
     command
         .strip_prefix("--")
@@ -41,9 +41,10 @@ pub(super) fn pointer_facts(pointer: &UIInputPointerFrame, button: UIPointerButt
 /// down. Space going down on a button is remembered so its release, on that
 /// button, is the activation.
 pub(super) fn keyboard_target(
+    world: &World,
     state: &mut MountedUIInstance,
     keyboard: &UIInputKeyStep,
-) -> Option<(u32, UIActionModifiers)> {
+) -> Option<(Entity, UIActionModifiers)> {
     let space_released = keyboard
         .key_event
         .as_ref()
@@ -51,13 +52,13 @@ pub(super) fn keyboard_target(
     if space_released
         && let Some(armed) = state.space_activation.take()
         && state.focused_node == Some(armed)
-        && activatable_by_keys(state, armed)
+        && activatable_by_keys(world, state, armed)
     {
         return Some((armed, keyboard.modifiers));
     }
     let row = state
         .focused_node
-        .and_then(|node| state.collection_focus_at(node))
+        .and_then(|node| state.collection_focus_at(world, node))
         .is_some_and(|focus| focus.local == 0);
     if !keyboard.submit_activate
         || !(keyboard.modifiers == UIActionModifiers::EMPTY || row)
@@ -66,14 +67,22 @@ pub(super) fn keyboard_target(
         return None;
     }
     let target = state.focused_node?;
-    if !activatable_by_keys(state, target) {
+    if !activatable_by_keys(world, state, target) {
         return None;
     }
-    let view = state.view();
-    if controls::is_link(view, target) && control_kind(view, target).is_none() {
+    let (is_plain_link, is_button) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let kind = control_kind(view, target);
+        (
+            controls::is_link(view, target) && kind.is_none(),
+            kind == Some(ControlKind::Button),
+        )
+    };
+    if is_plain_link {
         return keyboard.submit.then_some((target, keyboard.modifiers));
     }
-    if !keyboard.submit && control_kind(view, target) == Some(ControlKind::Button) {
+    if !keyboard.submit && is_button {
         state.space_activation = Some(target);
         return None;
     }
@@ -83,8 +92,9 @@ pub(super) fn keyboard_target(
 /// Whether the keys may activate `target`: a control that answers to them, a
 /// link, a collection row or column, or an element carrying a command, while
 /// it is enabled and shown.
-fn activatable_by_keys(state: &MountedUIInstance, target: u32) -> bool {
-    let view = state.view();
+fn activatable_by_keys(world: &World, state: &MountedUIInstance, target: Entity) -> bool {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
     let activatable = match control_kind(view, target) {
         Some(
             ControlKind::Button
@@ -99,7 +109,7 @@ fn activatable_by_keys(state: &MountedUIInstance, target: u32) -> bool {
         Some(_) => false,
         None => controls::is_link(view, target) || controls::nearest_activatable_ancestor(view, target) == Some(target),
     };
-    (state.collection_focus_at(target).is_some() || state.table_column(target).is_some() || activatable)
+    (state.collection_focus_at(world, target).is_some() || state.table_column(world, target).is_some() || activatable)
         && !is_within_disabled_control(view, target)
         && view.is_displayed(target)
 }
@@ -110,54 +120,71 @@ fn activatable_by_keys(state: &MountedUIInstance, target: u32) -> bool {
 /// there and, unless a listener cancels it, puts the form's controls back as
 /// they were written. Answers whether `button` was one.
 fn submit_or_reset_form(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
-    button: u32,
+    button: Entity,
 ) -> bool {
-    let view = state.view();
-    let Some(form) = controls::form::owner(view, button) else {
-        return false;
-    };
-    if controls::form::is_reset_button(view, button) {
-        push_form_reset(state, stream.as_deref_mut(), canvas, window, modifiers, form);
-        match stream.as_deref().and_then(UIActionSink::pending_default) {
-            Some(event) => {
-                let form = state.identify(form);
-                default_action::hold(state, event, modifiers, DefaultAction::ResetForm { form });
+    enum FormAction {
+        Reset(Entity),
+        Submit(Entity, UIActionId),
+        None,
+    }
+    let action = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        match controls::form::owner(view, button) {
+            None => FormAction::None,
+            Some(form) if controls::form::is_reset_button(view, button) => FormAction::Reset(form),
+            Some(form) if controls::form::is_submit_button(view, button) => {
+                FormAction::Submit(form, command_action_at(view, button).unwrap_or(UIActionId::NONE))
             }
-            None => {
-                controls::form::reset(state, form);
-            }
+            Some(_) => FormAction::None,
         }
-        return true;
+    };
+    match action {
+        FormAction::Reset(form) => {
+            push_form_reset(world, state, stream.as_deref_mut(), canvas, window, modifiers, form);
+            match stream.as_deref().and_then(UIActionSink::pending_default) {
+                Some(event) => {
+                    default_action::hold(state, event, modifiers, DefaultAction::ResetForm { form });
+                }
+                None => {
+                    controls::form::reset(world, state, form);
+                }
+            }
+            true
+        }
+        FormAction::Submit(form, action) => {
+            push_form_submit(world, state, stream, canvas, window, modifiers, form, action);
+            true
+        }
+        FormAction::None => false,
     }
-    if !controls::form::is_submit_button(view, button) {
-        return false;
-    }
-    let action = command_action_at(view, button).unwrap_or(UIActionId::NONE);
-    push_form_submit(state, stream, canvas, window, modifiers, form, action);
-    true
 }
 
 /// Report `submit` at `form`, carrying `action`: the command of the button
 /// that submitted it, or none when the form submitted itself.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn push_form_submit(
+    world: &World,
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
-    form: u32,
+    form: Entity,
     action: UIActionId,
 ) {
     push_ui_event(
+        world,
         state,
         stream,
         canvas,
-        UIActionSource::new(state, form),
+        UIActionSource::new(world, state, form),
         window,
         UIEventId::Submit.at(UIEventPhase::End),
         modifiers,
@@ -170,18 +197,20 @@ pub(super) fn push_form_submit(
 
 /// Report `reset` at `form` as it is reset (HTML §4.10.21.4).
 fn push_form_reset(
+    world: &World,
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
-    form: u32,
+    form: Entity,
 ) {
     push_ui_event(
+        world,
         state,
         stream,
         canvas,
-        UIActionSource::new(state, form),
+        UIActionSource::new(world, state, form),
         window,
         UIEventId::Reset.at(UIEventPhase::End),
         modifiers,
@@ -193,12 +222,13 @@ fn push_form_reset(
 /// technology. HTML fires it as a synthetic click: no pointer and no button,
 /// at no position, with a `detail` (click count) of 0.
 fn push_synthetic_click(
+    world: &World,
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
-    target: u32,
+    target: Entity,
 ) {
     let facts = UIPointerFacts {
         pointer: acacia_ui_api::UIPointerId::NONE,
@@ -213,6 +243,7 @@ fn push_synthetic_click(
         click_count: 0,
     };
     acacia_ui_mount::systems::push_node_event(
+        world,
         stream,
         state,
         canvas,
@@ -229,29 +260,30 @@ fn push_synthetic_click(
 /// hold it while a listener of that `click` may cancel it.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn activate_without_pointer(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
-    target: u32,
+    target: Entity,
     click: bool,
     select_host: Option<&mut super::select::SelectMenuHost<'_>>,
 ) {
     if click {
-        push_synthetic_click(state, stream.as_deref_mut(), canvas, window, modifiers, target);
+        push_synthetic_click(world, state, stream.as_deref_mut(), canvas, window, modifiers, target);
         if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
-            default_action::hold_activation(state, event, modifiers, target, None);
+            default_action::hold_activation(world, state, event, modifiers, target, None);
             return;
         }
     }
-    invoke(state, stream, canvas, window, modifiers, target, select_host);
+    invoke(world, state, stream, canvas, window, modifiers, target, select_host);
 }
 
 /// Whether HTML activates `target` by firing `click` at it: a button, a
 /// checkbox, a radio, a summary or a link. Rows, columns and elements that
 /// only carry a command are Acacia's own and activate without one.
-pub(super) fn clicks_when_activated(view: MountedDom<'_>, target: u32) -> bool {
+pub(super) fn clicks_when_activated(view: UITreeView<'_, '_>, target: Entity) -> bool {
     match control_kind(view, target) {
         Some(ControlKind::Button | ControlKind::Toggle | ControlKind::Radio | ControlKind::Disclosure) => true,
         Some(_) => false,
@@ -259,54 +291,69 @@ pub(super) fn clicks_when_activated(view: MountedDom<'_>, target: u32) -> bool {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn invoke_text_input(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
-    target: u32,
+    target: Entity,
     modality: focus::UIFocusModality,
 ) {
-    if focus::is_focusable(state.view(), target)
-        && focus::may_take(state.view(), Some(target))
-        && let Some(previous) = focus::seat_focus(state, Some(target), modality)
-    {
-        focus::flush_field_commit(state, stream.as_deref_mut(), canvas, window, modifiers);
+    let can_focus = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        focus::is_focusable(view, target) && focus::may_take(view, Some(target))
+    };
+    if can_focus && let Some(previous) = focus::seat_focus(world, state, Some(target), modality) {
+        focus::flush_field_commit(world, state, stream.as_deref_mut(), canvas, window, modifiers);
         focus::push_focus_change(
+            world,
             state,
             stream,
             canvas,
             window,
             modifiers,
-            previous.map(|node| UIActionSource::new(state, node)),
-            Some(UIActionSource::new(state, target)),
+            previous.map(|node| UIActionSource::new(world, state, node)),
+            Some(UIActionSource::new(world, state, target)),
         );
     }
     if modality == focus::UIFocusModality::Keyboard && state.focused_node == Some(target) {
-        controls::field_edit::apply_op(state, target, acacia_text::TextFieldOp::SelectAll);
+        controls::field_edit::apply_op(world, state, target, acacia_text::TextFieldOp::SelectAll);
     }
 }
 
 /// Whether a pointer click at `target` goes on to activate it, rather than
 /// stopping at a split's divider or a tree row's disclosure.
-pub(super) fn pointer_reaches_activation(state: &MountedUIInstance, target: u32, pointer: PointerActivation) -> bool {
-    !controls::split::is_split(state.view(), target)
+pub(super) fn pointer_reaches_activation(
+    world: &World,
+    state: &MountedUIInstance,
+    target: Entity,
+    pointer: PointerActivation,
+) -> bool {
+    let is_split = {
+        let views = UIWorldViews::new(world);
+        controls::split::is_split(views.tree(state), target)
+    };
+    !is_split
         && !pointer.pressed_disclosure
         && pointer
             .position
-            .and_then(|point| super::tree::disclosure(state, target, point))
+            .and_then(|point| super::tree::disclosure(world, state, target, point))
             .is_none()
 }
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn invoke_pointer(
+    world: &mut World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
-    target: u32,
+    target: Entity,
     pointer: PointerActivation,
     select_host: Option<&mut super::select::SelectMenuHost<'_>>,
     pre_activated: bool,
@@ -315,22 +362,32 @@ pub(super) fn invoke_pointer(
         position,
         pressed_disclosure,
     } = pointer;
-    if controls::split::is_split(state.view(), target) {
+    let is_split = {
+        let views = UIWorldViews::new(world);
+        controls::split::is_split(views.tree(state), target)
+    };
+    if is_split {
         return false;
     }
-    let disclosure = position.and_then(|point| super::tree::disclosure(state, target, point));
+    let disclosure = position.and_then(|point| super::tree::disclosure(world, state, target, point));
     if disclosure.is_some() != pressed_disclosure {
         return false;
     }
     if let Some(root) = disclosure {
-        if let Some(expanded) = super::tree::invoke(state, root) {
-            tree_expansion(state, stream, canvas, window, modifiers, root, expanded);
+        if let Some(expanded) = super::tree::invoke(world, state, root) {
+            tree_expansion(world, state, stream, canvas, window, modifiers, root, expanded);
         }
         return false;
     }
-    let target = controls::label::activatable_target(state.view(), target).unwrap_or(target);
-    if control_kind(state.view(), target) == Some(ControlKind::TextInput) {
+    let (target, is_text_input) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let target = controls::label::activatable_target(view, target).unwrap_or(target);
+        (target, control_kind(view, target) == Some(ControlKind::TextInput))
+    };
+    if is_text_input {
         invoke_text_input(
+            world,
             state,
             stream,
             canvas,
@@ -342,6 +399,7 @@ pub(super) fn invoke_pointer(
         return true;
     }
     activate(
+        world,
         state,
         stream,
         canvas,
@@ -355,16 +413,28 @@ pub(super) fn invoke_pointer(
 }
 
 /// Apply the shared control and popup behavior for pointer, keyboard, and accessibility invocation.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn invoke(
+    world: &mut World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
-    target: u32,
+    target: Entity,
     select_host: Option<&mut super::select::SelectMenuHost<'_>>,
 ) {
-    activate(state, stream, canvas, window, modifiers, target, select_host, false);
+    activate(
+        world,
+        state,
+        stream,
+        canvas,
+        window,
+        modifiers,
+        target,
+        select_host,
+        false,
+    );
 }
 
 /// [`invoke`], for a click whose checkbox or radio was `pre_activated`: its
@@ -372,26 +442,48 @@ pub(super) fn invoke(
 /// reports that change instead of making it.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn activate(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
-    target: u32,
+    target: Entity,
     select_host: Option<&mut super::select::SelectMenuHost<'_>>,
     pre_activated: bool,
 ) {
-    let activatable = controls::nearest_activatable_ancestor(state.view(), target);
-    if activatable.is_some_and(|owner| is_within_disabled_control(state.view(), owner)) {
+    let (activatable, disabled, owner_is_text_input, custom_command) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let activatable = controls::nearest_activatable_ancestor(view, target);
+        let disabled = activatable.is_some_and(|owner| is_within_disabled_control(view, owner));
+        let owner_is_text_input =
+            activatable.is_some_and(|owner| control_kind(view, owner) == Some(ControlKind::TextInput));
+        let custom_command = activatable.and_then(|owner| {
+            let action = command_action_at(view, owner)?;
+            let command_target = if view
+                .value(owner, authored::COMMAND_FOR)
+                .is_some_and(|v| !v.trim().is_empty())
+            {
+                authored::invoker_target(world, state, owner, authored::COMMAND_FOR)
+            } else {
+                Some(owner)
+            };
+            command_target.map(|command_target| (command_target, action))
+        });
+        (activatable, disabled, owner_is_text_input, custom_command)
+    };
+    if disabled {
         return;
     }
-    if super::picker::invoke(state, stream.as_deref_mut(), canvas, modifiers, target) {
+    if super::picker::invoke(world, state, stream.as_deref_mut(), canvas, modifiers, target) {
         return;
     }
     if let Some(owner) = activatable
-        && control_kind(state.view(), owner) == Some(ControlKind::TextInput)
+        && owner_is_text_input
     {
         invoke_text_input(
+            world,
             state,
             stream,
             canvas,
@@ -405,53 +497,42 @@ pub(super) fn activate(
     // The nearest activatable ancestor's `command="--<name>"` is the semantic
     // command an invocation stands for. When `commandfor` is also present it
     // targets that element; otherwise the invoker itself owns the action.
-    if let Some(owner) = activatable
-        && let Some(action) = command_action_at(state.view(), owner)
-    {
-        let command_target = if state
-            .view()
-            .value(owner, authored::COMMAND_FOR)
-            .is_some_and(|v| !v.trim().is_empty())
-        {
-            authored::invoker_target(state, owner, authored::COMMAND_FOR)
-        } else {
-            Some(owner)
-        };
-        if let Some(command_target) = command_target {
-            push_ui_event(
-                state,
-                stream.as_deref_mut(),
-                canvas,
-                UIActionSource::new(state, command_target),
-                window,
-                UIEventId::Command.at(UIEventPhase::End),
-                modifiers,
-                UIActionPayloadData::Command(UIActionCommand {
-                    action,
-                    argument: UIOptionValue::none(),
-                }),
-            );
-        }
+    if let Some((command_target, action)) = custom_command {
+        push_ui_event(
+            world,
+            state,
+            stream.as_deref_mut(),
+            canvas,
+            UIActionSource::new(world, state, command_target),
+            window,
+            UIEventId::Command.at(UIEventPhase::End),
+            modifiers,
+            UIActionPayloadData::Command(UIActionCommand {
+                action,
+                argument: UIOptionValue::none(),
+            }),
+        );
     }
-    if super::popup::invoke_command(state, stream.as_deref_mut(), canvas, modifiers, target) {
+    if super::popup::invoke_command(world, state, stream.as_deref_mut(), canvas, modifiers, target) {
         return;
     }
     if let Some(button) = activatable
-        && submit_or_reset_form(state, stream.as_deref_mut(), canvas, window, modifiers, button)
+        && submit_or_reset_form(world, state, stream.as_deref_mut(), canvas, window, modifiers, button)
     {
         return;
     }
     // A popup submitted or cancelled by what was invoked inside it says so and
     // then goes, which is the whole of what invoking a dialog's buttons does.
-    if super::popup::submit_or_cancel(state, stream.as_deref_mut(), canvas, modifiers, target) {
+    if super::popup::submit_or_cancel(world, state, stream.as_deref_mut(), canvas, modifiers, target) {
         return;
     }
-    if let Some((header, ascending)) = state.sort_table_column(target) {
+    if let Some((header, ascending)) = state.sort_table_column(world, target) {
         push_ui_event(
+            world,
             state,
             stream,
             canvas,
-            UIActionSource::new(state, header),
+            UIActionSource::new(world, state, header),
             window,
             UIEventKey::change(UIPropertyId::VALUE),
             modifiers,
@@ -459,27 +540,43 @@ pub(super) fn activate(
         );
         return;
     }
-    super::collection::select(state, stream.as_deref_mut(), canvas, modifiers, target, false);
+    super::collection::select(world, state, stream.as_deref_mut(), canvas, modifiers, target, false);
     // Native toggle: invoking a two-state control flips it.
-    let Some(control) = nearest_interactive_control(state.view(), target) else {
+    let Some(control) = ({
+        let views = UIWorldViews::new(world);
+        nearest_interactive_control(views.tree(state), target)
+    }) else {
         return;
     };
     if activatable.is_some_and(|owner| owner != control) {
         return;
     }
-    if super::select::invoke(state, stream.as_deref_mut(), canvas, modifiers, control, select_host) {
+    if super::select::invoke(
+        world,
+        state,
+        stream.as_deref_mut(),
+        canvas,
+        modifiers,
+        control,
+        select_host,
+    ) {
         return;
     }
-    match control_kind(state.view(), control) {
+    let kind = {
+        let views = UIWorldViews::new(world);
+        control_kind(views.tree(state), control)
+    };
+    match kind {
         // Native toggle: invoking a two-state control flips it.
         Some(ControlKind::Toggle) => {
             let checked = if pre_activated {
-                state.is_checked(control)
+                state.is_checked(world, control)
             } else {
-                controls::toggle_checked(state, control)
+                controls::toggle_checked(world, state, control)
             };
-            let source = UIActionSource::new(state, control);
+            let source = UIActionSource::new(world, state, control);
             push_ui_event(
+                world,
                 state,
                 stream.as_deref_mut(),
                 canvas,
@@ -490,6 +587,7 @@ pub(super) fn activate(
                 UIActionPayloadData::Value(UIValue::boolean(checked)),
             );
             push_ui_event(
+                world,
                 state,
                 stream,
                 canvas,
@@ -504,12 +602,14 @@ pub(super) fn activate(
         // it. What changed is the group's one value, so that is what is
         // published -- once, however many members the reduction turned off.
         Some(ControlKind::Radio) if pre_activated => {
-            let value = state.view().value(control, "value").unwrap_or("on").to_owned();
-            report_radio(state, stream, canvas, window, modifiers, control, &value);
+            let value = state
+                .value_at(world, control, "value")
+                .unwrap_or_else(|| "on".to_owned());
+            report_radio(world, state, stream, canvas, window, modifiers, control, &value);
         }
-        Some(ControlKind::Radio) => select_radio(state, stream, canvas, window, modifiers, control),
+        Some(ControlKind::Radio) => select_radio(world, state, stream, canvas, window, modifiers, control),
         Some(ControlKind::Tab | ControlKind::Disclosure | ControlKind::SplitView) => {
-            if let Some((owner, value)) = controls::panels::invoke(state, control) {
+            if let Some((owner, value)) = controls::panels::invoke(world, state, control) {
                 if let Some(stream) = stream.as_deref_mut() {
                     let value = if let Some(value) = value.as_bool() {
                         Some(UIValue::boolean(value))
@@ -522,10 +622,11 @@ pub(super) fn activate(
                     };
                     if let Some(value) = value {
                         push_ui_event(
+                            world,
                             state,
                             Some(stream),
                             canvas,
-                            UIActionSource::new(state, owner),
+                            UIActionSource::new(world, state, owner),
                             window,
                             UIEventKey::change(UIPropertyId::VALUE),
                             modifiers,
@@ -533,7 +634,7 @@ pub(super) fn activate(
                         );
                     }
                 }
-                controls::panels::flush_toggle_events(state, stream, canvas, modifiers);
+                controls::panels::flush_toggle_events(world, state, stream, canvas, modifiers);
             }
         }
         _ => {}
@@ -541,20 +642,23 @@ pub(super) fn activate(
 }
 
 /// Publish the expansion changed by the shared tree input reducer.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn tree_expansion(
+    world: &World,
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: WindowId,
     modifiers: UIActionModifiers,
-    root: u32,
+    root: Entity,
     expanded: bool,
 ) {
     push_ui_event(
+        world,
         state,
         stream,
         canvas,
-        UIActionSource::new(state, root),
+        UIActionSource::new(world, state, root),
         window,
         UIEventKey::change(UIPropertyId::VALUE),
         modifiers,
@@ -568,28 +672,31 @@ pub(super) fn tree_expansion(
 /// arena is full publishes no action rather than one naming bytes it does not
 /// hold, which is the rule every payload with text follows.
 fn select_radio(
+    world: &mut World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
-    control: u32,
+    control: Entity,
 ) {
-    let Some((group, value)) = controls::select_radio(state, control) else {
+    let Some((group, value)) = controls::select_radio(world, state, control) else {
         return;
     };
-    report_radio(state, stream, canvas, window, modifiers, group, &value);
+    report_radio(world, state, stream, canvas, window, modifiers, group, &value);
 }
 
 /// Publish the value a radio group took when `group` was checked: `input`,
 /// then `change`, once however many members went off.
+#[allow(clippy::too_many_arguments)]
 fn report_radio(
+    world: &World,
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
-    group: u32,
+    group: Entity,
     value: &str,
 ) {
     let Some(stream) = stream else {
@@ -598,8 +705,9 @@ fn report_radio(
     let Some(text) = stream.push_text(value) else {
         return;
     };
-    let source = UIActionSource::new(state, group);
+    let source = UIActionSource::new(world, state, group);
     push_ui_event(
+        world,
         state,
         Some(stream),
         canvas,
@@ -610,6 +718,7 @@ fn report_radio(
         UIActionPayloadData::Value(UIValue::text(text)),
     );
     push_ui_event(
+        world,
         state,
         Some(stream),
         canvas,
@@ -622,16 +731,19 @@ fn report_radio(
 }
 
 /// Publish a control's live numeric edit (`input`).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn push_number_input(
+    world: &World,
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     source: UIActionSource,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
     value: f32,
 ) {
     push_ui_event(
+        world,
         state,
         stream,
         canvas,
@@ -644,16 +756,19 @@ pub(super) fn push_number_input(
 }
 
 /// Publish a control's committed numeric value (`change`).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn push_number_changed(
+    world: &World,
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     source: UIActionSource,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
     value: f32,
 ) {
     push_ui_event(
+        world,
         state,
         stream,
         canvas,

@@ -1,22 +1,16 @@
 //! Formatted contexts kept from one layout to the next.
-//!
-//! Shaping is what formatting a context costs, and most layouts run because
-//! something somewhere else in the document moved. So a context keeps what it
-//! was last formatted into, and is formatted again only once something it reads
-//! has moved: the text and style of what is on its lines, the size of a box
-//! between them, or the width they are broken to.
 
 use std::collections::HashMap;
 
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_text::FontSystem;
 
+use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::mounted::MountedUIInstance;
 
 use super::format::{self, FormattedContext, InlineItem, LineSpace};
 
-/// Which of a context's formattings an entry holds: the layout measures a
-/// context at its max-content width and at other widths, and lays it out
-/// at one, so each keeps its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Slot {
     MaxContent,
@@ -24,48 +18,36 @@ pub(super) enum Slot {
     LaidOut,
 }
 
-/// What every context was last formatted into, per [`Slot`].
-///
-/// It belongs to the inline layout it was formatted for, so a scaffold rebuilt
-/// from scratch starts without it.
 #[derive(Default)]
 pub(crate) struct FormatCache {
-    entries: HashMap<(u32, usize, Slot), Entry>,
+    entries: HashMap<(Entity, usize, Slot), Entry>,
     revision: u64,
 }
 
 pub struct Entry {
     key: Key,
     input_revision: u64,
-    /// Whether the lines were shortened beside floats, which the key does
-    /// not hold, so the entry is never reused.
     beside_floats: bool,
     pub(super) formatted: FormattedContext,
     pub revision: u64,
 }
 
-/// Everything a layout can move that a context was formatted from.
-///
-/// The fonts it was shaped with are not here: a font database that gains faces
-/// drops every entry instead.
 #[derive(Clone, PartialEq)]
 struct OwnerKey {
-    node: u32,
+    node: Entity,
     margin: [acacia_ui_style::LengthPercentageAuto; 4],
     edges: [acacia_ui_style::LengthPercentage; 8],
     decoration_break: acacia_ui_style::BoxDecorationBreak,
     vertical_align: acacia_ui_style::VerticalAlign,
     position: acacia_ui_style::Position,
     inset: [acacia_ui_style::LengthPercentageAuto; 4],
-    /// Which side the box starts on, and the level it opens for its
-    /// content.
     direction: acacia_text::Direction,
     unicode_bidi: acacia_text::UnicodeBidi,
 }
 
 #[derive(Clone, PartialEq)]
 struct BoxKey {
-    node: u32,
+    node: Entity,
     pseudo: Option<acacia_ui_style::PseudoElement>,
     size: [u32; 2],
     margin: [acacia_ui_style::LengthPercentageAuto; 4],
@@ -83,27 +65,32 @@ struct Key {
     reads: Vec<crate::canvas_state::TextMeasureKey>,
     owners: Vec<OwnerKey>,
     alignment: acacia_text::TextAlign,
-    /// Every box on the lines, with its size, margins, vertical-align, and baseline.
     boxes: Vec<BoxKey>,
     direction: acacia_text::Direction,
     text_indent_bits: [u32; 2],
 }
 
 impl Key {
-    fn of(state: &MountedUIInstance, root: u32, space: LineSpace<'_>, items: &[InlineItem]) -> Self {
+    fn of(
+        view: UITreeView<'_, '_>,
+        state: &MountedUIInstance,
+        root: Entity,
+        space: LineSpace<'_>,
+        items: &[InlineItem],
+    ) -> Self {
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::record(crate::test_support::Work::InlineKey(root));
-        let root_style = state.style(root);
+        let root_style = view.style(root);
         let width = space.width;
         let dir = super::super::layout::text_direction(root_style);
         let overflow = super::super::layout::line_overflow(root_style.text_overflow, root_style.overflow().x, width);
-        let read_styled = |node: u32, text: &str, style: &acacia_ui_style::ComputedStyle| {
+        let read_styled = |node: Entity, text: &str, style: &acacia_ui_style::ComputedStyle| {
             super::super::layout::text_measure_key(
                 node,
                 0,
                 text,
                 style,
-                state.view().line_height(style, style.font_size),
+                view.line_height(style, style.font_size),
                 style.direction,
                 overflow,
             )
@@ -112,7 +99,7 @@ impl Key {
             width: width.to_bits(),
             slack: space.slack.to_bits(),
             container_height: space.container_height.to_bits(),
-            reads: vec![read_styled(root, state.text_at(root).unwrap_or_default(), root_style)],
+            reads: vec![read_styled(root, view.text(root).unwrap_or_default(), root_style)],
             owners: Vec::new(),
             alignment: root_style.text_align,
             boxes: Vec::new(),
@@ -131,19 +118,19 @@ impl Key {
                     text,
                     ..
                 } => {
-                    let style = super::edges::item_style(state, *node, *pseudo);
+                    let style = super::edges::item_style(view, state, *node, *pseudo);
                     key.reads.push(read_styled(*node, text.source(), style));
                     for &owner in owners {
-                        key.push_owner(state, owner);
+                        key.push_owner(view, owner);
                     }
-                    if *node != root && state.dom().node(*node).is_element() {
-                        key.push_owner(state, *node);
+                    if *node != root && view.is_element(*node) {
+                        key.push_owner(view, *node);
                     }
                 }
                 InlineItem::Break { node, owners } | InlineItem::Wbr { node, owners } => {
-                    key.push_owner(state, *node);
+                    key.push_owner(view, *node);
                     for &owner in owners {
-                        key.push_owner(state, owner);
+                        key.push_owner(view, owner);
                     }
                 }
                 InlineItem::Box {
@@ -153,7 +140,7 @@ impl Key {
                     size,
                     baseline,
                 } => {
-                    let style = super::edges::item_style(state, *node, *pseudo);
+                    let style = super::edges::item_style(view, state, *node, *pseudo);
                     let baseline = super::edges::box_baseline_in_border_box(style, size[1], *baseline);
                     key.boxes.push(BoxKey {
                         node: *node,
@@ -171,7 +158,7 @@ impl Key {
                         baseline: baseline.to_bits(),
                     });
                     for &owner in owners {
-                        key.push_owner(state, owner);
+                        key.push_owner(view, owner);
                     }
                 }
             }
@@ -179,8 +166,8 @@ impl Key {
         key
     }
 
-    fn push_owner(&mut self, state: &MountedUIInstance, owner: u32) {
-        let style = state.style(owner);
+    fn push_owner(&mut self, view: UITreeView<'_, '_>, owner: Entity) {
+        let style = view.style(owner);
         self.owners.push(OwnerKey {
             node: owner,
             margin: [
@@ -209,37 +196,27 @@ impl Key {
     }
 }
 
-/// How far apart a box's width and the width a measure found its lines can
-/// be and still be one width: the sixty-fourth of a pixel the web lays out
-/// in. A box sized from a measure comes back from layout's f32 arithmetic --
-/// its padding and border added, then taken off -- a few units in the last
-/// place either side of it, well inside this.
 const SAME_WIDTH: f32 = 1.0 / 64.0;
 
 impl FormatCache {
-    /// What `root`'s `run_index` was last laid out into.
-    pub(super) fn laid_out(&self, root: u32, run_index: usize) -> Option<&Entry> {
+    pub(super) fn laid_out(&self, root: Entity, run_index: usize) -> Option<&Entry> {
         self.entries.get(&(root, run_index, Slot::LaidOut))
     }
 
-    /// Forget everything formatted, for a change no node records.
     pub fn clear(&mut self) {
         self.entries.clear();
     }
 
-    /// Drop formatted cache entries for roots that `drop_root` names.
-    pub(crate) fn remove_roots(&mut self, drop_root: &impl Fn(u32) -> bool) {
+    pub(crate) fn remove_roots(&mut self, drop_root: &impl Fn(Entity) -> bool) {
         self.entries.retain(|&(root, _, _), _| !drop_root(root));
     }
 }
 
-/// `root`'s `run_index` holding `items` formatted into `space`, or what it
-/// was last formatted into there while nothing that result was formatted
-/// from has moved. A formatting another slot holds from the same inputs is
-/// copied rather than formatted again.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn formatted<'a>(
+    world: &World,
     state: &'a mut MountedUIInstance,
-    root: u32,
+    root: Entity,
     run_index: usize,
     slot: Slot,
     space: LineSpace<'_>,
@@ -249,36 +226,52 @@ pub(super) fn formatted<'a>(
     let index = (root, run_index, slot);
     let input_revision = state.inline_layout.context_at(root, run_index).input_revision;
     if space.floats.is_some() {
-        let key = Key::of(state, root, space, &items);
-        let formatted = format::format_context(state, root, space, items, font_system);
+        let (key, formatted) = {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            let key = Key::of(view, state, root, space, &items);
+            let formatted = format::format_context(view, state, root, space, items, font_system);
+            (key, formatted)
+        };
         return insert(state, index, key, input_revision, true, formatted, None);
     }
-    let kept = state.inline_layout.formatted.entries.get(&index).is_some_and(|entry| {
-        !entry.beside_floats
-            && entry.input_revision == input_revision
-            && entry.key.width == space.width.to_bits()
-            && entry.key.slack == space.slack.to_bits()
-            && entry.key.container_height == space.container_height.to_bits()
-            && boxes_match(state, entry, &items)
-    });
+    let kept = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        state.inline_layout.formatted.entries.get(&index).is_some_and(|entry| {
+            !entry.beside_floats
+                && entry.input_revision == input_revision
+                && entry.key.width == space.width.to_bits()
+                && entry.key.slack == space.slack.to_bits()
+                && entry.key.container_height == space.container_height.to_bits()
+                && boxes_match(view, state, entry, &items)
+        })
+    };
     if kept {
         return &state.inline_layout.formatted.entries[&index];
     }
-    let key = Key::of(state, root, space, &items);
-    let cache = &mut state.inline_layout.formatted;
-    if let Some(entry) = cache
-        .entries
-        .get_mut(&index)
-        .filter(|entry| !entry.beside_floats && entry.key == key)
+    let key = {
+        let views = UIWorldViews::new(world);
+        Key::of(views.tree(state), state, root, space, &items)
+    };
     {
-        entry.input_revision = input_revision;
-        return &state.inline_layout.formatted.entries[&index];
+        let cache = &mut state.inline_layout.formatted;
+        if let Some(entry) = cache
+            .entries
+            .get_mut(&index)
+            .filter(|entry| !entry.beside_floats && entry.key == key)
+        {
+            entry.input_revision = input_revision;
+            return &state.inline_layout.formatted.entries[&index];
+        }
     }
     let twin = [Slot::MaxContent, Slot::Measured, Slot::LaidOut]
         .into_iter()
         .filter(|&other| other != slot)
         .find_map(|other| {
-            cache
+            state
+                .inline_layout
+                .formatted
                 .entries
                 .get(&(root, run_index, other))
                 .filter(|entry| !entry.beside_floats && entry.key == key)
@@ -287,15 +280,16 @@ pub(super) fn formatted<'a>(
     match twin {
         Some((formatted, revision)) => insert(state, index, key, input_revision, false, formatted, Some(revision)),
         None => {
-            let formatted = format::format_context(state, root, space, items, font_system);
+            let formatted = {
+                let views = UIWorldViews::new(world);
+                format::format_context(views.tree(state), state, root, space, items, font_system)
+            };
             insert(state, index, key, input_revision, false, formatted, None)
         }
     }
 }
 
-/// Whether the boxes on `entry`'s lines are `items`' boxes, at the sizes
-/// and baselines they have now.
-fn boxes_match(state: &MountedUIInstance, entry: &Entry, items: &[InlineItem]) -> bool {
+fn boxes_match(view: UITreeView<'_, '_>, state: &MountedUIInstance, entry: &Entry, items: &[InlineItem]) -> bool {
     let mut boxes = entry.key.boxes.iter();
     items.iter().all(|item| match item {
         InlineItem::Box {
@@ -305,7 +299,7 @@ fn boxes_match(state: &MountedUIInstance, entry: &Entry, items: &[InlineItem]) -
             baseline,
             ..
         } => boxes.next().is_some_and(|key| {
-            let style = super::edges::item_style(state, *node, *pseudo);
+            let style = super::edges::item_style(view, state, *node, *pseudo);
             let baseline = super::edges::box_baseline_in_border_box(style, size[1], *baseline);
             key.node == *node
                 && key.pseudo == *pseudo
@@ -316,18 +310,10 @@ fn boxes_match(state: &MountedUIInstance, entry: &Entry, items: &[InlineItem]) -
     }) && boxes.next().is_none()
 }
 
-/// The width `root`'s `run_index`, holding `items`, breaks its lines at in
-/// a box `width` wide.
-///
-/// A box as wide as a measure of the same lines found them, to within
-/// [`SAME_WIDTH`], breaks them where that measure broke them -- at the
-/// max-content measure's unbounded width, or at the width another measure
-/// was given -- so they hold every word the measure put on them, whatever
-/// the last bits of the two widths or of the shaper's own sums. Any other
-/// box breaks them at its own width.
 pub(super) fn break_width(
+    view: UITreeView<'_, '_>,
     state: &MountedUIInstance,
-    root: u32,
+    root: Entity,
     run_index: usize,
     width: f32,
     items: &[InlineItem],
@@ -340,18 +326,16 @@ pub(super) fn break_width(
             !entry.beside_floats
                 && entry.input_revision == input_revision
                 && (entry.formatted.intrinsic_size[0] - width).abs() <= SAME_WIDTH
-                && boxes_match(state, entry, items)
+                && boxes_match(view, state, entry, items)
         })
         .map_or(width, |entry| {
             f32::from_bits(entry.key.width) + f32::from_bits(entry.key.slack)
         })
 }
 
-/// Keep `formatted` as the entry at `index`, under the revision of the twin
-/// it was copied from or, when it was formatted anew, a new one.
 fn insert(
     state: &mut MountedUIInstance,
-    index: (u32, usize, Slot),
+    index: (Entity, usize, Slot),
     key: Key,
     input_revision: u64,
     beside_floats: bool,

@@ -28,8 +28,8 @@ html, body { margin: 0; padding: 0; }
 
     let store = app.world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    let owner = state.element_handle("owner").unwrap();
-    let label = state.element_handle("label").unwrap();
+    let owner = state.element_handle(&app.world, "owner").unwrap();
+    let label = state.element_handle(&app.world, "label").unwrap();
     let stream = app.world.resource::<acacia_events::EngineEventQueue>();
     let actions = stream.ui_actions();
     let click = actions
@@ -37,7 +37,8 @@ html, body { margin: 0; padding: 0; }
         .find(|record| record.event.what() == (UIEventId::Click, UIEventPhase::End))
         .unwrap();
     assert_eq!(
-        click.event.source, label,
+        click.event.source,
+        acacia_events::entity_to_u64(label),
         "pointer actions retain the actual hit element"
     );
     let commands = actions
@@ -45,7 +46,7 @@ html, body { margin: 0; padding: 0; }
         .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
         .collect::<Vec<_>>();
     assert_eq!(commands.len(), 1);
-    assert_eq!(commands[0].event.source, owner);
+    assert_eq!(commands[0].event.source, acacia_events::entity_to_u64(owner));
     assert_eq!(
         commands[0].event.payload.data().unwrap(),
         UIActionPayloadData::Command(UIActionCommand {
@@ -74,11 +75,15 @@ span { display: block; width: 100px; height: 40px; }
     );
     app.run_frame(FrameExecution::UpdateOnly);
     let key = UISelectionKey::Text("notes.txt".into());
-    acacia_ui_mount::replace_presentation_collection(
-        app.world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap(),
-        UICollectionId::from_name("files"),
-        vec![UICollectionRecord::new(key.clone(), vec![])],
-    )
+    UIDocumentStore::with_instance_mut(&mut app.world, canvas, |world, state| {
+        acacia_ui_mount::replace_presentation_collection(
+            world,
+            state,
+            UICollectionId::from_name("files"),
+            vec![UICollectionRecord::new(key.clone(), vec![])],
+        )
+        .unwrap();
+    })
     .unwrap();
     app.run_frame(FrameExecution::UpdateOnly);
     drive_pointer(&mut app, [10.0, 10.0], &["LeftButton"]);
@@ -88,23 +93,24 @@ span { display: block; width: 100px; height: 40px; }
 
     let store = app.world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    let rows = state.element_handle("rows").unwrap();
-    let item = state.collection_item_handle(rows, &key, "item").unwrap();
-    let label = state.collection_item_handle(rows, &key, "label").unwrap();
+    let rows = state.element_handle(&app.world, "rows").unwrap();
+    let item = state.collection_item_handle(&app.world, rows, &key, "item").unwrap();
+    let label = state.collection_item_handle(&app.world, rows, &key, "label").unwrap();
     let stream = app.world.resource::<acacia_events::EngineEventQueue>();
     let actions = stream.ui_actions();
     let click = actions
         .iter()
         .find(|record| record.event.what() == (UIEventId::Click, UIEventPhase::End))
         .unwrap();
-    assert_eq!(click.event.source, label);
+    assert_eq!(click.event.source, acacia_events::entity_to_u64(label));
     let actions2 = stream.ui_actions();
     let command = actions2
         .iter()
         .find(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
         .unwrap();
     assert_eq!(
-        command.event.source, item,
+        command.event.source,
+        acacia_events::entity_to_u64(item),
         "gameplay can identify the invoked collection row"
     );
 }

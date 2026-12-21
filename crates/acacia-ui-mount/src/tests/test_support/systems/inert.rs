@@ -28,10 +28,12 @@ pub fn an_inert_subtree_takes_no_hit_focus_or_place_in_the_tree() {
         let cover = node_index(&world, entity, "#cover");
         {
             let state = canvas(&world, entity);
-            let view = state.view();
-            let hit = hit_test_canvas_at(&state, [20.0, 14.0]);
-            let reaches =
-                |node: u32| std::iter::successors(hit, |&walked| view.parent(walked)).any(|walked| walked == node);
+            let views = crate::ecs_dom::UIWorldViews::new(&world);
+            let view = views.tree(&state);
+            let hit = hit_test_canvas_at(&world, &state, [20.0, 14.0]);
+            let reaches = |node: acacia_core::Entity| {
+                std::iter::successors(hit, |&walked| view.parent(walked)).any(|walked| walked == node)
+            };
             assert_eq!(
                 reaches(under),
                 inert,

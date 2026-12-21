@@ -268,7 +268,6 @@ fn arena_bound_types_are_marked_and_inline_ones_are_not() {
     // Reached through a union payload.
     assert_eq!(resolved.get("UIValue"), Some(&AbiLifetime::Arena));
     // Pure inline records, identities, and discriminants.
-    assert_eq!(resolved.get("UIElementId"), Some(&AbiLifetime::Inline));
     assert_eq!(resolved.get("UIElementRect"), Some(&AbiLifetime::Inline));
     assert_eq!(resolved.get("UIEventId"), Some(&AbiLifetime::Inline));
     assert_eq!(resolved.get("u32"), Some(&AbiLifetime::Inline));

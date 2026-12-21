@@ -97,12 +97,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     // The revealed child is hit-testable; the inheriting-hidden child is not.
     assert_eq!(
-        hit_test_canvas_at(&canvas(&world, entity), [60.0, 10.0]),
+        hit_test_canvas_at(&world, &canvas(&world, entity), [60.0, 10.0]),
         Some(revealed),
         "the revealed child should be hit-testable"
     );
     assert_ne!(
-        hit_test_canvas_at(&canvas(&world, entity), [10.0, 10.0]),
+        hit_test_canvas_at(&world, &canvas(&world, entity), [10.0, 10.0]),
         Some(inherited),
         "the inheriting-hidden child must not be hit"
     );

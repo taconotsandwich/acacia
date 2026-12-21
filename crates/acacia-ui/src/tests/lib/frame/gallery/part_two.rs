@@ -1,11 +1,12 @@
 use crate::plugin::UIPlugin;
 use acacia_app::App;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::World;
 use acacia_input::{InputPlugin, InputResource};
 use acacia_loader::Handle;
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentAssets, UIDocumentStore,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentAssets, UIDocumentStore, UIWorldViews,
     set_presentation_class, try_presentation_focus,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, TextInputPurpose, WindowState};
@@ -70,20 +71,17 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     );
     app.update();
 
-    let (elem, node_idx) = {
+    let node_idx = {
         let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
-        let idx = state.dom().query_selector("#badge").unwrap();
-        assert_eq!(state.style(idx).opacity, 0.25);
-        (state.identify(idx), idx)
+        let idx = state.query_selector(&app.world, "#badge").unwrap();
+        assert_eq!(state.style(&app.world, idx).opacity, 0.25);
+        idx
     };
 
-    set_presentation_class(
-        app.world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        elem,
-        "dim",
-        true,
-    )
+    UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, state| {
+        set_presentation_class(world, state, node_idx, "dim", true).unwrap();
+    })
     .unwrap();
     app.update();
     assert_eq!(
@@ -91,17 +89,14 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
             .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
-            .style(node_idx)
+            .style(&app.world, node_idx)
             .opacity,
         0.5
     );
 
-    set_presentation_class(
-        app.world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        elem,
-        "featured",
-        true,
-    )
+    UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, state| {
+        set_presentation_class(world, state, node_idx, "featured", true).unwrap();
+    })
     .unwrap();
     app.update();
     assert_eq!(
@@ -109,17 +104,14 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
             .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
-            .style(node_idx)
+            .style(&app.world, node_idx)
             .opacity,
         0.9
     );
 
-    set_presentation_class(
-        app.world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        elem,
-        "featured",
-        false,
-    )
+    UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, state| {
+        set_presentation_class(world, state, node_idx, "featured", false).unwrap();
+    })
     .unwrap();
     app.update();
     assert_eq!(
@@ -127,17 +119,14 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
             .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
-            .style(node_idx)
+            .style(&app.world, node_idx)
             .opacity,
         0.5
     );
 
-    set_presentation_class(
-        app.world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        elem,
-        "dim",
-        false,
-    )
+    UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, state| {
+        set_presentation_class(world, state, node_idx, "dim", false).unwrap();
+    })
     .unwrap();
     app.update();
     assert_eq!(
@@ -145,7 +134,7 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
             .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
-            .style(node_idx)
+            .style(&app.world, node_idx)
             .opacity,
         0.25
     );
@@ -153,10 +142,11 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
 
 #[test]
 fn part_two_gallery_input_prompt() {
-    fn prompt_image_alt(state: &acacia_ui_mount::MountedUIInstance, kbd: u32) -> Option<String> {
-        let view = state.view();
+    fn prompt_image_alt(world: &World, state: &acacia_ui_mount::MountedUIInstance, kbd: Entity) -> Option<String> {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
         let mut children = view.element_children(kbd);
-        let image = children.next().filter(|&child| view.node(child).tag == "img")?;
+        let image = children.next().filter(|&child| view.tag(child) == "img")?;
         assert!(children.next().is_none(), "a prompt holds one child");
         view.value(image, "alt").map(str::to_owned)
     }
@@ -239,11 +229,14 @@ fn part_two_gallery_input_prompt() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let base_st = store.get(base).unwrap();
-        let prompt = base_st.dom().query_selector("#prompt-submit").unwrap();
-        let ps = base_st.dom().query_selector("#prompt-ps").unwrap();
-        assert_eq!(base_st.direct_text_content(prompt).as_deref(), Some("Enter"));
-        assert_eq!(base_st.direct_text_content(ps), None);
-        assert_eq!(prompt_image_alt(base_st, ps).as_deref(), Some("Cross"));
+        let prompt = base_st.query_selector(&app.world, "#prompt-submit").unwrap();
+        let ps = base_st.query_selector(&app.world, "#prompt-ps").unwrap();
+        assert_eq!(
+            base_st.direct_text_content(&app.world, prompt).as_deref(),
+            Some("Enter")
+        );
+        assert_eq!(base_st.direct_text_content(&app.world, ps), None);
+        assert_eq!(prompt_image_alt(&app.world, base_st, ps).as_deref(), Some("Cross"));
     }
 
     // Switch active scheme to PlayStation and verify the prompt switches to Cross + glyph.
@@ -257,9 +250,9 @@ fn part_two_gallery_input_prompt() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let base_st = store.get(base).unwrap();
-        let prompt = base_st.dom().query_selector("#prompt-submit").unwrap();
-        assert_eq!(base_st.direct_text_content(prompt), None);
-        assert_eq!(prompt_image_alt(base_st, prompt).as_deref(), Some("Cross"));
+        let prompt = base_st.query_selector(&app.world, "#prompt-submit").unwrap();
+        assert_eq!(base_st.direct_text_content(&app.world, prompt), None);
+        assert_eq!(prompt_image_alt(&app.world, base_st, prompt).as_deref(), Some("Cross"));
     }
 }
 
@@ -319,21 +312,15 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
     );
     app.update();
 
-    let (hud, email, email_elem) = {
+    let (hud, email) = {
         let store = app.world.resource::<UIDocumentStore>();
         let st = store.get(entity).unwrap();
-        (
-            st.dom().query_selector("#hud").unwrap(),
-            st.dom().query_selector("#email").unwrap(),
-            st.identify(st.dom().query_selector("#email").unwrap()),
-        )
+        let email = st.query_selector(&app.world, "#email").unwrap();
+        (st.query_selector(&app.world, "#hud").unwrap(), email)
     };
-    try_presentation_focus(
-        app.world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        None,
-        entity,
-        email_elem,
-    )
+    UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, state| {
+        try_presentation_focus(world, state, None, entity, email).unwrap();
+    })
     .unwrap();
     app.update();
 
@@ -366,7 +353,7 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
             .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
-            .style(hud)
+            .style(&app.world, hud)
             .padding
             .bottom,
         acacia_ui_style::LengthPercentage::Px(acacia_ui_input::osk::OSK_KEYBOARD_INSET_HEIGHT)
@@ -381,6 +368,9 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
     app.update();
     let store = app.world.resource::<UIDocumentStore>();
     let st = store.get(entity).unwrap();
-    assert_eq!(st.direct_text_content(email).as_deref(), Some("hi@"));
-    assert_eq!(st.style(hud).padding.bottom, acacia_ui_style::LengthPercentage::Px(0.0));
+    assert_eq!(st.direct_text_content(&app.world, email).as_deref(), Some("hi@"));
+    assert_eq!(
+        st.style(&app.world, hud).padding.bottom,
+        acacia_ui_style::LengthPercentage::Px(0.0)
+    );
 }

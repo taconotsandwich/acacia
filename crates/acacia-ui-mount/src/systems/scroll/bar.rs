@@ -13,10 +13,13 @@ mod hold;
 
 pub use hold::{ScrollbarGrab, drag, press};
 
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_layout::{DirtyFlags, scrollbar_bar_thickness};
 use acacia_ui_paint::UIRectInstance;
 use acacia_ui_style::{ComputedStyle, Display, Overflow, ScrollbarColors, ScrollbarWidth, Visibility};
 
+use crate::components::UILayoutState;
 use crate::mounted::MountedUIInstance;
 use crate::systems::coordinates::{ChildSpace, node_coordinates};
 
@@ -65,7 +68,7 @@ pub enum Part {
 /// The bar a point landed on, and what part of it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BarHit {
-    pub node: u32,
+    pub node: Entity,
     pub axis: usize,
     pub part: Part,
     pub bar: Scrollbar,
@@ -111,7 +114,7 @@ fn bars_at(area: &ScrollArea, owner: &ComputedStyle, border_box: [f32; 4]) -> [O
     })
 }
 
-fn effective_border_box(view: ScrollView<'_>, node: u32, area: &ScrollArea, border_box: [f32; 4]) -> [f32; 4] {
+fn effective_border_box(view: ScrollView<'_, '_>, node: Entity, area: &ScrollArea, border_box: [f32; 4]) -> [f32; 4] {
     if node == view.dom.root() && view.layout_tree.viewport_size().is_some() {
         [0.0, 0.0, area.viewport[0], area.viewport[1]]
     } else {
@@ -120,12 +123,12 @@ fn effective_border_box(view: ScrollView<'_>, node: u32, area: &ScrollArea, bord
 }
 
 /// The bars `node` shows over `area` inside its `border_box`.
-fn bars(view: ScrollView<'_>, node: u32, area: &ScrollArea, border_box: [f32; 4]) -> [Option<Scrollbar>; 2] {
-    let Some(live) = view.dom.live_node(node) else {
+fn bars(view: ScrollView<'_, '_>, node: Entity, area: &ScrollArea, border_box: [f32; 4]) -> [Option<Scrollbar>; 2] {
+    let Some(style) = view.dom.try_style(node) else {
         return [None; 2];
     };
     let border_box = effective_border_box(view, node, area, border_box);
-    bars_at(area, live.style(), border_box)
+    bars_at(area, style, border_box)
 }
 
 /// One axis's bar, with `corner` taken off the far end of its track for the
@@ -178,7 +181,7 @@ fn bar(
 }
 
 /// The bar hover state recorded on `node`, if any.
-pub fn hovered(state: &MountedUIInstance, node: u32) -> Option<BarHover> {
+pub fn hovered(state: &MountedUIInstance, node: Entity) -> Option<BarHover> {
     state
         .scrollbar_hover
         .and_then(|(owner, hover)| (owner == node).then_some(hover))
@@ -186,22 +189,22 @@ pub fn hovered(state: &MountedUIInstance, node: u32) -> Option<BarHover> {
 
 /// Record which bar of the box `hovered.0` is hovered or active and dirty its
 /// paint when it changes.
-pub fn hover(state: &mut MountedUIInstance, hovered: Option<(u32, BarHover)>) {
+pub fn hover(world: &mut World, state: &mut MountedUIInstance, hovered: Option<(Entity, BarHover)>) {
     if state.scrollbar_hover == hovered {
         return;
     }
     let prev = state.scrollbar_hover;
     if let Some((old_node, _)) = prev
-        && let Some(mut live) = state.live_node_mut(old_node)
+        && let Some(layout) = world.get_component_mut::<UILayoutState>(old_node)
     {
-        live.state_mut().scrollbar_hover = None;
-        live.state_mut().dirty.insert(DirtyFlags::PAINT_DIRTY);
+        layout.scrollbar_hover = None;
+        layout.dirty.insert(DirtyFlags::PAINT_DIRTY);
     }
     if let Some((node, hover)) = hovered
-        && let Some(mut live) = state.live_node_mut(node)
+        && let Some(layout) = world.get_component_mut::<UILayoutState>(node)
     {
-        live.state_mut().scrollbar_hover = Some(hover);
-        live.state_mut().dirty.insert(DirtyFlags::PAINT_DIRTY);
+        layout.scrollbar_hover = Some(hover);
+        layout.dirty.insert(DirtyFlags::PAINT_DIRTY);
     }
     state.scrollbar_hover = hovered;
 }
@@ -212,13 +215,13 @@ fn covers(rect: [f32; 4], point: [f32; 2]) -> bool {
 }
 
 /// The bar under `point`, or `None` where the point is on no bar.
-pub fn hit(view: ScrollView<'_>, root: u32, point: [f32; 2]) -> Option<BarHit> {
+pub fn hit(view: ScrollView<'_, '_>, root: Entity, point: [f32; 2]) -> Option<BarHit> {
     let mut found = None;
     walk(view, root, ChildSpace::root(), point, &mut found);
     found
 }
 
-fn walk(view: ScrollView<'_>, idx: u32, space: ChildSpace, point: [f32; 2], found: &mut Option<BarHit>) {
+fn walk(view: ScrollView<'_, '_>, idx: Entity, space: ChildSpace, point: [f32; 2], found: &mut Option<BarHit>) {
     let style = view.dom.style(idx);
     if style.display == Display::None {
         return;
@@ -268,7 +271,7 @@ pub enum BarPaint {
 }
 
 /// Hand everything `node`'s bars paint to `push`: each bar's track and thumb.
-pub fn paint(view: ScrollView<'_>, node: u32, border_box: [f32; 4], mut push: impl FnMut(BarPaint)) {
+pub fn paint(view: ScrollView<'_, '_>, node: Entity, border_box: [f32; 4], mut push: impl FnMut(BarPaint)) {
     let style = view.dom.style(node);
     let overflow = style.overflow();
     if !overflow.x.scrolls() && !overflow.y.scrolls() {

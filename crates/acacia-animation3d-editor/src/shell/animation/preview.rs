@@ -5,9 +5,9 @@
 use std::sync::Arc;
 
 use crate::session::{SpriteFrames, SpritePreviewing};
+use acacia_core::Entity;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIElementId;
 use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
 
 use acacia_editor_ui::{
@@ -128,7 +128,7 @@ impl ReferenceTarget for FrameSprite {
 }
 
 /// The picker a press on the frame's sprite button asks to open, and its anchor.
-pub(super) fn reference_field(event: &UIEvent, session: &SessionHandle) -> Option<(ReferenceField, UIElementId)> {
+pub(super) fn reference_field(event: &UIEvent, session: &SessionHandle) -> Option<(ReferenceField, Entity)> {
     if event.authored_id() != "animation-frame-sprite" || event.event_type() != "command" {
         return None;
     }

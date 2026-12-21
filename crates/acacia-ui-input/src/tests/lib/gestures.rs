@@ -9,7 +9,7 @@
 
 /// The elements this frame completed a click on with a pointer of `pointer`,
 /// in order. A click by touch is a tap; one by mouse is not.
-fn frame_clicks(world: &World, pointer: UIPointerType) -> Vec<u32> {
+fn frame_clicks(world: &World, pointer: UIPointerType) -> Vec<Entity> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
@@ -83,7 +83,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         "a tap publishes the authored command a click would, got {kinds:?}"
     );
     assert_eq!(
-        canvas(&world, entity).value_at(toggle, "checked"),
+        canvas(&world, entity).value_at(&world, toggle, "checked").as_deref(),
         Some("true"),
         "a tap flips the toggle a click would flip"
     );
@@ -249,7 +249,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         "the UA sheet gives a slider `touch-action: none`, so its drag is not cancelled by pan, got {kinds:?}"
     );
     let value: f32 = canvas(&world, entity)
-        .value_at(slider, "value")
+        .value_at(&world, slider, "value")
         .expect("the drag writes the slider's value")
         .parse()
         .unwrap();

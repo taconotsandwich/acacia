@@ -63,10 +63,12 @@ pub(crate) fn install(app: &mut acacia_app::App) {
 }
 
 pub fn forward_presentation(world: &mut acacia_ecs::World) {
-    let world = &*world;
-    let forward = match world.resources().borrow_mut::<UIPresentationForwarder>() {
-        Some(mut forwarder) => forwarder.forward(world),
-        None => return,
+    let forward = {
+        let world = &*world;
+        match world.resources().borrow_mut::<UIPresentationForwarder>() {
+            Some(mut forwarder) => forwarder.forward(world),
+            None => return,
+        }
     };
     let canvases = world
         .get_resource::<EditorWindowCanvases>()
@@ -82,7 +84,7 @@ pub fn forward_presentation(world: &mut acacia_ecs::World) {
     if forward.is_none() && canvases.is_empty() && overlays.is_empty() && settings_page.is_none() {
         return;
     }
-    let Some(session) = world.get_resource::<SessionHandle>() else {
+    let Some(session) = world.get_resource::<SessionHandle>().as_deref().cloned() else {
         return;
     };
     // Input moving the action stream on, or the presented canvases changing,

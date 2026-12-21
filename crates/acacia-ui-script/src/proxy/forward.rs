@@ -115,7 +115,7 @@ impl UIPresentationForwarder {
                     document: mounted.map(|state| PresentedDocument {
                         instance: state.document_instance(),
                         generation: state.generation(),
-                        elements: state.authored_handles(),
+                        elements: state.authored_handles(world),
                     }),
                 })
             })

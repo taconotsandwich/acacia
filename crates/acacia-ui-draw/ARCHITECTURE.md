@@ -64,14 +64,14 @@ Package: `acacia-ui`. Zone: runtime.
 1. Paint follows the seven steps of CSS 2.1 Appendix E. A subtree is
    isolated into a layer only when its effect chain is not empty, it
    is promoted, or it is a backdrop root a descendant reads.
-2. Paint reads each canvas through `MountedUIInstance::paint_view`
-   (`MountedPaint`), splitting read-only live-node access from
-   `&mut GeometryCache`. Node geometry is cached and replayed; a node is
-   emitted again only when it carries `PAINT_DIRTY` or its containing
+2. Paint reads each canvas through `UIWorldViews` and
+   `MountedUIInstance::paint_parts(&views)`, splitting read-only `UITreeView`
+   access from `&mut GeometryCache`. Node geometry is cached and replayed; a
+   node is emitted again only when it carries `PAINT_DIRTY` or its containing
    block width changed. Geometry that promotion, a material or CSS opacity
    could isolate or rescale is cached at full opacity and the opacity
    applied on replay.
-3. A derived box (`::before`/`::after`) has no node index, so it is never
+3. A derived box (`::before`/`::after`) has no ECS element entity, so it is never
    cached and is emitted each time its stacking step is drawn, participating
    in all seven Appendix E steps and layer isolation (`opacity`, filters,
    blends, masks, `clip-path`, transforms). Generated content laid out in

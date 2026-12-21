@@ -31,7 +31,7 @@ pub fn resolve(
                 .filter(|(entity, document)| {
                     world.is_alive(**entity)
                         && document.target_window == id
-                        && document.element_handle(&locator.element).is_some()
+                        && document.element_handle(world, &locator.element).is_some()
                 })
                 .map(|(entity, _)| *entity)
                 .collect::<Vec<_>>();
@@ -57,7 +57,7 @@ pub fn resolve(
         .ok_or_else(|| TestFailure::assertion("UI canvas has no mounted document; wait for a frame"))?;
     let element = &locator.element;
     let mut target = document
-        .element_handle(element)
+        .element_handle(world, element)
         .ok_or_else(|| TestFailure::assertion(format!("UI element is not mounted: {element}")))?;
     if let Some(item) = &locator.item {
         let key = match &item.key {
@@ -65,7 +65,7 @@ pub fn resolve(
             UITestKey::Integer(value) => acacia_ui_mount::UISelectionKey::Integer(*value),
         };
         target = document
-            .collection_item_handle(target, &key, &item.element)
+            .collection_item_handle(world, target, &key, &item.element)
             .ok_or_else(|| {
                 TestFailure::assertion(format!(
                     "UI item {:?}/{:?} is not mounted in {element:?}",
@@ -75,24 +75,25 @@ pub fn resolve(
     }
     let refused = |error| TestFailure::assertion(format!("UI element {locator:?} refused the operation: {error:?}"));
     let target_node = document
-        .resolve(target)
+        .resolve(world, target)
         .map_err(|error| TestFailure::assertion(format!("UI element became invalid: {error:?}")))?;
+    let views = acacia_ui_mount::ecs_dom::UIWorldViews::new(world);
+    let tree = views.tree(document);
     let assertion = match &action {
         UITestAction::ExpectText { value } => Some((
             serde_json::json!(value),
-            serde_json::json!(presentation_text(document, target).map_err(refused)?),
+            serde_json::json!(presentation_text(world, document, target).map_err(refused)?),
         )),
-        UITestAction::ExpectVisible { value } => Some((
-            serde_json::json!(value),
-            serde_json::json!(document.view().is_shown(target_node)),
-        )),
+        UITestAction::ExpectVisible { value } => {
+            Some((serde_json::json!(value), serde_json::json!(tree.is_shown(target_node))))
+        }
         UITestAction::ExpectEnabled { value } => Some((
             serde_json::json!(value),
-            serde_json::json!(presentation_enabled(document, target).map_err(refused)?),
+            serde_json::json!(presentation_enabled(world, document, target).map_err(refused)?),
         )),
         UITestAction::ExpectChecked { value } => Some((
             serde_json::json!(value),
-            serde_json::json!(presentation_checked(document, target).map_err(refused)?),
+            serde_json::json!(presentation_checked(world, document, target).map_err(refused)?),
         )),
         _ => None,
     };
@@ -100,7 +101,7 @@ pub fn resolve(
         equal(element, expected, actual)?;
         return Ok(Vec::new());
     }
-    if !document.view().is_shown(target_node) || !presentation_enabled(document, target).map_err(refused)? {
+    if !tree.is_shown(target_node) || !presentation_enabled(world, document, target).map_err(refused)? {
         return Err(TestFailure::assertion(format!(
             "UI element {locator:?} must be visible and enabled before input"
         )));
@@ -111,7 +112,7 @@ pub fn resolve(
             .get_resource::<acacia_window::WindowInputFrames>()
             .and_then(|frames| frames.get(document.target_window).map(|frame| frame.focused()))
             .unwrap_or(false);
-        if !window_focused || !within(document, document.focused_node, target_node) {
+        if !window_focused || !within(tree, document.focused_node, target_node) {
             return Err(TestFailure::assertion(
                 "UI element must hold keyboard focus before text or key input; click it and wait for a frame",
             ));
@@ -137,7 +138,7 @@ pub fn resolve(
         // host boxes, scrollbars and popups drawn over them, as input does.
         let hit = hit_test_window(world, &store, document.target_window, [x, y]);
         let reached = hit.is_some_and(|hit| match hit.target {
-            UICanvasTarget::Element(node) => hit.canvas == canvas && within(document, Some(node), target_node),
+            UICanvasTarget::Element(node) => hit.canvas == canvas && within(tree, Some(node), target_node),
             UICanvasTarget::Scrollbar(_) => false,
         });
         if !reached {
@@ -201,12 +202,16 @@ pub fn resolve(
     Ok(commands)
 }
 
-fn within(document: &acacia_ui_mount::MountedUIInstance, mut node: Option<u32>, target: u32) -> bool {
+fn within(
+    tree: acacia_ui_mount::ecs_dom::UITreeView<'_, '_>,
+    mut node: Option<acacia_core::Entity>,
+    target: acacia_core::Entity,
+) -> bool {
     while let Some(current) = node {
         if current == target {
             return true;
         }
-        node = document.view().parent(current);
+        node = tree.parent(current);
     }
     false
 }

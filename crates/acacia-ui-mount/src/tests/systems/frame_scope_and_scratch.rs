@@ -1,5 +1,5 @@
 use crate::action_events::UIActionQueueExt;
-use acacia_ui_api::{UIActionScroll, UIElementId};
+use acacia_ui_api::UIActionScroll;
 
 use crate::action_events::UI_RETAINED_ACTION_FRAMES;
 
@@ -41,8 +41,7 @@ fn action_stream_begin_frame_scopes_the_frame_and_bounds_retention() {
         assert!(stream.push_ui_action(
             canvas,
             crate::UIActionSource {
-                node: 0,
-                element: UIElementId::NONE,
+                node: Entity::PLACEHOLDER,
                 ..Default::default()
             },
             0,

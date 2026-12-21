@@ -2,7 +2,7 @@ use acacia_core::{ClockId, Entity};
 use acacia_ecs::World;
 use acacia_ui_api::action::UIEventKey;
 use acacia_ui_api::motion::{UIAnimTarget, UICssPropertyWrite, UIPropertyBackend, UIPropertyWriteLayer};
-use acacia_ui_api::{UIActionModifiers, UIActionPayloadData, UIElementId};
+use acacia_ui_api::{UIActionModifiers, UIActionPayloadData};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{UIDamage, descriptor};
 use acacia_value::Value;
@@ -10,19 +10,22 @@ use acacia_value::Value;
 use super::targets::{apply_property_damage, is_author_important, restore_cascaded_longhand};
 use crate::action_events::{UIActionSink, UIActionSource};
 use crate::canvas::UICanvas;
+use crate::components::UIComputedStyle;
 use crate::mounted::UIDocumentStore;
 
 pub struct MountUIPropertyBackend;
 
 impl UIPropertyBackend for MountUIPropertyBackend {
-    fn is_element_alive(&self, world: &World, canvas: Entity, element: UIElementId) -> bool {
+    fn is_element_alive(&self, world: &World, canvas: Entity, element: Entity) -> bool {
         if !world.is_alive(canvas) {
             return false;
         }
         let Some(store) = world.get_resource::<UIDocumentStore>() else {
             return false;
         };
-        store.get(canvas).is_some_and(|state| state.resolve(element).is_ok())
+        store
+            .get(canvas)
+            .is_some_and(|state| state.resolve(world, element).is_ok())
     }
 
     fn canvas_effective_clock(&self, world: &World, canvas: Entity) -> Option<ClockId> {
@@ -46,102 +49,97 @@ impl UIPropertyBackend for MountUIPropertyBackend {
         world: &mut World,
         canvas: Entity,
         writes: &[UICssPropertyWrite],
-        finalize_composited_nodes: &[UIElementId],
+        finalize_composited_nodes: &[Entity],
     ) {
-        let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
-            return;
-        };
-        let Some(state) = store.get_mut(canvas) else {
-            return;
-        };
-        let mut active_composited: Vec<u32> = Vec::new();
-        for write in writes {
-            let Ok(node_idx) = state.resolve(write.element) else {
-                continue;
-            };
-            if state.view().live_node(node_idx).is_none() {
-                continue;
-            }
-            if write.layer == UIPropertyWriteLayer::CssAnimation && is_author_important(state, node_idx, &write.target)
-            {
-                if let UIAnimTarget::Longhand(property) = write.target
-                    && descriptor(property).is_some_and(|row| row.damage().contains(UIDamage::COMPOSITE))
-                    && state.compositor_opacity.remove(&node_idx).is_some()
-                    && let Some(mut live) = state.live_node_mut(node_idx)
+        UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+            let mut active_composited: Vec<Entity> = Vec::new();
+            for write in writes {
+                let Ok(node_idx) = state.resolve(world, write.element) else {
+                    continue;
+                };
+                if write.layer == UIPropertyWriteLayer::CssAnimation
+                    && is_author_important(world, state, node_idx, &write.target)
                 {
-                    live.mark_local(DirtyFlags::PAINT_DIRTY);
+                    if let UIAnimTarget::Longhand(property) = write.target
+                        && descriptor(property).is_some_and(|row| row.damage().contains(UIDamage::COMPOSITE))
+                        && world
+                            .get_component_mut::<UIComputedStyle>(node_idx)
+                            .is_some_and(|s| s.compositor_opacity.take().is_some())
+                    {
+                        state.mark_local(world, node_idx, DirtyFlags::PAINT_DIRTY);
+                    }
+                    continue;
                 }
-                continue;
-            }
-            match &write.target {
-                UIAnimTarget::MaterialProperty(name) => {
-                    if let Some(mut live) = state.live_node_mut(node_idx) {
-                        match &write.value {
-                            Some(value) => {
-                                live.state_mut()
-                                    .computed_style
-                                    .material_properties
-                                    .insert_in_place(name, value.clone());
+                match &write.target {
+                    UIAnimTarget::MaterialProperty(name) => {
+                        if let Some(style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
+                            match &write.value {
+                                Some(value) => {
+                                    style.computed.material_properties.insert_in_place(name, value.clone());
+                                }
+                                None => {
+                                    style.computed.material_properties.remove(name);
+                                }
                             }
-                            None => {
-                                live.state_mut().computed_style.material_properties.remove(name);
+                            if write.damage {
+                                state.mark_local(world, node_idx, DirtyFlags::PAINT_DIRTY);
                             }
+                        }
+                    }
+                    UIAnimTarget::Longhand(property) => {
+                        let Some(value) = &write.value else {
+                            restore_cascaded_longhand(world, state, node_idx, *property);
+                            continue;
+                        };
+                        let Some(row) = descriptor(*property) else {
+                            continue;
+                        };
+                        if let Some(style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
+                            row.set_keyframe_value(&mut style.computed, value);
+                        }
+                        let damage = row.damage();
+                        if damage.contains(UIDamage::COMPOSITE)
+                            && let Value::Float(multiplier) = value
+                        {
+                            if write.moving {
+                                if let Some(style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
+                                    style.compositor_opacity = Some(*multiplier as f32);
+                                }
+                                if !active_composited.contains(&node_idx) {
+                                    active_composited.push(node_idx);
+                                }
+                            } else {
+                                if let Some(style) = world.get_component_mut::<UIComputedStyle>(node_idx) {
+                                    style.compositor_opacity = None;
+                                }
+                                if write.damage {
+                                    state.mark_local(world, node_idx, DirtyFlags::PAINT_DIRTY);
+                                }
+                            }
+                            continue;
                         }
                         if write.damage {
-                            live.mark_local(DirtyFlags::PAINT_DIRTY);
+                            apply_property_damage(world, state, node_idx, damage);
                         }
                     }
                 }
-                UIAnimTarget::Longhand(property) => {
-                    let Some(value) = &write.value else {
-                        restore_cascaded_longhand(state, node_idx, *property);
-                        continue;
-                    };
-                    let Some(row) = descriptor(*property) else {
-                        continue;
-                    };
-                    if let Some(mut live) = state.live_node_mut(node_idx) {
-                        row.set_keyframe_value(&mut live.state_mut().computed_style, value);
-                    }
-                    let damage = row.damage();
-                    if damage.contains(UIDamage::COMPOSITE)
-                        && let Value::Float(multiplier) = value
-                    {
-                        if write.moving {
-                            state.compositor_opacity.insert(node_idx, *multiplier as f32);
-                            if !active_composited.contains(&node_idx) {
-                                active_composited.push(node_idx);
-                            }
-                        } else {
-                            state.compositor_opacity.remove(&node_idx);
-                            if write.damage
-                                && let Some(mut live) = state.live_node_mut(node_idx)
-                            {
-                                live.mark_local(DirtyFlags::PAINT_DIRTY);
-                            }
-                        }
-                        continue;
-                    }
-                    if write.damage {
-                        apply_property_damage(state, node_idx, damage);
-                    }
+            }
+            for &element in finalize_composited_nodes {
+                let Ok(node_idx) = state.resolve(world, element) else {
+                    continue;
+                };
+                if !active_composited.contains(&node_idx)
+                    && world
+                        .get_component_mut::<UIComputedStyle>(node_idx)
+                        .is_some_and(|s| s.compositor_opacity.take().is_some())
+                {
+                    state.mark_local(world, node_idx, DirtyFlags::PAINT_DIRTY);
                 }
             }
-        }
-        for &element in finalize_composited_nodes {
-            let Ok(node_idx) = state.resolve(element) else {
-                continue;
-            };
-            if !active_composited.contains(&node_idx)
-                && state.compositor_opacity.remove(&node_idx).is_some()
-                && let Some(mut live) = state.live_node_mut(node_idx)
-            {
-                live.mark_local(DirtyFlags::PAINT_DIRTY);
-            }
-        }
+        });
     }
 
-    fn publish_motion_events(&self, world: &mut World, canvas: Entity, events: &[(UIElementId, UIEventKey)]) {
+    fn publish_motion_events(&self, world: &mut World, canvas: Entity, events: &[(Entity, UIEventKey)]) {
         if events.is_empty() {
             return;
         }
@@ -158,18 +156,16 @@ impl UIPropertyBackend for MountUIPropertyBackend {
             let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
             let window = state.target_window;
             for &(element, key) in events {
-                let Ok(node_idx) = state.resolve(element) else {
+                let Ok(node_idx) = state.resolve(world, element) else {
                     continue;
                 };
-                if state.view().live_node(node_idx).is_none() {
-                    continue;
-                };
-                if crate::systems::motion_events::heard(state, node_idx, key.id, key.phase) {
+                if crate::systems::motion_events::heard(world, state, node_idx, key.id, key.phase) {
                     crate::systems::push_ui_event(
+                        world,
                         state,
                         stream.as_mut(),
                         canvas,
-                        UIActionSource::new(state, node_idx),
+                        UIActionSource::new(world, state, node_idx),
                         window,
                         key,
                         UIActionModifiers::EMPTY,

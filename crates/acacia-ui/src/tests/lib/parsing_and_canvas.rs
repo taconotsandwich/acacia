@@ -87,21 +87,20 @@ fn mixed_content_stays_in_source_order() {
 
 #[test]
 fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
-    let state = acacia_ui_mount::mounted::MountedUIInstance::new(
+    let mut world = acacia_ecs::World::new();
+    let canvas = world.spawn();
+    let state = acacia_ui_mount::mounted::MountedUIInstance::mount(
+        &mut world,
+        canvas,
         std::sync::Arc::new(acacia_ui_mount::test_support::document(
             r#"<div id="mixed">before<span id="only"></span>after</div><div id="text-only">content</div>"#,
         )),
         None,
     );
-    let view = state.view();
-    let only = state
-        .dom()
-        .query_selector("#only")
-        .expect("only element child");
-    let text_only = state
-        .dom()
-        .query_selector("#text-only")
-        .expect("text-only element");
+    let views = acacia_ui_mount::UIWorldViews::new(&world);
+    let view = views.tree(&state);
+    let only = view.query_selector("#only").expect("only element child");
+    let text_only = view.query_selector("#text-only").expect("text-only element");
     let sheet = parse_stylesheet(
         "#only:first-child:last-child { opacity: 0.25; } #text-only:empty { opacity: 0.5; }",
     )
@@ -128,18 +127,23 @@ fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
 
 #[test]
 fn empty_selector_respects_runtime_text_slots() {
-    let mut state = acacia_ui_mount::mounted::MountedUIInstance::new(
+    let mut world = acacia_ecs::World::new();
+    let canvas = world.spawn();
+    let mut state = acacia_ui_mount::mounted::MountedUIInstance::mount(
+        &mut world,
+        canvas,
         std::sync::Arc::new(acacia_ui_mount::test_support::document(
             r#"<!DOCTYPE html><html><body><div id="slot"></div></body></html>"#,
         )),
         None,
     );
-    let slot = state.dom().query_selector("#slot").expect("slot element");
+    let slot = state.query_selector(&world, "#slot").expect("slot element");
     let sheet = parse_stylesheet("#slot:empty { opacity: 0.25; }").expect("valid stylesheet");
 
-    let resolve_slot = |state: &acacia_ui_mount::MountedUIInstance| {
+    let resolve_slot = |world: &acacia_ecs::World, state: &acacia_ui_mount::MountedUIInstance| {
+        let views = acacia_ui_mount::UIWorldViews::new(world);
         StyleResolver::resolve(
-            &state.view(),
+            &views.tree(state),
             slot,
             None,
             std::slice::from_ref(&sheet),
@@ -147,13 +151,13 @@ fn empty_selector_respects_runtime_text_slots() {
         )
     };
 
-    assert_eq!(resolve_slot(&state).opacity, 0.25);
-    assert_eq!(state.live_node_mut(slot).unwrap().write_text("filled"), Ok(true));
-    assert_eq!(resolve_slot(&state).opacity, 1.0);
-    assert_eq!(state.live_node_mut(slot).unwrap().write_text(""), Ok(true));
-    assert_eq!(resolve_slot(&state).opacity, 0.25);
-    assert!(state.live_node_mut(slot).unwrap().set_runtime_text(Some("runtime")));
-    assert_eq!(resolve_slot(&state).opacity, 1.0);
+    assert_eq!(resolve_slot(&world, &state).opacity, 0.25);
+    assert_eq!(state.write_text_slot(&mut world, slot, "filled"), Ok(true));
+    assert_eq!(resolve_slot(&world, &state).opacity, 1.0);
+    assert_eq!(state.write_text_slot(&mut world, slot, ""), Ok(true));
+    assert_eq!(resolve_slot(&world, &state).opacity, 0.25);
+    assert!(state.set_runtime_text_slot(&mut world, slot, Some("runtime")));
+    assert_eq!(resolve_slot(&world, &state).opacity, 1.0);
 }
 
 #[test]

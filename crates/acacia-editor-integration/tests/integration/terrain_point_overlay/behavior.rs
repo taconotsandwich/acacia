@@ -15,7 +15,7 @@ impl PointEditor {
                 0,
                 finish,
                 UIActionModifiers::EMPTY,
-                UIActionPayload::new(UIActionPayloadData::Focus(acacia_ui_api::UIOptionElementId::none(),)),
+                UIActionPayload::new(UIActionPayloadData::Focus(0)),
             ));
             run_until_idle(&mut self.app);
         } else {
@@ -26,9 +26,8 @@ impl PointEditor {
     fn click(&mut self, id: &str) {
         let (canvas, source) = self.control(id);
         let store = self.app.world.resource::<UIDocumentStore>();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&self.app.world, store.get(canvas).unwrap(), source.element)
-                .unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, store.get(canvas).unwrap(), source.node)
+            .unwrap();
         let at = [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0];
         drop(store);
         window_focus(&mut self.app, true);
@@ -39,11 +38,12 @@ impl PointEditor {
         let store = self.app.world.resource::<UIDocumentStore>();
         let (_, shell) = store
             .iter()
-            .find(|(_, document)| document.element_handle("viewport-overlays").is_some())
+            .find(|(_, document)| document.element_handle(&self.app.world, "viewport-overlays").is_some())
             .unwrap();
-        let view = shell.element_handle("viewport-overlays").unwrap();
+        let view = shell.element_handle(&self.app.world, "viewport-overlays").unwrap();
         let content = shell
             .collection_item_handle(
+                &self.app.world,
                 view,
                 &acacia_ui_mount::UISelectionKey::Text(OVERLAY.into()),
                 "viewport-overlay-content",
@@ -62,12 +62,12 @@ impl PointEditor {
         ] {
             let (_, document) = store
                 .iter()
-                .find(|(_, document)| document.element_handle(id).is_some())
+                .find(|(_, document)| document.element_handle(&self.app.world, id).is_some())
                 .unwrap();
             let rect = acacia_ui_mount::presentation_element_rect(
                 &self.app.world,
                 document,
-                document.element_handle(id).unwrap(),
+                document.element_handle(&self.app.world, id).unwrap(),
             )
             .unwrap();
             assert!(
@@ -270,7 +270,7 @@ fn viewport_recreation_reload_and_node_deletion_retire_old_actions() {
     editor.viewport_open(true);
     assert_eq!(editor.text("point-height"), "2.25");
     let (new_canvas, new_source) = editor.control("point-height");
-    assert_ne!((old_canvas, old_source.element), (new_canvas, new_source.element));
+    assert_ne!((old_canvas, old_source.node), (new_canvas, new_source.node));
     submit_field(&mut editor.app, old_canvas, old_source);
     assert_eq!(editor.points(), before);
 

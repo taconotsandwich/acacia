@@ -14,17 +14,17 @@ fn a_transformed_clipping_box_confines_its_descendants_where_it_is_drawn() {
     {
         let state = canvas(&world, entity);
         assert_eq!(
-            hit_test_canvas_at(&state, [125.0, 25.0]),
+            hit_test_canvas_at(&world, &state, [125.0, 25.0]),
             Some(child),
             "the clip moved with the box that asked for it"
         );
         assert_ne!(
-            hit_test_canvas_at(&state, [25.0, 25.0]),
+            hit_test_canvas_at(&world, &state, [25.0, 25.0]),
             Some(child),
             "and no longer confines anything where it was laid out"
         );
         assert_ne!(
-            hit_test_canvas_at(&state, [175.0, 25.0]),
+            hit_test_canvas_at(&world, &state, [175.0, 25.0]),
             Some(child),
             "the child is still cut at the clip's far edge"
         );

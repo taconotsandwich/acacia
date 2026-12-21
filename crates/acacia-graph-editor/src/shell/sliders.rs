@@ -1,7 +1,7 @@
 use crate::graph_projection::GraphPropertyProjection;
 use crate::snapshot::GraphSnapshot;
+use acacia_core::Entity;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIElementId;
 use acacia_ui_controls::value_edit::ValueContext;
 use acacia_ui_script::{UICollectionRow, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::WindowInputFrames;
@@ -177,7 +177,7 @@ impl Sliders {
     }
 
     pub fn paint(&mut self, key: &str, commands: &mut UIPresentationCommands, items: &CollectionElements) {
-        let element = |id: &str| -> Option<UIElementId> { items.get(&format!("graph-items/{key}/{id}")) };
+        let element = |id: &str| -> Option<Entity> { items.get(&format!("graph-items/{key}/{id}")) };
         if let Some(active) = self.active.as_mut().filter(|active| active.key == key) {
             active.slider.paint(commands, element);
         }

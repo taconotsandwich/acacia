@@ -111,7 +111,7 @@ impl Editor {
         click_at(&mut self.app, at);
     }
 
-    fn click_element(&mut self, element: acacia_ui_api::UIElementId) {
+    fn click_element(&mut self, element: acacia_core::Entity) {
         let at = {
             let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(self.entity).unwrap();
@@ -127,12 +127,13 @@ impl Editor {
         click_at(&mut self.app, at);
     }
 
-    fn collection_item(&self, view: &str, key: &str, local: &str) -> acacia_ui_api::UIElementId {
+    fn collection_item(&self, view: &str, key: &str, local: &str) -> acacia_core::Entity {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document
             .collection_item_handle(
-                document.element_handle(view).unwrap(),
+                &self.app.world,
+                document.element_handle(&self.app.world, view).unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text(key.into()),
                 local,
             )
@@ -143,7 +144,8 @@ impl Editor {
     fn text(&self, id: &str) -> String {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
+        let element = document.element_handle(&self.app.world, id).unwrap();
+        acacia_ui_mount::presentation_text(&self.app.world, document, element).unwrap()
     }
 
     /// Pick the Audio track type and add a track of it with one clip.
@@ -171,7 +173,7 @@ impl Editor {
         let body = self.collection_item("timeline-clips", &key, "timeline-clip-body");
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui_mount::presentation_text(document, body).unwrap()
+        acacia_ui_mount::presentation_text(&self.app.world, document, body).unwrap()
     }
 
     /// The inspector's row for a field of the first clip, and where it sits.
@@ -246,7 +248,7 @@ impl Editor {
         let at = {
             let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(self.entity).unwrap();
-            let ruler = document.element_handle("timeline-ruler").unwrap();
+            let ruler = document.element_handle(&self.app.world, "timeline-ruler").unwrap();
             let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, ruler).unwrap();
             let scale = (rect.width.get() - 196.0) / 8.0;
             [rect.x + 186.0 + time * scale, rect.y + rect.height.get() / 2.0]

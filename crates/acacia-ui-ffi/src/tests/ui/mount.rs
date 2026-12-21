@@ -19,24 +19,18 @@ fn canvases(world: &mut World) -> (acacia_core::Entity, acacia_core::Entity) {
     (host, child)
 }
 
-/// What the FFI reports `entity` is mounted at, as host bits, slot and
-/// generation.
-fn mount_of(entity: acacia_core::Entity) -> (StatusCode, (u64, u64, u32)) {
+/// What the FFI reports `entity` is mounted at, as host and element bits.
+fn mount_of(entity: acacia_core::Entity) -> (StatusCode, (u64, u64)) {
     let mut out = FfiUICanvasMount {
         host: u64::MAX,
-        element_slot: u64::MAX,
-        element_generation: u32::MAX,
+        element: u64::MAX,
     };
     let status = acacia_ui_canvas_mount_get(FfiEntity::from(entity), Out::from(&mut out));
-    (status, (out.host, out.element_slot, out.element_generation))
+    (status, (out.host, out.element))
 }
 
-fn mount_at(entity: acacia_core::Entity, host: u64, slot: u64, generation: u32) -> StatusCode {
-    let data = FfiUICanvasMount {
-        host,
-        element_slot: slot,
-        element_generation: generation,
-    };
+fn mount_at(entity: acacia_core::Entity, host: u64, element: u64) -> StatusCode {
+    let data = FfiUICanvasMount { host, element };
     acacia_ui_canvas_mount_set(FfiEntity::from(entity), Some(&data))
 }
 
@@ -46,31 +40,30 @@ fn canvas_mount_set_get_round_trips_and_unmounts_with_host_zero() {
     enter_world(&mut world, |scope| {
         let (host, child) = scope.with_mut(canvases);
         let host_bits = FfiEntity::from(host).0;
+        let elem = acacia_core::Entity::new(3, 2);
+        let elem_bits = FfiEntity::from(elem).0;
         assert_eq!(
             mount_of(child),
-            (StatusCode::Ok, (0, 0, 0)),
+            (StatusCode::Ok, (0, 0)),
             "a canvas starts on its own window"
         );
 
-        assert_eq!(mount_at(child, host_bits, 3, 2), StatusCode::Ok);
+        assert_eq!(mount_at(child, host_bits, elem_bits), StatusCode::Ok);
         scope.with_mut(|world| {
             assert_eq!(
                 world
                     .get_component::<acacia_ui_mount::UICanvasMount>(child)
                     .map(|mount| *mount),
-                Some(acacia_ui_mount::UICanvasMount {
-                    host,
-                    element: acacia_ui_api::UIElementId::new(3, 2),
-                })
+                Some(acacia_ui_mount::UICanvasMount { host, element: elem })
             );
         });
-        assert_eq!(mount_of(child), (StatusCode::Ok, (host_bits, 3, 2)));
+        assert_eq!(mount_of(child), (StatusCode::Ok, (host_bits, elem_bits)));
 
-        assert_eq!(mount_at(child, 0, 0, 0), StatusCode::Ok);
+        assert_eq!(mount_at(child, 0, 0), StatusCode::Ok);
         scope.with_mut(|world| {
             assert!(world.get_component::<acacia_ui_mount::UICanvasMount>(child).is_none());
         });
-        assert_eq!(mount_of(child), (StatusCode::Ok, (0, 0, 0)));
+        assert_eq!(mount_of(child), (StatusCode::Ok, (0, 0)));
     })
     .expect("no world is bound");
 }
@@ -80,7 +73,8 @@ fn canvas_remove_takes_the_mount_with_the_canvas() {
     let mut world = mount_world();
     enter_world(&mut world, |scope| {
         let (host, child) = scope.with_mut(canvases);
-        assert_eq!(mount_at(child, FfiEntity::from(host).0, 3, 2), StatusCode::Ok);
+        let elem_bits = FfiEntity::from(acacia_core::Entity::new(3, 2)).0;
+        assert_eq!(mount_at(child, FfiEntity::from(host).0, elem_bits), StatusCode::Ok);
 
         assert_eq!(acacia_ui_canvas_remove(FfiEntity::from(child)), StatusCode::Ok);
         scope.with_mut(|world| {
@@ -90,7 +84,7 @@ fn canvas_remove_takes_the_mount_with_the_canvas() {
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(
             mount_of(child),
-            (StatusCode::Ok, (0, 0, 0)),
+            (StatusCode::Ok, (0, 0)),
             "a canvas added again starts on its own window"
         );
     })
@@ -103,31 +97,28 @@ fn canvas_mount_set_rejects_a_host_that_is_not_a_live_canvas_or_no_element() {
     enter_world(&mut world, |scope| {
         let (host, child) = scope.with_mut(canvases);
         let host_bits = FfiEntity::from(host).0;
+        let elem_bits = FfiEntity::from(acacia_core::Entity::new(1, 1)).0;
         let plain = scope.with_mut(|world| world.spawn());
         let gone = scope.with_mut(|world| world.spawn());
         scope.with_mut(|world| assert!(world.despawn(gone)));
 
-        for (bits, slot, generation, why) in [
-            (FfiEntity::from(gone).0, 1, 1, "a host that is gone"),
-            (FfiEntity::from(plain).0, 1, 1, "a host that is no canvas"),
-            (host_bits, 0, 0, "no element of the host"),
+        for (bits, element, why) in [
+            (FfiEntity::from(gone).0, elem_bits, "a host that is gone"),
+            (FfiEntity::from(plain).0, elem_bits, "a host that is no canvas"),
+            (host_bits, 0, "no element of the host"),
         ] {
-            assert_eq!(
-                mount_at(child, bits, slot, generation),
-                StatusCode::InvalidArgument,
-                "{why}"
-            );
+            assert_eq!(mount_at(child, bits, element), StatusCode::InvalidArgument, "{why}");
         }
         scope.with_mut(|world| {
             assert!(world.get_component::<acacia_ui_mount::UICanvasMount>(child).is_none());
         });
 
         assert_eq!(
-            mount_at(plain, host_bits, 1, 1),
+            mount_at(plain, host_bits, elem_bits),
             StatusCode::ComponentNotFound,
             "only a canvas is mounted"
         );
-        assert_eq!(mount_at(gone, host_bits, 1, 1), StatusCode::EntityDead);
+        assert_eq!(mount_at(gone, host_bits, elem_bits), StatusCode::EntityDead);
         assert_eq!(mount_of(plain).0, StatusCode::ComponentNotFound);
         assert_eq!(
             acacia_ui_canvas_mount_set(FfiEntity::from(child), None),
@@ -152,32 +143,35 @@ fn canvas_mount_set_refuses_to_draw_a_canvas_inside_itself() {
         let host_bits = FfiEntity::from(host).0;
         let child_bits = FfiEntity::from(child).0;
         let inner_bits = FfiEntity::from(inner).0;
+        let elem_a = FfiEntity::from(acacia_core::Entity::new(3, 2)).0;
+        let elem_b = FfiEntity::from(acacia_core::Entity::new(5, 1)).0;
+        let elem_c = FfiEntity::from(acacia_core::Entity::new(1, 1)).0;
 
         assert_eq!(
-            mount_at(child, child_bits, 3, 2),
+            mount_at(child, child_bits, elem_a),
             StatusCode::InvalidArgument,
             "a canvas mounted in itself"
         );
-        assert_eq!(mount_of(child), (StatusCode::Ok, (0, 0, 0)));
+        assert_eq!(mount_of(child), (StatusCode::Ok, (0, 0)));
 
         // The host holds the child, which holds the inner canvas.
-        assert_eq!(mount_at(child, host_bits, 3, 2), StatusCode::Ok);
-        assert_eq!(mount_at(inner, child_bits, 5, 1), StatusCode::Ok);
+        assert_eq!(mount_at(child, host_bits, elem_a), StatusCode::Ok);
+        assert_eq!(mount_at(inner, child_bits, elem_b), StatusCode::Ok);
         for (bits, why) in [
             (child_bits, "a host mounted in the canvas it holds"),
             (inner_bits, "a host mounted in a canvas the one it holds holds"),
         ] {
-            assert_eq!(mount_at(host, bits, 1, 1), StatusCode::InvalidArgument, "{why}");
+            assert_eq!(mount_at(host, bits, elem_c), StatusCode::InvalidArgument, "{why}");
         }
-        assert_eq!(mount_of(host), (StatusCode::Ok, (0, 0, 0)));
+        assert_eq!(mount_of(host), (StatusCode::Ok, (0, 0)));
         assert_eq!(
-            mount_at(child, child_bits, 3, 2),
+            mount_at(child, child_bits, elem_a),
             StatusCode::InvalidArgument,
             "a mounted canvas moved into itself"
         );
         assert_eq!(
             mount_of(child),
-            (StatusCode::Ok, (host_bits, 3, 2)),
+            (StatusCode::Ok, (host_bits, elem_a)),
             "a refused mount leaves the one the canvas had"
         );
     })

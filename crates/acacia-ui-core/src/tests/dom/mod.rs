@@ -1,5 +1,6 @@
 //! The authored element and text tree.
 
+use acacia_core::Entity;
 use acacia_ui_style::DomAccess;
 
 use crate::dom::{DomNodeKind, DomTree, content_matches};
@@ -56,8 +57,8 @@ fn an_element_has_content_when_it_holds_an_element_or_some_text() {
     tree.add_text(blank, "");
     let bare = tree.add_node(tree.root, "p");
 
-    assert!(tree.has_content(holder));
-    assert!(tree.has_content(worded));
-    assert!(!tree.has_content(blank));
-    assert!(!tree.has_content(bare));
+    assert!(tree.has_content(Entity::new(holder, 1)));
+    assert!(tree.has_content(Entity::new(worded, 1)));
+    assert!(!tree.has_content(Entity::new(blank, 1)));
+    assert!(!tree.has_content(Entity::new(bare, 1)));
 }

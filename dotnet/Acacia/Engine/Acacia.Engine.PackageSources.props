@@ -2083,7 +2083,7 @@
     <Compile Include="UI/UIActionModifiers.cs" />
     <Compile Include="UI/UICollectionKey.cs" />
     <Compile Include="UI/UICollectionKeyKind.cs" />
-    <Compile Include="UI/UIElementId.cs" />
+    <Compile Include="UI/Element.cs" />
     <Compile Include="UI/UIEvent.cs" />
     <Compile Include="UI/UIEventInit.cs" />
     <Compile Include="UI/WheelEvent.cs" />

@@ -39,8 +39,8 @@ fn presenting(world: &World, canvas: Entity) -> (UIPresentationForwarder, UIPres
 
 /// The handle the proxy answers for `authored_id` on `canvas`, found the way
 /// a managed caller finds one: the document instance, then the element.
-fn proxied_element(proxy: &UIPresentationProxy, canvas: Entity, authored_id: &str) -> UIElementId {
-    let bits = (u64::from(canvas.generation()) << 32) | u64::from(canvas.index());
+fn proxied_element(proxy: &UIPresentationProxy, canvas: Entity, authored_id: &str) -> Entity {
+    let bits = entity_to_u64(canvas);
     let instance = batch(|_| {
         vec![acacia_ui_api::UIPresentationCommandData::TryGetDocumentInstance(
             acacia_ui_api::UICommandCanvas {
@@ -68,14 +68,14 @@ fn proxied_element(proxy: &UIPresentationProxy, canvas: Entity, authored_id: &st
     else {
         panic!("the proxy knows the element");
     };
-    element
+    u64_to_entity(element)
 }
 
 /// The command reading `element`'s text.
-fn read_text(command: u64, element: UIElementId) -> acacia_ui_api::UIPresentationCommandData {
+fn read_text(command: u64, element: Entity) -> acacia_ui_api::UIPresentationCommandData {
     acacia_ui_api::UIPresentationCommandData::ReadControlProperty(acacia_ui_api::UICommandTargetProperty {
         command: UICommandId::new(command),
-        element,
+        element: entity_to_u64(element),
         property: acacia_ui_api::UIPropertyId::TEXT,
     })
 }
@@ -98,15 +98,15 @@ fn a_write_recorded_by_a_proxy_changes_the_world_once_applied() {
     assert!(proxy.take_recorded().is_empty(), "a batch is handed over once");
     let text = |world: &World| {
         acacia_ui_mount::presentation_text(
+            world,
             world.resource::<UIDocumentStore>().get(canvas).unwrap(),
             note,
         )
         .unwrap()
-        .to_owned()
     };
     assert_eq!(text(&world), "old", "the proxy never touches the world");
 
-    apply_presentation_messages(&world, &recorded);
+    apply_presentation_messages(&mut world, &recorded);
     frame(&mut world);
     assert_eq!(text(&world), "new");
 }

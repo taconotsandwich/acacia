@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 
 namespace Acacia.Engine.UI;
@@ -70,7 +71,7 @@ public sealed partial class UIPresentation
         return answer;
     }
 
-    private UIWire.Result Target(uint kind, UIElementId element) =>
+    private UIWire.Result Target(uint kind, Element element) =>
         Call(kind, UIAbi.UICommandTarget.Size, (_, a) =>
             UIMessageBuilder.Element(a, UIAbi.UICommandTarget.element, element)
         );
@@ -88,7 +89,7 @@ public sealed partial class UIPresentation
 
     private UIDocumentInstanceId Document => TryGetDocumentInstance(out var id) ? id : default;
 
-    public bool TryFindElement(string authoredId, out UIElementId element)
+    public bool TryFindElement(string authoredId, [NotNullWhen(true)] out Element? element)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(authoredId);
         var document = Document;
@@ -97,18 +98,18 @@ public sealed partial class UIPresentation
             UIMessageBuilder.U64(a, UIAbi.UICommandFindElement.document_instance, document.Value);
             b.Text(a, UIAbi.UICommandFindElement.authored_id, authoredId);
         });
-        element = answer.Element.GetValueOrDefault();
-        return answer.Success;
+        element = answer.Success ? answer.Element : null;
+        return answer.Success && element is not null;
     }
 
     /// <summary>
     /// The first element of this document <paramref name="selector"/> matches,
     /// in document order. Finding none is refused as an unknown element.
     /// </summary>
-    public bool TryFindElement(UISelector selector, out UIElementId element)
+    public bool TryFindElement(UISelector selector, [NotNullWhen(true)] out Element? element)
     {
         var elements = FindAll(selector);
-        element = elements.IsEmpty ? default : elements[0];
+        element = elements.IsEmpty ? null : elements[0];
         if (elements.IsEmpty)
             LastCommandError ??= UICommandError.UnknownElement;
         return !elements.IsEmpty;
@@ -119,7 +120,7 @@ public sealed partial class UIPresentation
     /// document order. A selector that matches nothing answers an empty array,
     /// and so does a refused one, which also sets <see cref="LastCommandError"/>.
     /// </summary>
-    public ImmutableArray<UIElementId> FindAll(UISelector selector)
+    public ImmutableArray<Element> FindAll(UISelector selector)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(selector.Text, nameof(selector));
         var document = Document;
@@ -131,7 +132,12 @@ public sealed partial class UIPresentation
         return answer.Elements;
     }
 
-    public bool TryFindCollectionItem(UIElementId view, UICollectionKey key, string authoredId, out UIElementId element)
+    public bool TryFindCollectionItem(
+        Element view,
+        UICollectionKey key,
+        string authoredId,
+        [NotNullWhen(true)] out Element? element
+    )
     {
         ArgumentNullException.ThrowIfNull(authoredId);
         var answer = Call(UIAbi.UIPresentationCommand.TryFindCollectionItem, UIAbi.UICommandFindItem.Size, (b, a) =>
@@ -140,8 +146,8 @@ public sealed partial class UIPresentation
             b.Key(a, UIAbi.UICommandFindItem.key, key);
             b.Text(a, UIAbi.UICommandFindItem.authored_id, authoredId);
         });
-        element = answer.Element.GetValueOrDefault();
-        return answer.Success;
+        element = answer.Success ? answer.Element : null;
+        return answer.Success && element is not null;
     }
 
     public UIStateId ResolveState(string name)
@@ -155,7 +161,7 @@ public sealed partial class UIPresentation
         return new(answer.State);
     }
 
-    public bool TrySetClass(UIElementId element, string name, bool enabled) =>
+    public bool TrySetClass(Element element, string name, bool enabled) =>
         Call(UIAbi.UIPresentationCommand.TrySetClass, UIAbi.UICommandTargetClass.Size, (b, a) =>
         {
             UIMessageBuilder.Element(a, UIAbi.UICommandTargetClass.element, element);
@@ -167,7 +173,7 @@ public sealed partial class UIPresentation
     /// Put <paramref name="text"/> in place of what the text field
     /// <paramref name="element"/> has selected, as typing it would.
     /// </summary>
-    public bool TryReplaceSelection(UIElementId element, string text)
+    public bool TryReplaceSelection(Element element, string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         return Call(UIAbi.UIPresentationCommand.TryReplaceSelection, UIAbi.UICommandTargetText.Size, (b, a) =>
@@ -177,7 +183,7 @@ public sealed partial class UIPresentation
         }).Success;
     }
 
-    public bool TrySetState(UIElementId element, UIStateId state, bool enabled) =>
+    public bool TrySetState(Element element, UIStateId state, bool enabled) =>
         Call(UIAbi.UIPresentationCommand.TrySetState, UIAbi.UICommandTargetStateFlag.Size, (_, a) =>
         {
             UIMessageBuilder.Element(a, UIAbi.UICommandTargetStateFlag.element, element);
@@ -185,7 +191,7 @@ public sealed partial class UIPresentation
             UIMessageBuilder.U32(a, UIAbi.UICommandTargetStateFlag.enabled, enabled ? 1u : 0u);
         }).Success;
 
-    public bool TryGetState(UIElementId element, UIStateId state, out bool enabled)
+    public bool TryGetState(Element element, UIStateId state, out bool enabled)
     {
         var answer = Call(UIAbi.UIPresentationCommand.TryGetState, UIAbi.UICommandTargetState.Size, (_, a) =>
         {
@@ -196,7 +202,7 @@ public sealed partial class UIPresentation
         return answer.Success;
     }
 
-    private bool TryGetControl(UIElementId element, uint property, out UIPropertyValue? value)
+    private bool TryGetControl(Element element, uint property, out UIPropertyValue? value)
     {
         var answer = Call(UIAbi.UIPresentationCommand.ReadControlProperty, UIAbi.UICommandTargetProperty.Size, (_, a) =>
         {
@@ -207,7 +213,7 @@ public sealed partial class UIPresentation
         return answer.Success;
     }
 
-    private bool TrySetControl(UIElementId element, uint property, UIPropertyValue value) =>
+    private bool TrySetControl(Element element, uint property, UIPropertyValue value) =>
         Call(UIAbi.UIPresentationCommand.WriteControlProperty, UIAbi.UICommandTargetValue.Size, (b, a) =>
         {
             UIMessageBuilder.Element(a, UIAbi.UICommandTargetValue.element, element);
@@ -215,7 +221,7 @@ public sealed partial class UIPresentation
             b.ControlProperty(a, UIAbi.UICommandTargetValue.value, value);
         }).Success;
 
-    private bool TryClearControl(UIElementId element, uint property) =>
+    private bool TryClearControl(Element element, uint property) =>
         Call(UIAbi.UIPresentationCommand.ClearControlProperty, UIAbi.UICommandTargetProperty.Size, (_, a) =>
         {
             UIMessageBuilder.Element(a, UIAbi.UICommandTargetProperty.element, element);
@@ -229,7 +235,7 @@ public sealed partial class UIPresentation
     /// is removed, its <c>once</c> delivery runs, or its element leaves the document.
     /// </summary>
     public UIListenerId? AddEventListener(
-        UIElementId element,
+        Element element,
         string eventType,
         UIListenerOptions options,
         UIListener listener
@@ -265,7 +271,7 @@ public sealed partial class UIPresentation
     }
 
     /// <summary>Remove a listener previously registered on this element.</summary>
-    public bool RemoveEventListener(UIElementId element, UIListenerId listener)
+    public bool RemoveEventListener(Element element, UIListenerId listener)
     {
         var answer = Call(UIAbi.UIPresentationCommand.RemoveEventListener, UIAbi.UICommandListenerId.Size, (_, a) =>
         {
@@ -317,7 +323,12 @@ public sealed partial class UIPresentation
         }).Success;
     }
 
-    public bool TryFocusCollectionItem(UIElementId view, UICollectionKey key, string localId, out UIElementId element)
+    public bool TryFocusCollectionItem(
+        Element view,
+        UICollectionKey key,
+        string localId,
+        [NotNullWhen(true)] out Element? element
+    )
     {
         ArgumentNullException.ThrowIfNull(localId);
         var answer = Call(
@@ -330,8 +341,8 @@ public sealed partial class UIPresentation
                 b.Text(a, UIAbi.UICommandCollectionFocus.local_id, localId);
             }
         );
-        element = answer.Element.GetValueOrDefault();
-        return answer.Success;
+        element = answer.Success ? answer.Element : null;
+        return answer.Success && element is not null;
     }
 
     public bool TryGetCollectionCount(UICollectionId collection, out long count)
@@ -391,7 +402,7 @@ public sealed partial class UIPresentation
     /// <paramref name="items"/>. Shapes paint in order and text paints over them; the element keeps
     /// the list until the next replacement, and an empty list draws nothing.
     /// </summary>
-    internal bool ReplaceDrawList(UIElementId element, IReadOnlyList<UIDrawItem> items)
+    internal bool ReplaceDrawList(Element element, IReadOnlyList<UIDrawItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
         return Call(UIAbi.UIPresentationCommand.ReplaceDrawList, UIAbi.UICommandDrawList.Size, (b, a) =>
@@ -405,14 +416,14 @@ public sealed partial class UIPresentation
         }).Success;
     }
 
-    public bool TryFocus(UIElementId element) => Target(UIAbi.UIPresentationCommand.TryFocus, element).Success;
+    public bool TryFocus(Element element) => Target(UIAbi.UIPresentationCommand.TryFocus, element).Success;
 
     public bool ClearFocus(ulong window) =>
         Call(UIAbi.UIPresentationCommand.ClearFocus, UIAbi.UICommandWindow.Size, (_, a) =>
             UIMessageBuilder.U64(a, UIAbi.UICommandWindow.window, window)
         ).Success;
 
-    public bool MoveFocus(ulong window, UIFocusDirection direction, out UIElementId? focused)
+    public bool MoveFocus(ulong window, UIFocusDirection direction, out Element? focused)
     {
         EnumGuards.ThrowIfUndefined(direction, nameof(direction));
         var answer = Call(UIAbi.UIPresentationCommand.MoveFocus, UIAbi.UICommandWindowDirection.Size, (_, a) =>
@@ -424,21 +435,21 @@ public sealed partial class UIPresentation
         return answer.Success;
     }
 
-    public bool TryOpenPopup(UIElementId popup, UIElementId? anchor = null) =>
+    public bool TryOpenPopup(Element popup, Element? anchor = null) =>
         Call(UIAbi.UIPresentationCommand.TryOpenPopup, UIAbi.UICommandPopupAnchor.Size, (_, a) =>
         {
             UIMessageBuilder.Element(a, UIAbi.UICommandPopupAnchor.popup, popup);
             UIMessageBuilder.OptionalElement(a, UIAbi.UICommandPopupAnchor.anchor, anchor);
         }).Success;
 
-    public bool TryOpenModal(UIElementId popup, UIElementId? anchor = null) =>
+    public bool TryOpenModal(Element popup, Element? anchor = null) =>
         Call(UIAbi.UIPresentationCommand.TryOpenModal, UIAbi.UICommandPopupAnchor.Size, (_, a) =>
         {
             UIMessageBuilder.Element(a, UIAbi.UICommandPopupAnchor.popup, popup);
             UIMessageBuilder.OptionalElement(a, UIAbi.UICommandPopupAnchor.anchor, anchor);
         }).Success;
 
-    public bool TryClosePopup(UIElementId popup) => Target(UIAbi.UIPresentationCommand.TryClosePopup, popup).Success;
+    public bool TryClosePopup(Element popup) => Target(UIAbi.UIPresentationCommand.TryClosePopup, popup).Success;
 
     public UIPresentationHit HitTestWindow(ulong window, Vector2 position)
     {
@@ -454,7 +465,7 @@ public sealed partial class UIPresentation
     }
 
     public bool TryScrollIntoView(
-        UIElementId element,
+        Element element,
         UIScrollAlignment block = UIScrollAlignment.Nearest,
         UIScrollAlignment inline = UIScrollAlignment.Nearest
     ) => Call(UIAbi.UIPresentationCommand.TryScrollIntoView, UIAbi.UICommandTargetScroll.Size, (_, a) =>
@@ -466,7 +477,7 @@ public sealed partial class UIPresentation
             UIMessageBuilder.U32(a, UIAbi.UICommandTargetScroll.inline, (uint)inline);
         }).Success;
 
-    public bool TryGetTreeExpanded(UIElementId tree, UICollectionKey key, out bool expanded)
+    public bool TryGetTreeExpanded(Element tree, UICollectionKey key, out bool expanded)
     {
         var answer = Call(
             UIAbi.UIPresentationCommand.TryGetTreeExpanded,
@@ -481,7 +492,7 @@ public sealed partial class UIPresentation
         return answer.Success;
     }
 
-    public bool TrySetTreeExpanded(UIElementId tree, UICollectionKey key, bool expanded) =>
+    public bool TrySetTreeExpanded(Element tree, UICollectionKey key, bool expanded) =>
         Call(UIAbi.UIPresentationCommand.TrySetTreeExpanded, UIAbi.UICommandTreeKeyFlag.Size, (builder, arguments) =>
         {
             UIMessageBuilder.Element(arguments, UIAbi.UICommandTreeKeyFlag.element, tree);

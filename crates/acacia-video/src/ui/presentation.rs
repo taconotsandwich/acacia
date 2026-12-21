@@ -38,7 +38,9 @@ pub(super) fn dynamic_source_action(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn show(
+    world: &mut acacia_ecs::World,
     elements: &mut UIExtensionElements<'_>,
     element: UIExtensionElement,
     id: &VideoSurfaceId,
@@ -48,20 +50,20 @@ pub(super) fn show(
     scratch: &mut VideoUIScratch,
 ) {
     let outcome = if let (Showing::Picture(format), true) = (showing, visible) {
-        let attached = elements.dynamic_image(element).and_then(|existing| {
+        let attached = elements.dynamic_image(world, element).and_then(|existing| {
             match dynamic_source_action(existing, scratch.attached_formats.get(id).copied(), format) {
                 DynamicSourceAction::Reuse(source) => Ok(source),
                 DynamicSourceAction::Reattach => {
-                    elements.detach_dynamic_image(element)?;
-                    elements.attach_dynamic_image(element, format)
+                    elements.detach_dynamic_image(world, element)?;
+                    elements.attach_dynamic_image(world, element, format)
                 }
-                DynamicSourceAction::Attach => elements.attach_dynamic_image(element, format),
+                DynamicSourceAction::Attach => elements.attach_dynamic_image(world, element, format),
             }
         });
         attached.and_then(|source| {
             // Media combines fit, crop and display geometry in the sample
             // transform. Paint keeps this quad's authored UVs.
-            elements.set_image_placement(element, Some(UIImagePlacement::Authored))?;
+            elements.set_image_placement(world, element, Some(UIImagePlacement::Authored))?;
             scratch.attached_formats.insert(id.clone(), format);
             scratch.showing_picture.insert(id.clone(), source);
             Ok(())
@@ -73,8 +75,8 @@ pub(super) fn show(
             Showing::Picture(_) => None,
         };
         elements
-            .set_catalog_image(element, poster)
-            .and_then(|_| elements.set_image_placement(element, None).map(|_| ()))
+            .set_catalog_image(world, element, poster)
+            .and_then(|_| elements.set_image_placement(world, element, None).map(|_| ()))
     };
     if let Err(error) = outcome {
         tracing::warn!(%error, "video UI presentation refused");

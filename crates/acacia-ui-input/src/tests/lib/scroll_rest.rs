@@ -74,7 +74,7 @@ fn notch() -> WindowWheel {
 }
 
 /// The boxes this frame said came to rest.
-fn rests(world: &World) -> Vec<u32> {
+fn rests(world: &World) -> Vec<Entity> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
@@ -96,7 +96,7 @@ fn drag_up(world: &mut World, demand: &acacia_app::FrameDemand) {
     touch(world, demand, FRAME, [20.0, 38.0], true);
     for y in [28.0, 18.0, 8.0] {
         touch(world, demand, FRAME, [20.0, y], true);
-        assert_eq!(rests(world), Vec::<u32>::new(), "a dragging finger holds the box");
+        assert_eq!(rests(world), Vec::<Entity>::new(), "a dragging finger holds the box");
     }
 }
 
@@ -114,7 +114,7 @@ fn a_finger_lifted_while_it_drags_flings_the_box_on_the_trackpads_curve() {
         "a fling moves the box from the next frame on"
     );
     assert!(asks, "a flung box asks for the frame that moves it");
-    assert_eq!(rests(&world), Vec::<u32>::new());
+    assert_eq!(rests(&world), Vec::<Entity>::new());
 
     // Ten pixels a frame is 600 pixels a second, which the trackpad's
     // deceleration of 2000 px/s² brings to rest 90 pixels on, after 0.3 s:
@@ -123,7 +123,7 @@ fn a_finger_lifted_while_it_drags_flings_the_box_on_the_trackpads_curve() {
     let early = offset_of(&world, entity, "#viewport")[1];
     assert!(near(early, 80.0), "0.1 s after the lift the box is at {early}");
     assert_eq!(frame_scrolls(&world), vec![(viewport, [0.0, early - 30.0])]);
-    assert_eq!(rests(&world), Vec::<u32>::new(), "a flung box has not come to rest");
+    assert_eq!(rests(&world), Vec::<Entity>::new(), "a flung box has not come to rest");
     assert!(tick(&mut world, &demand, 0.1));
     let later = offset_of(&world, entity, "#viewport")[1];
     assert!(near(later, 110.0), "0.2 s after the lift the box is at {later}");
@@ -140,7 +140,7 @@ fn a_finger_lifted_while_it_drags_flings_the_box_on_the_trackpads_curve() {
 
     assert!(!tick(&mut world, &demand, 0.1));
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, end]);
-    assert_eq!(rests(&world), Vec::<u32>::new(), "a box says it came to rest once");
+    assert_eq!(rests(&world), Vec::<Entity>::new(), "a box says it came to rest once");
 }
 
 #[test]
@@ -152,7 +152,7 @@ fn a_finger_held_still_before_it_lifts_leaves_the_box_where_it_is() {
     touch(&mut world, &demand, 0.15, [20.0, 8.0], true);
     assert_eq!(
         rests(&world),
-        Vec::<u32>::new(),
+        Vec::<Entity>::new(),
         "a finger resting on the box it dragged still holds it"
     );
 
@@ -170,7 +170,7 @@ fn a_finger_held_still_before_it_lifts_leaves_the_box_where_it_is() {
 
     assert!(!tick(&mut world, &demand, 0.1));
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 30.0]);
-    assert_eq!(rests(&world), Vec::<u32>::new());
+    assert_eq!(rests(&world), Vec::<Entity>::new());
 }
 
 #[test]
@@ -186,7 +186,7 @@ fn a_glide_comes_to_rest_once_however_many_notches_it_took() {
     // A notch mid-glide adds what the glide had left rather than resting.
     wheel(&mut world, &demand, 0.05, &[notch()]);
     heard.extend(rests(&world));
-    assert_eq!(heard, Vec::<u32>::new(), "a gliding box has not come to rest");
+    assert_eq!(heard, Vec::<Entity>::new(), "a gliding box has not come to rest");
 
     for _ in 0..3 {
         tick(&mut world, &demand, 0.1);
@@ -213,14 +213,14 @@ fn trackpad_fingers_hold_their_box_from_resting_until_they_lift() {
             FRAME,
             &[finger(WindowWheelPhase::Moved, [0.0, -10.0])],
         );
-        assert_eq!(rests(&world), Vec::<u32>::new());
+        assert_eq!(rests(&world), Vec::<Entity>::new());
     }
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 20.0]);
 
     tick(&mut world, &demand, 0.15);
     assert_eq!(
         rests(&world),
-        Vec::<u32>::new(),
+        Vec::<Entity>::new(),
         "fingers resting on the trackpad still hold the box"
     );
 

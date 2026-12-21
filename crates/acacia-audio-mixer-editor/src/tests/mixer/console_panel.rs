@@ -2,8 +2,8 @@
 
 use acacia_editor_rs::native::PresentationUIEvent;
 use acacia_editor_rs::ui::{
-    AbiType, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIElementId, UIEvent, UIEventId, UIEventPhase,
-    UIEventRecord, UIValue, UIValueData,
+    AbiType, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIEvent, UIEventId, UIEventPhase, UIEventRecord,
+    UIValue, UIValueData,
 };
 
 use super::action_number;
@@ -14,7 +14,7 @@ fn change_event(payload: UIActionPayloadData) -> UIEvent {
         1,
         1,
         1,
-        UIElementId::new(1, 1),
+        (1_u64 << 32) | 1,
         UIEventId::Change.at(UIEventPhase::End),
         UIActionModifiers::EMPTY,
         UIActionPayload::new(payload),

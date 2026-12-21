@@ -21,10 +21,9 @@ pub fn shaped_case(css: &str, text: &str) -> ShapedText {
     let state = store
         .get(entity)
         .expect("the canvas should hold a document");
-    let text_node = state.dom().node(element).children[0];
+    let text_node = world.get::<acacia_ecs::Children>(element).unwrap().0[0];
     state
-        .shaped_text
-        .get(&text_node)
+        .shaped_text(&world, text_node)
         .expect("the text should be shaped")
         .clone()
 }

@@ -100,28 +100,24 @@ const INNER: usize = 2;
 /// A world with one canvas mounted on `PATH` and the listeners' shared records.
 struct Fixture {
     world: World,
-    nodes: [u32; 3],
+    canvas: Entity,
+    nodes: [Entity; 3],
     calls: Calls,
     drops: Drops,
 }
 
 fn fixture() -> Fixture {
     let mut world = World::new();
-    let state = mounted(PATH);
-    let nodes = ["outer", "middle", "inner"].map(|id| {
-        state
-            .dom()
-            .nodes
-            .iter()
-            .position(|node| node.id.as_deref() == Some(id))
-            .unwrap() as u32
-    });
+    let canvas = world.spawn();
+    let state = mounted(&mut world, canvas, PATH);
+    let nodes = ["outer", "middle", "inner"].map(|id| state.find_authored_node(&world, id).unwrap());
     let mut store = crate::UIDocumentStore::new();
-    store.insert(canvas_entity(), state);
+    store.insert(canvas, state);
     world.insert_resource(store);
     world.insert_resource(EngineEventQueue::new());
     Fixture {
         world,
+        canvas,
         nodes,
         calls: Calls::default(),
         drops: Drops::default(),
@@ -137,9 +133,8 @@ impl Fixture {
         }
     }
 
-    fn element(&self, node: usize) -> acacia_ui_api::UIElementId {
-        let store = self.world.resource::<crate::UIDocumentStore>();
-        store.get(canvas_entity()).unwrap().identify(self.nodes[node])
+    fn element(&self, node: usize) -> Entity {
+        self.nodes[node]
     }
 
     fn listen(&mut self, node: usize, options: (bool, bool, bool), recorder: Recorder) -> UIListenerId {
@@ -148,9 +143,7 @@ impl Fixture {
     }
 
     fn owns(&self, node: usize, listener: UIListenerId) -> bool {
-        self.world
-            .resource::<crate::UIDocumentStore>()
-            .owns_listener(canvas_entity(), self.element(node), listener)
+        crate::UIDocumentStore::owns_listener(&self.world, self.canvas, self.element(node), listener)
     }
 
     fn called(&self) -> Vec<usize> {
@@ -165,26 +158,30 @@ impl Fixture {
 /// Register a click listener on `element`, with `(capture, passive, once)`.
 fn listen_on(
     world: &mut World,
-    element: acacia_ui_api::UIElementId,
+    element: Entity,
     (capture, passive, once): (bool, bool, bool),
     recorder: Recorder,
 ) -> UIListenerId {
-    let store = world.resource_mut::<crate::UIDocumentStore>();
-    let canvas = crate::presentation::element_owner(store, element).unwrap();
-    store
-        .get_mut(canvas)
-        .unwrap()
-        .add_event_listener(
-            element,
-            "click",
-            UIListenerOptions {
-                capture: UIBool::new(capture),
-                passive: UIBool::new(passive),
-                once: UIBool::new(once),
-            },
-            recorder.build(),
-        )
-        .unwrap()
+    let canvas = {
+        let store = world.resource::<crate::UIDocumentStore>();
+        crate::presentation::element_owner(world, &store, element).unwrap()
+    };
+    crate::UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+        state
+            .add_event_listener(
+                world,
+                element,
+                "click",
+                UIListenerOptions {
+                    capture: UIBool::new(capture),
+                    passive: UIBool::new(passive),
+                    once: UIBool::new(once),
+                },
+                recorder.build(),
+            )
+            .unwrap()
+    })
+    .unwrap()
 }
 
 fn world(
@@ -208,38 +205,43 @@ fn world(
     (fixture, ids)
 }
 
-fn dispatch(world: &mut World, node: u32) -> UIDispatchOutcome {
-    let store = world.resource::<crate::UIDocumentStore>();
-    let mut queue = world.resources().borrow_mut::<EngineEventQueue>().unwrap();
-    let mut sink = crate::UIActionSink::new(&mut queue);
-    assert!(sink.push_node(
-        store.get(canvas_entity()).unwrap(),
-        canvas_entity(),
-        node,
-        0,
-        UIEventId::Click.at(UIEventPhase::End),
-        UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Pointer(facts(0.0, 0.0))),
-    ));
-    drop(queue);
-    drop(store);
+fn dispatch(world: &mut World, canvas: Entity, node: Entity) -> UIDispatchOutcome {
+    world
+        .resource_scope::<EngineEventQueue, _>(|world, queue| {
+            let store = world.resource::<crate::UIDocumentStore>();
+            let mut sink = crate::UIActionSink::new(queue);
+            assert!(sink.push_node(
+                world,
+                store.get(canvas).unwrap(),
+                canvas,
+                node,
+                0,
+                UIEventId::Click.at(UIEventPhase::End),
+                UIActionModifiers::EMPTY,
+                UIActionPayload::new(UIActionPayloadData::Pointer(facts(0.0, 0.0))),
+            ));
+        })
+        .unwrap();
     crate::action_events::dispatch::dispatch_next(world).unwrap().2
 }
 
-fn remove(world: &mut World, element: acacia_ui_api::UIElementId, listener: UIListenerId) -> bool {
-    world
-        .resource_mut::<crate::UIDocumentStore>()
-        .remove_event_listener(UICommandListenerId {
+fn remove(world: &mut World, element: Entity, listener: UIListenerId) -> bool {
+    crate::UIDocumentStore::remove_event_listener(
+        world,
+        UICommandListenerId {
             command: UICommandId::new(1),
-            element,
+            element: entity_to_u64(element),
             listener,
-        })
-        .unwrap()
+        },
+    )
+    .unwrap()
 }
 
-fn replace(world: &mut World, document: &crate::CompiledUIDocument) -> bool {
-    let store = world.resource_mut::<crate::UIDocumentStore>();
-    crate::systems::replace_canvas_state_document(store.get_mut(canvas_entity()).unwrap(), document)
+fn replace(world: &mut World, canvas: Entity, document: &crate::CompiledUIDocument) -> bool {
+    crate::UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+        crate::systems::replace_canvas_state_document(world, state, document)
+    })
+    .unwrap()
 }
 
 fn changed_document() -> crate::CompiledUIDocument {
@@ -261,7 +263,7 @@ fn code_and_record_listeners_share_the_path_and_once_is_consumed() {
         None,
     );
     let inner = fixture.nodes[INNER];
-    assert!(dispatch(&mut fixture.world, inner).default_prevented);
+    assert!(dispatch(&mut fixture.world, fixture.canvas, inner).default_prevented);
     assert_eq!(
         *fixture.calls.lock().unwrap(),
         [
@@ -283,7 +285,7 @@ fn code_and_record_listeners_share_the_path_and_once_is_consumed() {
     assert_eq!(fixture.released(), 1, "the once listener is released after its call");
 
     fixture.calls.lock().unwrap().clear();
-    dispatch(&mut fixture.world, inner);
+    dispatch(&mut fixture.world, fixture.canvas, inner);
     assert_eq!(fixture.called(), [1, 2, 3, 4]);
 
     let outer = fixture.element(OUTER);
@@ -311,7 +313,7 @@ fn a_stop_finishes_the_node_and_an_immediate_stop_skips_its_later_listeners() {
             immediate_stop_index,
         );
         let inner = fixture.nodes[INNER];
-        let outcome = dispatch(&mut fixture.world, inner);
+        let outcome = dispatch(&mut fixture.world, fixture.canvas, inner);
         assert!(outcome.propagation_stopped);
         assert!(!outcome.default_prevented);
         assert_eq!(fixture.called(), expected);
@@ -332,12 +334,25 @@ fn a_listener_id_names_one_slot_on_one_element_and_removing_it_releases_the_call
     let first = fixture.listen(OUTER, (false, false, false), fixture.recorder(0));
     let (outer, middle) = (fixture.element(OUTER), fixture.element(MIDDLE));
     assert_ne!(first.value(), 0);
-    {
-        let store = fixture.world.resource::<crate::UIDocumentStore>();
-        assert!(store.owns_listener(canvas_entity(), outer, first));
-        assert!(!store.owns_listener(canvas_entity(), middle, first));
-        assert!(!store.owns_listener(other_entity(), outer, first));
-    }
+    let other = fixture.world.spawn();
+    assert!(crate::UIDocumentStore::owns_listener(
+        &fixture.world,
+        fixture.canvas,
+        outer,
+        first
+    ));
+    assert!(!crate::UIDocumentStore::owns_listener(
+        &fixture.world,
+        fixture.canvas,
+        middle,
+        first
+    ));
+    assert!(!crate::UIDocumentStore::owns_listener(
+        &fixture.world,
+        other,
+        outer,
+        first
+    ));
 
     assert!(
         !remove(&mut fixture.world, middle, first),
@@ -365,8 +380,12 @@ fn unmounting_a_canvas_releases_its_listeners_once() {
     crate::systems::canvas_sync::ui_canvas_sync_system(&mut fixture.world);
 
     assert_eq!(fixture.released(), 2);
-    let store = fixture.world.resource::<crate::UIDocumentStore>();
-    assert!(!store.owns_listener(canvas_entity(), outer, listener));
+    assert!(!crate::UIDocumentStore::owns_listener(
+        &fixture.world,
+        fixture.canvas,
+        outer,
+        listener
+    ));
 }
 
 #[test]
@@ -376,21 +395,25 @@ fn replacing_a_document_releases_its_listeners_once() {
     fixture.listen(INNER, (true, true, false), fixture.recorder(1));
     let initial = {
         let store = fixture.world.resource::<crate::UIDocumentStore>();
-        store.get(canvas_entity()).unwrap().document.as_ref().clone()
+        store.get(fixture.canvas).unwrap().document.as_ref().clone()
     };
 
     assert!(
-        !replace(&mut fixture.world, &initial),
+        !replace(&mut fixture.world, fixture.canvas, &initial),
         "the same document keeps the instance"
     );
     assert_eq!(fixture.released(), 0);
     assert!(fixture.owns(OUTER, listener));
 
     let outer = fixture.element(OUTER);
-    assert!(replace(&mut fixture.world, &changed_document()));
+    assert!(replace(&mut fixture.world, fixture.canvas, &changed_document()));
     assert_eq!(fixture.released(), 2);
-    let store = fixture.world.resource::<crate::UIDocumentStore>();
-    assert!(!store.owns_listener(canvas_entity(), outer, listener));
+    assert!(!crate::UIDocumentStore::owns_listener(
+        &fixture.world,
+        fixture.canvas,
+        outer,
+        listener
+    ));
 }
 
 #[test]
@@ -398,10 +421,18 @@ fn a_listener_on_a_replacement_document_hears_its_events() {
     let mut fixture = fixture();
     let replacement =
         crate::test_support::document(&PATH.replace(r#"<div id="inner">"#, r#"<div id="inner" class="new">"#));
-    assert!(replace(&mut fixture.world, &replacement));
+    assert!(replace(&mut fixture.world, fixture.canvas, &replacement));
+    let inner = fixture
+        .world
+        .resource::<crate::UIDocumentStore>()
+        .get(fixture.canvas)
+        .unwrap()
+        .find_authored_node(&fixture.world, "inner")
+        .unwrap();
+    fixture.nodes[INNER] = inner;
 
     fixture.listen(INNER, (false, false, false), fixture.recorder(0));
-    dispatch(&mut fixture.world, fixture.nodes[INNER]);
+    dispatch(&mut fixture.world, fixture.canvas, inner);
 
     assert_eq!(fixture.called(), [0]);
 }
@@ -409,15 +440,9 @@ fn a_listener_on_a_replacement_document_hears_its_events() {
 #[test]
 fn a_dropped_instance_or_world_releases_its_listeners_once() {
     let listening = |world: &mut World, canvas: Entity| {
-        world
-            .resource_mut::<crate::UIDocumentStore>()
-            .insert(canvas, mounted(PATH));
-        let element = world
-            .resource::<crate::UIDocumentStore>()
-            .get(canvas)
-            .unwrap()
-            .element_handle("outer")
-            .unwrap();
+        let state = mounted(world, canvas, PATH);
+        let element = state.element_handle(world, "outer").unwrap();
+        crate::UIDocumentStore::mount(world, canvas, state);
         let drops = Drops::default();
         let recorder = Recorder {
             _release: Release(Arc::clone(&drops)),
@@ -430,33 +455,32 @@ fn a_dropped_instance_or_world_releases_its_listeners_once() {
     let mut world = World::new();
     world.insert_resource(crate::UIDocumentStore::new());
 
-    let unwound = listening(&mut world, Entity::new(10, 1));
+    let c10 = world.spawn();
+    let unwound = listening(&mut world, c10);
     let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let _instance = world
-            .resource_mut::<crate::UIDocumentStore>()
-            .remove(Entity::new(10, 1));
-        panic!("the instance is dropped by this unwind");
+        assert!(crate::UIDocumentStore::unmount(&mut world, c10));
+        panic!("the instance is unmounted before this unwind");
     }));
     assert!(panicked.is_err());
     assert_eq!(released(&unwound), 1);
 
-    let replaced = listening(&mut world, Entity::new(11, 1));
-    world
-        .resource_mut::<crate::UIDocumentStore>()
-        .insert(Entity::new(11, 1), mounted(PATH));
+    let c11 = world.spawn();
+    let replaced = listening(&mut world, c11);
+    let next = mounted(&mut world, c11, PATH);
+    crate::UIDocumentStore::mount(&mut world, c11, next);
     assert_eq!(
         released(&replaced),
         1,
         "a second mount of the canvas replaces the first"
     );
 
-    let discarded = listening(&mut world, Entity::new(12, 1));
-    world
-        .resource_mut::<crate::UIDocumentStore>()
-        .retain(|canvas| *canvas != Entity::new(12, 1));
+    let c12 = world.spawn();
+    let discarded = listening(&mut world, c12);
+    crate::UIDocumentStore::retain_live(&mut world, |canvas| canvas != c12);
     assert_eq!(released(&discarded), 1);
 
-    let dropped = listening(&mut world, Entity::new(13, 1));
+    let c13 = world.spawn();
+    let dropped = listening(&mut world, c13);
     drop(world);
     assert_eq!(released(&dropped), 1);
     for drops in [unwound, replaced, discarded] {
@@ -479,26 +503,23 @@ fn removing_an_owners_listeners_keeps_every_other_listener() {
     let second_script = fixture.listen(INNER, quiet, owned(&fixture, 3, UIListenerHostKind::Rust, Some(8)));
     let click = UIEventId::Click.at(UIEventPhase::End);
 
-    let store = fixture.world.resource_mut::<crate::UIDocumentStore>();
-    store.remove_listeners_of(UIListenerHostKind::Rust, Some(7));
+    crate::UIDocumentStore::remove_listeners_of(&mut fixture.world, UIListenerHostKind::Rust, Some(7));
     assert_eq!(fixture.released(), 1);
     assert!(!fixture.owns(MIDDLE, first_script));
     assert!(fixture.owns(INNER, second_script));
 
-    let store = fixture.world.resource_mut::<crate::UIDocumentStore>();
-    store.remove_listeners_of(UIListenerHostKind::Managed, None);
+    crate::UIDocumentStore::remove_listeners_of(&mut fixture.world, UIListenerHostKind::Managed, None);
     assert_eq!(fixture.released(), 2);
     assert!(!fixture.owns(OUTER, managed));
     assert!(fixture.owns(OUTER, engine));
 
-    let store = fixture.world.resource_mut::<crate::UIDocumentStore>();
-    store.remove_listeners_of(UIListenerHostKind::Rust, None);
-    store.remove_listeners_of(UIListenerHostKind::Engine, None);
+    crate::UIDocumentStore::remove_listeners_of(&mut fixture.world, UIListenerHostKind::Rust, None);
+    crate::UIDocumentStore::remove_listeners_of(&mut fixture.world, UIListenerHostKind::Engine, None);
     assert_eq!(fixture.released(), 4);
     let store = fixture.world.resource::<crate::UIDocumentStore>();
-    let state = store.get(canvas_entity()).unwrap();
+    let state = store.get(fixture.canvas).unwrap();
     assert!(
-        !crate::action_events::has_listener(state, fixture.nodes[INNER], click),
+        !crate::action_events::has_listener(&fixture.world, state, fixture.nodes[INNER], click),
         "no listener is left to hear the click"
     );
 }
@@ -524,7 +545,7 @@ fn a_listener_removed_by_an_earlier_one_is_not_called() {
     fixture.listen(OUTER, (false, true, false), fixture.recorder(2));
 
     let inner = fixture.nodes[INNER];
-    dispatch(&mut fixture.world, inner);
+    dispatch(&mut fixture.world, fixture.canvas, inner);
 
     assert_eq!(fixture.called(), [0, 2]);
     assert_eq!(fixture.released(), 1);
@@ -553,7 +574,7 @@ fn a_listener_that_removes_itself_finishes_before_its_callback_is_released() {
     *own.lock().unwrap() = Some(id);
 
     let inner = fixture.nodes[INNER];
-    dispatch(&mut fixture.world, inner);
+    dispatch(&mut fixture.world, fixture.canvas, inner);
 
     assert_eq!(fixture.called(), [0]);
     assert_eq!(*released_during_call.lock().unwrap(), Some(0));
@@ -583,20 +604,21 @@ fn a_listener_added_during_dispatch_runs_only_on_a_later_node() {
     fixture.listen(MIDDLE, (false, true, true), adder);
 
     let inner = fixture.nodes[INNER];
-    dispatch(&mut fixture.world, inner);
+    dispatch(&mut fixture.world, fixture.canvas, inner);
     assert_eq!(fixture.called(), [0, 2], "the listener added to the current node waits");
 
     fixture.calls.lock().unwrap().clear();
-    dispatch(&mut fixture.world, inner);
+    dispatch(&mut fixture.world, fixture.canvas, inner);
     assert_eq!(fixture.called(), [1]);
 }
 
 #[test]
 fn replacing_the_document_from_a_listener_ends_the_dispatch() {
     let mut fixture = fixture();
+    let canvas = fixture.canvas;
     let replacer = Recorder {
-        act: Some(Box::new(|world: &mut World| {
-            assert!(replace(world, &changed_document()));
+        act: Some(Box::new(move |world: &mut World| {
+            assert!(replace(world, canvas, &changed_document()));
         })),
         ..fixture.recorder(0)
     };
@@ -605,7 +627,7 @@ fn replacing_the_document_from_a_listener_ends_the_dispatch() {
     fixture.listen(OUTER, (false, true, false), fixture.recorder(2));
 
     let inner = fixture.nodes[INNER];
-    dispatch(&mut fixture.world, inner);
+    dispatch(&mut fixture.world, fixture.canvas, inner);
 
     assert_eq!(fixture.called(), [0]);
     assert_eq!(

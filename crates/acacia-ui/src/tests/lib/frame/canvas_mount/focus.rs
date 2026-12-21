@@ -51,8 +51,8 @@ fn tap(world: &mut World, held: &[&str], key: &str) {
 
 /// Which canvas holds the window's focus and on what, with every other canvas
 /// holding none.
-fn holder(world: &World, canvases: [acacia_core::Entity; 2]) -> Option<(acacia_core::Entity, u32)> {
-    let held: Vec<(acacia_core::Entity, u32)> = canvases
+fn holder(world: &World, canvases: [acacia_core::Entity; 2]) -> Option<(acacia_core::Entity, acacia_core::Entity)> {
+    let held: Vec<(acacia_core::Entity, acacia_core::Entity)> = canvases
         .into_iter()
         .filter_map(|canvas| Some((canvas, focused(world, canvas)?)))
         .collect();

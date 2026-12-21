@@ -59,9 +59,9 @@ fn clip_rect(
     let key = format!("{}:{}{}", clip.track_id.len(), clip.track_id, clip.id);
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let view = document.element_handle("timeline-clips").unwrap();
+    let view = document.element_handle(&app.world, "timeline-clips").unwrap();
     let item = document
-        .collection_item_handle(view, &acacia_ui_mount::UISelectionKey::Text(key), local)
+        .collection_item_handle(&app.world, view, &acacia_ui_mount::UISelectionKey::Text(key), local)
         .unwrap();
     acacia_ui_mount::presentation_element_rect(&app.world, document, item).unwrap()
 }
@@ -69,7 +69,7 @@ fn clip_rect(
 pub(super) fn scale(app: &App, entity: acacia_core::Entity) -> f32 {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let ruler = document.element_handle("timeline-ruler").unwrap();
+    let ruler = document.element_handle(&app.world, "timeline-ruler").unwrap();
     (acacia_ui_mount::presentation_element_rect(&app.world, document, ruler)
         .unwrap()
         .width
@@ -287,9 +287,8 @@ fn timeline_drags_end_on_context_change_and_document_reload() {
 fn node_rect(app: &App, entity: acacia_core::Entity, selector: &str) -> acacia_ui_api::UIElementRect {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let node = document.dom().query_selector(selector).unwrap();
-    let element = acacia_ui_mount::UIActionSource::new(document, node).element;
-    acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap()
+    let node = document.query_selector(&app.world, selector).unwrap();
+    acacia_ui_mount::presentation_element_rect(&app.world, document, node).unwrap()
 }
 
 /// The rect of the element `local` in the item `key` of the collection `view`.
@@ -304,7 +303,8 @@ fn item_rect(
     let document = store.get(entity).unwrap();
     let item = document
         .collection_item_handle(
-            document.element_handle(view).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, view).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
@@ -315,7 +315,7 @@ fn item_rect(
 fn element_rect(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementRect {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let element = document.element_handle(id).unwrap();
+    let element = document.element_handle(&app.world, id).unwrap();
     acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap()
 }
 
@@ -418,7 +418,7 @@ fn timeline_toolbar_ruler_and_gutter_match_panel_layout() {
     ] {
         let element = {
             let store = app.world.resource::<UIDocumentStore>();
-            store.get(entity).unwrap().element_handle(id).unwrap()
+            store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
         };
         assert_eq!(
             tooltips::hint(&mut app, entity, element).as_deref(),
@@ -453,9 +453,12 @@ fn timeline_commands_do_not_apply_while_bounds_are_zero() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let node = document
-            .resolve(document.element_handle("timeline-add-track").unwrap())
+            .resolve(
+                &app.world,
+                document.element_handle(&app.world, "timeline-add-track").unwrap(),
+            )
             .unwrap();
-        acacia_ui_mount::UIActionSource::new(document, node)
+        acacia_ui_mount::UIActionSource::new(&app.world, document, node)
     };
     asset_preview::show(&mut app, "timeline", "assets");
     {
@@ -475,6 +478,7 @@ fn timeline_commands_do_not_apply_while_bounds_are_zero() {
             },
         ));
         assert!(stream.push_mounted(
+            &app.world,
             document,
             entity,
             add_track,

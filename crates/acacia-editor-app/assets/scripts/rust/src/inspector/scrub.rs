@@ -2,6 +2,7 @@
 //! and vector/color channel axis badges (`#field-axis-0..3`). Focus is never
 //! modified during a scrub, and release commits a single undoable `Draft`.
 
+use acacia_core::Entity;
 use acacia_editor::{
     presentation::{
         asset_structure::AssetStructurePanel,
@@ -10,7 +11,7 @@ use acacia_editor::{
     state::FieldRange,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionModifiers, UIElementId, UIPointerButton, UIPointerButtons};
+use acacia_ui_api::{UIActionModifiers, UIPointerButton, UIPointerButtons};
 use acacia_ui_script::UIEvent;
 
 use super::draft::{Draft, Edit, commit};
@@ -20,7 +21,7 @@ const DEADZONE_PX: f32 = 2.0;
 
 #[derive(Clone)]
 struct ActiveScrub {
-    source: UIElementId,
+    source: Entity,
     key: String,
     stamp: String,
     channel: Option<usize>,

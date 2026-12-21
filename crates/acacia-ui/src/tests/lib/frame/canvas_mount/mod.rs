@@ -7,7 +7,6 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
-use acacia_ui_api::UIElementId;
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
 
@@ -112,17 +111,17 @@ fn frame(world: &mut World) {
     ui_paint_system(world);
 }
 
-fn element(world: &World, canvas: acacia_core::Entity, id: &str) -> UIElementId {
+fn element(world: &World, canvas: acacia_core::Entity, id: &str) -> acacia_core::Entity {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
-        .and_then(|state| state.element_handle(id))
+        .and_then(|state| state.element_handle(world, id))
         .expect("the element is in the document")
 }
 
 /// Mount a canvas of [`CHILD_DOC`] at `element` of `host`, and run the frame
 /// that places it.
-fn mount_child(world: &mut World, host: acacia_core::Entity, element: UIElementId) -> acacia_core::Entity {
+fn mount_child(world: &mut World, host: acacia_core::Entity, element: acacia_core::Entity) -> acacia_core::Entity {
     let child = world.spawn();
     world.add_component(child, overlay(loaded(CHILD_DOC), OTHER_WINDOW));
     world.add_component(child, UICanvasMount { host, element });
@@ -133,15 +132,15 @@ fn mount_child(world: &mut World, host: acacia_core::Entity, element: UIElementI
 fn rect_of(world: &World, canvas: acacia_core::Entity, selector: &str) -> Option<[f32; 4]> {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas)?;
-    let node = state.dom().query_selector(selector)?;
-    let layout = state.layout_rect(node)?;
+    let node = state.query_selector(world, selector)?;
+    let layout = state.layout_rect(world, node)?;
     Some([layout.x, layout.y, layout.width, layout.height])
 }
 
 fn window_rect_of(world: &World, canvas: acacia_core::Entity, selector: &str) -> Option<[f32; 4]> {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas)?;
-    let node = state.dom().query_selector(selector)?;
+    let node = state.query_selector(world, selector)?;
     node_window_rect(world, state, node)
 }
 
@@ -210,12 +209,10 @@ fn a_mounted_canvas_moves_with_its_element_when_the_host_scrolls() {
     let child = mount_child(&mut world, host, inner);
     assert_eq!(window_rect_of(&world, child, "#fill"), Some([600.0, 80.0, 100.0, 60.0]));
 
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(host).expect("host mounted");
-        let scroller = state.dom().query_selector("#scroller").expect("scroller");
-        acacia_ui_mount::systems::scroll::scroll_to(state, scroller, [0.0, 30.0]);
-    }
+    with_canvas_mut(&mut world, host, |world, state| {
+        let scroller = state.query_selector(world, "#scroller").expect("scroller");
+        acacia_ui_mount::systems::scroll::scroll_to(world, state, scroller, [0.0, 30.0]);
+    });
     frame(&mut world);
 
     assert_eq!(layout_size(&world, child), Some([100.0, 60.0]));
@@ -234,7 +231,7 @@ fn a_canvas_mounted_at_an_element_that_is_not_shown_is_laid_out_in_nothing() {
     assert_eq!(layout_size(&world, child), None);
     assert_eq!(window_rect_of(&world, child, "#fill"), None);
 
-    let stale = mount_child(&mut world, host, UIElementId::NONE);
+    let stale = mount_child(&mut world, host, acacia_core::Entity::PLACEHOLDER);
     assert_eq!(layout_size(&world, stale), None);
 }
 

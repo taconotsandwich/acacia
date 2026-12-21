@@ -1,3 +1,7 @@
+use std::collections::HashMap;
+
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId};
 use acacia_ui_core::compiled::{
     CompiledBindingKind, CompiledBindingTarget, CompiledNodeId, CompiledNodeKind, CompiledUIDocument,
@@ -6,14 +10,18 @@ use acacia_ui_core::compiled::{
 use acacia_ui_core::dom::{DomNode, DomTree};
 use acacia_ui_style::keyframes::{KeyframeBlock, KeyframesRule};
 use acacia_ui_style::{FontFaceRule, StyleRule, Stylesheet};
+
 mod collection;
 mod table;
-pub use collection::{UICollectionField, UICollectionView, UIItemBinding, UIItemTemplate};
-pub use table::UITable;
+pub use collection::{UICollectionField, UICollectionView, UIItemBinding, UIItemTemplate, UITemplateTextSlot};
+pub use table::{UITable, UITableColumn};
+
+use crate::components::{UIElement, UIText, register_ui_element_components, spawn_ui_element, spawn_ui_text};
 
 pub(crate) struct MountSeed {
-    pub dom: DomTree,
-    pub compiled_nodes: Vec<CompiledNodeId>,
+    pub root: Entity,
+    pub authored_nodes: Vec<Entity>,
+    pub authored_children: HashMap<Entity, Vec<Entity>>,
     /// The document's inline styles laid out as `MountedUIInstance::stylesheets`
     /// holds them, with an empty sheet at each link's place.
     pub stylesheets: Vec<Stylesheet>,
@@ -29,23 +37,18 @@ pub(crate) struct MountSeed {
 
 /// One element of a mounted document whose text may be replaced.
 ///
-/// Compiled text slots are remapped onto the mounted node array. Mixed content
-/// has no writable slot, so text writes preserve authored children.
+/// Compiled text slots are remapped onto the spawned ECS element/text entities.
+/// Mixed content has no writable slot, so text writes preserve authored children.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UITextSlot {
-    /// The element that owns the slot.
-    pub element: u32,
-    /// The authored text node the slot writes, or `None` when the element was
-    /// authored empty.
-    pub text: Option<u32>,
+    /// The element entity that owns the slot.
+    pub element: Entity,
+    /// The authored text entity the slot writes, or `None` when the element
+    /// was authored empty.
+    pub text: Option<Entity>,
 }
 
 /// One named binding slot a mounted document declares.
-///
-/// The name is the slot: the identity is derived from it, so a consumer reaches
-/// a slot by the name the document was authored with rather than by asking a
-/// running engine what number it was given. The kind was decided at compile
-/// time, so applying a value is a check against one number.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UIBindingSlot {
     /// The identity derived from the slot's name.
@@ -56,12 +59,12 @@ pub struct UIBindingSlot {
     pub kind: CompiledBindingKind,
 }
 
-/// One mounted element a binding slot drives.
+/// One mounted element entity a binding slot drives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UIBinding {
-    /// The mounted element carrying the binding.
-    pub element: u32,
-    /// The typed property or inline custom property target the binding drives on it.
+    /// The mounted element entity carrying the binding.
+    pub element: Entity,
+    /// The typed property or inline custom property target the binding drives.
     pub target: CompiledBindingTarget,
     /// Which of the document's binding slots supplies the value.
     pub slot: u32,
@@ -70,21 +73,57 @@ pub struct UIBinding {
 }
 
 impl MountSeed {
-    /// Derive the initial mounted fields from validated compiled tables.
-    pub(crate) fn from_compiled(compiled: &CompiledUIDocument, document_key: Option<&str>) -> Self {
+    /// Spawn the authored ECS element and text entities under `canvas` and
+    /// derive the initial mounted tables from `compiled`.
+    pub(crate) fn spawn_from_compiled(
+        world: &mut World,
+        canvas: Entity,
+        compiled: &CompiledUIDocument,
+        document_key: Option<&str>,
+    ) -> Self {
+        register_ui_element_components(world);
         let base = super::resolve_urls::base_of(document_key);
-        let (dom, mounted) = compiled_dom(compiled, base);
-        let mounted_index = |id: CompiledNodeId| mounted.get(id.value() as usize).copied();
+        let SpawnedCompiledTree {
+            root,
+            authored_nodes,
+            authored_children,
+            mounted,
+        } = spawn_compiled_tree(world, canvas, compiled, base);
+        let mounted_entity = |id: CompiledNodeId| mounted.get(id.value() as usize).copied().flatten();
+        let collection_views: Vec<UICollectionView> = compiled
+            .collection_views()
+            .iter()
+            .filter_map(|view| {
+                Some(UICollectionView {
+                    element: mounted_entity(view.element)?,
+                    collection: view.collection,
+                    overscan: view.overscan,
+                    name: compiled.string(view.name).to_owned(),
+                    template: view.template,
+                })
+            })
+            .collect();
+        let view_children = collection_views
+            .iter()
+            .map(|view| {
+                (
+                    view.element,
+                    authored_children.get(&view.element).cloned().unwrap_or_default(),
+                )
+            })
+            .collect();
         Self {
-            compiled_nodes: compiled_identities(&mounted, dom.nodes.len()),
+            root,
+            authored_nodes,
+            authored_children: view_children,
             text_slots: compiled
                 .text_slots()
                 .iter()
                 .filter_map(|slot| {
                     Some(UITextSlot {
-                        element: mounted_index(slot.element)??,
+                        element: mounted_entity(slot.element)?,
                         text: match slot.text {
-                            Some(text) => Some(mounted_index(text)??),
+                            Some(text) => Some(mounted_entity(text)?),
                             None => None,
                         },
                     })
@@ -104,7 +143,7 @@ impl MountSeed {
                 .iter()
                 .filter_map(|binding| {
                     Some(UIBinding {
-                        element: mounted_index(binding.element)??,
+                        element: mounted_entity(binding.element)?,
                         target: binding.target,
                         slot: binding.slot,
                         inverted: binding.inverted,
@@ -113,19 +152,7 @@ impl MountSeed {
                 .collect(),
             item_templates: collection::item_templates(compiled, base),
             tables: table::tables(compiled, &mounted),
-            collection_views: compiled
-                .collection_views()
-                .iter()
-                .filter_map(|view| {
-                    Some(UICollectionView {
-                        element: mounted_index(view.element)??,
-                        collection: view.collection,
-                        overscan: view.overscan,
-                        name: compiled.string(view.name).to_owned(),
-                        template: view.template,
-                    })
-                })
-                .collect(),
+            collection_views,
             collection_fields: compiled
                 .collection_fields()
                 .iter()
@@ -135,7 +162,6 @@ impl MountSeed {
                     kind: field.kind,
                 })
                 .collect(),
-            dom,
             stylesheets: compiled_stylesheets(compiled, base),
         }
     }
@@ -154,7 +180,7 @@ pub(super) fn compiled_identities(mounted: &[Option<u32>], count: usize) -> Vec<
 impl super::MountedUIInstance {
     /// The writable text slot of `element`, or `None` when its content is not
     /// a slot a consumer may replace.
-    pub fn text_slot(&self, element: u32) -> Option<UITextSlot> {
+    pub fn text_slot(&self, element: Entity) -> Option<UITextSlot> {
         self.text_slots.iter().find(|slot| slot.element == element).copied()
     }
 
@@ -187,16 +213,13 @@ impl super::MountedUIInstance {
     }
 
     /// Every element the slot at `slot` drives, in document order.
-    ///
-    /// A name bound by several elements is one slot: one write drives every
-    /// element that carries it.
     pub fn bindings_of(&self, slot: u32) -> impl Iterator<Item = &UIBinding> {
         self.bound_elements.iter().filter(move |binding| binding.slot == slot)
     }
 }
 
 /// Remap template text slots using the compiler's writable-content rule.
-pub(crate) fn derived_text_slots(dom: &DomTree) -> Vec<UITextSlot> {
+pub(crate) fn derived_text_slots(dom: &DomTree) -> Vec<UITemplateTextSlot> {
     (0..dom.nodes.len() as u32)
         .filter(|index| dom.nodes[*index as usize].is_element())
         .filter_map(|element| {
@@ -204,20 +227,99 @@ pub(crate) fn derived_text_slots(dom: &DomTree) -> Vec<UITextSlot> {
                 .children
                 .iter()
                 .map(|child| (*child, dom.nodes[*child as usize].is_text()));
-            writable_text_slot(children).map(|text| UITextSlot { element, text })
+            writable_text_slot(children).map(|text| UITemplateTextSlot { element, text })
         })
         .collect()
 }
 
-/// The compiled node table as runtime DOM nodes, in document order from the
-/// compiled root, and where each compiled node landed.
-fn compiled_dom(compiled: &CompiledUIDocument, base: Option<&str>) -> (DomTree, Vec<Option<u32>>) {
-    let mut nodes = Vec::with_capacity(compiled.nodes().len());
-    let mut mounted = vec![None; compiled.nodes().len()];
-    push_compiled_node(compiled, compiled.root(), None, &mut nodes, &mut mounted, base);
-    (DomTree::from_nodes(nodes, 0), mounted)
+struct SpawnedCompiledTree {
+    root: Entity,
+    authored_nodes: Vec<Entity>,
+    authored_children: HashMap<Entity, Vec<Entity>>,
+    mounted: Vec<Option<Entity>>,
 }
 
+/// Spawn every node reachable from `compiled.root()` as ECS element and text
+/// entities parented under `canvas`, in document pre-order.
+fn spawn_compiled_tree(
+    world: &mut World,
+    canvas: Entity,
+    compiled: &CompiledUIDocument,
+    base: Option<&str>,
+) -> SpawnedCompiledTree {
+    let mut authored_nodes = Vec::with_capacity(compiled.nodes().len());
+    let mut authored_children: HashMap<Entity, Vec<Entity>> = HashMap::new();
+    let mut mounted = vec![None; compiled.nodes().len()];
+    let mut pending: Vec<(CompiledNodeId, Option<Entity>)> = vec![(compiled.root(), None)];
+    let mut root_entity = Entity::PLACEHOLDER;
+
+    while let Some((id, parent)) = pending.pop() {
+        let node = compiled.node(id).expect("validated compiled node");
+        let entity = match &node.kind {
+            CompiledNodeKind::Text(text) => {
+                let authored = compiled.strings().get(*text).unwrap_or_default();
+                spawn_ui_text(world, UIText::new(canvas, authored, Some(id)))
+            }
+            CompiledNodeKind::Element(element) => {
+                let mut ui_el = UIElement::new(canvas, compiled.string(element.tag));
+                ui_el.id = element.dom_id.map(|dom_id| compiled.string(dom_id).to_owned());
+                ui_el.authored_classes = element
+                    .classes
+                    .iter()
+                    .map(|class| compiled.string(*class).to_owned())
+                    .collect();
+                ui_el.local_id = element.local_id.map(|lid| compiled.string(lid).to_owned());
+                ui_el.authored_attributes = element
+                    .attributes
+                    .iter()
+                    .map(|attribute| {
+                        (
+                            compiled.string(attribute.name).to_owned(),
+                            compiled.string(attribute.value).to_owned(),
+                        )
+                    })
+                    .collect();
+                ui_el.authored_inline_style = element.inline_style.clone();
+                if let Some(base) = base {
+                    super::resolve_urls::resolve_declarations(&mut ui_el.authored_inline_style, base);
+                    for (name, value) in &mut ui_el.authored_attributes {
+                        if super::resolve_urls::is_resource_attribute(&ui_el.tag, name) {
+                            *value = super::resolve_urls::resolve(base, value);
+                        }
+                    }
+                }
+                ui_el.is_select_picker = element.is_select_picker;
+                ui_el.compiled_node = Some(id);
+                spawn_ui_element(world, ui_el)
+            }
+        };
+
+        mounted[id.value() as usize] = Some(entity);
+        authored_nodes.push(entity);
+        if let Some(parent) = parent {
+            world.set_parent(entity, parent);
+            authored_children.entry(parent).or_default().push(entity);
+        } else {
+            root_entity = entity;
+            if world.is_alive(canvas) {
+                world.set_parent(entity, canvas);
+            }
+        }
+
+        if let CompiledNodeKind::Element(element) = &node.kind {
+            pending.extend(element.children.iter().rev().map(|child| (*child, Some(entity))));
+        }
+    }
+
+    SpawnedCompiledTree {
+        root: root_entity,
+        authored_nodes,
+        authored_children,
+        mounted,
+    }
+}
+
+/// Build an authored template prototype [`DomTree`] from `compiled`.
 pub(crate) fn push_compiled_node(
     compiled: &CompiledUIDocument,
     id: CompiledNodeId,
@@ -232,7 +334,7 @@ pub(crate) fn push_compiled_node(
         let index = nodes.len() as u32;
         let node = compiled.node(id).expect("validated compiled node");
         mounted[id.value() as usize] = Some(index);
-        let dom = match &node.kind {
+        let mut dom = match &node.kind {
             CompiledNodeKind::Text(text) => DomNode::new_text(compiled.strings().get(*text).unwrap_or_default()),
             CompiledNodeKind::Element(element) => {
                 let mut dom = DomNode::new(compiled.string(element.tag));
@@ -253,9 +355,6 @@ pub(crate) fn push_compiled_node(
                         )
                     })
                     .collect();
-                // A compiled declaration is the specified declaration the style
-                // parser produced, so the runtime takes it as it is, with its
-                // relative URLs resolved against the page.
                 dom.inline_style = element.inline_style.clone();
                 if let Some(base) = base {
                     super::resolve_urls::resolve_declarations(&mut dom.inline_style, base);
@@ -269,9 +368,8 @@ pub(crate) fn push_compiled_node(
                 dom
             }
         };
-
+        dom.parent = parent;
         nodes.push(dom);
-        super::live::set_parent(nodes, index, parent);
         if let Some(parent) = parent {
             nodes[parent as usize].children.push(index);
         }
@@ -297,10 +395,7 @@ fn empty_stylesheet() -> Stylesheet {
     }
 }
 
-/// The document's inline styles split at each stylesheet link, in tree order:
-/// the run before each link, an empty sheet at the link's place, and the run
-/// after the last link. A linked sheet that loads takes its link's place, so
-/// it outranks the styles above its link and not the ones below it.
+/// The document's inline styles split at each stylesheet link, in tree order.
 fn compiled_stylesheets(compiled: &CompiledUIDocument, base: Option<&str>) -> Vec<Stylesheet> {
     let links = compiled.stylesheet_links();
     let mut rules = compiled_rules(compiled).into_iter();
@@ -340,7 +435,6 @@ fn compiled_stylesheets(compiled: &CompiledUIDocument, base: Option<&str>) -> Ve
     }
 }
 
-/// The document's authored rules, in the order they were authored in.
 fn compiled_rules(compiled: &CompiledUIDocument) -> Vec<StyleRule> {
     let mut rules: Vec<_> = compiled.rules().iter().collect();
     rules.sort_by_key(|rule| rule.order);
@@ -367,7 +461,7 @@ impl super::MountedUIInstance {
 
     /// Put every loaded external sheet into the cascade: a linked one at the
     /// place of each link that names it, and one no link names after the last
-    /// inline run. A sheet that reloads keeps its place.
+    /// inline run.
     pub(crate) fn place_external_stylesheets(&mut self) {
         let links = self.stylesheet_link_slots.len();
         self.stylesheets.truncate(linked_stylesheet_position(links));
@@ -386,11 +480,6 @@ impl super::MountedUIInstance {
     }
 }
 
-/// The document's `@keyframes` rules, in the order they were authored in.
-///
-/// Nothing here is re-read: a compiled keyframe already holds the declarations
-/// the style parser produced, so projecting one is interning its name back into
-/// a string and copying what it says.
 fn compiled_keyframes(compiled: &CompiledUIDocument) -> Vec<KeyframesRule> {
     compiled
         .keyframes()

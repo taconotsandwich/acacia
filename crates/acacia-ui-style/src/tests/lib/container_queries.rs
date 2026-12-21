@@ -28,10 +28,10 @@ impl Card {
 }
 
 impl QueryContainers for Card {
-    fn query_container(&self, element: u32, _name: Option<&str>) -> Option<ContainerBox> {
+    fn query_container(&self, element: Entity, _name: Option<&str>) -> Option<ContainerBox> {
         // Node 0 is the card; the element inside it is the only one that has
         // a container above it at all.
-        (element != 0).then_some(self.container)
+        (element != ent(0)).then_some(self.container)
     }
 }
 
@@ -47,7 +47,7 @@ fn in_card(css: &str, width: f32) -> ComputedStyle {
     let containers = Card::wide(width);
     StyleResolver::resolve(
         &dom,
-        1,
+        ent(1),
         None,
         &[sheet],
         StyleContext {
@@ -83,7 +83,7 @@ fn a_query_with_no_container_above_it_reaches_nothing() {
     let containers = Card::wide(800.0);
     let style = StyleResolver::resolve(
         &dom,
-        0,
+        ent(0),
         None,
         &[sheet],
         StyleContext {
@@ -108,7 +108,7 @@ fn a_rule_is_read_under_every_block_it_stands_inside() {
     let on = |width: f32| {
         StyleResolver::resolve(
             &dom,
-            1,
+            ent(1),
             None,
             std::slice::from_ref(&sheet),
             StyleContext {
@@ -142,15 +142,15 @@ fn only_the_elements_whose_answer_changed_are_read_again() {
     let readers = |before: f32, after: f32| {
         container_flip_readers(
             &dom,
-            0..2,
+            (0..2).map(ent),
             &sheets,
             MediaEnvironment::default(),
             &Card::wide(before),
             &Card::wide(after),
         )
     };
-    assert_eq!(readers(399.0, 400.0), vec![1], "the rule started applying");
-    assert_eq!(readers(400.0, 399.0), vec![1], "and stopped again");
+    assert_eq!(readers(399.0, 400.0), vec![ent(1)], "the rule started applying");
+    assert_eq!(readers(400.0, 399.0), vec![ent(1)], "and stopped again");
     assert!(
         readers(400.0, 800.0).is_empty(),
         "a box that moved without changing an answer is read again by nobody"

@@ -1,60 +1,44 @@
-//! The embedding levels of a context's text (UAX #9), resolved once over
-//! the whole of it, however it is cut into pieces to shape.
-//!
-//! The paragraph the levels are resolved over is the context's text in
-//! source order as CSS Writing Modes 3 §2.4 builds it: an atomic inline is
-//! U+FFFC, a forced break is a paragraph separator, and an inline box whose
-//! `unicode-bidi` opens a level writes its controls (§2.4.2) around its
-//! content. A paragraph separator ends every embedding (UAX #9 X8), so the
-//! boxes still open across one open again after it. Collapsible line
-//! endings and tabs read as the spaces they collapse to, so every source
-//! byte keeps one paragraph byte.
+//! The embedding levels of a context's text (UAX #9).
 
 use std::collections::HashMap;
 use std::ops::Range;
 
+use acacia_core::Entity;
 use acacia_text::PreparedText;
 use acacia_text::direction::bidi_controls;
 use acacia_text::{Direction, UnicodeBidi};
 use acacia_ui_style::PseudoElement;
 use unicode_bidi::{BidiClass, BidiInfo, Level, bidi_class};
 
+use crate::ecs_dom::UITreeView;
 use crate::mounted::MountedUIInstance;
 use crate::systems::geometry::stacking::BoxKey;
 
 use super::edges::{box_style, item_style};
 use super::format::InlineItem;
 
-/// U+FFFC OBJECT REPLACEMENT CHARACTER, which an atomic inline stands as.
 const OBJECT_REPLACEMENT: char = '\u{fffc}';
 
-/// Where the source of each text item, by node and pseudo-element, lands in
-/// the paragraph text: from each source offset listed, the source runs on
-/// byte for byte from the paragraph offset beside it.
-type TextOffsets = HashMap<(u32, Option<PseudoElement>), Vec<(usize, usize)>>;
+type TextOffsets = HashMap<(Entity, Option<PseudoElement>), Vec<(usize, usize)>>;
 
 pub(super) struct BidiText {
-    /// The embedding level of every byte of the paragraph text.
     levels: Vec<Level>,
-    /// The class every byte of it had before the levels were resolved.
     classes: Vec<BidiClass>,
-    /// Each paragraph's byte range and level, in order.
     paragraphs: Vec<(Range<usize>, Level)>,
-    /// Where the source of each text item lands in the paragraph text.
     texts: TextOffsets,
-    /// Where each atomic inline, forced break and word break opportunity
-    /// sits in the paragraph text.
     marks: HashMap<BoxKey, usize>,
 }
 
 impl BidiText {
-    /// The levels of the text `items` hold in `root`'s lines, or `None`
-    /// when every level is even and every inline box runs left to right,
-    /// which lays the text out in source order with each box's start on
-    /// its left.
-    pub(super) fn resolve(state: &MountedUIInstance, root: u32, items: &[InlineItem]) -> Option<Self> {
-        let root_style = state.style(root);
+    pub(super) fn resolve(
+        view: UITreeView<'_, '_>,
+        state: &MountedUIInstance,
+        root: Entity,
+        items: &[InlineItem],
+    ) -> Option<Self> {
+        let root_style = view.style(root);
         let mut paragraph = Paragraph {
+            view,
             state,
             text: String::new(),
             root: match root_style.unicode_bidi {
@@ -70,7 +54,7 @@ impl BidiText {
         };
         paragraph.open_root();
         for item in items {
-            paragraph.enter(&item.effective_owners(state, root));
+            paragraph.enter(&item.effective_owners(view, root));
             match item {
                 InlineItem::Text { node, pseudo, text, .. } => paragraph.push_text(*node, *pseudo, text),
                 InlineItem::Break { node, .. } => {
@@ -126,9 +110,7 @@ impl BidiText {
         })
     }
 
-    /// Where source offset `source` of the text item of `node` and `pseudo`
-    /// lands in the paragraph text.
-    pub(super) fn text_offset(&self, node: u32, pseudo: Option<PseudoElement>, source: usize) -> usize {
+    pub(super) fn text_offset(&self, node: Entity, pseudo: Option<PseudoElement>, source: usize) -> usize {
         let Some(segments) = self.texts.get(&(node, pseudo)) else {
             return 0;
         };
@@ -138,13 +120,10 @@ impl BidiText {
             .map_or(0, |&(start, at)| at + source.saturating_sub(start))
     }
 
-    /// Where the atomic inline, forced break or word break opportunity
-    /// `key` sits in the paragraph text.
     pub(super) fn mark_offset(&self, key: BoxKey) -> usize {
         self.marks.get(&key).copied().unwrap_or(0)
     }
 
-    /// The level of the paragraph byte at `at`.
     pub(super) fn level(&self, at: usize) -> u8 {
         self.levels
             .get(at)
@@ -153,13 +132,10 @@ impl BidiText {
             .number()
     }
 
-    /// The class the paragraph byte at `at` had before its level was
-    /// resolved.
     pub(super) fn class(&self, at: usize) -> BidiClass {
         self.classes.get(at).copied().unwrap_or(BidiClass::L)
     }
 
-    /// The level of the paragraph the byte at `at` is in.
     pub(super) fn paragraph_level(&self, at: usize) -> Level {
         let index = self.paragraphs.partition_point(|(range, _)| range.end <= at);
         self.paragraphs
@@ -168,16 +144,13 @@ impl BidiText {
             .map_or(Level::ltr(), |&(_, level)| level)
     }
 
-    /// Whether the paragraph the byte at `at` is in runs right to left.
     pub(super) fn paragraph_rtl(&self, at: usize) -> bool {
         self.paragraph_level(at).is_rtl()
     }
 
-    /// `text`, the prepared text of the item of `node` and `pseudo`, cut
-    /// where its level changes, each piece with its level.
     pub(super) fn level_runs(
         &self,
-        node: u32,
+        node: Entity,
         pseudo: Option<PseudoElement>,
         text: &PreparedText,
     ) -> Vec<(PreparedText, u8)> {
@@ -200,30 +173,24 @@ impl BidiText {
     }
 }
 
-/// The paragraph text of a context as it is written out.
-struct Paragraph<'a> {
+struct Paragraph<'a, 'w> {
+    view: UITreeView<'a, 'w>,
     state: &'a MountedUIInstance,
     text: String,
-    /// The override the root wraps all of its content in, if it is one.
     root: Option<(&'static str, &'static str)>,
-    /// The inline boxes the text written last is in, outermost first, each
-    /// with the controls it opens and closes its content with.
     open: Vec<(BoxKey, Option<(&'static str, &'static str)>)>,
     texts: TextOffsets,
     marks: HashMap<BoxKey, usize>,
-    /// Whether any of the boxes runs right to left.
     rtl_box: bool,
 }
 
-impl Paragraph<'_> {
+impl Paragraph<'_, '_> {
     fn open_root(&mut self) {
         if let Some((open, _)) = self.root {
             self.text.push_str(open);
         }
     }
 
-    /// Close the boxes the text so far is in that `owners` is not, innermost
-    /// first, and open those of `owners` it is not yet in, outermost first.
     fn enter(&mut self, owners: &[BoxKey]) {
         let common = self
             .open
@@ -237,7 +204,7 @@ impl Paragraph<'_> {
             }
         }
         for &owner in &owners[common..] {
-            let style = box_style(self.state, owner);
+            let style = box_style(self.view, self.state, owner);
             self.rtl_box |= style.direction == Direction::Rtl;
             let controls = bidi_controls(style.direction, style.unicode_bidi);
             if let Some((open, _)) = controls {
@@ -247,8 +214,6 @@ impl Paragraph<'_> {
         }
     }
 
-    /// End the paragraph, and open the next one inside the boxes this one
-    /// ended in.
     fn paragraph_break(&mut self) {
         self.text.push('\n');
         self.open_root();
@@ -259,8 +224,8 @@ impl Paragraph<'_> {
         }
     }
 
-    fn push_text(&mut self, node: u32, pseudo: Option<PseudoElement>, text: &PreparedText) {
-        let white_space = item_style(self.state, node, pseudo).white_space;
+    fn push_text(&mut self, node: Entity, pseudo: Option<PseudoElement>, text: &PreparedText) {
+        let white_space = item_style(self.view, self.state, node, pseudo).white_space;
         let mut segments = vec![(0, self.text.len())];
         for (offset, character) in text.source().char_indices() {
             match character {

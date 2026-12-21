@@ -78,19 +78,20 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         set_case(&format!("editor.perf.{}.frames", scenario.name));
         record_measurement("count", scenario.frames as f64);
+        use acacia_core::Entity;
         use acacia_ui_mount::test_support::Work;
         let mut counters = scenario.counters.clone();
         for work in [
             Work::Scaffold,
-            Work::LayoutNode(0),
-            Work::Style(0),
-            Work::Layout(0),
-            Work::Shape(0),
-            Work::Structure(0),
-            Work::Children(0),
-            Work::InlineKey(0),
-            Work::Placement(0),
-            Work::StructuralProbe(0),
+            Work::LayoutNode(Entity::PLACEHOLDER),
+            Work::Style(Entity::PLACEHOLDER),
+            Work::Layout(Entity::PLACEHOLDER),
+            Work::Shape(Entity::PLACEHOLDER),
+            Work::Structure(Entity::PLACEHOLDER),
+            Work::Children(Entity::PLACEHOLDER),
+            Work::InlineKey(Entity::PLACEHOLDER),
+            Work::Placement(Entity::PLACEHOLDER),
+            Work::StructuralProbe(Entity::PLACEHOLDER),
         ] {
             counters.entry(work.counter().into()).or_default();
         }

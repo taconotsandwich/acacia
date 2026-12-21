@@ -79,45 +79,49 @@ impl PresentationDom {
 }
 
 impl DomAccess for PresentationDom {
-    fn tag(&self, idx: u32) -> &str {
-        &self.nodes[idx as usize].tag
+    fn tag(&self, idx: Entity) -> &str {
+        &self.nodes[idx.index() as usize].tag
     }
-    fn id(&self, _idx: u32) -> Option<&str> {
+    fn id(&self, _idx: Entity) -> Option<&str> {
         None
     }
-    fn classes(&self, _idx: u32) -> &[String] {
+    fn classes(&self, _idx: Entity) -> &[String] {
         &[]
     }
-    fn pseudo_state(&self, idx: u32) -> PseudoState {
-        self.nodes[idx as usize].pseudo_state
+    fn pseudo_state(&self, idx: Entity) -> PseudoState {
+        self.nodes[idx.index() as usize].pseudo_state
     }
-    fn parent_idx(&self, idx: u32) -> Option<u32> {
-        self.nodes[idx as usize].parent
+    fn parent_idx(&self, idx: Entity) -> Option<Entity> {
+        self.nodes[idx.index() as usize].parent.map(ent)
     }
-    fn child_count(&self, idx: u32) -> usize {
-        self.nodes[idx as usize].children.len()
+    fn child_count(&self, idx: Entity) -> usize {
+        self.nodes[idx.index() as usize].children.len()
     }
-    fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
-        self.nodes[idx as usize].children.get(position).copied()
+    fn child_at(&self, idx: Entity, position: usize) -> Option<Entity> {
+        self.nodes[idx.index() as usize]
+            .children
+            .get(position)
+            .copied()
+            .map(ent)
     }
-    fn is_checked(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].checked
+    fn is_checked(&self, idx: Entity) -> bool {
+        self.nodes[idx.index() as usize].checked
     }
-    fn is_indeterminate(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].indeterminate
+    fn is_indeterminate(&self, idx: Entity) -> bool {
+        self.nodes[idx.index() as usize].indeterminate
     }
-    fn is_placeholder_shown(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].placeholder_shown
+    fn is_placeholder_shown(&self, idx: Entity) -> bool {
+        self.nodes[idx.index() as usize].placeholder_shown
     }
-    fn is_open(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].open
+    fn is_open(&self, idx: Entity) -> bool {
+        self.nodes[idx.index() as usize].open
     }
 }
 
 /// Whether one selector matches one node, refusing a selector the engine does
 /// not implement.
 fn state_matches(dom: &PresentationDom, idx: u32, selector: &str) -> bool {
-    match_selector_text(dom, idx, selector)
+    match_selector_text(dom, ent(idx), selector)
         .expect("test selector must be one the engine implements")
         .is_some()
 }
@@ -133,7 +137,7 @@ fn resolve_fragment(
 ) -> Option<ComputedStyle> {
     StyleResolver::resolve_pseudo_element(
         dom,
-        idx,
+        ent(idx),
         slot,
         PseudoState::empty(),
         element_style,
@@ -184,7 +188,7 @@ fn the_control_states_are_read_from_the_tree_rather_than_from_a_flag() {
     assert!(state_matches(&mixed, 0, ":indeterminate"));
     assert!(state_matches(&chosen, 0, ":checked"));
     assert!(state_matches(&empty, 0, ":placeholder-shown"));
-    assert!(match_selector_text(&chosen, 0, ":selected").is_err());
+    assert!(match_selector_text(&chosen, ent(0), ":selected").is_err());
     for selector in [":indeterminate", ":checked", ":placeholder-shown"] {
         assert!(
             !state_matches(&plain, 0, selector),
@@ -200,14 +204,14 @@ fn the_engine_names_its_fragments_and_no_others() {
     for pseudo in PseudoElement::ALL {
         let selector = format!("p{}", pseudo.css_name());
         assert_eq!(
-            match_selector_text(&dom, 0, &selector),
+            match_selector_text(&dom, ent(0), &selector),
             Ok(None),
             "{selector} parses, and asks nothing about the element"
         );
     }
     for selector in ["p::first-line", "p::spelling-error", "p::unknown"] {
         assert!(
-            match_selector_text(&dom, 0, selector).is_err(),
+            match_selector_text(&dom, ent(0), selector).is_err(),
             "{selector} names a fragment the engine does not have"
         );
     }
@@ -314,7 +318,7 @@ fn pseudo_element_state_matching_uses_part_state_apart_from_owner() {
 
     let resting = StyleResolver::resolve_pseudo_element(
         &dom,
-        0,
+        ent(0),
         PseudoElement::Backdrop,
         PseudoState::empty(),
         &element,
@@ -326,7 +330,7 @@ fn pseudo_element_state_matching_uses_part_state_apart_from_owner() {
 
     let hovered = StyleResolver::resolve_pseudo_element(
         &dom,
-        0,
+        ent(0),
         PseudoElement::Backdrop,
         PseudoState::HOVER,
         &element,
@@ -338,7 +342,7 @@ fn pseudo_element_state_matching_uses_part_state_apart_from_owner() {
 
     let active = StyleResolver::resolve_pseudo_element(
         &dom,
-        0,
+        ent(0),
         PseudoElement::Backdrop,
         PseudoState::HOVER | PseudoState::ACTIVE,
         &element,
@@ -369,7 +373,7 @@ fn logical_combinations_after_a_pseudo_element_read_the_part_state() {
     let backdrop = |part_state| {
         StyleResolver::resolve_pseudo_element(
             &dom,
-            0,
+            ent(0),
             PseudoElement::Backdrop,
             part_state,
             &element,
@@ -426,31 +430,31 @@ fn ua_dialog_rules_centre_unanchored_dialogs_and_fix_modal_dialogs() {
 
     struct ModalDialogDom(PresentationDom);
     impl DomAccess for ModalDialogDom {
-        fn tag(&self, idx: u32) -> &str {
+        fn tag(&self, idx: Entity) -> &str {
             self.0.tag(idx)
         }
-        fn id(&self, idx: u32) -> Option<&str> {
+        fn id(&self, idx: Entity) -> Option<&str> {
             self.0.id(idx)
         }
-        fn classes(&self, idx: u32) -> &[String] {
+        fn classes(&self, idx: Entity) -> &[String] {
             self.0.classes(idx)
         }
-        fn pseudo_state(&self, idx: u32) -> PseudoState {
+        fn pseudo_state(&self, idx: Entity) -> PseudoState {
             self.0.pseudo_state(idx)
         }
-        fn parent_idx(&self, idx: u32) -> Option<u32> {
+        fn parent_idx(&self, idx: Entity) -> Option<Entity> {
             self.0.parent_idx(idx)
         }
-        fn child_count(&self, idx: u32) -> usize {
+        fn child_count(&self, idx: Entity) -> usize {
             self.0.child_count(idx)
         }
-        fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
+        fn child_at(&self, idx: Entity, position: usize) -> Option<Entity> {
             self.0.child_at(idx, position)
         }
-        fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
+        fn attribute(&self, idx: Entity, name: &str) -> Option<&str> {
             self.0.attribute(idx, name)
         }
-        fn is_modal(&self, _idx: u32) -> bool {
+        fn is_modal(&self, _idx: Entity) -> bool {
             true
         }
     }
@@ -498,29 +502,29 @@ fn ua_details_summary_rules_target_first_direct_summary_and_list_style_shorthand
         open: bool,
     }
     impl DomAccess for DetailsDom {
-        fn tag(&self, idx: u32) -> &str {
+        fn tag(&self, idx: Entity) -> &str {
             self.base.tag(idx)
         }
-        fn id(&self, idx: u32) -> Option<&str> {
+        fn id(&self, idx: Entity) -> Option<&str> {
             self.base.id(idx)
         }
-        fn classes(&self, idx: u32) -> &[String] {
+        fn classes(&self, idx: Entity) -> &[String] {
             self.base.classes(idx)
         }
-        fn pseudo_state(&self, idx: u32) -> PseudoState {
+        fn pseudo_state(&self, idx: Entity) -> PseudoState {
             self.base.pseudo_state(idx)
         }
-        fn parent_idx(&self, idx: u32) -> Option<u32> {
+        fn parent_idx(&self, idx: Entity) -> Option<Entity> {
             self.base.parent_idx(idx)
         }
-        fn child_count(&self, idx: u32) -> usize {
+        fn child_count(&self, idx: Entity) -> usize {
             self.base.child_count(idx)
         }
-        fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
+        fn child_at(&self, idx: Entity, position: usize) -> Option<Entity> {
             self.base.child_at(idx, position)
         }
-        fn is_open(&self, idx: u32) -> bool {
-            idx == 0 && self.open
+        fn is_open(&self, idx: Entity) -> bool {
+            idx == ent(0) && self.open
         }
     }
 

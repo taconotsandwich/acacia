@@ -62,175 +62,211 @@ html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
 fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes() {
     let (mut world, canvas) = navigation_world(AUTHORED_HTML);
     let mut state = world.resource_mut::<crate::UIDocumentStore>().remove(canvas).unwrap();
-    let id = |sel: &str| state.find_authored_node(&sel[1..]).expect(sel);
+    let anchor_doc = {
+        let id = |sel: &str| state.find_authored_node(&world, &sel[1..]).expect(sel);
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&state);
 
-    let pop_hint = id("#pop-hint");
-    let pop_auto = id("#pop-auto");
-    let pop_manual = id("#pop-manual");
-    let pop_empty = id("#pop-empty");
-    let dlg_default = id("#dlg-default");
-    let dlg_any = id("#dlg-any");
-    let dlg_req = id("#dlg-req");
-    let dlg_none = id("#dlg-none");
-    let plain = id("#plain");
+        let pop_hint = id("#pop-hint");
+        let pop_auto = id("#pop-auto");
+        let pop_manual = id("#pop-manual");
+        let pop_empty = id("#pop-empty");
+        let dlg_default = id("#dlg-default");
+        let dlg_any = id("#dlg-any");
+        let dlg_req = id("#dlg-req");
+        let dlg_none = id("#dlg-none");
+        let plain = id("#plain");
 
-    assert_eq!(authored::tag(state.view(), pop_hint), Some(UIPopupTag::Tooltip));
-    assert_eq!(authored::tag(state.view(), pop_auto), Some(UIPopupTag::Popover));
-    assert_eq!(authored::tag(state.view(), pop_manual), Some(UIPopupTag::Popover));
-    assert_eq!(authored::tag(state.view(), pop_empty), Some(UIPopupTag::Popover));
-    assert_eq!(authored::tag(state.view(), dlg_default), Some(UIPopupTag::Dialog));
-    assert_eq!(authored::tag(state.view(), plain), None);
+        assert_eq!(authored::tag(view, pop_hint), Some(UIPopupTag::Tooltip));
+        assert_eq!(authored::tag(view, pop_auto), Some(UIPopupTag::Popover));
+        assert_eq!(authored::tag(view, pop_manual), Some(UIPopupTag::Popover));
+        assert_eq!(authored::tag(view, pop_empty), Some(UIPopupTag::Popover));
+        assert_eq!(authored::tag(view, dlg_default), Some(UIPopupTag::Dialog));
+        assert_eq!(authored::tag(view, plain), None);
 
-    assert_eq!(
-        authored::behavior(state.view(), pop_auto),
-        UIPopupBehavior {
-            modal: false,
-            dismiss_on_click_away: true,
-            dismiss_on_escape: true,
-        }
-    );
-    assert_eq!(
-        authored::behavior(state.view(), pop_empty),
-        UIPopupBehavior {
-            modal: false,
-            dismiss_on_click_away: true,
-            dismiss_on_escape: true,
-        }
-    );
-    assert_eq!(
-        authored::behavior(state.view(), pop_manual),
-        UIPopupBehavior {
-            modal: false,
-            dismiss_on_click_away: false,
-            dismiss_on_escape: false,
-        }
-    );
-    assert_eq!(
-        authored::behavior(state.view(), pop_hint),
-        UIPopupBehavior {
-            modal: false,
-            dismiss_on_click_away: true,
-            dismiss_on_escape: true,
-        }
-    );
-    assert_eq!(
-        authored::behavior(state.view(), dlg_default),
-        UIPopupBehavior {
-            modal: false,
-            dismiss_on_click_away: false,
-            dismiss_on_escape: false,
-        }
-    );
-    assert_eq!(
-        authored::modal_behavior(state.view(), dlg_default),
-        UIPopupBehavior {
-            modal: true,
-            dismiss_on_click_away: false,
-            dismiss_on_escape: true,
-        }
-    );
-    assert_eq!(
-        authored::modal_behavior(state.view(), dlg_any),
-        UIPopupBehavior {
-            modal: true,
-            dismiss_on_click_away: true,
-            dismiss_on_escape: true,
-        }
-    );
-    assert_eq!(
-        authored::modal_behavior(state.view(), dlg_req),
-        UIPopupBehavior {
-            modal: true,
-            dismiss_on_click_away: false,
-            dismiss_on_escape: true,
-        }
-    );
-    assert_eq!(
-        authored::modal_behavior(state.view(), dlg_none),
-        UIPopupBehavior {
-            modal: true,
-            dismiss_on_click_away: false,
-            dismiss_on_escape: false,
-        }
-    );
+        assert_eq!(
+            authored::behavior(view, pop_auto),
+            UIPopupBehavior {
+                modal: false,
+                dismiss_on_click_away: true,
+                dismiss_on_escape: true,
+            }
+        );
+        assert_eq!(
+            authored::behavior(view, pop_empty),
+            UIPopupBehavior {
+                modal: false,
+                dismiss_on_click_away: true,
+                dismiss_on_escape: true,
+            }
+        );
+        assert_eq!(
+            authored::behavior(view, pop_manual),
+            UIPopupBehavior {
+                modal: false,
+                dismiss_on_click_away: false,
+                dismiss_on_escape: false,
+            }
+        );
+        assert_eq!(
+            authored::behavior(view, pop_hint),
+            UIPopupBehavior {
+                modal: false,
+                dismiss_on_click_away: true,
+                dismiss_on_escape: true,
+            }
+        );
+        assert_eq!(
+            authored::behavior(view, dlg_default),
+            UIPopupBehavior {
+                modal: false,
+                dismiss_on_click_away: false,
+                dismiss_on_escape: false,
+            }
+        );
+        assert_eq!(
+            authored::modal_behavior(view, dlg_default),
+            UIPopupBehavior {
+                modal: true,
+                dismiss_on_click_away: false,
+                dismiss_on_escape: true,
+            }
+        );
+        assert_eq!(
+            authored::modal_behavior(view, dlg_any),
+            UIPopupBehavior {
+                modal: true,
+                dismiss_on_click_away: true,
+                dismiss_on_escape: true,
+            }
+        );
+        assert_eq!(
+            authored::modal_behavior(view, dlg_req),
+            UIPopupBehavior {
+                modal: true,
+                dismiss_on_click_away: false,
+                dismiss_on_escape: true,
+            }
+        );
+        assert_eq!(
+            authored::modal_behavior(view, dlg_none),
+            UIPopupBehavior {
+                modal: true,
+                dismiss_on_click_away: false,
+                dismiss_on_escape: false,
+            }
+        );
 
-    assert_eq!(
-        authored::placement(state.view(), pop_hint),
-        UIPopupPlacement {
-            side: UIPopupSide::Top,
-            alignment: UIPopupAlignment::End,
-            offset: UILengthPercentage {
-                value: 6.0,
-                unit: UILengthPercentageUnit::Px,
-            },
-        }
-    );
-    assert_eq!(
-        authored::placement(state.view(), pop_auto),
-        UIPopupPlacement {
-            side: UIPopupSide::Bottom,
-            alignment: UIPopupAlignment::Start,
-            offset: UILengthPercentage {
-                value: 0.0,
-                unit: UILengthPercentageUnit::Px,
-            },
-        }
-    );
-    assert!(authored::flips_on_side(state.view(), pop_manual, UIPopupSide::Top));
-    assert!(authored::flips_on_side(state.view(), pop_manual, UIPopupSide::Left));
-    assert!(!authored::flips_on_side(state.view(), pop_empty, UIPopupSide::Bottom));
-    assert!(!authored::flips_on_side(state.view(), pop_empty, UIPopupSide::Right));
+        assert_eq!(
+            authored::placement(view, pop_hint),
+            UIPopupPlacement {
+                side: UIPopupSide::Top,
+                alignment: UIPopupAlignment::End,
+                offset: UILengthPercentage {
+                    value: 6.0,
+                    unit: UILengthPercentageUnit::Px,
+                },
+            }
+        );
+        assert_eq!(
+            authored::placement(view, pop_auto),
+            UIPopupPlacement {
+                side: UIPopupSide::Bottom,
+                alignment: UIPopupAlignment::Start,
+                offset: UILengthPercentage {
+                    value: 0.0,
+                    unit: UILengthPercentageUnit::Px,
+                },
+            }
+        );
+        assert!(authored::flips_on_side(view, pop_manual, UIPopupSide::Top));
+        assert!(authored::flips_on_side(view, pop_manual, UIPopupSide::Left));
+        assert!(!authored::flips_on_side(view, pop_empty, UIPopupSide::Bottom));
+        assert!(!authored::flips_on_side(view, pop_empty, UIPopupSide::Right));
 
-    let inv_delay = id("#inv-delay");
-    assert!((authored::tooltip_delay(state.view(), inv_delay) - 0.25).abs() < 1e-6);
-    assert!((authored::tooltip_end_delay(state.view(), inv_delay) - 0.125).abs() < 1e-6);
-    assert!((authored::tooltip_delay(state.view(), plain) - 0.5).abs() < 1e-6);
-    assert_eq!(authored::tooltip_end_delay(state.view(), plain), 0.0);
+        let inv_delay = id("#inv-delay");
+        assert!((authored::tooltip_delay(view, inv_delay) - 0.25).abs() < 1e-6);
+        assert!((authored::tooltip_end_delay(view, inv_delay) - 0.125).abs() < 1e-6);
+        assert!((authored::tooltip_delay(view, plain) - 0.5).abs() < 1e-6);
+        assert_eq!(authored::tooltip_end_delay(view, plain), 0.0);
 
-    assert!(authored::is_open(state.view(), dlg_default));
-    assert!(!authored::is_open(state.view(), dlg_any));
-    assert!(authored::is_open(state.view(), dlg_req));
-    assert!(!authored::is_open(state.view(), dlg_none));
+        assert!(authored::is_open(view, dlg_default));
+        assert!(!authored::is_open(view, dlg_any));
+        assert!(authored::is_open(view, dlg_req));
+        assert!(!authored::is_open(view, dlg_none));
 
-    // Invoker targets, context menus, and anchor resolution (CSS + collection scope + invoker fallback).
-    assert_eq!(
-        authored::invoker_target(&state, inv_delay, authored::INTEREST_FOR),
-        Some(pop_hint)
-    );
-    assert_eq!(authored::invoker_target(&state, id("#inv-empty"), authored::INTEREST_FOR), None);
-    assert_eq!(
-        authored::invoker_target(&state, id("#inv-none-target"), authored::INTEREST_FOR),
-        Some(id("#none"))
-    );
-    assert_eq!(authored::invoker_target(&state, id("#ctx-none"), "acacia-contextmenu"), None);
-    assert_eq!(authored::invoker_target(&state, id("#cmd-btn"), authored::COMMAND_FOR), Some(pop_empty));
-    // An IDREF is the id as written: a leading `#` is part of the name.
-    assert_eq!(authored::invoker_target(&state, id("#cmd-hash"), authored::COMMAND_FOR), None);
-    assert_eq!(authored::invoker_target(&state, id("#inv-hash"), authored::INTEREST_FOR), None);
+        // Invoker targets, context menus, and anchor resolution (CSS + collection scope + invoker fallback).
+        assert_eq!(
+            authored::invoker_target(&world, &state, inv_delay, authored::INTEREST_FOR),
+            Some(pop_hint)
+        );
+        assert_eq!(
+            authored::invoker_target(&world, &state, id("#inv-empty"), authored::INTEREST_FOR),
+            None
+        );
+        assert_eq!(
+            authored::invoker_target(&world, &state, id("#inv-none-target"), authored::INTEREST_FOR),
+            Some(id("#none"))
+        );
+        assert_eq!(
+            authored::invoker_target(&world, &state, id("#ctx-none"), "acacia-contextmenu"),
+            None
+        );
+        assert_eq!(
+            authored::invoker_target(&world, &state, id("#cmd-btn"), authored::COMMAND_FOR),
+            Some(pop_empty)
+        );
+        // An IDREF is the id as written: a leading `#` is part of the name.
+        assert_eq!(
+            authored::invoker_target(&world, &state, id("#cmd-hash"), authored::COMMAND_FOR),
+            None
+        );
+        assert_eq!(
+            authored::invoker_target(&world, &state, id("#inv-hash"), authored::INTEREST_FOR),
+            None
+        );
 
-    assert!(authored::keeps_secondary_press(state.view(), id("#ctx-none")));
-    assert!(!authored::keeps_secondary_press(state.view(), id("#ctx-host")));
-    assert_eq!(authored::context_target(&state, id("#ctx-menu")), Some(id("#ctx-host")));
-    assert_eq!(authored::context_target(&state, plain), None);
-    assert_eq!(authored::context_menu_target(&state, id("#ctx-child")), Some(id("#ctx-menu")));
-    assert_eq!(authored::context_menu_target(&state, id("#ctx-none-child")), None);
+        assert!(authored::keeps_secondary_press(view, id("#ctx-none")));
+        assert!(!authored::keeps_secondary_press(view, id("#ctx-host")));
+        assert_eq!(
+            authored::context_target(&world, &state, id("#ctx-menu")),
+            Some(id("#ctx-host"))
+        );
+        assert_eq!(authored::context_target(&world, &state, plain), None);
+        assert_eq!(
+            authored::context_menu_target(&world, &state, id("#ctx-child")),
+            Some(id("#ctx-menu"))
+        );
+        assert_eq!(authored::context_menu_target(&world, &state, id("#ctx-none-child")), None);
 
-    assert_eq!(authored::anchor(&state, pop_manual), None);
-    assert_eq!(authored::anchor(&state, pop_hint), Some(UIPopupAnchor::Element(inv_delay)));
-    assert_eq!(authored::anchor(&state, pop_empty), Some(UIPopupAnchor::Element(id("#cmd-btn"))));
-    assert_eq!(
-        authored::anchor(&state, id("#pop-doc")),
-        Some(UIPopupAnchor::Element(id("#anchor-doc")))
-    );
-    let anchor_doc = id("#anchor-doc");
-    let sel = id("#sel");
-    let sel_popup = crate::systems::controls::select::popup(state.view(), sel).unwrap();
-    assert_eq!(authored::anchor(&state, sel_popup), Some(UIPopupAnchor::Element(sel)));
+        assert_eq!(authored::anchor(&world, &state, pop_manual), None);
+        assert_eq!(
+            authored::anchor(&world, &state, pop_hint),
+            Some(UIPopupAnchor::Element(inv_delay))
+        );
+        assert_eq!(
+            authored::anchor(&world, &state, pop_empty),
+            Some(UIPopupAnchor::Element(id("#cmd-btn")))
+        );
+        let anchor_doc = id("#anchor-doc");
+        assert_eq!(
+            authored::anchor(&world, &state, id("#pop-doc")),
+            Some(UIPopupAnchor::Element(anchor_doc))
+        );
+        let sel = id("#sel");
+        let sel_popup = crate::systems::controls::select::popup(view, sel).unwrap();
+        assert_eq!(
+            authored::anchor(&world, &state, sel_popup),
+            Some(UIPopupAnchor::Element(sel))
+        );
+        anchor_doc
+    };
 
     // Collection-scoped anchor-name binds each item's popup to its own item's anchor,
     // while --doc falls back to document scope.
     let rows_id = UICollectionId::from_name("rows");
     replace_presentation_collection(
+        &mut world,
         &mut state,
         rows_id,
         vec![
@@ -243,30 +279,39 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
     crate::systems::style::ui_css_restyle_system(&mut world);
     crate::systems::style::ui_style_resolution_system(&mut world);
     let mut state = world.resource_mut::<crate::UIDocumentStore>().remove(canvas).unwrap();
-    let rows_elem = state.element_handle("rows").unwrap();
+    let rows_elem = state.element_handle(&world, "rows").unwrap();
     let r2_anchor = state
         .resolve(
+            &world,
             state
-                .collection_item_handle(rows_elem, &UISelectionKey::Integer(2), "row-anchor")
+                .collection_item_handle(&world, rows_elem, &UISelectionKey::Integer(2), "row-anchor")
                 .unwrap(),
         )
         .unwrap();
     let r2_pop = state
         .resolve(
+            &world,
             state
-                .collection_item_handle(rows_elem, &UISelectionKey::Integer(2), "row-pop")
+                .collection_item_handle(&world, rows_elem, &UISelectionKey::Integer(2), "row-pop")
                 .unwrap(),
         )
         .unwrap();
     let r2_doc_pop = state
         .resolve(
+            &world,
             state
-                .collection_item_handle(rows_elem, &UISelectionKey::Integer(2), "row-doc-pop")
+                .collection_item_handle(&world, rows_elem, &UISelectionKey::Integer(2), "row-doc-pop")
                 .unwrap(),
         )
         .unwrap();
-    assert_eq!(authored::anchor(&state, r2_pop), Some(UIPopupAnchor::Element(r2_anchor)));
-    assert_eq!(authored::anchor(&state, r2_doc_pop), Some(UIPopupAnchor::Element(anchor_doc)));
+    assert_eq!(
+        authored::anchor(&world, &state, r2_pop),
+        Some(UIPopupAnchor::Element(r2_anchor))
+    );
+    assert_eq!(
+        authored::anchor(&world, &state, r2_doc_pop),
+        Some(UIPopupAnchor::Element(anchor_doc))
+    );
 
     struct NoopListener;
     impl acacia_ui_api::UIListenerCallback for NoopListener {
@@ -281,9 +326,10 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
             acacia_ui_api::UIListenerHostKind::Engine
         }
     }
-    let shown_ev = state.identify(state.find_authored_node("shown-ev").unwrap());
+    let shown_ev = state.find_authored_node(&world, "shown-ev").unwrap();
     state
         .add_event_listener(
+            &mut world,
             shown_ev,
             "click",
             acacia_ui_api::UIListenerOptions {
@@ -297,6 +343,7 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
 
     // Inspection collect_element: excludes hidden nodes when requested and computes `interactive`.
     let snap = snapshot_mounted_canvas(
+        &world,
         uuid::Uuid::nil(),
         &state,
         &UICanvasSnapshotContext::default(),
@@ -306,18 +353,22 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
         },
     );
     let by_id = |name: &str| snap.elements.iter().find(|el| el.id_attr.as_deref() == Some(name));
-    assert!(by_id("hidden-box").is_none(), "display:none excluded when include_hidden=false");
+    assert!(
+        by_id("hidden-box").is_none(),
+        "display:none excluded when include_hidden=false"
+    );
     assert!(by_id("shown-cmd").unwrap().interactive);
     assert!(by_id("shown-ev").unwrap().interactive);
     assert!(!by_id("plain").unwrap().interactive);
     assert!(!by_id("no-ptr").unwrap().interactive);
-    let shown_cmd_node = state.find_authored_node("shown-cmd").unwrap();
-    let hidden_box_node = state.find_authored_node("hidden-box").unwrap();
+    let shown_cmd_node = state.find_authored_node(&world, "shown-cmd").unwrap();
+    let hidden_box_node = state.find_authored_node(&world, "hidden-box").unwrap();
     let snap_body = snap.elements.iter().find(|el| el.tag == "body").unwrap();
-    assert!(snap_body.children.contains(&shown_cmd_node));
-    assert!(!snap_body.children.contains(&hidden_box_node));
+    assert!(snap_body.children.contains(&shown_cmd_node.index()));
+    assert!(!snap_body.children.contains(&hidden_box_node.index()));
 
     let full = snapshot_mounted_canvas(
+        &world,
         uuid::Uuid::nil(),
         &state,
         &UICanvasSnapshotContext::default(),
@@ -328,14 +379,14 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
     );
     assert!(full.elements.iter().any(|el| el.id_attr.as_deref() == Some("hidden-box")));
     let full_body = full.elements.iter().find(|el| el.tag == "body").unwrap();
-    assert!(full_body.children.contains(&hidden_box_node));
+    assert!(full_body.children.contains(&hidden_box_node.index()));
 }
 
 #[test]
 fn unanchored_dialog_centers_and_modal_backdrop_targets_dialog() {
     use crate::presentation::try_presentation_open_modal;
     use crate::systems::hit_test::{hit_test_canvas_at, on_popup_box};
-    use crate::test_support::systems::{canvas, input_canvas, node_index};
+    use crate::test_support::systems::{canvas, input_canvas, node_index, with_canvas_mut};
 
     let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 400px; height: 200px; }
@@ -355,48 +406,44 @@ fn unanchored_dialog_centers_and_modal_backdrop_targets_dialog() {
     let centered = node_index(&world, entity, "#centered");
     let anchored = node_index(&world, entity, "#anchored");
     let no_ptr = node_index(&world, entity, "#no-ptr");
-    let anchor_id = canvas(&world, entity).element_handle("anchor").unwrap();
-    let centered_id = canvas(&world, entity).element_handle("centered").unwrap();
-    let anchored_id = canvas(&world, entity).element_handle("anchored").unwrap();
-    let no_ptr_id = canvas(&world, entity).element_handle("no-ptr").unwrap();
+    let anchor_id = canvas(&world, entity).element_handle(&world, "anchor").unwrap();
+    let centered_id = canvas(&world, entity).element_handle(&world, "centered").unwrap();
+    let anchored_id = canvas(&world, entity).element_handle(&world, "anchored").unwrap();
+    let no_ptr_id = canvas(&world, entity).element_handle(&world, "no-ptr").unwrap();
 
-    {
-        let store = world.resource_mut::<crate::UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        assert!(try_presentation_open_modal(state, None, entity, centered_id, None).unwrap());
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(try_presentation_open_modal(world, state, None, entity, centered_id, None).unwrap());
+    });
     crate::systems::style::ui_style_resolution_system(&mut world);
     crate::systems::layout::ui_layout_system(&mut world);
     crate::systems::popup::ui_popup_placement_system(&mut world);
 
     let state = canvas(&world, entity);
-    let rect = state.layout_rect(centered).unwrap();
+    let rect = state.layout_rect(&world, centered).unwrap();
     assert_eq!(
         [rect.x, rect.y, rect.width, rect.height],
         [150.0, 80.0, 100.0, 40.0],
         "unanchored modal dialog centers in 400x200 viewport with fit-content size"
     );
     assert_eq!(
-        hit_test_canvas_at(&state, [5.0, 5.0]),
+        hit_test_canvas_at(&world, &state, [5.0, 5.0]),
         Some(centered),
         "backdrop outside dialog box targets the modal dialog element"
     );
-    assert!(!on_popup_box(&state, centered, [5.0, 5.0]));
-    assert!(on_popup_box(&state, centered, [200.0, 100.0]));
+    assert!(!on_popup_box(&world, &state, centered, [5.0, 5.0]));
+    assert!(on_popup_box(&world, &state, centered, [200.0, 100.0]));
     drop(state);
 
     // Anchored dialog with `position-area` keeps anchor positioning.
-    {
-        let store = world.resource_mut::<crate::UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        state.close_popup(centered);
-        assert!(try_presentation_open_modal(state, None, entity, anchored_id, Some(anchor_id)).unwrap());
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.close_popup(world, centered);
+        assert!(try_presentation_open_modal(world, state, None, entity, anchored_id, Some(anchor_id)).unwrap());
+    });
     crate::systems::style::ui_style_resolution_system(&mut world);
     crate::systems::layout::ui_layout_system(&mut world);
     crate::systems::popup::ui_popup_placement_system(&mut world);
     let state = canvas(&world, entity);
-    let anchored_rect = state.layout_rect(anchored).unwrap();
+    let anchored_rect = state.layout_rect(&world, anchored).unwrap();
     assert_eq!(
         [anchored_rect.x, anchored_rect.y],
         [10.0, 30.0],
@@ -405,23 +452,21 @@ fn unanchored_dialog_centers_and_modal_backdrop_targets_dialog() {
     drop(state);
 
     // `::backdrop { pointer-events: none; }` opts out of backdrop hit testing.
-    {
-        let store = world.resource_mut::<crate::UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        state.close_popup(anchored);
-        assert!(try_presentation_open_modal(state, None, entity, no_ptr_id, None).unwrap());
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.close_popup(world, anchored);
+        assert!(try_presentation_open_modal(world, state, None, entity, no_ptr_id, None).unwrap());
+    });
     crate::systems::style::ui_style_resolution_system(&mut world);
     crate::systems::layout::ui_layout_system(&mut world);
     crate::systems::popup::ui_popup_placement_system(&mut world);
     let state = canvas(&world, entity);
-    assert_ne!(hit_test_canvas_at(&state, [5.0, 5.0]), Some(no_ptr));
+    assert_ne!(hit_test_canvas_at(&world, &state, [5.0, 5.0]), Some(no_ptr));
 }
 
 #[test]
 fn unanchored_dialog_layout_matches_html_rendering_rules() {
     use crate::presentation::try_presentation_open_modal;
-    use crate::test_support::systems::{canvas, input_canvas, node_index};
+    use crate::test_support::systems::{canvas, input_canvas, node_index, with_canvas_mut};
 
     let html = r#"<!DOCTYPE html><html><head><style>
         html, body { margin: 0; padding: 0; width: 400px; height: 200px; }
@@ -440,9 +485,9 @@ fn unanchored_dialog_layout_matches_html_rendering_rules() {
     let non_modal = node_index(&world, entity, "#non-modal");
     let large_modal = node_index(&world, entity, "#large-modal");
     let bare_modal = node_index(&world, entity, "#bare-modal");
-    let non_modal_id = canvas(&world, entity).element_handle("non-modal").unwrap();
-    let large_modal_id = canvas(&world, entity).element_handle("large-modal").unwrap();
-    let bare_modal_id = canvas(&world, entity).element_handle("bare-modal").unwrap();
+    let non_modal_id = canvas(&world, entity).element_handle(&world, "non-modal").unwrap();
+    let large_modal_id = canvas(&world, entity).element_handle(&world, "large-modal").unwrap();
+    let bare_modal_id = canvas(&world, entity).element_handle(&world, "bare-modal").unwrap();
 
     // Non-modal unanchored dialog: centered inline, kept at static block position (y=50),
     // with default 3px solid border and 1em (16px) padding -> 138x78 at (131, 50).
@@ -451,7 +496,7 @@ fn unanchored_dialog_layout_matches_html_rendering_rules() {
     crate::systems::layout::ui_layout_system(&mut world);
     crate::systems::popup::ui_popup_placement_system(&mut world);
     let state = canvas(&world, entity);
-    let rect = state.layout_rect(non_modal).unwrap();
+    let rect = state.layout_rect(&world, non_modal).unwrap();
     assert_eq!(
         [rect.x, rect.y, rect.width, rect.height],
         [131.0, 50.0, 138.0, 78.0],
@@ -460,17 +505,15 @@ fn unanchored_dialog_layout_matches_html_rendering_rules() {
     drop(state);
 
     // Reopen the same dialog as modal: centered in both axes -> 138x78 at (131, 61).
-    {
-        let store = world.resource_mut::<crate::UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        state.close_popup(non_modal);
-        assert!(try_presentation_open_modal(state, None, entity, non_modal_id, None).unwrap());
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.close_popup(world, non_modal);
+        assert!(try_presentation_open_modal(world, state, None, entity, non_modal_id, None).unwrap());
+    });
     crate::systems::style::ui_style_resolution_system(&mut world);
     crate::systems::layout::ui_layout_system(&mut world);
     crate::systems::popup::ui_popup_placement_system(&mut world);
     let state = canvas(&world, entity);
-    let modal_rect = state.layout_rect(non_modal).unwrap();
+    let modal_rect = state.layout_rect(&world, non_modal).unwrap();
     assert_eq!(
         [modal_rect.x, modal_rect.y, modal_rect.width, modal_rect.height],
         [131.0, 61.0, 138.0, 78.0],
@@ -480,17 +523,15 @@ fn unanchored_dialog_layout_matches_html_rendering_rules() {
 
     // Modal size limits: max-width/max-height calc(100% - 6px - 2em) clamps an oversized
     // default dialog's content box to 362x162 so its border box fits the 400x200 viewport.
-    {
-        let store = world.resource_mut::<crate::UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        state.close_popup(non_modal);
-        assert!(try_presentation_open_modal(state, None, entity, large_modal_id, None).unwrap());
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.close_popup(world, non_modal);
+        assert!(try_presentation_open_modal(world, state, None, entity, large_modal_id, None).unwrap());
+    });
     crate::systems::style::ui_style_resolution_system(&mut world);
     crate::systems::layout::ui_layout_system(&mut world);
     crate::systems::popup::ui_popup_placement_system(&mut world);
     let state = canvas(&world, entity);
-    let large_rect = state.layout_rect(large_modal).unwrap();
+    let large_rect = state.layout_rect(&world, large_modal).unwrap();
     assert_eq!(
         [large_rect.x, large_rect.y, large_rect.width, large_rect.height],
         [0.0, 0.0, 400.0, 200.0],
@@ -499,17 +540,15 @@ fn unanchored_dialog_layout_matches_html_rendering_rules() {
     drop(state);
 
     // With border and padding removed, the UA max-width/max-height cap limits the box to 362x162.
-    {
-        let store = world.resource_mut::<crate::UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        state.close_popup(large_modal);
-        assert!(try_presentation_open_modal(state, None, entity, bare_modal_id, None).unwrap());
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.close_popup(world, large_modal);
+        assert!(try_presentation_open_modal(world, state, None, entity, bare_modal_id, None).unwrap());
+    });
     crate::systems::style::ui_style_resolution_system(&mut world);
     crate::systems::layout::ui_layout_system(&mut world);
     crate::systems::popup::ui_popup_placement_system(&mut world);
     let state = canvas(&world, entity);
-    let bare_rect = state.layout_rect(bare_modal).unwrap();
+    let bare_rect = state.layout_rect(&world, bare_modal).unwrap();
     assert_eq!(
         [bare_rect.x, bare_rect.y, bare_rect.width, bare_rect.height],
         [19.0, 19.0, 362.0, 162.0],
@@ -532,18 +571,20 @@ fn showing_an_auto_popover_hides_the_other_auto_popovers_but_not_its_ancestors()
     let (mut world, canvas) = navigation_world(html);
     let node = |world: &acacia_ecs::World, selector: &str| {
         let store = world.resource::<crate::UIDocumentStore>();
-        store.get(canvas).unwrap().find_authored_node(&selector[1..]).expect(selector)
+        store
+            .get(canvas)
+            .unwrap()
+            .find_authored_node(world, &selector[1..])
+            .expect(selector)
     };
     let selectors = ["#first", "#opener", "#inner", "#nested", "#second", "#manual"];
     let [first, opener, inner, nested, second, manual] = selectors.map(|selector| node(&world, selector));
-    let open = |world: &mut acacia_ecs::World, popup: u32, anchor: Option<u32>| {
-        let store = world.resource_mut::<crate::UIDocumentStore>();
-        let state = store.get_mut(canvas).unwrap();
-        let element = state.identify(popup);
-        let anchor = anchor.map(|anchor| state.identify(anchor));
-        assert!(crate::try_presentation_open_popup(state, None, canvas, element, anchor).unwrap());
+    let open = |world: &mut acacia_ecs::World, popup: Entity, anchor: Option<Entity>| {
+        crate::test_support::systems::with_canvas_mut(world, canvas, |world, state| {
+            assert!(crate::try_presentation_open_popup(world, state, None, canvas, popup, anchor).unwrap());
+        });
     };
-    let open_now = |world: &acacia_ecs::World| -> Vec<u32> {
+    let open_now = |world: &acacia_ecs::World| -> Vec<Entity> {
         let store = world.resource::<crate::UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         [first, inner, nested, second, manual]
@@ -566,15 +607,17 @@ fn showing_an_auto_popover_hides_the_other_auto_popovers_but_not_its_ancestors()
 
 #[test]
 fn a_dialog_the_document_wrote_open_stays_closed_once_it_is_closed() {
-    use crate::test_support::systems::settle_documents;
+    use crate::test_support::systems::{settle_documents, with_canvas_mut};
 
-    let (mut world, canvas) = navigation_world(r#"<!DOCTYPE html>
-<html><body><dialog id="written" open></dialog></body></html>"#);
+    let (mut world, canvas) = navigation_world(
+        r#"<!DOCTYPE html>
+<html><body><dialog id="written" open></dialog></body></html>"#,
+    );
     let written = world
         .resource::<crate::UIDocumentStore>()
         .get(canvas)
         .unwrap()
-        .find_authored_node("written")
+        .find_authored_node(&world, "written")
         .unwrap();
     crate::systems::popup::ui_popup_state_system(&mut world);
     let up = |world: &acacia_ecs::World| {
@@ -586,13 +629,9 @@ fn a_dialog_the_document_wrote_open_stays_closed_once_it_is_closed() {
             .is_open(written)
     };
     assert!(up(&world), "the document says it is open");
-    assert!(
-        world
-            .resource_mut::<crate::UIDocumentStore>()
-            .get_mut(canvas)
-            .unwrap()
-            .close_popup(written)
-    );
+    assert!(with_canvas_mut(&mut world, canvas, |world, state| {
+        state.close_popup(world, written)
+    }));
     for _ in 0..2 {
         settle_documents(&mut world);
         crate::systems::popup::ui_popup_state_system(&mut world);
@@ -621,14 +660,14 @@ fn popup_duplicate_anchor_name_picks_last_in_tree_order() {
         </body></html>"#,
     );
     let state = world.resource_mut::<crate::UIDocumentStore>().remove(canvas).unwrap();
-    let id = |name: &str| state.find_authored_node(name).expect(name);
+    let id = |name: &str| state.find_authored_node(&world, name).expect(name);
 
     assert_eq!(
-        authored::anchor(&state, id("pop-dup")),
+        authored::anchor(&world, &state, id("pop-dup")),
         Some(UIPopupAnchor::Element(id("second")))
     );
     assert_eq!(
-        authored::anchor(&state, id("pop-nested")),
+        authored::anchor(&world, &state, id("pop-nested")),
         Some(UIPopupAnchor::Element(id("inner-child")))
     );
 }

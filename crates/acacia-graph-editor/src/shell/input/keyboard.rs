@@ -42,7 +42,7 @@ impl Graph {
         if !snapshot
             .documents()
             .iter()
-            .any(|document| document.focused.get() == Some(focus.element))
+            .any(|document| document.focused == Some(focus.element))
         {
             return None;
         }

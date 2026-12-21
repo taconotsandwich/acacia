@@ -1,61 +1,79 @@
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_paint::UIImageSource;
 use acacia_ui_style::{Display, Visibility};
 
 use super::{UIExtensionElement, UIExtensionElements, UIExtensionRefusal};
+use crate::components::UILayoutState;
+use crate::ecs_dom::UIWorldViews;
 
 impl UIExtensionElements<'_> {
-    /// Select placement for package-provided content. `None` uses the
-    /// element's object-fit and object-position styles.
     pub fn set_image_placement(
         &mut self,
+        world: &mut World,
         element: UIExtensionElement,
         placement: Option<acacia_ui_paint::UIImagePlacement>,
     ) -> Result<bool, UIExtensionRefusal> {
         let instance = self.instance_mut(element)?;
-        let mut live = instance.resolve_live_node_mut(element.element)?;
-        if live.state().image_placement == placement {
-            return Ok(false);
+        let node = instance.resolve(world, element.element)?;
+        let changed = {
+            let Some(layout) = world.get_component_mut::<UILayoutState>(node) else {
+                return Err(crate::UIHandleRefusal::Stale.into());
+            };
+            if layout.image_placement == placement {
+                false
+            } else {
+                layout.image_placement = placement;
+                true
+            }
+        };
+        if changed {
+            instance.mark_dirty_slot(world, node, acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
         }
-        live.state_mut().image_placement = placement;
-        live.mark_dirty(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
-        Ok(true)
+        Ok(changed)
     }
 
-    /// The authored identity, resolved through the current mount's handle.
-    pub fn authored_id(&self, element: UIExtensionElement) -> Result<Option<&str>, UIExtensionRefusal> {
+    pub fn authored_id(
+        &self,
+        world: &World,
+        element: UIExtensionElement,
+    ) -> Result<Option<String>, UIExtensionRefusal> {
         let instance = self.instance(element)?;
-        let node = instance.resolve(element.element)?;
-        let authored = &instance.dom().nodes[node as usize];
-        let id = authored.local_id.as_deref().or(authored.id.as_deref());
-        // Template-local names may occur in several component instances. A
-        // package must use the mounted handle for those, never alias them.
-        Ok(id.filter(|id| {
-            instance
-                .live_nodes()
-                .filter(|live| live.node().local_id.as_deref().or(live.node().id.as_deref()) == Some(*id))
-                .take(2)
-                .count()
-                == 1
-        }))
+        let node = instance.resolve(world, element.element)?;
+        let views = UIWorldViews::new(world);
+        let tree = views.tree(instance);
+        let id = tree.authored_id(node);
+        Ok(id
+            .filter(|id| {
+                tree.pre_order()
+                    .filter(|&live| tree.authored_id(live) == Some(*id))
+                    .take(2)
+                    .count()
+                    == 1
+            })
+            .map(str::to_owned))
     }
 
-    /// Replace this element's content with a catalog image, or return it to
-    /// its authored content. The image follows the ordinary resolver and
-    /// paint path; changing it does not write CSS or alter the document.
     pub fn set_catalog_image(
         &mut self,
+        world: &mut World,
         element: UIExtensionElement,
         key: Option<&str>,
     ) -> Result<bool, UIExtensionRefusal> {
-        let old = self.dynamic_image(element)?;
+        let old = self.dynamic_image(world, element)?;
         let instance = self.instance_mut(element)?;
-        let mut live = instance.resolve_live_node_mut(element.element)?;
-        let mut changed = live.set_image_source(
+        let node = instance.resolve(world, element.element)?;
+        let mut changed = instance.set_image_source_slot(
+            world,
+            node,
             key.filter(|key| !key.is_empty())
                 .map(|key| UIImageSource::Asset(key.to_owned())),
         );
-        if live.state_mut().image_placement.take().is_some() {
-            live.mark_dirty(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+        let cleared_placement = world
+            .get_component_mut::<UILayoutState>(node)
+            .is_some_and(|l| l.image_placement.take().is_some());
+        if cleared_placement {
+            instance.mark_dirty_slot(world, node, acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
             changed = true;
         }
         if let Some(id) = old {
@@ -64,54 +82,51 @@ impl UIExtensionElements<'_> {
         Ok(changed)
     }
 
-    /// Whether this element can currently present a picture. Unknown layout
-    /// is visible, so a newly mounted source can prepare its first frame.
     pub fn picture_is_visible(
         &self,
+        world: &World,
         element: UIExtensionElement,
         windows: Option<&acacia_window::Windows>,
     ) -> Result<bool, UIExtensionRefusal> {
         let instance = self.instance(element)?;
-        Ok(instance.picture_is_visible(element.element, windows)?)
+        Ok(instance.picture_is_visible(world, element.element, windows)?)
     }
 }
 
 impl crate::mounted::MountedUIInstance {
-    /// Computed object-fit and object-position for a live element. Packages
-    /// can combine these with their source's display geometry without reading
-    /// or changing the authored document.
     pub fn image_style(
         &self,
-        element: acacia_ui_api::UIElementId,
+        world: &World,
+        element: Entity,
     ) -> Result<acacia_ui_paint::UIObjectImageLayout, crate::mounted::UIHandleRefusal> {
-        let node = self.resolve(element)?;
+        let node = self.resolve(world, element)?;
         Ok(crate::systems::geometry::image_values::ui_object_image_layout(
-            self.style(node),
+            &self.style(world, node),
         ))
     }
 
-    /// Whether a live element can present pixels, through its current layout,
-    /// ancestor clips, and target window. An unknown layout remains visible.
     pub fn picture_is_visible(
         &self,
-        element: acacia_ui_api::UIElementId,
+        world: &World,
+        element: Entity,
         windows: Option<&acacia_window::Windows>,
     ) -> Result<bool, crate::mounted::UIHandleRefusal> {
-        let node = self.resolve(element)?;
+        let node = self.resolve(world, element)?;
         if windows.is_some_and(|windows| windows.get(self.target_window).is_some_and(|window| window.minimized)) {
             return Ok(false);
         }
-        Ok(element_is_drawn(self, node))
+        Ok(element_is_drawn(world, self, node))
     }
 }
 
-fn element_is_drawn(instance: &crate::mounted::MountedUIInstance, node: u32) -> bool {
-    let view = instance.view();
+fn element_is_drawn(world: &World, instance: &crate::mounted::MountedUIInstance, node: Entity) -> bool {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(instance);
     if view.style(node).visibility != Visibility::Visible || view.style(node).opacity <= 0.0 {
         return false;
     }
     let laid_out = instance
-        .layout_rect(instance.root())
+        .layout_rect(world, instance.root())
         .is_some_and(|root| root.width > 0.0 && root.height > 0.0);
     let coordinates = |node| {
         crate::systems::coordinates::absolute_node_coordinates(
@@ -126,7 +141,7 @@ fn element_is_drawn(instance: &crate::mounted::MountedUIInstance, node: u32) -> 
         .map(|value| value.canvas_border_box());
     let mut current = Some(node);
     while let Some(index) = current {
-        if view.style(index).display == Display::None || !instance.is_visible_at(index) {
+        if view.style(index).display == Display::None {
             return false;
         }
         if let (Some(rect), Some(at)) = (visible.as_mut(), coordinates(index).filter(|_| laid_out)) {

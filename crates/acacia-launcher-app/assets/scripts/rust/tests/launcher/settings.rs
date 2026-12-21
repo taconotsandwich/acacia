@@ -11,21 +11,29 @@ use super::*;
 fn visible(fixture: &Fixture, id: &str) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
-    document.is_visible_at(document.resolve(fixture.element(id)).unwrap())
+    !document.is_hidden_at(
+        &fixture.app.world,
+        document.resolve(&fixture.app.world, fixture.element(id)).unwrap(),
+    )
 }
 
 /// Whether the label `id` is shown, and the text it shows.
 fn shown(fixture: &Fixture, id: &str) -> (bool, String) {
     let store = fixture.app.world.resource::<UIDocumentStore>();
-    let text = acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element(id));
+    let text = acacia_ui_mount::presentation_text(
+        &fixture.app.world,
+        store.get(fixture.canvas).unwrap(),
+        fixture.element(id),
+    );
     (visible(fixture, id), text.unwrap())
 }
 
 fn has_class(fixture: &Fixture, id: &str, class: &str) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
-    let node = document.resolve(fixture.element(id)).unwrap();
-    document.view().classes(node).iter().any(|name| name == class)
+    let node = document.resolve(&fixture.app.world, fixture.element(id)).unwrap();
+    let views = acacia_ui_mount::UIWorldViews::new(&fixture.app.world);
+    views.tree(document).classes(node).iter().any(|name| name == class)
 }
 
 fn native() -> &'static str {
@@ -107,7 +115,7 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
         let launcher = store.get(fixture.canvas).unwrap();
         for (id, label) in [("graphics-native", native()), ("graphics-wgpu", "wgpu")] {
             assert_eq!(
-                acacia_ui_mount::presentation_text(launcher, fixture.element(id)).unwrap(),
+                acacia_ui_mount::presentation_text(&fixture.app.world, launcher, fixture.element(id)).unwrap(),
                 label
             );
         }
@@ -356,23 +364,22 @@ fn settings_subpanel_details_collapse_and_expand_on_summary_click() {
     let summary = {
         let store = fixture.app.world.resource::<UIDocumentStore>();
         let document = store.get(fixture.canvas).unwrap();
-        let about = document.resolve(version).unwrap();
+        let views = acacia_ui_mount::UIWorldViews::new(&fixture.app.world);
+        let view = views.tree(document);
+        let about = document.resolve(&fixture.app.world, version).unwrap();
         let mut cursor = Some(about);
         let details = std::iter::from_fn(|| {
             let current = cursor?;
-            cursor = document.view().parent(current);
+            cursor = view.parent(current);
             Some(current)
         })
-        .find(|&node| document.view().node(node).tag == "details")
+        .find(|&node| view.tag(node) == "details")
         .expect("About subpanel is a <details>");
-        let sum = document
-            .view()
-            .children(details)
+        view.children(details)
             .iter()
             .copied()
-            .find(|&node| document.view().node(node).tag == "summary")
-            .expect("About subpanel has a <summary>");
-        document.identify(sum)
+            .find(|&node| view.tag(node) == "summary")
+            .expect("About subpanel has a <summary>")
     };
     fixture.click(summary);
     assert!(!fixture.shows(version), "clicking summary collapses the body");

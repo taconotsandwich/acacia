@@ -42,7 +42,7 @@ fn identity_is_the_handle_every_other_surface_uses() {
     let (mut world, entity) = input_canvas(ROLE_DOC, 200, 200);
     let tree = semantics(&mut world, entity);
     let handle = canvas(&world, entity)
-        .element_handle("greeting")
+        .element_handle(&world, "greeting")
         .expect("the document addresses this element");
 
     let greeting = node_index(&world, entity, "#greeting");
@@ -81,23 +81,21 @@ fn the_tree_is_derived_again_only_when_a_node_says_it_moved() {
     let (mut world, entity) = input_canvas(ROLE_DOC, 200, 200);
     ui_semantics_system(&mut world);
     assert!(
-        !canvas(&world, entity).any_dirty(DirtyFlags::SEMANTICS_DIRTY),
+        !canvas(&world, entity).any_dirty(&world, DirtyFlags::SEMANTICS_DIRTY),
         "the pass clears the damage it consumed"
     );
 
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).expect("the canvas is mounted");
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
         assert!(
-            !state.refresh_semantics(),
+            !state.refresh_semantics(world),
             "a settled canvas derives nothing again"
         );
 
         // A mounted write stales it, whatever else the write costs.
-        let greeting = state.find_authored_node("greeting").expect("authored");
-        assert_eq!(state.live_node_mut(greeting).unwrap().write_text("Goodbye"), Ok(true));
-        assert!(state.any_dirty(DirtyFlags::SEMANTICS_DIRTY));
-    }
+        let greeting = state.find_authored_node(world, "greeting").expect("authored");
+        assert_eq!(state.write_text_slot(world, greeting, "Goodbye"), Ok(true));
+        assert!(state.any_dirty(world, DirtyFlags::SEMANTICS_DIRTY));
+    });
 
     let tree = semantics(&mut world, entity);
     assert_eq!(named(&tree, "Goodbye").role, UISemanticRole::Label);

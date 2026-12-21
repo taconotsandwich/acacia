@@ -7,7 +7,8 @@ fn point(app: &App, entity: acacia_core::Entity, tree: &str, key: &str, local: &
     let document = store.get(entity).unwrap();
     let element = document
         .collection_item_handle(
-            document.element_handle(tree).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, tree).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
@@ -55,12 +56,17 @@ pub(super) fn lit_in(app: &App, entity: acacia_core::Entity, tree: &str, local: 
     let document = store.get(entity).unwrap();
     let row = document
         .collection_item_handle(
-            document.element_handle(tree).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, tree).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap();
-    document.style(document.resolve(row).unwrap()).background_color.r > 0.5
+    document
+        .style(&app.world, document.resolve(&app.world, row).unwrap())
+        .background_color
+        .r
+        > 0.5
 }
 
 #[test]

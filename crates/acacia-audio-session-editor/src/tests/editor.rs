@@ -14,8 +14,8 @@ use acacia_audio_session_editor::document::{AudioPanel, DocumentSession, PanelHo
 use acacia_editor_rs::native::{HostRequest, PresentationOperation, PresentationUIEvent};
 use acacia_editor_rs::ui::{
     AbiType, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBindingId, UICommandResult,
-    UICommandResultValue, UICommandResultValueData, UIDirectResult, UIDocumentInstanceId, UIElementId, UIEvent,
-    UIEventId, UIEventKey, UIEventPhase, UIEventRecord, UIMessage, UIMessageRootKind, UIMessageWriter, UIPointerButton,
+    UICommandResultValue, UICommandResultValueData, UIDirectResult, UIDocumentInstanceId, UIEvent, UIEventId,
+    UIEventKey, UIEventPhase, UIEventRecord, UIMessage, UIMessageRootKind, UIMessageWriter, UIPointerButton,
     UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPresentationCommandData, UIPropertyId,
     UIPropertyValueData, UIStringRef, UIUnitScalar, UIValue, UIValueData,
 };
@@ -117,14 +117,14 @@ impl Shown {
                         }
                     };
                     let slot = u64::try_from(index).unwrap() + 1;
-                    UICommandResultValue::new(UICommandResultValueData::Element(UIElementId::new(slot, 1)))
+                    UICommandResultValue::new(UICommandResultValueData::Element((1_u64 << 32) | slot))
                 }
             }
             UIPresentationCommandData::WriteControlProperty(set) if set.property == UIPropertyId::TEXT => {
                 let UIPropertyValueData::String(text) = set.value.data().unwrap() else {
                     panic!("text set as {:?}", set.value);
                 };
-                let index = usize::try_from(set.element.slot).unwrap() - 1;
+                let index = usize::try_from(set.element as u32).unwrap() - 1;
                 if self.refused.as_ref() == Some(&self.elements[index]) {
                     return Err(format!("The presentation cannot show '{}'", self.elements[index]));
                 }
@@ -441,7 +441,7 @@ fn pointer_wire(sequence: u64, event: UIEventKey, id: &str) -> PresentationUIEve
         1,
         sequence,
         1,
-        UIElementId::new(1, 1),
+        (1_u64 << 32) | 1,
         event,
         UIActionModifiers::EMPTY,
         UIActionPayload::new(UIActionPayloadData::Pointer(facts)),
@@ -477,7 +477,7 @@ fn text_wire(sequence: u64, id: &str, text: &str) -> PresentationUIEvent {
         1,
         sequence,
         1,
-        UIElementId::new(1, 1),
+        (1_u64 << 32) | 1,
         UIEventKey::input(UIPropertyId::TEXT),
         UIActionModifiers::EMPTY,
         UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text_ref))),

@@ -1,16 +1,18 @@
 use std::collections::HashMap;
 use std::ops::Deref;
 
+use acacia_core::Entity;
 use acacia_ecs::{Borrow, Resource, World};
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIElementId, UIEventId, UIEventKey,
-    UIEventPhase, UIPropertyId, UIValue,
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIEventId, UIEventKey, UIEventPhase,
+    UIPropertyId, UIValue,
 };
 use acacia_ui_paint::UIScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
 
 use crate::action_events::{UIActionSink, UIActionSource};
-use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::ecs_dom::{UITreeView, UIWorldViews};
+use crate::mounted::MountedUIInstance;
 
 pub mod accessibility;
 pub mod canvas_sync;
@@ -58,7 +60,7 @@ pub fn active_clock_scale(time: Option<&acacia_app::Time>, clock: acacia_core::C
 ///
 /// The z-index sort is stable, so siblings on the same layer keep the visual
 /// order the traversal handed them.
-pub fn for_each_child_in_paint_order(view: MountedDom<'_>, parent: u32, mut visit: impl FnMut(u32)) {
+pub fn for_each_child_in_paint_order(view: UITreeView<'_, '_>, parent: Entity, mut visit: impl FnMut(Entity)) {
     let children = view.visual_children(parent);
     let Some(&first) = children.first() else {
         return;
@@ -89,15 +91,15 @@ use crate::canvas_state::UIFontAssets;
 #[cfg(test)]
 use crate::css_loader::CascadingStyleSheets;
 #[cfg(test)]
-use crate::dom::DomTree;
-#[cfg(test)]
 use crate::geometry_cache::NodeGeometry;
 #[cfg(test)]
 use crate::mounted::UIDocumentStore;
 #[cfg(test)]
 use acacia_loader::AssetServer;
 #[cfg(test)]
-use acacia_text::{GlyphAtlas, ShapedText};
+use acacia_text::GlyphAtlas;
+#[cfg(test)]
+use acacia_ui_core::dom::DomTree;
 #[cfg(test)]
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 #[cfg(test)]
@@ -246,8 +248,8 @@ pub fn ui_frame_context(world: &World) -> impl Deref<Target = UIFrameContext> + 
 /// back out for a box the layout already placed. A world-space canvas is not a
 /// rectangle on any window and answers nothing, which is the same answer the
 /// pointer path gives it, and so does a node the layout has not placed.
-pub fn node_window_rect(world: &World, state: &crate::mounted::MountedUIInstance, node: u32) -> Option<[f32; 4]> {
-    let layout = state.layout_rect(node)?;
+pub fn node_window_rect(world: &World, state: &crate::mounted::MountedUIInstance, node: Entity) -> Option<[f32; 4]> {
+    let layout = state.layout_rect(world, node)?;
     let (placement, (layout_width, layout_height)) = canvas_window_frame(world, state)?;
     if layout_width <= 0.0 || layout_height <= 0.0 {
         return None;
@@ -281,9 +283,10 @@ pub fn canvas_window_frame(world: &World, state: &crate::mounted::MountedUIInsta
 /// accept.
 #[allow(clippy::too_many_arguments)]
 pub fn push_ui_event(
+    world: &World,
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     source: UIActionSource,
     window: WindowId,
     key: UIEventKey,
@@ -294,6 +297,7 @@ pub fn push_ui_event(
         return;
     };
     stream.push_mounted(
+        world,
         state,
         canvas,
         source,
@@ -304,14 +308,13 @@ pub fn push_ui_event(
     );
 }
 
-/// Publish one semantic action directly from `state`, avoiding ancestor
-/// snapshots on hot per-frame paths.
 #[allow(clippy::too_many_arguments)]
 pub fn push_node_event(
+    world: &World,
     stream: Option<&mut UIActionSink<'_>>,
     state: &MountedUIInstance,
-    canvas: acacia_core::Entity,
-    node: u32,
+    canvas: Entity,
+    node: Entity,
     window: WindowId,
     key: UIEventKey,
     modifiers: UIActionModifiers,
@@ -321,6 +324,7 @@ pub fn push_node_event(
         return;
     };
     stream.push_node(
+        world,
         state,
         canvas,
         node,
@@ -331,25 +335,19 @@ pub fn push_node_event(
     );
 }
 
-/// Publish what the box `node` took from a scroll, and leave it unsettled
-/// until it says it came to rest.
-///
-/// A wheel, a pan, a scrollbar, a stepping key and a scroll into view all end
-/// up here, so what reaches a consumer is the pixels a box moved by rather than
-/// the movement something asked of it -- and a programmatic scroll is reported
-/// the way a person's is, as every other programmatic move already is. Every
-/// box published here is followed by one `End` once nothing moves or holds
-/// it.
+#[allow(clippy::too_many_arguments)]
 pub fn push_scroll(
+    world: &World,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     state: &mut MountedUIInstance,
-    node: u32,
-    window: acacia_window::WindowId,
+    node: Entity,
+    window: WindowId,
     modifiers: UIActionModifiers,
     delta: [f32; 2],
 ) {
     push_node_event(
+        world,
         stream,
         state,
         canvas,
@@ -365,15 +363,14 @@ pub fn push_scroll(
     scroll::wheel::rest::moved(state, node);
 }
 
-/// Publish a control's live text edit (`input`). The text is copied into the
-/// producing frame's arena; a frame whose arena is full publishes no action
-/// rather than one naming bytes it does not hold.
+#[allow(clippy::too_many_arguments)]
 pub fn push_text_input(
+    world: &World,
     state: &MountedUIInstance,
     stream: &mut UIActionSink<'_>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     source: UIActionSource,
-    window: acacia_window::WindowId,
+    window: WindowId,
     modifiers: UIActionModifiers,
     text: &str,
 ) {
@@ -381,6 +378,7 @@ pub fn push_text_input(
         return;
     };
     push_ui_event(
+        world,
         state,
         Some(stream),
         canvas,
@@ -392,15 +390,14 @@ pub fn push_text_input(
     );
 }
 
-/// Publish a control's committed text (`change`). The text is copied into the
-/// producing frame's arena; a frame whose arena is full publishes no action
-/// rather than one naming bytes it does not hold.
+#[allow(clippy::too_many_arguments)]
 pub fn push_text_changed(
+    world: &World,
     state: &MountedUIInstance,
     stream: &mut UIActionSink<'_>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     source: UIActionSource,
-    window: acacia_window::WindowId,
+    window: WindowId,
     modifiers: UIActionModifiers,
     text: &str,
 ) {
@@ -408,6 +405,7 @@ pub fn push_text_changed(
         return;
     };
     push_ui_event(
+        world,
         state,
         Some(stream),
         canvas,
@@ -438,49 +436,45 @@ pub fn action_modifiers(facts: acacia_window::WindowKeyModifiers) -> UIActionMod
 impl UIActionSource {
     /// The target `node` of `instance` and its ancestor path from direct parent
     /// to root (excluding synthesized `<select>` picker nodes).
-    pub fn new(instance: &crate::mounted::MountedUIInstance, node: u32) -> Self {
-        let mut source = Self::addressed(instance, node);
-        source.ancestors = Self::ancestors_of(instance, node);
+    pub fn new(world: &World, instance: &MountedUIInstance, node: Entity) -> Self {
+        let mut source = Self::addressed(world, instance, node);
+        source.ancestors = Self::ancestors_of(world, instance, node);
         source
     }
 
-    pub(crate) fn ancestors_of(instance: &MountedUIInstance, node: u32) -> Vec<UIElementId> {
-        let view = instance.view();
+    pub(crate) fn ancestors_of(world: &World, instance: &MountedUIInstance, node: Entity) -> Vec<Entity> {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(instance);
         let mut ancestors = Vec::new();
-        let mut ancestor = view.live_node(node).and_then(|live| live.parent());
+        let mut ancestor = view.parent(node);
         while let Some(index) = ancestor {
-            let Some(live) = view.live_node(index) else {
+            if !view.is_live(index) {
                 break;
-            };
-            if !live.node().is_select_picker {
-                ancestors.push(instance.identify(index));
             }
-            ancestor = live.parent();
+            if !view.is_select_picker(index) {
+                ancestors.push(index);
+            }
+            ancestor = view.parent(index);
         }
         ancestors
     }
 
-    /// `node` of `instance` as the element a record is addressed to.
-    fn addressed(instance: &crate::mounted::MountedUIInstance, node: u32) -> Self {
-        let view = instance.view();
-        let authored = view.node(node);
+    fn addressed(world: &World, instance: &MountedUIInstance, node: Entity) -> Self {
         let collection = instance.projected_item(node).and_then(|(view_idx, item)| {
             let projection = instance.collections.projection(view_idx)?;
             let root = projection.mounted[item].1.root;
             Some((
-                instance.identify(instance.collection_views[view_idx].element),
-                view.live_node(root)?.state().item_key.clone()?,
+                instance.collection_views[view_idx].element,
+                world.get::<crate::components::UIElement>(root)?.item_key.clone()?,
             ))
         });
+        let authored_id = world
+            .get::<crate::components::UIElement>(node)
+            .and_then(|el| el.authored_id().map(str::to_owned))
+            .unwrap_or_default();
         Self {
             node,
-            element: instance.identify(node),
-            authored_id: authored
-                .local_id
-                .as_ref()
-                .or(authored.id.as_ref())
-                .cloned()
-                .unwrap_or_default(),
+            authored_id,
             collection,
             ancestors: Vec::new(),
         }

@@ -15,11 +15,7 @@ use acacia_ui_core::{CompiledUIDocument, DomTree};
 use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceId, UIImageSource};
 
 use super::{UIElementImage, UIElementImageRefusal, UIElementImages, set_element_image, ui_element_image_system};
-use crate::UIElementId;
 use crate::mounted::{MountedUIInstance, UIDocumentStore, UIHandleRefusal};
-
-/// The node of the one element the document holds.
-const IMAGE: u32 = 2;
 
 /// A body holding one image element.
 fn built() -> Arc<CompiledUIDocument> {
@@ -35,21 +31,28 @@ fn built() -> Arc<CompiledUIDocument> {
 struct Harness {
     world: World,
     canvas: Entity,
-    element: UIElementId,
+    node: Entity,
+    element: Entity,
 }
 
 impl Harness {
     fn new() -> Self {
         let mut world = World::new();
         let canvas = world.spawn();
-        let instance = MountedUIInstance::new(built(), None);
-        let element = instance.identify(IMAGE);
+        let instance = MountedUIInstance::mount(&mut world, canvas, built(), None);
+        let node = instance.query_selector(&world, "img").expect("document has an img");
+        let element = node;
         let mut store = UIDocumentStore::new();
         store.insert(canvas, instance);
         world.insert_resource(store);
         world.insert_resource(RenderTextureRegistry::new());
         world.insert_resource(RuntimeTextureRegistry::new());
-        Self { world, canvas, element }
+        Self {
+            world,
+            canvas,
+            node,
+            element,
+        }
     }
 
     fn target(&mut self, format: TextureFormat) -> u64 {
@@ -102,8 +105,11 @@ impl Harness {
     fn drawn(&self) -> Option<UIImageSource> {
         let store = self.world.resource::<UIDocumentStore>();
         let instance = store.get(self.canvas)?;
-        let node = instance.resolve(self.element).ok()?;
-        instance.view().live_node(node)?.state().image_source.clone()
+        let node = instance.resolve(&self.world, self.element).ok()?;
+        self.world
+            .get::<crate::components::UILayoutState>(node)?
+            .image_source
+            .clone()
     }
 
     fn source(&self) -> UIDynamicSourceId {
@@ -175,7 +181,7 @@ fn refusals_leave_the_element_as_it_was() {
     assert_eq!(harness.drawn(), None);
 
     let target = harness.target(TextureFormat::Rgba8UnormSrgb);
-    let stale = UIElementId::new(harness.element.slot, harness.element.generation + 1);
+    let stale = Entity::new(harness.element.index(), harness.element.generation() + 1);
     assert_eq!(
         set_element_image(
             &mut harness.world,
@@ -200,14 +206,10 @@ fn refusals_leave_the_element_as_it_was() {
 
     // An image something else attached stays.
     let attached = UIImageSource::Asset("catalog.png".to_owned());
-    harness
-        .world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(harness.canvas)
-        .expect("the canvas is mounted")
-        .live_node_mut(IMAGE)
-        .expect("image node is live")
-        .set_image_source(Some(attached.clone()));
+    let node = harness.node;
+    UIDocumentStore::with_instance_mut(&mut harness.world, harness.canvas, |world, instance| {
+        instance.set_image_source_slot(world, node, Some(attached.clone()));
+    });
     assert_eq!(harness.show(target), Err(UIElementImageRefusal::AlreadyAttached));
     assert_eq!(harness.set(None), Ok(()));
     assert_eq!(harness.drawn(), Some(attached));
@@ -239,13 +241,21 @@ fn a_source_does_not_outlive_its_canvas_or_its_element() {
     // script hands it an image again.
     assert_eq!(harness.show(target), Ok(()));
     let shown_before = harness.element;
-    let mut reloaded = MountedUIInstance::new(built(), None);
-    {
-        let store = harness.world.resource_mut::<UIDocumentStore>();
-        reloaded.adopt_identity_of(store.get(harness.canvas).expect("mounted"));
-        harness.element = reloaded.identify(IMAGE);
-        store.insert(harness.canvas, reloaded);
-    }
+    let prev_gen = harness
+        .world
+        .resource::<UIDocumentStore>()
+        .get(harness.canvas)
+        .expect("mounted")
+        .generation();
+    UIDocumentStore::unmount(&mut harness.world, harness.canvas);
+    let mut reloaded = MountedUIInstance::mount(&mut harness.world, harness.canvas, built(), None);
+    reloaded.generation = prev_gen + 1;
+    let new_node = reloaded
+        .query_selector(&harness.world, "img")
+        .expect("document has an img");
+    harness.node = new_node;
+    harness.element = new_node;
+    UIDocumentStore::mount(&mut harness.world, harness.canvas, reloaded);
     ui_element_image_system(&mut harness.world);
     assert_eq!(harness.sources(), 0);
     assert!(
@@ -260,21 +270,17 @@ fn a_source_does_not_outlive_its_canvas_or_its_element() {
 
     // Something else taking the element over takes it from the script.
     assert_eq!(harness.show(target), Ok(()));
-    harness
-        .world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(harness.canvas)
-        .expect("the canvas is mounted")
-        .live_node_mut(IMAGE)
-        .expect("image node is live")
-        .set_image_source(None);
+    let node = harness.node;
+    UIDocumentStore::with_instance_mut(&mut harness.world, harness.canvas, |world, instance| {
+        instance.set_image_source_slot(world, node, None);
+    });
     ui_element_image_system(&mut harness.world);
     assert_eq!(harness.sources(), 0);
     assert_eq!(harness.shown(), None);
 
     // Unmounting lets go of everything the canvas showed.
     assert_eq!(harness.show(target), Ok(()));
-    harness.world.resource_mut::<UIDocumentStore>().remove(harness.canvas);
+    UIDocumentStore::unmount(&mut harness.world, harness.canvas);
     ui_element_image_system(&mut harness.world);
     assert_eq!(harness.sources(), 0);
     assert_eq!(harness.shown(), None);

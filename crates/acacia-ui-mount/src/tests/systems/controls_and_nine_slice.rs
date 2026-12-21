@@ -4,7 +4,11 @@
 #[test]
 fn native_control_state_resets_on_document_reload() {
     let doc = crate::test_support::document(TOGGLE_DOC);
+    let mut world = World::new();
+    let canvas_entity = world.spawn();
     let mut state = build_canvas_state_from_doc(
+        &mut world,
+        canvas_entity,
         &doc,
         None,
         UICanvasBuildConfig {
@@ -27,28 +31,33 @@ fn native_control_state_resets_on_document_reload() {
     );
 
     // Simulate runtime interaction: the toggle is checked, an input focused.
-    let t = state.dom().query_selector("#t").unwrap();
-    state.live_node_mut(t).unwrap().set_value("checked", "true");
+    let t = state.query_selector(&world, "#t").unwrap();
+    state.set_value_slot(&mut world, t, "checked", "true");
     state.focused_node = Some(t);
-    state.live_node_mut(t).unwrap().text_field_mut().apply(
-        "abc",
-        acacia_text::TextFieldPolicy::default(),
-        acacia_text::TextFieldOp::SelectAll,
-    );
+    world
+        .get_component_mut::<crate::components::UIControlState>(t)
+        .unwrap()
+        .text_field
+        .get_or_insert_with(acacia_text::TextFieldState::default)
+        .apply(
+            "abc",
+            acacia_text::TextFieldPolicy::default(),
+            acacia_text::TextFieldOp::SelectAll,
+        );
 
     // Reloading from a document whose content differs remounts the canvas, and
     // the new mount starts from what the author wrote.
     let reloaded =
         crate::test_support::document(&TOGGLE_DOC.replace("</body>", "<div id=\"added\"></div></body>"));
-    let _ = replace_canvas_state_document(&mut state, &reloaded);
-    let t = state.dom().query_selector("#t").unwrap();
+    let _ = replace_canvas_state_document(&mut world, &mut state, &reloaded);
+    let t = state.query_selector(&world, "#t").unwrap();
     assert!(
-        !state.is_checked(t),
+        !state.is_checked(&world, t),
         "reload should reset runtime checked state to authored"
     );
     assert_eq!(state.focused_node, None, "reload should clear focus");
     assert_eq!(
-        state.selection().caret(),
+        state.selection(&world).caret(),
         0,
         "reload should reset the caret"
     );

@@ -4,13 +4,13 @@ use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent};
 
-fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 4] {
+fn rect(app: &App, entity: acacia_core::Entity, element: acacia_core::Entity) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
-fn property(app: &App, entity: acacia_core::Entity) -> acacia_ui_api::UIElementId {
+fn property(app: &App, entity: acacia_core::Entity) -> acacia_core::Entity {
     item(
         app,
         entity,
@@ -52,7 +52,7 @@ fn type_property(app: &mut App, entity: acacia_core::Entity, value: &str) {
     type_at(app, [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0], value);
     let store = app.world.resource::<UIDocumentStore>();
     assert_eq!(
-        acacia_ui_mount::presentation_text(store.get(entity).unwrap(), field).unwrap(),
+        acacia_ui_mount::presentation_text(&app.world, store.get(entity).unwrap(), field).unwrap(),
         value
     );
 }
@@ -117,7 +117,7 @@ fn an_unselected_node_carries_the_selection_border_while_it_is_dragged() {
     let border = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let style = document.style(document.resolve(node).unwrap());
+        let style = document.style(&app.world, document.resolve(&app.world, node).unwrap());
         let color = style.border_color.top;
         (
             format!("{:?}", style.border_width.left),
@@ -202,7 +202,7 @@ fn graph_property_drafts_commit_on_enter_or_blur_and_reject_invalid_values() {
     assert_eq!(std::fs::read(&source).unwrap(), after);
     let store = app.world.resource::<UIDocumentStore>();
     assert_eq!(
-        acacia_ui_mount::presentation_text(store.get(entity).unwrap(), property(&app, entity)).unwrap(),
+        acacia_ui_mount::presentation_text(&app.world, store.get(entity).unwrap(), property(&app, entity)).unwrap(),
         "0.75"
     );
     drop(store);
@@ -245,7 +245,7 @@ fn graph_property_cancel_and_stale_revision_do_not_author_drafts() {
     assert_eq!(std::fs::read(&source).unwrap(), external);
     let store = app.world.resource::<UIDocumentStore>();
     assert_eq!(
-        acacia_ui_mount::presentation_text(store.get(entity).unwrap(), property(&app, entity)).unwrap(),
+        acacia_ui_mount::presentation_text(&app.world, store.get(entity).unwrap(), property(&app, entity)).unwrap(),
         "0.2"
     );
     drop(store);
@@ -269,7 +269,7 @@ fn graph_vector_channel_shows_the_document_value_once_a_stale_draft_is_dropped()
     );
     let text = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
-        acacia_ui_mount::presentation_text(store.get(entity).unwrap(), channel).unwrap()
+        acacia_ui_mount::presentation_text(&app.world, store.get(entity).unwrap(), channel).unwrap()
     };
     let shown = text(&app);
     let bounds = rect(&app, entity, channel);

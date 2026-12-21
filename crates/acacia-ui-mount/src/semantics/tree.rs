@@ -1,10 +1,13 @@
+use acacia_ecs::World;
+
 use super::UISemanticNode;
 use crate::MountedUIInstance;
+use crate::ecs_dom::UITreeView;
 
 /// A flattened visual row still belongs to its visible logical parent for AT.
-pub fn parents(state: &MountedUIInstance, nodes: &mut [UISemanticNode]) {
+pub fn parents(world: &World, view_dom: UITreeView<'_, '_>, state: &MountedUIInstance, nodes: &mut [UISemanticNode]) {
     for index in 0..nodes.len() {
-        let Some((view, item)) = state.tree_item(nodes[index].node) else {
+        let Some((view, item)) = state.tree_item(world, nodes[index].node) else {
             continue;
         };
         let projection = state.collections.projection(view).expect("projected tree");
@@ -12,11 +15,7 @@ pub fn parents(state: &MountedUIInstance, nodes: &mut [UISemanticNode]) {
         if nodes[index].node != root {
             continue;
         }
-        let view_dom = state.view();
-        let Some(live_root) = view_dom.live_node(root) else {
-            continue;
-        };
-        let Some(key) = live_root.state().item_key.as_ref() else {
+        let Some(key) = view_dom.item_key(root) else {
             continue;
         };
         let collection = state.collection_views[view].collection;
@@ -32,7 +31,7 @@ pub fn parents(state: &MountedUIInstance, nodes: &mut [UISemanticNode]) {
         let Some(parent_item) = projection.item_of(parent_key) else {
             continue;
         };
-        let parent = state.identify(projection.mounted[parent_item].1.root);
+        let parent = projection.mounted[parent_item].1.root;
         let Some(parent_index) = nodes.iter().position(|node| node.id == parent) else {
             continue;
         };

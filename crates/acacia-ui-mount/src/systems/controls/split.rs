@@ -1,29 +1,30 @@
-use crate::{
-    geometry_cache::NodeGeometry,
-    mounted::{MountedDom, MountedUIInstance},
-};
-use acacia_core::Rect;
+use acacia_core::{Entity, Rect};
+use acacia_ecs::World;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_style::{LengthPercentage, LengthPercentageAuto};
 
+use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order};
+use crate::geometry_cache::NodeGeometry;
+use crate::mounted::MountedUIInstance;
+
 pub const THICKNESS: f32 = 6.0;
 
-pub fn is_split(view: MountedDom<'_>, node: u32) -> bool {
-    view.node(node).tag == "acacia-split-view"
+pub fn is_split(view: UITreeView<'_, '_>, node: Entity) -> bool {
+    view.tag(node) == "acacia-split-view"
 }
-pub fn axis(view: MountedDom<'_>, node: u32) -> usize {
+pub fn axis(view: UITreeView<'_, '_>, node: Entity) -> usize {
     usize::from(view.value(node, "aria-orientation") == Some("vertical"))
 }
-pub fn expanded(view: MountedDom<'_>, node: u32) -> bool {
+pub fn expanded(view: UITreeView<'_, '_>, node: Entity) -> bool {
     view.value(node, "open") != Some("false")
 }
 
-pub fn panes(view: MountedDom<'_>, owner: u32) -> Option<[u32; 2]> {
+pub fn panes(view: UITreeView<'_, '_>, owner: Entity) -> Option<[Entity; 2]> {
     let nodes = view
         .children(owner)
         .iter()
         .copied()
-        .filter(|&node| view.node(node).is_element())
+        .filter(|&node| view.is_element(node))
         .collect::<Vec<_>>();
     nodes.try_into().ok()
 }
@@ -31,7 +32,7 @@ pub fn panes(view: MountedDom<'_>, owner: u32) -> Option<[u32; 2]> {
 /// The declarations a pane of `owner` keeps in its `style` attribute after
 /// the authored ones: its share of the split, in pixels once layout has
 /// settled it (`basis`), and what a collapsed first pane gives up.
-fn pane_style(view: MountedDom<'_>, owner: u32, pane: u32, basis: Option<f32>) -> Option<String> {
+fn pane_style(view: UITreeView<'_, '_>, owner: Entity, pane: Entity, basis: Option<f32>) -> Option<String> {
     let [first, _] = panes(view, owner)?;
     let is_first = pane == first;
     let ratio = super::control_value(view, owner);
@@ -58,14 +59,20 @@ fn pane_style(view: MountedDom<'_>, owner: u32, pane: u32, basis: Option<f32>) -
 
 /// Write each pane of the split `owner` its share, as the ratio the split
 /// holds.
-pub(crate) fn sync_panes(state: &mut MountedUIInstance, owner: u32) {
-    let Some(panes) = panes(state.view(), owner) else {
-        return;
+pub(crate) fn sync_panes(world: &mut World, state: &mut MountedUIInstance, owner: Entity) {
+    let styles: Vec<(Entity, String)> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let Some(panes) = panes(view, owner) else {
+            return;
+        };
+        panes
+            .into_iter()
+            .filter_map(|pane| Some((pane, pane_style(view, owner, pane, None)?)))
+            .collect()
     };
-    for pane in panes {
-        if let Some(css) = pane_style(state.view(), owner, pane, None) {
-            state.write_engine_style(pane, &css);
-        }
+    for (pane, css) in styles {
+        state.write_engine_style(world, pane, &css);
     }
 }
 
@@ -73,29 +80,34 @@ fn resolve(length: LengthPercentageAuto, extent: f32, auto: f32) -> f32 {
     length.resolve_definite(extent).unwrap_or(auto)
 }
 
-fn extent(state: &MountedUIInstance, owner: u32) -> Option<f32> {
-    let id = state.view().live_node(owner)?.state().taffy_node?;
+fn extent(view: UITreeView<'_, '_>, state: &MountedUIInstance, owner: Entity) -> Option<f32> {
+    let id = view.taffy_node(owner)?;
     let (width, height) = state.layout_tree.content_box(id);
-    Some(([width, height][axis(state.view(), owner)] - THICKNESS).max(0.0))
+    Some(([width, height][axis(view, owner)] - THICKNESS).max(0.0))
 }
 
-pub fn range(state: &MountedUIInstance, owner: u32) -> (f32, f32) {
-    let (mut min, mut max) = super::control_range(state.view(), owner);
+pub fn range(world: &World, state: &MountedUIInstance, owner: Entity) -> (f32, f32) {
+    let views = UIWorldViews::new(world);
+    range_in(views.tree(state), state, owner)
+}
+
+fn range_in(view: UITreeView<'_, '_>, state: &MountedUIInstance, owner: Entity) -> (f32, f32) {
+    let (mut min, mut max) = super::control_range(view, owner);
     min = min.clamp(0.0, 1.0);
     max = max.clamp(min, 1.0);
-    if !expanded(state.view(), owner) {
+    if !expanded(view, owner) {
         return (min, max);
     }
-    let Some(length) = extent(state, owner).filter(|&length| length > 0.0) else {
+    let Some(length) = extent(view, state, owner).filter(|&length| length > 0.0) else {
         return (min, max);
     };
-    let Some([first, second]) = panes(state.view(), owner) else {
+    let Some([first, second]) = panes(view, owner) else {
         return (min, max);
     };
-    let axis = axis(state.view(), owner);
-    let bound = |node: u32| {
-        let s = state.style(node);
-        if axis == 0 {
+    let ax = axis(view, owner);
+    let bound = |node: Entity| {
+        let s = view.style(node);
+        if ax == 0 {
             (s.min_width, s.max_width)
         } else {
             (s.min_height, s.max_height)
@@ -103,8 +115,8 @@ pub fn range(state: &MountedUIInstance, owner: u32) -> (f32, f32) {
     };
     let (min_first, max_first) = bound(first);
     let (min_second, max_second) = bound(second);
-    let first_extra = box_extra(state, owner, first);
-    let second_extra = box_extra(state, owner, second);
+    let first_extra = box_extra(view, state, owner, first);
+    let second_extra = box_extra(view, state, owner, second);
     let low = ((resolve(min_first, length + THICKNESS, 0.0) + first_extra) / length)
         .max(1.0 - (resolve(max_second, length + THICKNESS, f32::INFINITY) + second_extra) / length);
     let high = ((resolve(max_first, length + THICKNESS, f32::INFINITY) + first_extra) / length)
@@ -114,19 +126,17 @@ pub fn range(state: &MountedUIInstance, owner: u32) -> (f32, f32) {
     (min, max)
 }
 
-fn box_extra(state: &MountedUIInstance, owner: u32, pane: u32) -> f32 {
-    let style = state.style(pane);
+fn box_extra(view: UITreeView<'_, '_>, state: &MountedUIInstance, owner: Entity, pane: Entity) -> f32 {
+    let style = view.style(pane);
     if style.box_sizing == acacia_ui_style::BoxSizing::BorderBox {
         return 0.0;
     }
-    let width = state
-        .view()
-        .live_node(owner)
-        .and_then(|live| live.state().taffy_node)
+    let width = view
+        .taffy_node(owner)
         .map(|id| state.layout_tree.content_box(id).0)
         .unwrap_or(0.0);
     let resolve = |value: LengthPercentage| value.resolve(width);
-    if axis(state.view(), owner) == 0 {
+    if axis(view, owner) == 0 {
         resolve(style.padding.left)
             + resolve(style.padding.right)
             + resolve(style.border_width.left)
@@ -139,36 +149,40 @@ fn box_extra(state: &MountedUIInstance, owner: u32, pane: u32) -> f32 {
     }
 }
 
-pub fn set_value(state: &mut MountedUIInstance, owner: u32, wanted: f32) -> Option<f32> {
-    if !wanted.is_finite() {
+pub fn set_value(world: &mut World, state: &mut MountedUIInstance, owner: Entity, wanted: f32) -> Option<f32> {
+    if !wanted.is_finite() || !world.is_alive(owner) {
         return None;
     }
-    let (min, max) = range(state, owner);
+    let (min, max) = range(world, state, owner);
     let value = wanted.clamp(min, max);
     let formatted = acacia_ui_controls::format_canonical(value);
-    let mut live = state.live_node_mut(owner)?;
-    let changed = live.set_value("open", "true");
-    let changed = live.set_value("value", &formatted) || changed;
+    let changed = state.set_value_slot(world, owner, "open", "true");
+    let changed = state.set_value_slot(world, owner, "value", &formatted) || changed;
     changed.then_some(value)
 }
 
-pub(crate) fn value_changed(state: &mut MountedUIInstance, owner: u32, name: &str) {
-    if !is_split(state.view(), owner) || !matches!(name, "value" | "open" | "aria-orientation" | "min" | "max") {
+pub(crate) fn value_changed(world: &mut World, state: &mut MountedUIInstance, owner: Entity, name: &str) {
+    let is_split_view = {
+        let views = UIWorldViews::new(world);
+        is_split(views.tree(state), owner)
+    };
+    if !is_split_view || !matches!(name, "value" | "open" | "aria-orientation" | "min" | "max") {
         return;
     }
-    sync_panes(state, owner);
-    if let Some(mut live) = state.live_node_mut(owner) {
-        live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
-    }
-    if !expanded(state.view(), owner)
-        && let (Some([first, _]), Some(focused)) = (panes(state.view(), owner), state.focused_node)
-        && crate::systems::focus::contains(state.view(), first, focused)
-    {
-        crate::systems::focus::seat_focus(state, Some(owner), state.focus_modality);
+    sync_panes(world, state, owner);
+    state.mark_dirty_slot(world, owner, DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
+    let move_focus = state.focused_node.is_some_and(|focused| {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        !expanded(view, owner)
+            && panes(view, owner).is_some_and(|[first, _]| crate::systems::focus::contains(view, first, focused))
+    });
+    if move_focus {
+        crate::systems::focus::seat_focus(world, state, Some(owner), state.focus_modality);
     }
 }
 
-pub fn shown(view: MountedDom<'_>, node: u32) -> bool {
+pub fn shown(view: UITreeView<'_, '_>, node: Entity) -> bool {
     let mut current = node;
     while let Some(parent) = view.parent(current) {
         if is_split(view, parent)
@@ -184,55 +198,70 @@ pub fn shown(view: MountedDom<'_>, node: u32) -> bool {
 
 // A resized container may narrow the legal ratio. Resolve that one value
 // before the layout pass finishes so callers and separator geometry agree.
-pub fn settle(state: &mut MountedUIInstance) -> bool {
+pub fn settle(world: &mut World, state: &mut MountedUIInstance) -> bool {
     let mut changed = false;
-    let mut cursor = 0u32;
-    while let Some(owner) = state.next_live_index(cursor) {
-        cursor = owner + 1;
-        if !is_split(state.view(), owner) {
-            continue;
-        }
-        let current = super::control_value(state.view(), owner);
-        let (min, max) = range(state, owner);
-        let desired = if expanded(state.view(), owner) {
-            current.clamp(min, max)
-        } else {
-            0.0
-        };
-        if (current - desired).abs() > 0.00001
-            && let Some(mut live) = state.live_node_mut(owner)
-        {
-            changed |= live.set_value("value", &acacia_ui_controls::format_canonical(desired));
-        }
-        let Some(length) = extent(state, owner) else {
-            continue;
-        };
-        let Some(panes) = panes(state.view(), owner) else {
-            continue;
-        };
-        for (index, pane) in panes.into_iter().enumerate() {
-            let fraction = if index == 0 { desired } else { 1.0 - desired };
-            let basis = (length * fraction - box_extra(state, owner, pane)).max(0.0);
-            let held = state.style(pane);
-            if matches!(held.flex_basis, LengthPercentageAuto::Px(held) if (held - basis).abs() < 0.0001)
-                && held.flex_grow == 0.0
-                && held.flex_shrink == 0.0
-            {
+    for owner in collect_pre_order(world, state.root()) {
+        let desired_update = {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            if !is_split(view, owner) {
                 continue;
             }
-            let Some(css) = pane_style(state.view(), owner, pane, Some(basis)) else {
+            let current = super::control_value(view, owner);
+            let (min, max) = range_in(view, state, owner);
+            let desired = if expanded(view, owner) {
+                current.clamp(min, max)
+            } else {
+                0.0
+            };
+            ((current - desired).abs() > 0.00001)
+                .then_some(desired)
+                .map(|d| (d, desired))
+                .or(Some((f32::NAN, desired)))
+        };
+        let Some((write_val, desired)) = desired_update else {
+            continue;
+        };
+        if !write_val.is_nan() {
+            changed |= state.set_value_slot(world, owner, "value", &acacia_ui_controls::format_canonical(write_val));
+        }
+        let pane_updates: Vec<(Entity, String)> = {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            let Some(length) = extent(view, state, owner) else {
                 continue;
             };
-            changed |= state.write_engine_style(pane, &css);
+            let Some(panes) = panes(view, owner) else {
+                continue;
+            };
+            panes
+                .into_iter()
+                .enumerate()
+                .filter_map(|(index, pane)| {
+                    let fraction = if index == 0 { desired } else { 1.0 - desired };
+                    let basis = (length * fraction - box_extra(view, state, owner, pane)).max(0.0);
+                    let held = view.style(pane);
+                    if matches!(held.flex_basis, LengthPercentageAuto::Px(held) if (held - basis).abs() < 0.0001)
+                        && held.flex_grow == 0.0
+                        && held.flex_shrink == 0.0
+                    {
+                        return None;
+                    }
+                    Some((pane, pane_style(view, owner, pane, Some(basis))?))
+                })
+                .collect()
+        };
+        for (pane, css) in pane_updates {
+            changed |= state.write_engine_style(world, pane, &css);
         }
     }
     changed
 }
 
-pub fn separator(view: MountedDom<'_>, tree: &LayoutTree, owner: u32, rect: Rect) -> Option<[f32; 4]> {
+pub fn separator(view: UITreeView<'_, '_>, tree: &LayoutTree, owner: Entity, rect: Rect) -> Option<[f32; 4]> {
     let [first, second] = panes(view, owner)?;
-    let first = tree.layout(view.live_node(first)?.state().taffy_node?);
-    let second = tree.layout(view.live_node(second)?.state().taffy_node?);
+    let first = tree.layout(view.taffy_node(first)?);
+    let second = tree.layout(view.taffy_node(second)?);
     Some(if axis(view, owner) == 0 {
         [
             rect.x + first.x + first.width,
@@ -251,9 +280,9 @@ pub fn separator(view: MountedDom<'_>, tree: &LayoutTree, owner: u32, rect: Rect
 }
 
 pub fn append(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     tree: &LayoutTree,
-    owner: u32,
+    owner: Entity,
     rect: Rect,
     opacity: f32,
     geometry: &mut NodeGeometry,

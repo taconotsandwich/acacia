@@ -7,27 +7,27 @@ pub(super) fn a_rule_under_a_condition_reaches_only_the_surfaces_that_answer_it(
 
 #[test]
 fn only_the_elements_a_flipped_rule_matches_are_read_again() {
-    let mut state = build_test_state(&conditional_document(), None);
-    resolve_styles_for_canvas(&mut state, surface(800.0, 600.0), 0.0);
+    let (mut world, mut state) = build_test_state(&conditional_document(), None);
+    resolve_styles_for_canvas(&mut world, &mut state, surface(800.0, 600.0), 0.0);
 
-    let responsive = element(&state, "#responsive");
-    let touch = element(&state, "#touch");
-    let fixed = element(&state, "#fixed");
-    poison(&mut state, &[responsive, touch, fixed]);
-    resolve_styles_for_canvas(&mut state, surface(400.0, 600.0), 0.0);
+    let responsive = element(&world, &state, "#responsive");
+    let touch = element(&world, &state, "#touch");
+    let fixed = element(&world, &state, "#fixed");
+    poison(&mut world, &mut state, &[responsive, touch, fixed]);
+    resolve_styles_for_canvas(&mut world, &mut state, surface(400.0, 600.0), 0.0);
 
     assert_eq!(
-        width_of(&state, responsive),
+        width_of(&world, &state, responsive),
         LengthPercentageAuto::Px(10.0),
         "the element a flipped rule matches is read again"
     );
     assert_eq!(
-        width_of(&state, touch),
+        width_of(&world, &state, touch),
         LengthPercentageAuto::Px(42.0),
         "an element whose condition reads a fact that did not move is left alone"
     );
     assert_eq!(
-        width_of(&state, fixed),
+        width_of(&world, &state, fixed),
         LengthPercentageAuto::Px(42.0),
         "and so is one no condition names"
     );
@@ -35,15 +35,15 @@ fn only_the_elements_a_flipped_rule_matches_are_read_again() {
 
 #[test]
 fn a_surface_that_flips_no_condition_reads_nothing_again() {
-    let mut state = build_test_state(&conditional_document(), None);
-    resolve_styles_for_canvas(&mut state, surface(800.0, 600.0), 0.0);
+    let (mut world, mut state) = build_test_state(&conditional_document(), None);
+    resolve_styles_for_canvas(&mut world, &mut state, surface(800.0, 600.0), 0.0);
 
-    let responsive = element(&state, "#responsive");
-    poison(&mut state, &[responsive]);
-    resolve_styles_for_canvas(&mut state, surface(1000.0, 600.0), 0.0);
+    let responsive = element(&world, &state, "#responsive");
+    poison(&mut world, &mut state, &[responsive]);
+    resolve_styles_for_canvas(&mut world, &mut state, surface(1000.0, 600.0), 0.0);
 
     assert_eq!(
-        width_of(&state, responsive),
+        width_of(&world, &state, responsive),
         LengthPercentageAuto::Px(42.0),
         "a viewport that stayed on the same side of every bound costs the document nothing"
     );
@@ -51,22 +51,22 @@ fn a_surface_that_flips_no_condition_reads_nothing_again() {
 
 #[test]
 fn a_preference_the_window_does_not_report_decides_a_condition() {
-    let mut state = build_test_state(&conditional_document(), None);
-    let touch = element(&state, "#touch");
+    let (mut world, mut state) = build_test_state(&conditional_document(), None);
+    let touch = element(&world, &state, "#touch");
     let coarse = MediaEnvironment {
         pointer: acacia_ui_style::PointerPrecision::Coarse,
         ..surface(400.0, 600.0)
     };
 
-    resolve_styles_for_canvas(&mut state, surface(400.0, 600.0), 0.0);
+    resolve_styles_for_canvas(&mut world, &mut state, surface(400.0, 600.0), 0.0);
     assert_eq!(
-        width_of(&state, touch),
+        width_of(&world, &state, touch),
         LengthPercentageAuto::Auto,
         "a fine pointer is what a surface that says nothing reports"
     );
 
-    resolve_styles_for_canvas(&mut state, coarse, 0.0);
-    assert_eq!(width_of(&state, touch), LengthPercentageAuto::Px(30.0));
+    resolve_styles_for_canvas(&mut world, &mut state, coarse, 0.0);
+    assert_eq!(width_of(&world, &state, touch), LengthPercentageAuto::Px(30.0));
 }
 
 #[test]
@@ -78,14 +78,14 @@ fn the_window_says_what_resolution_a_condition_reads() {
     let (world, entity) = input_canvas_scaled(markup, 400, 400, 1.0);
     let dense = node_index(&world, entity, "#dense");
     assert_eq!(
-        canvas(&world, entity).style(dense).width,
+        canvas(&world, entity).style(&world, dense).width,
         LengthPercentageAuto::Auto
     );
 
     let (world, entity) = input_canvas_scaled(markup, 800, 800, 2.0);
     let dense = node_index(&world, entity, "#dense");
     assert_eq!(
-        canvas(&world, entity).style(dense).width,
+        canvas(&world, entity).style(&world, dense).width,
         LengthPercentageAuto::Px(40.0),
         "a window that draws two physical pixels per layout pixel answers `2dppx`"
     );
@@ -106,7 +106,7 @@ fn the_pointer_the_application_reports_reaches_the_cascade() {
     ui_style_resolution_system(&mut world);
 
     assert_eq!(
-        canvas(&world, entity).style(touch).width,
+        canvas(&world, entity).style(&world, touch).width,
         LengthPercentageAuto::Px(30.0),
         "a preference stated after the first frame restyles what it decides"
     );
@@ -121,7 +121,7 @@ fn color_scheme_preference_reaches_the_cascade_and_restyles_on_change() {
     let (mut world, entity) = input_canvas(markup, 400, 400);
     let panel = node_index(&world, entity, "#panel");
     assert_eq!(
-        canvas(&world, entity).style(panel).width,
+        canvas(&world, entity).style(&world, panel).width,
         LengthPercentageAuto::Px(10.0)
     );
 
@@ -132,7 +132,7 @@ fn color_scheme_preference_reaches_the_cascade_and_restyles_on_change() {
     ui_style_resolution_system(&mut world);
 
     assert_eq!(
-        canvas(&world, entity).style(panel).width,
+        canvas(&world, entity).style(&world, panel).width,
         LengthPercentageAuto::Px(50.0)
     );
 }
@@ -150,7 +150,7 @@ fn window_theme_drives_prefers_color_scheme_and_restyles_on_change() {
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     assert_eq!(
-        canvas(&world, entity).style(panel).width,
+        canvas(&world, entity).style(&world, panel).width,
         LengthPercentageAuto::Px(50.0)
     );
 
@@ -158,7 +158,7 @@ fn window_theme_drives_prefers_color_scheme_and_restyles_on_change() {
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     assert_eq!(
-        canvas(&world, entity).style(panel).width,
+        canvas(&world, entity).style(&world, panel).width,
         LengthPercentageAuto::Px(10.0)
     );
 
@@ -167,7 +167,7 @@ fn window_theme_drives_prefers_color_scheme_and_restyles_on_change() {
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     assert_eq!(
-        canvas(&world, entity).style(panel).width,
+        canvas(&world, entity).style(&world, panel).width,
         LengthPercentageAuto::Px(10.0)
     );
 }
@@ -183,8 +183,8 @@ fn each_window_answers_prefers_color_scheme_from_its_own_theme() {
     let doc = crate::test_support::document(markup);
     let mut config = UICanvasBuildConfig::from_state(world.resource::<UIDocumentStore>().get(primary_entity).unwrap());
     config.target_window = second_window;
-    let second_state = build_canvas_state_from_doc(&doc, None, config);
     let second_entity = world.spawn();
+    let second_state = build_canvas_state_from_doc(&mut world, second_entity, &doc, None, config);
     world
         .resource_mut::<UIDocumentStore>()
         .insert(second_entity, second_state);
@@ -210,11 +210,11 @@ fn each_window_answers_prefers_color_scheme_from_its_own_theme() {
     let primary_panel = node_index(&world, primary_entity, "#panel");
     let second_panel = node_index(&world, second_entity, "#panel");
     assert_eq!(
-        canvas(&world, primary_entity).style(primary_panel).width,
+        canvas(&world, primary_entity).style(&world, primary_panel).width,
         LengthPercentageAuto::Px(50.0)
     );
     assert_eq!(
-        canvas(&world, second_entity).style(second_panel).width,
+        canvas(&world, second_entity).style(&world, second_panel).width,
         LengthPercentageAuto::Px(10.0)
     );
 }

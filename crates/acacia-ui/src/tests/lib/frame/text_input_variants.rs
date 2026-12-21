@@ -32,8 +32,8 @@ fn password_concealment_keeps_source_caret_and_semantic_value_separate() {
     let doc = variant_document(r#"<input id="f" type="password" placeholder="Password">"#);
     let (mut world, entity, input) = field_holding(&doc, "a世e\u{301}");
     assert_eq!(field_text(&world, entity, input), "a世e\u{301}");
-    assert_eq!(canvas(&world, entity).shaped_text_keys[&input].text, "•••");
-    let semantics = canvas(&world, entity).derive_semantics();
+    assert_eq!(canvas(&world, entity).shaped_text_key(&world, input).unwrap().text, "•••");
+    let semantics = canvas(&world, entity).derive_semantics(&world);
     let field = semantics
         .nodes
         .iter()
@@ -53,7 +53,7 @@ fn password_concealment_keeps_source_caret_and_semantic_value_separate() {
         .position[0];
     tap_keys(&mut world, &[], &["End"]);
     pointer_frame(&mut world, [x, 14.0], &["LeftButton"]);
-    assert_eq!(canvas(&world, entity).selection().caret(), 4);
+    assert_eq!(canvas(&world, entity).selection(&world).caret(), 4);
     assert_eq!(field_text(&world, entity, input), "a世e\u{301}");
 }
 
@@ -67,14 +67,14 @@ fn textarea_enter_edits_and_control_enter_submits_the_multiline_value() {
     assert_eq!(field_text(&world, entity, input), "first\nsecond");
     assert_eq!(action_count(&world, cursor, (UIEventId::Submit, UIEventPhase::End)), 0);
     placeholder_frame(&mut world);
-    let first_line = canvas(&world, entity).shaped_text[&input].lines[0].top;
+    let first_line = canvas(&world, entity).shaped_text(&world, input).unwrap().lines[0].top;
     let caret = control_rects(&world, entity, input)
         .last()
         .unwrap()
         .position;
     assert!(caret[1] > first_line);
     tap_keys(&mut world, &[], &["ArrowUp"]);
-    assert_eq!(canvas(&world, entity).selection().caret(), 5);
+    assert_eq!(canvas(&world, entity).selection(&world).caret(), 5);
     tap_keys(&mut world, &["ControlLeft"], &["Enter"]);
     assert_eq!(action_count(&world, cursor, (UIEventId::Submit, UIEventPhase::End)), 1);
     assert_eq!(field_text(&world, entity, input), "first\nsecond");
@@ -90,7 +90,7 @@ fn multiline_caret_hit_testing_uses_each_visual_lines_alignment() {
         .position;
     tap_keys(&mut world, &[], &["Home"]);
     pointer_frame(&mut world, [caret[0], caret[1] + 3.0], &["LeftButton"]);
-    assert_eq!(canvas(&world, entity).selection().caret(), "MMMM\nx".len());
+    assert_eq!(canvas(&world, entity).selection(&world).caret(), "MMMM\nx".len());
 }
 
 #[test]
@@ -116,17 +116,14 @@ fn numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface()
     tap_keys(&mut world, &[], &["Enter"]);
     assert_eq!(field_text(&world, entity, input), "10");
     assert_eq!(action_count(&world, cursor, (UIEventId::Submit, UIEventPhase::End)), 1);
-    let handle = canvas(&world, entity).identify(input);
-    let state = world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap();
-    assert_eq!(
-        acacia_ui_mount::set_presentation_number(state, handle, -99.0),
-        Ok(true)
-    );
-    assert_eq!(state.direct_text_content(input).as_deref(), Some("-2"));
-    assert_eq!(acacia_ui_mount::presentation_number(state, handle), Ok(-2.0));
+    with_canvas_mut(&mut world, entity, |world, state| {
+        assert_eq!(
+            acacia_ui_mount::set_presentation_number(world, state, input, -99.0),
+            Ok(true)
+        );
+        assert_eq!(state.direct_text_content(world, input).as_deref(), Some("-2"));
+        assert_eq!(acacia_ui_mount::presentation_number(world, state, input), Ok(-2.0));
+    });
 }
 
 #[test]

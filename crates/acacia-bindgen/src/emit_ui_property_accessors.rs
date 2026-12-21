@@ -106,7 +106,7 @@ fn emit_getter(out: &mut String, row: &UIStateProperty, kind: &KindSurface, opti
     if optional {
         let _ = write!(
             out,
-            "    public bool TryGet{name}(UIElementId element, out {read}? value)\n    {{\n        \
+            "    public bool TryGet{name}(Element element, out {read}? value)\n    {{\n        \
              value = null;\n        \
              if (!TryGetControl(element, Control{name}, out UIPropertyValue? read)) return false;\n        \
              if (read is not {{ }} held) return true;\n        \
@@ -117,7 +117,7 @@ fn emit_getter(out: &mut String, row: &UIStateProperty, kind: &KindSurface, opti
     } else {
         let _ = write!(
             out,
-            "    public bool TryGet{name}(UIElementId element, out {read} value)\n    {{\n        \
+            "    public bool TryGet{name}(Element element, out {read} value)\n    {{\n        \
              value = {empty};\n        \
              return TryGetControl(element, Control{name}, out UIPropertyValue? read)\n            \
              && read is {{ }} held && held.{reader}(out value);\n    }}\n"
@@ -142,7 +142,7 @@ fn emit_setter(out: &mut String, row: &UIStateProperty, kind: &KindSurface, opti
     if optional {
         let _ = write!(
             out,
-            "    public bool TrySet{name}(UIElementId element, {write}? value) =>\n        \
+            "    public bool TrySet{name}(Element element, {write}? value) =>\n        \
              value is {{ }} present\n            \
              ? TrySetControl(element, Control{name}, UIPropertyValue.{factory}(present))\n            \
              : TryClearControl(element, Control{name});\n"
@@ -150,7 +150,7 @@ fn emit_setter(out: &mut String, row: &UIStateProperty, kind: &KindSurface, opti
     } else {
         let _ = write!(
             out,
-            "    public bool TrySet{name}(UIElementId element, {write} value) =>\n        \
+            "    public bool TrySet{name}(Element element, {write} value) =>\n        \
              TrySetControl(element, Control{name}, UIPropertyValue.{factory}(value));\n"
         );
     }

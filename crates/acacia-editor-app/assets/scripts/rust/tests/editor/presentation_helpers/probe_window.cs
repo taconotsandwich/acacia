@@ -51,7 +51,7 @@ public sealed class PresentationProbeWindow : EditorWindow
             ui.TrySetBinding(UIBindingId.FromName("note-width"), new UIValue.Number(180));
             ui.TrySetClass(note, "tall", false);
             ui.TrySetState(note, ui.ResolveState("armed"), false);
-            ui.TrySetVisible(gain, false);
+            ui.TrySetHidden(gain, true);
             ui.ApplyCollectionDiff(Rows, [UICollectionChange.Clear()]);
         });
         gui.OnAction("probe-refused", action =>

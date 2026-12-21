@@ -15,7 +15,7 @@ struct Table {
 impl Table {
     fn new() -> Self {
         let mut tree = LayoutTree::new();
-        let root = tree.add_node(
+        let root = tree.add_test_node(
             computed_to_taffy(&ComputedStyle {
                 display: Display::Block,
                 width: LengthPercentageAuto::Px(800.0),
@@ -27,7 +27,7 @@ impl Table {
     }
 
     fn part(&mut self, parent: Option<taffy::NodeId>, style: ComputedStyle, spans: TableSpans) -> taffy::NodeId {
-        let node = self.tree.add_node(computed_to_taffy(&style), 0);
+        let node = self.tree.add_test_node(computed_to_taffy(&style), 0);
         self.tree.set_table_box(node, table_box(&style, spans));
         self.tree.add_child(parent.unwrap_or(self.root), node);
         node
@@ -57,7 +57,7 @@ impl Table {
     }
 
     fn block(&mut self, parent: taffy::NodeId, width: f32, height: f32) -> taffy::NodeId {
-        let block = self.tree.add_node(
+        let block = self.tree.add_test_node(
             computed_to_taffy(&ComputedStyle {
                 display: Display::Block,
                 width: LengthPercentageAuto::Px(width),
@@ -564,7 +564,7 @@ fn out_of_flow_child_inside_a_row_group_creates_no_anonymous_row() {
     let group = t.display(table, Display::TableRowGroup);
     let row = t.display(group, Display::TableRow);
     t.cell(row, 20.0, 20.0, TableSpans::default());
-    let abs = t.tree.add_node(
+    let abs = t.tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             position: Position::Absolute,
             width: LengthPercentageAuto::Px(10.0),

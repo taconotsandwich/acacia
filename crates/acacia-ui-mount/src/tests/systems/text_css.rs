@@ -22,17 +22,22 @@ fn box_text_decoration_and_underline_offset_propagate_to_mounted_text_nodes() {
     let ib = node_index(&world, entity, "#c");
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
+    let views = UIWorldViews::new(&world);
+    let tree = views.tree(state);
 
     for (id, span) in spans {
-        let text_node = state.dom().nodes[span as usize].children[0];
-        let text_style = state.style(text_node);
-        assert!(text_style.text_decoration_line.underline, "{id} text should inherit underline");
+        let text_node = tree.children(span)[0];
+        let text_style = state.style(&world, text_node);
+        assert!(
+            text_style.text_decoration_line.underline,
+            "{id} text should inherit underline"
+        );
         assert_eq!(
             text_style.text_decoration_color,
             acacia_ui_style::ColorOrCurrent::Color(acacia_core::Color::RED),
             "{id} text should keep ancestor decoration color"
         );
-        let shaped = state.shaped_text.get(&text_node).unwrap();
+        let shaped = state.shaped_text(&world, text_node).unwrap();
         let dec = shaped.lines[0].decorations[0];
         assert!(
             ((dec.underline_top - shaped.lines[0].y) - 6.0).abs() <= 0.01,
@@ -40,8 +45,8 @@ fn box_text_decoration_and_underline_offset_propagate_to_mounted_text_nodes() {
         );
     }
 
-    let ib_text = state.dom().nodes[ib as usize].children[0];
-    assert!(!state.style(ib_text).text_decoration_line.underline);
+    let ib_text = tree.children(ib)[0];
+    assert!(!state.style(&world, ib_text).text_decoration_line.underline);
 }
 
 #[test]
@@ -60,26 +65,28 @@ fn inline_block_container_honors_text_indent_and_justify_and_rtl_start() {
     let r = node_index(&world, entity, "#r");
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
+    let views = UIWorldViews::new(&world);
+    let tree = views.tree(state);
 
-    let j_rect = state.layout_rect(j).unwrap();
-    let r_rect = state.layout_rect(r).unwrap();
-    let first_span = state.dom().nodes[j as usize].children[0];
-    let first_text = state.dom().nodes[first_span as usize].children[0];
-    let first_rect = state.layout_rect(first_text).unwrap();
-    let first_shape = state.shaped_text.get(&first_text).unwrap();
+    let j_rect = state.layout_rect(&world, j).unwrap();
+    let r_rect = state.layout_rect(&world, r).unwrap();
+    let first_span = tree.children(j)[0];
+    let first_text = tree.children(first_span)[0];
+    let first_rect = state.layout_rect(&world, first_text).unwrap();
+    let first_shape = tree.shaped_text(first_text).unwrap();
     let first_glyph_x = (first_rect.x - j_rect.x) + first_shape.lines[0].glyphs[0].layout_x;
     assert!(
         (first_glyph_x - 24.0).abs() <= 0.5,
         "line 0 should start at 24px text-indent, got {first_glyph_x}"
     );
     let first_line_y = first_rect.y + first_shape.lines[0].top;
-    let max_line0_right = state.dom().nodes[j as usize]
-        .children
+    let max_line0_right = tree
+        .children(j)
         .iter()
-        .filter_map(|&cid| state.dom().nodes[cid as usize].children.first().copied())
+        .filter_map(|&cid| tree.children(cid).first().copied())
         .filter_map(|tid| {
-            let rect = state.layout_rect(tid)?;
-            let shape = state.shaped_text.get(&tid)?;
+            let rect = state.layout_rect(&world, tid)?;
+            let shape = tree.shaped_text(tid)?;
             Some((rect.x - j_rect.x, rect.y, shape))
         })
         .flat_map(|(ox, oy, s)| {
@@ -94,10 +101,10 @@ fn inline_block_container_honors_text_indent_and_justify_and_rtl_start() {
         "justified line 0 in inline formatting context should reach 150px, got {max_line0_right}"
     );
 
-    let r_span = state.dom().nodes[r as usize].children[0];
-    let r_text = state.dom().nodes[r_span as usize].children[0];
-    let r_text_rect = state.layout_rect(r_text).unwrap();
-    let r_shape = state.shaped_text.get(&r_text).unwrap();
+    let r_span = tree.children(r)[0];
+    let r_text = tree.children(r_span)[0];
+    let r_text_rect = state.layout_rect(&world, r_text).unwrap();
+    let r_shape = tree.shaped_text(r_text).unwrap();
     let r_right = r_shape.lines[0]
         .glyphs
         .iter()
@@ -136,9 +143,9 @@ fn font_face_rule_loads_font_from_asset_server_and_resolves_alias() {
     world.insert_resource(acacia_text::FontSystem::new());
     world.insert_resource(acacia_text::GlyphAtlas::new());
 
-    let mut state = build_test_state(&empty_doc(Vec::new()), None);
-    state.stylesheets[0] = sheet;
     let entity = world.spawn();
+    let mut state = crate::test_support::systems::build_test_state_on(&mut world, entity, &empty_doc(Vec::new()), None);
+    state.stylesheets[0] = sheet;
     world.resource_mut::<UIDocumentStore>().insert(entity, state);
 
     crate::systems::text::ui_font_asset_sync_system(&mut world);

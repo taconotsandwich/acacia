@@ -1,8 +1,9 @@
 use super::*;
+use acacia_core::Entity;
 use acacia_ui_api::UIAuthoringEntryKind::{Attribute, PseudoElement};
 use acacia_ui_api::UIBindingId;
-use acacia_ui_mount::UIBindingValue;
 use acacia_ui_mount::systems::controls::{file, picker};
+use acacia_ui_mount::{UIBindingValue, UIWorldViews};
 use acacia_ui_style::LengthPercentage;
 use acacia_window::WindowFileDialogs;
 use std::path::PathBuf;
@@ -62,7 +63,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </body></html>"##;
     let (mut world, entity) = input_canvas(markup, 400, 400);
     let [wide, plain] = ["#wide", "#plain"].map(|id| node_index(&world, entity, id));
-    let value = |world: &World, input: u32| picker::value(canvas(world, entity).view(), input).to_owned();
+    let value = |world: &World, input: Entity| {
+        picker::value(UIWorldViews::new(world).tree(&canvas(world, entity)), input).to_owned()
+    };
     let opened_with = "color(display-p3 0.917488 0.200287 0.138561 / 0.25)";
     assert_eq!(value(&world, wide), opened_with);
     assert_eq!(value(&world, plain), "#ff0000", "lowercase hex without either");
@@ -70,7 +73,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     ui_paint_system(&mut world);
     {
         let state = canvas(&world, entity);
-        let swatch = |input: u32| {
+        let swatch = |input: Entity| {
             let parts = &state.geometry_cache.get(input).unwrap().control_parts;
             assert_eq!(parts.len(), 1, "a color input's face is its swatch");
             parts[0].clone()
@@ -92,18 +95,16 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     lay_out_popups(&mut world);
     {
         let state = canvas(&world, entity);
-        let view = state.view();
-        let area = state.dom().query_selector(r#"[part="area"]"#).expect("the colour area");
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&state);
+        let area = view.query_selector(r#"[part="area"]"#).expect("the colour area");
         let mut host = area;
         while let Some(parent) = view.parent(host).filter(|&parent| view.is_picker_node(parent)) {
             host = parent;
         }
         assert_eq!(view.style(host).padding.top, LengthPercentage::Px(8.0));
-        let strip = state
-            .dom()
-            .query_selector(r#"[part="alpha"]"#)
-            .expect("the alpha strip");
-        assert!(view.is_visible(strip), "`alpha` shows the alpha strip");
+        let strip = view.query_selector(r#"[part="alpha"]"#).expect("the alpha strip");
+        assert!(!view.is_hidden(strip), "`alpha` shows the alpha strip");
     }
 
     hold_keys(&mut world, &["ArrowLeft"]);
@@ -123,8 +124,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     {
         let state = canvas(&world, entity);
         assert_eq!(picker::open_owner(&state), Some(plain));
-        let strip = state.dom().query_selector(r#"[part="alpha"]"#).unwrap();
-        assert!(!state.view().is_visible(strip), "no alpha strip without `alpha`");
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&state);
+        let strip = view.query_selector(r#"[part="alpha"]"#).unwrap();
+        assert!(view.is_hidden(strip), "no alpha strip without `alpha`");
     }
 }
 
@@ -140,19 +143,20 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </body></html>"#;
     let (mut world, entity) = input_canvas(markup, 400, 200);
     let [day, count] = ["#day", "#count"].map(|id| node_index(&world, entity, id));
-    {
-        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
+    UIDocumentStore::with_instance_mut(&mut world, entity, |world, state| {
         for (name, number) in [("when", 1_715_904_000_000.0), ("count", 2.5)] {
             acacia_ui_mount::set_presentation_binding(
+                world,
                 state,
                 UIBindingId::from_name(name),
                 UIBindingValue::number(number),
             )
             .unwrap();
         }
-        assert_eq!(state.value_at(day, "value"), Some("2024-05-17"));
-        assert_eq!(state.value_at(count, "value"), Some("2.5"));
-    }
+        assert_eq!(state.value_at(world, day, "value").as_deref(), Some("2024-05-17"));
+        assert_eq!(state.value_at(world, count, "value").as_deref(), Some("2.5"));
+    })
+    .unwrap();
 
     tab_key(&mut world);
     assert_eq!(focused(&world, entity), Some(day));
@@ -160,9 +164,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     assert_eq!(edits(&world), [INPUT, CHANGE], "the year segment steps");
     hold_keys(&mut world, &[]);
     let state = canvas(&world, entity);
-    assert_eq!(state.value_at(day, "value"), Some("2025-05-17"));
+    assert_eq!(state.value_at(&world, day, "value").as_deref(), Some("2025-05-17"));
     assert_eq!(
-        acacia_ui_mount::presentation_value_as_number(&state, state.identify(day)),
+        acacia_ui_mount::presentation_value_as_number(&world, &state, day),
         Ok(Some(1_747_440_000_000.0))
     );
 }
@@ -199,9 +203,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     assert_eq!(edits(&world), [INPUT, CHANGE]);
     {
         let state = canvas(&world, entity);
-        assert_eq!(file::files(state.view(), input), [PathBuf::from("/scenes/level.png")]);
-        assert_eq!(file::value(state.view(), input), "C:\\fakepath\\level.png");
-        assert_eq!(state.view().text(input), Some("level.png"));
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&state);
+        assert_eq!(file::files(view, input), [PathBuf::from("/scenes/level.png")]);
+        assert_eq!(file::value(view, input), "C:\\fakepath\\level.png");
+        assert_eq!(view.text(input), Some("level.png"));
     }
 
     settle_documents(&mut world);

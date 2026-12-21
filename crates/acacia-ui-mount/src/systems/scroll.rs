@@ -21,12 +21,16 @@
 //! `overscroll-behavior` decides whether a box the movement has exhausted lets
 //! it carry on to the box above.
 
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_controls::StepOp;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_style::{Overflow, OverflowAxes, Overscroll};
 
 use crate::canvas_state::InlineLayoutState;
-use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::components::{UIComputedStyle, UILayoutState};
+use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order};
+use crate::mounted::MountedUIInstance;
 
 pub mod anchor;
 pub mod bar;
@@ -51,40 +55,42 @@ pub(crate) const AXES: [usize; 2] = [0, 1];
 /// scrollbar has to be derived from exactly what a wheel is routed against. A
 /// second derivation is what this refuses to allow.
 #[derive(Clone, Copy)]
-pub struct ScrollView<'a> {
-    pub dom: MountedDom<'a>,
+pub struct ScrollView<'a, 'w> {
+    pub dom: UITreeView<'a, 'w>,
     pub layout_tree: &'a LayoutTree,
     pub inline_layout: &'a InlineLayoutState,
 }
 
 impl MountedUIInstance {
     /// This instance, in the shape every answer about scrolling is read from.
-    pub fn scroll_view(&self) -> ScrollView<'_> {
+    pub fn scroll_view<'a, 'w>(&'a self, views: &'a UIWorldViews<'w>) -> ScrollView<'a, 'w> {
         ScrollView {
-            dom: self.view(),
+            dom: views.tree(self),
             layout_tree: &self.layout_tree,
             inline_layout: &self.inline_layout,
         }
     }
 }
 
-pub(crate) fn invalidate_extents(state: &mut MountedUIInstance) {
-    state.for_each_live_node_mut(|mut node| {
-        node.state_mut().scroll_extent.take();
-    });
+pub(crate) fn invalidate_extents(world: &mut World, state: &MountedUIInstance) {
+    let nodes = collect_pre_order(world, state.root());
+    let mut layouts = world.component_view_mut::<UILayoutState>();
+    for node in nodes {
+        if let Some(layout) = layouts.get_mut(node) {
+            layout.scroll_extent.take();
+        }
+    }
 }
 
-pub(super) fn is_html_root(state: &MountedUIInstance) -> bool {
-    state
-        .view()
-        .live_node(state.root())
-        .is_some_and(|node| node.node().tag == "html")
+pub(super) fn is_html_root(world: &World, state: &MountedUIInstance) -> bool {
+    let views = UIWorldViews::new(world);
+    views.tree(state).tag(state.root()) == "html"
 }
 
-pub(super) fn html_body_child(state: &MountedUIInstance, root: u32) -> Option<u32> {
-    let view = state.view();
-    view.element_children(root)
-        .find(|&child| view.node(child).tag == "body")
+pub(super) fn html_body_child(world: &World, state: &MountedUIInstance, root: Entity) -> Option<Entity> {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    view.element_children(root).find(|&child| view.tag(child) == "body")
 }
 
 fn viewport_overflow_axis(value: Overflow) -> Overflow {
@@ -97,17 +103,21 @@ fn viewport_overflow_axis(value: Overflow) -> Overflow {
 /// Raw `overflow` candidate propagated to the viewport alongside the `<body>`
 /// node whose effective overflow must be reset or restored, when the document
 /// has an `<html>` root.
-pub(crate) fn viewport_raw_overflow(state: &MountedUIInstance) -> Option<(OverflowAxes, Option<(u32, OverflowAxes)>)> {
-    if !is_html_root(state) {
+pub(crate) fn viewport_raw_overflow(
+    world: &World,
+    state: &MountedUIInstance,
+) -> Option<(OverflowAxes, Option<(Entity, OverflowAxes)>)> {
+    if !is_html_root(world, state) {
         return None;
     }
     let root = state.root();
-    let view = state.view();
-    let html_raw = view.live_node(root)?.state().cascaded_overflow;
-    let body = html_body_child(state, root);
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    let html_raw = view.style_component(root)?.cascaded_overflow;
+    let body = html_body_child(world, state, root);
     if html_raw.x == Overflow::Visible && html_raw.y == Overflow::Visible {
         if let Some(body_idx) = body {
-            let body_raw = view.live_node(body_idx)?.state().cascaded_overflow;
+            let body_raw = view.style_component(body_idx)?.cascaded_overflow;
             Some((
                 body_raw,
                 Some((
@@ -123,7 +133,7 @@ pub(crate) fn viewport_raw_overflow(state: &MountedUIInstance) -> Option<(Overfl
         }
     } else {
         let body_effective = body.and_then(|body_idx| {
-            let raw = view.live_node(body_idx)?.state().cascaded_overflow;
+            let raw = view.style_component(body_idx)?.cascaded_overflow;
             Some(OverflowAxes::used(raw.x, raw.y))
         });
         Some((html_raw, body.zip(body_effective)))
@@ -131,41 +141,42 @@ pub(crate) fn viewport_raw_overflow(state: &MountedUIInstance) -> Option<(Overfl
 }
 
 fn apply_effective_overflow(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    node: u32,
+    node: Entity,
     target: OverflowAxes,
     sync_taffy: bool,
     clipping_changed: &mut bool,
 ) {
     let changed = {
-        let Some(mut live) = state.live_node_mut(node) else {
+        let Some(style) = world.get_component_mut::<UIComputedStyle>(node) else {
             return;
         };
-        let entry = live.state_mut();
-        let current = entry.computed_style.overflow();
-        if current == target {
+        if style.computed.overflow() == target {
             false
         } else {
-            entry.computed_style.overflow_x = target.x;
-            entry.computed_style.overflow_y = target.y;
-            if !target.x.scrolls() {
-                entry.scroll_offset[0] = 0.0;
-            }
-            if !target.y.scrolls() {
-                entry.scroll_offset[1] = 0.0;
-            }
-            entry.mark(DirtyFlags::PAINT_DIRTY);
-            if sync_taffy {
-                entry.mark(DirtyFlags::LAYOUT_DIRTY);
-            }
+            style.computed.overflow_x = target.x;
+            style.computed.overflow_y = target.y;
             true
         }
     };
     if !changed {
         return;
     }
+    if let Some(layout) = world.get_component_mut::<UILayoutState>(node) {
+        if !target.x.scrolls() {
+            layout.scroll_offset[0] = 0.0;
+        }
+        if !target.y.scrolls() {
+            layout.scroll_offset[1] = 0.0;
+        }
+        layout.mark(DirtyFlags::PAINT_DIRTY);
+        if sync_taffy {
+            layout.mark(DirtyFlags::LAYOUT_DIRTY);
+        }
+    }
     if sync_taffy {
-        crate::systems::layout::replaced::sync_node_taffy_style(state, node);
+        crate::systems::layout::replaced::sync_node_taffy_style(world, state, node);
     }
     *clipping_changed = true;
 }
@@ -174,16 +185,17 @@ fn apply_effective_overflow(
 /// has `overflow: visible` on both axes) to the viewport (`root`), resetting
 /// `<body>`'s effective `overflow` to `visible` when it propagated.
 pub(crate) fn propagate_viewport_overflow(
+    world: &mut World,
     state: &mut MountedUIInstance,
     prev_viewport_raw: Option<OverflowAxes>,
     prev_root_overflow: Option<OverflowAxes>,
     clipping_changed: &mut bool,
 ) {
-    let Some((viewport_raw, body_target)) = viewport_raw_overflow(state) else {
+    let Some((viewport_raw, body_target)) = viewport_raw_overflow(world, state) else {
         return;
     };
     if let Some((body_idx, body_effective)) = body_target {
-        apply_effective_overflow(state, body_idx, body_effective, true, clipping_changed);
+        apply_effective_overflow(world, state, body_idx, body_effective, true, clipping_changed);
     }
     let root = state.root();
     let target = if viewport_raw.x != Overflow::Visible || viewport_raw.y != Overflow::Visible {
@@ -208,19 +220,24 @@ pub(crate) fn propagate_viewport_overflow(
             y: Overflow::Visible,
         }
     };
-    apply_effective_overflow(state, root, target, false, clipping_changed);
+    apply_effective_overflow(world, state, root, target, false, clipping_changed);
 }
 
 /// Update root viewport `overflow: visible -> auto` after layout measures whether
 /// content overflows the canvas viewport `[canvas_w, canvas_h]`.
-pub(crate) fn sync_root_viewport_overflow(state: &mut MountedUIInstance, canvas_w: f32, canvas_h: f32) {
+pub(crate) fn sync_root_viewport_overflow(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    canvas_w: f32,
+    canvas_h: f32,
+) {
     // Embedded sub-canvases live inside a host element rather than a browser
     // viewport: unless authored with `overflow`, they must let unconsumed wheel
     // input chain up to the host box holding their element.
     if state.mount.is_some() {
         return;
     }
-    let Some((viewport_raw, _)) = viewport_raw_overflow(state) else {
+    let Some((viewport_raw, _)) = viewport_raw_overflow(world, state) else {
         return;
     };
     if viewport_raw.x != Overflow::Visible || viewport_raw.y != Overflow::Visible {
@@ -228,7 +245,8 @@ pub(crate) fn sync_root_viewport_overflow(state: &mut MountedUIInstance, canvas_
     }
     let root = state.root();
     let target = if canvas_w > 0.0 && canvas_h > 0.0 {
-        let extent = content_extent(state.scroll_view(), root, [canvas_w, canvas_h]);
+        let views = UIWorldViews::new(world);
+        let extent = content_extent(state.scroll_view(&views), root, [canvas_w, canvas_h]);
         let x = if extent[0] > canvas_w {
             Overflow::Auto
         } else {
@@ -247,9 +265,9 @@ pub(crate) fn sync_root_viewport_overflow(state: &mut MountedUIInstance, canvas_
         }
     };
     let mut changed = false;
-    apply_effective_overflow(state, root, target, false, &mut changed);
+    apply_effective_overflow(world, state, root, target, false, &mut changed);
     if changed {
-        invalidate_extents(state);
+        invalidate_extents(world, state);
     }
 }
 
@@ -304,8 +322,8 @@ impl ScrollArea {
 
 /// What one box says about the space it scrolls through, or `None` when it has
 /// no layout to say it with.
-pub fn area(view: ScrollView<'_>, node: u32) -> Option<ScrollArea> {
-    let live = view.dom.live_node(node)?;
+pub fn area(view: ScrollView<'_, '_>, node: Entity) -> Option<ScrollArea> {
+    let layout_state = view.dom.layout_component(node)?;
     let layout = box_of(view, node)?;
     let viewport = if node == view.dom.root() {
         view.layout_tree.viewport_size().unwrap_or([layout[2], layout[3]])
@@ -314,12 +332,11 @@ pub fn area(view: ScrollView<'_>, node: u32) -> Option<ScrollArea> {
     };
     Some(ScrollArea {
         viewport,
-        content: *live
-            .state()
+        content: *layout_state
             .scroll_extent
             .get_or_init(|| content_extent(view, node, viewport)),
-        offset: live.state().scroll_offset,
-        axes: live.style().overflow(),
+        offset: layout_state.scroll_offset,
+        axes: view.dom.style(node).overflow(),
     })
 }
 
@@ -329,18 +346,21 @@ pub fn area(view: ScrollView<'_>, node: u32) -> Option<ScrollArea> {
 /// What is reported is the movement that happened rather than the one that was
 /// asked for, so a box with five pixels left in it reports five however far
 /// the wheel was turned.
-pub fn scroll_to(state: &mut MountedUIInstance, node: u32, offset: [f32; 2]) -> Option<[f32; 2]> {
-    let area = area(state.scroll_view(), node)?;
-    let wanted = area.clamped(offset);
-    if wanted == area.offset {
-        return None;
-    }
-    let moved = AXES.map(|axis| wanted[axis] - area.offset[axis]);
+pub fn scroll_to(world: &mut World, state: &mut MountedUIInstance, node: Entity, offset: [f32; 2]) -> Option<[f32; 2]> {
+    let (wanted, moved) = {
+        let views = UIWorldViews::new(world);
+        let area = area(state.scroll_view(&views), node)?;
+        let wanted = area.clamped(offset);
+        if wanted == area.offset {
+            return None;
+        }
+        (wanted, AXES.map(|axis| wanted[axis] - area.offset[axis]))
+    };
     {
-        let mut live = state.live_node_mut(node)?;
-        live.state_mut().scroll_offset = wanted;
-        if live.state().virtual_extent.is_some() {
-            live.mark_local(DirtyFlags::LAYOUT_DIRTY);
+        let layout = world.get_component_mut::<UILayoutState>(node)?;
+        layout.scroll_offset = wanted;
+        if layout.virtual_extent.is_some() {
+            layout.mark(DirtyFlags::LAYOUT_DIRTY);
         }
     }
     state.placements.invalidate(node);
@@ -348,14 +368,16 @@ pub fn scroll_to(state: &mut MountedUIInstance, node: u32, offset: [f32; 2]) -> 
     // descendants without changing layout, so repaint exactly this subtree.
     // The boxes a reader is told about move with it, so the semantics pass
     // hears of this the way it hears of any other damage.
-    let mut stack = vec![node];
-    while let Some(idx) = stack.pop() {
-        if let Some(mut live) = state.live_node_mut(idx) {
-            live.mark_local(DirtyFlags::PAINT_DIRTY);
+    let subtree = collect_pre_order(world, node);
+    {
+        let mut layouts = world.component_view_mut::<UILayoutState>();
+        for idx in subtree {
+            if let Some(layout) = layouts.get_mut(idx) {
+                layout.mark(DirtyFlags::PAINT_DIRTY);
+            }
         }
-        stack.extend_from_slice(state.view().children(idx));
     }
-    super::layout::geometry::settle(state);
+    super::layout::geometry::settle(world, state);
     Some(moved)
 }
 
@@ -370,33 +392,41 @@ pub(crate) enum ScrollAdvance {
 /// scroll target on `node`, starting a smooth glide when `scroll-behavior: smooth`
 /// is set or jumping immediately otherwise.
 pub(crate) fn navigate_scroll(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    node: u32,
+    node: Entity,
     offset: [f32; 2],
     intent: snap::SnapIntent,
 ) -> Option<ScrollAdvance> {
-    let area = area(state.scroll_view(), node)?;
-    let snapped = snap::snap_offset(state.scroll_view(), node, &area, offset, intent);
+    let (area, snapped, smooth) = {
+        let views = UIWorldViews::new(world);
+        let view = state.scroll_view(&views);
+        let area = area(view, node)?;
+        let snapped = snap::snap_offset(view, node, &area, offset, intent);
+        let smooth = view.dom.style(node).scroll_behavior == acacia_ui_style::ScrollBehavior::Smooth;
+        (area, snapped, smooth)
+    };
     if snapped == area.offset {
         return None;
     }
-    if state.view().style(node).scroll_behavior == acacia_ui_style::ScrollBehavior::Smooth {
+    if smooth {
         wheel::start_smooth(state, node, area.offset, snapped);
         Some(ScrollAdvance::StartedSmooth)
     } else {
-        scroll_to(state, node, snapped).map(ScrollAdvance::Moved)
+        scroll_to(world, state, node, snapped).map(ScrollAdvance::Moved)
     }
 }
 
 /// Navigate `node` to `offset` with `scroll-snap` and `scroll-behavior` applied,
 /// returning only synchronous movement deltas (smooth scrolls advance via frame ticks).
 pub(crate) fn navigate_to(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    node: u32,
+    node: Entity,
     offset: [f32; 2],
     intent: snap::SnapIntent,
 ) -> Option<[f32; 2]> {
-    match navigate_scroll(state, node, offset, intent)? {
+    match navigate_scroll(world, state, node, offset, intent)? {
         ScrollAdvance::Moved(delta) => Some(delta),
         ScrollAdvance::StartedSmooth => None,
     }
@@ -409,8 +439,13 @@ pub(crate) fn navigate_to(
 /// contact dragged it.
 /// Carrying the content down brings what is above it into view, so the offset
 /// moves against the travel.
-pub fn travel(state: &mut MountedUIInstance, from: u32, travel: [f32; 2]) -> Vec<(u32, [f32; 2])> {
-    carry(state, from, [-travel[0], -travel[1]])
+pub fn travel(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    from: Entity,
+    travel: [f32; 2],
+) -> Vec<(Entity, [f32; 2])> {
+    carry(world, state, from, [-travel[0], -travel[1]])
 }
 
 /// Move the box holding `from` the way a stepping key asks, and report whether
@@ -421,14 +456,19 @@ pub fn travel(state: &mut MountedUIInstance, from: u32, travel: [f32; 2]) -> Vec
 /// stay with focus navigation, which is what moves through a list the engine
 /// draws; keeping focus on screen is a scroll into view rather than a scroll
 /// of its own.
-pub fn step(state: &mut MountedUIInstance, from: u32, op: StepOp) -> Option<(u32, [f32; 2])> {
+pub fn step(world: &mut World, state: &mut MountedUIInstance, from: Entity, op: StepOp) -> Option<(Entity, [f32; 2])> {
     let towards = match op {
         StepOp::PageIncrement | StepOp::Home => -1.0,
         StepOp::PageDecrement | StepOp::End => 1.0,
         StepOp::Increment | StepOp::Decrement => return None,
     };
-    let node = eligible(state.scroll_view(), from, 1, towards)?;
-    let area = area(state.scroll_view(), node)?;
+    let (node, area) = {
+        let views = UIWorldViews::new(world);
+        let view = state.scroll_view(&views);
+        let node = eligible(view, from, 1, towards)?;
+        let area = area(view, node)?;
+        (node, area)
+    };
     // A page key scrolls in a direction; home and end scroll to a position.
     let (wanted, intent) = match op {
         StepOp::PageIncrement | StepOp::PageDecrement => (
@@ -439,7 +479,7 @@ pub fn step(state: &mut MountedUIInstance, from: u32, op: StepOp) -> Option<(u32
         StepOp::End => (area.limit()[1], snap::SnapIntent::ReSnap),
         StepOp::Increment | StepOp::Decrement => return None,
     };
-    Some((node, navigate_to(state, node, [area.offset[0], wanted], intent)?))
+    Some((node, navigate_to(world, state, node, [area.offset[0], wanted], intent)?))
 }
 
 /// Route a pixel movement out of `from` and apply it, axis by axis.
@@ -447,29 +487,33 @@ pub fn step(state: &mut MountedUIInstance, from: u32, op: StepOp) -> Option<(u32
 /// The two axes are routed apart, because a box that scrolls one of them takes
 /// only that one, so a movement can land on two boxes at once. What each box
 /// took is reported once, whichever axes it took.
-fn carry(state: &mut MountedUIInstance, from: u32, delta: [f32; 2]) -> Vec<(u32, [f32; 2])> {
-    let mut taken: Vec<(u32, [f32; 2])> = Vec::new();
-    for axis in AXES {
-        if delta[axis] == 0.0 {
-            continue;
-        }
-        let Some(node) = eligible(state.scroll_view(), from, axis, delta[axis]) else {
-            continue;
-        };
-        match taken.iter_mut().find(|(idx, _)| *idx == node) {
-            Some((_, moved)) => moved[axis] = delta[axis],
-            None => {
-                let mut moved = [0.0, 0.0];
-                moved[axis] = delta[axis];
-                taken.push((node, moved));
+fn carry(world: &mut World, state: &mut MountedUIInstance, from: Entity, delta: [f32; 2]) -> Vec<(Entity, [f32; 2])> {
+    let mut taken: Vec<(Entity, [f32; 2])> = Vec::new();
+    {
+        let views = UIWorldViews::new(world);
+        let view = state.scroll_view(&views);
+        for axis in AXES {
+            if delta[axis] == 0.0 {
+                continue;
+            }
+            let Some(node) = eligible(view, from, axis, delta[axis]) else {
+                continue;
+            };
+            match taken.iter_mut().find(|(idx, _)| *idx == node) {
+                Some((_, moved)) => moved[axis] = delta[axis],
+                None => {
+                    let mut moved = [0.0, 0.0];
+                    moved[axis] = delta[axis];
+                    taken.push((node, moved));
+                }
             }
         }
     }
     taken.retain_mut(|(node, moved)| {
-        let Some(offset) = state.view().live_node(*node).map(|live| live.state().scroll_offset) else {
+        let Some(offset) = world.get::<UILayoutState>(*node).map(|l| l.scroll_offset) else {
             return false;
         };
-        match scroll_to(state, *node, [offset[0] + moved[0], offset[1] + moved[1]]) {
+        match scroll_to(world, state, *node, [offset[0] + moved[0], offset[1] + moved[1]]) {
             Some(took) => {
                 *moved = took;
                 true
@@ -486,7 +530,7 @@ fn carry(state: &mut MountedUIInstance, from: u32, delta: [f32; 2]) -> Vec<(u32,
 /// A box that scrolls the axis but has run out of room passes the movement on
 /// only while its `overscroll-behavior` chains; `contain` and `none` end the
 /// walk there, so the movement reaches nothing rather than the page behind.
-fn eligible(view: ScrollView<'_>, from: u32, axis: usize, delta: f32) -> Option<u32> {
+fn eligible(view: ScrollView<'_, '_>, from: Entity, axis: usize, delta: f32) -> Option<Entity> {
     let mut current = Some(from);
     while let Some(node) = current {
         let overflow = view.dom.style(node).overflow();
@@ -505,7 +549,7 @@ fn eligible(view: ScrollView<'_>, from: u32, axis: usize, delta: f32) -> Option<
 }
 
 /// What `node` does with a movement along `axis` it has no more room for.
-fn behavior(view: ScrollView<'_>, node: u32, axis: usize) -> Overscroll {
+fn behavior(view: ScrollView<'_, '_>, node: Entity, axis: usize) -> Overscroll {
     let style = view.dom.style(node);
     match axis {
         0 => style.overscroll_behavior_x,
@@ -515,13 +559,11 @@ fn behavior(view: ScrollView<'_>, node: u32, axis: usize) -> Overscroll {
 
 /// The box layout gave `node`, as `[x, y, width, height]` in its parent's
 /// child coordinates.
-fn box_of(view: ScrollView<'_>, node: u32) -> Option<[f32; 4]> {
-    let layout = view.inline_layout.node_box(node).or_else(|| {
-        view.dom
-            .live_node(node)
-            .and_then(|live| live.state().taffy_node)
-            .map(|taffy| view.layout_tree.layout(taffy))
-    })?;
+fn box_of(view: ScrollView<'_, '_>, node: Entity) -> Option<[f32; 4]> {
+    let layout = view
+        .inline_layout
+        .node_box(node)
+        .or_else(|| view.dom.taffy_node(node).map(|taffy| view.layout_tree.layout(taffy)))?;
     Some([layout.x, layout.y, layout.width, layout.height])
 }
 
@@ -533,7 +575,7 @@ fn box_of(view: ScrollView<'_>, node: u32) -> Option<[f32; 4]> {
 /// scroll offset, so the answer is where the content is rather than where it
 /// is being shown from. That is what makes two of these comparable across a
 /// relayout, and what lets one be turned into an offset.
-pub(crate) fn rect_within(view: ScrollView<'_>, container: u32, node: u32) -> Option<[f32; 4]> {
+pub(crate) fn rect_within(view: ScrollView<'_, '_>, container: Entity, node: Entity) -> Option<[f32; 4]> {
     let mut rect = box_of(view, node)?;
     let mut current = node;
     while let Some(parent) = crate::systems::coordinates::positioning_parent(view.dom, view.layout_tree, current) {
@@ -554,11 +596,11 @@ pub(crate) fn rect_within(view: ScrollView<'_>, container: u32, node: u32) -> Op
 /// what a box clips is the box's own to scroll to, so the walk stops there and
 /// takes only its border box. The extent never reports less than the viewport,
 /// because content that fits leaves nothing to scroll to.
-fn content_extent(view: ScrollView<'_>, node: u32, viewport: [f32; 2]) -> [f32; 2] {
+fn content_extent(view: ScrollView<'_, '_>, node: Entity, viewport: [f32; 2]) -> [f32; 2] {
     content_extent_for(view, node, viewport)
 }
 
-pub(crate) fn content_extent_for(view: ScrollView<'_>, node: u32, viewport: [f32; 2]) -> [f32; 2] {
+pub(crate) fn content_extent_for(view: ScrollView<'_, '_>, node: Entity, viewport: [f32; 2]) -> [f32; 2] {
     let mut extent = viewport;
     let initial_origin = if node == view.dom.root() {
         if let Some(root_box) = box_of(view, node) {
@@ -574,7 +616,7 @@ pub(crate) fn content_extent_for(view: ScrollView<'_>, node: u32, viewport: [f32
     let mut has_child = [false, false];
     let mut max_child = [f32::NEG_INFINITY, f32::NEG_INFINITY];
     let mut visited_oof = std::collections::HashSet::new();
-    let mut stack: Vec<(u32, [f32; 2], [bool; 2])> = vec![(node, initial_origin, [true, true])];
+    let mut stack: Vec<(Entity, [f32; 2], [bool; 2])> = vec![(node, initial_origin, [true, true])];
     while let Some((parent, origin, open)) = stack.pop() {
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::EXTENT_VISITS.with(|visits| visits.set(visits.get() + 1));
@@ -582,7 +624,7 @@ pub(crate) fn content_extent_for(view: ScrollView<'_>, node: u32, viewport: [f32
         // has laid out are a window onto those, placed and rounded on their
         // own: its reach alone is its block extent, and it takes the block-end
         // inset a laid-out last row is given.
-        let virtual_rows = view.dom.live_node(parent).and_then(|live| live.state().virtual_extent);
+        let virtual_rows = view.dom.virtual_extent(parent);
         if open[1]
             && let Some(height) = virtual_rows
         {
@@ -591,20 +633,20 @@ pub(crate) fn content_extent_for(view: ScrollView<'_>, node: u32, viewport: [f32
         }
         let open = [open[0], open[1] && virtual_rows.is_none()];
         for &child in view.dom.children(parent) {
-            if let Some(taffy_id) = view.dom.live_node(child).and_then(|live| live.state().taffy_node)
+            if let Some(taffy_id) = view.dom.taffy_node(child)
                 && view.layout_tree.is_out_of_flow(taffy_id)
             {
                 continue;
             }
             push_extent_child(view, child, origin, open, &mut max_child, &mut has_child, &mut stack);
         }
-        if let Some(parent_taffy) = view.dom.live_node(parent).and_then(|live| live.state().taffy_node) {
+        if let Some(parent_taffy) = view.dom.taffy_node(parent) {
             let root = view.dom.root();
             let root_viewport_fixed_skip = parent == node
                 && node == root
                 && !acacia_ui_layout::establishes_fixed_containing_block(view.dom.style(root));
             for &hoisted in view.layout_tree.hoisted_children(parent_taffy) {
-                let child = view.layout_tree.node_data(hoisted).dom_index;
+                let child = view.layout_tree.node_data(hoisted).entity;
                 if child == parent || !visited_oof.insert(child) {
                     continue;
                 }
@@ -615,14 +657,10 @@ pub(crate) fn content_extent_for(view: ScrollView<'_>, node: u32, viewport: [f32
             }
         }
     }
-    let trailing = view
-        .dom
-        .live_node(node)
-        .and_then(|live| live.state().taffy_node)
-        .map_or([0.0, 0.0], |taffy| {
-            let (right, bottom) = view.layout_tree.trailing_inset(taffy);
-            [right, bottom]
-        });
+    let trailing = view.dom.taffy_node(node).map_or([0.0, 0.0], |taffy| {
+        let (right, bottom) = view.layout_tree.trailing_inset(taffy);
+        [right, bottom]
+    });
     for axis in AXES {
         if has_child[axis] {
             extent[axis] = extent[axis].max(max_child[axis] + trailing[axis]);
@@ -632,13 +670,13 @@ pub(crate) fn content_extent_for(view: ScrollView<'_>, node: u32, viewport: [f32
 }
 
 fn push_extent_child(
-    view: ScrollView<'_>,
-    child: u32,
+    view: ScrollView<'_, '_>,
+    child: Entity,
     origin: [f32; 2],
     open: [bool; 2],
     max_child: &mut [f32; 2],
     has_child: &mut [bool; 2],
-    stack: &mut Vec<(u32, [f32; 2], [bool; 2])>,
+    stack: &mut Vec<(Entity, [f32; 2], [bool; 2])>,
 ) {
     let Some(child_box) = box_of(view, child) else {
         return;

@@ -24,11 +24,9 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
     ] {
         let (mut world, canvas) = navigation_world(&html);
         let target = node_index(&world, canvas, "#target");
-        let element = self::canvas(&world, canvas).identify(target);
-        {
-            let store = world.resource_mut::<UIDocumentStore>();
-            acacia_ui_mount::try_presentation_focus(store.get_mut(canvas).unwrap(), None, canvas, element).unwrap();
-        }
+        with_canvas_mut(&mut world, canvas, |world, state| {
+            acacia_ui_mount::try_presentation_focus(world, state, None, canvas, target).unwrap();
+        });
         let held = if shift { vec!["ShiftLeft", key] } else { vec![key] };
         hold_keys(&mut world, &held);
         assert_eq!(
@@ -41,12 +39,9 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
     for (key, on_release) in [("Enter", false), ("Space", true)] {
         let (mut world, canvas) = navigation_world(&html);
         let target = node_index(&world, canvas, "#target");
-        {
-            let store = world.resource_mut::<UIDocumentStore>();
-            let state = store.get_mut(canvas).unwrap();
-            let element = state.identify(target);
-            acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
-        }
+        with_canvas_mut(&mut world, canvas, |world, state| {
+            acacia_ui_mount::try_presentation_focus(world, state, None, canvas, target).unwrap();
+        });
         let mut commanded = Vec::new();
         for held in [&[key][..], &[][..]] {
             hold_keys(&mut world, held);
@@ -64,12 +59,9 @@ fn aria_keyshortcuts_label_does_not_fire_with_key_claims() {
     );
     let (mut world, canvas) = navigation_world(&html);
     let target = node_index(&world, canvas, "#target");
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(canvas).unwrap();
-        let element = state.identify(target);
-        acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
-    }
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        acacia_ui_mount::try_presentation_focus(world, state, None, canvas, target).unwrap();
+    });
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert!(addressed(&world, (UIEventId::Command, UIEventPhase::End)).is_empty());
     assert_eq!(focused(&world, canvas), Some(target));
@@ -111,12 +103,9 @@ fn the_window_reports_the_keys_its_focused_element_claims() {
         );
 
         let target = node_index(&world, canvas, "#target");
-        {
-            let store = world.resource_mut::<UIDocumentStore>();
-            let state = store.get_mut(canvas).unwrap();
-            let element = state.identify(target);
-            acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
-        }
+        with_canvas_mut(&mut world, canvas, |world, state| {
+            acacia_ui_mount::try_presentation_focus(world, state, None, canvas, target).unwrap();
+        });
         assert_eq!(reported_claims(&mut world), expected, "{claims}");
     }
 }

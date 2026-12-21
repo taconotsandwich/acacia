@@ -6,7 +6,7 @@ use super::window_fixture::{Backend, WindowEditor, WindowPlugin, open_plugin_win
 use super::*;
 use acacia_editor::state::AssetLifecycleState;
 use acacia_ui_api::UIBindingId;
-use acacia_ui_mount::{UIBindingValue, presentation_binding, presentation_visible};
+use acacia_ui_mount::{UIBindingValue, presentation_binding, presentation_hidden};
 
 const PLUGIN: WindowPlugin<'static> = WindowPlugin {
     window: "fixture.curve",
@@ -93,7 +93,7 @@ impl Curve {
     fn line(&self) -> String {
         match self
             .editor
-            .read(|document| presentation_binding(document, UIBindingId::from_name("curve-line")))
+            .read(|_, document| presentation_binding(document, UIBindingId::from_name("curve-line")))
         {
             Ok(Some(value)) => value.as_text().unwrap_or_default().to_owned(),
             _ => String::new(),
@@ -101,8 +101,10 @@ impl Curve {
     }
 
     fn shown(&self, id: &str) -> bool {
-        self.editor
-            .read(|document| presentation_visible(document, self.editor.element(id)))
+        let element = self.editor.element(id);
+        !self
+            .editor
+            .read(|world, document| presentation_hidden(world, document, element))
             .unwrap()
     }
 
@@ -235,7 +237,7 @@ fn a_press_without_travel_writes_nothing(curve: &mut Curve) {
     assert_eq!(
         curve
             .editor
-            .read(|document| presentation_binding(document, UIBindingId::from_name("curve-readout"))),
+            .read(|_, document| presentation_binding(document, UIBindingId::from_name("curve-readout"))),
         Ok(Some(UIBindingValue::text("2.000 s, 0.250 ".into()))),
         "the press selected the point"
     );

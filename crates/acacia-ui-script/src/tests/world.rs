@@ -31,7 +31,10 @@ fn world(html: &str) -> (World, Entity) {
 /// a lower `sort_order`.
 fn add_canvas(world: &mut World, html: &str, window: WindowId, sort_order: i16) -> Entity {
     let document = acacia_ui_mount::test_support::document(html);
+    let canvas = world.spawn();
     let state = build_canvas_state_from_doc(
+        world,
+        canvas,
         &document,
         None,
         UICanvasBuildConfig {
@@ -52,7 +55,6 @@ fn add_canvas(world: &mut World, html: &str, window: WindowId, sort_order: i16) 
             clock: acacia_core::ClockId::REAL,
         },
     );
-    let canvas = world.spawn();
     world.resource_mut::<UIDocumentStore>().insert(canvas, state);
     canvas
 }
@@ -80,12 +82,12 @@ fn queue<T>(world: &mut World, write: impl FnOnce(&mut UIPresentationCommands) -
 }
 
 /// The identity of the element an authored id names on `canvas`.
-fn element(world: &World, canvas: Entity, authored_id: &str) -> UIElementId {
+fn element(world: &World, canvas: Entity, authored_id: &str) -> Entity {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("the canvas is mounted")
-        .element_handle(authored_id)
+        .element_handle(world, authored_id)
         .expect("the test document authors this id")
 }
 

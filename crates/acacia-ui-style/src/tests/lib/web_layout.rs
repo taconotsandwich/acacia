@@ -51,32 +51,32 @@ fn css_display_3_blockification_covers_root_flex_grid_float_abspos_contents_and_
         displays: std::collections::HashMap<u32, Display>,
     }
     impl DomAccess for StyledDom {
-        fn tag(&self, idx: u32) -> &str {
+        fn tag(&self, idx: Entity) -> &str {
             self.dom.tag(idx)
         }
-        fn id(&self, idx: u32) -> Option<&str> {
+        fn id(&self, idx: Entity) -> Option<&str> {
             self.dom.id(idx)
         }
-        fn classes(&self, idx: u32) -> &[String] {
+        fn classes(&self, idx: Entity) -> &[String] {
             self.dom.classes(idx)
         }
-        fn pseudo_state(&self, idx: u32) -> PseudoState {
+        fn pseudo_state(&self, idx: Entity) -> PseudoState {
             self.dom.pseudo_state(idx)
         }
-        fn parent_idx(&self, idx: u32) -> Option<u32> {
+        fn parent_idx(&self, idx: Entity) -> Option<Entity> {
             self.dom.parent_idx(idx)
         }
-        fn child_count(&self, idx: u32) -> usize {
+        fn child_count(&self, idx: Entity) -> usize {
             self.dom.child_count(idx)
         }
-        fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
+        fn child_at(&self, idx: Entity, position: usize) -> Option<Entity> {
             self.dom.child_at(idx, position)
         }
-        fn inline_declarations(&self, idx: u32) -> &[crate::specified::Declaration] {
+        fn inline_declarations(&self, idx: Entity) -> &[crate::specified::Declaration] {
             self.dom.inline_declarations(idx)
         }
-        fn computed_display(&self, idx: u32) -> Option<Display> {
-            self.displays.get(&idx).copied()
+        fn computed_display(&self, idx: Entity) -> Option<Display> {
+            self.displays.get(&idx.index()).copied()
         }
     }
 
@@ -146,7 +146,7 @@ fn css_display_3_blockification_covers_root_flex_grid_float_abspos_contents_and_
     let scope = StyleContext::on(MediaEnvironment::default());
     let flex_before = StyleResolver::resolve_pseudo_element(
         &sdom,
-        flex,
+        ent(flex),
         PseudoElement::Before,
         PseudoState::empty(),
         &flex_s,
@@ -157,7 +157,7 @@ fn css_display_3_blockification_covers_root_flex_grid_float_abspos_contents_and_
     assert_eq!(flex_before.display, Display::Block);
     let body_before = StyleResolver::resolve_pseudo_element(
         &sdom,
-        body,
+        ent(body),
         PseudoElement::Before,
         PseudoState::empty(),
         &body_s,

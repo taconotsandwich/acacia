@@ -1,3 +1,5 @@
+use acacia_core::Entity;
+
 use crate::computed::ComputedStyle;
 use crate::property::{Display, Float, Position};
 use crate::selector::DomAccess;
@@ -32,7 +34,7 @@ pub fn blockify_display(display: Display) -> Display {
 /// Effective layout parent `display`, skipping `display: contents` ancestors.
 pub(super) fn layout_parent_display(
     dom: &dyn DomAccess,
-    node_index: u32,
+    node_index: Entity,
     parent_style: Option<&ComputedStyle>,
 ) -> Option<Display> {
     let parent = parent_style?;
@@ -55,7 +57,7 @@ pub(super) fn layout_parent_display(
 /// originating element is `node_index`.
 pub(super) fn pseudo_layout_parent_display(
     dom: &dyn DomAccess,
-    node_index: u32,
+    node_index: Entity,
     element_style: &ComputedStyle,
 ) -> Option<Display> {
     if element_style.display != Display::Contents {

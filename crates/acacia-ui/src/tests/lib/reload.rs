@@ -71,14 +71,15 @@ fn canvas_element_text(
 ) -> Option<String> {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity)?;
-    let idx = state.dom().query_selector(selector)?;
-    state.direct_text_content(idx)
+    let idx = state.query_selector(world, selector)?;
+    state.direct_text_content(world, idx)
 }
 
 fn seed_geometry_cache(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
     let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(entity).expect("canvas should be mounted");
-    state.geometry_cache.insert(0, NodeGeometry::default());
+    let root = state.root();
+    state.geometry_cache.insert(root, NodeGeometry::default());
 }
 
 #[test]
@@ -105,7 +106,7 @@ fn bound_document_reload_rebuilds_canvas_from_new_content() {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     assert!(
-        state.geometry_cache.get(0).is_none(),
+        state.geometry_cache.get(state.root()).is_none(),
         "a content change rebuilds the canvas and clears stale cached geometry"
     );
 }
@@ -131,7 +132,7 @@ fn unrelated_asset_reload_leaves_canvas_untouched() {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     assert!(
-        state.geometry_cache.get(0).is_some(),
+        state.geometry_cache.get(state.root()).is_some(),
         "an unrelated asset reload must not churn the canvas or clear its caches"
     );
 }
@@ -161,19 +162,15 @@ fn identical_document_reload_preserves_canvas_caches() {
     // Where the reader had scrolled to and what the pointer was over is this
     // mount's own state, not the document's: an identical document is no reason
     // to lose it.
-    let scroller = {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).expect("canvas should be mounted");
-        let scroller = state.dom().query_selector("#scroller").expect("scroller");
-        acacia_ui_mount::systems::scroll::scroll_to(state, scroller, [0.0, 32.0])
+    let scroller = UIDocumentStore::with_instance_mut(&mut world, entity, |world, state| {
+        let scroller = state.query_selector(world, "#scroller").expect("scroller");
+        acacia_ui_mount::systems::scroll::scroll_to(world, state, scroller, [0.0, 32.0])
             .expect("scroller should scroll");
-        state
-            .live_node_mut(scroller)
-            .expect("scroller live")
-            .set_pseudo_state(acacia_ui_style::PseudoState::HOVER);
+        state.set_pseudo_state(world, scroller, acacia_ui_style::PseudoState::HOVER);
         state.hovered_node = Some(scroller);
         scroller
-    };
+    })
+    .expect("canvas should be mounted");
 
     // Reload the bound document with byte-identical content and fire its reload
     // event. Per `replace_canvas_state_document`'s contract, identical content
@@ -190,20 +187,14 @@ fn identical_document_reload_preserves_canvas_caches() {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     assert!(
-        state.geometry_cache.get(0).is_some(),
+        state.geometry_cache.get(state.root()).is_some(),
         "an identical document reload must preserve cached geometry (no rebuild)"
     );
-    assert_eq!(
-        state.view().live_node(scroller).unwrap().state().scroll_offset,
-        [0.0, 32.0]
-    );
+    let views = acacia_ui_mount::UIWorldViews::new(&world);
+    let view = views.tree(state);
+    assert_eq!(view.scroll_offset(scroller), [0.0, 32.0]);
     assert!(
-        state
-            .view()
-            .live_node(scroller)
-            .unwrap()
-            .state()
-            .pseudo_state
+        view.pseudo_state(scroller)
             .contains(acacia_ui_style::PseudoState::HOVER)
     );
     assert_eq!(state.hovered_node, Some(scroller));

@@ -7,10 +7,15 @@ pub fn tabs_seed_one_selection_and_arrows_wrap_while_tab_visits_only_the_chosen_
     let tabs = node_index(&world, entity, "#tabs");
     let a = node_index(&world, entity, "#a");
     let b = node_index(&world, entity, "#b");
-    assert_eq!(canvas(&world, entity).selection_at(tabs).index, Some(2));
-    assert!(canvas(&world, entity).view().is_selected(b));
+    assert_eq!(canvas(&world, entity).selection_at(&world, tabs).index, Some(2));
+    {
+        let views = UIWorldViews::new(&world);
+        assert!(views.tree(&canvas(&world, entity)).is_selected(b));
+    }
     assert_eq!(
-        canvas(&world, entity).style(node_index(&world, entity, "#pa")).display,
+        canvas(&world, entity)
+            .style(&world, node_index(&world, entity, "#pa"))
+            .display,
         Display::None
     );
     tab_key(&mut world);
@@ -21,7 +26,9 @@ pub fn tabs_seed_one_selection_and_arrows_wrap_while_tab_visits_only_the_chosen_
     hold_keys(&mut world, &[]);
     settle_documents(&mut world);
     assert_eq!(
-        canvas(&world, entity).style(node_index(&world, entity, "#pb")).display,
+        canvas(&world, entity)
+            .style(&world, node_index(&world, entity, "#pb"))
+            .display,
         Display::None
     );
     tab_key(&mut world);
@@ -34,26 +41,40 @@ pub fn details_summary_activation_and_boolean_binding_share_open_and_focus() {
     let header = node_index(&world, entity, "#heading");
     let content = node_index(&world, entity, "#content");
     click(&mut world, entity, "#heading");
-    assert!(!controls::panels::expanded(canvas(&world, entity).view(), fold));
+    {
+        let views = UIWorldViews::new(&world);
+        assert!(!controls::panels::expanded(views.tree(&canvas(&world, entity)), fold));
+    }
     settle_documents(&mut world);
-    assert_eq!(canvas(&world, entity).style(content).display, Display::None);
+    assert_eq!(canvas(&world, entity).style(&world, content).display, Display::None);
     assert_eq!(focused(&world, entity), Some(header));
     hold_keys(&mut world, &["Space"]);
-    assert!(controls::panels::expanded(canvas(&world, entity).view(), fold));
+    {
+        let views = UIWorldViews::new(&world);
+        assert!(controls::panels::expanded(views.tree(&canvas(&world, entity)), fold));
+    }
     assert_eq!(addressed_change(&world, UIPropertyId::VALUE), vec![(entity, fold)]);
     hold_keys(&mut world, &[]);
     settle_documents(&mut world);
     tab_key(&mut world);
     assert_eq!(focused(&world, entity), Some(node_index(&world, entity, "#inside")));
-    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-    set_presentation_binding(
-        state,
-        acacia_ui_api::UIBindingId::from_name("expanded"),
-        UIBindingValue::boolean(false),
-    )
-    .unwrap();
-    assert_eq!(state.focused_node, Some(header));
-    assert_eq!(state.dom().node(fold).attribute("open"), Some(""));
+    with_canvas_mut(&mut world, entity, |world, state| {
+        set_presentation_binding(
+            world,
+            state,
+            acacia_ui_api::UIBindingId::from_name("expanded"),
+            UIBindingValue::boolean(false),
+        )
+        .unwrap();
+        assert_eq!(state.focused_node, Some(header));
+        assert_eq!(
+            world
+                .get::<acacia_ui_mount::components::UIElement>(fold)
+                .unwrap()
+                .authored_attribute("open"),
+            Some("")
+        );
+    });
     settle_documents(&mut world);
     let tree = semantics(&mut world, entity);
     let semantic = tree.iter().find(|node| node.node == header).unwrap();

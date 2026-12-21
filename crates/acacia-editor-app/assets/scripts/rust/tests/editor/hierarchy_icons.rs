@@ -2,12 +2,7 @@ use super::component_icons::{assert_icon, fixture_icon, item};
 use super::*;
 use acacia_api_desc::EditorIcons;
 
-fn project_target(
-    app: &App,
-    thread: &SessionThread,
-    entity: acacia_core::Entity,
-    key: &str,
-) -> acacia_ui_api::UIElementId {
+fn project_target(app: &App, thread: &SessionThread, entity: acacia_core::Entity, key: &str) -> acacia_core::Entity {
     let image = item(app, entity, "hierarchy", key, "hierarchy-icon-image");
     let container = item(app, entity, "hierarchy", key, "hierarchy-icon");
     let snapshot = thread.handle().read().snapshot;
@@ -36,7 +31,7 @@ fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
         .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
-        .element_handle("hierarchy")
+        .element_handle(&app.world, "hierarchy")
         .unwrap();
     app.world
         .resource_mut::<acacia_ui_script::UIPresentationCommands>()
@@ -140,7 +135,7 @@ fn hierarchy_refreshes_project_icon_handles_after_virtual_scrolling() {
             .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
-            .resolve(original)
+            .resolve(&app.world, original)
             .is_err()
     );
 

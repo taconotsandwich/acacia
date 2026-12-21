@@ -54,6 +54,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             )
             .unwrap();
             let state = build_canvas_state_from_doc(
+                &mut app.world,
+                canvas,
                 &compiled,
                 None,
                 UICanvasBuildConfig {

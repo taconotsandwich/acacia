@@ -3,7 +3,7 @@
 // inside itself until it goes away -- handing it back where it took it from.
 
 /// The element `canvas` currently holds focus on.
-pub fn focused(world: &World, canvas: acacia_core::Entity) -> Option<u32> {
+pub fn focused(world: &World, canvas: acacia_core::Entity) -> Option<acacia_core::Entity> {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)

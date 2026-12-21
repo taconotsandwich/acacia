@@ -91,7 +91,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
             set_last_error("invalid UI command message input");
             return StatusCode::InvalidArgument;
         }
-        let answer = with_world(|world| {
+        let answer = with_world_mut(|world| {
             acacia_ui_script::execute_presentation_message(
                 world,
                 input,

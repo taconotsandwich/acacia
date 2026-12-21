@@ -27,10 +27,9 @@ pub fn shape_under(white_space: &str, text: &str) -> ShapedText {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let element = node_index(&world, entity, "#t");
-    let text_node = state.dom().node(element).children[0];
+    let text_node = world.get::<acacia_ecs::Children>(element).unwrap().0[0];
     state
-        .shaped_text
-        .get(&text_node)
+        .shaped_text(&world, text_node)
         .unwrap_or_else(|| panic!("{white_space} text should be shaped"))
         .clone()
 }

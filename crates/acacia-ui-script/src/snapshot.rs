@@ -2,9 +2,10 @@
 
 use acacia_core::Entity;
 use acacia_ecs::Resource;
+use acacia_events::entity_to_u64;
 use acacia_ui_api::{
     UIBindingReadback, UICollectionKey, UICommandId, UICommandResult, UICustomStateEntry, UIDocumentInstanceId,
-    UIElementId, UIElementSnapshot, UIOptionElementId, UIPresentationCommand,
+    UIElementSnapshot, UIPresentationCommand,
 };
 
 use super::arena::{UIMessageArena, arena_slice};
@@ -24,9 +25,9 @@ pub struct UIDocumentSnapshot {
     /// Mount generation; changes when a reload invalidates element handles.
     pub generation: u32,
     /// Root element of the mounted document.
-    pub root: UIElementId,
+    pub root: Entity,
     /// Element holding keyboard focus, when one does.
-    pub focused: UIOptionElementId,
+    pub focused: Option<Entity>,
     /// One record per declared element, in declaration order.
     pub elements: Vec<UIElementSnapshot>,
 }
@@ -50,7 +51,7 @@ pub struct UIPresentationSnapshot {
     results: Vec<UICommandResult>,
     arena: UIMessageArena,
     /// The declarations and the mount marks `documents` was projected from.
-    declared: Vec<UIElementId>,
+    declared: Vec<Entity>,
     marks: Vec<UIMountMark>,
 }
 
@@ -83,10 +84,11 @@ impl UIPresentationSnapshot {
     }
 
     /// The record published for `element`, if it was declared and mounted.
-    pub fn element(&self, element: UIElementId) -> Option<&UIElementSnapshot> {
+    pub fn element(&self, element: Entity) -> Option<&UIElementSnapshot> {
+        let bits = entity_to_u64(element);
         self.documents
             .iter()
-            .find_map(|document| document.elements.iter().find(|record| record.element == element))
+            .find_map(|document| document.elements.iter().find(|record| record.element == bits))
     }
 
     /// The result the frame published for `command`, if it retired it.
@@ -124,7 +126,7 @@ impl UIPresentationSnapshot {
         documents: Vec<UIDocumentSnapshot>,
         results: Vec<UICommandResult>,
         arena: UIMessageArena,
-        declared: &[UIElementId],
+        declared: &[Entity],
         marks: Vec<UIMountMark>,
     ) -> bool {
         let news = !results.is_empty() || self.documents != documents || self.arena != arena;
@@ -140,7 +142,7 @@ impl UIPresentationSnapshot {
 
     /// Whether the documents held were projected from exactly `declared`, over
     /// mounts that still carry `marks`.
-    pub(super) fn projected_from(&self, declared: &[UIElementId], marks: &[UIMountMark]) -> bool {
+    pub(super) fn projected_from(&self, declared: &[Entity], marks: &[UIMountMark]) -> bool {
         self.declared == declared && self.marks == marks
     }
 

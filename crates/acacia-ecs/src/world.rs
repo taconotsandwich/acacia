@@ -279,6 +279,7 @@ pub struct World {
 mod activity;
 mod clone;
 mod component;
+pub use component::{ComponentRef, ComponentView, ComponentViewMut};
 mod dynamic;
 pub use dynamic::DynamicComponentError;
 mod enable;

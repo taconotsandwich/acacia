@@ -2,7 +2,7 @@ pub mod inline;
 mod table;
 mod taffy_view;
 
-use acacia_core::Rect;
+use acacia_core::{Entity, Rect};
 use std::collections::{HashMap, HashSet};
 
 use crate::calc_style::{LayoutStyle, NodeCalc};
@@ -14,7 +14,7 @@ use taffy_view::LayoutTreeView;
 
 #[derive(Debug)]
 pub struct UINodeData {
-    pub dom_index: u32,
+    pub entity: Entity,
     pub dirty: DirtyFlags,
     /// Revision of the border size read by embedded inline boxes.
     pub size_revision: u64,
@@ -32,11 +32,6 @@ pub struct UINodeData {
 pub enum LayoutError {
     #[error("taffy error: {0}")]
     Taffy(#[from] taffy::TaffyError),
-}
-
-struct NodeSlot {
-    generation: u32,
-    node: Option<LayoutNode>,
 }
 
 struct LayoutNode {
@@ -65,8 +60,8 @@ struct LayoutNode {
 }
 
 pub struct LayoutTree {
-    slots: Vec<NodeSlot>,
-    free: Vec<usize>,
+    nodes: HashMap<Entity, LayoutNode>,
+    next_anonymous: u32,
     root: Option<taffy::NodeId>,
     viewport_size: Option<[f32; 2]>,
     /// Each box the last layout reached from the root, as
@@ -88,23 +83,24 @@ unsafe impl Send for LayoutTree {}
 // SAFETY: see the `Send` impl above.
 unsafe impl Sync for LayoutTree {}
 
-fn encode_id(index: usize, generation: u32) -> taffy::NodeId {
-    let raw = (u64::from(generation) << 32) | (index as u64 & 0xFFFF_FFFF);
-    taffy::NodeId::new(raw)
+/// Convert an ECS [`Entity`] to its [`taffy::NodeId`] key.
+#[inline]
+pub fn entity_to_node_id(entity: Entity) -> taffy::NodeId {
+    taffy::NodeId::new((u64::from(entity.generation()) << 32) | u64::from(entity.index()))
 }
 
-fn decode_id(id: taffy::NodeId) -> (usize, u32) {
+/// Recover the [`Entity`] key stored inside a [`taffy::NodeId`].
+#[inline]
+pub fn node_id_to_entity(id: taffy::NodeId) -> Entity {
     let raw = u64::from(id);
-    let index = (raw & 0xFFFF_FFFF) as usize;
-    let generation = (raw >> 32) as u32;
-    (index, generation)
+    Entity::new(raw as u32, (raw >> 32) as u32)
 }
 
 impl LayoutTree {
     pub fn new() -> Self {
         Self {
-            slots: Vec::new(),
-            free: Vec::new(),
+            nodes: HashMap::new(),
+            next_anonymous: 1,
             root: None,
             viewport_size: None,
             placed: HashMap::new(),
@@ -114,17 +110,13 @@ impl LayoutTree {
     }
 
     fn node(&self, id: taffy::NodeId) -> &LayoutNode {
-        let (index, generation) = decode_id(id);
-        let slot = &self.slots[index];
-        assert_eq!(slot.generation, generation, "stale layout node id");
-        slot.node.as_ref().expect("layout node should exist")
+        self.nodes.get(&node_id_to_entity(id)).expect("stale layout node id")
     }
 
     fn node_mut(&mut self, id: taffy::NodeId) -> &mut LayoutNode {
-        let (index, generation) = decode_id(id);
-        let slot = &mut self.slots[index];
-        assert_eq!(slot.generation, generation, "stale layout node id");
-        slot.node.as_mut().expect("layout node should exist")
+        self.nodes
+            .get_mut(&node_id_to_entity(id))
+            .expect("stale layout node id")
     }
 
     fn mark_taffy_dirty(&mut self, node: taffy::NodeId) {
@@ -136,15 +128,15 @@ impl LayoutTree {
         }
     }
 
-    pub fn add_node(&mut self, style: impl Into<LayoutStyle>, dom_index: u32) -> taffy::NodeId {
+    fn new_layout_node(style: impl Into<LayoutStyle>, entity: Entity) -> LayoutNode {
         let (style, calc) = style.into().into_parts();
-        let layout_node = LayoutNode {
+        LayoutNode {
             style,
             calc,
             establishes_fixed_containing_block: false,
             is_top_layer: false,
             data: UINodeData {
-                dom_index,
+                entity,
                 dirty: DirtyFlags::all(),
                 size_revision: 0,
                 baseline_revision: 0,
@@ -163,25 +155,45 @@ impl LayoutTree {
             inline_context: false,
             inline_last_baseline: None,
             resolving_limits: false,
-        };
-        let node = if let Some(index) = self.free.pop() {
-            let slot = &mut self.slots[index];
-            let generation = slot.generation;
-            slot.node = Some(layout_node);
-            encode_id(index, generation)
-        } else {
-            let index = self.slots.len();
-            let generation = 1;
-            self.slots.push(NodeSlot {
-                generation,
-                node: Some(layout_node),
-            });
-            encode_id(index, generation)
-        };
+        }
+    }
+
+    /// Insert a layout node keyed directly by `entity`.
+    pub fn add_node(&mut self, style: impl Into<LayoutStyle>, entity: Entity) -> taffy::NodeId {
+        assert!(
+            !self.nodes.contains_key(&entity),
+            "duplicate layout node for entity {entity:?}"
+        );
+        self.nodes.insert(entity, Self::new_layout_node(style, entity));
+        let node = entity_to_node_id(entity);
         if self.root.is_none() {
             self.root = Some(node);
         }
         node
+    }
+
+    /// Insert an anonymous or derived layout node (such as an inline context,
+    /// `::before`/`::after` box, or anonymous table wrapper) owned by `owner`.
+    /// Uses generation 0 so its key never collides with live ECS entities.
+    pub fn add_anonymous_node(&mut self, style: impl Into<LayoutStyle>, owner: Entity) -> taffy::NodeId {
+        let id = self.next_anonymous;
+        self.next_anonymous = self
+            .next_anonymous
+            .checked_add(1)
+            .expect("anonymous layout node ids exhausted");
+        let key = Entity::new(id, 0);
+        debug_assert_ne!(key, Entity::PLACEHOLDER);
+        self.nodes.insert(key, Self::new_layout_node(style, owner));
+        let node = entity_to_node_id(key);
+        if self.root.is_none() {
+            self.root = Some(node);
+        }
+        node
+    }
+
+    /// Whether `node` is currently present in this layout tree.
+    pub fn contains(&self, node: taffy::NodeId) -> bool {
+        self.is_live(node)
     }
 
     pub fn set_root(&mut self, node: taffy::NodeId) {
@@ -241,10 +253,7 @@ impl LayoutTree {
     }
 
     fn is_live(&self, id: taffy::NodeId) -> bool {
-        let (index, generation) = decode_id(id);
-        self.slots
-            .get(index)
-            .is_some_and(|slot| slot.generation == generation && slot.node.is_some())
+        self.nodes.contains_key(&node_id_to_entity(id))
     }
 
     pub fn remove_node(&mut self, node: taffy::NodeId) {
@@ -272,12 +281,9 @@ impl LayoutTree {
         for child in children {
             self.node_mut(child).parent = None;
         }
-        let (index, generation) = decode_id(node);
-        let slot = &mut self.slots[index];
-        assert_eq!(slot.generation, generation, "stale layout node id");
-        slot.node = None;
-        slot.generation = slot.generation.wrapping_add(1).max(1);
-        self.free.push(index);
+        self.nodes
+            .remove(&node_id_to_entity(node))
+            .expect("stale layout node id");
     }
 
     pub fn set_style(&mut self, node: taffy::NodeId, style: impl Into<LayoutStyle>) {

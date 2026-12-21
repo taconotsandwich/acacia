@@ -133,7 +133,7 @@ fn canonical_text_matcher_supports_all_attribute_operations() {
         "[data-code$='suffix']",
     ] {
         assert_eq!(
-            match_selector_text(&dom, 0, selector),
+            match_selector_text(&dom, ent(0), selector),
             Ok(Some(SelectorMatch {
                 specificity: [0, 1, 0],
             })),
@@ -142,10 +142,10 @@ fn canonical_text_matcher_supports_all_attribute_operations() {
     }
 
     assert_eq!(
-        match_selector_text(&dom, 0, "[data-role~='missing']"),
+        match_selector_text(&dom, ent(0), "[data-role~='missing']"),
         Ok(None)
     );
-    assert!(match_selector_text(&dom, 0, "button:unsupported").is_err());
+    assert!(match_selector_text(&dom, ent(0), "button:unsupported").is_err());
 }
 
 // -----------------------------------------------------------------------
@@ -381,7 +381,7 @@ fn option_disabled_depends_on_its_attribute_or_parent_optgroup() {
         builder.set_control(node, false, true);
     }
     let dom = builder.build();
-    let matches = |node, selector| match_selector_text(&dom, node, selector).unwrap().is_some();
+    let matches = |node, selector| match_selector_text(&dom, ent(node), selector).unwrap().is_some();
     assert!(matches(select, ":disabled"));
     assert!(matches(option, ":enabled"));
     assert!(!matches(option, ":disabled"));
@@ -767,7 +767,7 @@ fn is_where_has_nth_child_of_and_new_pseudo_elements_match_and_score_specificity
     let input_dom = TestDom::single("input");
     let ph = StyleResolver::resolve_pseudo_element(
         &input_dom,
-        0,
+        ent(0),
         PseudoElement::Placeholder,
         PseudoState::empty(),
         &ComputedStyle::default(),
@@ -780,7 +780,7 @@ fn is_where_has_nth_child_of_and_new_pseudo_elements_match_and_score_specificity
     let dialog_dom = TestDom::single("dialog");
     let bd = StyleResolver::resolve_pseudo_element(
         &dialog_dom,
-        0,
+        ent(0),
         PseudoElement::Backdrop,
         PseudoState::empty(),
         &ComputedStyle::default(),

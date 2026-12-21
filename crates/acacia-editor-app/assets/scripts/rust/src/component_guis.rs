@@ -42,9 +42,9 @@ fn sync(world: &mut World) {
             .collect()
     };
     let mut guis = std::mem::take(world.resource_mut::<Guis>());
-    let mut changed = guis
-        .mounted
-        .sync(world, &session, desired, |store, id| row_element(store, id));
+    let mut changed = guis.mounted.sync(world, &session, desired, |world, store, id| {
+        row_element(world, store, id)
+    });
     let canvases = guis.mounted.canvases();
     let prev_len = guis.heights.len();
     guis.heights.retain(|row_key, _| {
@@ -58,7 +58,7 @@ fn sync(world: &mut World) {
         for (id, canvas) in canvases {
             let Some(height) = store
                 .get(canvas)
-                .and_then(|document| document.layout_rect(document.root()))
+                .and_then(|document| document.layout_rect(world, document.root()))
                 .map(|rect| rect.height)
             else {
                 continue;
@@ -86,11 +86,15 @@ fn sync(world: &mut World) {
 
 /// The `field-gui` element of the Inspector row that shows section `id`'s
 /// GUI, while the row is shown.
-fn row_element(store: &UIDocumentStore, id: &str) -> Option<UICanvasMount> {
+fn row_element(world: &World, store: &UIDocumentStore, id: &str) -> Option<UICanvasMount> {
     store.iter().find_map(|(canvas, document)| {
-        let view = document.element_handle("inspector-fields")?;
-        let element =
-            document.collection_item_handle(view, &UISelectionKey::Text(component_gui_row_key(id)), "field-gui")?;
+        let view = document.element_handle(world, "inspector-fields")?;
+        let element = document.collection_item_handle(
+            world,
+            view,
+            &UISelectionKey::Text(component_gui_row_key(id)),
+            "field-gui",
+        )?;
         Some(UICanvasMount { host: *canvas, element })
     })
 }

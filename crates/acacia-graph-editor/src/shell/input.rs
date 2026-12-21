@@ -5,10 +5,10 @@ use crate::{
     graph_projection::{MinimapTransform, minimap_fit_region},
     graph_surface::gesture::{GraphGesture, GraphGesturePreview, GraphPress, zoom_graph_at},
 };
-use acacia_core::Rect;
+use acacia_core::{Entity, Rect};
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
-use acacia_ui_api::{UIActionModifiers, UIElementId, UIPointerButton, UIPropertyId};
+use acacia_ui_api::{UIActionModifiers, UIPointerButton, UIPropertyId};
 use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
@@ -19,7 +19,7 @@ use acacia_editor_ui::{elements::Elements, ui_event};
 
 #[derive(Clone)]
 struct Focus {
-    element: UIElementId,
+    element: Entity,
     window: u64,
     owner: DockWindow,
     claim: String,
@@ -27,7 +27,7 @@ struct Focus {
 
 #[derive(Clone)]
 struct Capture {
-    source: UIElementId,
+    source: Entity,
     window: u64,
     button: UIPointerButton,
     context: (acacia_core::AssetId, u64),
@@ -40,24 +40,18 @@ pub(super) struct Input {
     gesture: GraphGesture,
     capture: Option<Capture>,
     focus: Option<Focus>,
-    hovered: Option<(u64, UIElementId)>,
+    hovered: Option<(u64, Entity)>,
     cursor: [f32; 2],
     canvas_click: bool,
     pub preview: GraphGesturePreview,
-    pub access: Vec<(UIElementId, bool)>,
-    pub focus_canvas: Option<UIElementId>,
+    pub access: Vec<(Entity, bool)>,
+    pub focus_canvas: Option<Entity>,
     pub hovered_port: Option<String>,
     pub rejected_port: Option<(String, f64)>,
 }
 
 impl Input {
-    fn claim_focus(
-        &mut self,
-        element: UIElementId,
-        window: u64,
-        owner: DockWindow,
-        session: &SessionHandle,
-    ) -> Option<()> {
+    fn claim_focus(&mut self, element: Entity, window: u64, owner: DockWindow, session: &SessionHandle) -> Option<()> {
         self.release_focus(session);
         let claim_owner = owner.clone();
         let claim = session.with_services(move |services| services.claim_input(claim_owner, InputContext::Graph))?;

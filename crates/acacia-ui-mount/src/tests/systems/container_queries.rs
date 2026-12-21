@@ -75,7 +75,7 @@ fn a_named_query_reads_the_container_it_names() {
         .unwrap()
         .get(entity)
         .unwrap()
-        .layout_rect(node)
+        .layout_rect(&world, node)
         .unwrap()
         .height;
     assert_eq!(

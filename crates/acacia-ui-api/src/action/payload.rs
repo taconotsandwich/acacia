@@ -6,10 +6,10 @@
 //! shape is appended here only when no existing one can carry the facts.
 
 use crate::abi::{AbiPayload8, UIReserved32};
-use crate::ids::{UIActionId, UIElementId};
+use crate::ids::UIActionId;
 use crate::input::{UIPointerFacts, UIWheelDeltaMode};
 use crate::navigation::UIPopupReason;
-use crate::option::{UIOptionElementId, UIOptionValue};
+use crate::option::UIOptionValue;
 use crate::value::UIValue;
 
 crate::abi_record! {
@@ -35,10 +35,10 @@ crate::abi_record! {
 crate::abi_record! {
     /// Drag state carried by every drag event.
     pub struct UIActionDrag {
-        /// Element the drag started from.
-        pub source: UIElementId,
-        /// Element currently under the pointer, when there is one.
-        pub target: UIOptionElementId,
+        /// Element entity wire bits the drag started from.
+        pub source: u64,
+        /// Element entity wire bits currently under the pointer, or zero when none.
+        pub target: u64,
         /// Pointer driving the drag.
         pub facts: UIPointerFacts,
         /// Value being dragged.
@@ -49,8 +49,8 @@ crate::abi_record! {
 crate::abi_record! {
     /// Popup state carried by the popup events.
     pub struct UIActionPopup {
-        /// Popup that opened or closed.
-        pub popup: UIElementId,
+        /// Popup element entity wire bits that opened or closed.
+        pub popup: u64,
         /// Why it did.
         pub reason: UIPopupReason,
     }
@@ -79,7 +79,7 @@ crate::abi_union! {
         kind: UIActionPayloadKind,
         /// Decoded payload of a [`UIActionPayload`].
         data: UIActionPayloadData,
-        payload: AbiPayload8<120>,
+        payload: AbiPayload8<96>,
         variants {
             /// Nothing beyond the envelope.
             None = 0,
@@ -87,8 +87,8 @@ crate::abi_union! {
             Pointer = 2 (facts: UIPointerFacts),
             /// Wheel or trackpad movement.
             Scroll = 3 (scroll: UIActionScroll),
-            /// The element focus moved to or from.
-            Focus = 5 (related: UIOptionElementId),
+            /// The element entity wire bits focus moved to or from (zero when none).
+            Focus = 5 (related: u64),
             /// The new value of the property the envelope's subject names.
             Value = 6 (value: UIValue),
             /// A semantic command and its argument.
@@ -104,6 +104,6 @@ crate::abi_union! {
 }
 
 const _: () = {
-    assert!(core::mem::size_of::<UIActionPayload>() == 128);
+    assert!(core::mem::size_of::<UIActionPayload>() == 104);
     assert!(core::mem::align_of::<UIActionPayload>() == 8);
 };

@@ -44494,18 +44494,18 @@ internal static partial class NativeMethods
     /// <summary>Show a RenderTexture in an element of a UICanvas, or with texture 0 stop showing it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_render_texture_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_element_render_texture_set_native(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture);
+    private static partial StatusCode acacia_ui_element_render_texture_set_native(Entity canvas_entity, Entity element, ulong texture);
 
-    internal static StatusCode acacia_ui_element_render_texture_set(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture)
+    internal static StatusCode acacia_ui_element_render_texture_set(Entity canvas_entity, Entity element, ulong texture)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_ui_element_render_texture_set_native(canvas_entity, element_slot, element_generation, texture);
+            return acacia_ui_element_render_texture_set_native(canvas_entity, element, texture);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_ui_element_render_texture_set_native(canvas_entity, element_slot, element_generation, texture);
+            return acacia_ui_element_render_texture_set_native(canvas_entity, element, texture);
         }
         finally
         {
@@ -44518,18 +44518,18 @@ internal static partial class NativeMethods
     /// <summary>Show an applied Rgba8UnormSrgb runtime Texture in an element of a UICanvas, or with texture 0 stop showing it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_texture_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_ui_element_texture_set_native(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture);
+    private static partial StatusCode acacia_ui_element_texture_set_native(Entity canvas_entity, Entity element, ulong texture);
 
-    internal static StatusCode acacia_ui_element_texture_set(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture)
+    internal static StatusCode acacia_ui_element_texture_set(Entity canvas_entity, Entity element, ulong texture)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_ui_element_texture_set_native(canvas_entity, element_slot, element_generation, texture);
+            return acacia_ui_element_texture_set_native(canvas_entity, element, texture);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_ui_element_texture_set_native(canvas_entity, element_slot, element_generation, texture);
+            return acacia_ui_element_texture_set_native(canvas_entity, element, texture);
         }
         finally
         {

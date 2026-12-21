@@ -119,16 +119,24 @@ impl Play {
     fn shown(&self, id: &str) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui_mount::presentation_visible(document, document.element_handle(id).unwrap()).unwrap()
+        !acacia_ui_mount::presentation_hidden(
+            &self.app.world,
+            document,
+            document.element_handle(&self.app.world, id).unwrap(),
+        )
+        .unwrap()
     }
 
     /// Where `id` sits in the window, and its size.
     fn rect(&self, id: &str) -> [f32; 4] {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&self.app.world, document, document.element_handle(id).unwrap())
-                .unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(
+            &self.app.world,
+            document,
+            document.element_handle(&self.app.world, id).unwrap(),
+        )
+        .unwrap();
         [rect.x, rect.y, rect.width.get(), rect.height.get()]
     }
 

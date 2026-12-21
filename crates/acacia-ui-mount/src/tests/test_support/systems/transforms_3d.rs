@@ -28,12 +28,12 @@ pub fn hits_at(world: &World, entity: acacia_core::Entity, points: &[[f32; 2]]) 
     let name = |node| {
         ["#stage", "#card", "#face"]
             .into_iter()
-            .find(|selector| state.dom().query_selector(selector) == Some(node))
+            .find(|selector| state.query_selector(world, selector) == Some(node))
             .unwrap_or("other")
     };
     points
         .iter()
-        .map(|&point| hit_test_canvas_at(&state, point).map_or("nothing", name))
+        .map(|&point| hit_test_canvas_at(world, &state, point).map_or("nothing", name))
         .collect()
 }
 

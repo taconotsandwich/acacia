@@ -300,9 +300,8 @@ impl PlayerHarness {
 
         let canvas = app.world.spawn();
         let markup = format!("<div><Video id=\"{ELEMENT_ID}\" src=\"{CATALOG_KEY}\" autoplay=\"true\" /></div>");
-        app.world
-            .resource_mut::<UIDocumentStore>()
-            .insert(canvas, build_canvas(&markup));
+        let mounted = build_canvas(&mut app.world, canvas, &markup);
+        app.world.resource_mut::<UIDocumentStore>().insert(canvas, mounted);
         let surface = VideoSurfaceId::authored(canvas, ELEMENT_ID).token();
         let output = vec![0.0; AUDIO_FRAMES_PER_PUMP * AUDIO_CHANNELS];
 
@@ -463,13 +462,19 @@ fn assert_playback_temp_empty(directory: &Path) {
     );
 }
 
-fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUIInstance {
+fn build_canvas(
+    world: &mut acacia_ecs::World,
+    canvas: acacia_core::Entity,
+    markup: &str,
+) -> acacia_ui_mount::MountedUIInstance {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
         .expect("video authoring manifest");
     let document =
         acacia_ui_compiler::compile_ui_document("test/video.html", &format!("<!DOCTYPE html>{markup}"), &manifest)
             .expect("video document compiles");
     build_canvas_state_from_doc(
+        world,
+        canvas,
         &document,
         None,
         UICanvasBuildConfig {

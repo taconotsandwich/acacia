@@ -32,7 +32,7 @@ fn order_of(world: &World, kind: (UIEventId, UIEventPhase)) -> usize {
         .unwrap_or_else(|| panic!("{kind:?} expected in {kinds:?}"))
 }
 
-fn anchor(world: &World, canvas: acacia_core::Entity, menu: u32) -> UIPopupAnchor {
+fn anchor(world: &World, canvas: acacia_core::Entity, menu: Entity) -> UIPopupAnchor {
     let store = world.resource::<UIDocumentStore>();
     store.get(canvas).unwrap().popups.entry(menu).unwrap().anchor
 }
@@ -171,6 +171,6 @@ fn the_context_menu_key_asks_about_the_focused_element() {
     assert_eq!(addressed(&world, MENU), [(canvas, opener)]);
 }
 
-fn canvas_view_root(world: &World, canvas: acacia_core::Entity) -> u32 {
-    world.resource::<UIDocumentStore>().get(canvas).unwrap().view().root()
+fn canvas_view_root(world: &World, canvas: acacia_core::Entity) -> Entity {
+    world.resource::<UIDocumentStore>().get(canvas).unwrap().root()
 }

@@ -52,12 +52,10 @@ fn a_new_stroke_width_places_new_stroke_bitmaps_from_the_same_shape() {
     let narrow = painted_glyphs(&world)[2];
 
     let restroke = |world: &mut World, class: &str| {
-        {
-            let store = world.resource_mut::<UIDocumentStore>();
-            let state = store.get_mut(entity).expect("the canvas is mounted");
-            let node = state.find_authored_node("t").expect("the div is authored");
-            assert!(state.live_node_mut(node).unwrap().write_class(class, true));
-        }
+        with_canvas_mut(world, entity, |world, state| {
+            let node = state.find_authored_node(world, "t").expect("the div is authored");
+            assert!(state.write_class_slot(world, node, class, true));
+        });
         ui_style_resolution_system(world);
         ui_layout_system(world);
         ui_text_shaping_system(world);

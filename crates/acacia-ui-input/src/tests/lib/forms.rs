@@ -25,17 +25,16 @@ input, button { display: block; width: 60px; height: 20px; }
 </div>
 </body></html>"#;
 
-pub(super) fn focus(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> u32 {
+pub(super) fn focus(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> Entity {
     let node = node_index(world, canvas, selector);
-    let store = world.resource_mut::<UIDocumentStore>();
-    let state = store.get_mut(canvas).unwrap();
-    let element = state.identify(node);
-    acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
+    with_canvas_mut(world, canvas, |world, state| {
+        acacia_ui_mount::try_presentation_focus(world, state, None, canvas, node).unwrap();
+    });
     node
 }
 
 /// The `submit` actions this frame reported, and the command each carries.
-fn submits(world: &World) -> Vec<(u32, acacia_ui_api::UIActionId)> {
+fn submits(world: &World) -> Vec<(Entity, acacia_ui_api::UIActionId)> {
     let queue = world.resource::<acacia_events::EngineEventQueue>();
     let actions = queue.current_frame_ui_actions();
     let mut fired = Vec::new();
@@ -110,11 +109,11 @@ fn a_reset_button_reports_reset_at_its_form_and_puts_it_back_as_written() {
     let (mut world, canvas) = navigation_world(PAGE);
     let on = focus(&mut world, canvas, "#on");
     tap_key(&mut world, &[], "Space");
-    assert!(!self::canvas(&world, canvas).is_checked(on));
+    assert!(!self::canvas(&world, canvas).is_checked(&world, on));
     let clear = focus(&mut world, canvas, "#clear");
     let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     tap_key(&mut world, &[], "Space");
-    assert!(self::canvas(&world, canvas).is_checked(on));
+    assert!(self::canvas(&world, canvas).is_checked(&world, on));
     let settings = node_index(&world, canvas, "#settings");
     let watched = [
         UIEventId::Click,
@@ -140,12 +139,9 @@ fn a_reset_button_reports_reset_at_its_form_and_puts_it_back_as_written() {
 fn a_form_button_in_a_popup_answers_to_its_form() {
     let (mut world, canvas) = navigation_world(PAGE);
     let pop = node_index(&world, canvas, "#pop");
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(canvas).unwrap();
-        let element = state.identify(pop);
-        assert!(acacia_ui_mount::try_presentation_open_popup(state, None, canvas, element, None).unwrap());
-    }
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        assert!(acacia_ui_mount::try_presentation_open_popup(world, state, None, canvas, pop, None).unwrap());
+    });
     settle_documents(&mut world);
     focus(&mut world, canvas, "#ok");
     press_enter(&mut world);

@@ -2,12 +2,12 @@ use super::system::WindowAnswer;
 use super::*;
 
 pub(super) struct RoutedFrame<'a> {
-    pub(super) canvas: acacia_core::Entity,
+    pub(super) canvas: Entity,
     pub(super) window: WindowId,
     pub(super) modifiers: UIActionModifiers,
     pub(super) pointers: &'a [UIInputPointerFrame],
     pub(super) positions: &'a [Option<[f32; 2]>],
-    pub(super) targets: &'a [Option<u32>],
+    pub(super) targets: &'a [Option<Entity>],
 }
 
 impl<'a> RoutedFrame<'a> {
@@ -22,7 +22,7 @@ impl<'a> RoutedFrame<'a> {
             .and_then(|index| self.positions.get(index).copied().flatten())
     }
 
-    pub(super) fn target(&self, pointer: UIPointerId) -> Option<u32> {
+    pub(super) fn target(&self, pointer: UIPointerId) -> Option<Entity> {
         self.pointers
             .iter()
             .position(|frame| frame.pointer == pointer)
@@ -42,7 +42,7 @@ pub(super) struct InputStep<'a> {
 pub(super) fn route_window(
     world: &mut World,
     window: WindowId,
-    canvases: &[acacia_core::Entity],
+    canvases: &[Entity],
     frame: &UIInputWindowFrame,
 ) -> Option<WindowAnswer> {
     if frame.focus_lost {
@@ -79,23 +79,23 @@ pub(super) fn route_window(
             std::borrow::Cow::Borrowed(keyboard)
         };
         let mut routed = {
-            let context = ui_frame_context(world);
-            let time = world.get_resource::<acacia_app::Time>();
-            let mut gestures = super::frame_builder::GestureHost::borrow(world)?;
-            super::dispatch::route_step(
-                world,
-                &context,
-                window,
-                canvases,
-                time.as_deref(),
-                InputStep {
-                    pointers,
-                    keyboard: &keyboard,
-                    takes_keys,
-                    active_device_kind: frame.active_device_kind,
-                },
-                &mut gestures,
-            )?
+            let context = (*ui_frame_context(world)).clone();
+            super::frame_builder::with_gesture_recognizer(world, |world, gestures| {
+                super::dispatch::route_step(
+                    world,
+                    &context,
+                    window,
+                    canvases,
+                    InputStep {
+                        pointers,
+                        keyboard: &keyboard,
+                        takes_keys,
+                        active_device_kind: frame.active_device_kind,
+                    },
+                    gestures,
+                )
+            })
+            .flatten()?
         };
         finish_step(world, canvases, &routed, keyboard.modifiers);
         super::ui_event_dispatch_system(world);
@@ -114,30 +114,33 @@ pub(super) fn route_window(
     answer
 }
 
-fn finish_step(world: &World, canvases: &[acacia_core::Entity], answer: &WindowAnswer, modifiers: UIActionModifiers) {
-    let resources = world.resources();
-    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-    let mut stream = stream_queue
-        .as_deref_mut()
-        .map(acacia_ui_mount::action_events::UIActionSink::new);
-    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
+fn finish_step(world: &mut World, canvases: &[Entity], answer: &WindowAnswer, modifiers: UIActionModifiers) {
+    if !world.resources().contains::<UIDocumentStore>() {
         return;
-    };
-    if let Some(mut captures) = resources.borrow_mut::<UIPointerCapture>() {
-        captures.retain(|window, pointer, capture| {
-            window != answer.window
-                || (answer.held.contains(&pointer)
-                    && store
-                        .get(capture.canvas)
-                        .is_some_and(|state| node_accepts_input(state, capture.node)))
+    }
+    if world.resources().contains::<UIPointerCapture>() {
+        world.resource_scope::<UIPointerCapture, _>(|world, captures| {
+            let Some(store) = world.get_resource::<UIDocumentStore>() else {
+                return;
+            };
+            captures.retain(|window, pointer, capture| {
+                window != answer.window
+                    || (answer.held.contains(&pointer)
+                        && store
+                            .get(capture.canvas)
+                            .is_some_and(|state| node_accepts_input(world, state, capture.node)))
+            });
         });
     }
-    focus::settle::settle_window_owner(
-        &mut store,
-        stream.as_mut(),
-        answer.window,
-        canvases,
-        answer.focus_took,
-        modifiers,
-    );
+    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, queue| {
+        let mut stream = queue.map(acacia_ui_mount::action_events::UIActionSink::new);
+        focus::settle::settle_window_owner(
+            world,
+            stream.as_mut(),
+            answer.window,
+            canvases,
+            answer.focus_took,
+            modifiers,
+        );
+    });
 }

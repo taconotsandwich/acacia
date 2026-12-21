@@ -7,15 +7,13 @@ fn field_content_width_wraps_multiline_text_inside_padding() {
         </style><textarea id="f"></textarea>"#;
     let (mut world, entity) = input_canvas(html, 300, 200);
     let input = node_index(&world, entity, "#f");
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        let element = state.element_handle("f").unwrap();
-        acacia_ui_mount::set_presentation_text(state, element, "one two three four five").unwrap();
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        let element = state.element_handle(world, "f").unwrap();
+        acacia_ui_mount::set_presentation_text(world, state, element, "one two three four five").unwrap();
+    });
     placeholder_frame(&mut world);
     let state = canvas(&world, entity);
-    let shape = state.shaped_text.get(&input).unwrap();
+    let shape = state.shaped_text(&world, input).unwrap();
     assert!(shape.lines.len() > 1);
     assert!(
         shape.width <= 96.5,
@@ -34,22 +32,20 @@ fn field_content_transform_keeps_pointer_and_platform_caret_on_the_painted_text(
         </style><input id="f">"#;
     let (mut world, entity) = input_canvas(html, 600, 300);
     let input = node_index(&world, entity, "#f");
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        let element = state.element_handle("f").unwrap();
-        acacia_ui_mount::set_presentation_text(state, element, "abcdef").unwrap();
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        let element = state.element_handle(world, "f").unwrap();
+        acacia_ui_mount::set_presentation_text(world, state, element, "abcdef").unwrap();
+    });
     placeholder_frame(&mut world);
     let state = canvas(&world, entity);
-    let caret = acacia_ui_mount::systems::controls::text_input_caret_rect(&state, input).unwrap();
+    let caret = acacia_ui_mount::systems::controls::text_input_caret_rect(&world, &state, input).unwrap();
     assert_close(caret.x, 52.0, "transformed padded caret x");
     assert_close(caret.y, 68.0, "transformed padded caret y");
-    let shape = state.shaped_text.get(&input).unwrap();
+    let shape = state.shaped_text(&world, input).unwrap();
     let next = shape
         .caret_rect("abcdef", 1, acacia_text::TextAffinity::Downstream)
         .unwrap();
-    let hit = acacia_ui_mount::systems::controls::text_input_hit(&state, input, [52.0 + 2.0 * next.x, 69.0])
+    let hit = acacia_ui_mount::systems::controls::text_input_hit(&world, &state, input, [52.0 + 2.0 * next.x, 69.0])
         .unwrap();
     assert_eq!(
         hit.offset, 1,
@@ -77,15 +73,15 @@ fn field_content_centres_single_line_text_in_the_content_box() {
         "painted line top",
     );
     let state = canvas(&world, entity);
-    let caret = acacia_ui_mount::systems::controls::text_input_caret_rect(&state, input).unwrap();
+    let caret = acacia_ui_mount::systems::controls::text_input_caret_rect(&world, &state, input).unwrap();
     assert_close(caret.y, 18.0, "platform caret y");
     assert_close(caret.height, 24.0, "platform caret height");
-    let shape = state.shaped_text.get(&input).unwrap();
+    let shape = state.shaped_text(&world, input).unwrap();
     let third = shape
         .caret_rect("abcdef", 3, acacia_text::TextAffinity::Downstream)
         .unwrap();
     let hit =
-        acacia_ui_mount::systems::controls::text_input_hit(&state, input, [16.0 + third.x + 1.0, 30.0])
+        acacia_ui_mount::systems::controls::text_input_hit(&world, &state, input, [16.0 + third.x + 1.0, 30.0])
             .unwrap();
     assert_eq!(hit.offset, 3, "a press on the painted line hits its text");
 }
@@ -97,7 +93,7 @@ fn field_content_empty_and_filled_carets_share_one_centre_line() {
     placeholder_frame(&mut world);
     let centre = |world: &World| {
         let caret =
-            acacia_ui_mount::systems::controls::text_input_caret_rect(&canvas(world, entity), input)
+            acacia_ui_mount::systems::controls::text_input_caret_rect(world, &canvas(world, entity), input)
                 .unwrap();
         caret.y + caret.height * 0.5
     };
@@ -115,7 +111,7 @@ fn field_content_empty_and_filled_carets_stand_one_line_high() {
     let input = node_index(&world, entity, "#f");
     placeholder_frame(&mut world);
     let height = |world: &World| {
-        acacia_ui_mount::systems::controls::text_input_caret_rect(&canvas(world, entity), input)
+        acacia_ui_mount::systems::controls::text_input_caret_rect(world, &canvas(world, entity), input)
             .unwrap()
             .height
     };
@@ -144,6 +140,6 @@ fn field_content_keeps_textarea_text_at_the_content_top() {
         "textarea line top",
     );
     let caret =
-        acacia_ui_mount::systems::controls::text_input_caret_rect(&canvas(&world, entity), input).unwrap();
+        acacia_ui_mount::systems::controls::text_input_caret_rect(&world, &canvas(&world, entity), input).unwrap();
     assert_close(caret.y, 6.0, "textarea caret y");
 }

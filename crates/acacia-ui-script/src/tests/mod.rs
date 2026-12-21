@@ -11,14 +11,14 @@
 use acacia_app::{FrameDemand, FrameRenderMode, FrameUpdateMode, FrameWork};
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_events::EngineEventQueue;
+use acacia_events::{EngineEventQueue, entity_to_u64, u64_to_entity};
 use acacia_ui_api::{
     AbiType, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBindingId, UIBindingUpdate, UICollectionChange,
     UICollectionChangeData, UICollectionFieldId, UICollectionFieldValue, UICollectionId, UICollectionKey,
     UICollectionRecord, UICommandCanvas, UICommandError, UICommandFindElement, UICommandId, UICommandResultValueData,
-    UICommandTargetProperty, UICommandTargetValue, UIDirectResult, UIDocumentInstanceId, UIElementId, UIEventId,
-    UIEventPhase, UIFocusDirection, UIMessage, UIPresentationCommandData, UIPropertyId, UIPropertyValue,
-    UIPropertyValueData, UIScrollAlignment, UIStateId, UIStringRef, UITextRange, UIValueData,
+    UICommandTargetProperty, UICommandTargetValue, UIDirectResult, UIDocumentInstanceId, UIEventId, UIEventPhase,
+    UIFocusDirection, UIMessage, UIPresentationCommandData, UIPropertyId, UIPropertyValue, UIPropertyValueData,
+    UIScrollAlignment, UIStateId, UIStringRef, UITextRange, UIValueData,
 };
 use acacia_ui_mount::UIActionQueueExt;
 use acacia_ui_mount::mounted::UIDocumentStore;

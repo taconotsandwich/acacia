@@ -24,15 +24,16 @@ pub(super) fn source(
     let document = store.get(entity).unwrap();
     let element = document
         .collection_item_handle(
-            document.element_handle("hierarchy").unwrap(),
+            &app.world,
+            document.element_handle(&app.world, "hierarchy").unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap();
-    acacia_ui_mount::UIActionSource::new(document, document.resolve(element).unwrap())
+    acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, element).unwrap())
 }
 
-pub(super) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 2] {
+pub(super) fn center(app: &App, entity: acacia_core::Entity, element: acacia_core::Entity) -> [f32; 2] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
@@ -50,18 +51,22 @@ fn secondary(app: &mut App, point: [f32; 2]) {
 
 pub(super) fn context(app: &mut App, entity: acacia_core::Entity, key: &str) {
     let source = source(app, entity, key, "hierarchy-row");
-    let point = center(app, entity, source.element);
+    let point = center(app, entity, source.node);
     secondary(app, point);
 }
 
 pub(super) fn menu_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.view().is_open_popup(
-        document
-            .resolve(document.element_handle("hierarchy-menu").unwrap())
-            .unwrap(),
-    )
+    let menu = document
+        .resolve(
+            &app.world,
+            document.element_handle(&app.world, "hierarchy-menu").unwrap(),
+        )
+        .unwrap();
+    acacia_ui_mount::UIWorldViews::new(&app.world)
+        .tree(document)
+        .is_open_popup(menu)
 }
 
 fn command(app: &mut App, entity: acacia_core::Entity, id: &str) {
@@ -97,12 +102,16 @@ fn native_hierarchy_menu_uses_the_captured_selection_and_rejects_stale_results()
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        assert!(
-            !document.view().is_open_popup(
-                document
-                    .resolve(document.element_handle("hierarchy-menu").unwrap())
-                    .unwrap()
+        let menu = document
+            .resolve(
+                &app.world,
+                document.element_handle(&app.world, "hierarchy-menu").unwrap(),
             )
+            .unwrap();
+        assert!(
+            !acacia_ui_mount::UIWorldViews::new(&app.world)
+                .tree(document)
+                .is_open_popup(menu)
         );
     }
     assert!(app.world.resource_mut::<acacia_window::WindowMenus>().finish_context(
@@ -156,7 +165,7 @@ fn a_secondary_press_below_the_rows_opens_no_menu_and_a_click_there_clears_the_s
     let (_, second) = roots(&thread);
     run_until_idle(&mut app);
     let row = source(&app, entity, &second, "hierarchy-row");
-    let [x, y] = center(&app, entity, row.element);
+    let [x, y] = center(&app, entity, row.node);
     let blank = [x, y + 60.0];
     for native in [false, true] {
         app.world
@@ -203,7 +212,7 @@ fn a_secondary_press_on_the_chevron_opens_no_menu_and_keeps_the_selection() {
             .set_native(native);
         run_until_idle(&mut app);
         let chevron = source(&app, entity, &parent, "hierarchy-disclosure");
-        let point = center(&app, entity, chevron.element);
+        let point = center(&app, entity, chevron.node);
         secondary(&mut app, point);
         assert!(!menu_open(&app, entity), "native: {native}");
         assert!(
@@ -378,9 +387,8 @@ fn hierarchy_inline_rename_commits_and_cancels_without_changing_node_identity() 
         app.world
             .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .documents()[0]
-            .focused
-            .get(),
-        Some(input.element)
+            .focused,
+        Some(input.node)
     );
     type_field(&mut app, entity, &input, "Camera rig");
     submit_field(&mut app, entity, input);
@@ -473,9 +481,10 @@ fn hierarchy_creation_submenu_uses_registered_node_declarations() {
     let point = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let menu = document.element_handle("hierarchy-create-menu").unwrap();
+        let menu = document.element_handle(&app.world, "hierarchy-create-menu").unwrap();
         let preset = document
             .collection_item_handle(
+                &app.world,
                 menu,
                 &acacia_ui_mount::UISelectionKey::Text("node:test-node".into()),
                 "menu-command",
@@ -511,19 +520,21 @@ fn a_hierarchy_row_fills_while_the_pointer_rests_on_its_label() {
     let fill = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let color = document.style(document.resolve(row.element).unwrap()).background_color;
+        let color = document
+            .style(&app.world, document.resolve(&app.world, row.node).unwrap())
+            .background_color;
         [color.r, color.g, color.b, color.a]
     };
     let (label, height) = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, row.element);
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, row.node);
         (
             source(&app, entity, &first, "hierarchy-label"),
             rect.unwrap().height.get(),
         )
     };
-    let on_label = center(&app, entity, label.element);
+    let on_label = center(&app, entity, label.node);
 
     pointer_frame(&mut app, on_label, false);
     run_until_idle(&mut app);
@@ -532,7 +543,7 @@ fn a_hierarchy_row_fills_while_the_pointer_rests_on_its_label() {
         let document = store.get(entity).unwrap();
         assert_eq!(
             document.hovered_node,
-            Some(document.resolve(label.element).unwrap()),
+            Some(document.resolve(&app.world, label.node).unwrap()),
             "the pointer rests on the label"
         );
     }

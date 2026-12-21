@@ -1,19 +1,22 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
+use acacia_core::Entity;
+use acacia_ecs::World;
+
 /// Work actually performed by the mounted UI pipeline on this thread.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Work {
     Scaffold,
-    LayoutNode(u32),
-    Style(u32),
-    Layout(u32),
-    Shape(u32),
-    Structure(u32),
-    Children(u32),
-    InlineKey(u32),
-    Placement(u32),
-    StructuralProbe(u32),
+    LayoutNode(Entity),
+    Style(Entity),
+    Layout(Entity),
+    Shape(Entity),
+    Structure(Entity),
+    Children(Entity),
+    InlineKey(Entity),
+    Placement(Entity),
+    StructuralProbe(Entity),
 }
 
 impl Work {
@@ -42,10 +45,12 @@ pub fn record(work: Work) {
     WORK.with(|events| events.borrow_mut().push(work));
 }
 
-pub fn record_layout(state: &crate::MountedUIInstance) {
-    for node in state.live_nodes() {
-        if node.state().dirty.contains(acacia_ui_layout::DirtyFlags::LAYOUT_DIRTY) {
-            record(Work::Layout(node.index()));
+pub fn record_layout(world: &World, state: &crate::MountedUIInstance) {
+    let views = crate::ecs_dom::UIWorldViews::new(world);
+    let view = views.tree(state);
+    for node in view.pre_order() {
+        if view.dirty(node).contains(acacia_ui_layout::DirtyFlags::LAYOUT_DIRTY) {
+            record(Work::Layout(node));
         }
     }
 }

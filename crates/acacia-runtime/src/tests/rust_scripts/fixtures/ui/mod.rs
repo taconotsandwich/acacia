@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
+use acacia_core::Entity;
 use acacia_script_rs::script::{ScriptCtx, Update, script};
-use acacia_ui_api::UIElementId;
 use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
 
 // The mounted driver's test compiles its document from markup, which only a
@@ -20,7 +20,7 @@ const NONE: u32 = u32::MAX;
 /// The element the driver addresses. Nothing mounts that slot, so the host's
 /// answer is a refusal - which is still a full round trip: queued here, applied
 /// there, and reported back in the snapshot this script reads next frame.
-const TARGET_SLOT: u64 = 9;
+const TARGET_SLOT: u32 = 9;
 const TARGET_GENERATION: u32 = 1;
 
 static READER_UPDATES: AtomicUsize = AtomicUsize::new(0);
@@ -81,7 +81,7 @@ impl Update for Driver {
         let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() else {
             return;
         };
-        let target = UIElementId::new(TARGET_SLOT, TARGET_GENERATION);
+        let target = Entity::new(TARGET_SLOT, TARGET_GENERATION);
         commands.declare_access(target);
         let command = commands.set_text(target, "from the plugin");
         FIRST_COMMAND.store(command.value(), Ordering::SeqCst);

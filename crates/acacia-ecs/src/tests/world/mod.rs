@@ -35,6 +35,7 @@ fn world_with_components() -> World {
     world
 }
 
+mod component_view;
 mod deferred_hooks;
 mod dynamic;
 mod entity;

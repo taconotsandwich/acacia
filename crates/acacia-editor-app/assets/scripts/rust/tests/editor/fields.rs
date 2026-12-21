@@ -50,7 +50,9 @@ fn unsigned_inspector_fields_refuse_a_signed_commit_without_restricting_drafts()
             let store = app.world.resource::<UIDocumentStore>();
             let document = store.get(entity).unwrap();
             assert_eq!(
-                document.value_at(document.resolve(field).unwrap(), "inputmode"),
+                document
+                    .value_at(&app.world, document.resolve(&app.world, field).unwrap(), "inputmode")
+                    .as_deref(),
                 Some(if digits { "numeric" } else { "text" })
             );
             let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, field).unwrap();
@@ -88,7 +90,7 @@ fn unsigned_inspector_fields_refuse_a_signed_commit_without_restricting_drafts()
             {
                 let store = app.world.resource::<UIDocumentStore>();
                 assert_eq!(
-                    acacia_ui_mount::presentation_text(store.get(entity).unwrap(), field).unwrap(),
+                    acacia_ui_mount::presentation_text(&app.world, store.get(entity).unwrap(), field).unwrap(),
                     "-2.5"
                 );
             }
@@ -125,17 +127,13 @@ fn unsigned_inspector_fields_refuse_a_signed_commit_without_restricting_drafts()
     thread.stop().unwrap();
 }
 
-pub(super) fn element(
-    app: &App,
-    entity: acacia_core::Entity,
-    row: &InspectorRow,
-    local: &str,
-) -> acacia_ui_api::UIElementId {
+pub(super) fn element(app: &App, entity: acacia_core::Entity, row: &InspectorRow, local: &str) -> acacia_core::Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
-            document.element_handle("inspector-fields").unwrap(),
+            &app.world,
+            document.element_handle(&app.world, "inspector-fields").unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(row.key.clone()),
             local,
         )
@@ -148,7 +146,7 @@ pub(super) fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
         .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
-        .element_handle("inspector-fields")
+        .element_handle(&app.world, "inspector-fields")
         .unwrap();
     app.world
         .resource_mut::<acacia_ui_script::UIPresentationCommands>()
@@ -162,7 +160,7 @@ fn assert_swatch(app: &App, entity: acacia_core::Entity, row: &InspectorRow) {
     let swatch = element(app, entity, row, "field-swatch");
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let style = document.view().style(document.resolve(swatch).unwrap());
+    let style = document.style(&app.world, document.resolve(&app.world, swatch).unwrap());
     let color = row.swatch_color;
     assert_eq!(
         [
@@ -183,7 +181,10 @@ fn assert_swatch(app: &App, entity: acacia_core::Entity, row: &InspectorRow) {
     if row.editor_kind == "rgba" {
         for (index, axis) in ["R", "G", "B", "A"].into_iter().enumerate() {
             let label = element(app, entity, row, &format!("field-axis-{index}"));
-            assert_eq!(acacia_ui_mount::presentation_text(document, label).unwrap(), axis);
+            assert_eq!(
+                acacia_ui_mount::presentation_text(&app.world, document, label).unwrap(),
+                axis
+            );
         }
     }
 }
@@ -232,7 +233,7 @@ fn color_channels_preserve_swatch_values_across_edits_undo_and_virtual_scrolling
         let field = element(&app, entity, &row, "field-channel-0");
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::UIActionSource::new(document, document.resolve(field).unwrap())
+        acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, field).unwrap())
     };
     type_field(&mut app, entity, &source, "0.5");
     submit_field(&mut app, entity, source);
@@ -278,8 +279,12 @@ fn vector_axes_and_invalid_border_follow_the_edited_row() {
     for (index, axis) in ["X", "Y", "Z"].into_iter().enumerate() {
         let label = element(&app, entity, &row, &format!("field-axis-{index}"));
         assert_eq!(
-            acacia_ui_mount::presentation_text(app.world.resource::<UIDocumentStore>().get(entity).unwrap(), label)
-                .unwrap(),
+            acacia_ui_mount::presentation_text(
+                &app.world,
+                app.world.resource::<UIDocumentStore>().get(entity).unwrap(),
+                label,
+            )
+            .unwrap(),
             axis
         );
     }
@@ -289,7 +294,7 @@ fn vector_axes_and_invalid_border_follow_the_edited_row() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let style = document.view().style(document.resolve(source.element).unwrap());
+        let style = document.style(&app.world, document.resolve(&app.world, source.node).unwrap());
         assert_eq!(style.border_color.top.r, 1.0);
         let green = f32::from(acacia_editor_theme::ERROR_TEXT.green) / 255.0;
         assert!((style.border_color.top.g - green).abs() < 0.002);
@@ -351,8 +356,14 @@ fn fixed_inspector_values_show_their_text_and_take_no_focus() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        assert_ne!(document.focused_node, Some(document.resolve(field).unwrap()));
-        assert_eq!(acacia_ui_mount::presentation_text(document, field).unwrap(), row.value);
+        assert_ne!(
+            document.focused_node,
+            Some(document.resolve(&app.world, field).unwrap())
+        );
+        assert_eq!(
+            acacia_ui_mount::presentation_text(&app.world, document, field).unwrap(),
+            row.value
+        );
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -386,7 +397,7 @@ fn css_color_fields_keep_the_swatch_in_sync_with_source_edits_and_undo() {
         let swatch_rect = acacia_ui_mount::presentation_element_rect(&app.world, document, swatch).unwrap();
         let field_rect = acacia_ui_mount::presentation_element_rect(&app.world, document, field).unwrap();
         assert!((field_rect.x - swatch_rect.x - 24.0).abs() < 0.1);
-        acacia_ui_mount::UIActionSource::new(document, document.resolve(field).unwrap())
+        acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, field).unwrap())
     };
     type_field(&mut app, entity, &source, "#12345680");
     submit_field(&mut app, entity, source);

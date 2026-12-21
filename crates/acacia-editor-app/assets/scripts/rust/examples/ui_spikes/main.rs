@@ -129,7 +129,7 @@ impl Session {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).expect("the editor document is mounted");
         let element = document
-            .element_handle(target.element())
+            .element_handle(&self.app.world, target.element())
             .expect("the interaction target exists");
         let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
             .expect("the interaction target has a layout");

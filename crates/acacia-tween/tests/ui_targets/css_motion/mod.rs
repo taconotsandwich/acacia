@@ -11,10 +11,10 @@ use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_tween::TweenPlugin;
 use acacia_ui::UIPlugin;
-use acacia_ui_api::{UIActionId, UIElementId, UIEventId, UIEventPhase, UIPropertyId};
+use acacia_ui_api::{UIActionId, UIEventId, UIEventPhase, UIPropertyId};
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UICanvas, UIDocumentStore,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UICanvas, UIDocumentStore, UIWorldViews,
     systems::UIMediaPreferences,
 };
 use acacia_ui_style::LengthPercentageAuto as Auto;
@@ -49,27 +49,6 @@ impl UIAppHarness {
         app.add_plugin(TweenPlugin::default());
 
         let doc = acacia_ui_mount::test_support::compile(html);
-        let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
-            Arc::new(doc),
-            None,
-            acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
-                mode: RenderMode::ScreenSpaceOverlay,
-                scale_mode: CanvasScaleMode::ConstantPixelSize,
-                target_window: PRIMARY_WINDOW_ID,
-                sort_layer: 1,
-                sort_order: 0,
-                target_camera: None,
-                world_placement: None,
-                reference_resolution: [800.0, 600.0],
-                screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-                match_width_or_height: 0.5,
-                pixels_per_unit: 100.0,
-                world_size: [8.0, 6.0],
-                depth_test: false,
-                face_camera: false,
-                clock: ClockId::REAL,
-            },
-        );
         let canvas = app.world.spawn();
         app.world.add_component(
             canvas,
@@ -92,6 +71,29 @@ impl UIAppHarness {
                 clock: None,
             },
         );
+        let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
+            &mut app.world,
+            canvas,
+            Arc::new(doc),
+            None,
+            acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
+                mode: RenderMode::ScreenSpaceOverlay,
+                scale_mode: CanvasScaleMode::ConstantPixelSize,
+                target_window: PRIMARY_WINDOW_ID,
+                sort_layer: 1,
+                sort_order: 0,
+                target_camera: None,
+                world_placement: None,
+                reference_resolution: [800.0, 600.0],
+                screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+                match_width_or_height: 0.5,
+                pixels_per_unit: 100.0,
+                world_size: [8.0, 6.0],
+                depth_test: false,
+                face_camera: false,
+                clock: ClockId::REAL,
+            },
+        );
         app.world.resource_mut::<UIDocumentStore>().insert(canvas, state);
         app.update();
         Self { app, canvas }
@@ -105,31 +107,21 @@ impl UIAppHarness {
         &mut self.app.world
     }
 
-    pub(super) fn node(&self, selector: &str) -> u32 {
+    pub(super) fn node(&self, selector: &str) -> Entity {
         let store = self.app.world.resource::<UIDocumentStore>();
         let state = store.get(self.canvas).unwrap();
-        state.dom().query_selector(selector).unwrap()
-    }
-
-    pub(super) fn element(&self, selector: &str) -> UIElementId {
-        let store = self.app.world.resource::<UIDocumentStore>();
-        let state = store.get(self.canvas).unwrap();
-        state.identify(state.dom().query_selector(selector).unwrap())
+        state.query_selector(&self.app.world, selector).unwrap()
     }
 
     pub(super) fn set_class(&mut self, selector: &str, class: &str, present: bool) {
         let node = self.node(selector);
-        self.app
-            .world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(self.canvas)
-            .unwrap()
-            .live_node_mut(node)
-            .unwrap()
-            .write_class(class, present);
+        UIDocumentStore::with_instance_mut(&mut self.app.world, self.canvas, |world, state| {
+            state.write_class_slot(world, node, class, present);
+        })
+        .unwrap();
     }
 
-    pub(super) fn step(&mut self, dt_secs: f32) -> Vec<(u32, UIEventId, UIEventPhase, u32)> {
+    pub(super) fn step(&mut self, dt_secs: f32) -> Vec<(Entity, UIEventId, UIEventPhase, u32)> {
         self.app
             .world
             .resource_mut::<Time>()
@@ -138,7 +130,7 @@ impl UIAppHarness {
         self.motion_actions()
     }
 
-    pub(super) fn step_update_only(&mut self, dt_secs: f32) -> Vec<(u32, UIEventId, UIEventPhase, u32)> {
+    pub(super) fn step_update_only(&mut self, dt_secs: f32) -> Vec<(Entity, UIEventId, UIEventPhase, u32)> {
         self.app
             .world
             .resource_mut::<Time>()
@@ -147,7 +139,7 @@ impl UIAppHarness {
         self.motion_actions()
     }
 
-    pub(super) fn motion_actions(&self) -> Vec<(u32, UIEventId, UIEventPhase, u32)> {
+    pub(super) fn motion_actions(&self) -> Vec<(Entity, UIEventId, UIEventPhase, u32)> {
         self.app
             .world
             .resource::<acacia_events::EngineEventQueue>()
@@ -172,7 +164,7 @@ impl UIAppHarness {
             .resource::<UIDocumentStore>()
             .get(self.canvas)
             .unwrap()
-            .style(node)
+            .style(&self.app.world, node)
             .opacity
     }
 
@@ -180,12 +172,8 @@ impl UIAppHarness {
         let node = self.node(selector);
         self.app
             .world
-            .resource::<UIDocumentStore>()
-            .get(self.canvas)
-            .unwrap()
-            .compositor_opacity
-            .get(&node)
-            .copied()
+            .get::<acacia_ui_mount::UIComputedStyle>(node)
+            .and_then(|style| style.compositor_opacity)
     }
 
     pub(super) fn width_px(&self, selector: &str) -> f32 {
@@ -196,7 +184,7 @@ impl UIAppHarness {
             .resource::<UIDocumentStore>()
             .get(self.canvas)
             .unwrap()
-            .style(node)
+            .style(&self.app.world, node)
             .width
         {
             Auto::Px(v) => v,
@@ -211,36 +199,26 @@ impl UIAppHarness {
             .resource::<UIDocumentStore>()
             .get(self.canvas)
             .unwrap()
-            .style(node)
+            .style(&self.app.world, node)
             .background_color
     }
 
     pub(super) fn dirty_bits(&self, selector: &str) -> u8 {
         let node = self.node(selector);
-        self.app
-            .world
-            .resource::<UIDocumentStore>()
-            .get(self.canvas)
-            .unwrap()
-            .view()
-            .live_node(node)
-            .unwrap()
-            .state()
-            .dirty
+        let store = self.app.world.resource::<UIDocumentStore>();
+        UIWorldViews::new(&self.app.world)
+            .tree(store.get(self.canvas).unwrap())
+            .dirty(node)
             .bits()
     }
 
     pub(super) fn clear_dirty(&mut self, selector: &str) {
         let node = self.node(selector);
-        let state = self
-            .app
-            .world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(self.canvas)
-            .unwrap();
-        let mut live = state.live_node_mut(node).unwrap();
-        let current = live.state().dirty;
-        live.clear_dirty(current);
+        UIDocumentStore::with_instance_mut(&mut self.app.world, self.canvas, |world, state| {
+            let current = UIWorldViews::new(world).tree(state).dirty(node);
+            state.clear_dirty(world, node, current);
+        })
+        .unwrap();
     }
 
     pub(super) fn set_reduced_motion(&mut self, reduced: bool) {

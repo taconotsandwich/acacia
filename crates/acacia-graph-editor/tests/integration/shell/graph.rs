@@ -100,18 +100,13 @@ fn project_fixture_packages(
     (temp, app, thread, entity, source)
 }
 
-fn item(
-    app: &App,
-    entity: acacia_core::Entity,
-    collection: &str,
-    key: &str,
-    local: &str,
-) -> acacia_ui_api::UIElementId {
+fn item(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, local: &str) -> acacia_core::Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
-            document.element_handle(collection).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, collection).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
@@ -124,8 +119,8 @@ fn slider_thumb(app: &App, entity: acacia_core::Entity, key: &str) -> [f32; 4] {
     let slider = item(app, entity, "graph-items", key, "graph-property-slider");
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let node = document.resolve(slider).unwrap();
-    let thumb = acacia_ui_mount::systems::controls::slider_thumb_rect(document, node).unwrap();
+    let node = document.resolve(&app.world, slider).unwrap();
+    let thumb = acacia_ui_mount::systems::controls::slider_thumb_rect(&app.world, document, node).unwrap();
     [thumb.x, thumb.y, thumb.width, thumb.height]
 }
 
@@ -134,7 +129,7 @@ fn slider_thumb_center(app: &App, entity: acacia_core::Entity, key: &str) -> [f3
     [x + width / 2.0, y + height / 2.0]
 }
 
-fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 4] {
+fn rect(app: &App, entity: acacia_core::Entity, element: acacia_core::Entity) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
@@ -142,11 +137,11 @@ fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElemen
 
 /// Presses an empty spot of the canvas, which takes focus as Slint's canvas
 /// scope does, and returns the canvas.
-fn focus_canvas(app: &mut App, entity: acacia_core::Entity) -> acacia_ui_api::UIElementId {
+fn focus_canvas(app: &mut App, entity: acacia_core::Entity) -> acacia_core::Entity {
     let (canvas, point) = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let canvas = document.element_handle("graph-canvas").unwrap();
+        let canvas = document.element_handle(&app.world, "graph-canvas").unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, canvas).unwrap();
         (canvas, [rect.x + rect.width.get() - 30.0, rect.y + 35.0])
     };
@@ -178,7 +173,7 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_text(document, property).as_deref(),
+            acacia_ui_mount::presentation_text(&app.world, document, property).as_deref(),
             Ok("0.5")
         );
         let slider = item(
@@ -189,12 +184,12 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
             "graph-property-slider",
         );
         for element in [source_node, slider, wire, minimap] {
-            assert!(acacia_ui_mount::presentation_visible(document, element).unwrap());
+            assert!(!acacia_ui_mount::presentation_hidden(&app.world, document, element).unwrap());
         }
         let canvas = acacia_ui_mount::presentation_element_rect(
             &app.world,
             document,
-            document.element_handle("graph-canvas").unwrap(),
+            document.element_handle(&app.world, "graph-canvas").unwrap(),
         )
         .unwrap();
         let node = acacia_ui_mount::presentation_element_rect(&app.world, document, source_node).unwrap();
@@ -239,7 +234,7 @@ fn graph_controls_rebind_after_document_reload() {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     assert_eq!(
-        acacia_ui_mount::presentation_text(document, property).as_deref(),
+        acacia_ui_mount::presentation_text(&app.world, document, property).as_deref(),
         Ok("0.5")
     );
     assert_eq!(std::fs::read(&source).unwrap(), before);

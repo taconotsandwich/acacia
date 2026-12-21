@@ -16,12 +16,13 @@ fn extract_designer_elements_walks_laid_out_dom_nodes() {
     let mut world = World::new();
     let canvas = world.spawn();
     let mut store = UIDocumentStore::new();
-    store.insert(canvas, MountedUIInstance::new(Arc::new(document), None));
+    let instance = MountedUIInstance::mount(&mut world, canvas, Arc::new(document), None);
+    store.insert(canvas, instance);
     world.insert_resource(store);
 
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
 
-    let elements = extract_designer_elements(world.resource::<UIDocumentStore>().get(canvas).unwrap());
+    let elements = extract_designer_elements(&world, world.resource::<UIDocumentStore>().get(canvas).unwrap());
     assert!(elements.iter().any(|el| el.id == "root" && el.rect[2] >= 120.0));
 }

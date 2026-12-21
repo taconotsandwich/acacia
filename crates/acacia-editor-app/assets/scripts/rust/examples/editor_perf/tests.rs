@@ -124,11 +124,12 @@ fn an_extra_style_pass_increases_the_observed_style_work() {
     let mut rig = Rig::open(None, &gpu);
     let canvas = rig.canvas;
     let exercised = scenarios::exercise(&mut rig, Scenario::Idle, FRAMES, &mut |app| {
-        app.world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(canvas)
-            .expect("the shell is mounted")
-            .mark_all_dirty(DirtyFlags::STYLE_DIRTY);
+        app.world.resource_scope::<UIDocumentStore, _>(|world, store| {
+            store
+                .get_mut(canvas)
+                .expect("the shell is mounted")
+                .mark_all_dirty(world, DirtyFlags::STYLE_DIRTY);
+        });
     });
     rig.close();
     let current = ScenarioReport::of(Scenario::Idle, exercised);

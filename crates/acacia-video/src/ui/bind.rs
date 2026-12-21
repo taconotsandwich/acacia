@@ -39,14 +39,14 @@ pub fn video_ui_bind_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
         let Some(instance) = store.as_deref().and_then(|store| store.get(element.canvas)) else {
             continue;
         };
-        let Ok(node) = instance.resolve(element.element) else {
+        let Ok(node) = instance.resolve(world, element.element) else {
             continue;
         };
         let box_size = instance
-            .layout_rect(node)
+            .layout_rect(world, node)
             .map(|layout| [layout.width, layout.height])
             .unwrap_or(display);
-        let Ok(style) = instance.image_style(element.element) else {
+        let Ok(style) = instance.image_style(world, element.element) else {
             continue;
         };
         let coded_transform = compose(

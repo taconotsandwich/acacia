@@ -52,7 +52,7 @@ pub(super) fn drag(editor: &mut Documents, id: &str, fraction: f32) {
     let at = {
         let store = editor.app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
-        let element = document.element_handle(id).unwrap();
+        let element = document.element_handle(&editor.app.world, id).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&editor.app.world, document, element).unwrap();
         [rect.x + rect.width.get() * fraction, rect.y + rect.height.get() / 2.0]
     };

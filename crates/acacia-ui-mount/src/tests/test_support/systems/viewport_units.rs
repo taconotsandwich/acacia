@@ -37,16 +37,27 @@ pub fn surface(width: f32, height: f32) -> MediaEnvironment {
 /// Forget every mark the last pass left and write a width no declaration in
 /// the document says, so a value that survives the next pass proves the
 /// element was not restyled.
-pub fn poison(state: &mut MountedUIInstance, nodes: &[u32]) {
-    state.for_each_live_node_mut(|mut node| {
-        node.clear_dirty(DirtyFlags::all());
-    });
+pub fn poison(world: &mut World, state: &mut MountedUIInstance, nodes: &[acacia_core::Entity]) {
+    let all = {
+        let views = crate::ecs_dom::UIWorldViews::new(world);
+        views.tree(state).pre_order().collect::<Vec<_>>()
+    };
+    for entity in all {
+        state.clear_dirty(world, entity, DirtyFlags::all());
+    }
     for &node in nodes {
-        state.live_node_mut(node).unwrap().state_mut().computed_style.width =
-            acacia_ui_style::LengthPercentageAuto::Px(42.0);
+        world
+            .get_component_mut::<crate::components::UIComputedStyle>(node)
+            .unwrap()
+            .computed
+            .width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
     }
 }
 
-pub fn width_of(state: &MountedUIInstance, node: u32) -> acacia_ui_style::LengthPercentageAuto {
-    state.style(node).width
+pub fn width_of(
+    world: &World,
+    state: &MountedUIInstance,
+    node: acacia_core::Entity,
+) -> acacia_ui_style::LengthPercentageAuto {
+    state.style(world, node).width
 }

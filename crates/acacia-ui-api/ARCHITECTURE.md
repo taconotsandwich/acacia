@@ -28,7 +28,7 @@ Package: none. Zone: runtime.
 | `src/abi.rs`, `src/abi/` | `AbiDecodeError`, `AbiRecord`, `AbiType`, scalar and compound codecs, record macros |
 | `src/arena.rs`, `src/message.rs`, `src/message/` | `UISliceRef`, `UIStringRef`, `UIMessage`, `UIMessageWriter`, limits |
 | `src/manifest.rs`, `src/manifest/` | the checked manifest text and its type registry |
-| `src/ids.rs`, `src/property.rs` | `UIElementId`, event-visible and control `UIPropertyId`s, and the other identities |
+| `src/ids.rs`, `src/property.rs` | event-visible and control `UIPropertyId`s and stable UI identifiers (elements cross the wire as `u64` ECS entity bits, zero when absent) |
 | `src/value.rs`, `src/option.rs` | `UIValue`, collection keys, named option records |
 | `src/style.rs`, `src/style/` | shared wire value types and geometry/paint primitives used by controls, draw lists and CSS |
 | `src/action.rs`, `src/action/`, `src/input.rs` | internal wire event record (`UIEventRecord`), `UI_EVENT_TABLE`, `UI_EVENT_NAMES`, `dom_event_name`, `UIEventSet`, pointer facts |

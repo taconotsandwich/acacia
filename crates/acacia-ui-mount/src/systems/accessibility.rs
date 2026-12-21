@@ -17,13 +17,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_text::TextAffinity;
-use acacia_ui_api::UIElementId;
 use acacia_window::{
     WindowAccessibility, WindowAccessibilityActions, WindowAccessibilityNode, WindowAccessibilityNodeId,
     WindowAccessibilityRole, WindowAccessibilityTextPosition, WindowAccessibilityTree, WindowAccessibilityValue,
     WindowId,
 };
 
+use crate::ecs_dom::UIWorldViews;
 use crate::mounted::{MountedUIInstance, UIDocumentStore};
 use crate::semantics::{UISemanticActions, UISemanticNode, UISemanticRole, UISemanticValue};
 
@@ -39,26 +39,25 @@ const WINDOW_ROOT: WindowAccessibilityNodeId = WindowAccessibilityNodeId(0);
 /// back to a UTF-8 byte offset and affinity on the owning text field.
 #[derive(Debug, Clone)]
 pub(super) struct PublishedTextRun {
-    pub(super) owner: UIElementId,
+    pub(super) owner: Entity,
     pub(super) byte_start: usize,
     pub(super) character_lengths: Vec<u8>,
     pub(super) ends_with_newline: bool,
     pub(super) continued_on_next_line: bool,
 }
 
-/// Bidirectional table mapping each published [`UIElementId`] (slot plus its
-/// own generation) and its derived text runs to opaque
-/// [`WindowAccessibilityNodeId`]s.
+/// Bidirectional table mapping each published element [`Entity`] and its
+/// derived text runs to opaque [`WindowAccessibilityNodeId`]s.
 ///
-/// Ids are issued once on first publish, kept stable while that handle's
+/// Ids are issued once on first publish, kept stable while that entity's
 /// generation lives, and retired when that generation retires so a stale
 /// platform id can never reach a newer occupant of the same slot.
 #[derive(Debug)]
 pub(crate) struct AccessibilityNodeIds {
     next_id: u64,
-    to_platform: HashMap<(u64, u32), WindowAccessibilityNodeId>,
-    to_element: HashMap<WindowAccessibilityNodeId, (Entity, UIElementId)>,
-    run_to_platform: HashMap<((u64, u32), usize), WindowAccessibilityNodeId>,
+    to_platform: HashMap<Entity, WindowAccessibilityNodeId>,
+    to_element: HashMap<WindowAccessibilityNodeId, (Entity, Entity)>,
+    run_to_platform: HashMap<(Entity, usize), WindowAccessibilityNodeId>,
     published_runs: HashMap<WindowAccessibilityNodeId, PublishedTextRun>,
 }
 
@@ -73,34 +72,29 @@ impl AccessibilityNodeIds {
         }
     }
 
-    fn key(element: UIElementId) -> (u64, u32) {
-        (element.slot, element.generation)
-    }
-
     fn allocate_id(&mut self) -> WindowAccessibilityNodeId {
         let id = WindowAccessibilityNodeId(self.next_id);
         self.next_id = self.next_id.checked_add(1).expect("accessibility node ids exhausted");
         id
     }
 
-    fn id_for(&mut self, entity: Entity, element: UIElementId) -> WindowAccessibilityNodeId {
-        let key = Self::key(element);
-        if let Some(&id) = self.to_platform.get(&key) {
+    fn id_for(&mut self, entity: Entity, element: Entity) -> WindowAccessibilityNodeId {
+        if let Some(&id) = self.to_platform.get(&element) {
             return id;
         }
         let id = self.allocate_id();
-        self.to_platform.insert(key, id);
+        self.to_platform.insert(element, id);
         self.to_element.insert(id, (entity, element));
         id
     }
 
     pub(super) fn register_text_run(
         &mut self,
-        owner: UIElementId,
+        owner: Entity,
         run_index: usize,
         run: PublishedTextRun,
     ) -> WindowAccessibilityNodeId {
-        let key = (Self::key(owner), run_index);
+        let key = (owner, run_index);
         let id = match self.run_to_platform.get(&key).copied() {
             Some(existing) => existing,
             None => {
@@ -113,10 +107,9 @@ impl AccessibilityNodeIds {
         id
     }
 
-    pub(super) fn retire_excess_text_runs(&mut self, owner: UIElementId, kept_count: usize) {
-        let owner_key = Self::key(owner);
+    pub(super) fn retire_excess_text_runs(&mut self, owner: Entity, kept_count: usize) {
         self.run_to_platform.retain(|&(key, index), id| {
-            let keep = key != owner_key || index < kept_count;
+            let keep = key != owner || index < kept_count;
             if !keep {
                 self.published_runs.remove(id);
             }
@@ -124,9 +117,9 @@ impl AccessibilityNodeIds {
         });
     }
 
-    fn retire_runs_for(&mut self, owner_key: (u64, u32)) {
+    fn retire_runs_for(&mut self, owner: Entity) {
         self.run_to_platform.retain(|&(key, _), id| {
-            let keep = key != owner_key;
+            let keep = key != owner;
             if !keep {
                 self.published_runs.remove(id);
             }
@@ -134,17 +127,17 @@ impl AccessibilityNodeIds {
         });
     }
 
-    fn platform_id(&self, element: UIElementId) -> Option<WindowAccessibilityNodeId> {
-        self.to_platform.get(&Self::key(element)).copied()
+    fn platform_id(&self, element: Entity) -> Option<WindowAccessibilityNodeId> {
+        self.to_platform.get(&element).copied()
     }
 
-    fn resolve(&self, id: WindowAccessibilityNodeId) -> Option<(Entity, UIElementId)> {
+    fn resolve(&self, id: WindowAccessibilityNodeId) -> Option<(Entity, Entity)> {
         self.to_element.get(&id).copied()
     }
 
     fn resolve_text_position(
         &self,
-        owner: UIElementId,
+        owner: Entity,
         position: WindowAccessibilityTextPosition,
     ) -> Option<(usize, TextAffinity)> {
         let run = self.published_runs.get(&position.node)?;
@@ -167,40 +160,20 @@ impl AccessibilityNodeIds {
         Some((offset, affinity))
     }
 
-    pub(crate) fn retire_stale(&mut self, canvases: &BTreeMap<Entity, MountedUIInstance>) {
+    pub(crate) fn retire_stale(&mut self, world: &World, canvases: &BTreeMap<Entity, Box<MountedUIInstance>>) {
         let mut retired = Vec::new();
         self.to_element.retain(|_, (entity, element)| {
             let alive = canvases
                 .get(entity)
-                .is_some_and(|state| state.resolve(*element).is_ok());
+                .is_some_and(|state| state.resolve(world, *element).is_ok());
             if !alive {
-                let key = Self::key(*element);
-                self.to_platform.remove(&key);
-                retired.push(key);
+                self.to_platform.remove(element);
+                retired.push(*element);
             }
             alive
         });
-        for key in retired {
-            self.retire_runs_for(key);
-        }
-    }
-
-    pub(crate) fn retire_stale_for(&mut self, entity: Entity, state: &MountedUIInstance) {
-        let mut retired = Vec::new();
-        self.to_element.retain(|_, (owner, element)| {
-            if *owner != entity {
-                return true;
-            }
-            let alive = state.resolve(*element).is_ok();
-            if !alive {
-                let key = Self::key(*element);
-                self.to_platform.remove(&key);
-                retired.push(key);
-            }
-            alive
-        });
-        for key in retired {
-            self.retire_runs_for(key);
+        for owner in retired {
+            self.retire_runs_for(owner);
         }
     }
 
@@ -209,31 +182,26 @@ impl AccessibilityNodeIds {
         self.to_element.retain(|_, (owner, element)| {
             let keep = *owner != entity;
             if !keep {
-                let key = Self::key(*element);
-                self.to_platform.remove(&key);
-                retired.push(key);
+                self.to_platform.remove(element);
+                retired.push(*element);
             }
             keep
         });
-        for key in retired {
-            self.retire_runs_for(key);
+        for owner in retired {
+            self.retire_runs_for(owner);
         }
     }
 }
 
 /// The opaque platform accessibility node id issued for `element`, if it has
 /// been published and its generation has not retired.
-pub fn accessibility_node_id(store: &UIDocumentStore, element: UIElementId) -> Option<WindowAccessibilityNodeId> {
+pub fn accessibility_node_id(store: &UIDocumentStore, element: Entity) -> Option<WindowAccessibilityNodeId> {
     store.accessibility_ids.platform_id(element)
 }
 
 /// Resolve an opaque platform accessibility node id back to the owning canvas
-/// and full element handle (slot plus generation), or `None` if unknown or
-/// retired.
-pub fn resolve_accessibility_node(
-    store: &UIDocumentStore,
-    id: WindowAccessibilityNodeId,
-) -> Option<(Entity, UIElementId)> {
+/// and element entity, or `None` if unknown or retired.
+pub fn resolve_accessibility_node(store: &UIDocumentStore, id: WindowAccessibilityNodeId) -> Option<(Entity, Entity)> {
     store.accessibility_ids.resolve(id)
 }
 
@@ -242,7 +210,7 @@ pub fn resolve_accessibility_node(
 /// and a line-wrap affinity.
 pub fn resolve_accessibility_text_position(
     store: &UIDocumentStore,
-    owner: UIElementId,
+    owner: Entity,
     position: WindowAccessibilityTextPosition,
 ) -> Option<(usize, TextAffinity)> {
     store.accessibility_ids.resolve_text_position(owner, position)
@@ -265,10 +233,10 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
     let covered: HashSet<_> = store
         .iter()
         .map(|(&entity, _)| entity)
-        .filter(|&entity| crate::systems::focus::settle::covered(&store, entity))
+        .filter(|&entity| crate::systems::focus::settle::covered(world, &store, entity))
         .collect();
     let (canvases, ids) = store.accessibility_parts_mut();
-    ids.retire_stale(canvases);
+    ids.retire_stale(world, canvases);
 
     let mut windows: BTreeMap<WindowId, WindowAccessibilityTree> = frame_context
         .window_sizes
@@ -279,7 +247,7 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
         if !covered.contains(&entity)
             && let Some(tree) = windows.get_mut(&state.target_window)
         {
-            append_canvas(tree, entity, state, &frame_context, ids);
+            append_canvas(world, tree, entity, state, &frame_context, ids);
         }
     }
     for (window, tree) in windows {
@@ -320,6 +288,7 @@ fn window_tree(window: WindowId, frame_context: &UIFrameContext) -> WindowAccess
 
 /// Hang one canvas's semantics under the window root, placed on the window.
 fn append_canvas(
+    world: &World,
     out: &mut WindowAccessibilityTree,
     entity: Entity,
     state: &MountedUIInstance,
@@ -344,7 +313,9 @@ fn append_canvas(
     let vertical = rect[3] / layout_height * scale;
     let origin = [rect[0] * scale, rect[1] * scale];
 
-    let modal = super::focus::modal_popup(state.view());
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    let modal = super::focus::modal_popup(view);
     for node in semantics.iter() {
         let bounds = [
             origin[0] + node.bounds[0] * horizontal,
@@ -354,8 +325,9 @@ fn append_canvas(
         ];
         let mut published = published_node(entity, node, bounds, ids);
         published.modal = published.role == WindowAccessibilityRole::Dialog && modal == Some(node.node);
-        if controls::is_text_input(state.view(), node.node) {
+        if controls::is_text_input(view, node.node) {
             let field = text::build_field_text_runs(
+                view,
                 state,
                 node.id,
                 node.node,

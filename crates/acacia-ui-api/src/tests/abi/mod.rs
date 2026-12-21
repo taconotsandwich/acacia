@@ -5,8 +5,8 @@ use crate::abi::{
     UIBool8, UIExtent, UIReserved32, UIUnitScalar, abi_align_up, abi_is_zeroed, abi_max, abi_max_align,
 };
 use crate::arena::{UISliceRef, UIStringRef};
-use crate::ids::{UICommandId, UIElementId};
-use crate::option::{UIOptionElementId, UIOptionI64, UIOptionValue};
+use crate::ids::UICommandId;
+use crate::option::{UIOptionI64, UIOptionValue};
 use crate::value::{UICollectionKey, UIValue, UIValueData, UIValueKind};
 
 fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
@@ -97,20 +97,19 @@ fn an_extent_reads_back_the_size_it_was_given() {
 
 #[test]
 fn a_record_reports_the_offsets_the_compiler_chose() {
-    let fields = UIElementId::ABI_FIELDS;
+    let fields = UIStringRef::ABI_FIELDS;
     let names: Vec<&str> = fields.iter().map(|field| field.name).collect();
-    assert_eq!(names, vec!["slot", "generation", "reserved"]);
+    assert_eq!(names, vec!["offset", "byte_len"]);
     assert_eq!(fields[0].offset, 0);
-    assert_eq!(fields[0].size, 8);
-    assert_eq!(fields[1].offset, 8);
-    assert_eq!(fields[2].offset, 12);
-    assert_eq!(<UIElementId as AbiType>::ABI_SIZE, 16);
-    assert_eq!(<UIElementId as AbiType>::ABI_ALIGN, 8);
+    assert_eq!(fields[0].size, 4);
+    assert_eq!(fields[1].offset, 4);
+    assert_eq!(fields[1].size, 4);
+    assert_eq!(<UIStringRef as AbiType>::ABI_SIZE, 8);
+    assert_eq!(<UIStringRef as AbiType>::ABI_ALIGN, 4);
 }
 
 #[test]
 fn a_record_round_trips_through_its_declared_bytes() {
-    round_trip(UIElementId::new(7, 3));
     round_trip(UIStringRef {
         offset: 64,
         byte_len: 5,
@@ -239,7 +238,6 @@ fn an_absent_option_is_all_zero_bytes() {
 #[test]
 fn every_option_specialization_has_a_zeroed_absent_form() {
     assert!(!UIOptionI64::none().is_present());
-    assert!(!UIOptionElementId::none().is_present());
     assert!(!UIOptionValue::none().is_present());
     assert_eq!(UIOptionValue::none().value.kind(), UIValueKind::None);
 }

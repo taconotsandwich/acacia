@@ -1,11 +1,11 @@
-use acacia_core::Rect;
+use acacia_core::{Entity, Rect};
 use acacia_ui_layout::LayoutTree;
 use acacia_ui_style::{
     BackfaceVisibility, ComputedStyle, Display, LengthPercentageAuto, Overflow, Position, Transform,
 };
 
 use crate::canvas_state::InlineLayoutState;
-use crate::mounted::MountedDom;
+use crate::ecs_dom::UITreeView;
 
 /// Where one laid-out DOM node is, and how its subtree reaches canvas space.
 ///
@@ -88,15 +88,14 @@ impl From<NodeCoordinates> for ChildSpace {
 }
 
 pub fn node_coordinates(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
     inline_layout: &InlineLayoutState,
-    idx: u32,
+    idx: Entity,
     parent: ChildSpace,
 ) -> Option<NodeCoordinates> {
-    let live = view.live_node(idx)?;
-    let node = live.state();
-    if node.computed_style.display == acacia_ui_style::Display::Contents {
+    let style = view.try_style(idx)?;
+    if style.display == acacia_ui_style::Display::Contents {
         return Some(NodeCoordinates {
             border_box: Rect {
                 x: parent.origin[0],
@@ -111,7 +110,7 @@ pub fn node_coordinates(
     }
     let layout = inline_layout
         .node_box(idx)
-        .or_else(|| node.taffy_node.map(|node| layout_tree.layout(node)))?;
+        .or_else(|| view.taffy_node(idx).map(|node| layout_tree.layout(node)))?;
     Some(placed_coordinates(
         view,
         layout_tree,
@@ -123,16 +122,15 @@ pub fn node_coordinates(
 }
 
 pub(super) fn placed_coordinates(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
     inline_layout: &InlineLayoutState,
-    idx: u32,
+    idx: Entity,
     layout: Rect,
     parent: ChildSpace,
 ) -> NodeCoordinates {
-    let live = view.live_node(idx).expect("placed_coordinates expects live node");
-    let node = live.state();
-    let style = live.style();
+    let style = view.style(idx);
+    let scroll_offset = view.scroll_offset(idx);
     // A popup's box is placed by the layer rather than by the flow it was
     // written in, so this is where the projection replaces it -- once, for
     // every pass that asks where a box is. Drawing, hit-testing and the rect a
@@ -165,20 +163,9 @@ pub(super) fn placed_coordinates(
         width: layout.width,
         height: layout.height,
     };
-    // The matrix is worked out here rather than stored on the node because it
-    // needs the box: `transform: translate(50%)` and the point the box turns
-    // about are both fractions of a border box that has to have been measured
-    // first. Resolving it where the box is already in hand is also what keeps
-    // it from ever going stale -- a restyle that only repaints never has to
-    // remember to resolve anything.
-    // What is reported is a box in canvas space, so the matrix stops at the
-    // canvas root and any ancestor perspective is folded in below.
     let transform = compose_local_transform(style, border_box, parent);
     NodeCoordinates {
-        child_origin: [
-            border_box.x - node.scroll_offset[0],
-            border_box.y - node.scroll_offset[1],
-        ],
+        child_origin: [border_box.x - scroll_offset[0], border_box.y - scroll_offset[1]],
         border_box,
         transform,
         perspective: child_perspective(style, border_box),
@@ -189,10 +176,10 @@ pub(super) fn placed_coordinates(
 /// accounting for out-of-flow containing-block hoisting when `position` is
 /// `absolute` or `fixed`.
 pub fn generated_box_coordinates(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
     inline_layout: &InlineLayoutState,
-    owner: u32,
+    owner: Entity,
     box_: &crate::mounted::generated::GeneratedBox,
     owner_space: ChildSpace,
 ) -> NodeCoordinates {
@@ -271,22 +258,22 @@ fn child_perspective(style: &ComputedStyle, border_box: Rect) -> Transform {
 /// binding asks an element for -- can carry, and it is the same rectangle the
 /// scissor clips a transformed subtree to.
 pub fn absolute_layout_rect(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
     inline_layout: &InlineLayoutState,
-    idx: u32,
+    idx: Entity,
 ) -> Option<Rect> {
     let [x, y, width, height] = absolute_node_coordinates(view, layout_tree, inline_layout, idx)?.canvas_border_box();
     Some(Rect { x, y, width, height })
 }
 
 pub fn absolute_node_coordinates(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
     inline_layout: &InlineLayoutState,
-    idx: u32,
+    idx: Entity,
 ) -> Option<NodeCoordinates> {
-    if idx as usize >= view.len() {
+    if !view.is_live(idx) {
         return None;
     }
     let mut chain = Vec::new();
@@ -306,13 +293,12 @@ pub fn absolute_node_coordinates(
     result
 }
 
-pub(crate) fn positioning_parent(view: MountedDom<'_>, layout_tree: &LayoutTree, node: u32) -> Option<u32> {
+pub(crate) fn positioning_parent(view: UITreeView<'_, '_>, layout_tree: &LayoutTree, node: Entity) -> Option<Entity> {
     if matches!(view.style(node).position, Position::Absolute | Position::Fixed) && view.popups.origin(node).is_none() {
         return view
-            .live_node(node)
-            .and_then(|live| live.state().taffy_node)
+            .taffy_node(node)
             .and_then(|id| layout_tree.containing_block(id))
-            .map(|cb| layout_tree.node_data(cb).dom_index);
+            .map(|cb| layout_tree.node_data(cb).entity);
     }
     let mut parent = view.parent(node);
     while let Some(p) = parent {
@@ -325,14 +311,14 @@ pub(crate) fn positioning_parent(view: MountedDom<'_>, layout_tree: &LayoutTree,
 }
 
 fn oof_containing_origin(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
     inline_layout: &InlineLayoutState,
-    idx: u32,
+    idx: Entity,
     position: Position,
     dom_parent_origin: [f32; 2],
 ) -> [f32; 2] {
-    let Some(taffy_id) = view.live_node(idx).and_then(|live| live.state().taffy_node) else {
+    let Some(taffy_id) = view.taffy_node(idx) else {
         return [0.0, 0.0];
     };
     oof_containing_origin_for_taffy(
@@ -347,24 +333,24 @@ fn oof_containing_origin(
 }
 
 fn oof_containing_origin_for_taffy(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
     inline_layout: &InlineLayoutState,
     taffy_id: taffy::NodeId,
-    dom_parent: Option<u32>,
+    dom_parent: Option<Entity>,
     position: Position,
     dom_parent_origin: [f32; 2],
 ) -> [f32; 2] {
     let cb_dom = layout_tree
         .containing_block(taffy_id)
-        .map(|cb| layout_tree.node_data(cb).dom_index);
+        .map(|cb| layout_tree.node_data(cb).entity);
     let Some(cb) = cb_dom else {
         return [0.0, 0.0];
     };
     if dom_parent == Some(cb) {
         return match position {
             Position::Fixed => {
-                let scroll = view.live_node(cb).map_or([0.0, 0.0], |live| live.state().scroll_offset);
+                let scroll = view.scroll_offset(cb);
                 [dom_parent_origin[0] + scroll[0], dom_parent_origin[1] + scroll[1]]
             }
             _ => dom_parent_origin,
@@ -380,10 +366,10 @@ fn oof_containing_origin_for_taffy(
 }
 
 fn sticky_offset(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
     inline_layout: &InlineLayoutState,
-    idx: u32,
+    idx: Entity,
     layout: Rect,
     style: &ComputedStyle,
 ) -> [f32; 2] {
@@ -422,10 +408,10 @@ fn sticky_offset(
     let Some(scroller) = scroll_container else {
         return [0.0, 0.0];
     };
-    let Some(scroller_live) = view.live_node(scroller) else {
+    let Some(scroller_layout) = view.layout_component(scroller) else {
         return [0.0, 0.0];
     };
-    let Some(s_taffy) = scroller_live.state().taffy_node else {
+    let Some(s_taffy) = scroller_layout.taffy_node else {
         return [0.0, 0.0];
     };
     let s_layout = layout_tree.layout(s_taffy);
@@ -435,7 +421,7 @@ fn sticky_offset(
         [s_layout.width, s_layout.height]
     };
     let (s_border, _, s_scrollbar) = layout_tree.final_edges(s_taffy);
-    let [sx, sy] = scroller_live.state().scroll_offset;
+    let [sx, sy] = scroller_layout.scroll_offset;
     let sp_left = sx + s_border.left;
     let sp_top = sy + s_border.top;
     let sp_right = sx + (vw - s_border.right - s_scrollbar.width).max(s_border.left);
@@ -444,11 +430,10 @@ fn sticky_offset(
     let mut cb_ox = 0.0f32;
     let mut cb_oy = 0.0f32;
     for &anc in &chain {
-        let Some(rect) = inline_layout.node_box(anc).or_else(|| {
-            view.live_node(anc)
-                .and_then(|live| live.state().taffy_node)
-                .map(|t| layout_tree.layout(t))
-        }) else {
+        let Some(rect) = inline_layout
+            .node_box(anc)
+            .or_else(|| view.taffy_node(anc).map(|t| layout_tree.layout(t)))
+        else {
             return [0.0, 0.0];
         };
         cb_ox += rect.x;
@@ -457,7 +442,7 @@ fn sticky_offset(
     let ox = cb_ox + layout.x;
     let oy = cb_oy + layout.y;
 
-    let Some(cb_taffy) = view.live_node(cb).and_then(|live| live.state().taffy_node) else {
+    let Some(cb_taffy) = view.taffy_node(cb) else {
         return [0.0, 0.0];
     };
     let (cb_border, cb_padding, _) = layout_tree.final_edges(cb_taffy);
@@ -467,8 +452,7 @@ fn sticky_offset(
             layout_tree,
             inline_layout,
         };
-        let extent = *scroller_live
-            .state()
+        let extent = *scroller_layout
             .scroll_extent
             .get_or_init(|| crate::systems::scroll::content_extent_for(scroll_view, scroller, [vw, vh]));
         (
@@ -570,9 +554,9 @@ pub fn content_rect(layout_tree: &LayoutTree, node: taffy::NodeId, border: Rect)
 /// lines run from the top, and anything that is not a field keeps its content
 /// box.
 pub fn field_text_rect(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
-    idx: u32,
+    idx: Entity,
     node: taffy::NodeId,
     border: Rect,
 ) -> Rect {
@@ -592,14 +576,10 @@ pub fn field_text_rect(
     }
 }
 
-/// Where a text field shows its text, laid out as taffy `node` in `border`:
-/// its content box, stretched to the line a field of one line centres in it
-/// when that line is the taller, so the line keeps its glyphs whole. Text the
-/// field scrolls past it is clipped. `None` for anything but a text field.
 pub fn field_clip_rect(
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
-    idx: u32,
+    idx: Entity,
     node: taffy::NodeId,
     border: Rect,
 ) -> Option<Rect> {

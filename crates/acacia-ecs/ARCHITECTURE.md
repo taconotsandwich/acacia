@@ -30,7 +30,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `world` | `World` split by concern: `entity`, `structural`, `component`, `resources`, `instances` (`InstanceLookupError`), `enable`, `activity`, `removal`, `reserve`, `clone`, `dynamic` (`DynamicComponentError`) |
+| `world` | `World` split by concern: `entity`, `structural`, `component` (`ComponentView`, `ComponentViewMut`, `ComponentRef`), `resources`, `instances` (`InstanceLookupError`), `enable`, `activity`, `removal`, `reserve`, `clone`, `dynamic` (`DynamicComponentError`) |
 | `archetype` | `ArchetypeTable` and `Archetypes`; row `transfer`, `occupancy`, per-row `activity` bits, `clone` |
 | `column` | Typed and byte columns, `ComponentSlot`, `ComponentSlotMut`, `SplitBorrow` |
 | `query` | `WorldQuery`, `Access`, filters, iteration, `QueryState`, activity policies in `src/query/policy.rs` |

@@ -11,7 +11,7 @@ namespace ScriptTestAssembly;
 public static class UIPresentationProxyProbe
 {
     private static UIPresentation? _presented;
-    private static UIElementId _note;
+    private static Element? _note;
     private static readonly UIBindingId Caption = UIBindingId.FromName("caption");
 
     [UnmanagedCallersOnly]
@@ -53,9 +53,9 @@ public static class UIPresentationProxyProbe
         Require(ui.TryFindElement("note", out _note), "element lookup from forwarded facts");
         Require(!ui.TryFindElement("missing", out _), "an unauthored id names nothing");
         Require(ui.ResolveState("proxied").Value != 0, "custom state resolved without the world");
-        Require(ui.TrySetText(_note, "proxied note"), "recorded text write");
+        Require(ui.TrySetText(_note!, "proxied note"), "recorded text write");
         Require(ui.TrySetBinding(Caption, new UIValue.Text("proxied title")), "recorded binding write");
-        RequireThrows<InvalidOperationException>(() => ui.TryGetText(_note, out _), "a live read without the world");
+        RequireThrows<InvalidOperationException>(() => ui.TryGetText(_note!, out _), "a live read without the world");
         var unpresented = new UICanvas(new Entity(unpresentedBits)).Presentation;
         RequireThrows<InvalidEntityException>(() => unpresented.TryGetDocumentInstance(out _), "a canvas nobody presented");
     }

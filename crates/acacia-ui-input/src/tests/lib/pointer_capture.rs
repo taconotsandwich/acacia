@@ -3,7 +3,7 @@
 
 /// What every pointer bound on `window` is holding: the canvas it pressed on
 /// and the element it is bound to there, in pointer order.
-fn held_on(world: &World, window: acacia_window::WindowId) -> Vec<(acacia_core::Entity, u32)> {
+fn held_on(world: &World, window: acacia_window::WindowId) -> Vec<(acacia_core::Entity, Entity)> {
     world
         .resource::<crate::UIPointerCapture>()
         .bound_on(window)
@@ -79,11 +79,12 @@ fn a_pointer_lets_go_of_what_it_held_when_it_lifts() {
 fn a_press_the_canvas_on_top_took_never_reaches_the_canvas_under_it() {
     let (mut world, on_top, underneath) = stacked_canvases(&routing_doc("crosshair"));
     let field = node_index(&world, on_top, "#f");
+    let under_field = node_index(&world, underneath, "#f");
 
     report_pointer(&mut world, PRIMARY_WINDOW_ID, ON_FIELD, &[]);
     assert_eq!(
         canvas(&world, underneath).hovered_node,
-        Some(field),
+        Some(under_field),
         "an unheld pointer is over both canvases it covers"
     );
 
@@ -300,9 +301,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; margin: 0; }
 </style></head><body><input id="s" type="range" value="50"></body></html>"#;
 
-fn slider_value(world: &World, entity: acacia_core::Entity, slider: u32) -> f32 {
+fn slider_value(world: &World, entity: acacia_core::Entity, slider: Entity) -> f32 {
     canvas(world, entity)
-        .value_at(slider, "value")
+        .value_at(world, slider, "value")
         .expect("value written")
         .parse()
         .unwrap()

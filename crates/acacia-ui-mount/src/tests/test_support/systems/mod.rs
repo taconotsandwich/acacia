@@ -60,7 +60,7 @@ use crate::systems::*;
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 
-use crate::dom::DomTree;
+use acacia_ui_core::dom::DomTree;
 
 use crate::mounted::UIDocumentStore;
 
@@ -85,6 +85,19 @@ use acacia_ecs::World;
 use acacia_ui_api::{UIActionPayloadData, UIEventId, UIEventPhase};
 
 use crate::mounted::MountedUIInstance;
+
+pub fn with_canvas_mut<R>(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    f: impl FnOnce(&mut World, &mut MountedUIInstance) -> R,
+) -> R {
+    world
+        .resource_scope::<UIDocumentStore, _>(|world, store| {
+            let state = store.get_mut(entity).expect("canvas must be mounted");
+            f(world, state)
+        })
+        .expect("UIDocumentStore resource must be installed")
+}
 
 #[cfg(test)]
 pub(crate) mod controls;

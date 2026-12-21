@@ -52,7 +52,7 @@ fn a_press_on_a_hierarchy_row_commits_the_name_being_typed() {
     click_at(&mut app, name);
     field_focus::retype(&mut app, "Renamed");
     let row = hierarchy::source(&app, entity, &first, "hierarchy-row");
-    let point = hierarchy::center(&app, entity, row.element);
+    let point = hierarchy::center(&app, entity, row.node);
     click_at(&mut app, point);
     let snapshot = thread.handle().read().snapshot;
     assert_eq!(snapshot.selected_node_ids, vec![first], "the row selects");

@@ -1,3 +1,4 @@
+use acacia_core::Entity;
 use acacia_editor::{
     presentation::{
         asset_structure::AssetStructurePanel,
@@ -7,7 +8,6 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::{game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle};
-use acacia_ui_api::UIElementId;
 use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::WindowInputFrames;
 
@@ -19,7 +19,7 @@ struct Capture {
     world: Option<String>,
     asset: String,
     path: String,
-    source: UIElementId,
+    source: Entity,
     window: u64,
 }
 
@@ -56,12 +56,12 @@ fn field(event: &UIEvent, snapshot: &EditorPanelSnapshot) -> Option<InspectorRow
 #[derive(Clone, Default)]
 pub struct AssetDrag {
     capture: Option<Capture>,
-    hover: Option<UIElementId>,
-    styles: Vec<(UIElementId, bool)>,
+    hover: Option<Entity>,
+    styles: Vec<(Entity, bool)>,
 }
 
 impl AssetDrag {
-    fn hover(&mut self, next: Option<UIElementId>) {
+    fn hover(&mut self, next: Option<Entity>) {
         if self.hover == next {
             return;
         }

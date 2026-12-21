@@ -38,10 +38,10 @@ fn shaped_runs(
     let state = store
         .get(entity)
         .expect("the canvas should hold a document");
-    let text_node = state.dom().node(element).children[0];
-    state
-        .shaped_text
-        .get(&text_node)
+    let views = UIWorldViews::new(world);
+    let tree = views.tree(state);
+    let text_node = tree.children(element)[0];
+    tree.shaped_text(text_node)
         .unwrap_or_else(|| panic!("{selector} should be shaped"))
         .lines[0]
         .decorations

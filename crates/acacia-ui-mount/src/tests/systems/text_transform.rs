@@ -42,14 +42,15 @@ fn the_measure_key_records_the_case() {
         .get(entity)
         .expect("the canvas should hold a document");
 
+    let views = UIWorldViews::new(&world);
+    let tree = views.tree(state);
     let mut keys = Vec::new();
     for selector in ["#a", "#b"] {
         let element = node_index(&world, entity, selector);
-        let text_node = state.dom().node(element).children[0];
+        let text_node = tree.children(element)[0];
         keys.push(
             state
-                .shaped_text_keys
-                .get(&text_node)
+                .shaped_text_key(&world, text_node)
                 .unwrap_or_else(|| panic!("{selector} should have a shape key"))
                 .clone(),
         );
@@ -82,19 +83,19 @@ fn the_content_language_tailors_the_case_that_is_shaped() {
         .get(entity)
         .expect("the canvas should hold a document");
 
+    let views = UIWorldViews::new(&world);
+    let tree = views.tree(state);
     let mut languages = Vec::new();
     let mut glyphs = Vec::new();
     for selector in ["#tr", "#en", "#dotted"] {
         let element = node_index(&world, entity, selector);
-        let text_node = state.dom().node(element).children[0];
+        let text_node = tree.children(element)[0];
         let key = state
-            .shaped_text_keys
-            .get(&text_node)
+            .shaped_text_key(&world, text_node)
             .unwrap_or_else(|| panic!("{selector} should have a shape key"));
         languages.push(key.language.clone());
         let shape = state
-            .shaped_text
-            .get(&text_node)
+            .shaped_text(&world, text_node)
             .unwrap_or_else(|| panic!("{selector} should be shaped"));
         glyphs.push(shape.lines[0].glyphs[0].glyph_id);
     }

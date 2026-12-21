@@ -1,3 +1,4 @@
+use acacia_core::Entity;
 use acacia_editor::{
     presentation::timeline::TimelinePoint,
     state::{EditorPanelSnapshot, TimelinePanelView},
@@ -9,7 +10,7 @@ use acacia_editor_ui::{
     panels::{SHELL_PANELS, ShellPanel, ShellPanelProvider},
     ui_event,
 };
-use acacia_ui_api::{UIElementId, UIPointerButton};
+use acacia_ui_api::UIPointerButton;
 use acacia_ui_controls::TimeSpanDrag;
 use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
 use acacia_window::WindowInputFrames;
@@ -35,7 +36,7 @@ enum CaptureKind {
 
 #[derive(Clone)]
 struct Capture {
-    source: UIElementId,
+    source: Entity,
     window: u64,
     context: String,
     kind: CaptureKind,
@@ -48,7 +49,7 @@ pub struct Timeline {
     context: String,
     capture: Option<Capture>,
     tween: tween::TweenControls,
-    access: Vec<(UIElementId, bool)>,
+    access: Vec<(Entity, bool)>,
     details: details::Details,
     /// What the viewport last showed of an open preview.
     shown: Option<(f32, TimelinePanelView)>,

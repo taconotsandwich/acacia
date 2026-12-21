@@ -8,7 +8,7 @@ fn a_named_direction_lands_where_the_arrow_key_lands() {
 
     let (mut typed, canvas) = navigation_world(GRID_PAGE);
     click_at(&mut typed, AT_B);
-    let by_key: Vec<Option<u32>> = ["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowUp"]
+    let by_key: Vec<Option<Entity>> = ["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowUp"]
         .iter()
         .map(|key| {
             tap_key(&mut typed, &[], key);
@@ -99,9 +99,8 @@ fn a_named_move_publishes_the_pair_and_records_that_no_key_made_it() {
     assert_eq!(focused(&world, canvas), Some(three));
     assert_eq!(
         landed,
-        Some(canvas_state_identity(&world, canvas, three)),
-        "the move should report the element it reached by the identity the \
-         instance handed out"
+        Some(three),
+        "the move should report the element it reached"
     );
     assert_eq!(
         modality(&world, canvas),
@@ -123,17 +122,4 @@ fn a_named_move_publishes_the_pair_and_records_that_no_key_made_it() {
         vec![(canvas, one)],
         "the blur should name the element the command left"
     );
-}
-
-/// The identity `canvas` hands out for `node`.
-fn canvas_state_identity(
-    world: &World,
-    canvas: acacia_core::Entity,
-    node: u32,
-) -> acacia_ui_api::UIElementId {
-    world
-        .resource::<UIDocumentStore>()
-        .get(canvas)
-        .expect("the canvas is mounted")
-        .identify(node)
 }

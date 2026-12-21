@@ -12,9 +12,9 @@ use acacia_window::{WindowInputFrames, WindowMenuEntry, WindowMenus};
 const OUTPUT: &str = "33333333-3333-4333-8333-333333333333";
 const INPUT: &str = "55555555-5555-4555-8555-555555555555";
 
-fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementId {
+fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_core::Entity {
     let store = app.world.resource::<UIDocumentStore>();
-    store.get(entity).unwrap().element_handle(id).unwrap()
+    store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
 
 fn center([x, y, width, height]: [f32; 4]) -> [f32; 2] {
@@ -29,9 +29,11 @@ fn port(app: &App, entity: acacia_core::Entity, id: &str) -> [f32; 4] {
 fn is_open(app: &App, entity: acacia_core::Entity, id: &str) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document
-        .view()
-        .is_open_popup(document.resolve(document.element_handle(id).unwrap()).unwrap())
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let element = document.element_handle(&app.world, id).unwrap();
+    views
+        .tree(document)
+        .is_open_popup(document.resolve(&app.world, element).unwrap())
 }
 
 fn zoom(thread: &SessionThread) -> f32 {
@@ -47,7 +49,7 @@ fn zoom(thread: &SessionThread) -> f32 {
         .zoom
 }
 
-fn focused(app: &App, entity: acacia_core::Entity) -> Option<acacia_ui_api::UIElementId> {
+fn focused(app: &App, entity: acacia_core::Entity) -> Option<acacia_core::Entity> {
     app.world
         .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()
@@ -55,7 +57,6 @@ fn focused(app: &App, entity: acacia_core::Entity) -> Option<acacia_ui_api::UIEl
         .find(|document| document.canvas == entity)
         .unwrap()
         .focused
-        .get()
 }
 
 fn wheel(app: &mut App, lines: f32, focus_lost: bool) {
@@ -261,7 +262,10 @@ fn graph_create_popover_offers_the_exact_kind_follows_hover_and_stays_inside() {
     let enabled = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        !document.view().is_disabled(document.resolve(exact).unwrap())
+        let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+        !views
+            .tree(document)
+            .is_disabled(document.resolve(&app.world, exact).unwrap())
     };
     assert!(!enabled(&app));
     let rows = thread
@@ -341,7 +345,7 @@ fn graph_zoom_readout_is_text_that_takes_no_press() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_text(document, readout).as_deref(),
+            acacia_ui_mount::presentation_text(&app.world, document, readout).as_deref(),
             Ok("50%")
         );
     }
@@ -443,7 +447,12 @@ fn graph_node_kind_elides_from_its_box_start_like_slint() {
     let align = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        format!("{:?}", document.style(document.resolve(label).unwrap()).text_align)
+        format!(
+            "{:?}",
+            document
+                .style(&app.world, document.resolve(&app.world, label).unwrap())
+                .text_align
+        )
     };
     assert_eq!(align, "Left");
     app.shutdown().unwrap();
@@ -523,8 +532,13 @@ fn graph_minimap_paints_over_the_marquee_like_slint() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let node = |id: &str| document.resolve(document.element_handle(id).unwrap()).unwrap();
-        let layers = document.view().children(node("graph-canvas"));
+        let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+        let node = |id: &str| {
+            document
+                .resolve(&app.world, document.element_handle(&app.world, id).unwrap())
+                .unwrap()
+        };
+        let layers = views.tree(document).children(node("graph-canvas"));
         let order = |id: &str| layers.iter().position(|&child| child == node(id)).unwrap();
         assert!(order("graph-marquee") < order("graph-minimap"));
     }

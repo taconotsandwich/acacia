@@ -22,7 +22,7 @@ pub fn placeholder_frame(world: &mut World) {
 /// Glyphs painted for `node` itself. A text input's display text is derived and
 /// shaped under the control's own index, so for an `<input>` this is exactly
 /// what the field showed: its preedit, its value, or its hint.
-pub fn node_glyphs(world: &World, entity: acacia_core::Entity, node: u32) -> Vec<UITextInstance> {
+pub fn node_glyphs(world: &World, entity: acacia_core::Entity, node: Entity) -> Vec<UITextInstance> {
     canvas(world, entity)
         .geometry_cache
         .get(node)
@@ -34,10 +34,9 @@ pub fn is_muted(glyph: &UITextInstance) -> bool {
     (glyph.color[3] - MUTED_ALPHA).abs() < 1e-4
 }
 
-pub fn derived_text(world: &World, entity: acacia_core::Entity, node: u32) -> Option<String> {
+pub fn derived_text(world: &World, entity: acacia_core::Entity, node: Entity) -> Option<String> {
     canvas(world, entity)
-        .shaped_text_keys
-        .get(&node)
+        .shaped_text_key(world, node)
         .map(|key| key.text.clone())
 }
 
@@ -49,16 +48,17 @@ pub fn empty_input_paints_its_placeholder_without_entering_the_document() {
     {
         let state = canvas(&world, entity);
         assert_eq!(
-            state.direct_text_content(input),
+            state.direct_text_content(&world, input),
             None,
             "the hint must not become the document's text"
         );
+        let views = UIWorldViews::new(&world);
         assert_eq!(
-            state.dom().nodes[input as usize].attribute("value"),
+            views.tree(&state).value(input, "value"),
             None,
             "the hint must not become the control's value"
         );
-        assert_eq!(state.selection().caret(), 0);
+        assert_eq!(state.selection(&world).caret(), 0);
     }
     assert_eq!(derived_text(&world, entity, input).as_deref(), Some("NAME"));
 

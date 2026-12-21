@@ -192,22 +192,23 @@ impl Fixture {
         self.settle();
     }
 
-    fn element(&self, id: &str) -> acacia_ui_api::UIElementId {
+    fn element(&self, id: &str) -> Entity {
         self.app
             .world
             .resource::<UIDocumentStore>()
             .get(self.canvas)
             .unwrap()
-            .element_handle(id)
+            .element_handle(&self.app.world, id)
             .unwrap()
     }
 
-    fn item(&self, view: &str, key: &str, id: &str) -> acacia_ui_api::UIElementId {
+    fn item(&self, view: &str, key: &str, id: &str) -> Entity {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         document
             .collection_item_handle(
-                document.element_handle(view).unwrap(),
+                &self.app.world,
+                document.element_handle(&self.app.world, view).unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text(key.into()),
                 id,
             )
@@ -215,18 +216,18 @@ impl Fixture {
     }
 
     /// The middle of a visible `element`.
-    fn center(&self, element: acacia_ui_api::UIElementId) -> [f32; 2] {
+    fn center(&self, element: Entity) -> [f32; 2] {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap();
-        assert!(document.is_visible_at(document.resolve(element).unwrap()));
+        assert!(!document.is_hidden_at(&self.app.world, document.resolve(&self.app.world, element).unwrap()));
         assert!(rect.width.get() > 0.0 && rect.height.get() > 0.0, "{rect:?}");
         [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     }
 
     /// The words of the tooltip shown while the pointer rests on the middle
     /// of `element`.
-    fn hint(&mut self, element: acacia_ui_api::UIElementId) -> Option<String> {
+    fn hint(&mut self, element: Entity) -> Option<String> {
         let point = self.center(element);
         let frames = self.app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
@@ -235,15 +236,17 @@ impl Fixture {
         self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
         self.settle();
         let store = self.app.world.resource::<UIDocumentStore>();
-        let view = store.get(self.canvas).unwrap().view();
-        let mut open = (0..view.len() as u32)
+        let views = acacia_ui_mount::UIWorldViews::new(&self.app.world);
+        let view = views.tree(store.get(self.canvas).unwrap());
+        let mut open = view
+            .pre_order()
             .filter(|&node| view.is_open_popup(node) && view.classes(node).iter().any(|class| class == "tooltip"));
         let tooltip = open.next()?;
         assert_eq!(open.next(), None, "one tooltip at a time");
         Some(words(view, tooltip))
     }
 
-    fn click(&mut self, element: acacia_ui_api::UIElementId) {
+    fn click(&mut self, element: Entity) {
         let point = self.center(element);
         self.click_at(point);
     }
@@ -260,7 +263,7 @@ impl Fixture {
         self.settle();
     }
 
-    fn double_click(&mut self, element: acacia_ui_api::UIElementId) {
+    fn double_click(&mut self, element: Entity) {
         let point = self.center(element);
         for buttons in [&["LeftButton"][..], &[][..], &["LeftButton"][..], &[][..]] {
             let frames = self.app.world.resource_mut::<WindowInputFrames>();
@@ -272,7 +275,7 @@ impl Fixture {
         self.settle();
     }
 
-    fn secondary(&mut self, element: acacia_ui_api::UIElementId) {
+    fn secondary(&mut self, element: Entity) {
         let point = self.center(element);
         for buttons in [&["RightButton"][..], &[][..]] {
             let frames = self.app.world.resource_mut::<WindowInputFrames>();
@@ -287,9 +290,11 @@ impl Fixture {
     fn popup_open(&self, id: &str) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
+        let views = acacia_ui_mount::UIWorldViews::new(&self.app.world);
+        let view = views.tree(document);
         document
-            .resolve(self.element(id))
-            .is_ok_and(|node| document.view().is_open_popup(node))
+            .resolve(&self.app.world, self.element(id))
+            .is_ok_and(|node| view.is_open_popup(node))
     }
 
     /// Press `key` and let it go with `held` down around it, in one frame, as
@@ -331,10 +336,10 @@ impl Fixture {
     }
 
     /// Whether keyboard focus is on `element`.
-    fn focused(&self, element: acacia_ui_api::UIElementId) -> bool {
+    fn focused(&self, element: Entity) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
-        document.focused_node.is_some() && document.focused_node == document.resolve(element).ok()
+        document.focused_node.is_some() && document.focused_node == document.resolve(&self.app.world, element).ok()
     }
 
     /// Switch away from the window and back, as the user does after changing
@@ -355,12 +360,16 @@ impl Fixture {
 
     fn text(&mut self, id: &str, value: &str) {
         let element = self.element(id);
-        let source = {
-            let store = self.app.world.resource_mut::<UIDocumentStore>();
-            let document = store.get_mut(self.canvas).unwrap();
-            acacia_ui_mount::set_presentation_text(document, element, value).unwrap();
-            acacia_ui_mount::UIActionSource::new(document, document.resolve(element).unwrap())
-        };
+        let source = self
+            .app
+            .world
+            .resource_scope::<UIDocumentStore, _>(|world, store| {
+                let document = store.get_mut(self.canvas).unwrap();
+                acacia_ui_mount::set_presentation_text(world, document, element, value).unwrap();
+                let node = document.resolve(world, element).unwrap();
+                acacia_ui_mount::UIActionSource::new(world, document, node)
+            })
+            .unwrap();
         {
             let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(self.canvas).unwrap();
@@ -374,6 +383,7 @@ impl Fixture {
             let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
             let value = stream.push_text(value).unwrap();
             assert!(stream.push_mounted(
+                &self.app.world,
                 document,
                 self.canvas,
                 source,
@@ -391,7 +401,8 @@ impl Fixture {
 
     fn selected_key(&self, id: &str) -> Option<acacia_ui_mount::UISelectionKey> {
         let store = self.app.world.resource::<UIDocumentStore>();
-        acacia_ui_mount::presentation_selected_key(store.get(self.canvas).unwrap(), self.element(id)).unwrap()
+        acacia_ui_mount::presentation_selected_key(&self.app.world, store.get(self.canvas).unwrap(), self.element(id))
+            .unwrap()
     }
 
     fn state(&self) -> impl std::ops::Deref<Target = LauncherState> + '_ {
@@ -399,35 +410,42 @@ impl Fixture {
     }
 
     /// Whether `element` is shown.
-    fn shows(&self, element: acacia_ui_api::UIElementId) -> bool {
+    fn shows(&self, element: Entity) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
-        document.view().is_displayed(document.resolve(element).unwrap())
+        let views = acacia_ui_mount::UIWorldViews::new(&self.app.world);
+        views
+            .tree(document)
+            .is_displayed(document.resolve(&self.app.world, element).unwrap())
     }
 
     /// The text of the label or field `element`.
-    fn label(&self, element: acacia_ui_api::UIElementId) -> String {
+    fn label(&self, element: Entity) -> String {
         let store = self.app.world.resource::<UIDocumentStore>();
-        acacia_ui_mount::presentation_text(store.get(self.canvas).unwrap(), element).unwrap()
+        acacia_ui_mount::presentation_text(&self.app.world, store.get(self.canvas).unwrap(), element).unwrap()
     }
 
-    fn has_class(&self, element: acacia_ui_api::UIElementId, class: &str) -> bool {
+    fn has_class(&self, element: Entity, class: &str) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
-        let node = document.resolve(element).unwrap();
-        document.view().classes(node).iter().any(|name| name == class)
+        let node = document.resolve(&self.app.world, element).unwrap();
+        let views = acacia_ui_mount::UIWorldViews::new(&self.app.world);
+        views.tree(document).classes(node).iter().any(|name| name == class)
     }
 
     /// Whether `element` is disabled.
-    fn disabled(&self, element: acacia_ui_api::UIElementId) -> bool {
+    fn disabled(&self, element: Entity) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
-        document.view().is_disabled(document.resolve(element).unwrap())
+        let views = acacia_ui_mount::UIWorldViews::new(&self.app.world);
+        views
+            .tree(document)
+            .is_disabled(document.resolve(&self.app.world, element).unwrap())
     }
 }
 
 /// The words a tooltip shows.
-fn words(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
+fn words(view: acacia_ui_mount::UITreeView<'_, '_>, node: Entity) -> String {
     if view.classes(node).iter().any(|class| class == "tooltip-text") {
         return text(view, node);
     }
@@ -435,7 +453,7 @@ fn words(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
 }
 
 /// The text of `node` and everything inside it.
-fn text(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
+fn text(view: acacia_ui_mount::UITreeView<'_, '_>, node: Entity) -> String {
     let own = view.text(node).unwrap_or_default().to_owned();
     view.children(node)
         .iter()

@@ -5,9 +5,11 @@ mod capture;
 mod model;
 mod restore;
 
+use acacia_ecs::World;
+
 use crate::MountedUIInstance;
 
-const SCHEMA: u32 = 1;
+const SCHEMA: u32 = 0;
 const MAGIC: &[u8; 8] = b"ACUIVIEW";
 
 /// A refused presentation snapshot. The receiving mount remains unchanged.
@@ -27,15 +29,15 @@ fn invalid(message: impl std::fmt::Display) -> UISnapshotError {
 }
 
 /// Capture the compiled asset and the live presentation it owns as opaque bytes.
-pub fn capture(state: &MountedUIInstance) -> Result<Vec<u8>, UISnapshotError> {
-    let snapshot = capture::capture(state)?;
+pub fn capture(world: &World, state: &MountedUIInstance) -> Result<Vec<u8>, UISnapshotError> {
+    let snapshot = capture::capture(world, state)?;
     let mut bytes = MAGIC.to_vec();
     bytes.extend(postcard::to_allocvec(&snapshot).map_err(invalid)?);
     Ok(bytes)
 }
 
 /// Validate and restore through the compiled loader and canonical projector.
-pub fn restore(state: &mut MountedUIInstance, bytes: &[u8]) -> Result<(), UISnapshotError> {
+pub fn restore(world: &mut World, state: &mut MountedUIInstance, bytes: &[u8]) -> Result<(), UISnapshotError> {
     let payload = bytes
         .strip_prefix(MAGIC)
         .ok_or_else(|| invalid("invalid UI snapshot magic"))?;
@@ -43,7 +45,7 @@ pub fn restore(state: &mut MountedUIInstance, bytes: &[u8]) -> Result<(), UISnap
     if !trailing.is_empty() || snapshot.schema != SCHEMA {
         return Err(invalid("unsupported UI snapshot schema or trailing data"));
     }
-    restore::restore(state, snapshot)
+    restore::restore(world, state, snapshot)
 }
 
 #[cfg(test)]

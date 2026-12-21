@@ -8,9 +8,9 @@ use crate::command::{
     UIPresentationCommandData, UIPresentationCommandKind,
 };
 use crate::geometry::UIPresentationHit;
-use crate::ids::{UICommandId, UIElementId, UIPropertyId};
+use crate::ids::{UICommandId, UIPropertyId};
 use crate::navigation::UIFocusDirection;
-use crate::option::{UIOptionCommandError, UIOptionElementId};
+use crate::option::UIOptionCommandError;
 use crate::style::{UIPropertyValue, UIPropertyValueData};
 use crate::value::UIValue;
 
@@ -41,7 +41,7 @@ fn the_command_union_covers_the_method_manifest_without_read_actions() {
 fn a_command_exposes_its_identity_without_decoding_its_arguments() {
     let command = UIPresentationCommand::new(UIPresentationCommandData::TrySetClass(UICommandTargetClass {
         command: UICommandId::new(41),
-        element: UIElementId::new(2, 1),
+        element: (1u64 << 32) | 2,
         class: UIStringRef {
             offset: 64,
             byte_len: 3,
@@ -57,7 +57,7 @@ fn a_command_exposes_its_identity_without_decoding_its_arguments() {
 fn the_widest_command_fits_the_payload_block() {
     let command = UIPresentationCommand::new(UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
         command: UICommandId::new(1),
-        element: UIElementId::new(9, 2),
+        element: (2u64 << 32) | 9,
         property: UIPropertyId::VALUE,
         value: UIPropertyValue::new(UIPropertyValueData::Integer(-3)),
     }));
@@ -76,7 +76,7 @@ fn the_widest_command_fits_the_payload_block() {
 fn commands_sharing_an_argument_shape_share_one_payload_record() {
     let target = UICommandTarget {
         command: UICommandId::new(3),
-        element: UIElementId::new(1, 1),
+        element: (1u64 << 32) | 1,
     };
     for data in [
         UIPresentationCommandData::TryFocus(target),
@@ -109,7 +109,7 @@ fn every_result_variant_round_trips() {
     let results = [
         UICommandResultValueData::None,
         UICommandResultValueData::Value(UIValue::integer(2)),
-        UICommandResultValueData::Element(UIElementId::new(4, 1)),
+        UICommandResultValueData::Element((1u64 << 32) | 4),
         UICommandResultValueData::Boolean(UIBool::TRUE),
         UICommandResultValueData::State(crate::ids::UIStateId::new(7)),
         UICommandResultValueData::DocumentInstance(crate::ids::UIDocumentInstanceId::new(8)),
@@ -119,7 +119,7 @@ fn every_result_variant_round_trips() {
         }),
         UICommandResultValueData::HitTest(UIPresentationHit {
             window: 1,
-            element: UIOptionElementId::none(),
+            element: 0,
             window_x: 1.0,
             window_y: 2.0,
             local_x: 0.0,
@@ -158,7 +158,7 @@ fn a_refused_command_carries_no_value() {
 fn a_served_command_carries_no_error() {
     let served = UICommandResult::served(
         UICommandId::new(9),
-        UICommandResultValue::new(UICommandResultValueData::Element(UIElementId::new(2, 3))),
+        UICommandResultValue::new(UICommandResultValueData::Element((3u64 << 32) | 2)),
     );
     assert_eq!(served.error, UIOptionCommandError::none());
     assert_eq!(UICommandResult::abi_read(&encoded(&served)), Ok(served));

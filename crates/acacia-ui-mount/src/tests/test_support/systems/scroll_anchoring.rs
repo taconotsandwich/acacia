@@ -28,17 +28,12 @@ pub fn restyle_class(
     class: &str,
     present: bool,
 ) {
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).expect("the canvas is mounted");
+    with_canvas_mut(world, entity, |world, state| {
         let node = state
-            .find_authored_node(authored_id)
+            .find_authored_node(world, authored_id)
             .expect("the test document authors this id");
-        state
-            .live_node_mut(node)
-            .expect("test node must be live")
-            .write_class(class, present);
-    }
+        state.write_class_slot(world, node, class, present);
+    });
     ui_style_resolution_system(world);
     ui_layout_system(world);
 }

@@ -30,21 +30,21 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
         r#"<!DOCTYPE html><html><body><div id="box"></div></body></html>"#,
     );
     let canvas = app.world.spawn();
-    app.world
-        .resource_mut::<UIDocumentStore>()
-        .insert(canvas, MountedUIInstance::new(Arc::new(doc), None));
+    let mounted = MountedUIInstance::mount(&mut app.world, canvas, Arc::new(doc), None);
+    app.world.resource_mut::<UIDocumentStore>().insert(canvas, mounted);
     ui_style_resolution_system(&mut app.world);
     ui_layout_system(&mut app.world);
     let event = {
         let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
-        let node = state.find_authored_node("box").unwrap();
-        let source = acacia_ui_mount::UIActionSource::new(state, node);
+        let node = state.find_authored_node(&app.world, "box").unwrap();
+        let source = acacia_ui_mount::UIActionSource::new(&app.world, state, node);
+        let source_bits = (u64::from(source.node.generation()) << 32) | u64::from(source.node.index());
         let mut record = acacia_ui_api::UIEventRecord::new(
             0,
             0,
             0,
-            source.element,
+            source_bits,
             acacia_ui_api::UIEventId::Reset.at(acacia_ui_api::UIEventPhase::End),
             acacia_ui_api::UIActionModifiers::EMPTY,
             acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::None),
@@ -88,7 +88,7 @@ fn publish_stage_geometry_places_frame_with_one_pixel_border() {
         "</body></html>",
     ));
     let canvas = app.world.spawn();
-    let mounted = MountedUIInstance::new(Arc::new(doc), None);
+    let mounted = MountedUIInstance::mount(&mut app.world, canvas, Arc::new(doc), None);
     let instance = mounted.document_instance();
     app.world.resource_mut::<UIDocumentStore>().insert(canvas, mounted);
 
@@ -123,9 +123,9 @@ fn publish_stage_geometry_places_frame_with_one_pixel_border() {
     ui_style_resolution_system(&mut app.world);
     let store = app.world.resource::<UIDocumentStore>();
     let mounted = store.get(canvas).unwrap();
-    let handle = mounted.element_handle("ui-designer-canvas-frame").unwrap();
-    let index = mounted.resolve(handle).unwrap();
-    let style = mounted.style(index);
+    let handle = mounted.element_handle(&app.world, "ui-designer-canvas-frame").unwrap();
+    let index = mounted.resolve(&app.world, handle).unwrap();
+    let style = mounted.style(&app.world, index);
     assert_eq!(style.inset.left, LengthPercentageAuto::Px(9.0));
     assert_eq!(style.inset.top, LengthPercentageAuto::Px(19.0));
 }

@@ -78,12 +78,12 @@ fn dense_placement_moves_a_box_without_moving_its_paint_or_hit_order() {
     // Hit testing resolves the overlap the same way: the topmost element is the
     // last one in document order, whichever of the two was placed further left.
     assert_eq!(
-        hit_test_canvas_at(&canvas(&world, entity), [250.0, 25.0]),
+        hit_test_canvas_at(&world, &canvas(&world, entity), [250.0, 25.0]),
         Some(backfilled),
         "the authored-last child is on top where the two overlap"
     );
     assert_eq!(
-        hit_test_canvas_at(&canvas(&world, entity), [50.0, 25.0]),
+        hit_test_canvas_at(&world, &canvas(&world, entity), [50.0, 25.0]),
         Some(backfilled),
         "where only the backfilled child covers the point, it takes the hit"
     );

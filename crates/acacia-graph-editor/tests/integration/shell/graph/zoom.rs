@@ -29,7 +29,9 @@ fn graph_port_labels_keep_their_screen_size_at_any_zoom() {
         );
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let font = document.style(document.resolve(label).unwrap()).font_size;
+        let font = document
+            .style(&app.world, document.resolve(&app.world, label).unwrap())
+            .font_size;
         assert_eq!(font * 2.0, 10.0, "{id}");
     }
     app.shutdown().unwrap();
@@ -64,8 +66,9 @@ fn graph_sliders_keep_their_screen_metrics_at_any_zoom() {
     let fill = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let node = document.resolve(slider).unwrap();
-        acacia_ui_mount::systems::controls::control_part_boxes(document.view(), node, &groove, &groove, 1.0)
+        let node = document.resolve(&app.world, slider).unwrap();
+        let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+        acacia_ui_mount::systems::controls::control_part_boxes(views.tree(document), node, &groove, &groove, 1.0)
             .into_iter()
             .next()
             .unwrap()
@@ -119,7 +122,7 @@ fn graph_node_rules_keep_their_screen_width_at_any_zoom() {
     let rules = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let style = |element| document.style(document.resolve(element).unwrap());
+        let style = |element| document.style(&app.world, document.resolve(&app.world, element).unwrap());
         format!(
             "{:?} {:?} {:?} {:?} {:?}",
             style(body).border_width.left,

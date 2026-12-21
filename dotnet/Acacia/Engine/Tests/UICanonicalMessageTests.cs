@@ -14,7 +14,7 @@ public class UICanonicalMessageTests
         using var builder = new UIMessageBuilder();
         byte[] arguments = new byte[UIAbi.UICommandTargetValue.Size];
         UIMessageBuilder.U64(arguments, 0, 1);
-        UIMessageBuilder.Element(arguments, UIAbi.UICommandTargetValue.element, new(9, 3));
+        UIMessageBuilder.Element(arguments, UIAbi.UICommandTargetValue.element, MakeElement(9, 3));
         UIMessageBuilder.U32(arguments, UIAbi.UICommandTargetValue.property, (uint)UIPropertyId.SelectedKeys);
         builder.ControlProperty(
             arguments,
@@ -120,7 +120,7 @@ public class UICanonicalMessageTests
         Span<byte> args = stackalloc byte[UIAbi.UICommandTargetClass.Size];
         args.Clear();
         UIMessageBuilder.U64(args, 0, 1);
-        UIMessageBuilder.Element(args, UIAbi.UICommandTargetClass.element, new(9, 3));
+        UIMessageBuilder.Element(args, UIAbi.UICommandTargetClass.element, MakeElement(9, 3));
         builder.Text(args, UIAbi.UICommandTargetClass.@class, "x");
         UIMessageBuilder.U32(args, UIAbi.UICommandTargetClass.enabled, 1);
         ReadOnlySpan<byte> message = builder.Finish(UIAbi.UIPresentationCommand.TrySetClass, args);
@@ -244,7 +244,7 @@ public class UICanonicalMessageTests
         using var builder = new UIMessageBuilder();
         byte[] args = new byte[UIAbi.UICommandListener.Size];
         UIMessageBuilder.U64(args, UIAbi.UICommandListener.command, 1);
-        UIMessageBuilder.Element(args, UIAbi.UICommandListener.element, new UIElementId(12, 3));
+        UIMessageBuilder.Element(args, UIAbi.UICommandListener.element, MakeElement(12, 3));
         UIMessageBuilder.U64(args, UIAbi.UICommandListener.callback, 17);
         builder.Text(args, UIAbi.UICommandListener.event_type, "keydown");
         UIMessageBuilder.U32(args, UIAbi.UICommandListener.options + UIAbi.UIListenerOptions.once, 1);
@@ -290,10 +290,12 @@ public class UICanonicalMessageTests
     [Fact]
     public void DirectResultReadsAnElementListInDocumentOrder()
     {
-        byte[] message = ElementsMessage(new UIElementId(9, 2), new UIElementId(5, 1));
+        Element first = MakeElement(9, 2);
+        Element second = MakeElement(5, 1);
+        byte[] message = ElementsMessage(first, second);
         UIWire.Result answer = UIWire.DecodeResult(message);
         Assert.True(answer.Success);
-        Assert.Equal(new[] { new UIElementId(9, 2), new UIElementId(5, 1) }, answer.Elements);
+        Assert.Equal(new[] { first, second }, answer.Elements);
 
         Assert.Empty(UIWire.DecodeResult(ElementsMessage()).Elements);
     }
@@ -301,14 +303,17 @@ public class UICanonicalMessageTests
     [Fact]
     public void DirectResultRejectsAnElementListItCannotTrust()
     {
-        byte[] reserved = ElementsMessage(new UIElementId(9, 2));
-        UIMessageBuilder.U32(reserved, 40 + UIAbi.UICommandResult.Size + UIAbi.UIElementId.reserved, 1);
-        Assert.Throws<InvalidDataException>(() => UIWire.DecodeResult(reserved));
+        byte[] misaligned = ElementsMessage(MakeElement(9, 2));
+        UIMessageBuilder.U32(misaligned, ElementsReference + UIAbi.UISliceRef.offset, 41);
+        Assert.Throws<InvalidDataException>(() => UIWire.DecodeResult(misaligned));
 
-        byte[] outside = ElementsMessage(new UIElementId(9, 2));
+        byte[] outside = ElementsMessage(MakeElement(9, 2));
         UIMessageBuilder.U32(outside, ElementsReference + UIAbi.UISliceRef.count, 2);
         Assert.Throws<InvalidDataException>(() => UIWire.DecodeResult(outside));
     }
+
+    private static Element MakeElement(uint index, uint generation) =>
+        new(new Entity(((ulong)generation << 32) | index));
 
     /// <summary>Where the element list reference sits in an elements answer.</summary>
     private const int ElementsReference = 40 + UIAbi.UICommandResult.value + UIAbi.UICommandResultValue.Payload;
@@ -317,12 +322,12 @@ public class UICanonicalMessageTests
     /// A served answer carrying <paramref name="elements"/>, written into the
     /// arena right after the result record.
     /// </summary>
-    private static byte[] ElementsMessage(params UIElementId[] elements)
+    private static byte[] ElementsMessage(params Element[] elements)
     {
         int list = 40 + UIAbi.UICommandResult.Size;
-        byte[] message = ResultMessage(UIAbi.UICommandResultValue.Elements, elements.Length * UIAbi.UIElementId.Size);
+        byte[] message = ResultMessage(UIAbi.UICommandResultValue.Elements, elements.Length * 8);
         for (int index = 0; index < elements.Length; index++)
-            UIMessageBuilder.Element(message, list + index * UIAbi.UIElementId.Size, elements[index]);
+            UIMessageBuilder.Element(message, list + index * 8, elements[index]);
         UIMessageBuilder.U32(
             message,
             ElementsReference + UIAbi.UISliceRef.offset,

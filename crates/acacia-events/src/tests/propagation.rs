@@ -365,4 +365,23 @@ mod ecs_tests {
         let second_labels: Vec<&'static str> = log.lock().unwrap().iter().map(|entry| entry.0).collect();
         assert_eq!(second_labels, vec!["first", "added-late"]);
     }
+
+    #[test]
+    fn event_listeners_contains_has_any_on_and_remove_where() {
+        let mut world = World::new();
+        let a = world.spawn();
+        let b = world.spawn();
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let listeners = EventListeners::ensure_mut(&mut world);
+        assert!(!listeners.has_any_on(a));
+        let id_a = listeners.add(a, "click", ListenerOptions::default(), 10, recorder("a", &log));
+        let id_b = listeners.add(b, "click", ListenerOptions::default(), 20, recorder("b", &log));
+        assert!(listeners.has_any_on(a));
+        assert!(listeners.contains(a, id_a));
+        assert!(!listeners.contains(a, id_b));
+        listeners.remove_where(|slot| slot.owner == 10);
+        assert!(!listeners.has_any_on(a));
+        assert!(!listeners.contains(a, id_a));
+        assert!(listeners.contains(b, id_b));
+    }
 }

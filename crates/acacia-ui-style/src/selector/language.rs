@@ -5,6 +5,8 @@
 //! The cascade inherits the answer from the parent's style; a selector, which
 //! may ask about any element while its style is being resolved, walks up to it.
 
+use acacia_core::Entity;
+
 use super::DomAccess;
 
 /// The attribute that states the language of an element's content.
@@ -20,7 +22,7 @@ pub(crate) fn stated_language(lang: &str) -> Option<&str> {
 /// The content language of `node`: what the nearest `lang` at or above it
 /// states, or `None` when that one says the language is unknown or no
 /// element states one.
-pub(crate) fn content_language(dom: &dyn DomAccess, node: u32) -> Option<&str> {
+pub(crate) fn content_language(dom: &dyn DomAccess, node: Entity) -> Option<&str> {
     let mut current = Some(node);
     while let Some(idx) = current {
         if let Some(lang) = dom.attribute(idx, LANG_ATTRIBUTE) {

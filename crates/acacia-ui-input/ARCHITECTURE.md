@@ -20,11 +20,11 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/system.rs` | `ensure_ui_actions_enabled`, `ui_input_system`, `publish_ui_context_claims`, `ui_cursor_sync_system` |
+| `src/system.rs` | `ensure_ui_actions_enabled`, `ui_input_system`, `publish_ui_context_claims` |
 | `src/frame_builder.rs`, `src/input_types.rs` | converts `WindowFramesFeed` into ordered pointer/key steps via `InputResource` (or a local fallback when absent) |
 | `src/prompt.rs` | `ui_input_prompt_sync_system`: resolves `<kbd acacia-input-action>` labels and glyphs from `InputResource` |
 | `src/routing.rs`, `src/dispatch.rs`, `src/hit_test.rs` | one window's ordered steps across its canvases, at the positions and targets `acacia-ui-mount`'s `systems::window_hit` reads; click targets |
-| `src/capture.rs` | `UIPointerCapture`: the element each pressed pointer belongs to, and whether its press asked for a context menu and stayed within the drag slop |
+| `src/capture.rs` | `UIPointerCapture`: the element entity each pressed pointer belongs to, and whether its press asked for a context menu and stayed within the drag slop |
 | `src/reduce.rs`, `src/publish.rs` | the shared state changes and published actions; button/`command`/`commandfor` activation resolves through the nearest activatable ancestor (a custom command's id hashes it with its `--`) while `click` targets the clicked child and bubbles, a label's then fires at its control; keys activate with a synthetic `click` (a link on Enter, a button on Enter down or Space up); a submit button reports `submit` at its form, a reset button reports `reset` at it and then resets it, and Enter in a single-line field submits implicitly |
 | `src/default_action.rs`, `src/dispatch/key_defaults.rs` | drain listeners and click-family continuations between steps; publish keys before applying their defaults |
 | `src/navigate.rs` | focus movement from `UI/Navigate` (arrows, Tab and gamepad) |
@@ -59,7 +59,7 @@ Package: `acacia-ui`. Zone: runtime.
    reducers, text selection included, so a client cannot change what an
    ordinary interaction cannot. Node ids and text run positions resolve
    through `acacia-ui-mount`'s opaque table to generation-checked
-   `UIElementId` handles; retired ids, inert nodes and a modal popup's
+   `Entity` handles; retired ids, inert nodes and a modal popup's
    background take no request.
 5. The modal rule is read in one place, `src/popup.rs` over the reach
    `systems::window_hit` gives: a menu takes the press that closes it and
@@ -90,9 +90,12 @@ Package: `acacia-ui`. Zone: runtime.
     context results: a choice selects the option and publishes `change`,
     and a dismissal only clears the select's active option.
 12. Shift-range selection rules live in `src/collection.rs`; the anchor
-    lives on `MountedUIInstance` (`selection_anchor`). Input passes walk
-    and mutate mounted nodes through `LiveNode`, whose interaction
-    pseudo-state writes notify relational selector readers.
+    lives on `MountedUIInstance` (`selection_anchor`). Input passes read
+    mounted element entities through `UIWorldViews` / `UITreeView` and
+    mutate them through `MountedUIInstance` helpers over ECS components
+    (`UIControlState`, `UIPartStyles`, `UIElement`), notifying relational
+    selector readers; event listeners dispatch up the ECS `Parent` chain
+    through `acacia-ui-mount`'s dispatch queue.
 13. Events keep the browser's order: hover leaves innermost-first and
     enters outermost-first; `dblclick` takes the platform's click limits;
     `wheel` precedes scrolling; `contextmenu` follows the release of a
@@ -127,4 +130,4 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Entry points
 
-- `ensure_ui_actions_enabled`, `ui_input_system`, `ui_cursor_sync_system` and `ui_accessibility_action_system` in `EarlyUpdate`, and `ui_input_prompt_sync_system`, `ui_event_dispatch_system` and `publish_ui_context_claims` in `LateUpdate`, scheduled by `crates/acacia-ui/src/plugin.rs`.
+- `ensure_ui_actions_enabled`, `ui_input_system` and `ui_accessibility_action_system` in `EarlyUpdate`, and `ui_input_prompt_sync_system`, `ui_event_dispatch_system` and `publish_ui_context_claims` in `LateUpdate`, scheduled by `crates/acacia-ui/src/plugin.rs`.

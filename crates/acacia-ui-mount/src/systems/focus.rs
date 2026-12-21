@@ -18,16 +18,19 @@
 //! ring belongs to focus a person navigated to rather than to focus a pointer
 //! put somewhere, so the two are never the same field.
 
+use acacia_core::Entity;
+use acacia_ecs::World;
+use acacia_events::entity_to_u64;
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase, UIOptionElementId, UIPropertyId,
-    UIValue, UIValueData,
+    UIActionModifiers, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase, UIPropertyId, UIValue, UIValueData,
 };
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{Display, Visibility};
 
 use crate::action_events::{UIActionSink, UIActionSource};
+use crate::ecs_dom::{UITreeView, UIWorldViews};
+use crate::mounted::MountedUIInstance;
 use crate::mounted::interaction::FieldCommit;
-use crate::mounted::{MountedDom, MountedUIInstance};
 
 use super::controls::{self, ControlKind, control_kind, field_edit, is_within_disabled_control};
 use super::push_ui_event;
@@ -78,9 +81,9 @@ pub enum UIFocusScopeKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UIFocusScopeFrame {
     /// The scope's element.
-    pub scope: u32,
+    pub scope: Entity,
     /// The element focus was on when the scope took it, if any.
-    pub restore: Option<u32>,
+    pub restore: Option<Entity>,
 }
 
 /// Whether `node` may hold keyboard focus.
@@ -89,10 +92,10 @@ pub struct UIFocusScopeFrame {
 /// that names its place in the tab order (`tabindex`) is asking for focus, and
 /// so is every enabled native control. Nothing inside a disabled control or an
 /// inert subtree takes focus whatever it states.
-pub fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
-    let Some(live) = view.live_node(node) else {
+pub fn is_focusable(view: UITreeView<'_, '_>, node: Entity) -> bool {
+    if !view.is_live(node) {
         return false;
-    };
+    }
     if !shown(view, node)
         || !controls::panels::shown(view, node)
         || !controls::split::shown(view, node)
@@ -103,19 +106,19 @@ pub fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
         return false;
     }
     tab_index(view, node).is_some()
-        || live.state().item_depth.is_some()
-        || (live.state().item_key.is_some()
-            && live
-                .parent()
-                .is_some_and(|parent| matches!(view.node(parent).tag.as_str(), "acacia-list-view" | "table")))
-        || (live.node().tag == "th" && matches!(view.value(node, "acacia-sortable"), Some("" | "true")))
+        || view.item_depth(node).is_some()
+        || (view.item_key(node).is_some()
+            && view
+                .parent(node)
+                .is_some_and(|parent| matches!(view.tag(parent), "acacia-list-view" | "table")))
+        || (view.tag(node) == "th" && matches!(view.value(node, "acacia-sortable"), Some("" | "true")))
         || control_kind(view, node).is_some_and(|kind| kind != ControlKind::Option)
         || controls::is_link(view, node)
 }
 
 /// Whether the author wrote `node` to take no focus, with `acacia-focusable="false"`.
-pub fn written_unfocusable(view: MountedDom<'_>, node: u32) -> bool {
-    view.live_node(node).is_some() && view.value(node, FOCUSABLE).is_some_and(|v| v.trim() == "false")
+pub fn written_unfocusable(view: UITreeView<'_, '_>, node: Entity) -> bool {
+    view.is_live(node) && view.value(node, FOCUSABLE).is_some_and(|v| v.trim() == "false")
 }
 
 /// Where `node` sits in the authored tab order, when it names a place.
@@ -123,13 +126,13 @@ pub fn written_unfocusable(view: MountedDom<'_>, node: u32) -> bool {
 /// A negative order is focusable without being reachable by tabbing, which is
 /// how an element only a pointer or a scope's default focus should reach is
 /// written.
-pub(crate) fn tab_index(view: MountedDom<'_>, node: u32) -> Option<i32> {
+pub(crate) fn tab_index(view: UITreeView<'_, '_>, node: Entity) -> Option<i32> {
     view.value(node, TAB_INDEX)?.trim().parse().ok()
 }
 
 /// What kind of scope `node` is written as, when it is written as one. A value
 /// the closed set does not name is not a scope at all.
-pub(crate) fn scope_kind(view: MountedDom<'_>, node: u32) -> Option<UIFocusScopeKind> {
+pub(crate) fn scope_kind(view: UITreeView<'_, '_>, node: Entity) -> Option<UIFocusScopeKind> {
     match view.value(node, FOCUS_SCOPE)?.trim() {
         "" | "normal" => Some(UIFocusScopeKind::Normal),
         "modal" => Some(UIFocusScopeKind::Modal),
@@ -140,11 +143,11 @@ pub(crate) fn scope_kind(view: MountedDom<'_>, node: u32) -> Option<UIFocusScope
 /// The element a scope starts focus on: the first focusable element inside it
 /// that says so, or failing that the first focusable element inside it at all.
 /// Whether `node` carries the `autofocus` attribute (any value except `"false"`).
-pub(crate) fn has_autofocus(view: MountedDom<'_>, node: u32) -> bool {
+pub(crate) fn has_autofocus(view: UITreeView<'_, '_>, node: Entity) -> bool {
     boolean(view, node, DEFAULT_FOCUS).unwrap_or(false)
 }
 
-pub(crate) fn default_focus(view: MountedDom<'_>, scope: u32) -> Option<u32> {
+pub(crate) fn default_focus(view: UITreeView<'_, '_>, scope: Entity) -> Option<Entity> {
     let mut fallback = None;
     let mut stack = vec![scope];
     while let Some(node) = stack.pop() {
@@ -160,7 +163,7 @@ pub(crate) fn default_focus(view: MountedDom<'_>, scope: u32) -> Option<u32> {
 }
 
 /// The topmost visible modal popup, shared by focus and accessibility.
-pub(crate) fn modal_popup(view: MountedDom<'_>) -> Option<u32> {
+pub(crate) fn modal_popup(view: UITreeView<'_, '_>) -> Option<Entity> {
     view.modal_popups().rev().find(|&node| shown(view, node))
 }
 
@@ -172,7 +175,7 @@ pub(crate) fn modal_popup(view: MountedDom<'_>) -> Option<u32> {
 /// holds focus: a dialog opened over a dialog owns the keys. Where several nest
 /// inside no other, the last one written owns them, so the answer never depends
 /// on the order a search happened to walk.
-pub fn active_trap(view: MountedDom<'_>) -> Option<u32> {
+pub fn active_trap(view: UITreeView<'_, '_>) -> Option<Entity> {
     // A modal popup is over everything it was opened from, a modal scope
     // included, so the last one opened owns the keys whatever the document
     // says about the boxes underneath it. It is the same trap either way: what
@@ -181,25 +184,24 @@ pub fn active_trap(view: MountedDom<'_>) -> Option<u32> {
     if let Some(popup) = modal_popup(view) {
         return Some(popup);
     }
-    let mut trapped: Option<(usize, u32)> = None;
-    for live in view.live_nodes() {
-        let node = live.index();
+    let mut trapped: Option<(usize, usize, Entity)> = None;
+    for (order, node) in view.pre_order().enumerate() {
         if scope_kind(view, node) != Some(UIFocusScopeKind::Modal) || !shown(view, node) {
             continue;
         }
-        let ranked = (depth(view, node), node);
-        if trapped.is_none_or(|current| ranked >= current) {
-            trapped = Some(ranked);
+        let ranked = (depth(view, node), order);
+        if trapped.is_none_or(|(d, o, _)| ranked >= (d, o)) {
+            trapped = Some((ranked.0, ranked.1, node));
         }
     }
-    trapped.map(|(_, node)| node)
+    trapped.map(|(_, _, node)| node)
 }
 
 /// Whether focus may move to `target` on this canvas.
 ///
 /// A modal scope keeps focus inside itself, so a press that lands anywhere else
 /// moves focus nowhere -- not even to nothing.
-pub fn may_take(view: MountedDom<'_>, target: Option<u32>) -> bool {
+pub fn may_take(view: UITreeView<'_, '_>, target: Option<Entity>) -> bool {
     match active_trap(view) {
         Some(trap) => target.is_some_and(|node| contains(view, trap, node)),
         None => true,
@@ -207,8 +209,8 @@ pub fn may_take(view: MountedDom<'_>, target: Option<u32>) -> bool {
 }
 
 /// Whether `node` is `ancestor` or sits somewhere under it.
-pub fn contains(view: MountedDom<'_>, ancestor: u32, node: u32) -> bool {
-    if (node as usize) >= view.len() || (ancestor as usize) >= view.len() {
+pub fn contains(view: UITreeView<'_, '_>, ancestor: Entity, node: Entity) -> bool {
+    if !view.is_live(node) || !view.is_live(ancestor) {
         return false;
     }
     let mut current = Some(node);
@@ -225,7 +227,7 @@ pub fn contains(view: MountedDom<'_>, ancestor: u32, node: u32) -> bool {
 /// nearest one able to hold focus, so a press inside a control's part focuses
 /// the control rather than the part, and a press on decoration inside a
 /// focusable panel focuses the panel.
-pub fn focus_target(view: MountedDom<'_>, from: u32) -> Option<u32> {
+pub fn focus_target(view: UITreeView<'_, '_>, from: Entity) -> Option<Entity> {
     let mut current = Some(from);
     while let Some(node) = current {
         if is_focusable(view, node) {
@@ -268,11 +270,12 @@ impl FocusHandoff {
 /// nothing stays selected in the field focus leaves, and the field it lands
 /// on starts with nothing selected.
 pub fn seat_focus(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    target: Option<u32>,
+    target: Option<Entity>,
     modality: UIFocusModality,
-) -> Option<Option<u32>> {
-    hand_focus(state, target, modality, FocusHandoff::default())
+) -> Option<Option<Entity>> {
+    hand_focus(world, state, target, modality, FocusHandoff::default())
 }
 
 /// Seat keyboard focus on `target`, or clear it with `None`, keeping what
@@ -287,12 +290,13 @@ pub fn seat_focus(
 /// here at all is the caller's question: `may_take` answers it for an
 /// interaction, while a scope settling its own focus is never refused.
 pub(crate) fn hand_focus(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    target: Option<u32>,
+    target: Option<Entity>,
     modality: UIFocusModality,
     handoff: FocusHandoff,
-) -> Option<Option<u32>> {
-    let logical = target.and_then(|node| state.collection_focus_at(node));
+) -> Option<Option<Entity>> {
+    let logical = target.and_then(|node| state.collection_focus_at(world, node));
     let logical_changed = state.logical_focus != logical;
     state.logical_focus = logical;
     if state.focused_node == target {
@@ -307,13 +311,11 @@ pub(crate) fn hand_focus(
         // selected in a field that is not focused unless focus is coming back
         // to it; coming back to it later starts a transaction of its own.
         if handoff.set_aside {
-            field_edit::set_aside_field(state, previous);
+            field_edit::set_aside_field(world, state, previous);
         } else {
-            field_edit::blur_field(state, previous);
+            field_edit::blur_field(world, state, previous);
         }
-        if let Some(mut live) = state.live_node_mut(previous) {
-            live.mark_dirty(DirtyFlags::PAINT_DIRTY);
-        }
+        state.mark_dirty_slot(world, previous, DirtyFlags::PAINT_DIRTY);
     }
     // A control that gains focus anew starts with nothing selected and waiting
     // for nothing; whatever seats the caret afterwards -- the press that
@@ -321,14 +323,12 @@ pub(crate) fn hand_focus(
     state.pending_paste = None;
     if let Some(next) = target {
         if handoff.handed_back {
-            field_edit::resume_field(state, next);
+            field_edit::resume_field(world, state, next);
         } else {
-            field_edit::blur_field(state, next);
+            field_edit::blur_field(world, state, next);
         }
-        field_edit::capture_focused_commit(state, next);
-        if let Some(mut live) = state.live_node_mut(next) {
-            live.mark_dirty(DirtyFlags::PAINT_DIRTY);
-        }
+        field_edit::capture_focused_commit(world, state, next);
+        state.mark_dirty_slot(world, next, DirtyFlags::PAINT_DIRTY);
     }
     let previous = state.focused_node;
     state.focused_node = target;
@@ -337,7 +337,11 @@ pub(crate) fn hand_focus(
     // not, because the press said where -- except on a control that is about
     // to receive typed characters, which has to show where they will go.
     state.focus_visible = target.is_some_and(|node| {
-        modality != UIFocusModality::Pointer || control_kind(state.view(), node) == Some(ControlKind::TextInput)
+        if modality != UIFocusModality::Pointer {
+            return true;
+        }
+        let views = UIWorldViews::new(world);
+        control_kind(views.tree(state), node) == Some(ControlKind::TextInput)
     });
     Some(previous)
 }
@@ -346,22 +350,24 @@ pub(crate) fn hand_focus(
 /// the `blur` and `focusout` the caller publishes next (HTML: a dirty text
 /// control fires `change` before it loses focus).
 pub fn flush_field_commit(
+    world: &World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
 ) {
     if let Some(commit) = state.pending_field_commit.take() {
-        push_field_commit(state, stream, canvas, window, modifiers, commit);
+        push_field_commit(world, state, stream, canvas, window, modifiers, commit);
     }
 }
 
 /// Publish a text field's commit: `change` of its text, then of its number.
 pub fn push_field_commit(
+    world: &World,
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
     commit: FieldCommit,
@@ -370,10 +376,20 @@ pub fn push_field_commit(
         return;
     };
     if let Some(text) = &commit.text {
-        crate::systems::push_text_changed(state, sink, canvas, commit.source.clone(), window, modifiers, text);
+        crate::systems::push_text_changed(
+            world,
+            state,
+            sink,
+            canvas,
+            commit.source.clone(),
+            window,
+            modifiers,
+            text,
+        );
     }
     if let Some(number) = commit.number {
         push_ui_event(
+            world,
             state,
             Some(sink),
             canvas,
@@ -388,10 +404,12 @@ pub fn push_field_commit(
 
 /// Publish the blur/focus pair one focus move produces. Each side names the
 /// other, so a consumer sees where focus went without correlating two frames.
+#[allow(clippy::too_many_arguments)]
 pub fn push_focus_change(
+    world: &World,
     state: &MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: acacia_window::WindowId,
     modifiers: UIActionModifiers,
     previous: Option<UIActionSource>,
@@ -400,17 +418,15 @@ pub fn push_focus_change(
     // Each side names the other by the handle the instance already minted for
     // it, so the pair is consistent without asking anything else who that node
     // is.
-    let related = |source: Option<&UIActionSource>| match source {
-        Some(source) => UIOptionElementId::some(source.element),
-        None => UIOptionElementId::none(),
-    };
+    let related = |source: Option<&UIActionSource>| source.map_or(0, |source| entity_to_u64(source.node));
     let previous_element = related(previous.as_ref());
     let next_element = related(next.as_ref());
     if stream.is_some() {
-        state.note_focus_arrival(next.as_ref().map(|source| source.element));
+        state.note_focus_arrival(next.as_ref().map(|source| source.node));
     }
     if let Some(previous) = previous {
         push_ui_event(
+            world,
             state,
             stream.as_deref_mut(),
             canvas,
@@ -421,6 +437,7 @@ pub fn push_focus_change(
             UIActionPayloadData::Focus(next_element),
         );
         push_ui_event(
+            world,
             state,
             stream.as_deref_mut(),
             canvas,
@@ -433,6 +450,7 @@ pub fn push_focus_change(
     }
     if let Some(next) = next {
         push_ui_event(
+            world,
             state,
             stream.as_deref_mut(),
             canvas,
@@ -443,6 +461,7 @@ pub fn push_focus_change(
             UIActionPayloadData::Focus(previous_element),
         );
         push_ui_event(
+            world,
             state,
             stream,
             canvas,
@@ -460,8 +479,8 @@ pub fn push_focus_change(
 /// A dialog an author has hidden rather than unmounted is not up, so it neither
 /// takes focus nor keeps anything else from taking it. The runtime's own hidden
 /// gate resolves to `display: none`, so this one answer covers both.
-pub fn shown(view: MountedDom<'_>, node: u32) -> bool {
-    if view.style(node).visibility != Visibility::Visible {
+pub fn shown(view: UITreeView<'_, '_>, node: Entity) -> bool {
+    if !view.is_live(node) || view.style(node).visibility != Visibility::Visible {
         return false;
     }
     let mut current = Some(node);
@@ -475,7 +494,7 @@ pub fn shown(view: MountedDom<'_>, node: u32) -> bool {
 }
 
 /// How far `node` sits below the root.
-fn depth(view: MountedDom<'_>, node: u32) -> usize {
+fn depth(view: UITreeView<'_, '_>, node: Entity) -> usize {
     let mut depth = 0;
     let mut current = view.parent(node);
     while let Some(idx) = current {
@@ -487,6 +506,6 @@ fn depth(view: MountedDom<'_>, node: u32) -> usize {
 
 /// Whether `node` states a boolean attribute. A bare attribute is on, the way
 /// `disabled` is, and only an explicit `false` turns one off.
-fn boolean(view: MountedDom<'_>, node: u32, name: &str) -> Option<bool> {
+fn boolean(view: UITreeView<'_, '_>, node: Entity, name: &str) -> Option<bool> {
     Some(view.value(node, name)?.trim() != "false")
 }

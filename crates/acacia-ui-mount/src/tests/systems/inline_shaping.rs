@@ -23,10 +23,12 @@ fn line_glyphs(markup: &str) -> Vec<u16> {
         100,
     );
     let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     let mut glyphs = Vec::new();
     let mut pending = vec![node_index(&world, entity, "#line")];
     while let Some(node) = pending.pop() {
-        if let Some(shape) = state.shaped_text.get(&node) {
+        if let Some(shape) = view.shaped_text(node) {
             glyphs.extend(
                 shape
                     .lines
@@ -35,7 +37,7 @@ fn line_glyphs(markup: &str) -> Vec<u16> {
                     .map(|glyph| glyph.glyph_id),
             );
         }
-        pending.extend(state.dom().node(node).children.iter().rev());
+        pending.extend(view.children(node).iter().copied().rev());
     }
     glyphs
 }

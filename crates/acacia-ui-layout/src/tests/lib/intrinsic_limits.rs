@@ -2,7 +2,7 @@
 fn wrapping_flex_honors_intrinsic_min_width_over_smaller_fixed_width() {
     let make = |parent_width: f32, min_width: LengthPercentageAuto| {
         let mut tree = LayoutTree::new();
-        let root = tree.add_node(
+        let root = tree.add_test_node(
             computed_to_taffy(&ComputedStyle {
                 display: Display::Block,
                 width: LengthPercentageAuto::Px(parent_width),
@@ -10,7 +10,7 @@ fn wrapping_flex_honors_intrinsic_min_width_over_smaller_fixed_width() {
             }),
             0,
         );
-        let flex = tree.add_node(
+        let flex = tree.add_test_node(
             computed_to_taffy(&ComputedStyle {
                 display: Display::Flex,
                 flex_wrap: FlexWrap::Wrap,
@@ -21,7 +21,7 @@ fn wrapping_flex_honors_intrinsic_min_width_over_smaller_fixed_width() {
             1,
         );
         for dom in 2..=3 {
-            let child = tree.add_node(
+            let child = tree.add_test_node(
                 computed_to_taffy(&ComputedStyle {
                     display: Display::Block,
                     width: LengthPercentageAuto::Px(20.0),
@@ -48,7 +48,7 @@ fn wrapping_flex_honors_intrinsic_min_width_over_smaller_fixed_width() {
 fn intrinsic_min_width_respects_content_box_and_border_box_padding() {
     let measure = |box_sizing: BoxSizing| {
         let mut tree = LayoutTree::new();
-        let root = tree.add_node(
+        let root = tree.add_test_node(
             computed_to_taffy(&ComputedStyle {
                 display: Display::Block,
                 width: LengthPercentageAuto::Px(200.0),
@@ -56,7 +56,7 @@ fn intrinsic_min_width_respects_content_box_and_border_box_padding() {
             }),
             0,
         );
-        let flex = tree.add_node(
+        let flex = tree.add_test_node(
             computed_to_taffy(&ComputedStyle {
                 display: Display::Flex,
                 flex_wrap: FlexWrap::Wrap,
@@ -68,7 +68,7 @@ fn intrinsic_min_width_respects_content_box_and_border_box_padding() {
             }),
             1,
         );
-        let child = tree.add_node(
+        let child = tree.add_test_node(
             computed_to_taffy(&ComputedStyle {
                 display: Display::Block,
                 width: LengthPercentageAuto::Px(20.0),

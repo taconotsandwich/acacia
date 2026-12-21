@@ -9,14 +9,13 @@ use crate::{
     retarget_authoring::{AnimationClip, RetargetMap, Skeleton},
     session::MotionDatabaseEditing,
 };
-use acacia_core::{Asset, AssetId};
+use acacia_core::{Asset, AssetId, Entity};
 use acacia_editor::{
     presentation::options::ReferenceOptionRow,
     session::{EditorCommandResult, EditorSession},
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIElementId;
 use acacia_ui_script::UIEvent;
 
 use acacia_editor_ui::reference_field::{ReferenceField, ReferenceTarget};
@@ -169,7 +168,7 @@ fn bone_rows(view: &MotionDatabaseEditorSnapshot) -> Vec<ReferenceOptionRow> {
 pub(in crate::shell::animation) fn reference_field(
     event: &UIEvent,
     session: &SessionHandle,
-) -> Option<(ReferenceField, UIElementId)> {
+) -> Option<(ReferenceField, Entity)> {
     if event.event_type() != "command" {
         return None;
     }

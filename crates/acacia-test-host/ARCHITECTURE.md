@@ -68,7 +68,7 @@ same worker listens on loopback TCP instead of stdio.
 4. A worker that loses its client still calls `shutdown_test_worker`, so a
    broken pipe never leaks a running world.
 5. `ExpectVisible` and pre-input visibility checks read `acacia-ui-mount`'s
-   `MountedDom::is_shown` (ancestor gates, resolved `display: none`,
+   `UITreeView::is_shown` (ancestor gates, resolved `display: none`,
    collapsed split panes, and `visibility: hidden`). A UI click, press or
    scroll is refused unless a press at its target's centre lands on the
    target, as `acacia-ui-mount`'s `hit_test_window` lands it the way input

@@ -8,7 +8,8 @@
 
 use std::sync::Arc;
 
-use acacia_core::Rect;
+use acacia_core::{Entity, Rect};
+use acacia_ecs::World;
 use acacia_loader::AssetServer;
 use acacia_ui_api::UIFillRule;
 use acacia_ui_core::UIVectorImage;
@@ -16,7 +17,7 @@ use acacia_ui_paint::UIPathVertex;
 use lyon_tessellation::path::math::{Point, Transform, vector};
 
 use super::path::{fill_contours, flatten, parse_path};
-use super::{MountedDom, NodeGeometry, UIDocumentStore, srgb_rgba};
+use super::{NodeGeometry, UIDocumentStore, UITreeView, UIWorldViews, srgb_rgba};
 use acacia_ui_mount::mounted::VectorImageSource;
 use acacia_ui_mount::systems::geometry::image_values::ui_object_image_layout;
 
@@ -26,59 +27,71 @@ use acacia_ui_mount::systems::geometry::image_values::ui_object_image_layout;
 ///
 /// A `src` is looked up every frame, as the image upload looks up a raster
 /// one, so a drawing imported after its document mounted still turns up.
-pub(super) fn resolve_vector_images(store: &mut UIDocumentStore, server: &AssetServer) {
-    for (_, state) in store.iter_mut() {
-        let view = state.view();
-        let mut changed = Vec::new();
-        for live in view.live_nodes() {
-            let idx = live.index();
-            let current = live.state().vector_image.as_deref();
-            if current.is_none() && live.node().tag != "img" {
-                continue;
-            }
-            let key = (live.node().tag == "img")
-                .then(|| view.value(idx, "src"))
-                .flatten()
-                .filter(|key| !key.is_empty());
-            let next = match (key, current) {
-                (None, _) => None,
-                (Some(key), Some(current)) if current.key == key => {
-                    let drawing = current.handle.get();
-                    if same_drawing(&drawing, &current.drawing) {
-                        continue;
+pub(super) fn resolve_vector_images(world: &mut World, server: &AssetServer) {
+    type CanvasVectorChanges = (Entity, Vec<(Entity, Option<VectorImageSource>)>);
+    let mut changed_by_canvas: Vec<CanvasVectorChanges> = Vec::new();
+    {
+        let Some(store) = world.get_resource::<UIDocumentStore>() else {
+            return;
+        };
+        let views = UIWorldViews::new(world);
+        for (&canvas, state) in store.iter() {
+            let view = views.tree(state);
+            let mut changed = Vec::new();
+            for idx in view.pre_order() {
+                let current = view.layout_component(idx).and_then(|l| l.vector_image.as_deref());
+                if current.is_none() && view.tag(idx) != "img" {
+                    continue;
+                }
+                let key = (view.tag(idx) == "img")
+                    .then(|| view.value(idx, "src"))
+                    .flatten()
+                    .filter(|key| !key.is_empty());
+                let next = match (key, current) {
+                    (None, _) => None,
+                    (Some(key), Some(current)) if current.key == key => {
+                        let drawing = current.handle.get();
+                        if same_drawing(&drawing, &current.drawing) {
+                            continue;
+                        }
+                        Some(VectorImageSource {
+                            key: current.key.clone(),
+                            handle: current.handle.clone(),
+                            drawing,
+                        })
                     }
-                    Some(VectorImageSource {
-                        key: current.key.clone(),
-                        handle: current.handle.clone(),
-                        drawing,
-                    })
+                    (Some(key), _) => {
+                        let handle = if let Some((scheme, rest)) = key.split_once(':')
+                            && scheme.eq_ignore_ascii_case("asset")
+                        {
+                            rest.parse::<acacia_core::AssetId>()
+                                .ok()
+                                .map(|id| server.load::<UIVectorImage>(id))
+                        } else {
+                            server.load_key::<UIVectorImage>(key).ok()
+                        };
+                        handle.map(|handle| VectorImageSource {
+                            key: key.to_owned(),
+                            drawing: handle.get(),
+                            handle,
+                        })
+                    }
+                };
+                if next.is_some() || current.is_some() {
+                    changed.push((idx, next));
                 }
-                (Some(key), _) => {
-                    let handle = if let Some((scheme, rest)) = key.split_once(':')
-                        && scheme.eq_ignore_ascii_case("asset")
-                    {
-                        rest.parse::<acacia_core::AssetId>()
-                            .ok()
-                            .map(|id| server.load::<UIVectorImage>(id))
-                    } else {
-                        server.load_key::<UIVectorImage>(key).ok()
-                    };
-                    handle.map(|handle| VectorImageSource {
-                        key: key.to_owned(),
-                        drawing: handle.get(),
-                        handle,
-                    })
-                }
-            };
-            if next.is_some() || current.is_some() {
-                changed.push((idx, next));
+            }
+            if !changed.is_empty() {
+                changed_by_canvas.push((canvas, changed));
             }
         }
-        for (idx, next) in changed {
-            if let Some(mut live) = state.live_node_mut(idx) {
-                live.set_vector_image(next);
+    }
+    for (canvas, changed) in changed_by_canvas {
+        UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+            for (idx, next) in changed {
+                state.set_vector_image(world, idx, next);
             }
-        }
+        });
     }
 }
 
@@ -94,15 +107,15 @@ fn same_drawing(a: &Option<Arc<UIVectorImage>>, b: &Option<Arc<UIVectorImage>>) 
 /// image that has loaded, fitted into its box at `layout`.
 pub(super) fn append_vector_image(
     geometry: &mut NodeGeometry,
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &acacia_ui_layout::LayoutTree,
-    idx: u32,
+    idx: Entity,
     layout: &Rect,
     opacity: f32,
 ) {
     let drawing = view
-        .live_node(idx)
-        .and_then(|live| live.state().vector_image.as_deref())
+        .layout_component(idx)
+        .and_then(|l| l.vector_image.as_deref())
         .and_then(|source| source.drawing.as_deref());
     let Some(drawing) = drawing else { return };
     let cb_width =
@@ -136,7 +149,7 @@ pub(super) fn append_vector_image(
         match fill_placed(&shape.path, rule, &placement, clip, color) {
             Ok(vertices) => geometry.path_vertices.extend(vertices),
             Err(error) => {
-                tracing::warn!(node = idx, shape = at, %error, "invalid vector image shape")
+                tracing::warn!(node = ?idx, shape = at, %error, "invalid vector image shape")
             }
         }
     }

@@ -7,13 +7,12 @@ use crate::format::VideoCodec;
 use crate::presentation::VideoFit;
 use crate::session::{PlaybackSession, VideoPlaybackState, VideoReadiness};
 use acacia_loader::AssetServer;
-use acacia_ui_mount::UIDocumentStore;
+use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::{RenderMode, UIDocumentStore, UIWorldViews};
 use acacia_ui_paint::UIImageSource;
 const VIDEO_TAG: &str = "video";
 use acacia_ecs::World;
 use acacia_loader::{MemoryProvider, TomlCatalog};
-use acacia_ui_mount::RenderMode;
-use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
 
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
 const FULL_RANGE: &[u8] = include_bytes!("../../decode/fixtures/full_range.webm");
@@ -38,7 +37,7 @@ fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     world.insert_resource(extensions);
 
     let entity = world.spawn();
-    let canvas = build_canvas(markup);
+    let canvas = build_canvas(&mut world, entity, markup);
     world
         .get_resource_mut::<UIDocumentStore>()
         .expect("document store")
@@ -47,19 +46,20 @@ fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     (world, entity)
 }
 
-fn video_index(canvas: &acacia_ui_mount::MountedUIInstance) -> u32 {
-    canvas
-        .dom()
-        .nodes
-        .iter()
-        .position(|node| node.tag == VIDEO_TAG)
-        .expect("video node") as u32
+fn video_index(world: &World, canvas: &acacia_ui_mount::MountedUIInstance) -> acacia_core::Entity {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(canvas);
+    view.pre_order()
+        .find(|&entity| view.tag(entity) == VIDEO_TAG)
+        .expect("video node")
 }
 
 fn set_video_value(world: &mut World, entity: acacia_core::Entity, key: &str, value: &str) {
-    let canvas = world.resource_mut::<UIDocumentStore>().get_mut(entity).expect("canvas");
-    let index = video_index(canvas);
-    canvas.live_node_mut(index).expect("live video").set_value(key, value);
+    UIDocumentStore::with_instance_mut(world, entity, |world, canvas| {
+        let index = video_index(world, canvas);
+        canvas.set_value_slot(world, index, key, value);
+    })
+    .expect("canvas");
 }
 
 fn set_video_src(world: &mut World, entity: acacia_core::Entity, src: &str) {
@@ -78,21 +78,20 @@ fn control(world: &mut World, entity: acacia_core::Entity, action: impl FnOnce(&
 
 /// Swap the canvas under an entity, the way a hot reload does.
 fn reload_document(world: &mut World, entity: acacia_core::Entity, markup: &str) {
-    let canvas = build_canvas(markup);
-    world
-        .get_resource_mut::<UIDocumentStore>()
-        .expect("document store")
-        .insert(entity, canvas);
+    let canvas = build_canvas(world, entity, markup);
+    UIDocumentStore::mount(world, entity, canvas);
     acacia_ui_mount::systems::style::ui_style_resolution_system(world);
 }
 
-fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUIInstance {
+fn build_canvas(world: &mut World, entity: acacia_core::Entity, markup: &str) -> acacia_ui_mount::MountedUIInstance {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
         .expect("video authoring manifest");
     let doc =
         acacia_ui_compiler::compile_ui_document("test/video.html", &format!("<!DOCTYPE html>{markup}"), &manifest)
             .expect("video document compiles");
     build_canvas_state_from_doc(
+        world,
+        entity,
         &doc,
         None,
         UICanvasBuildConfig {
@@ -283,7 +282,7 @@ fn creates_streaming_playback_and_marks_node() {
 
     let store = world.resource::<UIDocumentStore>();
     let canvas = store.get(entity).expect("canvas");
-    assert!(canvas.dynamic_image_at(video_index(canvas)).is_some());
+    assert!(canvas.dynamic_image_at(&world, video_index(&world, canvas)).is_some());
     drop(store);
 
     assert!(handle.reload_with(VideoClip::from_bytes(WEBM).expect("replacement clip")));
@@ -475,9 +474,11 @@ fn disappearing_or_empty_node_releases_stream() {
     );
     let store = world.resource::<UIDocumentStore>();
     let canvas = store.get(entity).expect("canvas");
-    assert!(canvas.view().image_source(video_index(canvas)).is_none());
+    let video_node = video_index(&world, canvas);
+    let views = UIWorldViews::new(&world);
+    assert!(views.tree(canvas).image_source(video_node).is_none());
     assert_eq!(
-        canvas.style(video_index(canvas)).background_image,
+        canvas.style(&world, video_node).background_image,
         [acacia_ui_style::BackgroundImage::Url("replacement.png".to_owned())]
     );
     std::fs::remove_file(video).ok();
@@ -491,7 +492,7 @@ fn clearing_one_transient_surface_releases_its_clip_when_another_uses_a_differen
     let second_markup = format!("<div><Video src=\"{}\"/></div>", second.to_string_lossy());
     let (mut world, entity_one) = world_with_video(&first_markup);
     let entity_two = world.spawn();
-    let second_canvas = build_canvas(&second_markup);
+    let second_canvas = build_canvas(&mut world, entity_two, &second_markup);
     world
         .get_resource_mut::<UIDocumentStore>()
         .expect("document store")
@@ -543,7 +544,7 @@ fn clearing_one_transient_surface_drops_its_file_watcher_while_another_stays_act
     let second_markup = format!("<div><Video src=\"{}\"/></div>", second.0.to_string_lossy());
     let (mut world, entity_one) = world_with_video(&first_markup);
     let entity_two = world.spawn();
-    let second_canvas = build_canvas(&second_markup);
+    let second_canvas = build_canvas(&mut world, entity_two, &second_markup);
     world
         .get_resource_mut::<UIDocumentStore>()
         .expect("document store")
@@ -626,15 +627,15 @@ fn playback_survives_reorder(tag: &str, video_attrs: &str) -> (bool, u32) {
     reload_document(&mut world, entity, &after);
     acacia_ui_mount::ui_extension_system(&mut world);
 
-    let dom_index = world
-        .resource::<UIDocumentStore>()
-        .get(entity)
-        .expect("canvas")
-        .dom()
-        .nodes
-        .iter()
-        .position(|node| node.tag == VIDEO_TAG)
-        .expect("video node") as u32;
+    let dom_index = {
+        let store = world.resource::<UIDocumentStore>();
+        let canvas = store.get(entity).expect("canvas");
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(canvas);
+        view.pre_order()
+            .position(|node| view.tag(node) == VIDEO_TAG)
+            .expect("video node") as u32
+    };
     let survived = world
         .resource::<VideoState>()
         .sessions
@@ -662,11 +663,10 @@ fn without_an_authored_id_the_playback_follows_the_index() {
 fn dynamic_source_action_and_backing_transform_handle_nv12_format_and_padding() {
     use crate::ui::bind::upload_extent_and_transform;
     use crate::ui::presentation::{DynamicSourceAction, dynamic_source_action};
-    use acacia_ui_api::UIElementId;
     use acacia_ui_paint::{UIDynamicSourceFormat, UIDynamicSourceId};
     use acacia_window::WindowId;
 
-    let id = UIDynamicSourceId::new(WindowId(1), UIElementId::new(1, 1));
+    let id = UIDynamicSourceId::new(WindowId(1), acacia_core::Entity::new(1, 1));
     assert_eq!(
         dynamic_source_action(None, None, UIDynamicSourceFormat::Nv12),
         DynamicSourceAction::Attach

@@ -119,13 +119,9 @@ tr.blue { border-color: rgba(0, 0, 255, 1); }
     assert!(!fills_of(&world, TABLE_RED).is_empty(), "the row's red border wins");
 
     let row = node_index(&world, entity, "#row");
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .live_node_mut(row)
-        .unwrap()
-        .write_class("blue", true);
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.write_class_slot(world, row, "blue", true);
+    });
     placeholder_frame(&mut world);
 
     assert!(fills_of(&world, TABLE_RED).is_empty(), "no segment keeps the old colour");

@@ -1,8 +1,9 @@
 use acacia_ui_script::{UICollectionRow, UICollectionRows};
 use std::collections::BTreeSet;
 
+use acacia_core::Entity;
 use acacia_editor::dock::controller::{DockTab, DockWindow};
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
+use acacia_ui_api::UIDocumentInstanceId;
 use acacia_ui_controls::pointer::{Effect, Event, Phase, PointerGesture, Policy};
 use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
@@ -17,7 +18,7 @@ pub struct DockView {
     playing: bool,
     items: crate::collection_elements::CollectionElements,
     gesture: PointerGesture,
-    capture: Option<(UIElementId, u64)>,
+    capture: Option<(Entity, u64)>,
     splitter: Option<bool>,
     pointer_terminal: bool,
     /// Whether the tabs were last published mid-drag, when their hints hide.
@@ -94,7 +95,7 @@ impl DockView {
         self.splitter.is_none() && self.gesture.phase == Phase::Dragging
     }
 
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
         self.items.poll(snapshot)
     }
 
@@ -406,7 +407,7 @@ impl DockView {
         for (panel, authored) in super::PANEL_ELEMENTS {
             let leaf = frame.leaves.iter().find(|leaf| leaf.selected_panel == panel);
             if let Some(element) = elements.get(authored) {
-                commands.set_visible(element, leaf.is_some());
+                commands.set_hidden(element, leaf.is_none());
             }
             if let Some(leaf) = leaf {
                 crate::presentation::rect(
@@ -423,13 +424,13 @@ impl DockView {
             }
         }
         if let Some(element) = elements.get("dock-drop") {
-            commands.set_visible(element, frame.drop_rect.is_some());
+            commands.set_hidden(element, frame.drop_rect.is_none());
         }
         if let Some(rect) = frame.drop_rect {
             crate::presentation::rect(commands, document, "dock-drop", snap_rect(rect));
         }
         if let Some(element) = elements.get("dock-avatar") {
-            commands.set_visible(element, frame.avatar.is_some());
+            commands.set_hidden(element, frame.avatar.is_none());
         }
         if let Some(avatar) = &frame.avatar {
             // The pointer sits just inside the avatar's top-left corner.

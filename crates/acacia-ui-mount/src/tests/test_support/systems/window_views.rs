@@ -37,7 +37,10 @@ pub fn two_display_world() -> World {
 /// Mount a canvas carrying text on `window`.
 pub fn mount_text_canvas(world: &mut World, window: acacia_window::WindowId) -> acacia_core::Entity {
     let document = crate::test_support::document(SCALED_TEXT_DOC);
+    let entity = world.spawn();
     let state = build_canvas_state_from_doc(
+        world,
+        entity,
         &document,
         None,
         UICanvasBuildConfig {
@@ -58,7 +61,6 @@ pub fn mount_text_canvas(world: &mut World, window: acacia_window::WindowId) -> 
             clock: acacia_core::ClockId::REAL,
         },
     );
-    let entity = world.spawn();
     world
         .resource_mut::<UIDocumentStore>()
         .insert(entity, state);

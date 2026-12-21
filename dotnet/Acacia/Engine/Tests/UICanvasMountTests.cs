@@ -14,9 +14,11 @@ public class UICanvasMountTests
         Assert.True(property.CanWrite);
 
         var host = new Entity(0x0000000100000002UL);
-        var mount = new UICanvasMount(host, new UIElementId(4, 2));
+        var element = new Element(new Entity((2UL << 32) | 4UL));
+        var mount = new UICanvasMount(host, element);
         Assert.Equal(host, mount.Host);
-        Assert.Equal(new UIElementId(4, 2), mount.Element);
+        Assert.Equal(element, mount.Element);
+        Assert.IsAssignableFrom<Node>(mount.Element);
     }
 
     [Fact]
@@ -24,9 +26,11 @@ public class UICanvasMountTests
     {
         var canvas = new UICanvas(default);
         var host = new Entity(0x0000000100000002UL);
+        var validElement = new Element(new Entity((1UL << 32) | 1UL));
 
-        Assert.Throws<ArgumentException>(() => canvas.Mount = new UICanvasMount(host, UIElementId.None));
-        Assert.Throws<InvalidEntityException>(() => canvas.Mount = new UICanvasMount(default, new UIElementId(1, 1)));
+        Assert.Throws<ArgumentException>(() => canvas.Mount = new UICanvasMount(host, new Element(default)));
+        Assert.Throws<ArgumentException>(() => canvas.Mount = new UICanvasMount(host, null!));
+        Assert.Throws<InvalidEntityException>(() => canvas.Mount = new UICanvasMount(default, validElement));
         Assert.Throws<InvalidEntityException>(() => canvas.Mount = null);
         Assert.Throws<InvalidEntityException>(() => canvas.Mount);
     }

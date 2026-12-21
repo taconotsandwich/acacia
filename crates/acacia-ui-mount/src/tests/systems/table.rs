@@ -1,5 +1,6 @@
 use super::{UIDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
 use crate::semantics::UISemanticRole;
+use crate::test_support::systems::with_canvas_mut;
 #[test]
 pub(in crate::systems) fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
     crate::test_support::systems::table::table_virtual_rows_use_the_header_origin_and_shared_column_widths();
@@ -8,26 +9,38 @@ pub(in crate::systems) fn table_virtual_rows_use_the_header_origin_and_shared_co
 #[test]
 fn table_fractional_columns_resize_with_the_viewport() {
     let (mut world, entity) = input_canvas(MARKUP, 500, 300);
-    fill(
-        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-        vec![record(1, "Label")],
-    );
+    with_canvas_mut(&mut world, entity, |world, state| {
+        fill(world, state, vec![record(1, "Label")]);
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
-    {
-        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-        let table = state.resolve(state.element_handle("table").unwrap()).unwrap();
-        assert!(state.live_node_mut(table).unwrap().write_class("wide", true));
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        let table = state
+            .resolve(world, state.element_handle(world, "table").unwrap())
+            .unwrap();
+        assert!(state.write_class_slot(world, table, "wide", true));
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
-    let table = state.element_handle("table").unwrap();
-    let cell = state.collection_item_handle(table, &key(1), "status").unwrap();
-    let header = state.element_handle("status-header").unwrap();
-    assert_eq!(state.layout_rect(state.resolve(cell).unwrap()).unwrap().width, 280.0);
-    assert_eq!(state.layout_rect(state.resolve(header).unwrap()).unwrap().width, 280.0);
+    let table = state.element_handle(&world, "table").unwrap();
+    let cell = state.collection_item_handle(&world, table, &key(1), "status").unwrap();
+    let header = state.element_handle(&world, "status-header").unwrap();
+    assert_eq!(
+        state
+            .layout_rect(&world, state.resolve(&world, cell).unwrap())
+            .unwrap()
+            .width,
+        280.0
+    );
+    assert_eq!(
+        state
+            .layout_rect(&world, state.resolve(&world, header).unwrap())
+            .unwrap()
+            .width,
+        280.0
+    );
 }
 
 #[test]
@@ -56,8 +69,10 @@ fn static_html_table_lays_out_sections_colspan_and_rowspan_by_table_layout() {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let rect = |id: &str| {
-        let handle = state.element_handle(id).unwrap();
-        state.layout_rect(state.resolve(handle).unwrap()).unwrap()
+        let handle = state.element_handle(&world, id).unwrap();
+        state
+            .layout_rect(&world, state.resolve(&world, handle).unwrap())
+            .unwrap()
     };
 
     let banner = rect("banner");
@@ -105,17 +120,15 @@ fn changing_table_cell_spans_replans_layout() {
     </body></html>"#;
     let (mut world, entity) = input_canvas(markup, 400, 300);
     let [wide, tall, last] = ["#wide", "#tall", "#last"].map(|sel| super::node_index(&world, entity, sel));
-    let rect = |world: &acacia_ecs::World, node| super::canvas(world, entity).layout_rect(node).unwrap();
+    let rect = |world: &acacia_ecs::World, node| super::canvas(world, entity).layout_rect(world, node).unwrap();
     assert_eq!(rect(&world, wide).width, 200.0);
     assert_eq!(rect(&world, tall).height, 30.0);
     assert_eq!(rect(&world, last).x, rect(&world, tall).x);
 
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        assert!(state.live_node_mut(wide).unwrap().set_value("colspan", "1"));
-        assert!(state.live_node_mut(tall).unwrap().set_value("rowspan", "2"));
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(state.set_value_slot(world, wide, "colspan", "1"));
+        assert!(state.set_value_slot(world, tall, "rowspan", "2"));
+    });
     ui_layout_system(&mut world);
     assert!(rect(&world, wide).width < 200.0);
     assert_eq!(rect(&world, tall).height, 60.0);
@@ -148,8 +161,10 @@ fn static_html_table_places_captions_and_rows_only_a_rowspan_covers() {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let rect = |id: &str| {
-        let handle = state.element_handle(id).unwrap();
-        state.layout_rect(state.resolve(handle).unwrap()).unwrap()
+        let handle = state.element_handle(&world, id).unwrap();
+        state
+            .layout_rect(&world, state.resolve(&world, handle).unwrap())
+            .unwrap()
     };
 
     let caption = rect("cap");
@@ -187,10 +202,16 @@ fn a_static_table_tells_assistive_technology_its_caption_grid_and_each_cells_spa
 
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
-    let semantics = state.derive_semantics();
-    let info = |id: &str| semantics.get(state.element_handle(id).unwrap()).unwrap().table.unwrap();
+    let semantics = state.derive_semantics(&world);
+    let info = |id: &str| {
+        semantics
+            .get(state.element_handle(&world, id).unwrap())
+            .unwrap()
+            .table
+            .unwrap()
+    };
 
-    let table = semantics.get(state.element_handle("t").unwrap()).unwrap();
+    let table = semantics.get(state.element_handle(&world, "t").unwrap()).unwrap();
     assert_eq!(
         table.name.as_deref(),
         Some("Results"),
@@ -225,8 +246,8 @@ fn a_static_tables_headers_take_their_role_from_the_data_cells_beside_them() {
 
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
-    let semantics = state.derive_semantics();
-    let role = |id: &str| semantics.get(state.element_handle(id).unwrap()).unwrap().role;
+    let semantics = state.derive_semantics(&world);
+    let role = |id: &str| semantics.get(state.element_handle(&world, id).unwrap()).unwrap().role;
 
     for header in ["corner", "top", "top-right"] {
         assert_eq!(
@@ -268,8 +289,8 @@ fn a_header_scope_names_its_role_and_an_unknown_one_leaves_the_header_rule() {
 
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
-    let semantics = state.derive_semantics();
-    let role = |id: &str| semantics.get(state.element_handle(id).unwrap()).unwrap().role;
+    let semantics = state.derive_semantics(&world);
+    let role = |id: &str| semantics.get(state.element_handle(&world, id).unwrap()).unwrap().role;
 
     assert_eq!(role("auto"), UISemanticRole::Cell, "data shares its row and its column");
     assert_eq!(
@@ -304,19 +325,18 @@ fn css21_17_2_1_cells_outside_a_table_lay_out_in_an_anonymous_table() {
     let rect = |world: &acacia_ecs::World, id: &str| {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
-        let handle = state.element_handle(id).unwrap();
-        state.layout_rect(state.resolve(handle).unwrap()).unwrap()
+        let handle = state.element_handle(world, id).unwrap();
+        state.layout_rect(world, state.resolve(world, handle).unwrap()).unwrap()
     };
     let a = rect(&world, "a");
     assert_eq!((a.x, a.y, a.width, a.height), (5.0, 5.0, 30.0, 10.0));
     let b = rect(&world, "b");
     assert_eq!((b.x, b.y), (5.0, 15.0), "a block after the table stacks below it");
 
-    {
-        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-        let b = state.resolve(state.element_handle("b").unwrap()).unwrap();
-        assert!(state.live_node_mut(b).unwrap().write_class("cell", true));
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        let b = state.resolve(world, state.element_handle(world, "b").unwrap()).unwrap();
+        assert!(state.write_class_slot(world, b, "cell", true));
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let b = rect(&world, "b");
@@ -338,44 +358,62 @@ fn collection_table_header_resolves_column_sorts_descendant_and_draws_indicator(
         r#"<span id="hdr-text">Label</span></th></tr></thead></table></body></html>"#,
     );
     let (mut world, entity) = input_canvas(html, 300, 200);
-    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-    let table_node = state.resolve(state.element_handle("table").unwrap()).unwrap();
-    let table_taffy = state.view().live_node(table_node).unwrap().state().taffy_node.unwrap();
-    assert_eq!(state.layout_tree.table_box(table_taffy), None);
+    with_canvas_mut(&mut world, entity, |world, state| {
+        let table_node = state
+            .resolve(world, state.element_handle(world, "table").unwrap())
+            .unwrap();
+        let table_taffy = world
+            .get::<crate::components::UILayoutState>(table_node)
+            .unwrap()
+            .taffy_node
+            .unwrap();
+        assert_eq!(state.layout_tree.table_box(table_taffy), None);
 
-    let header_handle = state.element_handle("hdr").unwrap();
-    let header = state.resolve(header_handle).unwrap();
-    let header_text = state.resolve(state.element_handle("hdr-text").unwrap()).unwrap();
-    assert_eq!(state.table_column(header), Some((0, 0)));
-    assert_eq!(state.table_column(header_text), Some((0, 0)));
-    assert!(
-        state.derive_semantics().get(header_handle).unwrap().actions.invoke,
-        "sortable collection table header exposes invoke action"
-    );
+        let header_handle = state.element_handle(world, "hdr").unwrap();
+        let header = state.resolve(world, header_handle).unwrap();
+        let header_text = state
+            .resolve(world, state.element_handle(world, "hdr-text").unwrap())
+            .unwrap();
+        assert_eq!(state.table_column(world, header), Some((0, 0)));
+        assert_eq!(state.table_column(world, header_text), Some((0, 0)));
+        assert!(
+            state.derive_semantics(world).get(header_handle).unwrap().actions.invoke,
+            "sortable collection table header exposes invoke action"
+        );
 
-    assert_eq!(state.sort_table_column(header_text), Some((header, true)));
-    let rect = acacia_core::Rect {
-        x: 0.0,
-        y: 0.0,
-        width: 120.0,
-        height: 20.0,
-    };
-    let mut geo = crate::geometry_cache::NodeGeometry::default();
-    let paint_state = crate::systems::controls::TextInputPaintState {
-        shaped: None,
-        display_shaped: None,
-        text: "",
-        focused: false,
-        caret: 0,
-        caret_shown: false,
-        selection: 0..0,
-        composition_range: None,
-        clip: None,
-    };
-    crate::systems::controls::append_control_parts(&mut geo, state.view(), header, &rect, &rect, paint_state, 1.0);
-    assert_eq!(geo.control_rects.len(), 4);
-    assert_eq!(geo.control_rects[0].position[1], 8.0);
-    assert_eq!(geo.control_rects[3].position[1], 11.0);
+        assert_eq!(state.sort_table_column(world, header_text), Some((header, true)));
+        let rect = acacia_core::Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 120.0,
+            height: 20.0,
+        };
+        let mut geo = crate::geometry_cache::NodeGeometry::default();
+        let paint_state = crate::systems::controls::TextInputPaintState {
+            shaped: None,
+            display_shaped: None,
+            text: "",
+            focused: false,
+            caret: 0,
+            caret_shown: false,
+            selection: 0..0,
+            composition_range: None,
+            clip: None,
+        };
+        let views = crate::ecs_dom::UIWorldViews::new(world);
+        crate::systems::controls::append_control_parts(
+            &mut geo,
+            views.tree(state),
+            header,
+            &rect,
+            &rect,
+            paint_state,
+            1.0,
+        );
+        assert_eq!(geo.control_rects.len(), 4);
+        assert_eq!(geo.control_rects[0].position[1], 8.0);
+        assert_eq!(geo.control_rects[3].position[1], 11.0);
+    });
 }
 
 #[test]
@@ -393,7 +431,13 @@ fn collection_backed_table_leaves_table_styled_nodes_without_table_boxes() {
     let (world, entity) = input_canvas(html, 300, 200);
     let docs = world.resource::<UIDocumentStore>();
     let state = docs.get(entity).unwrap();
-    let table_node = state.resolve(state.element_handle("table").unwrap()).unwrap();
-    let table_taffy = state.view().live_node(table_node).unwrap().state().taffy_node.unwrap();
+    let table_node = state
+        .resolve(&world, state.element_handle(&world, "table").unwrap())
+        .unwrap();
+    let table_taffy = world
+        .get::<crate::components::UILayoutState>(table_node)
+        .unwrap()
+        .taffy_node
+        .unwrap();
     assert_eq!(state.layout_tree.table_box(table_taffy), None);
 }

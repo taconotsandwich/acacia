@@ -2,26 +2,51 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use acacia_core::AssetId;
+use acacia_ecs::World;
 use acacia_loader::{AssetLoader, LoadContext};
 use acacia_text::{TextComposition, TextFieldOp, TextFieldPolicy, TextFieldState};
 use acacia_ui_layout::DirtyFlags;
 
 use super::{UISnapshotError, address, invalid, model::*};
+use crate::components::{UIComputedStyle, UIControlState, UIElement, UILayoutState, UIText};
+use crate::ecs_dom::{UIWorldViews, collect_pre_order, ui_parent};
 use crate::mounted::project::ProjectionGeometry;
 use crate::{CompiledUIDocumentLoader, MountedUIInstance, UIFocusModality, UIFocusScopeFrame};
 
-pub fn restore(previous: &mut MountedUIInstance, snapshot: Snapshot) -> Result<(), UISnapshotError> {
+pub fn restore(world: &mut World, previous: &mut MountedUIInstance, snapshot: Snapshot) -> Result<(), UISnapshotError> {
     let document = CompiledUIDocumentLoader
         .load(&snapshot.document, &mut LoadContext::new(AssetId::NIL))
         .map_err(invalid)?;
     let mut state = crate::systems::build_canvas_state_from_doc(
+        world,
+        previous.canvas,
         &document,
         snapshot.document_key.as_deref(),
         crate::systems::UICanvasBuildConfig::from_state(previous),
     );
     state.adopt_identity_of(previous);
     state.physical_size_scale = previous.physical_size_scale;
-    restore_bindings(&mut state, &snapshot)?;
+    let result = populate(world, previous, &mut state, snapshot);
+    match result {
+        Ok(()) => {
+            previous.unmount(world);
+            *previous = state;
+            Ok(())
+        }
+        Err(error) => {
+            state.unmount(world);
+            Err(error)
+        }
+    }
+}
+
+fn populate(
+    world: &mut World,
+    previous: &MountedUIInstance,
+    state: &mut MountedUIInstance,
+    snapshot: Snapshot,
+) -> Result<(), UISnapshotError> {
+    restore_bindings(world, state, &snapshot)?;
     let mut addresses = HashSet::new();
     for node in &snapshot.nodes {
         if !addresses.insert(node.address.clone()) {
@@ -29,54 +54,55 @@ pub fn restore(previous: &mut MountedUIInstance, snapshot: Snapshot) -> Result<(
         }
         validate_node(node)?;
         if matches!(node.address, Address::Authored(_)) {
-            apply_node(&mut state, node)?;
+            apply_node(world, state, node)?;
         }
     }
     if state
-        .compiled_nodes
+        .authored_nodes
         .iter()
-        .any(|id| !addresses.contains(&Address::Authored(*id)))
+        .filter_map(|&entity| address::compiled_id_of(world, entity))
+        .any(|id| !addresses.contains(&Address::Authored(id)))
     {
         return Err(invalid("snapshot is missing an authored node"));
     }
-    restore_collections(&mut state, &snapshot)?;
-    for live in state.live_nodes() {
-        if address::capture(&state, live.index()).is_some_and(|id| !addresses.contains(&id)) {
+    restore_collections(world, state, &snapshot)?;
+    for entity in collect_pre_order(world, state.root()) {
+        if address::capture(world, state, entity).is_some_and(|id| !addresses.contains(&id)) {
             return Err(invalid("snapshot is missing a projected node"));
         }
     }
     for node in &snapshot.nodes {
-        apply_node(&mut state, node)?;
+        apply_node(world, state, node)?;
     }
-    restore_popups(&mut state, &snapshot.popups)?;
+    restore_popups(world, state, &snapshot.popups)?;
     // Opening a select popup seeds its provisional choice. The source choice
     // is applied afterward so keyboard navigation is mirrored exactly.
     for node in &snapshot.nodes {
-        apply_node(&mut state, node)?;
+        apply_node(world, state, node)?;
     }
     state.focused_node = snapshot
         .focus
         .as_ref()
-        .map(|id| address::resolve(&state, id))
+        .map(|id| address::resolve(world, state, id))
         .transpose()?;
     state.logical_focus = snapshot
         .logical_focus
         .as_ref()
-        .map(|focus| address::restore_logical_focus(&state, focus))
+        .map(|focus| address::restore_logical_focus(world, state, focus))
         .transpose()?;
     state.hovered_node = snapshot
         .hover
         .as_ref()
-        .map(|id| address::resolve(&state, id))
+        .map(|id| address::resolve(world, state, id))
         .transpose()?;
     if let Some(target) = state.hovered_node {
         let mut chain = Vec::new();
         let mut current = Some(target);
         while let Some(node) = current {
-            if !state.dom().nodes[node as usize].is_select_picker {
-                chain.push((node, state.identify(node)));
+            if !world.get::<UIElement>(node).is_some_and(|el| el.is_select_picker) {
+                chain.push(node);
             }
-            current = state.dom().nodes[node as usize].parent;
+            current = ui_parent(world, state.root(), node);
         }
         chain.reverse();
         state.hovered_chain = chain;
@@ -92,19 +118,26 @@ pub fn restore(previous: &mut MountedUIInstance, snapshot: Snapshot) -> Result<(
         .iter()
         .map(|(scope, restore)| {
             Ok(UIFocusScopeFrame {
-                scope: address::resolve(&state, scope)?,
-                restore: restore.as_ref().map(|id| address::resolve(&state, id)).transpose()?,
+                scope: address::resolve(world, state, scope)?,
+                restore: restore
+                    .as_ref()
+                    .map(|id| address::resolve(world, state, id))
+                    .transpose()?,
             })
         })
         .collect::<Result<_, UISnapshotError>>()?;
-    restore_fields(&mut state, &snapshot.fields)?;
+    restore_fields(world, state, &snapshot.fields)?;
+    let mut seen_opacity = HashSet::new();
     for (id, opacity) in snapshot.opacity {
         if !opacity.is_finite() || !(0.0..=1.0).contains(&opacity) {
             return Err(invalid("invalid compositor opacity"));
         }
-        let node = address::resolve(&state, &id)?;
-        if state.compositor_opacity.insert(node, opacity).is_some() {
+        let node = address::resolve(world, state, &id)?;
+        if !seen_opacity.insert(node) {
             return Err(invalid("duplicate compositor opacity"));
+        }
+        if let Some(style) = world.get_component_mut::<UIComputedStyle>(node) {
+            style.compositor_opacity = Some(opacity);
         }
     }
     if previous.external_css_keys == state.external_css_keys {
@@ -116,30 +149,37 @@ pub fn restore(previous: &mut MountedUIInstance, snapshot: Snapshot) -> Result<(
     }
     state.pending_scroll_anchors = None;
     state.needs_full_rebuild = true;
-    *previous = state;
     Ok(())
 }
 
-fn restore_bindings(state: &mut MountedUIInstance, snapshot: &Snapshot) -> Result<(), UISnapshotError> {
+fn restore_bindings(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    snapshot: &Snapshot,
+) -> Result<(), UISnapshotError> {
     if snapshot.bindings.len() != state.bindings.len() {
         return Err(invalid("snapshot binding table differs from the compiled asset"));
     }
     for (index, value) in snapshot.bindings.iter().enumerate() {
         if let Some(value) = value {
-            crate::set_presentation_binding(state, state.binding_slots[index].id, value.clone())
+            crate::set_presentation_binding(world, state, state.binding_slots[index].id, value.clone())
                 .map_err(|error| invalid(format!("invalid snapshot binding: {error:?}")))?;
         }
     }
     Ok(())
 }
 
-fn restore_collections(state: &mut MountedUIInstance, snapshot: &Snapshot) -> Result<(), UISnapshotError> {
+fn restore_collections(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    snapshot: &Snapshot,
+) -> Result<(), UISnapshotError> {
     let mut collections = HashSet::new();
     for (id, records) in &snapshot.collections {
         if !collections.insert(*id) {
             return Err(invalid("duplicate snapshot collection"));
         }
-        crate::presentation::collection::validate(state, *id, records)
+        crate::presentation::collection::validate(world, state, *id, records)
             .map_err(|error| invalid(format!("invalid snapshot collection: {error:?}")))?;
         state.write_collection_records(*id, records.clone());
     }
@@ -158,7 +198,7 @@ fn restore_collections(state: &mut MountedUIInstance, snapshot: &Snapshot) -> Re
         if !views.insert(view.view) {
             return Err(invalid("duplicate snapshot projection"));
         }
-        let element = address::authored(state, view.view)?;
+        let element = address::authored(world, state, view.view)?;
         let index = definitions
             .iter()
             .position(|definition| definition.element == element)
@@ -214,6 +254,7 @@ fn restore_collections(state: &mut MountedUIInstance, snapshot: &Snapshot) -> Re
         projection.rows.origin = view.origin;
         projection.rows.prefixes();
         state.project_view(
+            world,
             index,
             element,
             &templates[definition.template as usize],
@@ -225,7 +266,7 @@ fn restore_collections(state: &mut MountedUIInstance, snapshot: &Snapshot) -> Re
             }),
         );
     }
-    state.rebuild_layout_scaffold();
+    state.rebuild_layout_scaffold(world);
     Ok(())
 }
 
@@ -252,42 +293,52 @@ fn validate_node(node: &Node) -> Result<(), UISnapshotError> {
     Ok(())
 }
 
-fn apply_node(state: &mut MountedUIInstance, snapshot: &Node) -> Result<(), UISnapshotError> {
-    let index = address::resolve(state, &snapshot.address)?;
-    let mut live = state
-        .live_node_mut(index)
-        .ok_or_else(|| invalid("snapshot node is not live"))?;
-    let node = live.state_mut();
-    node.values.clone_from(&snapshot.values);
-    node.removed.clone_from(&snapshot.removed);
-    node.text.clone_from(&snapshot.text);
-    node.classes.clone_from(&snapshot.classes);
-    node.custom_states = snapshot
-        .custom_states
-        .iter()
-        .map(|name| crate::intern_custom_state(name))
-        .collect();
-    node.custom_states.sort_unstable();
-    node.visible = snapshot.visible;
-    node.selection.clone_from(&snapshot.selection);
-    node.select.active.clone_from(&snapshot.active);
-    node.select.prefix.clone_from(&snapshot.prefix);
-    node.select.typed_at = snapshot.typed_at;
-    node.pseudo_state = crate::PseudoState::from_bits(snapshot.pseudo_state).expect("validated pseudo state");
-    node.scroll_offset = snapshot.scroll_offset;
-    node.table_sort = snapshot.table_sort;
-    live.mark_local(DirtyFlags::all());
+fn apply_node(world: &mut World, state: &mut MountedUIInstance, snapshot: &Node) -> Result<(), UISnapshotError> {
+    let entity = address::resolve(world, state, &snapshot.address)?;
+    if !world.is_alive(entity) {
+        return Err(invalid("snapshot node is not live"));
+    }
+    if let Some(el) = world.get_component_mut::<UIElement>(entity) {
+        el.values.clone_from(&snapshot.values);
+        el.removed.clone_from(&snapshot.removed);
+        el.text.clone_from(&snapshot.text);
+        el.classes.clone_from(&snapshot.classes);
+        el.custom_states = snapshot
+            .custom_states
+            .iter()
+            .map(|name| crate::intern_custom_state(name))
+            .collect();
+        el.custom_states.sort_unstable();
+        el.table_sort = snapshot.table_sort;
+    } else if let Some(text) = world.get_component_mut::<UIText>(entity) {
+        text.runtime.clone_from(&snapshot.text);
+    }
+    if let Some(control) = world.get_component_mut::<UIControlState>(entity) {
+        control.selection.clone_from(&snapshot.selection);
+        control.select.active.clone_from(&snapshot.active);
+        control.select.prefix.clone_from(&snapshot.prefix);
+        control.select.typed_at = snapshot.typed_at;
+        control.pseudo_state = crate::PseudoState::from_bits(snapshot.pseudo_state).expect("validated pseudo state");
+    }
+    if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+        layout.scroll_offset = snapshot.scroll_offset;
+        layout.mark(DirtyFlags::all());
+    }
     Ok(())
 }
 
-fn restore_popups(state: &mut MountedUIInstance, popups: &[Popup]) -> Result<(), UISnapshotError> {
+fn restore_popups(world: &mut World, state: &mut MountedUIInstance, popups: &[Popup]) -> Result<(), UISnapshotError> {
     let mut open = HashSet::new();
     let identities = popups
         .iter()
         .map(|popup| {
             Ok((
-                address::resolve(state, &popup.node)?,
-                popup.owner.as_ref().map(|id| address::resolve(state, id)).transpose()?,
+                address::resolve(world, state, &popup.node)?,
+                popup
+                    .owner
+                    .as_ref()
+                    .map(|id| address::resolve(world, state, id))
+                    .transpose()?,
             ))
         })
         .collect::<Result<Vec<_>, UISnapshotError>>()?;
@@ -308,10 +359,14 @@ fn restore_popups(state: &mut MountedUIInstance, popups: &[Popup]) -> Result<(),
         }
     }
     for popup in popups {
-        let node = address::resolve(state, &popup.node)?;
-        let owner = popup.owner.as_ref().map(|id| address::resolve(state, id)).transpose()?;
+        let node = address::resolve(world, state, &popup.node)?;
+        let owner = popup
+            .owner
+            .as_ref()
+            .map(|id| address::resolve(world, state, id))
+            .transpose()?;
         let anchor = match &popup.anchor {
-            Anchor::Element(id) => crate::UIPopupAnchor::Element(address::resolve(state, id)?),
+            Anchor::Element(id) => crate::UIPopupAnchor::Element(address::resolve(world, state, id)?),
             Anchor::Point(point) if point.iter().all(|value| value.is_finite()) => crate::UIPopupAnchor::Point(*point),
             Anchor::Point(_) => return Err(invalid("invalid popup anchor")),
         };
@@ -329,6 +384,7 @@ fn restore_popups(state: &mut MountedUIInstance, popups: &[Popup]) -> Result<(),
             },
         };
         state.open_popup_owned(
+            world,
             node,
             anchor,
             placement,
@@ -343,10 +399,17 @@ fn restore_popups(state: &mut MountedUIInstance, popups: &[Popup]) -> Result<(),
     Ok(())
 }
 
-fn restore_fields(state: &mut MountedUIInstance, fields: &[Field]) -> Result<(), UISnapshotError> {
+fn restore_fields(world: &mut World, state: &mut MountedUIInstance, fields: &[Field]) -> Result<(), UISnapshotError> {
+    let mut seen = HashSet::new();
     for field in fields {
-        let node = address::resolve(state, &field.address)?;
-        let value = state.view().value(node, "value").unwrap_or_default().to_owned();
+        let node = address::resolve(world, state, &field.address)?;
+        if !seen.insert(node) {
+            return Err(invalid("duplicate snapshot text field"));
+        }
+        let value = {
+            let views = UIWorldViews::new(world);
+            views.tree(state).value(node, "value").unwrap_or_default().to_owned()
+        };
         let affinity = if field.upstream {
             acacia_text::TextAffinity::Upstream
         } else {
@@ -378,8 +441,8 @@ fn restore_fields(state: &mut MountedUIInstance, fields: &[Field]) -> Result<(),
                 TextFieldOp::Compose(Some(&composition)),
             );
         }
-        if state.text_fields.insert(node, restored).is_some() {
-            return Err(invalid("duplicate snapshot text field"));
+        if let Some(control) = world.get_component_mut::<UIControlState>(node) {
+            control.text_field = Some(restored);
         }
     }
     Ok(())

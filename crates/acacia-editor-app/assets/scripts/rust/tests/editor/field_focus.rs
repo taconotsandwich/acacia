@@ -5,15 +5,14 @@
 //! elsewhere commit and move focus on.
 
 use super::*;
+use acacia_core::Entity;
 use acacia_editor::presentation::inspector::InspectorRow;
-use acacia_ui_api::UIElementId;
 
-fn focused(app: &App) -> Option<UIElementId> {
+fn focused(app: &App) -> Option<Entity> {
     app.world
         .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
-        .get()
 }
 
 pub(super) fn row(thread: &SessionThread, key: &str) -> InspectorRow {
@@ -71,7 +70,7 @@ pub(super) fn click_field(
     entity: acacia_core::Entity,
     key: &str,
     local: &str,
-) -> UIElementId {
+) -> Entity {
     let rows = fields::panel(thread).rows;
     let index = rows.iter().position(|row| row.field_key == key).unwrap();
     fields::scroll(app, entity, index as f32 * 26.0);
@@ -107,12 +106,12 @@ fn assert_return_keeps_focus(
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_text(document, field).unwrap(),
+            acacia_ui_mount::presentation_text(&app.world, document, field).unwrap(),
             typed,
             "{key} {local} keeps what was typed while it holds focus"
         );
         assert_eq!(
-            document.selection().caret(),
+            document.selection(&app.world).caret(),
             typed.len(),
             "the caret stays where typing left it"
         );
@@ -122,7 +121,7 @@ fn assert_return_keeps_focus(
     assert_ne!(focused(app), Some(field), "the click takes focus");
     let store = app.world.resource::<UIDocumentStore>();
     assert_eq!(
-        acacia_ui_mount::presentation_text(store.get(entity).unwrap(), field).unwrap(),
+        acacia_ui_mount::presentation_text(&app.world, store.get(entity).unwrap(), field).unwrap(),
         committed,
         "{key} {local} shows the committed value once it lets go of focus"
     );
@@ -257,11 +256,11 @@ fn tab_and_a_click_elsewhere_commit_the_field_and_move_focus() {
         let document = store.get(entity).unwrap();
         assert_eq!(
             focused(&app),
-            Some(document.element_handle("inspector-name").unwrap()),
+            Some(document.element_handle(&app.world, "inspector-name").unwrap()),
             "the click moves focus to the name"
         );
         assert_eq!(
-            acacia_ui_mount::presentation_text(document, next).unwrap(),
+            acacia_ui_mount::presentation_text(&app.world, document, next).unwrap(),
             "4.000",
             "the field it left shows the committed value"
         );

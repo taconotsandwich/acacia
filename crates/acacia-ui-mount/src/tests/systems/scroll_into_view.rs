@@ -118,11 +118,9 @@ fn nearest_alignment_scrolls_only_when_the_element_crosses_an_edge() {
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 90.0]);
 
     let viewport = node_index(&world, entity, "#viewport");
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        crate::systems::scroll::scroll_to(state, viewport, [0.0, 100.0]).unwrap();
-    }
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        crate::systems::scroll::scroll_to(world, state, viewport, [0.0, 100.0]).unwrap();
+    });
     let (moved_inside, _) = show_element(
         &mut world,
         entity,

@@ -19,10 +19,9 @@ pub fn shape_overflowing(text_overflow: &str, text: &str) -> (ShapedText, Shaped
     let state = store.get(entity).unwrap();
     let shape_of = |selector: &str| {
         let element = node_index(&world, entity, selector);
-        let text_node = state.dom().node(element).children[0];
+        let text_node = world.get::<acacia_ecs::Children>(element).unwrap().0[0];
         state
-            .shaped_text
-            .get(&text_node)
+            .shaped_text(&world, text_node)
             .unwrap_or_else(|| panic!("{selector} should be shaped"))
             .clone()
     };

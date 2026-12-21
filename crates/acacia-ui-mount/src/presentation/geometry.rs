@@ -10,8 +10,10 @@
 //! A canvas drawn in the world is not a rectangle on any window. It answers
 //! neither question, which is what the pointer path answers about it too.
 
+use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::{UICommandError, UIElementId, UIElementRect, UIExtent, UIOptionElementId, UIPresentationHit};
+use acacia_events::entity_to_u64;
+use acacia_ui_api::{UICommandError, UIElementRect, UIExtent, UIPresentationHit};
 
 use acacia_window::WindowId;
 
@@ -32,9 +34,9 @@ use crate::systems::window_hit::{UICanvasTarget, hit_test_window, window_canvase
 pub fn presentation_element_rect(
     world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
 ) -> Result<UIElementRect, UICommandError> {
-    let node = element_of(state, element)?;
+    let node = element_of(world, state, element)?;
     let [x, y, width, height] = node_window_rect(world, state, node).ok_or(UICommandError::WrongValueKind)?;
     let (Some(width), Some(height)) = (UIExtent::new(width), UIExtent::new(height)) else {
         return Err(UICommandError::WrongValueKind);
@@ -83,9 +85,7 @@ pub fn presentation_hit_test_window(
         .map_or([0.0, 0.0], |rect| [window_x - rect[0], window_y - rect[1]]);
     Some(UIPresentationHit {
         window: window.0,
-        element: hit.map_or_else(UIOptionElementId::none, |(state, node)| {
-            UIOptionElementId::some(state.identify(node))
-        }),
+        element: hit.map_or(0, |(_, node)| entity_to_u64(node)),
         window_x,
         window_y,
         local_x,

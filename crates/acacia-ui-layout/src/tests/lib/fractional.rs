@@ -3,7 +3,7 @@
 #[test]
 fn flex_thirds_of_a_hundred_pixels_keep_their_fractions() {
     let mut tree = LayoutTree::new();
-    let row = tree.add_node(
+    let row = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Flex,
             flex_direction: FlexDirection::Row,
@@ -21,7 +21,7 @@ fn flex_thirds_of_a_hundred_pixels_keep_their_fractions() {
     };
     let items: Vec<_> = (1..=3)
         .map(|index| {
-            let item = tree.add_node(computed_to_taffy(&third), index);
+            let item = tree.add_test_node(computed_to_taffy(&third), index);
             tree.add_child(row, item);
             item
         })
@@ -62,7 +62,7 @@ fn adjacent_boxes_under_a_fractional_origin_keep_their_fractional_edges() {
         height: LengthPercentageAuto::Px(100.0),
         ..Default::default()
     };
-    let root = tree.add_node(computed_to_taffy(&root_style), 0);
+    let root = tree.add_test_node(computed_to_taffy(&root_style), 0);
 
     let mut frame_style = ComputedStyle {
         position: Position::Absolute,
@@ -74,21 +74,21 @@ fn adjacent_boxes_under_a_fractional_origin_keep_their_fractional_edges() {
     };
     frame_style.inset.left = LengthPercentageAuto::Px(10.4);
     frame_style.inset.top = LengthPercentageAuto::Px(5.3);
-    let frame = tree.add_node(computed_to_taffy(&frame_style), 1);
+    let frame = tree.add_test_node(computed_to_taffy(&frame_style), 1);
 
     let first_style = ComputedStyle {
         display: Display::Block,
         width: LengthPercentageAuto::Px(20.3),
         ..Default::default()
     };
-    let first = tree.add_node(computed_to_taffy(&first_style), 2);
+    let first = tree.add_test_node(computed_to_taffy(&first_style), 2);
 
     let second_style = ComputedStyle {
         display: Display::Block,
         flex_grow: 1.0,
         ..Default::default()
     };
-    let second = tree.add_node(computed_to_taffy(&second_style), 3);
+    let second = tree.add_test_node(computed_to_taffy(&second_style), 3);
 
     tree.add_child(root, frame);
     tree.add_child(frame, first);

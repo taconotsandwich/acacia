@@ -93,7 +93,7 @@ fn inspector_member_script_fields_show_modified_marks_and_revert() {
         let field = fields::element(&app, entity, &speed, "field-value");
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::UIActionSource::new(document, document.resolve(field).unwrap())
+        acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, field).unwrap())
     };
     type_field(&mut app, entity, &source, "9");
     submit_field(&mut app, entity, source);
@@ -110,10 +110,9 @@ fn inspector_member_script_fields_show_modified_marks_and_revert() {
     fields::scroll(&mut app, entity, index as f32 * 26.0);
     assert!(header.is_modified);
     let mark = fields::element(&app, entity, header, "field-modified");
-    assert!(
-        acacia_ui_mount::presentation_visible(app.world.resource::<UIDocumentStore>().get(entity).unwrap(), mark)
-            .unwrap()
-    );
+    let store = app.world.resource::<UIDocumentStore>();
+    assert!(!acacia_ui_mount::presentation_hidden(&app.world, store.get(entity).unwrap(), mark).unwrap());
+    drop(store);
     scroll_to(&mut app, &thread, entity, "speed");
     let point = inspector_actions::row_point(&app, entity, &edited, "field-revert");
     click_at(&mut app, point);

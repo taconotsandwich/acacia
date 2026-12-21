@@ -13,7 +13,7 @@ pub fn the_pointer_stops_at_the_shapes_edge() {
         ([95.0, 95.0], false),
     ] {
         assert_eq!(
-            hit_test_canvas_at(&state, point) == Some(shape),
+            hit_test_canvas_at(&world, &state, point) == Some(shape),
             reachable,
             "{point:?} against a circle of radius 50 at 50,50"
         );

@@ -15,17 +15,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 /// A focused field already holding `value`, written in rather than typed, so a
 /// field that refuses typing can still be tested against text it holds.
-fn seeded_field(doc: &str, value: &str) -> (World, acacia_core::Entity, u32) {
+fn seeded_field(doc: &str, value: &str) -> (World, acacia_core::Entity, acacia_core::Entity) {
     let (mut world, entity) = input_canvas(doc, 300, 100);
     let input = node_index(&world, entity, "#f");
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .expect("the canvas is mounted")
-        .live_node_mut(input)
-        .expect("input is live")
-        .write_text(value)
-        .expect("an input holds its own text");
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state
+            .write_text_slot(world, input, value)
+            .expect("an input holds its own text");
+    });
     placeholder_frame(&mut world);
     pointer_frame(&mut world, IN_FIELD, &["LeftButton"]);
     pointer_frame(&mut world, IN_FIELD, &[]);
@@ -117,7 +114,7 @@ fn copying_hands_the_selection_to_the_window_and_leaves_the_field_alone() {
     assert_eq!(clipboard_writes(&world), vec!["ef".to_owned()]);
     assert_eq!(field_text(&world, entity, input), "abcdef");
     assert_eq!(
-        canvas(&world, entity).selection().range(),
+        canvas(&world, entity).selection(&world).range(),
         4..6,
         "a copy leaves the selection where it found it"
     );
@@ -132,7 +129,7 @@ fn cutting_hands_the_selection_over_and_takes_it_out_of_the_field() {
 
     assert_eq!(clipboard_writes(&world), vec!["abcdef".to_owned()]);
     assert_eq!(field_text(&world, entity, input), "");
-    let selection = canvas(&world, entity).selection();
+    let selection = canvas(&world, entity).selection(&world);
     assert!(
         selection.is_empty() && selection.caret() == 0,
         "the caret is left where the text was taken from"
@@ -162,7 +159,7 @@ fn pasting_asks_the_window_and_applies_the_answer_when_it_arrives() {
         acacia_window::WindowClipboardOutcome::Text("XY".to_owned()),
     );
     assert_eq!(field_text(&world, entity, input), "abXY");
-    let selection = canvas(&world, entity).selection();
+    let selection = canvas(&world, entity).selection(&world);
     assert!(
         selection.is_empty() && selection.caret() == 4,
         "the caret follows what was pasted"
@@ -251,7 +248,7 @@ fn an_empty_clipboard_leaves_the_selection_alone() {
         "abcdef",
         "a paste of nothing must not delete what was selected"
     );
-    assert_eq!(canvas(&world, entity).selection().range(), 0..6);
+    assert_eq!(canvas(&world, entity).selection(&world).range(), 0..6);
 }
 
 #[test]
@@ -259,7 +256,7 @@ fn a_read_only_field_copies_but_neither_cuts_nor_takes_typing() {
     let (mut world, entity, input) = seeded_field(READONLY_DOC, "abcdef");
     select_all(&mut world);
     assert_eq!(
-        canvas(&world, entity).selection().range(),
+        canvas(&world, entity).selection(&world).range(),
         0..6,
         "read-only still navigates and selects"
     );
@@ -294,15 +291,15 @@ fn read_only_binding_preserves_copy_and_applies_to_pending_paste() {
     tap_keys(&mut world, &[EDIT_ACCELERATOR], &["KeyV"]);
     let request = only_read(&world);
     let bind = |world: &mut World, locked| {
-        acacia_ui_mount::set_presentation_binding(
-            world
-                .resource_mut::<UIDocumentStore>()
-                .get_mut(entity)
-                .unwrap(),
-            acacia_ui_api::UIBindingId::from_name("locked"),
-            acacia_ui_mount::UIBindingValue::boolean(locked),
-        )
-        .unwrap();
+        with_canvas_mut(world, entity, |world, state| {
+            acacia_ui_mount::set_presentation_binding(
+                world,
+                state,
+                acacia_ui_api::UIBindingId::from_name("locked"),
+                acacia_ui_mount::UIBindingValue::boolean(locked),
+            )
+            .unwrap();
+        });
     };
     bind(&mut world, true);
     answer_clipboard(
@@ -330,17 +327,20 @@ fn inputmode_hints_a_keyboard_without_filtering_typing_or_paste() {
         let doc = READONLY_DOC.replace("readonly=\"true\"", attribute);
         let (mut world, entity, input) = seeded_field(&doc, "42");
         if attribute.starts_with("acacia-bind") {
-            acacia_ui_mount::set_presentation_binding(
-                world
-                    .resource_mut::<UIDocumentStore>()
-                    .get_mut(entity)
-                    .unwrap(),
-                acacia_ui_api::UIBindingId::from_name("digits"),
-                acacia_ui_mount::UIBindingValue::text("numeric".to_owned()),
-            )
-            .unwrap();
+            with_canvas_mut(&mut world, entity, |world, state| {
+                acacia_ui_mount::set_presentation_binding(
+                    world,
+                    state,
+                    acacia_ui_api::UIBindingId::from_name("digits"),
+                    acacia_ui_mount::UIBindingValue::text("numeric".to_owned()),
+                )
+                .unwrap();
+            });
         }
-        assert_eq!(canvas(&world, entity).value_at(input, "inputmode"), Some("numeric"));
+        assert_eq!(
+            canvas(&world, entity).value_at(&world, input, "inputmode").as_deref(),
+            Some("numeric")
+        );
         select_all(&mut world);
         tap_keys(&mut world, &[EDIT_ACCELERATOR], &["KeyV"]);
         let request = only_read(&world);
@@ -406,17 +406,17 @@ fn control_turns_the_arrows_and_backspace_into_word_steps() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "one two three");
     tap_keys(&mut world, &[WORD_MODIFIER], &["ArrowLeft"]);
     assert_eq!(
-        canvas(&world, entity).selection().caret(),
+        canvas(&world, entity).selection(&world).caret(),
         8,
         "control walks the caret to the start of the last word"
     );
 
     tap_keys(&mut world, &[WORD_MODIFIER, "ShiftLeft"], &["ArrowLeft"]);
-    assert_eq!(canvas(&world, entity).selection().range(), 4..8);
+    assert_eq!(canvas(&world, entity).selection(&world).range(), 4..8);
 
     tap_keys(&mut world, &[WORD_MODIFIER], &["ArrowRight"]);
     assert_eq!(
-        canvas(&world, entity).selection().caret(),
+        canvas(&world, entity).selection(&world).caret(),
         7,
         "a word key steps from the caret the selection left, not from its far edge"
     );

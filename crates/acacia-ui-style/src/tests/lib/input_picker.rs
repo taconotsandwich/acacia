@@ -3,14 +3,14 @@ fn an_input_picker_uses_its_user_agent_box() {
     let dom = TestDom::single("input");
     let input_style = StyleResolver::resolve(
         &dom,
-        0,
+        ent(0),
         None,
         &[],
         StyleContext::on(MediaEnvironment::default()),
     );
     let default = StyleResolver::resolve_builtin_picker(
         &dom,
-        0,
+        ent(0),
         true,
         &input_style,
         StyleContext::on(MediaEnvironment::default()),
@@ -34,14 +34,16 @@ fn what_a_picker_holds_is_styled_by_the_user_agent_alone() {
         color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
         ..ComputedStyle::default()
     };
-    let style = StyleResolver::resolve_picker_part(&area, 0, &parent, StyleContext::on(MediaEnvironment::default()));
+    let style =
+        StyleResolver::resolve_picker_part(&area, ent(0), &parent, StyleContext::on(MediaEnvironment::default()));
     assert_eq!(style.height, LengthPercentageAuto::Px(150.0));
     assert!((style.color.b - 1.0).abs() < 1e-5, "it inherits from the box around it");
 
     let placed = TestDom::single("div")
         .with_attribute("part", "area-thumb")
         .with_inline_style("left: 25%; top: 40%");
-    let thumb = StyleResolver::resolve_picker_part(&placed, 0, &parent, StyleContext::on(MediaEnvironment::default()));
+    let thumb =
+        StyleResolver::resolve_picker_part(&placed, ent(0), &parent, StyleContext::on(MediaEnvironment::default()));
     assert_eq!(thumb.position, crate::Position::Absolute);
     assert_eq!(thumb.inset.left, LengthPercentageAuto::Percent(25.0));
     assert_eq!(thumb.width, LengthPercentageAuto::Px(12.0));
@@ -49,7 +51,8 @@ fn what_a_picker_holds_is_styled_by_the_user_agent_alone() {
     let chosen = TestDom::single("div")
         .with_attribute("part", "day")
         .with_attribute("aria-selected", "true");
-    let day = StyleResolver::resolve_picker_part(&chosen, 0, &parent, StyleContext::on(MediaEnvironment::default()));
+    let day =
+        StyleResolver::resolve_picker_part(&chosen, ent(0), &parent, StyleContext::on(MediaEnvironment::default()));
     assert!((day.background_color.b - (0xed as f32 / 255.0)).abs() < 1e-3);
 }
 
@@ -98,18 +101,18 @@ fn a_wide_color_keeps_what_srgb_cannot_hold() {
 fn a_date_like_input_keeps_room_for_its_icon_and_a_time_picks_in_grids() {
     for input_type in ["date", "Month", "week", "time", "datetime-local"] {
         let dom = TestDom::single("input").with_attribute("type", input_type);
-        let style = StyleResolver::resolve(&dom, 0, None, &[], StyleContext::on(MediaEnvironment::default()));
+        let style = StyleResolver::resolve(&dom, ent(0), None, &[], StyleContext::on(MediaEnvironment::default()));
         assert_eq!(style.padding.right, LengthPercentage::Px(22.0), "{input_type}");
         assert_eq!(style.white_space, acacia_text::WhiteSpace::Pre, "{input_type}");
     }
     let text = TestDom::single("input").with_attribute("type", "text");
-    let style = StyleResolver::resolve(&text, 0, None, &[], StyleContext::on(MediaEnvironment::default()));
+    let style = StyleResolver::resolve(&text, ent(0), None, &[], StyleContext::on(MediaEnvironment::default()));
     assert_ne!(style.padding.right, LengthPercentage::Px(22.0));
 
     let parent = ComputedStyle::default();
     let part = |name: &str| {
         let dom = TestDom::single("div").with_attribute("part", name);
-        StyleResolver::resolve_picker_part(&dom, 0, &parent, StyleContext::on(MediaEnvironment::default()))
+        StyleResolver::resolve_picker_part(&dom, ent(0), &parent, StyleContext::on(MediaEnvironment::default()))
     };
     assert_eq!(part("time").display, crate::Display::Flex);
     for column in ["hours", "minutes", "seconds"] {
@@ -131,7 +134,7 @@ fn a_file_input_button_layers_author_rules_over_its_user_agent_box() {
     let dom = TestDom::single("input").with_attribute("type", "File");
     let input_style = StyleResolver::resolve(
         &dom,
-        0,
+        ent(0),
         None,
         std::slice::from_ref(&sheet),
         StyleContext::on(MediaEnvironment::default()),
@@ -139,7 +142,7 @@ fn a_file_input_button_layers_author_rules_over_its_user_agent_box() {
     let resolve = |sheets: &[crate::Stylesheet]| {
         StyleResolver::resolve_owned_box(
             &dom,
-            0,
+            ent(0),
             PseudoElement::FileSelectorButton,
             true,
             &input_style,

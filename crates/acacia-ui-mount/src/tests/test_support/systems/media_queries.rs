@@ -32,23 +32,22 @@ pub fn conditional_document() -> crate::CompiledUIDocument {
     )
 }
 
-pub fn element(state: &MountedUIInstance, selector: &str) -> u32 {
+pub fn element(world: &World, state: &MountedUIInstance, selector: &str) -> acacia_core::Entity {
     state
-        .dom()
-        .query_selector(selector)
+        .query_selector(world, selector)
         .unwrap_or_else(|| panic!("selector {selector} should resolve"))
 }
 
 pub fn a_rule_under_a_condition_reaches_only_the_surfaces_that_answer_it() {
-    let mut state = build_test_state(&conditional_document(), None);
-    let responsive = element(&state, "#responsive");
+    let (mut world, mut state) = build_test_state(&conditional_document(), None);
+    let responsive = element(&world, &state, "#responsive");
 
-    resolve_styles_for_canvas(&mut state, surface(800.0, 600.0), 0.0);
-    assert_eq!(width_of(&state, responsive), LengthPercentageAuto::Px(20.0));
+    resolve_styles_for_canvas(&mut world, &mut state, surface(800.0, 600.0), 0.0);
+    assert_eq!(width_of(&world, &state, responsive), LengthPercentageAuto::Px(20.0));
 
-    resolve_styles_for_canvas(&mut state, surface(400.0, 600.0), 0.0);
+    resolve_styles_for_canvas(&mut world, &mut state, surface(400.0, 600.0), 0.0);
     assert_eq!(
-        width_of(&state, responsive),
+        width_of(&world, &state, responsive),
         LengthPercentageAuto::Px(10.0),
         "the rule outside the block is what is left when the condition stops holding"
     );

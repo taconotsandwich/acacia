@@ -21,7 +21,7 @@ fn an_identity_this_mount_never_handed_out_is_refused_rather_than_placed() {
     let (world, entity) = input_canvas_scaled(GEOMETRY_DOC, 200, 200, 1.0);
     let state = canvas(&world, entity);
     assert_eq!(
-        crate::presentation_element_rect(&world, &state, acacia_ui_api::UIElementId::NONE),
+        crate::presentation_element_rect(&world, &state, acacia_core::Entity::PLACEHOLDER),
         Err(acacia_ui_api::UICommandError::UnknownElement),
         "a box is answered for an element of this mount or not at all"
     );
@@ -40,12 +40,10 @@ input { width: 20px; height: 20px; }
     );
     assert!(element_rect(&world, entity, "first").is_ok());
 
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).expect("the canvas is mounted");
-        let first = state.element_handle("first").expect("authored id");
-        assert_eq!(crate::set_presentation_visible(state, first, false), Ok(true));
-    }
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        let first = state.element_handle(world, "first").expect("authored id");
+        assert_eq!(crate::set_presentation_hidden(world, state, first, true), Ok(true));
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
 
@@ -56,32 +54,32 @@ input { width: 20px; height: 20px; }
         "an element the runtime gate hid draws nothing, so its box is empty"
     );
 
-    let store = world.resource_mut::<UIDocumentStore>();
-    let state = store.get_mut(entity).expect("the canvas is mounted");
-    let first = state.element_handle("first").expect("authored id");
-    let second = state.element_handle("second").expect("authored id");
-    assert_eq!(
-        crate::try_presentation_focus(state, None, entity, first),
-        Err(acacia_ui_api::UICommandError::PropertyNotWritable),
-        "a hidden element cannot be focused"
-    );
-    assert_eq!(
-        crate::move_presentation_focus(
-            state,
-            None,
-            entity,
-            acacia_ui_api::UIFocusDirection::Next
-        ),
-        Some(second),
-        "sequential movement skips what nothing draws"
-    );
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        let first = state.element_handle(world, "first").expect("authored id");
+        let second = state.element_handle(world, "second").expect("authored id");
+        assert_eq!(
+            crate::try_presentation_focus(world, state, None, entity, first),
+            Err(acacia_ui_api::UICommandError::PropertyNotWritable),
+            "a hidden element cannot be focused"
+        );
+        assert_eq!(
+            crate::move_presentation_focus(
+                world,
+                state,
+                None,
+                entity,
+                acacia_ui_api::UIFocusDirection::Next
+            ),
+            Some(second),
+            "sequential movement skips what nothing draws"
+        );
+    });
 }
 
 #[test]
 fn a_hit_test_names_the_element_and_measures_from_its_own_box() {
     let (world, entity) = input_canvas_scaled(GEOMETRY_DOC, 400, 400, 2.0);
     let far = node_index(&world, entity, "#far");
-    let state = canvas(&world, entity);
     let store = world.resource::<UIDocumentStore>();
     let hit_test = |point| {
         crate::presentation_hit_test_window(&world, &store, PRIMARY_WINDOW_ID, point)
@@ -90,7 +88,7 @@ fn a_hit_test_names_the_element_and_measures_from_its_own_box() {
 
     let hit = hit_test([20.0, 20.0]);
     assert_eq!(hit.window, PRIMARY_WINDOW_ID.0);
-    assert_eq!(hit.element.get(), Some(state.identify(far)));
+    assert_eq!(hit.element, acacia_events::entity_to_u64(far));
     assert_eq!([hit.window_x, hit.window_y], [20.0, 20.0]);
     assert_eq!(
         [hit.local_x, hit.local_y],
@@ -101,7 +99,7 @@ fn a_hit_test_names_the_element_and_measures_from_its_own_box() {
     // Past the edge of a 200x200 logical canvas, so not even the body is under
     // it: a point inside the document would hit whatever fills it.
     let miss = hit_test([220.0, 220.0]);
-    assert_eq!(miss.element.get(), None);
+    assert_eq!(miss.element, 0);
     assert_eq!([miss.window_x, miss.window_y], [220.0, 220.0]);
     assert_eq!(
         [miss.local_x, miss.local_y],
@@ -111,8 +109,8 @@ fn a_hit_test_names_the_element_and_measures_from_its_own_box() {
 
     let nowhere = hit_test([f32::NAN, 0.0]);
     assert_eq!(
-        nowhere.element.get(),
-        None,
+        nowhere.element,
+        0,
         "a point that is not a number hits nothing rather than being tested"
     );
     assert_eq!(

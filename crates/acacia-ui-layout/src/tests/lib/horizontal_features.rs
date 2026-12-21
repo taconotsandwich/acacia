@@ -1,7 +1,7 @@
 #[test]
 fn stretch_sizing_fills_available_space_excluding_margins() {
     let mut tree = LayoutTree::new();
-    let root = tree.add_node(
+    let root = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(300.0),
@@ -10,7 +10,7 @@ fn stretch_sizing_fills_available_space_excluding_margins() {
         }),
         0,
     );
-    let child = tree.add_node(
+    let child = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Stretch,
@@ -33,7 +33,7 @@ fn stretch_sizing_fills_available_space_excluding_margins() {
 #[test]
 fn safe_alignment_prevents_start_overflow() {
     let mut tree = LayoutTree::new();
-    let safe_root = tree.add_node(
+    let safe_root = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Flex,
             justify_content: acacia_ui_style::JustifyContent::SafeCenter,
@@ -43,7 +43,7 @@ fn safe_alignment_prevents_start_overflow() {
         }),
         0,
     );
-    let wide_safe = tree.add_node(
+    let wide_safe = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(200.0),
@@ -58,7 +58,7 @@ fn safe_alignment_prevents_start_overflow() {
     assert!((tree.layout(wide_safe).x - 0.0).abs() < 0.01);
 
     let mut unsafe_tree = LayoutTree::new();
-    let unsafe_root = unsafe_tree.add_node(
+    let unsafe_root = unsafe_tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Flex,
             justify_content: acacia_ui_style::JustifyContent::UnsafeCenter,
@@ -68,7 +68,7 @@ fn safe_alignment_prevents_start_overflow() {
         }),
         0,
     );
-    let wide_unsafe = unsafe_tree.add_node(
+    let wide_unsafe = unsafe_tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(200.0),
@@ -100,7 +100,7 @@ fn anchored_sizes_override_deferred_width_height_and_margin() {
     }
 
     let mut tree = LayoutTree::new();
-    let root = tree.add_node(
+    let root = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             width: LengthPercentageAuto::Px(400.0),
@@ -109,7 +109,7 @@ fn anchored_sizes_override_deferred_width_height_and_margin() {
         }),
         0,
     );
-    let positioned = tree.add_node(computed_to_taffy(&style), 1);
+    let positioned = tree.add_test_node(computed_to_taffy(&style), 1);
     tree.add_child(root, positioned);
     tree.compute(400.0, 300.0);
     let fallback = tree.layout(positioned);

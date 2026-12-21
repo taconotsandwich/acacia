@@ -3,7 +3,7 @@
 use crate::audio_documents::{AUDIO_WINDOW, Documents, EVENT_PATH};
 use crate::*;
 use acacia_ui_api::UIBindingId;
-use acacia_ui_mount::{presentation_binding, presentation_visible};
+use acacia_ui_mount::{presentation_binding, presentation_hidden};
 
 #[path = "audio_sync/concurrency.rs"]
 mod concurrency;
@@ -144,7 +144,8 @@ impl EventDocument {
         };
         let store = editor.app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
-        presentation_visible(document, document.element_handle(id).unwrap()).unwrap_or(false)
+        let element = document.element_handle(&editor.app.world, id).unwrap();
+        !presentation_hidden(&editor.app.world, document, element).unwrap_or(true)
     }
 
     /// The line the mounted document draws.

@@ -3,18 +3,19 @@ use std::sync::{Arc, LazyLock, Mutex};
 use acacia_core::{ClockId, Color, Entity};
 use acacia_ecs::World;
 use acacia_ui_api::motion::{UIKeyframeTrackInput, UIMotionHost, UIMotionPort, UITransitionCandidate};
-use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId, UICommandError, UIElementId};
+use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId, UICommandError};
 use acacia_ui_core::compiled::collection::CompiledListLayout;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{LengthPercentage, LengthPercentageAuto};
 
-use crate::mounted::{MountedUIInstance, UICollectionRecord, UIDocumentStore, UISelectionKey};
+use crate::ecs_dom::UIWorldViews;
+use crate::mounted::{MountedUIInstance, UICollectionRecord, UISelectionKey};
 use crate::systems::layout::ui_layout_system;
 use crate::systems::popup::ui_popup_state_system;
 use crate::systems::style::ui_style_resolution_system;
 use crate::systems::text::ui_text_shaping_system;
 use crate::systems::ui_frame_context_system;
-use crate::test_support::systems::{canvas, input_canvas, node_index};
+use crate::test_support::systems::{canvas, input_canvas, node_index, with_canvas_mut};
 use crate::test_support::{Work, take};
 use crate::{
     UIBindingValue, UIBindingWrite, apply_presentation_bindings, replace_presentation_collection,
@@ -27,10 +28,6 @@ fn items_id() -> UICollectionId {
 
 fn key(id: i64) -> UISelectionKey {
     UISelectionKey::Integer(id)
-}
-
-fn state_mut(world: &mut World, entity: Entity) -> &mut MountedUIInstance {
-    world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap()
 }
 
 fn settle(world: &mut World) {
@@ -62,19 +59,16 @@ fn independent_rows_equal_writes_and_restyle_locality() {
     let rec = |id: i64, d: f64| UICollectionRecord::new(key(id), vec![(depth, UIBindingValue::number(d))]);
 
     let (mut world, entity) = input_canvas(markup, 400, 200);
-    replace_presentation_collection(
-        state_mut(&mut world, entity),
-        items_id(),
-        vec![rec(1, 1.0), rec(2, 3.0)],
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        replace_presentation_collection(world, state, items_id(), vec![rec(1, 1.0), rec(2, 3.0)]).unwrap();
+    });
     settle(&mut world);
 
-    let list_id = canvas(&world, entity).element_handle("list").unwrap();
+    let list_id = canvas(&world, entity).element_handle(&world, "list").unwrap();
     let row_slot = |w: &World, id: i64, local: &str| {
         let s = canvas(w, entity);
-        let h = s.collection_item_handle(list_id, &key(id), local).unwrap();
-        s.resolve(h).unwrap()
+        let h = s.collection_item_handle(w, list_id, &key(id), local).unwrap();
+        s.resolve(w, h).unwrap()
     };
     let r1 = row_slot(&world, 1, "row");
     let r1_indent = row_slot(&world, 1, "indent");
@@ -83,24 +77,21 @@ fn independent_rows_equal_writes_and_restyle_locality() {
     let r2_indent = row_slot(&world, 2, "indent");
 
     assert_eq!(
-        canvas(&world, entity).style(r1_indent).margin.left,
+        canvas(&world, entity).style(&world, r1_indent).margin.left,
         LengthPercentageAuto::Px(12.0)
     );
     assert_eq!(
-        canvas(&world, entity).style(r2_indent).margin.left,
+        canvas(&world, entity).style(&world, r2_indent).margin.left,
         LengthPercentageAuto::Px(36.0)
     );
 
     // Equal writes trigger zero style resolves.
     take();
-    replace_presentation_collection(
-        state_mut(&mut world, entity),
-        items_id(),
-        vec![rec(1, 1.0), rec(2, 3.0)],
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        replace_presentation_collection(world, state, items_id(), vec![rec(1, 1.0), rec(2, 3.0)]).unwrap();
+    });
     settle(&mut world);
-    let styled: Vec<u32> = take()
+    let styled: Vec<Entity> = take()
         .into_iter()
         .filter_map(|w| match w {
             Work::Style(idx) => Some(idx),
@@ -111,14 +102,11 @@ fn independent_rows_equal_writes_and_restyle_locality() {
 
     // Changing only row 1 restyles row 1 and its reader, not bystander or row 2.
     take();
-    replace_presentation_collection(
-        state_mut(&mut world, entity),
-        items_id(),
-        vec![rec(1, 4.0), rec(2, 3.0)],
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        replace_presentation_collection(world, state, items_id(), vec![rec(1, 4.0), rec(2, 3.0)]).unwrap();
+    });
     settle(&mut world);
-    let styled: Vec<u32> = take()
+    let styled: Vec<Entity> = take()
         .into_iter()
         .filter_map(|w| match w {
             Work::Style(idx) => Some(idx),
@@ -131,11 +119,11 @@ fn independent_rows_equal_writes_and_restyle_locality() {
     assert!(!styled.contains(&r2), "row 2 must not restyle");
     assert!(!styled.contains(&r2_indent), "row 2 reader must not restyle");
     assert_eq!(
-        canvas(&world, entity).style(r1_indent).margin.left,
+        canvas(&world, entity).style(&world, r1_indent).margin.left,
         LengthPercentageAuto::Px(48.0)
     );
     assert_eq!(
-        canvas(&world, entity).style(r2_indent).margin.left,
+        canvas(&world, entity).style(&world, r2_indent).margin.left,
         LengthPercentageAuto::Px(36.0)
     );
 }
@@ -161,13 +149,10 @@ fn invalid_writes_are_atomic_for_slots_and_collections() {
     let w_field = UICollectionFieldId::from_name("w");
     let rec = |id: i64, val: UIBindingValue| UICollectionRecord::new(key(id), vec![(w_field, val)]);
 
-    set_presentation_binding(state_mut(&mut world, entity), a, UIBindingValue::number(10.0)).unwrap();
-    replace_presentation_collection(
-        state_mut(&mut world, entity),
-        items_id(),
-        vec![rec(1, UIBindingValue::number(20.0))],
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        set_presentation_binding(world, state, a, UIBindingValue::number(10.0)).unwrap();
+        replace_presentation_collection(world, state, items_id(), vec![rec(1, UIBindingValue::number(20.0))]).unwrap();
+    });
     settle(&mut world);
 
     // Atomic slot batch: valid write to `a` paired with NaN/text write to `b` rejects the whole batch.
@@ -176,30 +161,30 @@ fn invalid_writes_are_atomic_for_slots_and_collections() {
         UIBindingValue::number(f64::INFINITY),
         UIBindingValue::text("10".to_owned()),
     ] {
-        let err = apply_presentation_bindings(
-            state_mut(&mut world, entity),
-            &[
-                UIBindingWrite {
-                    binding: a,
-                    value: UIBindingValue::number(99.0),
-                },
-                UIBindingWrite { binding: b, value: bad },
-            ],
-        )
-        .unwrap_err();
+        let err = with_canvas_mut(&mut world, entity, |world, state| {
+            apply_presentation_bindings(
+                world,
+                state,
+                &[
+                    UIBindingWrite {
+                        binding: a,
+                        value: UIBindingValue::number(99.0),
+                    },
+                    UIBindingWrite { binding: b, value: bad },
+                ],
+            )
+            .unwrap_err()
+        });
         assert_eq!(err, UICommandError::TransactionRejected);
         let a_node = node_index(&world, entity, "#a");
         assert!(
-            !canvas(&world, entity)
-                .view()
-                .live_node(a_node)
-                .unwrap()
-                .state()
-                .dirty
+            !UIWorldViews::new(&world)
+                .tree(&canvas(&world, entity))
+                .dirty(a_node)
                 .contains(DirtyFlags::STYLE_DIRTY)
         );
         assert_eq!(
-            canvas(&world, entity).style(a_node).height,
+            canvas(&world, entity).style(&world, a_node).height,
             LengthPercentageAuto::Px(10.0)
         );
     }
@@ -219,16 +204,22 @@ fn invalid_writes_are_atomic_for_slots_and_collections() {
             rec(2, UIBindingValue::number(f64::NAN)),
         ],
     ] {
-        assert!(replace_presentation_collection(state_mut(&mut world, entity), items_id(), bad_records).is_err());
-        let list_id = canvas(&world, entity).element_handle("list").unwrap();
-        let row1 = canvas(&world, entity)
-            .resolve(
-                canvas(&world, entity)
-                    .collection_item_handle(list_id, &key(1), "row")
-                    .unwrap(),
-            )
-            .unwrap();
-        assert_eq!(canvas(&world, entity).style(row1).width, LengthPercentageAuto::Px(20.0));
+        assert!(
+            with_canvas_mut(&mut world, entity, |world, state| {
+                replace_presentation_collection(world, state, items_id(), bad_records)
+            })
+            .is_err()
+        );
+        let list_id = canvas(&world, entity).element_handle(&world, "list").unwrap();
+        let row1 = {
+            let state = canvas(&world, entity);
+            let handle = state.collection_item_handle(&world, list_id, &key(1), "row").unwrap();
+            state.resolve(&world, handle).unwrap()
+        };
+        assert_eq!(
+            canvas(&world, entity).style(&world, row1).width,
+            LengthPercentageAuto::Px(20.0)
+        );
     }
 }
 
@@ -251,65 +242,97 @@ fn released_rebound_and_snapshot_restored_rows_rebuild_inline_custom_properties(
     let rec = |id: i64, w: f64| UICollectionRecord::new(key(id), vec![(w_field, UIBindingValue::number(w))]);
 
     let (mut world, entity) = input_canvas(markup, 400, 200);
-    set_presentation_binding(state_mut(&mut world, entity), h_slot, UIBindingValue::number(33.0)).unwrap();
-    replace_presentation_collection(
-        state_mut(&mut world, entity),
-        items_id(),
-        vec![rec(1, 40.0), rec(2, 80.0)],
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        set_presentation_binding(world, state, h_slot, UIBindingValue::number(33.0)).unwrap();
+        replace_presentation_collection(world, state, items_id(), vec![rec(1, 40.0), rec(2, 80.0)]).unwrap();
+    });
     settle(&mut world);
 
-    let list_id = canvas(&world, entity).element_handle("list").unwrap();
+    let list_id = canvas(&world, entity).element_handle(&world, "list").unwrap();
     let row_slot = |w: &World, id: i64| {
         let s = canvas(w, entity);
-        s.resolve(s.collection_item_handle(list_id, &key(id), "row").unwrap())
-            .unwrap()
+        let h = s.collection_item_handle(w, list_id, &key(id), "row").unwrap();
+        s.resolve(w, h).unwrap()
     };
     let s1 = row_slot(&world, 1);
     let s2 = row_slot(&world, 2);
 
     // Direct rebind: replace key 2 (80) with key 3 (5 == authored fallback).
-    replace_presentation_collection(
-        state_mut(&mut world, entity),
-        items_id(),
-        vec![rec(1, 40.0), rec(3, 5.0)],
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        replace_presentation_collection(world, state, items_id(), vec![rec(1, 40.0), rec(3, 5.0)]).unwrap();
+    });
     settle(&mut world);
-    assert_eq!(row_slot(&world, 3), s2);
-    assert_eq!(canvas(&world, entity).style(s2).width, LengthPercentageAuto::Px(5.0));
+    let s3 = row_slot(&world, 3);
+    assert_eq!(s3.index(), s2.index());
+    assert_ne!(s3, s2);
+    assert_eq!(
+        canvas(&world, entity).style(&world, s3).width,
+        LengthPercentageAuto::Px(5.0)
+    );
 
     // Release key 3 into pool, then grow with key 4 (64).
-    replace_presentation_collection(state_mut(&mut world, entity), items_id(), vec![rec(1, 40.0)]).unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        replace_presentation_collection(world, state, items_id(), vec![rec(1, 40.0)]).unwrap();
+    });
     settle(&mut world);
-    replace_presentation_collection(
-        state_mut(&mut world, entity),
-        items_id(),
-        vec![rec(1, 40.0), rec(4, 64.0)],
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        replace_presentation_collection(world, state, items_id(), vec![rec(1, 40.0), rec(4, 64.0)]).unwrap();
+    });
     settle(&mut world);
-    assert_eq!(row_slot(&world, 4), s2);
-    assert_eq!(canvas(&world, entity).style(s2).width, LengthPercentageAuto::Px(64.0));
-    assert_eq!(canvas(&world, entity).style(s1).width, LengthPercentageAuto::Px(40.0));
+    let s4 = row_slot(&world, 4);
+    assert_eq!(s4.index(), s2.index());
+    assert_ne!(s4, s3);
+    assert_eq!(
+        canvas(&world, entity).style(&world, s4).width,
+        LengthPercentageAuto::Px(64.0)
+    );
+    assert_eq!(
+        canvas(&world, entity).style(&world, s1).width,
+        LengthPercentageAuto::Px(40.0)
+    );
 
     // Snapshot capture and restore rebuilds both slot and collection inline custom properties.
-    let bytes = snapshot::capture(&canvas(&world, entity)).unwrap();
-    let mut restored = MountedUIInstance::new(Arc::new(crate::test_support::document(markup)), None);
-    snapshot::restore(&mut restored, &bytes).unwrap();
-    crate::systems::style::settle_pending_styles(&mut restored);
-    let restored_slot = restored.dom().query_selector("#slot").unwrap();
-    assert_eq!(restored.style(restored_slot).height, LengthPercentageAuto::Px(33.0));
-    let restored_list = restored.element_handle("list").unwrap();
+    let bytes = snapshot::capture(&world, &canvas(&world, entity)).unwrap();
+    let mut restored_world = World::new();
+    let restored_canvas = restored_world.spawn();
+    let mut restored = MountedUIInstance::mount(
+        &mut restored_world,
+        restored_canvas,
+        Arc::new(crate::test_support::document(markup)),
+        None,
+    );
+    snapshot::restore(&mut restored_world, &mut restored, &bytes).unwrap();
+    crate::systems::style::settle_pending_styles(&mut restored_world, &mut restored);
+    let restored_slot = restored.query_selector(&restored_world, "#slot").unwrap();
+    assert_eq!(
+        restored.style(&restored_world, restored_slot).height,
+        LengthPercentageAuto::Px(33.0)
+    );
+    let restored_list = restored.element_handle(&restored_world, "list").unwrap();
     let restored_r1 = restored
-        .resolve(restored.collection_item_handle(restored_list, &key(1), "row").unwrap())
+        .resolve(
+            &restored_world,
+            restored
+                .collection_item_handle(&restored_world, restored_list, &key(1), "row")
+                .unwrap(),
+        )
         .unwrap();
     let restored_r4 = restored
-        .resolve(restored.collection_item_handle(restored_list, &key(4), "row").unwrap())
+        .resolve(
+            &restored_world,
+            restored
+                .collection_item_handle(&restored_world, restored_list, &key(4), "row")
+                .unwrap(),
+        )
         .unwrap();
-    assert_eq!(restored.style(restored_r1).width, LengthPercentageAuto::Px(40.0));
-    assert_eq!(restored.style(restored_r4).width, LengthPercentageAuto::Px(64.0));
+    assert_eq!(
+        restored.style(&restored_world, restored_r1).width,
+        LengthPercentageAuto::Px(40.0)
+    );
+    assert_eq!(
+        restored.style(&restored_world, restored_r4).width,
+        LengthPercentageAuto::Px(64.0)
+    );
 }
 
 #[test]
@@ -338,37 +361,56 @@ fn style_attribute_selector_reach_restyles_ancestors_descendants_and_siblings() 
     let row = node_index(&world, entity, "#row");
     let badge = node_index(&world, entity, "#badge");
     let tip = node_index(&world, entity, "#tip");
-    assert_eq!(canvas(&world, entity).style(wrap).background_color, Color::BLACK);
-    assert_eq!(canvas(&world, entity).style(badge).width, LengthPercentageAuto::Auto);
     assert_eq!(
-        canvas(&world, entity).style(tip).padding.left,
+        canvas(&world, entity).style(&world, wrap).background_color,
+        Color::BLACK
+    );
+    assert_eq!(
+        canvas(&world, entity).style(&world, badge).width,
+        LengthPercentageAuto::Auto
+    );
+    assert_eq!(
+        canvas(&world, entity).style(&world, tip).padding.left,
         LengthPercentage::Px(0.0)
     );
 
-    set_presentation_binding(state_mut(&mut world, entity), depth, UIBindingValue::number(2.0)).unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        set_presentation_binding(world, state, depth, UIBindingValue::number(2.0)).unwrap();
+    });
     settle(&mut world);
     assert_eq!(
-        canvas(&world, entity).style(wrap).background_color,
+        canvas(&world, entity).style(&world, wrap).background_color,
         Color::new(1.0, 0.0, 0.0, 1.0)
     );
-    assert_eq!(canvas(&world, entity).style(row).color, Color::new(0.0, 1.0, 0.0, 1.0));
     assert_eq!(
-        canvas(&world, entity).style(badge).width,
+        canvas(&world, entity).style(&world, row).color,
+        Color::new(0.0, 1.0, 0.0, 1.0)
+    );
+    assert_eq!(
+        canvas(&world, entity).style(&world, badge).width,
         LengthPercentageAuto::Px(24.0)
     );
     assert_eq!(
-        canvas(&world, entity).style(tip).padding.left,
+        canvas(&world, entity).style(&world, tip).padding.left,
         LengthPercentage::Px(34.0)
     );
 
     // Flipping away from 2 reverts all four readers.
-    set_presentation_binding(state_mut(&mut world, entity), depth, UIBindingValue::number(1.0)).unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        set_presentation_binding(world, state, depth, UIBindingValue::number(1.0)).unwrap();
+    });
     settle(&mut world);
-    assert_eq!(canvas(&world, entity).style(wrap).background_color, Color::BLACK);
-    assert_eq!(canvas(&world, entity).style(row).color, Color::BLACK);
-    assert_eq!(canvas(&world, entity).style(badge).width, LengthPercentageAuto::Auto);
     assert_eq!(
-        canvas(&world, entity).style(tip).padding.left,
+        canvas(&world, entity).style(&world, wrap).background_color,
+        Color::BLACK
+    );
+    assert_eq!(canvas(&world, entity).style(&world, row).color, Color::BLACK);
+    assert_eq!(
+        canvas(&world, entity).style(&world, badge).width,
+        LengthPercentageAuto::Auto
+    );
+    assert_eq!(
+        canvas(&world, entity).style(&world, tip).padding.left,
         LengthPercentage::Px(0.0)
     );
 }
@@ -409,32 +451,29 @@ fn virtual_row_uses_variable_measurement_when_row_size_reads_bound_property() {
     let var_list = node_index(&world, entity, "#var-list");
     let fix_list = node_index(&world, entity, "#fix-list");
     assert!(matches!(
-        canvas(&world, entity).virtual_list_layout(0, var_list),
+        canvas(&world, entity).virtual_list_layout(&world, 0, var_list),
         Some(CompiledListLayout::Variable { .. })
     ));
     assert_eq!(
-        canvas(&world, entity).virtual_list_layout(1, fix_list),
+        canvas(&world, entity).virtual_list_layout(&world, 1, fix_list),
         Some(CompiledListLayout::Fixed {
             height: 20.0,
             overscan: 2
         })
     );
 
-    replace_presentation_collection(
-        state_mut(&mut world, entity),
-        var_items,
-        vec![rec(1, 20.0), rec(2, 60.0), rec(3, 40.0)],
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        replace_presentation_collection(world, state, var_items, vec![rec(1, 20.0), rec(2, 60.0), rec(3, 40.0)])
+            .unwrap();
+    });
     settle(&mut world);
 
-    let list_id = canvas(&world, entity).element_handle("var-list").unwrap();
+    let list_id = canvas(&world, entity).element_handle(&world, "var-list").unwrap();
     let rect_of = |id: i64| {
         let s = canvas(&world, entity);
-        let slot = s
-            .resolve(s.collection_item_handle(list_id, &key(id), "row").unwrap())
-            .unwrap();
-        s.layout_rect(slot).unwrap()
+        let handle = s.collection_item_handle(&world, list_id, &key(id), "row").unwrap();
+        let slot = s.resolve(&world, handle).unwrap();
+        s.layout_rect(&world, slot).unwrap()
     };
     let r1 = rect_of(1);
     let r2 = rect_of(2);
@@ -443,29 +482,26 @@ fn virtual_row_uses_variable_measurement_when_row_size_reads_bound_property() {
     assert_eq!((r2.y, r2.height), (20.0, 60.0));
     assert_eq!((r3.y, r3.height), (80.0, 40.0));
     assert_eq!(
-        canvas(&world, entity)
-            .view()
-            .live_node(var_list)
-            .unwrap()
-            .state()
-            .virtual_extent,
+        UIWorldViews::new(&world)
+            .tree(&canvas(&world, entity))
+            .virtual_extent(var_list),
         Some(120.0)
     );
 }
 
 #[test]
 fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_reuse() {
-    static TRANSITIONS: LazyLock<Mutex<Vec<UIElementId>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+    static TRANSITIONS: LazyLock<Mutex<Vec<Entity>>> = LazyLock::new(|| Mutex::new(Vec::new()));
     struct MotionRecorder;
     static HOST: MotionRecorder = MotionRecorder;
     impl UIMotionHost for MotionRecorder {
-        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, _out: &mut Vec<UIElementId>) {}
+        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, _out: &mut Vec<Entity>) {}
         fn reconcile_element_transitions(
             &self,
             _world: &mut World,
             _canvas: Entity,
             _clock: ClockId,
-            element: UIElementId,
+            element: Entity,
             _reduced_motion: bool,
             candidates: &[UITransitionCandidate],
         ) {
@@ -478,22 +514,15 @@ fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_r
             _world: &mut World,
             _canvas: Entity,
             _clock: ClockId,
-            _element: UIElementId,
+            _element: Entity,
             _reduced_motion: bool,
             _tracks: &[UIKeyframeTrackInput],
         ) {
         }
-        fn flush_restyled_elements(
-            &self,
-            _world: &mut World,
-            _canvas: Entity,
-            _clock: ClockId,
-            _elements: &[UIElementId],
-        ) {
-        }
+        fn flush_restyled_elements(&self, _world: &mut World, _canvas: Entity, _clock: ClockId, _elements: &[Entity]) {}
         fn sync_canvas_clock(&self, _world: &mut World, _canvas: Entity, _clock: ClockId) {}
         fn clear_canvas(&self, _world: &mut World, _canvas: Entity) {}
-        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: UIElementId) {}
+        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: Entity) {}
         fn has_moving_tracks(&self, _world: &World, _canvas: Entity) -> bool {
             false
         }
@@ -517,7 +546,9 @@ fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_r
     world.insert_resource(UIMotionPort::new(&HOST));
 
     // First projection: no transition candidate.
-    replace_presentation_collection(state_mut(&mut world, entity), items_id(), vec![rec(1, 20.0)]).unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        replace_presentation_collection(world, state, items_id(), vec![rec(1, 20.0)]).unwrap();
+    });
     settle(&mut world);
     assert!(
         TRANSITIONS.lock().unwrap().is_empty(),
@@ -525,12 +556,14 @@ fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_r
     );
 
     // Update surviving row: produces transition candidate.
-    let list_id = canvas(&world, entity).element_handle("list").unwrap();
+    let list_id = canvas(&world, entity).element_handle(&world, "list").unwrap();
     let row1_id = canvas(&world, entity)
-        .collection_item_handle(list_id, &key(1), "bar")
+        .collection_item_handle(&world, list_id, &key(1), "bar")
         .unwrap();
     TRANSITIONS.lock().unwrap().clear();
-    replace_presentation_collection(state_mut(&mut world, entity), items_id(), vec![rec(1, 45.0)]).unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        replace_presentation_collection(world, state, items_id(), vec![rec(1, 45.0)]).unwrap();
+    });
     settle(&mut world);
     assert!(
         TRANSITIONS.lock().unwrap().contains(&row1_id),
@@ -539,7 +572,9 @@ fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_r
 
     // Direct rebind in one reconcile (key 1 -> key 2): no transition candidate.
     TRANSITIONS.lock().unwrap().clear();
-    replace_presentation_collection(state_mut(&mut world, entity), items_id(), vec![rec(2, 10.0)]).unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        replace_presentation_collection(world, state, items_id(), vec![rec(2, 10.0)]).unwrap();
+    });
     settle(&mut world);
     assert!(
         TRANSITIONS.lock().unwrap().is_empty(),
@@ -547,10 +582,14 @@ fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_r
     );
 
     // Park row 2 into pool, then grow with key 3: no transition candidate.
-    replace_presentation_collection(state_mut(&mut world, entity), items_id(), vec![]).unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        replace_presentation_collection(world, state, items_id(), vec![]).unwrap();
+    });
     settle(&mut world);
     TRANSITIONS.lock().unwrap().clear();
-    replace_presentation_collection(state_mut(&mut world, entity), items_id(), vec![rec(3, 35.0)]).unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        replace_presentation_collection(world, state, items_id(), vec![rec(3, 35.0)]).unwrap();
+    });
     settle(&mut world);
     assert!(
         TRANSITIONS.lock().unwrap().is_empty(),

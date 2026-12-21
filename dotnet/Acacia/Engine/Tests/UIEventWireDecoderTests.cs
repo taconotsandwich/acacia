@@ -33,8 +33,8 @@ public class UIEventWireDecoderTests
 
         var pointer = Assert.IsType<PointerEvent>(decoded);
         Assert.Equal("pointermove", pointer.EventType);
-        Assert.Equal(new UIElementId(3, 1), pointer.CurrentTarget);
-        Assert.Equal(new UIElementId(3, 1), pointer.Target);
+        Assert.Equal(MakeElement(3, 1), pointer.CurrentTarget);
+        Assert.Equal(MakeElement(3, 1), pointer.Target);
         Assert.Equal(4ul, pointer.Frame);
         Assert.Equal(9ul, pointer.Sequence);
         Assert.True(pointer.Bubbles);
@@ -103,23 +103,20 @@ public class UIEventWireDecoderTests
     {
         byte[] focusRecord = EventRecord(UIEventId.Focus, UIEventPhase.Start, UIActionPayloadKind.Focus, data =>
         {
-            WriteU32(data, 0, 1);
-            WriteU64(data, 8, 9);
-            WriteU32(data, 16, 2);
+            WriteU64(data, 0, EntityBits(9, 2));
         });
         var focus = Assert.IsType<FocusEvent>(UIWire.ReadEngineUIEvent(focusRecord, 1, 1));
         Assert.Equal("focus", focus.EventType);
-        Assert.Equal(new UIElementId(9, 2), focus.RelatedTarget);
+        Assert.Equal(MakeElement(9, 2), focus.RelatedTarget);
 
         byte[] toggleRecord = EventRecord(UIEventId.Popup, UIEventPhase.Start, UIActionPayloadKind.Popup, data =>
         {
-            WriteU64(data, UIAbi.UIActionPopup.popup, 14);
-            WriteU32(data, UIAbi.UIActionPopup.popup + 8, 3);
+            WriteU64(data, UIAbi.UIActionPopup.popup, EntityBits(14, 3));
             WriteU32(data, UIAbi.UIActionPopup.reason, (uint)UIPopupReason.Invoke);
         });
         var toggle = Assert.IsType<ToggleEvent>(UIWire.ReadEngineUIEvent(toggleRecord, 1, 2));
         Assert.Equal("toggle", toggle.EventType);
-        Assert.Equal(new UIElementId(14, 3), toggle.Popup);
+        Assert.Equal(MakeElement(14, 3), toggle.Popup);
         Assert.True(toggle.IsOpen);
         Assert.Equal(UIPopupReason.Invoke, toggle.Reason);
 
@@ -134,8 +131,7 @@ public class UIEventWireDecoderTests
 
         byte[] dragRecord = EventRecord(UIEventId.Drag, UIEventPhase.Start, UIActionPayloadKind.Drag, data =>
         {
-            WriteU64(data, UIAbi.UIActionDrag.source, 5);
-            WriteU32(data, UIAbi.UIActionDrag.source + 8, 1);
+            WriteU64(data, UIAbi.UIActionDrag.source, EntityBits(5, 1));
             WriteF32(data, UIAbi.UIActionDrag.facts + 20, 33.0f);
             WriteF32(data, UIAbi.UIActionDrag.facts + 24, 44.0f);
             WriteU32(data, UIAbi.UIActionDrag.value, (uint)UIValueKind.Integer);
@@ -143,7 +139,7 @@ public class UIEventWireDecoderTests
         });
         var drag = Assert.IsType<DragEvent>(UIWire.ReadEngineUIEvent(dragRecord, 1, 4));
         Assert.Equal("dragstart", drag.EventType);
-        Assert.Equal(new UIElementId(5, 1), drag.Source);
+        Assert.Equal(MakeElement(5, 1), drag.Source);
         Assert.Null(drag.DropTarget);
         Assert.Equal(33.0f, drag.ClientX);
         Assert.Equal(44.0f, drag.ClientY);
@@ -166,9 +162,7 @@ public class UIEventWireDecoderTests
         byte[] record = EventRecord(UIEventId.Click, UIEventPhase.End, UIActionPayloadKind.Pointer, _ => { });
         WriteU32(record, UIAbi.UIEventRecord.authored_id, 0);
         WriteU32(record, UIAbi.UIEventRecord.authored_id + 4, 11);
-        WriteU32(record, UIAbi.UIEventRecord.collection_view, 1);
-        WriteU64(record, UIAbi.UIEventRecord.collection_view + 8, 42);
-        WriteU32(record, UIAbi.UIEventRecord.collection_view + 16, 3);
+        WriteU64(record, UIAbi.UIEventRecord.collection_view, EntityBits(42, 3));
         WriteU32(record, UIAbi.UIEventRecord.collection_key, 1);
         WriteU32(record, UIAbi.UIEventRecord.collection_key + 8, (uint)UICollectionKeyKind.Text);
         WriteU32(record, UIAbi.UIEventRecord.collection_key + 24, 11);
@@ -176,7 +170,7 @@ public class UIEventWireDecoderTests
 
         UIEvent decoded = UIWire.ReadEngineUIEvent(Concat(record, context), 2, 5);
         Assert.Equal("field-value", decoded.AuthoredId);
-        Assert.Equal(new UIElementId(42, 3), decoded.CollectionView);
+        Assert.Equal(MakeElement(42, 3), decoded.CollectionView);
         Assert.Equal(new UICollectionKey(UICollectionKeyKind.Text, 0, "original-row"), decoded.CollectionKey);
 
         WriteU32(record, UIAbi.UIEventRecord.collection_key + 28, 4096);
@@ -233,7 +227,7 @@ public class UIEventWireDecoderTests
     {
         byte[] reset = EventRecord(UIEventId.Reset, UIEventPhase.End, UIActionPayloadKind.None, data =>
         {
-            data[119] = 1;
+            data[UIAbi.UIActionPayload.Size - UIAbi.UIActionPayload.Payload - 1] = 1;
         });
 
         Assert.Throws<InvalidDataException>(() => UIWire.ReadEngineUIEvent(reset, 1, 1));
@@ -263,11 +257,11 @@ public class UIEventWireDecoderTests
     }
 
     [Theory]
-    [InlineData(128, 0x7f800000u)]
-    [InlineData(136, 3u)]
-    [InlineData(140, 1u)]
-    [InlineData(264, 3u)]
-    [InlineData(268, 1u)]
+    [InlineData(112, 0x7f800000u)]
+    [InlineData(120, 3u)]
+    [InlineData(124, 1u)]
+    [InlineData(208, 3u)]
+    [InlineData(212, 1u)]
     public void InvalidWheelRecordsAreRejected(int offset, uint value)
     {
         byte[] record = EventRecord(UIEventId.Wheel, UIEventPhase.End, UIActionPayloadKind.Wheel, _ => { });
@@ -290,19 +284,21 @@ public class UIEventWireDecoderTests
     {
         byte[] record = new byte[EventBytes];
         WriteU64(record, UIAbi.UIEventRecord.window, 7);
-        WriteU64(record, UIAbi.UIEventRecord.source, 3);
-        WriteU32(record, UIAbi.UIEventRecord.source + 8, 1);
-        WriteU64(record, UIAbi.UIEventRecord.origin, 3);
-        WriteU32(record, UIAbi.UIEventRecord.origin + 8, 1);
+        WriteU64(record, UIAbi.UIEventRecord.source, EntityBits(3, 1));
+        WriteU64(record, UIAbi.UIEventRecord.origin, EntityBits(3, 1));
         WriteU32(record, UIAbi.UIEventRecord.@event, (uint)@event);
         WriteU32(record, UIAbi.UIEventRecord.phase, (uint)phase);
         WriteU32(record, UIAbi.UIEventRecord.payload, (uint)payloadKind);
         WriteU32(record, UIAbi.UIEventRecord.dispatch_phase, (uint)UIDispatchPhase.Target);
-        byte[] payload = new byte[120];
+        byte[] payload = new byte[UIAbi.UIActionPayload.Size - UIAbi.UIActionPayload.Payload];
         writePayload(payload);
         payload.CopyTo(record, UIAbi.UIEventRecord.payload + UIAbi.UIActionPayload.Payload);
         return record;
     }
+
+    private static ulong EntityBits(uint index, uint generation) => ((ulong)generation << 32) | index;
+
+    private static Element MakeElement(uint index, uint generation) => new(new Entity(EntityBits(index, generation)));
 
     private static byte[] Concat(byte[] record, byte[] arena)
     {

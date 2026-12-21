@@ -28,7 +28,7 @@ const INPUT: (UIEventId, UIEventPhase) = (UIEventId::Input, UIEventPhase::End);
 const CHANGE: (UIEventId, UIEventPhase) = (UIEventId::Change, UIEventPhase::End);
 const CANCEL: (UIEventId, UIEventPhase) = (UIEventId::Input, UIEventPhase::Cancel);
 
-fn page(native: Option<bool>) -> (World, acacia_core::Entity, u32, u32) {
+fn page(native: Option<bool>) -> (World, acacia_core::Entity, Entity, Entity) {
     let (mut world, canvas) = input_canvas(PAGE, 400, 400);
     if let Some(native) = native {
         let mut dialogs = WindowFileDialogs::default();
@@ -58,9 +58,10 @@ fn answer(
     route_frame(world);
 }
 
-fn files(world: &World, canvas: acacia_core::Entity, input: u32) -> Vec<PathBuf> {
+fn files(world: &World, canvas: acacia_core::Entity, input: Entity) -> Vec<PathBuf> {
     let store = world.resource::<UIDocumentStore>();
-    file::files(store.get(canvas).unwrap().view(), input).to_vec()
+    let views = UIWorldViews::new(world);
+    file::files(views.tree(store.get(canvas).unwrap()), input).to_vec()
 }
 
 fn chosen(names: &[&str]) -> Option<Vec<PathBuf>> {
@@ -179,18 +180,19 @@ fn dialog_answers_dispatch_input_change_and_cancel_in_the_receiving_pass() {
     }
     let (mut world, canvas, one, _) = page(Some(true));
     let seen = Arc::new(Mutex::new(Vec::new()));
-    let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
-    for event_type in ["input", "change", "cancel"] {
-        let options = UIListenerOptions {
-            capture: false.into(),
-            passive: true.into(),
-            once: false.into(),
-        };
-        let observe = Arc::new(Observe(seen.clone()));
-        state
-            .add_event_listener(state.identify(one), event_type, options, observe)
-            .unwrap();
-    }
+    with_canvas_mut(&mut world, canvas, |world, state| {
+        for event_type in ["input", "change", "cancel"] {
+            let options = UIListenerOptions {
+                capture: false.into(),
+                passive: true.into(),
+                once: false.into(),
+            };
+            let observe = Arc::new(Observe(seen.clone()));
+            state
+                .add_event_listener(world, one, event_type, options, observe)
+                .unwrap();
+        }
+    });
 
     click_at(&mut world, ON_ONE);
     let request = requests(&mut world).remove(0);

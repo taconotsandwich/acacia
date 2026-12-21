@@ -1,6 +1,6 @@
 use super::*;
 use acacia_api_desc::EditorIcons;
-use acacia_ui_api::UIElementId;
+use acacia_core::Entity;
 
 pub(super) fn fixture_icon(
     icon: &'static str,
@@ -31,26 +31,28 @@ pub(super) fn fixture_icon(
     (temp, app, thread, entity)
 }
 
-pub(super) fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> UIElementId {
+pub(super) fn item(app: &App, entity: Entity, view: &str, key: &str, local: &str) -> Entity {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
-            document.element_handle(view).unwrap(),
+            &app.world,
+            document.element_handle(&app.world, view).unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap_or_else(|| panic!("missing icon element {view}/{key}/{local}"))
 }
 
-pub(super) fn assert_icon(app: &App, entity: acacia_core::Entity, element: UIElementId, name: &str, size: f32) {
+pub(super) fn assert_icon(app: &App, entity: Entity, element: Entity, name: &str, size: f32) {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let node = document.resolve(element).unwrap();
-    assert!(document.view().classes(node).iter().any(|class| class == name));
+    let node = document.resolve(&app.world, element).unwrap();
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    let view = views.tree(document);
+    assert!(view.classes(node).iter().any(|class| class == name));
     assert_ne!(
-        document
-            .style(node)
+        view.style(node)
             .background_image
             .first()
             .unwrap_or(&acacia_ui_style::BackgroundImage::None),

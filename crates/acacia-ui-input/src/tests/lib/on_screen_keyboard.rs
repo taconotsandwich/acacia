@@ -36,14 +36,9 @@ fn html_input_attributes_map_to_window_text_input_purpose() {
 
     for (selector, expected_win) in cases {
         let node = node_index(&world, entity, selector);
-        let elem = self::canvas(&world, entity).identify(node);
-        acacia_ui_mount::try_presentation_focus(
-            world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
-            None,
-            entity,
-            elem,
-        )
-        .unwrap();
+        with_canvas_mut(&mut world, entity, |world, state| {
+            acacia_ui_mount::try_presentation_focus(world, state, None, entity, node).unwrap();
+        });
         drive_window_pointer(&mut world, [0.0, 0.0], &[]);
         step_ui_input(&mut world);
         assert_eq!(
@@ -132,14 +127,9 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
 
     let hud = node_index(&world, base, "#hud");
     let email = node_index(&world, base, "#email");
-    let email_elem = self::canvas(&world, base).identify(email);
-    acacia_ui_mount::try_presentation_focus(
-        world.resource_mut::<UIDocumentStore>().get_mut(base).unwrap(),
-        None,
-        base,
-        email_elem,
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, base, |world, state| {
+        acacia_ui_mount::try_presentation_focus(world, state, None, base, email).unwrap();
+    });
     publish_ui_context_claims(&mut world);
 
     let send_gamepad_button = |world: &mut World, control: &'static str| {
@@ -195,7 +185,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     ui_css_restyle_system(&mut world);
     ui_style_resolution_system(&mut world);
     assert_eq!(
-        self::canvas(&world, base).style(hud).padding.bottom,
+        self::canvas(&world, base).style(&world, hud).padding.bottom,
         acacia_ui_style::LengthPercentage::Px(crate::osk::OSK_KEYBOARD_INSET_HEIGHT)
     );
 
@@ -203,15 +193,15 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
         .resource::<UIOnScreenKeyboard>()
         .active_canvas(PRIMARY_WINDOW_ID)
         .expect("OSK canvas spawned");
-    assert!(
-        self::canvas(&world, osk_canvas)
-            .dom()
-            .nodes
-            .iter()
-            .enumerate()
-            .any(|(i, _)| self::canvas(&world, osk_canvas).view().value(i as u32, "acacia-osk-key") == Some("char:@")),
-        "email layout exposes '@' key"
-    );
+    {
+        let st = self::canvas(&world, osk_canvas);
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&st);
+        assert!(
+            view.pre_order().any(|n| view.value(n, "acacia-osk-key") == Some("char:@")),
+            "email layout exposes '@' key"
+        );
+    }
 
     // 4. UI/Navigate Right + UI/Submit activates 'w' on the OSK layout.
     send_gamepad_button(&mut world, "Gamepad/DpadRight");
@@ -225,9 +215,11 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "shift");
     {
         let st = self::canvas(&world, osk_canvas);
-        let q_upper = (0..st.node_count()).any(|i| {
-            st.view().value(i as u32, "acacia-osk-key") == Some("char:Q")
-                && st.direct_text_content(i as u32).as_deref() == Some("Q")
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&st);
+        let q_upper = view.pre_order().any(|n| {
+            view.value(n, "acacia-osk-key") == Some("char:Q")
+                && st.direct_text_content(&world, n).as_deref() == Some("Q")
         });
         assert!(q_upper, "shift updates alpha slot keys and labels to uppercase");
     }
@@ -235,13 +227,15 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "symbols");
     {
         let st = self::canvas(&world, osk_canvas);
-        let first_symbol = (0..st.node_count()).any(|i| {
-            st.view().value(i as u32, "acacia-osk-key") == Some("char:1")
-                && st.direct_text_content(i as u32).as_deref() == Some("1")
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&st);
+        let first_symbol = view.pre_order().any(|n| {
+            view.value(n, "acacia-osk-key") == Some("char:1")
+                && st.direct_text_content(&world, n).as_deref() == Some("1")
         });
-        let toggle_abc = (0..st.node_count()).any(|i| {
-            st.view().value(i as u32, "acacia-osk-key") == Some("symbols")
-                && st.direct_text_content(i as u32).as_deref() == Some("ABC")
+        let toggle_abc = view.pre_order().any(|n| {
+            view.value(n, "acacia-osk-key") == Some("symbols")
+                && st.direct_text_content(&world, n).as_deref() == Some("ABC")
         });
         assert!(first_symbol, "symbols switches alpha slots to symbol bank");
         assert!(toggle_abc, "symbols toggles its own key label to ABC");
@@ -258,7 +252,10 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "done");
     assert!(!world.resource::<UIOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
     assert_eq!(world.resource::<acacia_window::WindowState>().keyboard_inset_bottom, 0.0);
-    assert_eq!(self::canvas(&world, base).direct_text_content(email).as_deref(), Some("aw@y"));
+    assert_eq!(
+        self::canvas(&world, base).direct_text_content(&world, email).as_deref(),
+        Some("aw@y")
+    );
     assert_eq!(focused(&world, base), Some(email));
     assert!(frame_kinds(&world).contains(&(UIEventId::Submit, UIEventPhase::End)));
 
@@ -266,20 +263,15 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     ui_css_restyle_system(&mut world);
     ui_style_resolution_system(&mut world);
     assert_eq!(
-        self::canvas(&world, base).style(hud).padding.bottom,
+        self::canvas(&world, base).style(&world, hud).padding.bottom,
         acacia_ui_style::LengthPercentage::Px(0.0)
     );
 
     // 5. Open on Password field, type character (draft masked in preview), then Cancel via UI/Cancel.
     let pw = node_index(&world, base, "#pw");
-    let pw_elem = self::canvas(&world, base).identify(pw);
-    acacia_ui_mount::try_presentation_focus(
-        world.resource_mut::<UIDocumentStore>().get_mut(base).unwrap(),
-        None,
-        base,
-        pw_elem,
-    )
-    .unwrap();
+    with_canvas_mut(&mut world, base, |world, state| {
+        acacia_ui_mount::try_presentation_focus(world, state, None, base, pw).unwrap();
+    });
     publish_ui_context_claims(&mut world);
     send_gamepad_button(&mut world, "Gamepad/South");
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "char:z");
@@ -289,12 +281,17 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
         .unwrap();
     let draft_node = node_index(&world, pw_osk_canvas, "#osk-draft");
     assert_eq!(
-        self::canvas(&world, pw_osk_canvas).direct_text_content(draft_node).as_deref(),
+        self::canvas(&world, pw_osk_canvas)
+            .direct_text_content(&world, draft_node)
+            .as_deref(),
         Some("*****")
     );
     send_gamepad_button(&mut world, "Gamepad/East");
     assert!(!world.resource::<UIOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
-    assert_eq!(self::canvas(&world, base).direct_text_content(pw).as_deref(), Some("init"));
+    assert_eq!(
+        self::canvas(&world, base).direct_text_content(&world, pw).as_deref(),
+        Some("init")
+    );
     assert_eq!(focused(&world, base), Some(pw));
 
     // 6. Verify purpose-tailored layouts (Number excludes '@', Decimal has '.', Phone has '#', Url has '/').
@@ -305,29 +302,28 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
         ("#url", "char:/", None),
     ] {
         let node = node_index(&world, base, selector);
-        let elem = self::canvas(&world, base).identify(node);
-        acacia_ui_mount::try_presentation_focus(
-            world.resource_mut::<UIDocumentStore>().get_mut(base).unwrap(),
-            None,
-            base,
-            elem,
-        )
-        .unwrap();
+        with_canvas_mut(&mut world, base, |world, state| {
+            acacia_ui_mount::try_presentation_focus(world, state, None, base, node).unwrap();
+        });
         publish_ui_context_claims(&mut world);
         send_gamepad_button(&mut world, "Gamepad/South");
         let c = world
             .resource::<UIOnScreenKeyboard>()
             .active_canvas(PRIMARY_WINDOW_ID)
             .unwrap();
-        let st = self::canvas(&world, c);
-        let has_key = |k: &str| {
-            (0..st.node_count()).any(|i| st.view().value(i as u32, "acacia-osk-key") == Some(k))
-        };
-        assert!(has_key(expected_key), "layout for {selector} must include {expected_key}");
-        if let Some(forbidden) = forbidden_key {
-            assert!(!has_key(forbidden), "layout for {selector} must not include {forbidden}");
+        {
+            let st = self::canvas(&world, c);
+            let views = UIWorldViews::new(&world);
+            let view = views.tree(&st);
+            let has_key = |k: &str| view.pre_order().any(|n| view.value(n, "acacia-osk-key") == Some(k));
+            assert!(has_key(expected_key), "layout for {selector} must include {expected_key}");
+            if let Some(forbidden) = forbidden_key {
+                assert!(
+                    !has_key(forbidden),
+                    "layout for {selector} must not include {forbidden}"
+                );
+            }
         }
-        drop(st);
         crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "cancel");
     }
 }

@@ -8,15 +8,16 @@ pub fn move_focus(
     world: &mut World,
     canvas: acacia_core::Entity,
     direction: acacia_ui_api::UIFocusDirection,
-) -> Option<acacia_ui_api::UIElementId> {
-    let resources = world.resources();
-    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
-    let mut store = resources
-        .borrow_mut::<UIDocumentStore>()
-        .expect("the world should hold a document store");
-    let state = store.get_mut(canvas).expect("the canvas is mounted");
-    crate::move_presentation_focus(state, stream.as_mut(), canvas, direction)
+) -> Option<acacia_core::Entity> {
+    with_canvas_mut(world, canvas, |world, state| {
+        crate::systems::layout::with_optional_resource::<acacia_events::EngineEventQueue, _>(
+            world,
+            |world, stream_queue| {
+                let mut stream = stream_queue.map(crate::action_events::UIActionSink::new);
+                crate::move_presentation_focus(world, state, stream.as_mut(), canvas, direction)
+            },
+        )
+    })
 }
 
 /// Walk `directions` through the presentation surface, reporting where focus
@@ -25,7 +26,7 @@ pub fn walk_by_name(
     world: &mut World,
     canvas: acacia_core::Entity,
     directions: &[acacia_ui_api::UIFocusDirection],
-) -> Vec<Option<u32>> {
+) -> Vec<Option<acacia_core::Entity>> {
     directions
         .iter()
         .map(|&direction| {

@@ -23,7 +23,7 @@ use crate::authoring::{VFX_ATTRIBUTES, VFX_RUNTIME_EXTENSION, vfx_authoring_frag
 struct VfxUIScratch {
     targets: HashMap<Entity, u64>,
     camera_name: String,
-    warned_refusals: HashMap<(Entity, u64, u32), u64>,
+    warned_refusals: HashMap<(Entity, Entity), u64>,
 }
 
 impl Resource for VfxUIScratch {}
@@ -47,9 +47,7 @@ impl UIMountedExtension for VfxUIExtension {
     fn on_unmount(&self, frame: &mut UIExtensionFrame<'_>, element: UIExtensionElement) {
         let _ = frame.set_element_image(element, None);
         if let Some(scratch) = frame.world.get_resource_mut::<VfxUIScratch>() {
-            scratch
-                .warned_refusals
-                .remove(&(element.canvas, element.element.slot, element.element.generation));
+            scratch.warned_refusals.remove(&(element.canvas, element.element));
         }
     }
 
@@ -68,20 +66,23 @@ impl UIMountedExtension for VfxUIExtension {
             let Some(element) = frame.elements.get(index) else {
                 continue;
             };
-            let visible = frame
-                .elements
-                .picture_is_visible(element, frame.world.get_resource::<acacia_window::Windows>().as_deref())
-                .unwrap_or(false);
+            let visible = {
+                let windows = frame.world.get_resource::<acacia_window::Windows>();
+                frame
+                    .elements
+                    .picture_is_visible(frame.world, element, windows.as_deref())
+                    .unwrap_or(false)
+            };
             scratch.camera_name.clear();
-            if let Ok(Some(camera)) = frame.elements.value(element, "camera") {
-                scratch.camera_name.push_str(camera);
+            if let Ok(Some(camera)) = frame.elements.value(frame.world, element, "camera") {
+                scratch.camera_name.push_str(&camera);
             }
             let target_bits = if visible {
                 resolve_camera_target(frame.world, &scratch.targets, &scratch.camera_name)
             } else {
                 None
             };
-            let key = (element.canvas, element.element.slot, element.element.generation);
+            let key = (element.canvas, element.element);
             match frame.set_element_image(element, target_bits.map(UIElementImage::RenderTexture)) {
                 Ok(()) => {
                     scratch.warned_refusals.remove(&key);

@@ -15,11 +15,11 @@ const DIRECT_DOC: &str = concat!(
 
 /// The property value one direct read of `property` on `element` answers,
 /// with the answer it lives in.
-fn direct_read(world: &World, element: UIElementId, property: UIPropertyId) -> (Vec<u8>, UIPropertyValueData) {
+fn direct_read(world: &mut World, element: Entity, property: UIPropertyId) -> (Vec<u8>, UIPropertyValueData) {
     let read = batch(|_| {
         vec![UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
             command: UICommandId::new(1),
-            element,
+            element: entity_to_u64(element),
             property,
         })]
     });
@@ -37,10 +37,10 @@ fn direct_read(world: &World, element: UIElementId, property: UIPropertyId) -> (
 
 #[test]
 fn a_direct_answer_owns_the_text_it_carries() {
-    let (world, canvas) = world(DIRECT_DOC);
+    let (mut world, canvas) = world(DIRECT_DOC);
     let note = element(&world, canvas, "note");
 
-    let (answer, value) = direct_read(&world, note, UIPropertyId::TEXT);
+    let (answer, value) = direct_read(&mut world, note, UIPropertyId::TEXT);
     let UIPropertyValueData::String(text) = value else {
         panic!("text reads as a string");
     };
@@ -67,7 +67,7 @@ fn a_direct_answer_owns_the_selected_keys_and_their_text() {
     });
     frame(&mut world);
 
-    let (answer, value) = direct_read(&world, tags, UIPropertyId::SELECTED_KEYS);
+    let (answer, value) = direct_read(&mut world, tags, UIPropertyId::SELECTED_KEYS);
     let UIPropertyValueData::CollectionKeyList(keys) = value else {
         panic!("selected keys read as a collection key list, got {value:?}");
     };
@@ -80,7 +80,7 @@ fn a_direct_answer_owns_the_selected_keys_and_their_text() {
 
 #[test]
 fn control_property_commands_refuse_css_longhands_and_bind_only_state() {
-    let (world, canvas) = world(DIRECT_DOC);
+    let (mut world, canvas) = world(DIRECT_DOC);
     let note = element(&world, canvas, "note");
     let opacity = acacia_ui_style::longhand_id("opacity").expect("opacity is a canonical longhand");
 
@@ -88,29 +88,29 @@ fn control_property_commands_refuse_css_longhands_and_bind_only_state() {
         vec![
             UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
                 command: UICommandId::new(1),
-                element: note,
+                element: entity_to_u64(note),
                 property: opacity,
             }),
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(2),
-                element: note,
+                element: entity_to_u64(note),
                 property: opacity,
                 value: UIPropertyValue::new(UIPropertyValueData::Number(0.5)),
             }),
             UIPresentationCommandData::ClearControlProperty(UICommandTargetProperty {
                 command: UICommandId::new(3),
-                element: note,
+                element: entity_to_u64(note),
                 property: opacity,
             }),
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(4),
-                element: note,
+                element: entity_to_u64(note),
                 property: UIPropertyId::STROKE_WIDTH,
                 value: UIPropertyValue::new(UIPropertyValueData::Number(2.0)),
             }),
         ]
     });
-    let answer = execute_presentation_message(&world, &run, &mut |_| None).expect("the batch decodes");
+    let answer = execute_presentation_message(&mut world, &run, &mut |_| None).expect("the batch decodes");
     let message = UIMessage::parse(&answer).expect("the answer is a message");
     let root: UIDirectResult = message.root().expect("a direct result");
     let results: Vec<_> = message.list(root.results).expect("results decode");
@@ -122,10 +122,10 @@ fn control_property_commands_refuse_css_longhands_and_bind_only_state() {
 
 #[test]
 fn a_color_input_reads_and_takes_its_value_as_a_colour_string() {
-    let (world, canvas) = world(r##"<!DOCTYPE html>
+    let (mut world, canvas) = world(r##"<!DOCTYPE html>
 <html><body><input type="color" id="tint" value="#00FF00"></body></html>"##);
     let tint = element(&world, canvas, "tint");
-    let read = |world: &World| {
+    let read = |world: &mut World| {
         let (answer, value) = direct_read(world, tint, UIPropertyId::VALUE);
         let UIPropertyValueData::String(text) = value else {
             panic!("a color input's value reads as a string, got {value:?}");
@@ -133,32 +133,32 @@ fn a_color_input_reads_and_takes_its_value_as_a_colour_string() {
         let message = UIMessage::parse(&answer).expect("the answer is a message");
         message.string(text).expect("the text is in the answer").to_owned()
     };
-    assert_eq!(read(&world), "#00ff00", "the value it was written with, sanitized");
+    assert_eq!(read(&mut world), "#00ff00", "the value it was written with, sanitized");
 
     let run = batch(|writer| {
         let text = writer.push_str("rgb(0 0 255)").unwrap();
         vec![
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(1),
-                element: tint,
+                element: entity_to_u64(tint),
                 property: UIPropertyId::VALUE,
                 value: UIPropertyValue::new(UIPropertyValueData::String(text)),
             }),
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(2),
-                element: tint,
+                element: entity_to_u64(tint),
                 property: UIPropertyId::VALUE,
                 value: UIPropertyValue::new(UIPropertyValueData::Number(0.5)),
             }),
         ]
     });
-    let answer = execute_presentation_message(&world, &run, &mut |_| None).expect("the batch decodes");
+    let answer = execute_presentation_message(&mut world, &run, &mut |_| None).expect("the batch decodes");
     let message = UIMessage::parse(&answer).expect("the answer is a message");
     let root: UIDirectResult = message.root().expect("a direct result");
     let results: Vec<_> = message.list(root.results).expect("results decode");
     assert_eq!(results[0].error.get(), None);
     assert!(results[1].error.get().is_some(), "a colour is no number");
-    assert_eq!(read(&world), "#0000ff");
+    assert_eq!(read(&mut world), "#0000ff");
 }
 
 #[test]
@@ -168,14 +168,14 @@ fn a_file_input_reads_its_files_as_path_keys_and_takes_only_an_empty_value() {
         r#"<div id="card"></div></body></html>"#,
     ));
     let [upload, card] = ["upload", "card"].map(|id| element(&world, canvas, id));
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(canvas).expect("the canvas is mounted");
-        let node = acacia_ui_mount::presentation::element_of(state, upload).expect("the input is mounted");
+    acacia_ui_mount::test_support::systems::with_canvas_mut(&mut world, canvas, |world, state| {
+        let node = acacia_ui_mount::presentation::element_of(world, state, upload).expect("the input is mounted");
         let chosen = vec!["/docs/one.txt".into(), "/docs/two.txt".into()];
-        assert!(acacia_ui_mount::systems::controls::file::choose(state, node, chosen));
-    }
-    let files = |world: &World| {
+        assert!(acacia_ui_mount::systems::controls::file::choose(
+            world, state, node, chosen
+        ));
+    });
+    let files = |world: &mut World| {
         let (answer, value) = direct_read(world, upload, UIPropertyId::FILES);
         let UIPropertyValueData::CollectionKeyList(keys) = value else {
             panic!("files read as a collection key list, got {value:?}");
@@ -186,7 +186,7 @@ fn a_file_input_reads_its_files_as_path_keys_and_takes_only_an_empty_value() {
             .map(|key| message.string(key.text).expect("each key is a path").to_owned())
             .collect::<Vec<_>>()
     };
-    assert_eq!(files(&world), ["/docs/one.txt", "/docs/two.txt"]);
+    assert_eq!(files(&mut world), ["/docs/one.txt", "/docs/two.txt"]);
     let queued = queue(&mut world, |commands| commands.get_files(upload));
     let Ok(UIPresentationCommandData::ReadControlProperty(read)) =
         world.resource::<UIPresentationCommands>().commands()[0].data()
@@ -194,7 +194,7 @@ fn a_file_input_reads_its_files_as_path_keys_and_takes_only_an_empty_value() {
         panic!("get_files queues a property read");
     };
     assert_eq!((read.command, read.property), (queued, UIPropertyId::FILES));
-    let (answer, value) = direct_read(&world, upload, UIPropertyId::VALUE);
+    let (answer, value) = direct_read(&mut world, upload, UIPropertyId::VALUE);
     let UIPropertyValueData::String(text) = value else {
         panic!("a file input's value reads as a string, got {value:?}");
     };
@@ -204,10 +204,10 @@ fn a_file_input_reads_its_files_as_path_keys_and_takes_only_an_empty_value() {
     let run = batch(|writer| {
         let named = writer.push_str("C:\\fakepath\\three.txt").unwrap();
         let empty = writer.push_str("").unwrap();
-        let write = |command: u64, element: UIElementId, text| {
+        let write = |command: u64, element: Entity, text| {
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(command),
-                element,
+                element: entity_to_u64(element),
                 property: UIPropertyId::VALUE,
                 value: UIPropertyValue::new(UIPropertyValueData::String(text)),
             })
@@ -215,14 +215,14 @@ fn a_file_input_reads_its_files_as_path_keys_and_takes_only_an_empty_value() {
         vec![
             UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
                 command: UICommandId::new(1),
-                element: card,
+                element: entity_to_u64(card),
                 property: UIPropertyId::FILES,
             }),
             write(2, upload, named),
             write(3, upload, empty),
         ]
     });
-    let answer = execute_presentation_message(&world, &run, &mut |_| None).expect("the batch decodes");
+    let answer = execute_presentation_message(&mut world, &run, &mut |_| None).expect("the batch decodes");
     let message = UIMessage::parse(&answer).expect("the answer is a message");
     let root: UIDirectResult = message.root().expect("a direct result");
     let results: Vec<_> = message.list(root.results).expect("results decode");
@@ -233,12 +233,12 @@ fn a_file_input_reads_its_files_as_path_keys_and_takes_only_an_empty_value() {
         "a script names no file to hold"
     );
     assert_eq!(results[2].error.get(), None);
-    assert!(files(&world).is_empty(), "the empty string empties it");
+    assert!(files(&mut world).is_empty(), "the empty string empties it");
 }
 
 #[test]
 fn a_direct_find_all_answer_owns_the_matched_element_list() {
-    let (world, canvas) = world(concat!(
+    let (mut world, canvas) = world(concat!(
         r#"<!DOCTYPE html><html><body>"#,
         r#"<label id="first" class="tag">one</label>"#,
         r#"<label id="second" class="tag">two</label>"#,
@@ -256,7 +256,7 @@ fn a_direct_find_all_answer_owns_the_matched_element_list() {
             selector,
         })]
     });
-    let answer = execute_presentation_message(&world, &run, &mut |_| None).expect("the batch decodes");
+    let answer = execute_presentation_message(&mut world, &run, &mut |_| None).expect("the batch decodes");
     let message = UIMessage::parse(&answer).expect("the answer is a message");
     let root: UIDirectResult = message.root().expect("a direct result");
     let results: Vec<_> = message.list(root.results).expect("results decode");
@@ -264,13 +264,13 @@ fn a_direct_find_all_answer_owns_the_matched_element_list() {
     let UICommandResultValueData::Elements(list) = results[0].value.data().expect("value decodes") else {
         panic!("find_all answers an element list");
     };
-    let found: Vec<UIElementId> = message.list(list).expect("elements are in the answer itself");
-    assert_eq!(found, [first, second]);
+    let found: Vec<u64> = message.list(list).expect("elements are in the answer itself");
+    assert_eq!(found, [entity_to_u64(first), entity_to_u64(second)]);
 }
 
 #[test]
 fn a_text_input_writes_its_value_as_a_string_while_a_non_text_control_refuses_it() {
-    let (world, canvas) = world(concat!(
+    let (mut world, canvas) = world(concat!(
         r#"<!DOCTYPE html><html><body><input type="text" id="field" value="old">"#,
         r#"<div id="card"></div></body></html>"#,
     ));
@@ -279,24 +279,24 @@ fn a_text_input_writes_its_value_as_a_string_while_a_non_text_control_refuses_it
     let run = batch(|writer| {
         let updated = writer.push_str("updated").unwrap();
         let rejected = writer.push_str("nope").unwrap();
-        let write = |command: u64, element: UIElementId, text| {
+        let write = |command: u64, element: Entity, text| {
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command: UICommandId::new(command),
-                element,
+                element: entity_to_u64(element),
                 property: UIPropertyId::VALUE,
                 value: UIPropertyValue::new(UIPropertyValueData::String(text)),
             })
         };
         vec![write(1, field, updated), write(2, card, rejected)]
     });
-    let answer = execute_presentation_message(&world, &run, &mut |_| None).expect("the batch decodes");
+    let answer = execute_presentation_message(&mut world, &run, &mut |_| None).expect("the batch decodes");
     let message = UIMessage::parse(&answer).expect("the answer is a message");
     let root: UIDirectResult = message.root().expect("a direct result");
     let results: Vec<_> = message.list(root.results).expect("results decode");
     assert_eq!(results[0].error.get(), None);
     assert_eq!(results[1].error.get(), Some(UICommandError::WrongValueKind));
 
-    let (read_answer, value) = direct_read(&world, field, UIPropertyId::VALUE);
+    let (read_answer, value) = direct_read(&mut world, field, UIPropertyId::VALUE);
     let UIPropertyValueData::String(text) = value else {
         panic!("a text input's value reads as a string, got {value:?}");
     };

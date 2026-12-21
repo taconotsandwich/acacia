@@ -2,6 +2,7 @@
 //! `:dir()` matches, and what the user-agent sheet sets `direction` from, so
 //! the selector and the box layout reads agree on one answer.
 
+use acacia_core::Entity;
 use acacia_text::Direction;
 
 use super::DomAccess;
@@ -28,7 +29,7 @@ enum DirState {
 /// The state `node`'s `dir` attribute is in: one of its keywords, matched
 /// ASCII case-insensitively, or `None` when it is missing or says anything
 /// else.
-fn dir_state(dom: &dyn DomAccess, node: u32) -> Option<DirState> {
+fn dir_state(dom: &dyn DomAccess, node: Entity) -> Option<DirState> {
     let value = dom.attribute(node, DIR_ATTRIBUTE)?;
     [("ltr", DirState::Ltr), ("rtl", DirState::Rtl), ("auto", DirState::Auto)]
         .into_iter()
@@ -39,7 +40,7 @@ fn dir_state(dom: &dyn DomAccess, node: u32) -> Option<DirState> {
 /// element around it (HTML "auto directionality"): it does unless `node` is a
 /// `bdi`, `script`, `style` or `textarea`, or its `dir` states a direction or
 /// `auto` of its own.
-pub fn participates_in_auto_directionality(dom: &dyn DomAccess, node: u32) -> bool {
+pub fn participates_in_auto_directionality(dom: &dyn DomAccess, node: Entity) -> bool {
     let tag = dom.tag(node);
     !SKIPPED_TAGS.iter().any(|skipped| tag.eq_ignore_ascii_case(skipped)) && dir_state(dom, node).is_none()
 }
@@ -48,7 +49,7 @@ pub fn participates_in_auto_directionality(dom: &dyn DomAccess, node: u32) -> bo
 /// for `dir=auto`, and for a `bdi` whose `dir` states nothing, the direction
 /// [`DomAccess::auto_directionality`] finds in its text, left to right when it
 /// finds none; otherwise its parent's, and left to right at the root.
-pub(crate) fn directionality(dom: &dyn DomAccess, node: u32) -> Direction {
+pub(crate) fn directionality(dom: &dyn DomAccess, node: Entity) -> Direction {
     let mut current = node;
     loop {
         match dir_state(dom, current) {
@@ -64,7 +65,7 @@ pub(crate) fn directionality(dom: &dyn DomAccess, node: u32) -> Direction {
     }
 }
 
-fn automatic(dom: &dyn DomAccess, node: u32) -> Direction {
+fn automatic(dom: &dyn DomAccess, node: Entity) -> Direction {
     dom.auto_directionality(node).unwrap_or(Direction::Ltr)
 }
 

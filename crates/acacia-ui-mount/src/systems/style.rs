@@ -9,7 +9,6 @@ pub(crate) use structure::restyle_structural_readers;
 use acacia_core::{ClockId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
-use acacia_ui_api::UIElementId;
 use acacia_ui_api::motion::{UIKeyframeTrackInput, UIMotionHost, UIMotionPort, UITransitionCandidate};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
@@ -22,18 +21,14 @@ use restyle::{
     restyle_custom_property_readers, restyle_inherited_font_size, restyle_root_font_readers, restyle_surface_readers,
 };
 
+use crate::components::{SelectionStyle, UIComputedStyle, UIElement, UILayoutState, UIPartStyles};
 use crate::containers::Containers;
 use crate::css_loader::CascadingStyleSheets;
-use crate::mounted::{MountedUIInstance, SelectionStyle, UIDocumentStore};
+use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order, ui_children};
+use crate::mounted::{MountedUIInstance, UIDocumentStore};
 
 /// What the surface reports about how a document is being read, beyond the box
-/// it is laid out in: how it is pointed at, and whether less motion was asked
-/// for.
-///
-/// No window system this engine runs on answers all of it, and none answers
-/// any of it the same way, so it is stated once here and every canvas reads
-/// the same answer. The defaults are the ones CSS states for a surface that
-/// says nothing: a fine pointer that can hover, and motion as authored.
+/// it is laid out in.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct UIMediaPreferences {
     /// What the reader points with.
@@ -53,15 +48,6 @@ fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
     drained.append(source);
     drained
 }
-
-// ---------------------------------------------------------------------------
-// External stylesheet loading: request `.css` assets referenced by `<link>`
-// tags, then restyle the canvas once they arrive.
-//
-// Scene activation preloads authored references. Authoring views and documents
-// mounted explicitly at runtime still load progressively here. A linked sheet
-// cascades at its `<link>`'s place among the inline styles, as in a browser.
-// ---------------------------------------------------------------------------
 
 /// Request `CascadingStyleSheets` loads for any pending css keys on each canvas.
 pub fn ui_css_load_system(world: &mut World) {
@@ -113,19 +99,12 @@ pub fn ui_css_load_system(world: &mut World) {
 }
 
 /// Poll requested external stylesheet handles; place loaded sheets in the
-/// canvas cascade, each at its link's place, and mark the tree STYLE_DIRTY so
-/// styles re-resolve. Loaded handles remain bound so reload events can replace
-/// their mounted clone in place; failed or missing handles are dropped and any
-/// mounted clone is removed from the cascade.
+/// canvas cascade and mark the tree `STYLE_DIRTY`.
 pub fn ui_css_restyle_system(world: &mut World) {
     let reloaded_assets = super::canvas_sync::reloaded_asset_ids(world);
-    let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
-        return;
-    };
-
-    for (_entity, state) in store.iter_mut() {
+    UIDocumentStore::for_each_instance_mut(world, |world, _entity, state| {
         if state.css_handles.is_empty() {
-            continue;
+            return;
         }
 
         let mut restyled = false;
@@ -155,9 +134,6 @@ pub fn ui_css_restyle_system(world: &mut World) {
                         });
                         restyled = true;
                     }
-                    // Keep the handle: its shared asset slot is updated by hot
-                    // reload, and the event above tells us when to refresh the
-                    // cloned stylesheet mounted in this canvas.
                     i += 1;
                 }
                 acacia_core::AssetState::Failed | acacia_core::AssetState::Missing => {
@@ -178,11 +154,9 @@ pub fn ui_css_restyle_system(world: &mut World) {
         if restyled {
             state.place_external_stylesheets();
             let root = state.root();
-            if let Some(mut live) = state.live_node_mut(root) {
-                live.mark_dirty(DirtyFlags::STYLE_DIRTY);
-            }
+            state.mark_dirty_slot(world, root, DirtyFlags::STYLE_DIRTY);
         }
-    }
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -190,7 +164,7 @@ pub fn ui_css_restyle_system(world: &mut World) {
 // ---------------------------------------------------------------------------
 
 pub(crate) struct ElementMotionUpdate {
-    pub element: UIElementId,
+    pub element: Entity,
     pub check_transitions: bool,
     pub transitions: Vec<UITransitionCandidate>,
     pub animations: Vec<UIKeyframeTrackInput>,
@@ -200,7 +174,7 @@ pub(crate) struct CanvasMotionBatch {
     pub canvas: Entity,
     pub clock: ClockId,
     pub reduced_motion: bool,
-    pub active_transition_elements: Vec<UIElementId>,
+    pub active_transition_elements: Vec<Entity>,
     pub elements: Vec<ElementMotionUpdate>,
 }
 
@@ -279,45 +253,29 @@ pub fn ui_style_resolution_system(world: &mut World) {
         .get_resource::<UIMediaPreferences>()
         .map_or_else(UIMediaPreferences::default, |preferences| *preferences);
     let (host, mut motion_batches) = begin_motion_batches(world, preferences);
+    let frame_context = super::ui_frame_context(world).clone();
+    let fonts = world
+        .get_resource::<acacia_text::FontSystem>()
+        .map(|fonts| fonts.metrics_source());
 
-    {
-        let frame_context = super::ui_frame_context(world);
-        let resources = world.resources();
-        // `ch` and `ex` are measured in the fonts the text system holds, taken
-        // once a frame so every style resolved before the next one agrees.
-        let fonts = resources
-            .borrow::<acacia_text::FontSystem>()
-            .map(|fonts| fonts.metrics_source());
-        let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
-            return;
-        };
-        for (&entity, state) in store.iter_mut() {
-            if let Some(fonts) = &fonts {
-                restyle_font_metric_readers(state, fonts);
-            }
-            // A canvas whose viewport is not known yet is laid out in nothing, and
-            // hundredths of nothing are nothing. The size is recorded either way,
-            // so the values that read it are resolved again once it is known.
-            state.settle_layout_structure();
-            let media = media_for_canvas(state, &frame_context, preferences);
-            if let Some(batch) = motion_batches.iter_mut().find(|batch| batch.canvas == entity) {
-                batch.clock = state.clock;
-                batch.reduced_motion = media.reduced_motion;
-                resolve_styles_with_motion(state, media, Some(batch));
-            } else {
-                resolve_styles_with_motion(state, media, None);
-            }
+    UIDocumentStore::for_each_instance_mut(world, |world, entity, state| {
+        if let Some(fonts) = &fonts {
+            restyle_font_metric_readers(world, state, fonts);
         }
-    }
+        let media = media_for_canvas(state, &frame_context, preferences);
+        if let Some(batch) = motion_batches.iter_mut().find(|batch| batch.canvas == entity) {
+            batch.clock = state.clock;
+            batch.reduced_motion = media.reduced_motion;
+            resolve_styles_with_motion(world, state, media, Some(batch), true);
+        } else {
+            resolve_styles_with_motion(world, state, media, None, true);
+        }
+    });
 
     flush_motion_batches(world, host, &motion_batches);
 }
 
 /// The surface a canvas's conditions and viewport units are answered against.
-///
-/// A canvas whose viewport is not known yet is laid out in nothing, and
-/// hundredths of nothing are nothing. The size is recorded either way, so the
-/// values that read it are resolved again once it is known.
 pub(crate) fn media_for_canvas(
     state: &MountedUIInstance,
     frame_context: &super::UIFrameContext,
@@ -326,12 +284,8 @@ pub(crate) fn media_for_canvas(
     let (width, height) = super::layout::canvas_size(state, frame_context).unwrap_or((0.0, 0.0));
     MediaEnvironment {
         viewport: Viewport { width, height },
-        // What the platform draws over is a fact about the window, so a canvas
-        // is answered with the insets of the one it is drawn on.
         safe_area: frame_context.window_safe_area(state.target_window),
         keyboard_inset_bottom: frame_context.window_keyboard_inset(state.target_window),
-        // A window's scale factor is how many physical pixels it draws per
-        // layout pixel, which is what `resolution` asks for.
         resolution: frame_context.window_scale(state.target_window),
         pointer: preferences.pointer,
         hover: preferences.hover,
@@ -342,91 +296,97 @@ pub(crate) fn media_for_canvas(
     }
 }
 
-pub fn settle_pending_styles(state: &mut MountedUIInstance) {
-    resolve_styles_for_canvas(state, state.last_style_environment.unwrap_or_default(), 0.0);
+pub fn settle_pending_styles(world: &mut World, state: &mut MountedUIInstance) {
+    resolve_styles_for_canvas(world, state, state.last_style_environment.unwrap_or_default(), 0.0);
 }
 
-pub fn resolve_styles_for_canvas(state: &mut MountedUIInstance, media: MediaEnvironment, _time_secs: f64) {
-    resolve_styles_with_motion(state, media, None);
+pub fn resolve_styles_for_canvas(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    media: MediaEnvironment,
+    _time_secs: f64,
+) {
+    resolve_styles_with_motion(world, state, media, None, false);
 }
 
 pub(crate) fn resolve_styles_with_motion(
+    world: &mut World,
     state: &mut MountedUIInstance,
     media: MediaEnvironment,
     mut motion: Option<&mut CanvasMotionBatch>,
+    settle_structure: bool,
 ) {
     if !state.pending_layout_structure.is_empty() {
-        state.ensure_layout_nodes();
+        state.ensure_layout_nodes(world);
     }
-    restyle_structural_readers(state);
+    restyle_structural_readers(world, state);
     if state.last_style_environment != Some(media) {
         let previous = state.last_style_environment.replace(media);
-        restyle_surface_readers(state, previous, media);
+        restyle_surface_readers(world, state, previous, media);
     }
     loop {
-        let resolved = resolve_dirty_styles(state, media, motion.as_deref_mut());
-        // Display can move a span-only block between paragraph and flex/grid
-        // layout. Retain generated boxes while reconciling the new ownership.
-        if !super::inline_layout::queue_moved_ownership(state, &resolved) {
-            break;
+        let resolved = resolve_dirty_styles(world, state, media, motion.as_deref_mut());
+        let moved = super::inline_layout::queue_moved_ownership(world, state, &resolved);
+        if moved {
+            state.settle_layout_structure(world);
+            continue;
         }
-        state.settle_layout_structure();
+        if settle_structure && !state.pending_layout_structure.is_empty() {
+            state.settle_layout_structure(world);
+            if state.any_dirty(world, DirtyFlags::STYLE_DIRTY) {
+                continue;
+            }
+        }
+        break;
     }
 }
 
 fn resolve_dirty_styles(
+    world: &mut World,
     state: &mut MountedUIInstance,
     media: MediaEnvironment,
     mut motion: Option<&mut CanvasMotionBatch>,
-) -> Vec<u32> {
+) -> Vec<Entity> {
     let mut resolved = Vec::new();
     let mut clipping_changed = false;
-    let prev_viewport_raw = super::scroll::viewport_raw_overflow(state).map(|(raw, _)| raw);
-    let prev_root_overflow = state.view().live_node(state.root()).map(|node| node.style().overflow());
-    // Resolving a fragment costs a cascade of its own, so a document nobody
-    // wrote a `::selection` rule in is asked this once rather than paying for
-    // a resolve per element that could only ever answer with nothing.
+    let prev_viewport_raw = super::scroll::viewport_raw_overflow(world, state).map(|(raw, _)| raw);
+    let prev_root_overflow = state
+        .try_style(world, state.root())
+        .as_deref()
+        .map(ComputedStyle::overflow);
     let selection_authored = any_rule_targets(&state.stylesheets, PseudoElement::Selection);
     let placeholder_authored = any_rule_targets(&state.stylesheets, PseudoElement::Placeholder);
-    // The same question for the two slots that are boxes, asked once each so a
-    // document that derives no box never resolves one.
     let boxes_authored = PseudoElement::BOXES.map(|slot| any_rule_targets(&state.stylesheets, slot));
     let parts_authored: Vec<(PseudoElement, bool)> = PseudoElement::PARTS
         .iter()
         .copied()
         .map(|slot| (slot, any_rule_targets(&state.stylesheets, slot)))
         .collect();
-    let mut cursor = 0u32;
-    while let Some(idx) = state.next_live_index(cursor) {
-        cursor = idx + 1;
+
+    let nodes = collect_pre_order(world, state.root());
+    for idx in nodes {
         let (computed, is_element) = {
-            let view = state.view();
-            let Some(live) = view.live_node(idx) else {
-                continue;
-            };
-            if !live.state().dirty.intersects(DirtyFlags::STYLE_DIRTY) {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            if !view.is_live(idx) || !view.dirty(idx).intersects(DirtyFlags::STYLE_DIRTY) {
                 continue;
             }
-
             resolved.push(idx);
 
             #[cfg(any(test, feature = "test-support"))]
             crate::test_support::record(crate::test_support::Work::Style(idx));
 
-            // A `title` hint is its owner's `::-acacia-tooltip`, so it inherits from
-            // the owner rather than from the root it hangs under.
-            let tooltip_owner = live.state().tooltip_owner;
+            let tooltip_owner = view.tooltip_owner(idx);
             let parent_style = tooltip_owner
-                .or_else(|| live.parent())
-                .and_then(|pi| view.live_node(pi))
-                .map(|parent| parent.style());
+                .or_else(|| view.parent(idx))
+                .and_then(|pi| view.try_style(pi));
 
             let picker_owner = state
                 .input_picker
                 .as_ref()
                 .filter(|picker| picker.host() == idx)
                 .and_then(|picker| picker.styled_for())
-                .and_then(|owner| view.live_node(owner).map(|live| (owner, live.style())));
+                .and_then(|owner| view.try_style(owner).map(|style| (owner, style)));
             let mut computed = if let Some((owner, owner_style)) = picker_owner {
                 let containers = Containers::stored(view);
                 StyleResolver::resolve_builtin_picker(
@@ -440,14 +400,12 @@ fn resolve_dirty_styles(
                         fonts: &state.font_metrics,
                     },
                 )
-            } else if live.state().in_picker && live.node().is_element() {
-                // What the popup holds is the runtime's own: only the
-                // user-agent picker sheet styles it.
+            } else if view.is_picker_node(idx) && view.is_element(idx) {
                 let containers = Containers::stored(view);
                 StyleResolver::resolve_picker_part(
                     &view,
                     idx,
-                    parent_style.unwrap_or(&acacia_ui_style::ComputedStyle::default()),
+                    parent_style.unwrap_or(&ComputedStyle::default()),
                     StyleContext {
                         media,
                         containers: &containers,
@@ -467,10 +425,8 @@ fn resolve_dirty_styles(
                         fonts: &state.font_metrics,
                     },
                 )
-            } else if let Some(details) = live.state().default_summary_owner {
-                let mut s = parent_style
-                    .map(acacia_ui_style::ComputedStyle::inherited_from)
-                    .unwrap_or_default();
+            } else if let Some(details) = view.default_summary_owner(idx) {
+                let mut s = parent_style.map(ComputedStyle::inherited_from).unwrap_or_default();
                 s.display = Display::ListItem;
                 s.list_style_position = acacia_ui_style::ListStylePosition::Inside;
                 s.list_style_type = if crate::systems::controls::panels::expanded(view, details) {
@@ -480,13 +436,13 @@ fn resolve_dirty_styles(
                 };
                 s.padding.left = acacia_ui_style::LengthPercentage::Px(s.font_size * 0.859375);
                 s
-            } else if live.node().is_text() {
+            } else if view.is_text(idx) {
                 if let Some(parent) = parent_style {
-                    let mut s = acacia_ui_style::ComputedStyle::inherited_from(parent);
+                    let mut s = ComputedStyle::inherited_from(parent);
                     s.propagate_text_decoration_from(parent, false);
                     s
                 } else {
-                    acacia_ui_style::ComputedStyle::default()
+                    ComputedStyle::default()
                 }
             } else {
                 let (computed, refused) = {
@@ -503,234 +459,218 @@ fn resolve_dirty_styles(
                         },
                     )
                 };
-                // A winning declaration the cascade cannot read leaves its longhand
-                // at the value it inherited. Say so: a runtime override that never
-                // takes effect is otherwise indistinguishable from one that did.
                 for diagnostic in &refused {
                     tracing::warn!(
                         target: "acacia_ui::css",
-                        node = idx,
+                        node = ?idx,
                         "refused style value: {diagnostic}"
                     );
                 }
                 computed
             };
 
-            // A closed runtime gate is not a style anyone wrote: it is the
-            // instance's own answer to whether the element is showing, and it wins
-            // over what the cascade resolved. Saying it as `display: none` is what
-            // makes one gate enough -- layout, paint, hit-testing and semantics
-            // already read `display`, so none of them learns about the gate -- and
-            // it is what the damage below costs the frame. A closed authored popup
-            // is not such a gate: the user-agent sheet hides it by selector, so an
-            // author rule that sets its `display` shows it. The runtime's own hint
-            // and input-picker boxes are no different: the sheet hides them
-            // through their owner's `:open`.
-            if !crate::systems::controls::panels::details_shown(view, idx) || !live.state().visible {
+            if !crate::systems::controls::panels::details_shown(view, idx) {
                 computed.display = Display::None;
             }
-
-            // A popup is shown out of the flow it was written in, so while it is
-            // open its box is positioned rather than laid out among its siblings:
-            // it takes no space where it stands, it is sized by what it holds, and
-            // the layer states where it goes. Saying it as `position: absolute` is
-            // what keeps one answer enough, the same way the gate above says a
-            // closed element as `display: none`.
             if state.popups.is_open(idx) {
                 computed.position = Position::Fixed;
                 computed.display = acacia_ui_style::blockify_display(computed.display);
             }
-            (computed, live.node().is_element())
+            (computed, view.is_element(idx))
         };
 
         let (old_style, was_styled) = {
-            let mut live = state.live_node_mut(idx).expect("live style target");
-            let entry = live.state_mut();
-            let old_style = entry.computed_style.clone();
+            let entry = world
+                .get_component_mut::<UIComputedStyle>(idx)
+                .expect("live style target");
+            let old_style = entry.computed.clone();
             let was_styled = entry.styled;
             entry.styled = true;
             (old_style, was_styled)
         };
         if let Some(batch) = motion.as_deref_mut() {
-            let element = state.identify(idx);
             let check_transitions = was_styled
-                && (acacia_ui_style::declares_movement(&computed)
-                    || batch.active_transition_elements.contains(&element));
+                && (acacia_ui_style::declares_movement(&computed) || batch.active_transition_elements.contains(&idx));
             let transitions = if check_transitions {
                 collect_transition_candidates(&old_style, &computed)
             } else {
                 Vec::new()
             };
             let animations = compile_animation_inputs(&state.stylesheets, &computed, media, &state.font_metrics);
-            record_element_motion(batch, element, check_transitions, transitions, animations);
+            record_element_motion(batch, idx, check_transitions, transitions, animations);
         }
 
-        // A custom property that stands for something new reaches an element
-        // only through the environment it inherits, so restyle the descendants
-        // whose own declarations read it and leave the rest of the subtree
-        // alone.
         let changed = old_style.custom_properties.difference(&computed.custom_properties);
         if !changed.is_empty() {
-            restyle_custom_property_readers(state, idx, &changed, &computed.custom_properties);
+            restyle_custom_property_readers(world, idx, &changed, &computed.custom_properties);
         }
-
-        // A box that became a query container, stopped being one, or answers
-        // to a different name is a different answer to every query written
-        // under it, so the subtree is asked again. What it answers with is the
-        // box a layout measures, which the damage of these longhands asks for.
-        if (old_style.container_type != computed.container_type || old_style.container_name != computed.container_name)
-            && let Some(mut live) = state.live_node_mut(idx)
-        {
-            live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+        if old_style.container_type != computed.container_type || old_style.container_name != computed.container_name {
+            state.mark_dirty_slot(world, idx, DirtyFlags::STYLE_DIRTY);
         }
-
-        // A font size that changed is inherited by the elements under it, and
-        // is what their `em` lengths measure against, so they are read again.
-        // How far the change carries is their own answer to the same question:
-        // an element that pins its font size ends the walk there.
         if old_style.font_size != computed.font_size {
-            restyle_inherited_font_size(state, idx);
+            restyle_inherited_font_size(world, idx);
         }
-        // The root's font size and line height are what every `rem` and `rlh`
-        // in the document stand for. They reach an element by inheritance
-        // rather than by its own declarations, so they are carried down as
-        // they are and only the elements that wrote `rem` or `rlh` have
-        // anything to recompute.
         if old_style.root_font_size != computed.root_font_size
             || old_style.root_line_height != computed.root_line_height
         {
-            restyle_root_font_readers(state, idx, computed.root_font_size, computed.root_line_height);
+            restyle_root_font_readers(world, idx, computed.root_font_size, computed.root_line_height);
         }
 
-        // Rebuild only what the change actually costs: every longhand states
-        // its own damage on its registry row.
         let old_fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&old_style);
         let new_fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&computed);
         let damage = damage_between(&old_style, &computed);
-        structure::restyle_inherited_inputs(state, idx, &old_style, &computed);
+        structure::restyle_inherited_inputs(world, idx, &old_style, &computed);
         clipping_changed |= old_style.overflow() != computed.overflow();
         {
-            let mut live = state.live_node_mut(idx).expect("live style target");
-            let entry = live.state_mut();
+            let entry = world
+                .get_component_mut::<UIComputedStyle>(idx)
+                .expect("live style target");
             entry.cascaded_overflow = OverflowAxes {
                 x: computed.overflow_x,
                 y: computed.overflow_y,
             };
-            entry.computed_style = computed;
+            entry.computed = computed;
         }
-        super::inline_layout::style_changed(state, idx, &old_style);
+        super::inline_layout::style_changed(world, state, idx, &old_style);
         let structural = if is_element {
-            structure::read_matches(state, idx)
+            structure::read_matches(world, state, idx)
         } else {
             Default::default()
         };
-        {
-            let mut live = state.live_node_mut(idx).expect("live style target");
-            let entry = live.state_mut();
+        if let Some(entry) = world.get_component_mut::<UIComputedStyle>(idx) {
             entry.structural_matches = structural;
-            entry.dirty.remove(DirtyFlags::STYLE_DIRTY);
-            entry.mark(DirtyFlags::from(damage));
+        }
+        if let Some(layout) = world.get_component_mut::<UILayoutState>(idx) {
+            layout.dirty.remove(DirtyFlags::STYLE_DIRTY);
+            layout.mark(DirtyFlags::from(damage));
             if old_fixed_cb != new_fixed_cb || DirtyFlags::from(damage).contains(DirtyFlags::LAYOUT_DIRTY) {
-                entry.mark(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+                layout.mark(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
             }
         }
         if is_element {
-            super::layout::repaint_collapsed_cells(state, idx, &old_style);
+            super::layout::repaint_collapsed_cells(world, state, idx, &old_style);
         }
 
-        for &(slot, authored) in &parts_authored {
-            let part_state = state.parts.state(idx, slot);
-            let rest = authored_pseudo_style(state, idx, slot, PseudoState::empty(), media, authored);
-            let active = if !part_state.is_empty() {
-                authored_pseudo_style(state, idx, slot, part_state, media, authored)
-                    .filter(|style| rest.as_ref() != Some(style))
-                    .map(|style| (part_state, style))
-            } else {
-                None
+        if is_element {
+            struct PartStyleUpdate {
+                slot: PseudoElement,
+                rest: Option<ComputedStyle>,
+                active: Option<(PseudoState, ComputedStyle)>,
+            }
+            let part_updates: Vec<PartStyleUpdate> = {
+                let views = UIWorldViews::new(world);
+                let view = views.tree(state);
+                parts_authored
+                    .iter()
+                    .map(|&(slot, authored)| {
+                        let part_state = view.part_state(idx, slot);
+                        let rest = authored_pseudo_style(view, state, idx, slot, PseudoState::empty(), media, authored);
+                        let active = if !part_state.is_empty() {
+                            authored_pseudo_style(view, state, idx, slot, part_state, media, authored)
+                                .filter(|style| rest.as_ref() != Some(style))
+                                .map(|style| (part_state, style))
+                        } else {
+                            None
+                        };
+                        PartStyleUpdate { slot, rest, active }
+                    })
+                    .collect()
             };
-            if state.parts.reconcile(idx, slot, rest, active) {
-                if let Some(mut live) = state.live_node_mut(idx) {
-                    live.mark_local(DirtyFlags::PAINT_DIRTY);
-                }
-                if slot == PseudoElement::DetailsContent && state.view().node(idx).tag == "details" {
-                    let children: Vec<u32> = state.view().children(idx).to_vec();
-                    for child in children {
-                        if let Some(mut live) = state.live_node_mut(child) {
-                            live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+            let is_details = world.get::<UIElement>(idx).is_some_and(|el| el.tag == "details");
+            for PartStyleUpdate { slot, rest, active } in part_updates {
+                let changed = world
+                    .get_component_mut::<UIPartStyles>(idx)
+                    .is_some_and(|parts| parts.reconcile(slot, rest, active));
+                if changed {
+                    state.mark_local(world, idx, DirtyFlags::PAINT_DIRTY);
+                    if slot == PseudoElement::DetailsContent && is_details {
+                        for child in ui_children(world, idx) {
+                            state.mark_dirty_slot(world, child, DirtyFlags::STYLE_DIRTY);
                         }
                     }
                 }
             }
         }
 
-        crate::systems::layout::replaced::sync_node_taffy_style(state, idx);
+        crate::systems::layout::replaced::sync_node_taffy_style(world, state, idx);
 
-        // An element's derived boxes inherit from the style just stored, so
-        // they are resolved exactly when it is and never on their own.
-        for (slot, authored) in PseudoElement::BOXES.into_iter().zip(boxes_authored) {
-            let resolved = file_selector_button(state, idx, slot, media)
-                .or_else(|| authored_pseudo_style(state, idx, slot, PseudoState::empty(), media, authored));
+        let box_updates: [(PseudoElement, Option<ComputedStyle>, Option<ComputedStyle>); 2] = {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
             let is_inline_formatted = state.inline_layout.formats(idx);
             let owner_in_flex_grid =
-                crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(state.view(), idx);
-            let fits_inline = resolved.as_ref().is_some_and(|style| {
-                crate::systems::geometry::stacking::pseudo_fits_inline_text_only(style, owner_in_flex_grid)
-            });
-            let (generated, inline_pseudo) = if is_inline_formatted && fits_inline {
-                (None, resolved)
-            } else {
-                (resolved, None)
-            };
-            if let Some(mut live) = state.live_node_mut(idx) {
-                live.reconcile_generated_box(slot, generated);
-            }
-            sync_inline_pseudo_style(state, idx, slot, inline_pseudo);
+                crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(view, idx);
+            let mut slots = PseudoElement::BOXES
+                .into_iter()
+                .zip(boxes_authored)
+                .map(|(slot, authored)| {
+                    let resolved = file_selector_button(view, state, idx, slot, media).or_else(|| {
+                        authored_pseudo_style(view, state, idx, slot, PseudoState::empty(), media, authored)
+                    });
+                    let fits_inline = resolved.as_ref().is_some_and(|style| {
+                        crate::systems::geometry::stacking::pseudo_fits_inline_text_only(style, owner_in_flex_grid)
+                    });
+                    let (generated, inline_pseudo) = if is_inline_formatted && fits_inline {
+                        (None, resolved)
+                    } else {
+                        (resolved, None)
+                    };
+                    (slot, generated, inline_pseudo)
+                });
+            [slots.next().unwrap(), slots.next().unwrap()]
+        };
+        for (slot, generated, inline_pseudo) in box_updates {
+            state.reconcile_generated_box(world, idx, slot, generated);
+            sync_inline_pseudo_style(world, state, idx, slot, inline_pseudo);
         }
 
-        // `::selection` is derived the same way and is not a box: it says what
-        // the selected run of this element's text is drawn in, so it changes
-        // what the element paints and nothing about where anything sits.
-        let selection_style = selection_fragment_style(state, idx, media, selection_authored);
-        if let Some(mut live) = state.live_node_mut(idx)
-            && live.state().selection_style != selection_style
-        {
-            live.state_mut().selection_style = selection_style;
-            live.mark_local(DirtyFlags::PAINT_DIRTY);
+        let (selection_style, placeholder_color) = {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            (
+                selection_fragment_style(view, state, idx, media, selection_authored),
+                placeholder_fragment_color(view, state, idx, media, placeholder_authored),
+            )
+        };
+        let mut fragment_dirty = false;
+        if let Some(entry) = world.get_component_mut::<UIComputedStyle>(idx) {
+            if entry.selection_style != selection_style {
+                entry.selection_style = selection_style;
+                fragment_dirty = true;
+            }
+            if entry.placeholder_color != placeholder_color {
+                entry.placeholder_color = placeholder_color;
+                fragment_dirty = true;
+            }
         }
-        let placeholder_color = placeholder_fragment_color(state, idx, media, placeholder_authored);
-        if let Some(mut live) = state.live_node_mut(idx)
-            && live.state().placeholder_color != placeholder_color
-        {
-            live.state_mut().placeholder_color = placeholder_color;
-            live.mark_local(DirtyFlags::PAINT_DIRTY);
+        if fragment_dirty {
+            state.mark_local(world, idx, DirtyFlags::PAINT_DIRTY);
         }
     }
-    super::scroll::propagate_viewport_overflow(state, prev_viewport_raw, prev_root_overflow, &mut clipping_changed);
+    super::scroll::propagate_viewport_overflow(
+        world,
+        state,
+        prev_viewport_raw,
+        prev_root_overflow,
+        &mut clipping_changed,
+    );
     if clipping_changed {
-        super::scroll::invalidate_extents(state);
+        super::scroll::invalidate_extents(world, state);
     }
     resolved
 }
 
-/// What a `::selection` rule says the selected run of one element's text is
-/// drawn in, or `None` when no rule says anything about it.
-///
-/// The fragment inherits from the element it belongs to, so only what an
-/// author actually declared is kept: a fill nobody wrote is transparent, which
-/// is the absence of a highlight rather than an invisible one, and a colour
-/// nobody wrote is the colour the rest of the text is already drawn in.
 fn selection_fragment_style(
+    view: UITreeView<'_, '_>,
     state: &MountedUIInstance,
-    node: u32,
+    node: Entity,
     media: MediaEnvironment,
     authored: bool,
 ) -> Option<SelectionStyle> {
-    let view = state.view();
-    let live = view.live_node(node)?;
-    if !authored || !live.node().is_element() {
+    if !authored || !view.is_element(node) {
         return None;
     }
-    let element_style = live.style();
+    let element_style = view.try_style(node)?;
     let containers = Containers::stored(view);
     let fragment = StyleResolver::resolve_pseudo_element(
         &view,
@@ -751,20 +691,17 @@ fn selection_fragment_style(
     })
 }
 
-/// What a `::placeholder` rule says a control's hint text is drawn in, or
-/// `None` when no `::placeholder` rule targets `node`.
 fn placeholder_fragment_color(
+    view: UITreeView<'_, '_>,
     state: &MountedUIInstance,
-    node: u32,
+    node: Entity,
     media: MediaEnvironment,
     authored: bool,
 ) -> Option<acacia_core::Color> {
-    let view = state.view();
-    let live = view.live_node(node)?;
-    if !authored || !live.node().is_element() {
+    if !authored || !view.is_element(node) {
         return None;
     }
-    let element_style = live.style();
+    let element_style = view.try_style(node)?;
     let containers = Containers::stored(view);
     let fragment = StyleResolver::resolve_pseudo_element(
         &view,
@@ -785,22 +722,19 @@ fn placeholder_fragment_color(
     })
 }
 
-/// The computed style of one derived pseudo-element of `node`, before
-/// deciding whether it lives as a layout `GeneratedBox` or inline content.
 fn authored_pseudo_style(
+    view: UITreeView<'_, '_>,
     state: &MountedUIInstance,
-    node: u32,
+    node: Entity,
     slot: PseudoElement,
     part_state: PseudoState,
     media: MediaEnvironment,
     authored: bool,
 ) -> Option<ComputedStyle> {
-    let view = state.view();
-    let live = view.live_node(node)?;
-    if !authored || !live.node().is_element() {
+    if !authored || !view.is_element(node) {
         return None;
     }
-    let element_style = live.style();
+    let element_style = view.try_style(node)?;
     let containers = Containers::stored(view);
     StyleResolver::resolve_pseudo_element(
         &view,
@@ -817,18 +751,13 @@ fn authored_pseudo_style(
     )
 }
 
-/// A file input's `::file-selector-button`, which the runtime lays out and
-/// paints as the input's `::before` box, since an input has no `::before` of
-/// its own on the web. Its user-agent defaults come first, its text is the
-/// button's label, and its font and colour are the input's unless a rule
-/// says otherwise.
 fn file_selector_button(
+    view: UITreeView<'_, '_>,
     state: &MountedUIInstance,
-    node: u32,
+    node: Entity,
     slot: PseudoElement,
     media: MediaEnvironment,
 ) -> Option<ComputedStyle> {
-    let view = state.view();
     if slot != PseudoElement::Before || !crate::systems::controls::file::is_file(view, node) {
         return None;
     }
@@ -838,7 +767,7 @@ fn file_selector_button(
         node,
         PseudoElement::FileSelectorButton,
         true,
-        view.live_node(node)?.style(),
+        view.try_style(node)?,
         &state.stylesheets,
         StyleContext {
             media,
@@ -852,8 +781,9 @@ fn file_selector_button(
 }
 
 fn sync_inline_pseudo_style(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    node: u32,
+    node: Entity,
     slot: PseudoElement,
     inline_pseudo: Option<ComputedStyle>,
 ) {
@@ -875,7 +805,5 @@ fn sync_inline_pseudo_style(
         }
     }
     state.inline_layout.invalidate_inputs(node);
-    if let Some(mut live) = state.live_node_mut(node) {
-        live.mark_local(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-    }
+    state.mark_local(world, node, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
 }

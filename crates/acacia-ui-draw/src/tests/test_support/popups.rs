@@ -16,8 +16,9 @@ pub fn an_open_popup_is_placed_against_the_anchor_it_was_given() {
         "with room below the anchor there is nothing to flip away from"
     );
 
+    let views = UIWorldViews::new(&world);
     let rect = acacia_ui_mount::systems::coordinates::absolute_layout_rect(
-        state.view(),
+        views.tree(&state),
         &state.layout_tree,
         &state.inline_layout,
         menu,
@@ -41,13 +42,11 @@ pub(crate) fn popup_canvas() -> (World, acacia_core::Entity) {
 }
 
 /// Open `#menu` against `anchor` and run the frame that shows it.
-pub(crate) fn open_menu(world: &mut World, entity: acacia_core::Entity, anchor: UIPopupAnchor) -> u32 {
+pub(crate) fn open_menu(world: &mut World, entity: acacia_core::Entity, anchor: UIPopupAnchor) -> Entity {
     let menu = node_index(world, entity, "#menu");
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .expect("the canvas is mounted")
-        .open_popup(menu, anchor, BELOW, acacia_ui_mount::UIPopupBehavior::default());
+    with_canvas_mut(world, entity, |world, state| {
+        state.open_popup(world, menu, anchor, BELOW, acacia_ui_mount::UIPopupBehavior::default());
+    });
     popup_frame(world);
     menu
 }
@@ -65,6 +64,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
   display: flex; flex-direction: column;
   overflow: hidden;
 }
+#column[hidden] { display: none; }
 #menu { width: 60px; height: 30px; background-color: #000080; }
 #after { width: 10px; height: 10px; background-color: #008000; }
 #anchor { position: absolute; left: 80px; top: 90px; width: 40px; height: 20px; background-color: #800000; }

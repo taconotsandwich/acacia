@@ -313,3 +313,4 @@ fn a_popup_is_kept_inside_a_viewport_that_starts_before_the_canvas() {
          of the canvas's own origin"
     );
 }
+

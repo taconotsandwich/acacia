@@ -33,7 +33,7 @@ fn copying_hands_the_selected_text_to_the_window() {
     );
     assert_eq!(field_text(&world, entity, input), "abcdef");
     assert_eq!(
-        canvas(&world, entity).selection().range(),
+        canvas(&world, entity).selection(&world).range(),
         4..6,
         "a copy leaves the selection where it found it"
     );
@@ -79,7 +79,7 @@ fn pending_text_edits_drive_clipboard_selection_and_history_on_focused_field() {
         queue.push(PRIMARY_WINDOW_ID, UITextEditCommand::Copy);
     }
     ui_input_system(&mut world);
-    assert_eq!(canvas(&world, entity).selection().range(), 0..11);
+    assert_eq!(canvas(&world, entity).selection(&world).range(), 0..11);
     assert_eq!(clipboard_writes(&world), vec!["hello there".to_owned()]);
 
     world.resource_mut::<WindowCommands>().queue.clear();

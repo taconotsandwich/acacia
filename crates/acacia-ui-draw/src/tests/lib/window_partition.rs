@@ -61,7 +61,10 @@ fn mount_canvas(
         acacia_ui_mount::canvas::RenderMode::ScreenSpaceCamera => Some(world.spawn()),
         _ => None,
     };
+    let entity = world.spawn();
     let state = build_canvas_state_from_doc(
+        world,
+        entity,
         &document,
         None,
         UICanvasBuildConfig {
@@ -82,7 +85,6 @@ fn mount_canvas(
             clock: acacia_core::ClockId::REAL,
         },
     );
-    let entity = world.spawn();
     world
         .resource_mut::<UIDocumentStore>()
         .insert(entity, state);

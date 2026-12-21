@@ -1,8 +1,9 @@
 use super::*;
-fn write(world: &mut World, entity: acacia_core::Entity, value: &str) {
-    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-    let target = state.element_handle("label").unwrap();
-    acacia_ui_mount::set_presentation_text(state, target, value).unwrap();
+fn write(world: &mut World, entity: Entity, value: &str) {
+    with_canvas_mut(world, entity, |world, state| {
+        let target = state.element_handle(world, "label").unwrap();
+        acacia_ui_mount::set_presentation_text(world, state, target, value).unwrap();
+    });
     placeholder_frame(world);
 }
 
@@ -40,11 +41,26 @@ fn writable_text_slots_paint_like_authored_runs_without_changing_topology() {
                 content
             };
             format!(
-                "<style>html,body {{width:100%;height:100%;margin:0}} body {{display:flex;flex-direction:column;align-items:center}}</style>{content}"
+                "<style>html,body {{width:100%;height:100%;margin:0}} \
+                 body {{display:flex;flex-direction:column;align-items:center}}</style>{content}"
             )
         };
         let (mut dynamic, entity) = input_canvas(&document(""), 640, 480);
-        let topology = canvas(&dynamic, entity).dom().nodes.clone();
+        let snapshot_topology = |world: &World| {
+            let state = canvas(world, entity);
+            let views = UIWorldViews::new(world);
+            let tree = views.tree(&state);
+            tree.pre_order()
+                .map(|node| {
+                    (
+                        node,
+                        tree.children(node).to_vec(),
+                        tree.text_component(node).map(|text| text.authored.clone()),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let topology = snapshot_topology(&dynamic);
         for text in ["Ready", "A longer line of text", "", "Again"] {
             write(&mut dynamic, entity, text);
             let (mut authored, _) = input_canvas(&document(text), 640, 480);
@@ -60,12 +76,7 @@ fn writable_text_slots_paint_like_authored_runs_without_changing_topology() {
                     );
                 }
             }
-            let state = canvas(&dynamic, entity);
-            assert_eq!(state.dom().nodes.len(), topology.len());
-            for (current, original) in state.dom().nodes.iter().zip(&topology) {
-                assert_eq!(current.children, original.children);
-                assert_eq!(current.text(), original.text());
-            }
+            assert_eq!(snapshot_topology(&dynamic), topology);
         }
     }
 }
@@ -80,40 +91,55 @@ fn a_first_write_into_an_empty_element_leaves_the_rest_of_the_document_alone() {
     );
     placeholder_frame(&mut world);
     let label = node_index(&world, entity, "#label");
-    let shapes = canvas(&world, entity).shaped_text.len();
-    assert!(shapes > 0);
-    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-    let target = state.element_handle("label").unwrap();
-    acacia_ui_mount::set_presentation_text(state, target, "Camera").unwrap();
-
-    // The label's formatting context is added where it stands. Every shape is
-    // kept, the label is the one node left to restyle, and only it and the
-    // boxes it sits in are left to lay out again.
-    assert!(state.inline_layout.contexts.contains_key(&label));
-    assert_eq!(state.shaped_text.len(), shapes);
-    let waiting = |flag| {
-        state
-            .live_nodes()
-            .filter_map(|live| live.state().dirty.contains(flag).then_some(live.index()))
-            .collect::<Vec<_>>()
+    let shapes = {
+        let state = canvas(&world, entity);
+        let views = UIWorldViews::new(&world);
+        let tree = views.tree(&state);
+        tree.pre_order()
+            .filter(|&node| tree.shaped_text(node).is_some())
+            .count()
     };
-    let mut boxes = vec![label];
-    while let Some(parent) = state.view().parent(boxes[boxes.len() - 1]) {
-        boxes.push(parent);
-    }
-    boxes.sort_unstable();
-    assert_eq!(waiting(DirtyFlags::STYLE_DIRTY), [label]);
-    assert_eq!(waiting(DirtyFlags::LAYOUT_DIRTY), boxes);
+    assert!(shapes > 0);
+    with_canvas_mut(&mut world, entity, |world, state| {
+        let target = state.element_handle(world, "label").unwrap();
+        acacia_ui_mount::set_presentation_text(world, state, target, "Camera").unwrap();
+
+        // The label's formatting context is added where it stands. Every shape is
+        // kept, the label is the one node left to restyle, and only it and the
+        // boxes it sits in are left to lay out again.
+        assert!(state.inline_layout.contexts.contains_key(&label));
+        let views = UIWorldViews::new(world);
+        let tree = views.tree(state);
+        assert_eq!(
+            tree.pre_order()
+                .filter(|&node| tree.shaped_text(node).is_some())
+                .count(),
+            shapes
+        );
+        let waiting = |flag| {
+            let mut nodes: Vec<_> = tree
+                .pre_order()
+                .filter(|&node| tree.dirty(node).contains(flag))
+                .collect();
+            nodes.sort_unstable();
+            nodes
+        };
+        let mut boxes = vec![label];
+        while let Some(parent) = tree.parent(boxes[boxes.len() - 1]) {
+            boxes.push(parent);
+        }
+        boxes.sort_unstable();
+        assert_eq!(waiting(DirtyFlags::STYLE_DIRTY), [label]);
+        assert_eq!(waiting(DirtyFlags::LAYOUT_DIRTY), boxes);
+    });
 
     // What it lays out to is what a scaffold rebuilt around it lays out to.
     placeholder_frame(&mut world);
     let placed = quads(&world);
     assert!(!placed.is_empty());
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .rebuild_layout_scaffold();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.rebuild_layout_scaffold(world);
+    });
     placeholder_frame(&mut world);
     assert_eq!(quads(&world), placed);
 }
@@ -150,12 +176,9 @@ fn writable_text_slots_survive_font_and_dpi_invalidation() {
     let fonts = world.remove_resource::<FontSystem>().unwrap();
     placeholder_frame(&mut world);
     assert!(
-        canvas(&world, entity)
-            .view()
-            .live_node(label)
-            .unwrap()
-            .state()
-            .dirty
+        UIWorldViews::new(&world)
+            .tree(&canvas(&world, entity))
+            .dirty(label)
             .contains(DirtyFlags::LAYOUT_DIRTY)
     );
     world.insert_resource(fonts);

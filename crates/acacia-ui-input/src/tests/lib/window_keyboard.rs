@@ -32,38 +32,38 @@ fn keyboard_text_and_composition_are_owned_by_the_reporting_window() {
     step_ui_input(&mut world);
     assert_eq!(
         canvas(&world, primary)
-            .direct_text_content(node_index(&world, primary, "#f"))
+            .direct_text_content(&world, node_index(&world, primary, "#f"))
             .as_deref(),
         Some("primary")
     );
-    assert!(canvas(&world, primary).composition().is_none());
-    assert_eq!(canvas(&world, secondary).composition().unwrap().preedit, "候");
+    assert!(canvas(&world, primary).composition(&world).is_none());
+    assert_eq!(canvas(&world, secondary).composition(&world).unwrap().preedit, "候");
     assert!(
         canvas(&world, secondary)
-            .direct_text_content(node_index(&world, secondary, "#f"))
+            .direct_text_content(&world, node_index(&world, secondary, "#f"))
             .is_none()
     );
 
     begin(&mut world);
     step_ui_input(&mut world);
-    assert_eq!(canvas(&world, secondary).composition().unwrap().preedit, "候");
+    assert_eq!(canvas(&world, secondary).composition(&world).unwrap().preedit, "候");
     begin(&mut world);
     window_text(&mut world, SECOND_WINDOW, WindowTextEvent::Committed("候選".into()));
     window_text(&mut world, SECOND_WINDOW, WindowTextEvent::CompositionEnded);
     step_ui_input(&mut world);
     assert_eq!(
         canvas(&world, secondary)
-            .direct_text_content(node_index(&world, secondary, "#f"))
+            .direct_text_content(&world, node_index(&world, secondary, "#f"))
             .as_deref(),
         Some("候選")
     );
     assert_eq!(
         canvas(&world, primary)
-            .direct_text_content(node_index(&world, primary, "#f"))
+            .direct_text_content(&world, node_index(&world, primary, "#f"))
             .as_deref(),
         Some("primary")
     );
-    assert!(canvas(&world, secondary).composition().is_none());
+    assert!(canvas(&world, secondary).composition(&world).is_none());
     assert_eq!(
         world
             .resource::<acacia_events::EngineEventQueue>()
@@ -168,11 +168,11 @@ fn window_focus_loss_discards_only_its_composition_without_committing() {
             kind: WindowEventKind::Focused(false),
         });
     step_ui_input(&mut world);
-    assert!(canvas(&world, secondary).composition().is_none());
-    assert_eq!(canvas(&world, primary).composition().unwrap().preedit, "one");
+    assert!(canvas(&world, secondary).composition(&world).is_none());
+    assert_eq!(canvas(&world, primary).composition(&world).unwrap().preedit, "one");
     assert!(
         canvas(&world, secondary)
-            .direct_text_content(node_index(&world, secondary, "#f"))
+            .direct_text_content(&world, node_index(&world, secondary, "#f"))
             .is_none()
     );
     assert!(
@@ -209,12 +209,12 @@ fn gameplay_keyboard_is_neither_a_ui_source_nor_mutated_by_ui() {
     step_ui_input(&mut world);
     assert!(
         canvas(&world, primary)
-            .direct_text_content(node_index(&world, primary, "#f"))
+            .direct_text_content(&world, node_index(&world, primary, "#f"))
             .is_none()
     );
     assert_eq!(
         canvas(&world, secondary)
-            .direct_text_content(node_index(&world, secondary, "#f"))
+            .direct_text_content(&world, node_index(&world, secondary, "#f"))
             .as_deref(),
         Some("secondary")
     );

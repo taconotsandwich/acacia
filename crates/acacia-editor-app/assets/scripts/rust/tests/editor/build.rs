@@ -41,7 +41,8 @@ fn build_fixture(packages: &[&str]) -> (tempfile::TempDir, App, SessionThread, a
 fn enabled(app: &App, entity: acacia_core::Entity, id: &str) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui_mount::presentation_enabled(document, document.element_handle(id).unwrap()).unwrap()
+    acacia_ui_mount::presentation_enabled(&app.world, document, document.element_handle(&app.world, id).unwrap())
+        .unwrap()
 }
 
 fn click(app: &mut App, entity: acacia_core::Entity, id: &str) {
@@ -52,24 +53,34 @@ fn click(app: &mut App, entity: acacia_core::Entity, id: &str) {
 fn rect(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementRect {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap()).unwrap()
+    acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(&app.world, id).unwrap())
+        .unwrap()
 }
 
 fn popup_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.view().is_open_popup(
-        document
-            .resolve(document.element_handle("build-target-popup").unwrap())
-            .unwrap(),
-    )
+    let popup = document
+        .resolve(
+            &app.world,
+            document.element_handle(&app.world, "build-target-popup").unwrap(),
+        )
+        .unwrap();
+    acacia_ui_mount::UIWorldViews::new(&app.world)
+        .tree(document)
+        .is_open_popup(popup)
 }
 
 /// The words the platform field shows.
 fn platform(app: &App, entity: acacia_core::Entity) -> String {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui_mount::presentation_text(document, document.element_handle("build-target-value").unwrap()).unwrap()
+    acacia_ui_mount::presentation_text(
+        &app.world,
+        document,
+        document.element_handle(&app.world, "build-target-value").unwrap(),
+    )
+    .unwrap()
 }
 
 /// Picks `token` from the platform field's list, as Slint's combo list is
@@ -89,7 +100,8 @@ fn choose_platform(app: &mut App, entity: acacia_core::Entity, token: &str, coun
         let document = store.get(entity).unwrap();
         document
             .collection_item_handle(
-                document.element_handle("build-target-options").unwrap(),
+                &app.world,
+                document.element_handle(&app.world, "build-target-options").unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text(token.into()),
                 "build-target-option",
             )
@@ -101,7 +113,7 @@ fn choose_platform(app: &mut App, entity: acacia_core::Entity, token: &str, coun
 }
 
 fn run_hint(app: &mut App, entity: acacia_core::Entity) -> Option<String> {
-    let run = activity::source(app, entity, "build-player-run").element;
+    let run = activity::source(app, entity, "build-player-run").node;
     tooltips::hint(app, entity, run)
 }
 
@@ -195,9 +207,13 @@ fn build_menu_opens_the_panel_and_build_failures_use_the_shared_error_state() {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     assert!(
-        acacia_ui_mount::presentation_text(document, document.element_handle("build-error").unwrap())
-            .unwrap()
-            .contains("'web' is not enabled")
+        acacia_ui_mount::presentation_text(
+            &app.world,
+            document,
+            document.element_handle(&app.world, "build-error").unwrap(),
+        )
+        .unwrap()
+        .contains("'web' is not enabled")
     );
     drop(store);
     app.shutdown().unwrap();
@@ -219,9 +235,13 @@ fn missing_platform_packages_leave_an_explanation_and_disable_build_actions() {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     assert!(
-        acacia_ui_mount::presentation_text(document, document.element_handle("build-error").unwrap())
-            .unwrap()
-            .contains("No platform build targets")
+        acacia_ui_mount::presentation_text(
+            &app.world,
+            document,
+            document.element_handle(&app.world, "build-error").unwrap(),
+        )
+        .unwrap()
+        .contains("No platform build targets")
     );
     drop(store);
     app.shutdown().unwrap();
@@ -269,7 +289,12 @@ fn the_build_panel_shows_when_a_player_build_is_waiting_for_imports() {
     let status = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::presentation_text(document, document.element_handle("build-status").unwrap()).unwrap()
+        acacia_ui_mount::presentation_text(
+            &app.world,
+            document,
+            document.element_handle(&app.world, "build-status").unwrap(),
+        )
+        .unwrap()
     };
     assert_eq!(status(&app), "Waiting for background imports.");
     thread

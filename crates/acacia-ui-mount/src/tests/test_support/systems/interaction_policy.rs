@@ -25,11 +25,11 @@ pub const OVER_INSIDE: [f32; 2] = [50.0, 50.0];
 pub const PAST_INSIDE: [f32; 2] = [150.0, 150.0];
 
 /// What the pointer reaches at both points of `document`.
-pub fn reached(document: &str) -> (Option<u32>, Option<u32>) {
+pub fn reached(document: &str) -> (Option<acacia_core::Entity>, Option<acacia_core::Entity>) {
     let (world, entity) = input_canvas(document, 200, 200);
     let state = canvas(&world, entity);
     (
-        hit_test_canvas_at(&state, OVER_INSIDE),
-        hit_test_canvas_at(&state, PAST_INSIDE),
+        hit_test_canvas_at(&world, &state, OVER_INSIDE),
+        hit_test_canvas_at(&world, &state, PAST_INSIDE),
     )
 }

@@ -110,18 +110,19 @@ fn the_audio_window_mounts_in_the_dock_of_a_project_that_enables_the_package() {
         let shell = store.get(entity).unwrap();
         let panel = shell
             .collection_item_handle(
-                shell.element_handle("dock-extensions").unwrap(),
+                &app.world,
+                shell.element_handle(&app.world, "dock-extensions").unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text(WINDOW.into()),
                 "dock-extension",
             )
             .unwrap();
-        assert!(shell.is_visible_at(shell.resolve(panel).unwrap()));
+        assert!(!shell.is_hidden_at(&app.world, shell.resolve(&app.world, panel).unwrap()));
         let bounds = acacia_ui_mount::presentation_element_rect(&app.world, shell, panel).unwrap();
         assert!(bounds.width.get() > 0.0 && bounds.height.get() > 0.0);
         assert!(
             store
                 .iter()
-                .any(|(canvas, document)| *canvas != entity && document.element_handle("audio").is_some()),
+                .any(|(canvas, document)| *canvas != entity && document.element_handle(&app.world, "audio").is_some()),
             "no canvas presents {DOCUMENT} in the window's panel"
         );
     }

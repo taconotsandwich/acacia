@@ -1,9 +1,10 @@
+use acacia_core::Entity;
 use acacia_editor::{
     presentation::{asset_structure::AssetStructurePanel, hierarchy},
     state::{DropPosition, EditorPanelSnapshot},
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionModifiers, UIElementId, UIPointerButton};
+use acacia_ui_api::{UIActionModifiers, UIPointerButton};
 use acacia_ui_controls::{
     TreeDropTarget, TreeDropZone,
     pointer::{Effect, Event, Phase, PointerGesture, Policy},
@@ -61,7 +62,7 @@ struct Capture {
     tree: Tree,
     project: String,
     document: String,
-    element: UIElementId,
+    element: Entity,
     window: u64,
 }
 

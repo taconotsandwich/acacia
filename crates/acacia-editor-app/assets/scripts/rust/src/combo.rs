@@ -1,4 +1,5 @@
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
+use acacia_core::Entity;
+use acacia_ui_api::UIDocumentInstanceId;
 use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 /// A combo field's option list, which opens under the field as Slint's
@@ -8,7 +9,7 @@ pub struct ComboList {
     /// The field's width while its list is asked open.
     open: Option<f32>,
     /// The list's popup while it is shown.
-    shown: Option<UIElementId>,
+    shown: Option<Entity>,
 }
 
 impl ComboList {
@@ -33,8 +34,8 @@ impl ComboList {
         commands: &mut UIPresentationCommands,
         document: UIDocumentInstanceId,
         prefix: &str,
-        field: Option<UIElementId>,
-        popup: Option<UIElementId>,
+        field: Option<Entity>,
+        popup: Option<Entity>,
         count: usize,
     ) {
         let (Some(field), Some(popup)) = (field, popup) else {

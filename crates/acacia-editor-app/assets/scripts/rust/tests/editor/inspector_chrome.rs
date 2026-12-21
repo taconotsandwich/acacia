@@ -2,8 +2,8 @@
 //! as Slint's inspector draws and answers them.
 
 use super::*;
+use acacia_core::Entity;
 use acacia_editor::presentation::inspector::InspectorRow;
-use acacia_ui_api::UIElementId;
 
 fn binding(app: &App, entity: acacia_core::Entity, name: &str) -> Option<acacia_ui_mount::UIBindingValue> {
     acacia_ui_mount::presentation_binding(
@@ -13,30 +13,32 @@ fn binding(app: &App, entity: acacia_core::Entity, name: &str) -> Option<acacia_
     .unwrap()
 }
 
-fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
+fn visible(app: &App, entity: Entity, element: Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
-    acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
+    !acacia_ui_mount::presentation_hidden(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
 
-fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UIElementId {
+fn named(app: &App, entity: Entity, id: &str) -> Entity {
     let store = app.world.resource::<UIDocumentStore>();
-    store.get(entity).unwrap().element_handle(id).unwrap()
+    store.get(entity).unwrap().element_handle(&app.world, id).unwrap()
 }
 
-fn focused(app: &App) -> Option<UIElementId> {
+fn focused(app: &App) -> Option<Entity> {
     app.world
         .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
-        .get()
 }
 
 fn popup_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document
-        .view()
-        .is_open_popup(document.resolve(document.element_handle(popup).unwrap()).unwrap())
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    views.tree(document).is_open_popup(
+        document
+            .resolve(&app.world, document.element_handle(&app.world, popup).unwrap())
+            .unwrap(),
+    )
 }
 
 /// The inspector row of `kind`, scrolled into view.
@@ -88,18 +90,19 @@ pub(super) fn search_picker(app: &mut App, entity: acacia_core::Entity, text: &s
     let source = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let filter = document.element_handle("component-filter").unwrap();
-        acacia_ui_mount::UIActionSource::new(document, document.resolve(filter).unwrap())
+        let filter = document.element_handle(&app.world, "component-filter").unwrap();
+        acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, filter).unwrap())
     };
     type_field(app, entity, &source, text);
 }
 
 /// The component picker row keyed `key` ("kind\nvalue"), if it is listed.
-fn picker_option(app: &App, entity: acacia_core::Entity, key: &str) -> Option<UIElementId> {
+fn picker_option(app: &App, entity: Entity, key: &str) -> Option<Entity> {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.collection_item_handle(
-        document.element_handle("component-options").unwrap(),
+        &app.world,
+        document.element_handle(&app.world, "component-options").unwrap(),
         &acacia_ui_mount::UISelectionKey::Text(key.into()),
         "component-option",
     )
@@ -248,7 +251,7 @@ fn multi_selection_edits_shared_components_and_adds_components_in_one_undo() {
     let source = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::UIActionSource::new(document, document.resolve(input).unwrap())
+        acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, input).unwrap())
     };
     type_field(&mut app, entity, &source, "42");
     submit_field(&mut app, entity, source);
@@ -658,7 +661,7 @@ fn the_inspector_name_keeps_what_is_typed_and_enter_renames_the_asset() {
     hierarchy_rows::type_text(&mut app, "New");
     {
         let store = app.world.resource::<UIDocumentStore>();
-        let text = acacia_ui_mount::presentation_text(store.get(entity).unwrap(), name).unwrap();
+        let text = acacia_ui_mount::presentation_text(&app.world, store.get(entity).unwrap(), name).unwrap();
         assert_eq!(text, renamed);
     }
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
@@ -695,11 +698,11 @@ fn inspector_checkbox_renders_as_canonical_theme_widget() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let node = document.resolve(toggle).unwrap();
+        let node = document.resolve(&app.world, toggle).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, toggle).unwrap();
         assert_eq!((rect.width.get(), rect.height.get()), (14.0, 14.0));
         assert_eq!(
-            document.style(node).background_color,
+            document.style(&app.world, node).background_color,
             bg_color(acacia_editor_theme::FIELD_BG)
         );
         assert!(
@@ -722,11 +725,11 @@ fn inspector_checkbox_renders_as_canonical_theme_widget() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let node = document.resolve(toggle).unwrap();
+        let node = document.resolve(&app.world, toggle).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, toggle).unwrap();
         assert_eq!((rect.width.get(), rect.height.get()), (14.0, 14.0));
         assert_eq!(
-            document.style(node).background_color,
+            document.style(&app.world, node).background_color,
             bg_color(acacia_editor_theme::ACCENT)
         );
         assert!(

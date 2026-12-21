@@ -47,11 +47,13 @@ struct Piece {
 
 fn pieces(world: &World, entity: acacia_core::Entity) -> Vec<Piece> {
     let state = canvas(world, entity);
+    let views = UIWorldViews::new(world);
+    let view = views.tree(&state);
     let mut pieces = Vec::new();
     let mut pending = vec![node_index(world, entity, "#line")];
     while let Some(node) = pending.pop() {
-        let rect = || state.layout_rect(node).expect("what the line holds is laid out");
-        if state.dom().node(node).tag == "i" {
+        let rect = || state.layout_rect(world, node).expect("what the line holds is laid out");
+        if view.tag(node) == "i" {
             let rect = rect();
             pieces.push(Piece {
                 text: "#".to_owned(),
@@ -60,8 +62,8 @@ fn pieces(world: &World, entity: acacia_core::Entity) -> Vec<Piece> {
                 top: rect.y,
             });
         }
-        if let Some(shape) = state.shaped_text.get(&node) {
-            let text = state.text_at(node).expect("a shaped node holds text");
+        if let Some(shape) = view.shaped_text(node) {
+            let text = state.text_at(world, node).expect("a shaped node holds text");
             let rect = rect();
             for line in &shape.lines {
                 pieces.extend(line.glyphs.iter().map(|glyph: &ShapedGlyph| Piece {
@@ -72,7 +74,7 @@ fn pieces(world: &World, entity: acacia_core::Entity) -> Vec<Piece> {
                 }));
             }
         }
-        pending.extend(state.dom().node(node).children.iter().rev());
+        pending.extend(view.children(node).iter().copied().rev());
     }
     pieces
 }
@@ -134,7 +136,7 @@ fn assert_near(actual: f32, expected: f32, what: &str) {
 fn fragments(world: &World, entity: acacia_core::Entity, selector: &str) -> Vec<acacia_core::Rect> {
     let state = canvas(world, entity);
     let node = node_index(world, entity, selector);
-    let origin = state.layout_rect(node).expect("the element is laid out");
+    let origin = state.layout_rect(world, node).expect("the element is laid out");
     state
         .inline_layout
         .fragments(node)
@@ -265,16 +267,18 @@ fn a_reordered_line_measures_as_wide_as_it_lays_out() {
         200,
     );
     let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     let fit = state
-        .layout_rect(node_index(&world, entity, "#fit"))
+        .layout_rect(&world, node_index(&world, entity, "#fit"))
         .expect("the box is laid out");
     assert_near(fit.height, 20.0, "one line");
     let pieces: Vec<Piece> = {
         let mut pieces = Vec::new();
         let mut pending = vec![node_index(&world, entity, "#fit")];
         while let Some(node) = pending.pop() {
-            if let Some(shape) = state.shaped_text.get(&node) {
-                let rect = state.layout_rect(node).expect("laid out");
+            if let Some(shape) = view.shaped_text(node) {
+                let rect = state.layout_rect(&world, node).expect("laid out");
                 pieces.extend(
                     shape
                         .lines
@@ -288,7 +292,7 @@ fn a_reordered_line_measures_as_wide_as_it_lays_out() {
                         }),
                 );
             }
-            pending.extend(state.dom().node(node).children.iter().rev());
+            pending.extend(view.children(node).iter().copied().rev());
         }
         pieces
     };

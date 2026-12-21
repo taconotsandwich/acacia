@@ -39,10 +39,10 @@ public class UIEvent
     public string EventType { get; }
 
     /// <summary>Deepest element the event originated on.</summary>
-    public UIElementId Target { get; }
+    public Element Target { get; }
 
     /// <summary>Element whose listener is currently handling the event.</summary>
-    public UIElementId CurrentTarget { get; }
+    public Element CurrentTarget { get; }
 
     /// <summary>Which DOM dispatch phase delivered this event.</summary>
     public UIDispatchPhase DispatchPhase { get; }
@@ -75,7 +75,7 @@ public class UIEvent
     public string AuthoredId { get; }
 
     /// <summary>Collection view owning the target element, when it belongs to a projected collection item.</summary>
-    public UIElementId? CollectionView { get; }
+    public Element? CollectionView { get; }
 
     /// <summary>Stable row key of the projected collection item containing the target element, if any.</summary>
     public UICollectionKey? CollectionKey { get; }

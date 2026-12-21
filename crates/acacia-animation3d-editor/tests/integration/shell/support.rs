@@ -32,28 +32,30 @@ pub(crate) fn type_field(
     value: &str,
 ) {
     {
-        let mut store = app.world.resources().borrow_mut::<UIDocumentStore>().unwrap();
-        let document = store.get_mut(entity).unwrap();
-        acacia_ui_mount::set_presentation_text(document, source.element, value).unwrap();
-        let mut queue = app
-            .world
-            .resources()
-            .borrow_mut::<acacia_events::EngineEventQueue>()
-            .unwrap();
-        queue.begin_frame();
-        let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
-        let value = stream.push_text(value).unwrap();
-        assert!(stream.push_mounted(
-            document,
-            entity,
-            source.clone(),
-            0,
-            acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
-            acacia_ui_api::UIActionModifiers::EMPTY,
-            acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
-                acacia_ui_api::UIValue::text(value)
-            ))
-        ));
+        UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, document| {
+            acacia_ui_mount::set_presentation_text(world, document, source.node, value).unwrap();
+            let world_ref = &*world;
+            let mut queue = world_ref
+                .resources()
+                .borrow_mut::<acacia_events::EngineEventQueue>()
+                .unwrap();
+            queue.begin_frame();
+            let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
+            let value = stream.push_text(value).unwrap();
+            assert!(stream.push_mounted(
+                world_ref,
+                document,
+                entity,
+                source.clone(),
+                0,
+                acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
+                acacia_ui_api::UIActionModifiers::EMPTY,
+                acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
+                    acacia_ui_api::UIValue::text(value)
+                ))
+            ));
+        })
+        .unwrap();
     }
     while acacia_ui_mount::action_events::dispatch::dispatch_next(&mut app.world).is_some() {}
     run_until_idle(app);
@@ -71,6 +73,7 @@ pub(crate) fn submit_field(app: &mut App, entity: acacia_core::Entity, source: a
         queue.begin_frame();
         let mut stream = acacia_ui_mount::UIActionSink::new(&mut queue);
         assert!(stream.push_mounted(
+            &app.world,
             document,
             entity,
             source,
@@ -118,12 +121,13 @@ pub(crate) mod fields {
         entity: acacia_core::Entity,
         row: &InspectorRow,
         local: &str,
-    ) -> acacia_ui_api::UIElementId {
+    ) -> acacia_core::Entity {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document
             .collection_item_handle(
-                document.element_handle("inspector-fields").unwrap(),
+                &app.world,
+                document.element_handle(&app.world, "inspector-fields").unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text(row.key.clone()),
                 local,
             )
@@ -136,7 +140,7 @@ pub(crate) mod fields {
             .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
-            .element_handle("inspector-fields")
+            .element_handle(&app.world, "inspector-fields")
             .unwrap();
         app.world
             .resource_mut::<acacia_ui_script::UIPresentationCommands>()
@@ -150,7 +154,7 @@ pub(crate) mod fields {
 pub(crate) mod hierarchy {
     use super::*;
 
-    pub(crate) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 2] {
+    pub(crate) fn center(app: &App, entity: acacia_core::Entity, element: acacia_core::Entity) -> [f32; 2] {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
@@ -183,11 +187,11 @@ pub(crate) mod menus {
     pub(crate) fn point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let element = document.element_handle(popup).unwrap();
+        let element = document.element_handle(&app.world, popup).unwrap();
         let element = item
             .map(|key| {
                 document
-                    .collection_item_handle(element, &UISelectionKey::Text(key.into()), "menu-command")
+                    .collection_item_handle(&app.world, element, &UISelectionKey::Text(key.into()), "menu-command")
                     .unwrap()
             })
             .unwrap_or(element);
@@ -204,19 +208,20 @@ pub(crate) mod menus {
 pub(crate) mod pickers {
     use super::*;
 
-    fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_ui_api::UIElementId {
+    fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_core::Entity {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document
             .collection_item_handle(
-                document.element_handle(view).unwrap(),
+                &app.world,
+                document.element_handle(&app.world, view).unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text(key.into()),
                 local,
             )
             .unwrap()
     }
 
-    fn click_element(app: &mut App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) {
+    fn click_element(app: &mut App, entity: acacia_core::Entity, element: acacia_core::Entity) {
         let point = {
             let store = app.world.resource::<UIDocumentStore>();
             let document = store.get(entity).unwrap();
@@ -229,9 +234,13 @@ pub(crate) mod pickers {
     pub(crate) fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        document.view().is_open_popup(
+        let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+        views.tree(document).is_open_popup(
             document
-                .resolve(document.element_handle("field-picker-popup").unwrap())
+                .resolve(
+                    &app.world,
+                    document.element_handle(&app.world, "field-picker-popup").unwrap(),
+                )
                 .unwrap(),
         )
     }
@@ -246,9 +255,13 @@ pub(crate) mod pickers {
             let store = app.world.resource::<UIDocumentStore>();
             let document = store.get(entity).unwrap();
             acacia_ui_mount::UIActionSource::new(
+                &app.world,
                 document,
                 document
-                    .resolve(document.element_handle("picker-filter").unwrap())
+                    .resolve(
+                        &app.world,
+                        document.element_handle(&app.world, "picker-filter").unwrap(),
+                    )
                     .unwrap(),
             )
         };

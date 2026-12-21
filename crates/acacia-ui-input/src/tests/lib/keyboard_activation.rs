@@ -15,12 +15,11 @@ button, a, input { display: block; width: 60px; height: 20px; }
 <input id="check" type="checkbox"><button id="other">Other</button>
 </body></html>"#;
 
-fn focus(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> u32 {
+fn focus(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> Entity {
     let node = node_index(world, canvas, selector);
-    let store = world.resource_mut::<UIDocumentStore>();
-    let state = store.get_mut(canvas).unwrap();
-    let element = state.identify(node);
-    acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
+    with_canvas_mut(world, canvas, |world, state| {
+        acacia_ui_mount::try_presentation_focus(world, state, None, canvas, node).unwrap();
+    });
     node
 }
 
@@ -111,7 +110,7 @@ fn space_on_a_checkbox_clicks_it_before_it_changes() {
     let check = focus(&mut world, canvas, "#check");
     hold_keys(&mut world, &["Space"]);
     assert_eq!(addressed(&world, CLICK), [(canvas, check)]);
-    assert!(self::canvas(&world, canvas).is_checked(check));
+    assert!(self::canvas(&world, canvas).is_checked(&world, check));
     let kinds = frame_kinds(&world);
     let click = kinds.iter().position(|kind| *kind == CLICK).unwrap();
     let change = kinds.iter().position(|kind| kind.0 == UIEventId::Change).unwrap();

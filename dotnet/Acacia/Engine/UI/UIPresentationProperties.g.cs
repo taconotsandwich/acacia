@@ -18,7 +18,7 @@ public sealed partial class UIPresentation
     private const uint ControlChecked = 1004;
     private const uint ControlSelectedKey = 1005;
     private const uint ControlEnabled = 1006;
-    private const uint ControlVisible = 1007;
+    private const uint ControlHidden = 1007;
     private const uint ControlExpanded = 1008;
     private const uint ControlReadonly = 1009;
     private const uint ControlInputMode = 1010;
@@ -34,7 +34,7 @@ public sealed partial class UIPresentation
     private const uint ControlTextSelection = 1051;
 
     /// <summary>Read the <c>text</c> of <paramref name="element"/>.</summary>
-    public bool TryGetText(UIElementId element, out string value)
+    public bool TryGetText(Element element, out string value)
     {
         value = string.Empty;
         return TryGetControl(element, ControlText, out UIPropertyValue? read)
@@ -42,11 +42,11 @@ public sealed partial class UIPresentation
     }
 
     /// <summary>Write the <c>text</c> of <paramref name="element"/>.</summary>
-    public bool TrySetText(UIElementId element, string value) =>
+    public bool TrySetText(Element element, string value) =>
         TrySetControl(element, ControlText, UIPropertyValue.Text(value));
 
     /// <summary>Read the <c>value</c> of <paramref name="element"/>.</summary>
-    public bool TryGetValue(UIElementId element, out double value)
+    public bool TryGetValue(Element element, out double value)
     {
         value = default;
         return TryGetControl(element, ControlValue, out UIPropertyValue? read)
@@ -54,11 +54,11 @@ public sealed partial class UIPresentation
     }
 
     /// <summary>Write the <c>value</c> of <paramref name="element"/>.</summary>
-    public bool TrySetValue(UIElementId element, double value) =>
+    public bool TrySetValue(Element element, double value) =>
         TrySetControl(element, ControlValue, UIPropertyValue.Number(value));
 
     /// <summary>Read the <c>value</c> of <paramref name="element"/>.</summary>
-    public bool TryGetValue(UIElementId element, out string value)
+    public bool TryGetValue(Element element, out string value)
     {
         value = string.Empty;
         return TryGetControl(element, ControlValue, out UIPropertyValue? read)
@@ -66,11 +66,11 @@ public sealed partial class UIPresentation
     }
 
     /// <summary>Write the <c>value</c> of <paramref name="element"/>.</summary>
-    public bool TrySetValue(UIElementId element, string value) =>
+    public bool TrySetValue(Element element, string value) =>
         TrySetControl(element, ControlValue, UIPropertyValue.Text(value));
 
     /// <summary>Read the <c>selected-index</c> of <paramref name="element"/>.</summary>
-    public bool TryGetSelectedIndex(UIElementId element, out long? value)
+    public bool TryGetSelectedIndex(Element element, out long? value)
     {
         value = null;
         if (!TryGetControl(element, ControlSelectedIndex, out UIPropertyValue? read)) return false;
@@ -81,13 +81,13 @@ public sealed partial class UIPresentation
     }
 
     /// <summary>Write the <c>selected-index</c> of <paramref name="element"/>.</summary>
-    public bool TrySetSelectedIndex(UIElementId element, long? value) =>
+    public bool TrySetSelectedIndex(Element element, long? value) =>
         value is { } present
             ? TrySetControl(element, ControlSelectedIndex, UIPropertyValue.Integer(present))
             : TryClearControl(element, ControlSelectedIndex);
 
     /// <summary>Read the <c>selected-keys</c> of <paramref name="element"/>.</summary>
-    public bool TryGetSelectedKeys(UIElementId element, out ImmutableArray<UICollectionKey> value)
+    public bool TryGetSelectedKeys(Element element, out ImmutableArray<UICollectionKey> value)
     {
         value = [];
         return TryGetControl(element, ControlSelectedKeys, out UIPropertyValue? read)
@@ -95,11 +95,11 @@ public sealed partial class UIPresentation
     }
 
     /// <summary>Write the <c>selected-keys</c> of <paramref name="element"/>.</summary>
-    public bool TrySetSelectedKeys(UIElementId element, IReadOnlyList<UICollectionKey> value) =>
+    public bool TrySetSelectedKeys(Element element, IReadOnlyList<UICollectionKey> value) =>
         TrySetControl(element, ControlSelectedKeys, UIPropertyValue.Keys(value));
 
     /// <summary>Read the <c>checked</c> of <paramref name="element"/>.</summary>
-    public bool TryGetChecked(UIElementId element, out bool value)
+    public bool TryGetChecked(Element element, out bool value)
     {
         value = default;
         return TryGetControl(element, ControlChecked, out UIPropertyValue? read)
@@ -107,11 +107,11 @@ public sealed partial class UIPresentation
     }
 
     /// <summary>Write the <c>checked</c> of <paramref name="element"/>.</summary>
-    public bool TrySetChecked(UIElementId element, bool value) =>
+    public bool TrySetChecked(Element element, bool value) =>
         TrySetControl(element, ControlChecked, UIPropertyValue.Boolean(value));
 
     /// <summary>Read the <c>selected-key</c> of <paramref name="element"/>.</summary>
-    public bool TryGetSelectedKey(UIElementId element, out UICollectionKey? value)
+    public bool TryGetSelectedKey(Element element, out UICollectionKey? value)
     {
         value = null;
         if (!TryGetControl(element, ControlSelectedKey, out UIPropertyValue? read)) return false;
@@ -122,13 +122,13 @@ public sealed partial class UIPresentation
     }
 
     /// <summary>Write the <c>selected-key</c> of <paramref name="element"/>.</summary>
-    public bool TrySetSelectedKey(UIElementId element, UICollectionKey? value) =>
+    public bool TrySetSelectedKey(Element element, UICollectionKey? value) =>
         value is { } present
             ? TrySetControl(element, ControlSelectedKey, UIPropertyValue.Key(present))
             : TryClearControl(element, ControlSelectedKey);
 
     /// <summary>Read the <c>enabled</c> of <paramref name="element"/>.</summary>
-    public bool TryGetEnabled(UIElementId element, out bool value)
+    public bool TryGetEnabled(Element element, out bool value)
     {
         value = default;
         return TryGetControl(element, ControlEnabled, out UIPropertyValue? read)
@@ -136,51 +136,51 @@ public sealed partial class UIPresentation
     }
 
     /// <summary>Write the <c>enabled</c> of <paramref name="element"/>.</summary>
-    public bool TrySetEnabled(UIElementId element, bool value) =>
+    public bool TrySetEnabled(Element element, bool value) =>
         TrySetControl(element, ControlEnabled, UIPropertyValue.Boolean(value));
 
-    /// <summary>Read the <c>visible</c> of <paramref name="element"/>.</summary>
-    public bool TryGetVisible(UIElementId element, out bool value)
+    /// <summary>Read the <c>hidden</c> of <paramref name="element"/>.</summary>
+    public bool TryGetHidden(Element element, out bool value)
     {
         value = default;
-        return TryGetControl(element, ControlVisible, out UIPropertyValue? read)
+        return TryGetControl(element, ControlHidden, out UIPropertyValue? read)
             && read is { } held && held.TryGetBoolean(out value);
     }
 
-    /// <summary>Write the <c>visible</c> of <paramref name="element"/>.</summary>
-    public bool TrySetVisible(UIElementId element, bool value) =>
-        TrySetControl(element, ControlVisible, UIPropertyValue.Boolean(value));
+    /// <summary>Write the <c>hidden</c> of <paramref name="element"/>.</summary>
+    public bool TrySetHidden(Element element, bool value) =>
+        TrySetControl(element, ControlHidden, UIPropertyValue.Boolean(value));
 
     /// <summary>Write the <c>expanded</c> of <paramref name="element"/>.</summary>
-    public bool TrySetExpanded(UIElementId element, bool value) =>
+    public bool TrySetExpanded(Element element, bool value) =>
         TrySetControl(element, ControlExpanded, UIPropertyValue.Boolean(value));
 
     /// <summary>Write the <c>readonly</c> of <paramref name="element"/>.</summary>
-    public bool TrySetReadonly(UIElementId element, bool value) =>
+    public bool TrySetReadonly(Element element, bool value) =>
         TrySetControl(element, ControlReadonly, UIPropertyValue.Boolean(value));
 
     /// <summary>Write the <c>input-mode</c> of <paramref name="element"/>.</summary>
-    public bool TrySetInputMode(UIElementId element, string value) =>
+    public bool TrySetInputMode(Element element, string value) =>
         TrySetControl(element, ControlInputMode, UIPropertyValue.Text(value));
 
     /// <summary>Write the <c>image</c> of <paramref name="element"/>.</summary>
-    public bool TrySetImage(UIElementId element, Guid value) =>
+    public bool TrySetImage(Element element, Guid value) =>
         TrySetControl(element, ControlImage, UIPropertyValue.AssetId(value));
 
     /// <summary>Write the <c>path</c> of <paramref name="element"/>.</summary>
-    public bool TrySetPath(UIElementId element, string value) =>
+    public bool TrySetPath(Element element, string value) =>
         TrySetControl(element, ControlPath, UIPropertyValue.Text(value));
 
     /// <summary>Write the <c>key-claims</c> of <paramref name="element"/>.</summary>
-    public bool TrySetKeyClaims(UIElementId element, string value) =>
+    public bool TrySetKeyClaims(Element element, string value) =>
         TrySetControl(element, ControlKeyClaims, UIPropertyValue.Text(value));
 
     /// <summary>Write the <c>scroll-offset</c> of <paramref name="element"/>.</summary>
-    public bool TrySetScrollOffset(UIElementId element, UIPosition2 value) =>
+    public bool TrySetScrollOffset(Element element, UIPosition2 value) =>
         TrySetControl(element, ControlScrollOffset, UIPropertyValue.Position(value));
 
     /// <summary>Read the <c>rect</c> of <paramref name="element"/>.</summary>
-    public bool TryGetRect(UIElementId element, out UIElementRect value)
+    public bool TryGetRect(Element element, out UIElementRect value)
     {
         value = default;
         return TryGetControl(element, ControlRect, out UIPropertyValue? read)
@@ -188,7 +188,7 @@ public sealed partial class UIPresentation
     }
 
     /// <summary>Read the <c>focus-within</c> of <paramref name="element"/>.</summary>
-    public bool TryGetFocusWithin(UIElementId element, out bool value)
+    public bool TryGetFocusWithin(Element element, out bool value)
     {
         value = default;
         return TryGetControl(element, ControlFocusWithin, out UIPropertyValue? read)
@@ -196,7 +196,7 @@ public sealed partial class UIPresentation
     }
 
     /// <summary>Read the <c>value-as-number</c> of <paramref name="element"/>.</summary>
-    public bool TryGetValueAsNumber(UIElementId element, out double? value)
+    public bool TryGetValueAsNumber(Element element, out double? value)
     {
         value = null;
         if (!TryGetControl(element, ControlValueAsNumber, out UIPropertyValue? read)) return false;
@@ -207,13 +207,13 @@ public sealed partial class UIPresentation
     }
 
     /// <summary>Write the <c>value-as-number</c> of <paramref name="element"/>.</summary>
-    public bool TrySetValueAsNumber(UIElementId element, double? value) =>
+    public bool TrySetValueAsNumber(Element element, double? value) =>
         value is { } present
             ? TrySetControl(element, ControlValueAsNumber, UIPropertyValue.Number(present))
             : TryClearControl(element, ControlValueAsNumber);
 
     /// <summary>Read the <c>files</c> of <paramref name="element"/>.</summary>
-    public bool TryGetFiles(UIElementId element, out ImmutableArray<UICollectionKey> value)
+    public bool TryGetFiles(Element element, out ImmutableArray<UICollectionKey> value)
     {
         value = [];
         return TryGetControl(element, ControlFiles, out UIPropertyValue? read)
@@ -221,11 +221,11 @@ public sealed partial class UIPresentation
     }
 
     /// <summary>Write the <c>text-ranges</c> of <paramref name="element"/>.</summary>
-    public bool TrySetTextRanges(UIElementId element, IReadOnlyList<UITextRange> value) =>
+    public bool TrySetTextRanges(Element element, IReadOnlyList<UITextRange> value) =>
         TrySetControl(element, ControlTextRanges, UIPropertyValue.Ranges(value));
 
     /// <summary>Read the <c>text-selection</c> of <paramref name="element"/>.</summary>
-    public bool TryGetTextSelection(UIElementId element, out UITextRange value)
+    public bool TryGetTextSelection(Element element, out UITextRange value)
     {
         value = default;
         return TryGetControl(element, ControlTextSelection, out UIPropertyValue? read)
@@ -233,6 +233,6 @@ public sealed partial class UIPresentation
     }
 
     /// <summary>Write the <c>text-selection</c> of <paramref name="element"/>.</summary>
-    public bool TrySetTextSelection(UIElementId element, UITextRange value) =>
+    public bool TrySetTextSelection(Element element, UITextRange value) =>
         TrySetControl(element, ControlTextSelection, UIPropertyValue.Range(value));
 }

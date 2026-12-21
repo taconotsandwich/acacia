@@ -82,7 +82,7 @@ fn canvas_build_config() -> acacia_ui_mount::systems::canvas_sync::UICanvasBuild
     }
 }
 
-fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_ui_api::UIElementId) {
+fn mount_test_document(world: &mut World) -> (acacia_core::Entity, acacia_core::Entity) {
     let canvas = world.spawn();
     let mut data = default_ffi_canvas();
     data.document_id = [9; 16];
@@ -97,14 +97,18 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
         r#"<!DOCTYPE html><html><body><div id="panel" acacia-id="panel"><span id="label">old</span><div command="--play"><span id="child">go</span></div></div></body></html>"#,
     );
     let document = loader.load(&bytes, &mut context).unwrap();
-    let state =
-        acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(&document, None, canvas_build_config());
-    let child = state.dom().query_selector("#child").unwrap();
-    let source = state.identify(child);
+    let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(
+        world,
+        canvas,
+        &document,
+        None,
+        canvas_build_config(),
+    );
+    let child = state.query_selector(world, "#child").unwrap();
     world
         .resource_mut::<acacia_ui_mount::UIDocumentStore>()
         .insert(canvas, state);
-    (canvas, child, source)
+    (canvas, child)
 }
 
 #[test]
@@ -188,14 +192,13 @@ fn read_decoded_actions(canvas: FfiEntity, mut cursor: u64) -> (Vec<acacia_ui_ap
 fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
     let mut world = setup();
     enter_world(&mut world, |scope| {
-        let (canvas, child, source) = scope.with_mut(mount_test_document);
+        let (canvas, child) = scope.with_mut(mount_test_document);
         scope.with_mut(|world| {
             let queue = world.resource_mut::<EngineEventQueue>();
             assert!(queue.push_ui_action(
                 canvas,
                 acacia_ui_mount::UIActionSource {
                     node: child,
-                    element: source,
                     ..Default::default()
                 },
                 0,
@@ -214,7 +217,8 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].what(), (UIEventId::Command, UIEventPhase::End));
         assert_eq!(
-            events[0].source, source,
+            events[0].source,
+            acacia_events::entity_to_u64(child),
             "an action is addressed by element identity, never by a DOM index"
         );
         match events[0].payload.data().expect("the payload decodes") {
@@ -239,13 +243,12 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
 fn presentation_action_read_reports_the_length_it_needs_before_writing() {
     let mut world = setup();
     enter_world(&mut world, |scope| {
-        let (canvas, child, source) = scope.with_mut(mount_test_document);
+        let (canvas, child) = scope.with_mut(mount_test_document);
         scope.with_mut(|world| {
             assert!(world.resource_mut::<EngineEventQueue>().push_ui_action(
                 canvas,
                 acacia_ui_mount::UIActionSource {
                     node: child,
-                    element: source,
                     ..Default::default()
                 },
                 0,

@@ -100,7 +100,7 @@ enum Surface {
 impl Surface {
     /// Where the surface's canvas mounts in the shell; `None` where the shell
     /// has no such element.
-    fn target(&self, store: &UIDocumentStore) -> Option<UICanvasMount> {
+    fn target(&self, world: &World, store: &UIDocumentStore) -> Option<UICanvasMount> {
         let (collection, key, element) = match self {
             Self::Window(id) => ("dock-extensions", id.as_str(), "dock-extension"),
             Self::Overlay { viewport, id } if viewport == VIEWPORT => {
@@ -111,14 +111,15 @@ impl Surface {
                 return store.iter().find_map(|(canvas, document)| {
                     Some(UICanvasMount {
                         host: *canvas,
-                        element: document.element_handle("settings-page-content")?,
+                        element: document.element_handle(world, "settings-page-content")?,
                     })
                 });
             }
         };
         store.iter().find_map(|(canvas, document)| {
-            let view = document.element_handle(collection)?;
-            let element = document.collection_item_handle(view, &UISelectionKey::Text(key.to_owned()), element)?;
+            let view = document.element_handle(world, collection)?;
+            let element =
+                document.collection_item_handle(world, view, &UISelectionKey::Text(key.to_owned()), element)?;
             Some(UICanvasMount { host: *canvas, element })
         })
     }
@@ -249,7 +250,7 @@ fn sync(world: &mut World) {
         desired
     };
     let mut panels = std::mem::take(&mut world.resource_mut::<Panels>().0);
-    let changed = panels.sync(world, &session, desired, |store, id| id.target(store));
+    let changed = panels.sync(world, &session, desired, |world, store, id| id.target(world, store));
     world.resource_mut::<Panels>().0 = panels;
     if changed {
         world.resource::<FrameDemand>().request_frame();
@@ -266,7 +267,7 @@ impl<K: CanvasOwner> Mounted<K> {
         world: &mut World,
         session: &SessionHandle,
         desired: BTreeMap<K, (String, u64)>,
-        target: impl Fn(&UIDocumentStore, &K) -> Option<UICanvasMount>,
+        target: impl Fn(&World, &UIDocumentStore, &K) -> Option<UICanvasMount>,
     ) -> bool {
         let project = session.read().snapshot.project_path.clone();
         let mut changed = false;
@@ -282,7 +283,10 @@ impl<K: CanvasOwner> Mounted<K> {
             false
         });
         for (id, (path, instance)) in desired {
-            let target = target(&world.resource::<UIDocumentStore>(), &id);
+            let target = {
+                let store = world.resource::<UIDocumentStore>();
+                target(world, &store, &id)
+            };
             if target.is_none() && !self.open.contains_key(&id) {
                 continue;
             }
@@ -354,8 +358,13 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
         let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
         let revision = component.document_id.id() == asset;
         component.document_id = handle.clone();
-        if revision && let Some(state) = world.resource_mut::<UIDocumentStore>().get_mut(canvas) {
-            replace_canvas_state_document(state, &handle.get().expect("the handle was loaded above"));
+        if revision {
+            let doc = handle.get().expect("the handle was loaded above");
+            world.resource_scope::<UIDocumentStore, _>(|world, store| {
+                if let Some(state) = store.get_mut(canvas) {
+                    replace_canvas_state_document(world, state, &doc);
+                }
+            });
         }
         return canvas;
     }
@@ -448,8 +457,8 @@ mod tests {
         assert_ne!(after, before, "the old document unmounts before the new one mounts");
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
-        assert_eq!(state.element_handle("palette-status"), None);
-        assert!(state.element_handle("swatch-status").is_some());
+        assert_eq!(state.element_handle(&world, "palette-status"), None);
+        assert!(state.element_handle(&world, "swatch-status").is_some());
     }
 
     #[test]
@@ -460,7 +469,7 @@ mod tests {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert_eq!(state.document_instance(), instance);
-        assert_eq!(state.element_handle("palette-status"), None);
-        assert!(state.element_handle("palette-applied").is_some());
+        assert_eq!(state.element_handle(&world, "palette-status"), None);
+        assert!(state.element_handle(&world, "palette-applied").is_some());
     }
 }

@@ -1,7 +1,8 @@
 #![forbid(unsafe_code)]
 
+use acacia_core::Entity;
 use acacia_script_rs::script::{ScriptCtx, UIListener, Update, script};
-use acacia_ui_api::{UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIListenerOptions};
+use acacia_ui_api::{UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIListenerOptions};
 use acacia_ui_mount::UITextEditQueue;
 use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{
@@ -17,9 +18,17 @@ mod view;
 use menu::PopupRequest;
 use state::LauncherState;
 
+pub(crate) fn wire_to_entity(bits: u64) -> Entity {
+    if bits == 0 {
+        Entity::PLACEHOLDER
+    } else {
+        Entity::new(bits as u32, (bits >> 32) as u32)
+    }
+}
+
 #[derive(Clone, Default)]
 struct CreateDialog {
-    element: Option<UIElementId>,
+    element: Option<Entity>,
     lookup: Option<UICommandId>,
     open: bool,
 }
@@ -34,8 +43,8 @@ impl CreateDialog {
 
     fn poll(&mut self, snapshot: &UIPresentationSnapshot) {
         if let Some(result) = self.lookup.and_then(|lookup| snapshot.result(lookup)) {
-            if let Ok(UICommandResultValueData::Element(element)) = result.value.data() {
-                self.element = Some(element);
+            if let Ok(UICommandResultValueData::Element(bits)) = result.value.data() {
+                self.element = Some(wire_to_entity(bits));
             }
             self.lookup = None;
         }
@@ -112,7 +121,7 @@ impl LauncherShell {
         self.pending_events.push(event.clone());
     }
 
-    fn bind_listeners(&self, cx: &mut ScriptCtx, canvas: acacia_core::Entity, root: UIElementId) {
+    fn bind_listeners(&self, cx: &mut ScriptCtx, canvas: Entity, root: Entity) {
         let options = UIListenerOptions {
             capture: true.into(),
             passive: true.into(),
@@ -186,7 +195,7 @@ impl Update for LauncherShell {
                     (
                         (document.document_instance, document.generation),
                         document.root,
-                        document.focused.get(),
+                        document.focused,
                     )
                 })
         }) else {
@@ -297,3 +306,7 @@ fn copy(cx: &mut ScriptCtx, text: String) {
         commands.queue.append(&mut queued.queue);
     }
 }
+
+#[cfg(test)]
+#[path = "tests/mod.rs"]
+mod tests;

@@ -1,6 +1,11 @@
 use super::*;
 use crate::selector::DomAccess;
 use crate::specified::Declaration;
+use acacia_core::Entity;
+
+fn ent(index: u32) -> Entity {
+    Entity::new(index, 1)
+}
 
 /// Resolve one element of a document shown on an ordinary surface that is laid
 /// out in no viewport: a test that writes no viewport-relative unit and no
@@ -13,7 +18,7 @@ fn resolve_style(
 ) -> ComputedStyle {
     StyleResolver::resolve(
         dom,
-        node,
+        ent(node),
         parent,
         stylesheets,
         StyleContext::on(MediaEnvironment::default()),
@@ -29,7 +34,7 @@ fn resolve_style_with_diagnostics(
 ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
     StyleResolver::resolve_with_diagnostics(
         dom,
-        node,
+        ent(node),
         parent,
         stylesheets,
         StyleContext::on(MediaEnvironment::default()),
@@ -126,29 +131,29 @@ impl TestDom {
 }
 
 impl DomAccess for TestDom {
-    fn tag(&self, idx: u32) -> &str {
-        &self.nodes[idx as usize].tag
+    fn tag(&self, idx: Entity) -> &str {
+        &self.nodes[idx.index() as usize].tag
     }
-    fn id(&self, idx: u32) -> Option<&str> {
-        self.nodes[idx as usize].id.as_deref()
+    fn id(&self, idx: Entity) -> Option<&str> {
+        self.nodes[idx.index() as usize].id.as_deref()
     }
-    fn classes(&self, idx: u32) -> &[String] {
-        &self.nodes[idx as usize].classes
+    fn classes(&self, idx: Entity) -> &[String] {
+        &self.nodes[idx.index() as usize].classes
     }
-    fn pseudo_state(&self, idx: u32) -> PseudoState {
-        self.nodes[idx as usize].pseudo_state
+    fn pseudo_state(&self, idx: Entity) -> PseudoState {
+        self.nodes[idx.index() as usize].pseudo_state
     }
-    fn parent_idx(&self, idx: u32) -> Option<u32> {
-        self.nodes[idx as usize].parent
+    fn parent_idx(&self, idx: Entity) -> Option<Entity> {
+        self.nodes[idx.index() as usize].parent.map(ent)
     }
-    fn child_count(&self, idx: u32) -> usize {
-        self.nodes[idx as usize].children.len()
+    fn child_count(&self, idx: Entity) -> usize {
+        self.nodes[idx.index() as usize].children.len()
     }
-    fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
-        self.nodes[idx as usize].children.get(position).copied()
+    fn child_at(&self, idx: Entity, position: usize) -> Option<Entity> {
+        self.nodes[idx.index() as usize].children.get(position).copied().map(ent)
     }
-    fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
-        self.nodes[idx as usize]
+    fn attribute(&self, idx: Entity, name: &str) -> Option<&str> {
+        self.nodes[idx.index() as usize]
             .attributes
             .iter()
             .find(|(attribute_name, _)| attribute_name.eq_ignore_ascii_case(name))
@@ -156,28 +161,28 @@ impl DomAccess for TestDom {
     }
     /// Every attribute a test document carries was written on it, so the two
     /// answers are the same one. A mounted document is what separates them.
-    fn authored_attribute(&self, idx: u32, name: &str) -> Option<&str> {
+    fn authored_attribute(&self, idx: Entity, name: &str) -> Option<&str> {
         self.attribute(idx, name)
     }
-    fn inline_declarations(&self, idx: u32) -> &[Declaration] {
-        &self.nodes[idx as usize].inline_style
+    fn inline_declarations(&self, idx: Entity) -> &[Declaration] {
+        &self.nodes[idx.index() as usize].inline_style
     }
-    fn is_checked(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].checked
+    fn is_checked(&self, idx: Entity) -> bool {
+        self.nodes[idx.index() as usize].checked
     }
-    fn is_disabled(&self, idx: u32) -> bool {
+    fn is_disabled(&self, idx: Entity) -> bool {
         crate::selector::is_control_disabled(self, idx, |dom, node| {
-            dom.nodes[node as usize].disabled
+            dom.nodes[node.index() as usize].disabled
                 || matches!(dom.attribute(node, "disabled"), Some(v) if v != "false")
         })
     }
-    fn is_enabled(&self, idx: u32) -> bool {
+    fn is_enabled(&self, idx: Entity) -> bool {
         crate::selector::is_control_enabled(self, idx)
     }
-    fn is_read_write(&self, idx: u32) -> bool {
+    fn is_read_write(&self, idx: Entity) -> bool {
         crate::selector::is_control_read_write(self, idx, self.child_count(idx) == 0)
     }
-    fn is_in_range(&self, idx: u32) -> bool {
+    fn is_in_range(&self, idx: Entity) -> bool {
         crate::selector::control_range_status(
             self.tag(idx),
             self.attribute(idx, "type"),
@@ -186,7 +191,7 @@ impl DomAccess for TestDom {
             self.attribute(idx, "value"),
         ) == Some(true)
     }
-    fn is_out_of_range(&self, idx: u32) -> bool {
+    fn is_out_of_range(&self, idx: Entity) -> bool {
         crate::selector::control_range_status(
             self.tag(idx),
             self.attribute(idx, "type"),
@@ -195,22 +200,22 @@ impl DomAccess for TestDom {
             self.attribute(idx, "value"),
         ) == Some(false)
     }
-    fn is_default(&self, idx: u32) -> bool {
+    fn is_default(&self, idx: Entity) -> bool {
         crate::selector::is_default_control(self, idx)
     }
-    fn is_open(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].open || crate::selector::has_open_attribute(self, idx)
+    fn is_open(&self, idx: Entity) -> bool {
+        self.nodes[idx.index() as usize].open || crate::selector::has_open_attribute(self, idx)
     }
-    fn is_popover_open(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].popover_open && self.attribute(idx, "popover").is_some()
+    fn is_popover_open(&self, idx: Entity) -> bool {
+        self.nodes[idx.index() as usize].popover_open && self.attribute(idx, "popover").is_some()
     }
-    fn is_modal(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].modal && self.tag(idx) == "dialog"
+    fn is_modal(&self, idx: Entity) -> bool {
+        self.nodes[idx.index() as usize].modal && self.tag(idx) == "dialog"
     }
     /// A `menu` directly inside a `select` stands for the picker the compiler
     /// builds there.
-    fn select_picker_owner(&self, idx: u32) -> Option<u32> {
-        let parent = self.nodes[idx as usize].parent?;
+    fn select_picker_owner(&self, idx: Entity) -> Option<Entity> {
+        let parent = self.nodes[idx.index() as usize].parent.map(ent)?;
         (self.tag(parent) == "select" && self.tag(idx) == "menu").then_some(parent)
     }
 }

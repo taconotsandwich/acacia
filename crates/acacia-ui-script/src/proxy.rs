@@ -37,9 +37,10 @@ use std::fmt;
 use std::rc::Rc;
 
 use acacia_core::Entity;
+use acacia_events::{entity_to_u64, u64_to_entity};
 use acacia_ui_api::{
     AbiDecodeError, UICommandError, UICommandFindElement, UICommandResult, UICommandResultValue,
-    UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIEvent, UIMessage, UIPresentationCommandData,
+    UICommandResultValueData, UIDocumentInstanceId, UIEvent, UIMessage, UIPresentationCommandData,
     UIPresentationCommandKind,
 };
 
@@ -78,7 +79,7 @@ struct PresentedCanvas {
 struct PresentedDocument {
     instance: UIDocumentInstanceId,
     generation: u32,
-    elements: HashMap<String, UIElementId>,
+    elements: HashMap<String, Entity>,
 }
 
 /// Why a proxy did not answer a batch.
@@ -285,7 +286,7 @@ impl Proxy {
     }
 
     fn document_instance(&self, canvas: u64) -> Result<UICommandResultValue, UICommandError> {
-        let canvas = Entity::new(canvas as u32, (canvas >> 32) as u32);
+        let canvas = u64_to_entity(canvas);
         let document = self.document(canvas).ok_or(UICommandError::UnknownElement)?;
         Ok(UICommandResultValue::new(UICommandResultValueData::DocumentInstance(
             document.instance,
@@ -301,7 +302,9 @@ impl Proxy {
             .ok_or(UICommandError::UnknownElement)?;
         let id = arena_text(arena, args.authored_id)?;
         let element = document.elements.get(id).ok_or(UICommandError::UnknownElement)?;
-        Ok(UICommandResultValue::new(UICommandResultValueData::Element(*element)))
+        Ok(UICommandResultValue::new(UICommandResultValueData::Element(
+            entity_to_u64(*element),
+        )))
     }
 }
 

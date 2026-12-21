@@ -56,14 +56,15 @@ fn the_measure_key_records_the_elision() {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
 
+    let views = UIWorldViews::new(&world);
+    let tree = views.tree(state);
     let mut keys = Vec::new();
     for selector in ["#a", "#b"] {
         let element = node_index(&world, entity, selector);
-        let text_node = state.dom().node(element).children[0];
+        let text_node = tree.children(element)[0];
         keys.push(
             state
-                .shaped_text_keys
-                .get(&text_node)
+                .shaped_text_key(&world, text_node)
                 .unwrap_or_else(|| panic!("{selector} should have a shape key"))
                 .clone(),
         );
@@ -92,10 +93,10 @@ fn an_inline_span_is_cut_with_the_box_it_flows_in() {
     let state = store.get(entity).unwrap();
 
     let span = node_index(&world, entity, "#s");
-    let span_text = state.dom().node(span).children[0];
+    let views = UIWorldViews::new(&world);
+    let span_text = views.tree(state).children(span)[0];
     let shape = state
-        .shaped_text
-        .get(&span_text)
+        .shaped_text(&world, span_text)
         .expect("the span should be shaped");
     let last = shape.lines[0]
         .glyphs
@@ -132,9 +133,11 @@ fn text_overflow_ellipsis_does_not_elide_when_overflow_is_visible() {
     let e = node_index(&world, entity, "#e");
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
-    let text = state.dom().nodes[target as usize].children[0];
-    let shape = state.shaped_text.get(&text).unwrap();
-    let e_shape = state.shaped_text.get(&state.dom().nodes[e as usize].children[0]).unwrap();
+    let views = UIWorldViews::new(&world);
+    let tree = views.tree(state);
+    let text = tree.children(target)[0];
+    let shape = tree.shaped_text(text).unwrap();
+    let e_shape = tree.shaped_text(tree.children(e)[0]).unwrap();
     let eid = ellipsis_id(e_shape);
     assert_eq!(shape.lines[0].glyphs.len(), "aaaaaaaaaaaaaaaaaaaa".len());
     assert!(!shape.lines[0].glyphs.iter().any(|g| g.glyph_id == eid));

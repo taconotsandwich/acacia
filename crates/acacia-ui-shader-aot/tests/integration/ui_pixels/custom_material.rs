@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_binary::{binary_value, to_value};
-use acacia_core::{Asset, AssetId, Color, CompareFunction, ShaderBackend, TextureColorSpace};
+use acacia_core::{Asset, AssetId, Color, CompareFunction, Entity, ShaderBackend, TextureColorSpace};
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
@@ -17,7 +17,6 @@ use acacia_rhi::{ShaderStages, TextureFormat};
 use acacia_shader::{Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache};
 use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
 use acacia_ui::UIPlugin;
-use acacia_ui_api::UIElementId;
 use acacia_ui_mount::UIDocumentStore;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use acacia_ui_paint::UIGpuBuffers;
@@ -376,12 +375,12 @@ fn render_overlay(gpu: &GpuDevice, world: &World) -> Vec<u8> {
     )
 }
 
-fn element_id(world: &World, canvas: acacia_core::Entity, id: &str) -> UIElementId {
+fn element_id(world: &World, canvas: Entity, id: &str) -> Entity {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
-        .element_handle(id)
+        .element_handle(world, id)
         .unwrap()
 }
 
@@ -444,20 +443,15 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
     static HOST: RecordingHost = RecordingHost(&RECORDED);
 
     impl UIMotionHost for RecordingHost {
-        fn collect_canvas_transition_elements(
-            &self,
-            _world: &World,
-            _canvas: acacia_core::Entity,
-            out: &mut Vec<UIElementId>,
-        ) {
+        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, out: &mut Vec<Entity>) {
             out.clear();
         }
         fn reconcile_element_transitions(
             &self,
             _world: &mut World,
-            _canvas: acacia_core::Entity,
+            _canvas: Entity,
             _clock: acacia_core::ClockId,
-            _element: UIElementId,
+            _element: Entity,
             _reduced_motion: bool,
             _candidates: &[UITransitionCandidate],
         ) {
@@ -465,9 +459,9 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
         fn reconcile_element_animations(
             &self,
             _world: &mut World,
-            _canvas: acacia_core::Entity,
+            _canvas: Entity,
             _clock: acacia_core::ClockId,
-            _element: UIElementId,
+            _element: Entity,
             _reduced_motion: bool,
             inputs: &[UIKeyframeTrackInput],
         ) {
@@ -478,15 +472,15 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
         fn flush_restyled_elements(
             &self,
             _world: &mut World,
-            _canvas: acacia_core::Entity,
+            _canvas: Entity,
             _clock: acacia_core::ClockId,
-            _elements: &[UIElementId],
+            _elements: &[Entity],
         ) {
         }
-        fn sync_canvas_clock(&self, _world: &mut World, _canvas: acacia_core::Entity, _clock: acacia_core::ClockId) {}
-        fn clear_canvas(&self, _world: &mut World, _canvas: acacia_core::Entity) {}
-        fn prune_element(&self, _world: &mut World, _canvas: acacia_core::Entity, _element: UIElementId) {}
-        fn has_moving_tracks(&self, _world: &World, _canvas: acacia_core::Entity) -> bool {
+        fn sync_canvas_clock(&self, _world: &mut World, _canvas: Entity, _clock: acacia_core::ClockId) {}
+        fn clear_canvas(&self, _world: &mut World, _canvas: Entity) {}
+        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: Entity) {}
+        fn has_moving_tracks(&self, _world: &World, _canvas: Entity) -> bool {
             false
         }
     }

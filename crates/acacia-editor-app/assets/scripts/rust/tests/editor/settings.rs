@@ -28,8 +28,8 @@ fn section_titles(thread: &SessionThread) -> Vec<String> {
 fn source(app: &App, entity: acacia_core::Entity, name: &str) -> acacia_ui_mount::UIActionSource {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let element = document.element_handle(name).unwrap();
-    acacia_ui_mount::UIActionSource::new(document, document.resolve(element).unwrap())
+    let element = document.element_handle(&app.world, name).unwrap();
+    acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, element).unwrap())
 }
 
 fn page(path: &str, scope: &str, keywords: &[&str]) -> EditorSettingsPageDeclaration {
@@ -224,7 +224,7 @@ fn user_scope_settings_save_outside_the_project() {
     let field = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::UIActionSource::new(document, document.resolve(field).unwrap())
+        acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, field).unwrap())
     };
     type_field(&mut app, entity, &field, "24");
     submit_field(&mut app, entity, field);
@@ -366,10 +366,10 @@ fn drain(marker: &std::path::Path) -> String {
 fn page_area(app: &App, entity: acacia_core::Entity) -> (bool, acacia_ui_api::UIElementRect) {
     let store = app.world.resource::<UIDocumentStore>();
     let shell = store.get(entity).unwrap();
-    let area = shell.element_handle("settings-page").unwrap();
-    let content = shell.element_handle("settings-page-content").unwrap();
+    let area = shell.element_handle(&app.world, "settings-page").unwrap();
+    let content = shell.element_handle(&app.world, "settings-page-content").unwrap();
     (
-        acacia_ui_mount::presentation_visible(shell, area).unwrap(),
+        !acacia_ui_mount::presentation_hidden(&app.world, shell, area).unwrap(),
         acacia_ui_mount::presentation_element_rect(&app.world, shell, content).unwrap(),
     )
 }
@@ -379,7 +379,7 @@ fn acme_canvas(app: &App) -> Option<acacia_core::Entity> {
     app.world
         .resource::<UIDocumentStore>()
         .iter()
-        .find(|(_, document)| document.element_handle("acme-apply").is_some())
+        .find(|(_, document)| document.element_handle(&app.world, "acme-apply").is_some())
         .map(|(canvas, _)| *canvas)
 }
 
@@ -387,9 +387,12 @@ fn acme_canvas(app: &App) -> Option<acacia_core::Entity> {
 fn acme_point(app: &App, canvas: acacia_core::Entity, element: &str) -> [f32; 2] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
-    let rect =
-        acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(element).unwrap())
-            .unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(
+        &app.world,
+        document,
+        document.element_handle(&app.world, element).unwrap(),
+    )
+    .unwrap();
     [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
@@ -460,7 +463,7 @@ fn settings_gui(rust: bool) {
             app.world.get_component::<UICanvasMount>(canvas).as_deref(),
             Some(&UICanvasMount {
                 host: entity,
-                element: shell.element_handle("settings-page-content").unwrap(),
+                element: shell.element_handle(&app.world, "settings-page-content").unwrap(),
             }),
             "the page's document is mounted in the page area"
         );
@@ -480,7 +483,12 @@ fn settings_gui(rust: bool) {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_text(document, document.element_handle("acme-size").unwrap()).unwrap(),
+            acacia_ui_mount::presentation_text(
+                &app.world,
+                document,
+                document.element_handle(&app.world, "acme-size").unwrap(),
+            )
+            .unwrap(),
             "32",
             "the page reads back what it set"
         );

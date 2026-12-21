@@ -116,7 +116,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     pointer_frame(&mut world, [120.0, 88.0], &[]);
     assert_eq!(canvas(&world, entity).focused_node, Some(input));
 
-    let caret = controls::text_input_caret_rect(&canvas(&world, entity), input).expect("a laid out field has a caret");
+    let caret = controls::text_input_caret_rect(&world, &canvas(&world, entity), input)
+        .expect("a laid out field has a caret");
     assert!(caret.y >= 30.0, "the caret stands inside the field, at {caret:?}");
     let area = told_candidate_area(&world).expect("a focused field says where the platform composes");
     for (told, logical, what) in [
@@ -151,12 +152,12 @@ fn a_committed_composition_hands_the_field_back_to_its_keys() {
             selection: None,
         }],
     );
-    assert!(canvas(&world, entity).composition().is_some());
+    assert!(canvas(&world, entity).composition(&world).is_some());
 
     text_event_frame(&mut world, IN_FIELD, [WindowTextEvent::Committed("日本".to_owned())]);
     assert_eq!(field_text(&world, entity, input), "日本");
     assert!(
-        canvas(&world, entity).composition().is_none(),
+        canvas(&world, entity).composition(&world).is_none(),
         "an open composition with nothing in it is no preedit"
     );
 

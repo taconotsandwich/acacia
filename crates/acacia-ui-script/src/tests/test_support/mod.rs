@@ -1,6 +1,7 @@
+use acacia_core::Entity;
+use acacia_events::entity_to_u64;
 use acacia_ui_api::{
-    UICommandId, UIElementId, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
-    UIUnitScalar,
+    UICommandId, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
 };
 use acacia_window::PRIMARY_WINDOW_ID;
 
@@ -44,17 +45,17 @@ pub fn batch(
 /// The command writing `text` as `element`'s text.
 pub fn write_text(
     command: u64,
-    element: UIElementId,
+    element: Entity,
     text: acacia_ui_api::UIStringRef,
 ) -> acacia_ui_api::UIPresentationCommandData {
     acacia_ui_api::UIPresentationCommandData::WriteControlProperty(acacia_ui_api::UICommandTargetValue {
         command: UICommandId::new(command),
-        element,
+        element: entity_to_u64(element),
         property: acacia_ui_api::UIPropertyId::TEXT,
         value: acacia_ui_api::UIPropertyValue::new(acacia_ui_api::UIPropertyValueData::String(text)),
     })
 }
 
-pub fn set_text(element: UIElementId, text: &str) -> Vec<u8> {
+pub fn set_text(element: Entity, text: &str) -> Vec<u8> {
     batch(|writer| vec![write_text(3, element, writer.push_str(text).unwrap())])
 }

@@ -16,33 +16,48 @@ mod revisions;
 #[test]
 fn retained_collections_warmed_stream_allocates_no_layout_nodes_or_scaffolds() {
     let (mut world, entity) = fixture(600);
-    let nodes = canvas(&world, entity).node_count();
+    let nodes = canvas(&world, entity).node_count(&world);
+    let mut spawned = Vec::new();
     for oldest in 0..4 {
         replace_oldest(&mut world, entity, oldest, 600);
+        let fresh = {
+            let state = canvas(&world, entity);
+            state.resolve(&world, item(&world, &state, oldest + 600)).unwrap()
+        };
+        spawned.push(fresh);
         settle(&mut world);
     }
     let work = take();
-    assert_eq!(canvas(&world, entity).node_count(), nodes);
-    let allocations = work.iter().filter(|work| matches!(work, Work::LayoutNode(_))).count();
+    assert_eq!(canvas(&world, entity).node_count(&world), nodes);
+    let allocated: Vec<Entity> = work
+        .iter()
+        .filter_map(|work| match *work {
+            Work::LayoutNode(node) => Some(node),
+            _ => None,
+        })
+        .collect();
     let scaffolds = work.iter().filter(|work| matches!(work, Work::Scaffold)).count();
     assert_eq!(
-        (allocations, scaffolds),
-        (0, 0),
-        "retired keys must reuse their warmed template copies and layout ownership"
+        allocated, spawned,
+        "only newly spawned row entities allocate layout nodes; surviving rows keep theirs"
     );
+    assert_eq!(scaffolds, 0, "streaming updates must not rebuild the layout scaffold");
 }
 
 #[test]
 fn retained_collections_settle_structural_damage_once_after_ordered_writes() {
     let (mut world, entity) = fixture(600);
-    let kept = item(&canvas(&world, entity), 599);
-    let retired = item(&canvas(&world, entity), 0);
+    let kept = item(&world, &canvas(&world, entity), 599);
+    let retired = item(&world, &canvas(&world, entity), 0);
     for oldest in 0..4 {
         replace_oldest(&mut world, entity, oldest, 600);
         let state = canvas(&world, entity);
-        assert!(state.resolve(kept).is_ok());
-        assert_eq!(state.resolve(retired), Err(acacia_ui_mount::UIHandleRefusal::Stale));
-        assert!(state.resolve(item(&state, oldest + 600)).is_ok());
+        assert!(state.resolve(&world, kept).is_ok());
+        assert_eq!(
+            state.resolve(&world, retired),
+            Err(acacia_ui_mount::UIHandleRefusal::Stale)
+        );
+        assert!(state.resolve(&world, item(&world, &state, oldest + 600)).is_ok());
     }
     let immediate = take();
     settle(&mut world);
@@ -72,19 +87,22 @@ fn retained_collections_chart_updates_leave_unrelated_text_and_damage_alone() {
     let chart = node_index(&world, entity, "#chart");
     let hierarchy = node_index(&world, entity, "#hierarchy");
     let inspector = node_index(&world, entity, "#inspector");
-    let unrelated: Vec<_> = [hierarchy, inspector]
-        .into_iter()
-        .flat_map(|root| {
-            let state = canvas(&world, entity);
-            std::iter::once(root)
-                .chain(state.view().children(root).iter().copied())
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    assert!(
-        canvas(&world, entity).shaped_text.len() >= 2,
-        "warm the actual font/shaping path"
-    );
+    let unrelated: Vec<_> = {
+        let state = canvas(&world, entity);
+        let views = UIWorldViews::new(&world);
+        let tree = views.tree(&state);
+        [hierarchy, inspector]
+            .into_iter()
+            .flat_map(|root| std::iter::once(root).chain(tree.children(root).iter().copied()))
+            .collect()
+    };
+    let shaped_count = {
+        let state = canvas(&world, entity);
+        let views = UIWorldViews::new(&world);
+        let tree = views.tree(&state);
+        tree.pre_order().filter(|&n| tree.shaped_text(n).is_some()).count()
+    };
+    assert!(shaped_count >= 2, "warm the actual font/shaping path");
     replace_oldest(&mut world, entity, 0, 600);
     settle(&mut world);
     let work = take();
@@ -97,7 +115,7 @@ fn retained_collections_chart_updates_leave_unrelated_text_and_damage_alone() {
         match *work {
             Work::Style(node) | Work::Layout(node) => assert!(
                 !unrelated.contains(&node),
-                "chart damage must not reach unrelated panel node {node}: {work:?}"
+                "chart damage must not reach unrelated panel node {node:?}: {work:?}"
             ),
             _ => {}
         }
@@ -115,16 +133,21 @@ fn retained_collections_chart_updates_leave_unrelated_text_and_damage_alone() {
     );
     let ancestors = {
         let state = canvas(&world, entity);
+        let views = UIWorldViews::new(&world);
+        let tree = views.tree(&state);
         let mut result = vec![chart];
-        while let Some(parent) = state.view().parent(*result.last().unwrap()) {
+        while let Some(parent) = tree.parent(*result.last().unwrap()) {
             result.push(parent);
         }
         result
     };
+    let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let tree = views.tree(&state);
     for work in &work {
         if let Work::Layout(node) = *work {
             assert!(
-                ancestors.contains(&node) || canvas(&world, entity).view().parent(node) == Some(chart),
+                ancestors.contains(&node) || tree.parent(node) == Some(chart),
                 "layout damage follows changed copies and their ancestors"
             );
         }

@@ -69,7 +69,8 @@ duration = 0.125
 pub(super) fn text_value(app: &App, entity: acacia_core::Entity, id: &str) -> String {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
+    let element = document.element_handle(&app.world, id).unwrap();
+    acacia_ui_mount::presentation_text(&app.world, document, element).unwrap()
 }
 
 pub(super) fn type_value(app: &mut App, entity: acacia_core::Entity, id: &str, text: &str) {
@@ -163,7 +164,8 @@ fn animation_key_selection_and_scrubbing_do_not_edit_source() {
         let document = store.get(entity).unwrap();
         let key = document
             .collection_item_handle(
-                document.element_handle("animation-keys").unwrap(),
+                &app.world,
+                document.element_handle(&app.world, "animation-keys").unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text("1".into()),
                 "animation-key",
             )
@@ -191,7 +193,7 @@ fn animation_key_selection_and_scrubbing_do_not_edit_source() {
         let rect = acacia_ui_mount::presentation_element_rect(
             &app.world,
             document,
-            document.element_handle("animation-scrub").unwrap(),
+            document.element_handle(&app.world, "animation-scrub").unwrap(),
         )
         .unwrap();
         (

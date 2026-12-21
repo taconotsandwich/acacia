@@ -20,7 +20,7 @@ progress { width: 100px; height: 10px; }
             .resource::<UIDocumentStore>()
             .get(canvas)
             .unwrap()
-            .is_checked(node_index(world, canvas, selector))
+            .is_checked(world, node_index(world, canvas, selector))
     }
 
     #[test]
@@ -96,13 +96,9 @@ progress { width: 100px; height: 10px; }
         assert!(checked(&world, canvas, "#c"));
         assert!(addressed_change(&world, UIPropertyId::VALUE).is_empty());
         let group = node_index(&world, canvas, "#group");
-        world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(canvas)
-            .unwrap()
-            .live_node_mut(group)
-            .unwrap()
-            .set_value("disabled", "true");
+        with_canvas_mut(&mut world, canvas, |world, state| {
+            state.set_value_slot(world, group, "disabled", "true");
+        });
         settle_documents(&mut world);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0], &["LeftButton"]);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0], &[]);
@@ -140,13 +136,9 @@ progress { width: 100px; height: 10px; }
             let fill = &state.geometry_cache.get(bar).unwrap().control_parts[0];
             assert_eq!(fill.layout.width, 40.0);
         }
-        world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(canvas)
-            .unwrap()
-            .live_node_mut(bar)
-            .unwrap()
-            .set_value("value", "");
+        with_canvas_mut(&mut world, canvas, |world, state| {
+            state.set_value_slot(world, bar, "value", "");
+        });
         settle_documents(&mut world);
         ui_semantics_system(&mut world);
         ui_paint_system(&mut world);
@@ -185,12 +177,10 @@ progress { width: 100px; height: 10px; }
         let (mut world, canvas) = navigation_world(markup);
         let r2 = node_index(&world, canvas, "#r2");
         let u2 = node_index(&world, canvas, "#u2");
-        {
-            let store = world.resource_mut::<UIDocumentStore>();
-            let state = store.get_mut(canvas).unwrap();
-            assert_eq!(controls::radio::select(state, r2), Some((r2, "on".to_owned())));
-            assert_eq!(controls::radio::select(state, u2), Some((u2, "on".to_owned())));
-        }
+        with_canvas_mut(&mut world, canvas, |world, state| {
+            assert_eq!(controls::radio::select(world, state, r2), Some((r2, "on".to_owned())));
+            assert_eq!(controls::radio::select(world, state, u2), Some((u2, "on".to_owned())));
+        });
         assert!(!checked(&world, canvas, "#r1"), "same-name radio in same form unchecks");
         assert!(checked(&world, canvas, "#r2"));
         assert!(checked(&world, canvas, "#r3"), "same name in other form stays checked");

@@ -1,6 +1,7 @@
 use super::{CurveDomain, CurveEditor, CurveSurface, editor::CurveEdit};
 use crate::{EditorGui, EditorGuiError, UIPresentation, UIPresentationError};
-use acacia_ui_api::{UIElementId, UIEvent, UIPointerButton};
+use acacia_core::Entity;
+use acacia_ui_api::{UIEvent, UIPointerButton};
 use std::{fmt, rc::Rc};
 
 /// Why presenting a [`CurveEditor`] to its UI document failed.
@@ -39,15 +40,15 @@ type Slot = Option<([f32; 2], bool)>;
 
 /// The elements of one mounted document, and what was last written to them.
 pub(super) struct Presented {
-    points: Vec<UIElementId>,
-    inserts: Vec<UIElementId>,
+    points: Vec<Entity>,
+    inserts: Vec<Entity>,
     sent_points: Vec<Slot>,
     sent_inserts: Vec<Slot>,
     line: Option<String>,
     readout: Option<String>,
 }
 
-fn pool(ui: &UIPresentation, id: &str, part: &str, count: usize) -> Result<Vec<UIElementId>, CurvePresentError> {
+fn pool(ui: &UIPresentation, id: &str, part: &str, count: usize) -> Result<Vec<Entity>, CurvePresentError> {
     (0..count)
         .map(|index| {
             let name = format!("{id}-{part}-{index}");
@@ -81,7 +82,7 @@ impl<D: CurveDomain> CurveEditor<D> {
             // A fresh document shows every pooled handle until told otherwise.
             let presented = self.presented.as_mut().unwrap();
             for element in presented.points.iter().chain(&presented.inserts) {
-                ui.set_visible(*element, false)?;
+                ui.set_hidden(*element, true)?;
             }
         }
         let points = self.point_handles();
@@ -99,17 +100,17 @@ impl<D: CurveDomain> CurveEditor<D> {
             ui.set_binding(&format!("{id}-readout"), readout.as_str())?;
             presented.readout = Some(readout);
         }
-        let place = |part: &str, index: usize, element: UIElementId, sent: &mut Slot, wanted: Slot| {
+        let place = |part: &str, index: usize, element: Entity, sent: &mut Slot, wanted: Slot| {
             if *sent == wanted {
                 return Ok::<_, UIPresentationError>(());
             }
             match wanted {
                 None => {
-                    ui.set_visible(element, false)?;
+                    ui.set_hidden(element, true)?;
                 }
                 Some(([x, y], chosen)) => {
                     if sent.is_none() {
-                        ui.set_visible(element, true)?;
+                        ui.set_hidden(element, false)?;
                     }
                     if sent.is_none_or(|(at, _)| at != [x, y]) {
                         ui.set_binding(&format!("{id}-{part}-{index}-x"), f64::from(x - half))?;

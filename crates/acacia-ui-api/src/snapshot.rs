@@ -4,15 +4,15 @@ use crate::abi::{UIBool, UIExtent};
 use crate::arena::UISliceRef;
 use crate::binding::{UIBindingReadback, UICustomStateEntry};
 use crate::command::UICommandResult;
-use crate::ids::{UIDocumentInstanceId, UIElementId};
-use crate::option::{UIOptionElementId, UIOptionElementRect, UIOptionI64};
+use crate::ids::UIDocumentInstanceId;
+use crate::option::{UIOptionElementRect, UIOptionI64};
 use crate::value::{UICollectionKey, UIValue};
 
 crate::abi_record! {
     /// Everything one mounted element publishes for a frame.
     pub struct UIElementSnapshot {
-        /// Identity of the element.
-        pub element: UIElementId,
+        /// Element entity wire bits.
+        pub element: u64,
         /// Mount generation this snapshot describes.
         pub mounted_generation: u32,
         /// One when the element is enabled.
@@ -51,8 +51,8 @@ crate::abi_record! {
         pub frame: u64,
         /// Document instance the elements belong to.
         pub document_instance: UIDocumentInstanceId,
-        /// Focused element, when one is focused.
-        pub focused: UIOptionElementId,
+        /// Focused element entity wire bits, or zero when nothing is focused.
+        pub focused: u64,
         /// Element snapshots in the owning message arena.
         pub elements: UISliceRef<UIElementSnapshot>,
         /// Results of the commands this frame retired.

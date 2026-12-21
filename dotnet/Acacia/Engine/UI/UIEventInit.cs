@@ -4,8 +4,8 @@ namespace Acacia.Engine.UI;
 
 internal readonly record struct UIEventInit(
     string EventType,
-    UIElementId Target,
-    UIElementId CurrentTarget,
+    Element Target,
+    Element CurrentTarget,
     UIDispatchPhase DispatchPhase,
     bool Bubbles,
     bool Cancelable,
@@ -16,7 +16,7 @@ internal readonly record struct UIEventInit(
     ulong Window,
     UIActionModifiers Modifiers,
     string AuthoredId,
-    UIElementId? CollectionView,
+    Element? CollectionView,
     UICollectionKey? CollectionKey,
     uint Subject,
     Vector2? ScrollDelta = null

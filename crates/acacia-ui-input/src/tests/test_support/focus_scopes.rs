@@ -48,6 +48,7 @@ pub(crate) const DIALOG_PAGE: &str = r#"<!DOCTYPE html><html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
 #page { width: 200px; height: 30px; }
 #dialog { width: 200px; height: 40px; display: flex; flex-direction: column; }
+#dialog[hidden] { display: none; }
 #cancel { width: 200px; height: 20px; }
 #ok { width: 200px; height: 20px; }
 </style></head><body><div id="page" tabindex="0"></div><div id="dialog" acacia-focus-scope="modal"><div id="cancel" tabindex="0"></div><div id="ok" tabindex="0" autofocus></div></div></body></html>"#;
@@ -71,14 +72,10 @@ pub(crate) fn focus_world(html: &str, hidden: &str) -> (World, acacia_core::Enti
 /// Show or hide one element, settle the canvas so layout and hit-testing have
 /// caught up, and route the frame that follows. The window starts a frame of
 /// its own so a press an earlier frame reported is not delivered twice.
-pub(crate) fn show(world: &mut World, canvas: acacia_core::Entity, node: u32, visible: bool) {
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(canvas)
-        .expect("the canvas should still be mounted")
-        .live_node_mut(node)
-        .expect("node should be live")
-        .set_visible(visible);
+pub(crate) fn show(world: &mut World, canvas: acacia_core::Entity, node: Entity, visible: bool) {
+    with_canvas_mut(world, canvas, |world, state| {
+        state.set_hidden_slot(world, node, !visible);
+    });
     settle_documents(world);
     world
         .resource_mut::<acacia_window::WindowInputFrames>()

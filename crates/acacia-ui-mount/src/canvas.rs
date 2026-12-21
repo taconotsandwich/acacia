@@ -4,7 +4,6 @@ use acacia_loader::Handle;
 use acacia_node::DescriptorField;
 use acacia_window::WindowId;
 
-use acacia_ui_api::UIElementId;
 use acacia_ui_core::CompiledUIDocument;
 
 macro_rules! ui_enum_field {
@@ -313,7 +312,7 @@ impl UICanvas {
 #[component(clone = never)]
 pub struct UICanvasMount {
     pub host: Entity,
-    pub element: UIElementId,
+    pub element: Entity,
 }
 
 /// Why [`set_canvas_mount`] refused a mount. The canvas keeps the mount it
@@ -366,7 +365,7 @@ pub fn set_canvas_mount(
     if !is_canvas(world, mount.host) {
         return Err(UICanvasMountRefusal::HostNotACanvas);
     }
-    if mount.element.is_none() {
+    if mount.element == Entity::PLACEHOLDER {
         return Err(UICanvasMountRefusal::NoElement);
     }
     // Out from the host through the canvases it is drawn in. A loop set some
@@ -395,6 +394,7 @@ fn is_canvas(world: &World, entity: Entity) -> bool {
 /// Register the canvas components on `world`, a mount going with the canvas
 /// it places whenever that canvas is removed.
 pub fn register_canvas_components(world: &mut World) {
+    crate::components::register_ui_element_components(world);
     let canvas = world.register_component::<UICanvas>("UICanvas");
     let mount = world.register_component::<UICanvasMount>("UICanvasMount");
     let placed = world.component_registry().get(mount).is_some_and(|info| {

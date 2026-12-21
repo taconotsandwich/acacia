@@ -1,4 +1,5 @@
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIPopupReason};
+use acacia_core::Entity;
+use acacia_ui_api::{UIDocumentInstanceId, UIPopupReason};
 use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowKeyPress, WindowMenu, WindowMenuEntry};
 
@@ -58,7 +59,7 @@ pub struct MenuFrame<'a> {
     /// Whether a pointer moved in the window this frame.
     pub moved: bool,
     /// The element holding focus in the document.
-    pub focused: Option<UIElementId>,
+    pub focused: Option<Entity>,
 }
 
 /// The authored menu bar, run as Slint's `MenuBarImpl` and `PopupMenuImpl`.
@@ -72,8 +73,8 @@ pub struct Menus {
     /// The title a press showed, so the click it completes shows nothing.
     pressed: Option<&'static str>,
     /// What held focus when the menu opened, given focus back once it closes.
-    restore: Option<UIElementId>,
-    focused: Option<UIElementId>,
+    restore: Option<Entity>,
+    focused: Option<Entity>,
     model: Vec<WindowMenu>,
     /// The submenu rows, which a submenu opened from the keyboard opens
     /// against.
@@ -82,7 +83,7 @@ pub struct Menus {
     /// it shows no hover.
     quiet: bool,
     /// The popups up on the document, tooltips aside.
-    popups: Vec<UIElementId>,
+    popups: Vec<Entity>,
     /// A popup closed on this frame's Escape.
     escaped: bool,
     now: f64,
@@ -324,7 +325,7 @@ impl Menus {
     fn show(
         &mut self,
         group: &'static str,
-        title: UIElementId,
+        title: Entity,
         window: u64,
         elements: &Elements,
         commands: &mut UIPresentationCommands,
@@ -355,7 +356,7 @@ impl Menus {
         &mut self,
         level: usize,
         group: &'static str,
-        anchor: Option<UIElementId>,
+        anchor: Option<Entity>,
         elements: &Elements,
         commands: &mut UIPresentationCommands,
     ) {
@@ -374,7 +375,7 @@ impl Menus {
 
     /// Asks for the rows of `group`'s submenus, which a submenu opened from
     /// the keyboard opens against.
-    fn request_anchors(&mut self, commands: &mut UIPresentationCommands, popup: UIElementId, group: &'static str) {
+    fn request_anchors(&mut self, commands: &mut UIPresentationCommands, popup: Entity, group: &'static str) {
         let entries = lookup(&self.model, &self.context, group).map_or(&[][..], |menu| &menu.entries);
         for entry in entries {
             if let WindowMenuEntry::Menu(child) = entry {
@@ -398,7 +399,7 @@ impl Menus {
         &mut self,
         level: usize,
         child: &'static str,
-        anchor: Option<UIElementId>,
+        anchor: Option<Entity>,
         elements: &Elements,
         commands: &mut UIPresentationCommands,
     ) {
@@ -418,7 +419,7 @@ impl Menus {
         &mut self,
         level: usize,
         row: Row,
-        anchor: Option<UIElementId>,
+        anchor: Option<Entity>,
         elements: &Elements,
         commands: &mut UIPresentationCommands,
     ) {
@@ -503,7 +504,7 @@ impl Menus {
             .and_then(|open| open.current)
     }
 
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
         self.anchors.poll(snapshot)
     }
 

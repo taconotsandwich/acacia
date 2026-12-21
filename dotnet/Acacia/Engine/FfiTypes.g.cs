@@ -2685,8 +2685,7 @@ internal unsafe struct FfiUICanvas
 internal struct FfiUICanvasMount
 {
     public ulong Host;
-    public ulong ElementSlot;
-    public uint ElementGeneration;
+    public ulong Element;
 }
 
 #endif

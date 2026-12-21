@@ -52,7 +52,11 @@ fn a_canvas_is_mounted_at_an_element_of_a_live_canvas() {
     for (canvas, mount, refusal) in [
         (child, at(plain, panel), UICanvasMountRefusal::HostNotACanvas),
         (child, at(gone, panel), UICanvasMountRefusal::HostNotACanvas),
-        (child, at(host, UIElementId::NONE), UICanvasMountRefusal::NoElement),
+        (
+            child,
+            at(host, acacia_core::Entity::PLACEHOLDER),
+            UICanvasMountRefusal::NoElement,
+        ),
         (plain, at(host, panel), UICanvasMountRefusal::NotACanvas),
         (gone, None, UICanvasMountRefusal::NotACanvas),
     ] {

@@ -21,11 +21,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         "an `attr()` is read against the element the rule was written on"
     );
 
-    {
-        let store = world.resource_mut::<crate::mounted::UIDocumentStore>();
-        let state = store.get_mut(entity).expect("the canvas is mounted");
-        assert!(state.live_node_mut(panel).unwrap().set_value("data-label", "written at runtime"));
-    }
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(state.set_value_slot(world, panel, "data-label", "written at runtime"));
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
 
@@ -173,7 +171,7 @@ fn pseudo_elements_participate_in_z_index_stacking_oof_hoisting_and_hit_testing(
     // `#owner::before` is hoisted to `#stage` (left:10, top:10, 80x80) with z-index 10 > `#mid` (z-index 1),
     // so clicking at (20, 20) hits `#owner::before` and attributes the hit to `#owner`.
     assert_eq!(
-        crate::systems::hit_test::hit_test_canvas_at(&state, [20.0, 20.0]),
+        crate::systems::hit_test::hit_test_canvas_at(&world, &state, [20.0, 20.0]),
         Some(owner),
         "positive z-index ::before wins over lower z-index sibling and attributes hit to owner"
     );
@@ -181,7 +179,7 @@ fn pseudo_elements_participate_in_z_index_stacking_oof_hoisting_and_hit_testing(
     // `#owner::after` is at (100, 10, 80x80) with z-index -1 < `#mid` (z-index 1),
     // so `#mid` wins at (120, 20).
     assert_eq!(
-        crate::systems::hit_test::hit_test_canvas_at(&state, [120.0, 20.0]),
+        crate::systems::hit_test::hit_test_canvas_at(&world, &state, [120.0, 20.0]),
         Some(mid),
         "negative z-index ::after sits behind sibling"
     );

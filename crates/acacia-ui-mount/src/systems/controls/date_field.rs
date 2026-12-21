@@ -14,13 +14,15 @@
 
 use std::ops::Range;
 
-use acacia_core::Rect;
+use acacia_core::{Entity, Rect};
+use acacia_ecs::World;
 use acacia_ui_style::{GeneratedContent, PseudoElement};
 
 use super::date_time::{self, DateKind, DateRange};
 use super::{SELECTION_FILL, TextInputPaintState, fill_rect, paint_color, text_origin_x};
+use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::geometry_cache::NodeGeometry;
-use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::mounted::MountedUIInstance;
 
 /// One part of a date-like value that is edited on its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -273,7 +275,7 @@ impl DateField {
 /// Whether `input`'s time shows seconds and milliseconds: when its step is
 /// finer than a minute or a second, or `step="any"` lets any time through,
 /// and when its value already has them.
-pub fn precision(view: MountedDom<'_>, input: u32, kind: DateKind) -> (bool, bool) {
+pub fn precision(view: UITreeView<'_, '_>, input: Entity, kind: DateKind) -> (bool, bool) {
     if !kind.has_time() {
         return (false, false);
     }
@@ -287,12 +289,12 @@ pub fn precision(view: MountedDom<'_>, input: u32, kind: DateKind) -> (bool, boo
 }
 
 /// The field `input` shows, when it is a date-like input.
-pub fn field(view: MountedDom<'_>, input: u32) -> Option<&DateField> {
+pub fn field<'a>(view: UITreeView<'a, '_>, input: Entity) -> Option<&'a DateField> {
     view.date_field(input)
 }
 
 /// The bytes of `input`'s face the focused segment takes.
-pub fn active_range(view: MountedDom<'_>, input: u32) -> Option<Range<usize>> {
+pub fn active_range(view: UITreeView<'_, '_>, input: Entity) -> Option<Range<usize>> {
     let field = view.date_field(input)?;
     field.face().1.get(field.active).cloned()
 }
@@ -301,88 +303,107 @@ pub fn active_range(view: MountedDom<'_>, input: u32) -> Option<Range<usize>> {
 /// the segments did not make lays the segments out again, as does a change
 /// to what the time shows. An input that is no longer date-like lets its
 /// face go.
-pub(crate) fn sync(state: &mut MountedUIInstance, input: u32) {
-    let view = state.view();
-    let Some(kind) = DateKind::of(view, input) else {
-        if state.date_field(input).is_some() {
-            state.set_date_field(input, None);
-            if let Some(mut live) = state.live_node_mut(input) {
-                live.set_runtime_text(None);
+pub(crate) fn sync(world: &mut World, state: &mut MountedUIInstance, input: Entity) {
+    let next = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        match DateKind::of(view, input) {
+            None => view.date_field(input).is_some().then_some(None),
+            Some(kind) => {
+                let value = date_time::value(view, input);
+                let precision = precision(view, input, kind);
+                let fresh = DateField::new(kind, value, precision);
+                let field = match view.date_field(input) {
+                    Some(field)
+                        if field.value(kind) == value
+                            && field
+                                .segments
+                                .iter()
+                                .map(|(segment, _)| *segment)
+                                .eq(fresh.segments.iter().map(|(s, _)| *s)) =>
+                    {
+                        field.clone()
+                    }
+                    _ => fresh,
+                };
+                Some(Some(field))
             }
         }
-        return;
     };
-    let value = date_time::value(view, input).to_owned();
-    let precision = precision(view, input, kind);
-    let fresh = DateField::new(kind, &value, precision);
-    let field = match state.date_field(input) {
-        Some(field)
-            if field.value(kind) == value
-                && field
-                    .segments
-                    .iter()
-                    .map(|(segment, _)| *segment)
-                    .eq(fresh.segments.iter().map(|(s, _)| *s)) =>
-        {
-            field.clone()
+    match next {
+        Some(None) => {
+            state.set_date_field(world, input, None);
+            state.set_runtime_text_slot(world, input, None);
         }
-        _ => fresh,
-    };
-    show(state, input, field);
+        Some(Some(field)) => show(world, state, input, field),
+        None => {}
+    }
 }
 
 /// Hold `field` as `input`'s and show its face.
-fn show(state: &mut MountedUIInstance, input: u32, field: DateField) {
+fn show(world: &mut World, state: &mut MountedUIInstance, input: Entity, field: DateField) {
     let (face, _) = field.face();
-    state.set_date_field(input, Some(field));
-    if let Some(mut live) = state.live_node_mut(input) {
-        live.set_runtime_text(Some(&face));
-        live.mark_dirty(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
-    }
+    state.set_date_field(world, input, Some(field));
+    state.set_runtime_text_slot(world, input, Some(&face));
+    state.mark_dirty_slot(world, input, acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
 }
 
 /// Sanitize `input`'s value and show its face, when it is a date-like input.
-pub(crate) fn initialize_one(state: &mut MountedUIInstance, input: u32) {
-    let view = state.view();
-    if let Some(kind) = DateKind::of(view, input) {
-        let current = date_time::value(view, input);
-        let sanitized = kind.sanitize(current);
-        if sanitized != current
-            && let Some(mut live) = state.live_node_mut(input)
-        {
-            live.set_value(date_time::VALUE, &sanitized);
-        }
+pub(crate) fn initialize_one(world: &mut World, state: &mut MountedUIInstance, input: Entity) {
+    let sanitized = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        DateKind::of(view, input).and_then(|kind| {
+            let current = date_time::value(view, input);
+            let sanitized = kind.sanitize(current);
+            (sanitized != current).then_some(sanitized)
+        })
+    };
+    if let Some(sanitized) = sanitized {
+        state.set_value_slot(world, input, date_time::VALUE, &sanitized);
     }
-    sync(state, input);
+    sync(world, state, input);
 }
 
 /// Show `input`'s face again after `name` changed what it holds or shows.
-pub(crate) fn attribute_changed(state: &mut MountedUIInstance, input: u32, name: &str) {
-    if matches!(name, date_time::VALUE | date_time::STEP | "type")
-        && (DateKind::of(state.view(), input).is_some() || state.date_field(input).is_some())
-    {
-        initialize_one(state, input);
+pub(crate) fn attribute_changed(world: &mut World, state: &mut MountedUIInstance, input: Entity, name: &str) {
+    if !matches!(name, date_time::VALUE | date_time::STEP | "type") {
+        return;
+    }
+    let active = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        DateKind::of(view, input).is_some() || view.date_field(input).is_some()
+    };
+    if active {
+        initialize_one(world, state, input);
     }
 }
 
 /// Edit `input`'s field with `edit`, then show it and write the value its
 /// segments make. Answers whether the value changed.
-pub fn edit(state: &mut MountedUIInstance, input: u32, edit: impl FnOnce(&mut DateField)) -> bool {
-    let Some(kind) = DateKind::of(state.view(), input) else {
-        return false;
-    };
-    let Some(mut field) = state.date_field(input).cloned() else {
+pub fn edit(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    input: Entity,
+    edit: impl FnOnce(&mut DateField),
+) -> bool {
+    let Some((kind, mut field)) = ({
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        DateKind::of(view, input).and_then(|kind| Some((kind, view.date_field(input)?.clone())))
+    }) else {
         return false;
     };
     edit(&mut field);
     let value = field.value(kind);
-    show(state, input, field);
-    super::picker::write_value(state, input, &value)
+    show(world, state, input, field);
+    super::picker::write_value(world, state, input, &value)
 }
 
 /// What an empty segment of `input` starts at when it is stepped: the year,
 /// month or day of today, where the engine knows it.
-pub fn step_start(view: MountedDom<'_>, input: u32) -> Option<u32> {
+pub fn step_start(view: UITreeView<'_, '_>, input: Entity) -> Option<u32> {
     let field = view.date_field(input)?;
     let (segment, _) = field.segments.get(field.active)?;
     let (year, month, day) = date_time::civil_from_days(today()?);
@@ -416,8 +437,8 @@ pub fn today() -> Option<i64> {
 /// and its `::picker-icon`, a calendar at its end.
 pub fn append_parts(
     geo: &mut NodeGeometry,
-    view: MountedDom<'_>,
-    input: u32,
+    view: UITreeView<'_, '_>,
+    input: Entity,
     layout: &Rect,
     text_layout: &Rect,
     text_input: &TextInputPaintState<'_>,
@@ -429,8 +450,8 @@ pub fn append_parts(
             (active_range(view, input), text_input.display_shaped, view.text(input))
     {
         let highlight = view
-            .live_node(input)
-            .and_then(|live| live.state().selection_style)
+            .style_component(input)
+            .and_then(|s| s.selection_style)
             .and_then(|selection| selection.background)
             .map_or(SELECTION_FILL, |fill| [fill.r, fill.g, fill.b, fill.a]);
         for rect in shaped.selection_rects(text, range) {
@@ -443,7 +464,7 @@ pub fn append_parts(
             ));
         }
     }
-    let icon = view.parts.get(input, PseudoElement::PickerIcon).unwrap_or(style);
+    let icon = view.part_style(input, PseudoElement::PickerIcon).unwrap_or(style);
     if matches!(icon.content, GeneratedContent::None) {
         return;
     }

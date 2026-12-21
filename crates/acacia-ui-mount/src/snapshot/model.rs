@@ -54,7 +54,6 @@ pub struct Node {
     pub text: Option<String>,
     pub classes: Option<Vec<String>>,
     pub custom_states: Vec<String>,
-    pub visible: bool,
     pub selection: MountedSelection,
     pub active: Option<UISelectionKey>,
     pub prefix: String,

@@ -13,10 +13,9 @@
 //! and retire them.
 
 use std::collections::HashMap;
-use std::hash::{Hash, Hasher};
 
+use acacia_core::Entity;
 use acacia_ecs::Resource;
-use acacia_ui_api::UIElementId;
 use acacia_window::WindowId;
 
 mod pump;
@@ -29,36 +28,16 @@ pub use pump::{UIDynamicFramePump, UIDynamicFramePumps, UIDynamicFrameSink};
 /// the device its window presents on; the element is the mounted handle its
 /// owner was given, so a remount produces a different source and a frame for
 /// the retired one can never land on the element that replaced it.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct UIDynamicSourceId {
     pub window: WindowId,
-    pub element: UIElementId,
+    pub element: Entity,
 }
 
 impl UIDynamicSourceId {
     /// The source one mounted element owns on `window`.
-    pub fn new(window: WindowId, element: UIElementId) -> Self {
+    pub fn new(window: WindowId, element: Entity) -> Self {
         Self { window, element }
-    }
-}
-
-// `UIElementId` is an ABI record and carries a reserved field that is always
-// zero, so identity is the two fields that name the occupant.
-impl PartialEq for UIDynamicSourceId {
-    fn eq(&self, other: &Self) -> bool {
-        self.window == other.window
-            && self.element.slot == other.element.slot
-            && self.element.generation == other.element.generation
-    }
-}
-
-impl Eq for UIDynamicSourceId {}
-
-impl Hash for UIDynamicSourceId {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.window.hash(state);
-        self.element.slot.hash(state);
-        self.element.generation.hash(state);
     }
 }
 

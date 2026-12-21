@@ -2,7 +2,7 @@
 /// laid out once.
 fn anchored_box(css: &str) -> (LayoutTree, taffy::NodeId) {
     let mut tree = LayoutTree::new();
-    let containing = tree.add_node(
+    let containing = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             position: Position::Relative,
@@ -19,7 +19,7 @@ fn anchored_box(css: &str) -> (LayoutTree, taffy::NodeId) {
         ..Default::default()
     };
     apply_inline_css(&mut style, css);
-    let positioned = tree.add_node(computed_to_taffy(&style), 1);
+    let positioned = tree.add_test_node(computed_to_taffy(&style), 1);
     tree.add_child(containing, positioned);
     tree.set_root(containing);
     tree.compute(800.0, 600.0);

@@ -17,10 +17,9 @@ pub fn shape_worded(word_spacing: &str, text: &str, width: u32) -> ShapedText {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let element = node_index(&world, entity, "#t");
-    let text_node = state.dom().node(element).children[0];
+    let text_node = world.get::<acacia_ecs::Children>(element).unwrap().0[0];
     state
-        .shaped_text
-        .get(&text_node)
+        .shaped_text(&world, text_node)
         .unwrap_or_else(|| panic!("word-spacing: {word_spacing} text should be shaped"))
         .clone()
 }

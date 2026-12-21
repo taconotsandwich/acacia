@@ -5,14 +5,11 @@ use core::any::Any;
 
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 use acacia_ui_api::{
-    UICommandId, UICommandListener, UICommandListenerId, UICommandResultValueData, UIDirectResult, UIDispatchOutcome,
-    UIElementId, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, UIMessage,
-    UIMessageRootKind, UIMessageWriter, UIPresentationCommand, UIPresentationCommandData,
-    UIPresentationCommands as UICommandBatch,
+    UIDispatchOutcome, UIListenerCall, UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions,
 };
 use acacia_ui_script::{
-    UIEvent, UIPresentationCommands, canvas_owns_element, canvas_owns_listener, execute_presentation_message,
-    ui_script_command_system,
+    UIEvent, UIPresentationCommands, add_canvas_event_listener, canvas_owns_element, canvas_owns_listener,
+    remove_canvas_event_listener, ui_script_command_system,
 };
 
 use crate::lifecycle::NativeScriptStates;
@@ -78,7 +75,7 @@ impl<'a, 'w> UIPresentation<'a, 'w> {
     /// belongs to this canvas. The listener's slot owns it from then on.
     pub fn add_event_listener(
         &mut self,
-        element: UIElementId,
+        element: Entity,
         event_type: &str,
         options: UIListenerOptions,
         listener: UIListener,
@@ -92,24 +89,12 @@ impl<'a, 'w> UIPresentation<'a, 'w> {
         if !canvas_owns_element(world, self.canvas, element) {
             return None;
         }
-        let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
-        let event_type = writer.push_str(event_type).ok()?;
-        let command = UIPresentationCommand::new(UIPresentationCommandData::AddEventListener(UICommandListener {
-            command: UICommandId::new(1),
-            element,
-            callback: 0,
-            event_type,
-            options,
-        }));
-        let mut callback: Option<Arc<dyn UIListenerCallback>> = Some(Arc::new(ScriptListener { listener, registry }));
-        match execute_single_command_with_writer(world, writer, command, &mut |_| callback.take())? {
-            UICommandResultValueData::Listener(id) if id.value() != 0 => Some(id),
-            _ => None,
-        }
+        let callback: Arc<dyn UIListenerCallback> = Arc::new(ScriptListener { listener, registry });
+        add_canvas_event_listener(world, self.canvas, element, event_type, options, callback)
     }
 
     /// Remove `listener` from `element` when it is a listener on this canvas.
-    pub fn remove_event_listener(&mut self, element: UIElementId, listener: UIListenerId) -> bool {
+    pub fn remove_event_listener(&mut self, element: Entity, listener: UIListenerId) -> bool {
         let Some(commands) = self.ctx.resource_mut::<UIPresentationCommands>() else {
             return false;
         };
@@ -118,40 +103,8 @@ impl<'a, 'w> UIPresentation<'a, 'w> {
         if !canvas_owns_listener(world, self.canvas, element, listener) {
             return false;
         }
-        let command = UIPresentationCommand::new(UIPresentationCommandData::RemoveEventListener(UICommandListenerId {
-            command: UICommandId::new(1),
-            element,
-            listener,
-        }));
-        let writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
-        matches!(
-            execute_single_command_with_writer(world, writer, command, &mut |_| None),
-            Some(UICommandResultValueData::Boolean(value)) if value.get()
-        )
+        remove_canvas_event_listener(world, self.canvas, element, listener)
     }
-}
-
-fn execute_single_command_with_writer(
-    world: &World,
-    mut writer: UIMessageWriter,
-    command: UIPresentationCommand,
-    callbacks: &mut dyn FnMut(u64) -> Option<Arc<dyn UIListenerCallback>>,
-) -> Option<UICommandResultValueData> {
-    let commands = writer.push_list(&[command]).ok()?;
-    let request = writer
-        .finish(&UICommandBatch {
-            producing_frame: 0,
-            commands,
-        })
-        .ok()?;
-    let response = execute_presentation_message(world, &request, callbacks).ok()?;
-    let message = UIMessage::parse(&response).ok()?;
-    let root: UIDirectResult = message.root().ok()?;
-    let result = message.element(root.results, 0).ok()?;
-    if result.error.is_present() {
-        return None;
-    }
-    result.value.data().ok()
 }
 
 /// The linked script image whose methods Rust UI listeners call.

@@ -67,7 +67,7 @@ fn declared_transitions_animate_shorthands_all_cycling_delays_and_discrete_snaps
     let style = {
         let store = h2.world().resource::<UIDocumentStore>();
         let state = store.get(h2.canvas).unwrap();
-        state.style(h2.node("#panel")).clone()
+        state.style(h2.world(), h2.node("#panel")).clone()
     };
     assert_eq!(
         style.border_radius.top_left,
@@ -86,7 +86,7 @@ fn declared_transitions_animate_shorthands_all_cycling_delays_and_discrete_snaps
             .resource::<UIDocumentStore>()
             .get(h2.canvas)
             .unwrap()
-            .style(h2.node("#panel"))
+            .style(h2.world(), h2.node("#panel"))
             .display,
         acacia_ui_style::Display::Flex
     );
@@ -314,7 +314,7 @@ fn expanded_css_properties_and_percent_lengths_transition_smoothly() {
         .resource::<UIDocumentStore>()
         .get(h.canvas)
         .unwrap()
-        .style(h.node("#el"))
+        .style(h.world(), h.node("#el"))
         .clone();
     assert_eq!(s.inset.left, Auto::Percent(25.0));
     assert_eq!(s.inset.top, Auto::Px(20.0));

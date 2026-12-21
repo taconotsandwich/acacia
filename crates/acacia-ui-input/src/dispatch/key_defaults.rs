@@ -48,27 +48,26 @@ pub(crate) fn key_defaults<'a>(
     Cow::Borrowed(keyboard)
 }
 
-fn publish_key(
-    world: &World,
-    window: WindowId,
-    canvases: &[acacia_core::Entity],
-    event: &UIInputKeyTransition,
-) -> Option<u64> {
+fn publish_key(world: &World, window: WindowId, canvases: &[Entity], event: &UIInputKeyTransition) -> Option<u64> {
     let store = world.get_resource::<UIDocumentStore>()?;
     let osk = world.get_resource::<super::super::osk::UIOnScreenKeyboard>();
-    let canvas = navigate::answering_canvas(&store, osk.as_deref(), canvases)?;
+    let canvas = navigate::answering_canvas(world, &store, osk.as_deref(), canvases)?;
     let state = store.get(canvas)?;
     let target = state
         .focused_node
-        .filter(|&node| node_accepts_input(state, node))
-        .unwrap_or_else(|| focus::active_trap(state.view()).unwrap_or_else(|| state.view().root()));
-    if !node_accepts_input(state, target) {
+        .filter(|&node| node_accepts_input(world, state, node))
+        .unwrap_or_else(|| {
+            let views = UIWorldViews::new(world);
+            focus::active_trap(views.tree(state)).unwrap_or_else(|| state.root())
+        });
+    if !node_accepts_input(world, state, target) {
         return None;
     }
     let mut queue = world.resources().borrow_mut::<acacia_events::EngineEventQueue>()?;
     let mut stream = UIActionSink::new(&mut queue);
     let text = stream.push_text(&event.key)?;
     push_node_event(
+        world,
         Some(&mut stream),
         state,
         canvas,

@@ -3,12 +3,12 @@
 //! reference page as Unity's book icon does.
 
 use super::*;
+use acacia_core::Entity;
 use acacia_editor::presentation::inspector::InspectorRow;
 use acacia_editor_ui::{
     platform::{EditorPlatform, PlatformRequest},
     thumbnails::EditorThumbnails,
 };
-use acacia_ui_api::UIElementId;
 
 const ICON: &str = "assets/icons/health.png";
 pub(super) const HELP: &str = "https://docs.example.com/health";
@@ -65,13 +65,16 @@ pub(super) fn headers(thread: &SessionThread) -> (InspectorRow, InspectorRow) {
     (header(true), header(false))
 }
 
-fn hidden(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
+fn hidden(app: &App, entity: Entity, element: Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.style(document.resolve(element).unwrap()).visibility == acacia_ui_style::Visibility::Hidden
+    document
+        .style(&app.world, document.resolve(&app.world, element).unwrap())
+        .visibility
+        == acacia_ui_style::Visibility::Hidden
 }
 
-fn rect(app: &App, entity: acacia_core::Entity, element: UIElementId) -> acacia_ui_api::UIElementRect {
+fn rect(app: &App, entity: Entity, element: Entity) -> acacia_ui_api::UIElementRect {
     let store = app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
@@ -126,10 +129,13 @@ fn a_section_header_draws_its_components_icon_or_the_default() {
     }
     // The image the pipeline attaches takes the default's place.
     app.world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .write_class(icon, "has-thumbnail", true)
+        .resource_scope::<UIDocumentStore, _>(|world, store| {
+            store
+                .get_mut(entity)
+                .unwrap()
+                .write_class(world, icon, "has-thumbnail", true)
+                .unwrap();
+        })
         .unwrap();
     run_until_idle(&mut app);
     let default = fields::element(&app, entity, &health, "field-icon-default");
@@ -139,9 +145,9 @@ fn a_section_header_draws_its_components_icon_or_the_default() {
     thread.stop().unwrap();
 }
 
-fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
+fn visible(app: &App, entity: Entity, element: Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
-    acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
+    !acacia_ui_mount::presentation_hidden(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
 
 #[test]
@@ -153,7 +159,7 @@ fn section_headers_stay_inside_the_fields_list() {
         .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
-        .element_handle("inspector-fields")
+        .element_handle(&app.world, "inspector-fields")
         .unwrap();
     let snapshot = app.world.resource::<acacia_ui_script::UIPresentationSnapshot>();
     assert_eq!(

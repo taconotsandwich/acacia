@@ -1,8 +1,9 @@
+use acacia_core::Entity;
 use acacia_editor::{
     presentation::{play::play_chrome_state, preview::world_viewport_context},
     state::EditorPanelSnapshot,
 };
-use acacia_ui_api::{UIBindingId, UIDocumentInstanceId, UIElementId, UIValue};
+use acacia_ui_api::{UIBindingId, UIDocumentInstanceId, UIValue};
 use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
@@ -108,7 +109,7 @@ pub fn publish_transport(
 }
 
 /// Whether `element` is absent from `snapshot` or currently hidden.
-pub fn element_hidden(snapshot: &UIPresentationSnapshot, element: UIElementId) -> bool {
+pub fn element_hidden(snapshot: &UIPresentationSnapshot, element: Entity) -> bool {
     snapshot.element(element).is_none_or(|element| !element.visible.get())
 }
 

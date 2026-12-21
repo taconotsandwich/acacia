@@ -32,7 +32,7 @@ fn framed_scroller() -> ComputedStyle {
 #[test]
 fn a_root_reports_its_border_padding_and_scrollbar_gutter() {
     let mut tree = LayoutTree::new();
-    let root = tree.add_node(computed_to_taffy(&framed_scroller()), 0);
+    let root = tree.add_test_node(computed_to_taffy(&framed_scroller()), 0);
     tree.compute(400.0, 300.0);
 
     let (border, padding, scrollbar) = tree.final_edges(root);
@@ -77,8 +77,8 @@ fn a_root_reports_its_border_padding_and_scrollbar_gutter() {
 #[test]
 fn parent_names_the_box_a_node_hangs_from() {
     let mut tree = LayoutTree::new();
-    let root = tree.add_node(taffy::Style::default(), 0);
-    let child = tree.add_node(taffy::Style::default(), 1);
+    let root = tree.add_test_node(taffy::Style::default(), 0);
+    let child = tree.add_test_node(taffy::Style::default(), 1);
     assert_eq!(tree.parent(child), None, "a node no box holds has no parent");
 
     tree.add_child(root, child);
@@ -92,7 +92,7 @@ fn parent_names_the_box_a_node_hangs_from() {
 #[test]
 fn a_root_resolves_its_explicit_baseline_and_counts_each_change() {
     let mut tree = LayoutTree::new();
-    let root = tree.add_node(
+    let root = tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             width: LengthPercentageAuto::Px(100.0),
             height: LengthPercentageAuto::Px(40.0),
@@ -121,7 +121,7 @@ fn a_root_resolves_its_explicit_baseline_and_counts_each_change() {
 #[test]
 fn explicit_baseline_none_when_already_none_reports_unchanged() {
     let mut tree = LayoutTree::new();
-    let root = tree.add_node(taffy::Style::default(), 0);
+    let root = tree.add_test_node(taffy::Style::default(), 0);
     assert!(!tree.set_explicit_baseline(root, None));
     assert!(tree.set_explicit_baseline(root, Some(12.0)));
     assert!(tree.set_explicit_baseline(root, None));

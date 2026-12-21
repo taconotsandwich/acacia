@@ -700,8 +700,6 @@ crates/acacia-ui-compiler/src/tests/compile/collection.rs	-	1
 crates/acacia-ui-compiler/src/tests/compile/component.rs	-	1
 crates/acacia-ui-compiler/src/tests/compile/select.rs	-	1
 crates/acacia-ui-compiler/src/tests/compile/slot.rs	-	1
-crates/acacia-ui-draw/src/tests/lib/retained_collections/cache.rs	-	1
-crates/acacia-ui-draw/src/tests/lib/writable_text.rs	-	1
 crates/acacia-ui-editor/src/project/ui_authoring.rs	-	1
 crates/acacia-ui-editor/src/routes.rs	-	22
 crates/acacia-ui-editor/src/tests/host.rs	-	1
@@ -719,7 +717,6 @@ crates/acacia-ui-input/src/tests/lib/focus_navigation.rs	-	2
 crates/acacia-ui-input/src/tests/lib/focus_scopes.rs	-	2
 crates/acacia-ui-input/src/tests/lib/key_order.rs	-	1
 crates/acacia-ui-input/src/tests/lib/native_controls.rs	-	2
-crates/acacia-ui-input/src/tests/lib/panels.rs	-	1
 crates/acacia-ui-input/src/tests/lib/pointer_hover.rs	-	1
 crates/acacia-ui-input/src/tests/lib/pointer_identity.rs	-	1
 crates/acacia-ui-input/src/tests/lib/press_focus.rs	-	1
@@ -733,10 +730,6 @@ crates/acacia-ui-input/src/tests/test_support/panels.rs	-	2
 crates/acacia-ui-input/src/tests/test_support/popup_authored.rs	-	1
 crates/acacia-ui-input/src/tests/test_support/popup_tooltip.rs	-	3
 crates/acacia-ui-input/src/tests/test_support/shortcuts.rs	-	1
-crates/acacia-ui-mount/src/tests/presentation/focus.rs	-	2
-crates/acacia-ui-mount/src/tests/presentation/mod.rs	-	2
-crates/acacia-ui-mount/src/tests/presentation/text_ranges.rs	-	1
-crates/acacia-ui-mount/src/tests/presentation/text_selection.rs	-	1
 crates/acacia-ui-mount/src/tests/systems/scroll_into_view.rs	-	1
 crates/acacia-ui-mount/src/tests/systems/virtual_list.rs	-	2
 crates/acacia-ui-mount/src/tests/test_support/systems/focus_navigation.rs	-	2

@@ -51,6 +51,8 @@ fn a_canvas_drawn_into_a_render_texture_is_laid_out_in_its_pixels() {
     store.insert(
         entity,
         build_canvas_state_from_doc(
+            &mut world,
+            entity,
             &document,
             None,
             UICanvasBuildConfig {

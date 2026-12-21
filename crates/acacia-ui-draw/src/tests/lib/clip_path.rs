@@ -91,7 +91,7 @@ fn elliptical_inset_radii_resolve_against_each_reference_axis_and_hit_the_same_s
         ([9.0, 50.0], false),
     ] {
         assert_eq!(
-            hit_test_canvas_at(&state, point) == Some(shape),
+            hit_test_canvas_at(&world, &state, point) == Some(shape),
             reachable,
             "{point:?}"
         );
@@ -125,9 +125,9 @@ fn a_polygon_is_hit_by_the_rule_it_names() {
     }
 
     let state = canvas(&world, entity);
-    assert_eq!(hit_test_canvas_at(&state, [50.0, 60.0]), Some(shape));
+    assert_eq!(hit_test_canvas_at(&world, &state, [50.0, 60.0]), Some(shape));
     assert_ne!(
-        hit_test_canvas_at(&state, [5.0, 5.0]),
+        hit_test_canvas_at(&world, &state, [5.0, 5.0]),
         Some(shape),
         "the corner the triangle leaves out is not reachable"
     );
@@ -163,9 +163,9 @@ fn a_clip_path_cuts_the_boxes_inside_it_too() {
     }
 
     let state = canvas(&world, entity);
-    assert_eq!(hit_test_canvas_at(&state, [50.0, 50.0]), Some(child));
+    assert_eq!(hit_test_canvas_at(&world, &state, [50.0, 50.0]), Some(child));
     assert_ne!(
-        hit_test_canvas_at(&state, [5.0, 5.0]),
+        hit_test_canvas_at(&world, &state, [5.0, 5.0]),
         Some(child),
         "the parent's shape stops the pointer before the child sees it"
     );
@@ -233,19 +233,19 @@ fn overflow_hidden_clips_to_rounded_padding_box_in_draw_and_hit_test() {
     );
 
     let state = canvas(&world, entity);
-    assert_eq!(hit_test_canvas_at(&state, [40.0, 30.0]), Some(child));
+    assert_eq!(hit_test_canvas_at(&world, &state, [40.0, 30.0]), Some(child));
     assert_eq!(
-        hit_test_canvas_at(&state, [5.0, 30.0]),
+        hit_test_canvas_at(&world, &state, [5.0, 30.0]),
         Some(clipper),
         "border strip sits outside padding-box overflow clip so parent takes the hit"
     );
     assert_eq!(
-        hit_test_canvas_at(&state, [11.0, 11.0]),
+        hit_test_canvas_at(&world, &state, [11.0, 11.0]),
         Some(clipper),
         "corner clipped by inset [10,4] padding-box radius misses child while staying inside parent [20,14] corner"
     );
     assert_ne!(
-        hit_test_canvas_at(&state, [2.0, 2.0]),
+        hit_test_canvas_at(&world, &state, [2.0, 2.0]),
         Some(clipper),
         "point outside elliptical [20,14] border-radius must miss box"
     );
@@ -275,14 +275,14 @@ fn hit_test_respects_elliptical_border_radius_and_transformed_clip_path() {
     let sheared = node_index(&world, entity, "#sheared");
     let state = canvas(&world, entity);
 
-    assert_eq!(hit_test_canvas_at(&state, [50.0, 30.0]), Some(card));
+    assert_eq!(hit_test_canvas_at(&world, &state, [50.0, 30.0]), Some(card));
     assert_eq!(
-        hit_test_canvas_at(&state, [20.0, 3.0]),
+        hit_test_canvas_at(&world, &state, [20.0, 3.0]),
         Some(card),
         "inside elliptical border-radius arc should hit even near horizontal edge"
     );
     assert_ne!(
-        hit_test_canvas_at(&state, [3.0, 3.0]),
+        hit_test_canvas_at(&world, &state, [3.0, 3.0]),
         Some(card),
         "outside elliptical border-radius with overflow: visible must miss"
     );
@@ -312,7 +312,7 @@ fn hit_test_respects_elliptical_border_radius_and_transformed_clip_path() {
     for y in (80..=160).step_by(8) {
         for x in (0..=140).step_by(8) {
             let pt = [x as f32 + 0.5, y as f32 + 0.5];
-            let hit = hit_test_canvas_at(&state, pt) == Some(diamond);
+            let hit = hit_test_canvas_at(&world, &state, pt) == Some(diamond);
             let drawn = draw_list.clips.contains(diamond_clip, pt);
             assert_eq!(hit, drawn, "rotated+scaled clip-path hit/draw parity failed at {pt:?}");
         }
@@ -320,7 +320,7 @@ fn hit_test_respects_elliptical_border_radius_and_transformed_clip_path() {
     for y in (15..=85).step_by(7) {
         for x in (110..=195).step_by(7) {
             let pt = [x as f32 + 0.5, y as f32 + 0.5];
-            let hit = hit_test_canvas_at(&state, pt) == Some(sheared);
+            let hit = hit_test_canvas_at(&world, &state, pt) == Some(sheared);
             let drawn = draw_list.clips.contains(sheared_clip, pt);
             assert_eq!(hit, drawn, "matrix3d sheared clip-path hit/draw parity failed at {pt:?}");
         }

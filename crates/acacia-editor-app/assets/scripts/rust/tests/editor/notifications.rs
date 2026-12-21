@@ -2,15 +2,16 @@ use super::*;
 use acacia_editor_host::notifications::{AUTO_DISMISS, EditorNotification, NotificationKind};
 
 /// The words of the toast keyed `key`.
-fn message(document: &acacia_ui_mount::MountedUIInstance, key: &str) -> String {
+fn message(world: &acacia_ecs::World, document: &acacia_ui_mount::MountedUIInstance, key: &str) -> String {
     let label = document
         .collection_item_handle(
-            document.element_handle("notifications").unwrap(),
+            world,
+            document.element_handle(world, "notifications").unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key.into()),
             "notification-message",
         )
         .unwrap();
-    acacia_ui_mount::presentation_text(document, label).unwrap()
+    acacia_ui_mount::presentation_text(world, document, label).unwrap()
 }
 
 /// Each toast's words, whether it is an error, and its chip's width less
@@ -18,7 +19,7 @@ fn message(document: &acacia_ui_mount::MountedUIInstance, key: &str) -> String {
 pub(super) fn toasts(app: &App, entity: acacia_core::Entity) -> Vec<(String, bool, f32)> {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let view = document.element_handle("notifications").unwrap();
+    let view = document.element_handle(&app.world, "notifications").unwrap();
     let width = |handle| {
         acacia_ui_mount::presentation_element_rect(&app.world, document, handle)
             .unwrap()
@@ -29,16 +30,18 @@ pub(super) fn toasts(app: &App, entity: acacia_core::Entity) -> Vec<(String, boo
         .unwrap()
         .iter()
         .map(|row| {
-            let chip = document.collection_item_handle(view, &row.key, "notification").unwrap();
+            let chip = document
+                .collection_item_handle(&app.world, view, &row.key, "notification")
+                .unwrap();
             let label = document
-                .collection_item_handle(view, &row.key, "notification-message")
+                .collection_item_handle(&app.world, view, &row.key, "notification-message")
                 .unwrap();
             let error = document
-                .classes_at(document.resolve(chip).unwrap())
+                .classes_at(&app.world, document.resolve(&app.world, chip).unwrap())
                 .iter()
                 .any(|class| class == "error");
             (
-                acacia_ui_mount::presentation_text(document, label).unwrap(),
+                acacia_ui_mount::presentation_text(&app.world, document, label).unwrap(),
                 error,
                 width(chip) - width(label),
             )
@@ -116,11 +119,16 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
     let point = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let view = document.element_handle("notifications").unwrap();
+        let view = document.element_handle(&app.world, "notifications").unwrap();
         let toast = document
-            .collection_item_handle(view, &acacia_ui_mount::UISelectionKey::Text("0".into()), "notification")
+            .collection_item_handle(
+                &app.world,
+                view,
+                &acacia_ui_mount::UISelectionKey::Text("0".into()),
+                "notification",
+            )
             .unwrap();
-        assert_eq!(message(document, "0"), "World saved");
+        assert_eq!(message(&app.world, document, "0"), "World saved");
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, toast).unwrap();
         [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
@@ -128,13 +136,18 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let view = document.element_handle("notifications").unwrap();
+        let view = document.element_handle(&app.world, "notifications").unwrap();
         assert!(
             document
-                .collection_item_handle(view, &acacia_ui_mount::UISelectionKey::Text("0".into()), "notification")
+                .collection_item_handle(
+                    &app.world,
+                    view,
+                    &acacia_ui_mount::UISelectionKey::Text("0".into()),
+                    "notification",
+                )
                 .is_none()
         );
-        assert_eq!(message(document, "1"), "Export failed");
+        assert_eq!(message(&app.world, document, "1"), "Export failed");
     }
     wait(&mut app, AUTO_DISMISS.as_secs_f32());
     {
@@ -168,15 +181,16 @@ fn a_toast_countdown_bar_runs_for_the_auto_dismiss_time() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let view = document.element_handle("notifications").unwrap();
+        let view = document.element_handle(&app.world, "notifications").unwrap();
         let bar = document
             .collection_item_handle(
+                &app.world,
                 view,
                 &acacia_ui_mount::UISelectionKey::Text("0".into()),
                 "notification-bar",
             )
             .unwrap();
-        let style = document.style(document.resolve(bar).unwrap());
+        let style = document.style(&app.world, document.resolve(&app.world, bar).unwrap());
         assert_eq!(style.animation_duration, vec![AUTO_DISMISS.as_secs_f32()]);
     }
     app.shutdown().unwrap();
@@ -260,24 +274,25 @@ fn rejected_edits_show_a_toast_without_resizing_the_workspace() {
         assert_eq!(notifications.len(), 1);
         let toast = document
             .collection_item_handle(
-                document.element_handle("notifications").unwrap(),
+                &app.world,
+                document.element_handle(&app.world, "notifications").unwrap(),
                 &notifications[0].key,
                 "notification-message",
             )
             .unwrap();
         assert!(
-            acacia_ui_mount::presentation_text(document, toast)
+            acacia_ui_mount::presentation_text(&app.world, document, toast)
                 .unwrap()
                 .contains("invalid")
         );
-        let selected = document.element_handle("status-selection").unwrap();
+        let selected = document.element_handle(&app.world, "status-selection").unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_text(document, selected).unwrap(),
+            acacia_ui_mount::presentation_text(&app.world, document, selected).unwrap(),
             thread.handle().read().snapshot.selected_node_name
         );
-        let context = document.element_handle("status-context").unwrap();
+        let context = document.element_handle(&app.world, "status-context").unwrap();
         assert!(
-            acacia_ui_mount::presentation_text(document, context)
+            acacia_ui_mount::presentation_text(&app.world, document, context)
                 .unwrap()
                 .starts_with("World | Selected node: ")
         );
@@ -288,11 +303,21 @@ fn rejected_edits_show_a_toast_without_resizing_the_workspace() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_text(document, document.element_handle("status-selection").unwrap()).unwrap(),
+            acacia_ui_mount::presentation_text(
+                &app.world,
+                document,
+                document.element_handle(&app.world, "status-selection").unwrap(),
+            )
+            .unwrap(),
             ""
         );
         assert_eq!(
-            acacia_ui_mount::presentation_text(document, document.element_handle("status-context").unwrap()).unwrap(),
+            acacia_ui_mount::presentation_text(
+                &app.world,
+                document,
+                document.element_handle(&app.world, "status-context").unwrap(),
+            )
+            .unwrap(),
             "World | No selection"
         );
     }
@@ -320,13 +345,17 @@ fn the_hovered_toast_washes_after_a_newer_one_pushes_it_up() {
         let document = store.get(entity).unwrap();
         let handle = document
             .collection_item_handle(
-                document.element_handle("notifications").unwrap(),
+                &app.world,
+                document.element_handle(&app.world, "notifications").unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text(key.into()),
                 "notification",
             )
             .unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
-        let fill = document.style(document.resolve(handle).unwrap()).background_color.r;
+        let fill = document
+            .style(&app.world, document.resolve(&app.world, handle).unwrap())
+            .background_color
+            .r;
         (
             [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0],
             (fill * 255.0).round() as u8,

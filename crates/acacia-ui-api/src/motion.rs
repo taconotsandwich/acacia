@@ -3,10 +3,11 @@
 
 use std::sync::Arc;
 
+use acacia_core::Entity;
 use acacia_curve::{Ease, ValueCurve};
 use acacia_value::Value;
 
-use crate::ids::{UIElementId, UIPropertyId};
+use crate::ids::UIPropertyId;
 
 /// Schedule set label for UI systems running before late-update tween/track advancement.
 pub const UI_PRE_STYLE_SET: &str = "ui_pre_style";
@@ -166,7 +167,7 @@ pub struct UITransitionCandidate {
 /// One UI property write produced by a CSS animation or CSS transition pass.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UICssPropertyWrite {
-    pub element: UIElementId,
+    pub element: Entity,
     pub target: UIAnimTarget,
     /// Cascade layer producing this write (`CssAnimation` vs `CssTransition`).
     pub layer: UIPropertyWriteLayer,
@@ -282,7 +283,7 @@ mod ecs_ports {
     /// Backend implemented by the UI mount system to apply CSS motion writes and
     /// emit motion lifecycle events without exposing UI internals to the tween runtime.
     pub trait UIPropertyBackend: Send + Sync + 'static {
-        fn is_element_alive(&self, world: &World, canvas: Entity, element: UIElementId) -> bool;
+        fn is_element_alive(&self, world: &World, canvas: Entity, element: Entity) -> bool;
 
         fn canvas_effective_clock(&self, world: &World, canvas: Entity) -> Option<ClockId>;
 
@@ -297,10 +298,10 @@ mod ecs_ports {
             world: &mut World,
             canvas: Entity,
             writes: &[UICssPropertyWrite],
-            finalize_composited_nodes: &[UIElementId],
+            finalize_composited_nodes: &[Entity],
         );
 
-        fn publish_motion_events(&self, world: &mut World, canvas: Entity, events: &[(UIElementId, UIEventKey)]);
+        fn publish_motion_events(&self, world: &mut World, canvas: Entity, events: &[(Entity, UIEventKey)]);
     }
 
     /// World resource registering the active UI property backend.
@@ -324,14 +325,14 @@ mod ecs_ports {
     /// Host implemented by the animation/tween runtime to reconcile and drive UI CSS
     /// transitions and `@keyframes` tracks.
     pub trait UIMotionHost: Send + Sync + 'static {
-        fn collect_canvas_transition_elements(&self, world: &World, canvas: Entity, out: &mut Vec<UIElementId>);
+        fn collect_canvas_transition_elements(&self, world: &World, canvas: Entity, out: &mut Vec<Entity>);
 
         fn reconcile_element_transitions(
             &self,
             world: &mut World,
             canvas: Entity,
             clock: ClockId,
-            element: UIElementId,
+            element: Entity,
             reduced_motion: bool,
             candidates: &[UITransitionCandidate],
         );
@@ -342,18 +343,18 @@ mod ecs_ports {
             world: &mut World,
             canvas: Entity,
             clock: ClockId,
-            element: UIElementId,
+            element: Entity,
             reduced_motion: bool,
             inputs: &[UIKeyframeTrackInput],
         );
 
-        fn flush_restyled_elements(&self, world: &mut World, canvas: Entity, clock: ClockId, elements: &[UIElementId]);
+        fn flush_restyled_elements(&self, world: &mut World, canvas: Entity, clock: ClockId, elements: &[Entity]);
 
         fn sync_canvas_clock(&self, world: &mut World, canvas: Entity, clock: ClockId);
 
         fn clear_canvas(&self, world: &mut World, canvas: Entity);
 
-        fn prune_element(&self, world: &mut World, canvas: Entity, element: UIElementId);
+        fn prune_element(&self, world: &mut World, canvas: Entity, element: Entity);
 
         fn has_moving_tracks(&self, world: &World, canvas: Entity) -> bool;
 
@@ -362,26 +363,26 @@ mod ecs_ports {
             world: &World,
             canvas: Entity,
             clock: ClockId,
-            node: u32,
+            node: Entity,
             motion: UIScrollMotion,
         ) {
             let _ = (world, canvas, clock, node, motion);
         }
 
-        fn stop_scroll_motion(&self, world: &World, canvas: Entity, node: u32) {
+        fn stop_scroll_motion(&self, world: &World, canvas: Entity, node: Entity) {
             let _ = (world, canvas, node);
         }
 
-        fn scroll_motion(&self, world: &World, canvas: Entity, node: u32) -> Option<UIScrollMotion> {
+        fn scroll_motion(&self, world: &World, canvas: Entity, node: Entity) -> Option<UIScrollMotion> {
             let _ = (world, canvas, node);
             None
         }
 
-        fn set_scroll_motion_wrote(&self, world: &World, canvas: Entity, node: u32, wrote: [f32; 2]) {
+        fn set_scroll_motion_wrote(&self, world: &World, canvas: Entity, node: Entity, wrote: [f32; 2]) {
             let _ = (world, canvas, node, wrote);
         }
 
-        fn disable_scroll_motion_merge(&self, world: &World, canvas: Entity, node: u32) {
+        fn disable_scroll_motion_merge(&self, world: &World, canvas: Entity, node: Entity) {
             let _ = (world, canvas, node);
         }
 
@@ -390,7 +391,7 @@ mod ecs_ports {
             world: &World,
             canvas: Entity,
             only_smooth: bool,
-            out: &mut Vec<(u32, UIScrollMotion)>,
+            out: &mut Vec<(Entity, UIScrollMotion)>,
         ) {
             let _ = (world, canvas, only_smooth);
             out.clear();

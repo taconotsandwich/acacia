@@ -2,8 +2,7 @@
 //! chains shared between drawing and hit testing so visual paint and pointer
 //! hit testing agree in every case.
 
-use std::collections::HashMap;
-
+use acacia_core::Entity;
 use acacia_ui_api::UIBlendMode;
 use acacia_ui_layout::LayoutTree;
 use acacia_ui_paint::ClipShape;
@@ -15,7 +14,7 @@ use acacia_ui_style::{
 use super::boxes::{containing_block_width, has_nonzero_radii, padding_paint_box};
 use super::clip_path::{clip_path_shape, transform_clip_shape};
 use crate::canvas_state::InlineLayoutState;
-use crate::mounted::MountedDom;
+use crate::ecs_dom::UITreeView;
 use crate::mounted::generated::GeneratedBoxes;
 use crate::systems::coordinates::{
     ChildSpace, NodeCoordinates, field_clip_rect, generated_box_coordinates, node_coordinates,
@@ -24,8 +23,8 @@ use crate::systems::coordinates::{
 /// Identity of a box participating in CSS Appendix E stacking and hit-testing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BoxKey {
-    Element(u32),
-    Generated { owner: u32, slot: PseudoElement },
+    Element(Entity),
+    Generated { owner: Entity, slot: PseudoElement },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -36,7 +35,7 @@ pub struct ActiveClip {
 
 #[derive(Debug, Clone)]
 pub struct NodePlacement {
-    pub idx: u32,
+    pub idx: Entity,
     pub coordinates: NodeCoordinates,
     pub local_clips: Vec<ClipShape>,
     pub content_clips: Vec<ClipShape>,
@@ -45,7 +44,7 @@ pub struct NodePlacement {
 
 #[derive(Debug, Clone)]
 pub struct GeneratedBoxPlacement {
-    pub owner: u32,
+    pub owner: Entity,
     pub slot: PseudoElement,
     pub coordinates: NodeCoordinates,
     pub clips: Vec<ClipShape>,
@@ -85,12 +84,11 @@ pub enum Step6Entry {
 }
 
 /// Borrowed per-canvas inputs required to build an Appendix E stacking-context plan.
-pub struct StackingSources<'a> {
-    pub tree: MountedDom<'a>,
+pub struct StackingSources<'a, 'w> {
+    pub tree: UITreeView<'a, 'w>,
     pub layout_tree: &'a LayoutTree,
     pub inline_layout: &'a InlineLayoutState,
     pub generated: Option<&'a GeneratedBoxes>,
-    pub compositor_opacity: Option<&'a HashMap<u32, f32>>,
 }
 
 #[derive(Debug, Clone)]
@@ -125,10 +123,8 @@ pub struct StackingContextPlan {
 }
 
 /// Effective opacity for `idx`, preferring compositor override if active.
-pub fn effective_opacity(style: &ComputedStyle, compositor_opacity: Option<&HashMap<u32, f32>>, idx: u32) -> f32 {
-    compositor_opacity
-        .and_then(|map| map.get(&idx).copied())
-        .unwrap_or(style.opacity)
+pub fn effective_opacity(tree: UITreeView<'_, '_>, style: &ComputedStyle, idx: Entity) -> f32 {
+    tree.compositor_opacity(idx).unwrap_or(style.opacity)
 }
 
 /// Whether `style` carries any non-`none` transform or individual transform.
@@ -153,7 +149,7 @@ pub fn establishes_abs_containing_block(style: &ComputedStyle) -> bool {
 }
 
 /// Walk past `display: contents` wrappers to inspect the effective layout parent.
-pub fn is_flex_or_grid_item(tree: MountedDom<'_>, idx: u32) -> bool {
+pub fn is_flex_or_grid_item(tree: UITreeView<'_, '_>, idx: Entity) -> bool {
     let mut current = tree.parent(idx);
     while let Some(parent_idx) = current {
         let style = tree.style(parent_idx);
@@ -195,17 +191,12 @@ pub fn is_backdrop_root(style: &ComputedStyle, opacity: f32, has_material: bool)
 }
 
 /// Whether `idx` establishes a new CSS stacking context.
-pub fn forms_stacking_context(
-    tree: MountedDom<'_>,
-    idx: u32,
-    is_root: bool,
-    compositor_opacity: Option<&HashMap<u32, f32>>,
-) -> bool {
+pub fn forms_stacking_context(tree: UITreeView<'_, '_>, idx: Entity, is_root: bool) -> bool {
     if is_root {
         return true;
     }
     let style = tree.style(idx);
-    let opacity = effective_opacity(style, compositor_opacity, idx);
+    let opacity = effective_opacity(tree, style, idx);
     let has_material = tree.material_source(idx) != MaterialSource::None;
     if is_backdrop_root(style, opacity, has_material) {
         return true;
@@ -219,9 +210,7 @@ pub fn forms_stacking_context(
     is_flex_or_grid_item(tree, idx) && style.z_index != ZIndex::Auto
 }
 
-/// Whether `owner`'s generated `::before`/`::after` child is a flex or grid item
-/// (walking past `display: contents` when `owner` itself is `display: contents`).
-pub fn owner_makes_pseudo_flex_or_grid_item(tree: MountedDom<'_>, owner: u32) -> bool {
+pub fn owner_makes_pseudo_flex_or_grid_item(tree: UITreeView<'_, '_>, owner: Entity) -> bool {
     let mut current = Some(owner);
     while let Some(idx) = current {
         let style = tree.style(idx);
@@ -263,7 +252,7 @@ pub(crate) fn pseudo_fits_inline_text_only(style: &ComputedStyle, in_flex_or_gri
 
 /// Whether any descendant of `root` before an inner backdrop-root barrier reads
 /// the backdrop (via `backdrop-filter` or `mix-blend-mode`).
-pub fn subtree_reads_backdrop(tree: MountedDom<'_>, root: u32, compositor_opacity: Option<&HashMap<u32, f32>>) -> bool {
+pub fn subtree_reads_backdrop(tree: UITreeView<'_, '_>, root: Entity) -> bool {
     for &child in tree.visual_children(root) {
         if tree.is_open_popup(child) {
             continue;
@@ -275,13 +264,12 @@ pub fn subtree_reads_backdrop(tree: MountedDom<'_>, root: u32, compositor_opacit
         if !style.backdrop_filter.is_none() || style.mix_blend_mode != UIBlendMode::Normal {
             return true;
         }
-        let opacity = effective_opacity(style, compositor_opacity, child);
+        let opacity = effective_opacity(tree, style, child);
         let has_material = tree.material_source(child) != MaterialSource::None;
         if is_backdrop_root(style, opacity, has_material) {
-            // Child isolates its own descendants from `root`.
             continue;
         }
-        if subtree_reads_backdrop(tree, child, compositor_opacity) {
+        if subtree_reads_backdrop(tree, child) {
             return true;
         }
     }
@@ -344,29 +332,25 @@ fn is_inline_display(display: Display) -> bool {
     )
 }
 
-struct CollectorContext<'a> {
-    tree: MountedDom<'a>,
+struct CollectorContext<'a, 'w> {
+    tree: UITreeView<'a, 'w>,
     layout_tree: &'a LayoutTree,
     inline_layout: &'a InlineLayoutState,
     generated: Option<&'a GeneratedBoxes>,
-    compositor_opacity: Option<&'a HashMap<u32, f32>>,
     next_seq: usize,
 }
 
-impl<'a> CollectorContext<'a> {
-    /// The clips `idx` puts over its own text and its descendants: its
-    /// overflow clip, and a text field's [`field_clip_rect`], in canvas space.
+impl<'a, 'w> CollectorContext<'a, 'w> {
     fn own_clips(
         &self,
-        idx: u32,
+        idx: Entity,
         style: &ComputedStyle,
         coordinates: &NodeCoordinates,
         cb_width: f32,
     ) -> impl Iterator<Item = ClipShape> + use<> {
         let field = self
             .tree
-            .live_node(idx)
-            .and_then(|live| live.state().taffy_node)
+            .taffy_node(idx)
             .and_then(|node| field_clip_rect(self.tree, self.layout_tree, idx, node, coordinates.border_box))
             .map(|rect| {
                 transform_clip_shape(
@@ -387,7 +371,7 @@ impl<'a> CollectorContext<'a> {
 
     fn collect_stacking_context(
         &mut self,
-        idx: u32,
+        idx: Entity,
         parent_space: ChildSpace,
         parent_clips: &[ActiveClip],
         cb: TraversalCb,
@@ -472,7 +456,7 @@ impl<'a> CollectorContext<'a> {
             &mut pos_stacking,
         );
 
-        if self.tree.node(idx).is_element() {
+        if self.tree.is_element(idx) {
             scope.inlines.push(InlineEntry::OwnerDirectText(placement.clone()));
         }
 
@@ -517,7 +501,7 @@ impl<'a> CollectorContext<'a> {
     #[allow(clippy::too_many_arguments)]
     fn collect_pseudo_scope(
         &mut self,
-        idx: u32,
+        idx: Entity,
         coordinates: NodeCoordinates,
         parent_clips: &[ActiveClip],
         cb: TraversalCb,
@@ -587,7 +571,7 @@ impl<'a> CollectorContext<'a> {
             pos_stacking,
         );
 
-        if self.tree.node(idx).is_element() {
+        if self.tree.is_element(idx) {
             scope.inlines.push(InlineEntry::OwnerDirectText(root));
         }
 
@@ -623,7 +607,7 @@ impl<'a> CollectorContext<'a> {
     #[allow(clippy::too_many_arguments)]
     fn collect_children_into(
         &mut self,
-        parent: u32,
+        parent: Entity,
         child_space: ChildSpace,
         clips: &[ActiveClip],
         cb: TraversalCb,
@@ -655,7 +639,7 @@ impl<'a> CollectorContext<'a> {
     #[allow(clippy::too_many_arguments)]
     fn collect_descendant(
         &mut self,
-        idx: u32,
+        idx: Entity,
         parent_space: ChildSpace,
         parent_clips: &[ActiveClip],
         cb: TraversalCb,
@@ -672,7 +656,7 @@ impl<'a> CollectorContext<'a> {
         }
         let in_flex_grid = is_flex_or_grid_item(self.tree, idx);
 
-        if forms_stacking_context(self.tree, idx, false, self.compositor_opacity) {
+        if forms_stacking_context(self.tree, idx, false) {
             let z = effective_z_index(style, in_flex_grid);
             let outer_prefix_clips: Vec<ActiveClip> = parent_clips
                 .iter()
@@ -739,7 +723,7 @@ impl<'a> CollectorContext<'a> {
         // `inline-table`, and inline replaced elements) paint atomically in Step 5
         // unless blockified by flex/grid.
         if !in_flex_grid
-            && self.tree.node(idx).is_element()
+            && self.tree.is_element(idx)
             && crate::systems::layout::replaced::is_atomic_inline(self.tree, idx)
         {
             let sub = self.collect_pseudo_scope(
@@ -799,7 +783,7 @@ impl<'a> CollectorContext<'a> {
         let child_space = ChildSpace::from(coordinates);
         let child_reachable = reachable;
 
-        if self.tree.node(idx).is_text() {
+        if self.tree.is_text(idx) {
             let entry = InlineEntry::TextNode(placement);
             if let Some(sink) = inline_sink {
                 sink.push(entry);
@@ -915,7 +899,7 @@ impl<'a> CollectorContext<'a> {
     #[allow(clippy::too_many_arguments)]
     fn push_pseudo(
         &mut self,
-        owner: u32,
+        owner: Entity,
         slot: PseudoElement,
         owner_space: ChildSpace,
         parent_clips: &[ActiveClip],
@@ -1000,8 +984,8 @@ impl<'a> CollectorContext<'a> {
 
 /// Build an Appendix E stacking-context plan rooted at `root`.
 pub fn collect_stacking_context(
-    sources: StackingSources<'_>,
-    root: u32,
+    sources: StackingSources<'_, '_>,
+    root: Entity,
     space: ChildSpace,
     reachable: bool,
 ) -> Option<StackingContextPlan> {
@@ -1010,7 +994,6 @@ pub fn collect_stacking_context(
         layout_tree: sources.layout_tree,
         inline_layout: sources.inline_layout,
         generated: sources.generated,
-        compositor_opacity: sources.compositor_opacity,
         next_seq: 0,
     };
     let cb = TraversalCb {

@@ -17,9 +17,9 @@ html, body { margin: 0; padding: 0; }
 </div>
 </body></html>"#;
 
-pub type Heard = (u32, UIEventId, UIEventPhase, u32);
+pub type Heard = (Entity, UIEventId, UIEventPhase, u32);
 
-pub fn moving(_outer: &str, _inner: &str) -> (World, Entity, [u32; 3]) {
+pub fn moving(_outer: &str, _inner: &str) -> (World, Entity, [Entity; 3]) {
     let (mut world, entity) = input_canvas(PAGE, 200, 200);
     crate::motion::ensure_property_port(&mut world);
     world.insert_resource(acacia_app::Time::new());
@@ -44,11 +44,10 @@ pub fn fade() -> u32 {
     UIActionId::from_name("fade").value()
 }
 
-pub fn publish_motion(world: &mut World, entity: Entity, node: u32, key: UIEventKey) -> Vec<Heard> {
+pub fn publish_motion(world: &mut World, entity: Entity, node: Entity, key: UIEventKey) -> Vec<Heard> {
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
-    let element = state(world, entity).identify(node);
     let backend: &'static dyn UIPropertyBackend = world.resource::<UIPropertyPort>().backend();
-    backend.publish_motion_events(world, entity, &[(element, key)]);
+    backend.publish_motion_events(world, entity, &[(node, key)]);
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
@@ -69,8 +68,8 @@ pub fn listener_delivery_and_suppression() {
     use std::sync::{Arc, Mutex};
 
     struct MotionRecorder {
-        received: Arc<Mutex<Vec<u32>>>,
-        node: u32,
+        received: Arc<Mutex<Vec<Entity>>>,
+        node: Entity,
         stop: bool,
     }
 
@@ -93,12 +92,12 @@ pub fn listener_delivery_and_suppression() {
 
     let opacity_id = acacia_ui_style::longhand_id("opacity").expect("a canonical longhand");
     let (mut world, entity, [_, boxed, spin]) = moving("", "");
-    let received: Arc<Mutex<Vec<u32>>> = Arc::default();
+    let received: Arc<Mutex<Vec<Entity>>> = Arc::default();
     for node in [boxed, spin] {
-        let el = state(&mut world, entity).identify(node);
-        state(&mut world, entity)
-            .add_event_listener(
-                el,
+        with_canvas_mut(&mut world, entity, |world, st| {
+            st.add_event_listener(
+                world,
+                node,
                 "transitionstart",
                 acacia_ui_api::UIListenerOptions {
                     capture: false.into(),
@@ -112,6 +111,7 @@ pub fn listener_delivery_and_suppression() {
                 }),
             )
             .unwrap();
+        });
     }
     assert_eq!(
         publish_motion(
@@ -146,12 +146,11 @@ pub fn listener_delivery_and_suppression() {
 
     // Stop propagation blocks ancestor listeners for the stopped phase only.
     let (mut world, entity, [outer, boxed, _]) = moving("", "");
-    let received: Arc<Mutex<Vec<u32>>> = Arc::default();
-    let outer_el = state(&mut world, entity).identify(outer);
-    let box_el = state(&mut world, entity).identify(boxed);
-    state(&mut world, entity)
-        .add_event_listener(
-            outer_el,
+    let received: Arc<Mutex<Vec<Entity>>> = Arc::default();
+    with_canvas_mut(&mut world, entity, |world, st| {
+        st.add_event_listener(
+            world,
+            outer,
             "animationstart",
             acacia_ui_api::UIListenerOptions {
                 capture: false.into(),
@@ -165,9 +164,9 @@ pub fn listener_delivery_and_suppression() {
             }),
         )
         .unwrap();
-    state(&mut world, entity)
-        .add_event_listener(
-            box_el,
+        st.add_event_listener(
+            world,
+            boxed,
             "animationstart",
             acacia_ui_api::UIListenerOptions {
                 capture: false.into(),
@@ -181,6 +180,7 @@ pub fn listener_delivery_and_suppression() {
             }),
         )
         .unwrap();
+    });
     assert_eq!(
         publish_motion(
             &mut world,
@@ -205,7 +205,6 @@ pub fn listener_delivery_and_suppression() {
 }
 
 pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
-    use acacia_ui_api::UIElementId;
     use acacia_ui_api::motion::{
         UIAnimTarget, UICssPropertyWrite, UIKeyframeTrackInput, UIMotionHost, UIMotionPort, UIPropertyPort,
         UIPropertyWriteLayer, UITransitionCandidate,
@@ -215,7 +214,7 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
     #[derive(Default)]
     struct Recorded {
         animations: Vec<Vec<UIKeyframeTrackInput>>,
-        flushed: Vec<Vec<UIElementId>>,
+        flushed: Vec<Vec<Entity>>,
     }
 
     struct RecordingHost(&'static Mutex<Recorded>);
@@ -226,7 +225,7 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
     static HOST: RecordingHost = RecordingHost(&RECORDED);
 
     impl UIMotionHost for RecordingHost {
-        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, out: &mut Vec<UIElementId>) {
+        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, out: &mut Vec<Entity>) {
             out.clear();
         }
         fn reconcile_element_transitions(
@@ -234,7 +233,7 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
             _world: &mut World,
             _canvas: Entity,
             _clock: acacia_core::ClockId,
-            _element: UIElementId,
+            _element: Entity,
             _reduced_motion: bool,
             _candidates: &[UITransitionCandidate],
         ) {
@@ -244,7 +243,7 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
             _world: &mut World,
             _canvas: Entity,
             _clock: acacia_core::ClockId,
-            _element: UIElementId,
+            _element: Entity,
             _reduced_motion: bool,
             inputs: &[UIKeyframeTrackInput],
         ) {
@@ -257,13 +256,13 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
             _world: &mut World,
             _canvas: Entity,
             _clock: acacia_core::ClockId,
-            elements: &[UIElementId],
+            elements: &[Entity],
         ) {
             self.0.lock().unwrap().flushed.push(elements.to_vec());
         }
         fn sync_canvas_clock(&self, _world: &mut World, _canvas: Entity, _clock: acacia_core::ClockId) {}
         fn clear_canvas(&self, _world: &mut World, _canvas: Entity) {}
-        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: UIElementId) {}
+        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: Entity) {}
         fn has_moving_tracks(&self, _world: &World, _canvas: Entity) -> bool {
             false
         }
@@ -279,7 +278,7 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
     let mut world = World::new();
     let entity = world.spawn();
     let mut store = UIDocumentStore::new();
-    store.insert(entity, build_test_state(&doc, None));
+    store.insert(entity, build_test_state_on(&mut world, entity, &doc, None));
     world.insert_resource(store);
     world.insert_resource(UIMotionPort::new(&HOST));
     ui_style_resolution_system(&mut world);
@@ -297,8 +296,12 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
     );
     drop(rec);
 
-    let box_el = state(&mut world, entity).element_handle("box").unwrap();
-    let idx = state(&mut world, entity).resolve(box_el).unwrap();
+    let (box_el, idx) = {
+        let st = canvas(&world, entity);
+        let box_el = st.element_handle(&world, "box").unwrap();
+        let idx = st.resolve(&world, box_el).unwrap();
+        (box_el, idx)
+    };
     let backend = world.resource::<UIPropertyPort>().backend();
     backend.apply_track_writes(
         &mut world,
@@ -313,9 +316,11 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
         }],
         &[],
     );
-    assert_eq!(state(&mut world, entity).style(idx).opacity, 0.25);
+    assert_eq!(canvas(&world, entity).style(&world, idx).opacity, 0.25);
     assert_eq!(
-        state(&mut world, entity).compositor_opacity.get(&idx).copied(),
+        world
+            .get::<crate::components::UIComputedStyle>(idx)
+            .and_then(|s| s.compositor_opacity),
         Some(0.25)
     );
 }

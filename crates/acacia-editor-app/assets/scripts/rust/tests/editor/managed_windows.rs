@@ -198,17 +198,22 @@ fn window_document_in_the_same_frame(backend: Backend) {
     let (canvas, status, center) = {
         let store = app.world.resource::<UIDocumentStore>();
         let shell = store.get(entity).unwrap();
-        let area =
-            acacia_ui_mount::presentation_element_rect(&app.world, shell, shell.element_handle("dock-area").unwrap())
-                .unwrap();
+        let area = acacia_ui_mount::presentation_element_rect(
+            &app.world,
+            shell,
+            shell.element_handle(&app.world, "dock-area").unwrap(),
+        )
+        .unwrap();
         let (canvas, document) = store
             .iter()
-            .find(|(canvas, document)| **canvas != entity && document.element_handle("palette-apply").is_some())
+            .find(|(canvas, document)| {
+                **canvas != entity && document.element_handle(&app.world, "palette-apply").is_some()
+            })
             .unwrap_or_else(|| panic!("no canvas presents {PALETTE_DOCUMENT} in its panel"));
-        let apply = document.element_handle("palette-apply").unwrap();
-        let status = document.element_handle("palette-status").unwrap();
+        let apply = document.element_handle(&app.world, "palette-apply").unwrap();
+        let status = document.element_handle(&app.world, "palette-status").unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_text(document, status).as_deref(),
+            acacia_ui_mount::presentation_text(&app.world, document, status).as_deref(),
             Ok("idle")
         );
         let bounds = acacia_ui_mount::presentation_element_rect(&app.world, document, apply).unwrap();
@@ -242,7 +247,7 @@ fn window_document_in_the_same_frame(backend: Backend) {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_text(document, status).as_deref(),
+            acacia_ui_mount::presentation_text(&app.world, document, status).as_deref(),
             Ok("applied"),
             "the release frame ran the handler and presented its change"
         );
@@ -267,8 +272,12 @@ fn window_document_in_the_same_frame(backend: Backend) {
     run_until_idle(&mut app);
     open_palette(&mut app, &thread);
     assert_eq!(
-        acacia_ui_mount::presentation_text(app.world.resource::<UIDocumentStore>().get(canvas).unwrap(), status)
-            .as_deref(),
+        acacia_ui_mount::presentation_text(
+            &app.world,
+            app.world.resource::<UIDocumentStore>().get(canvas).unwrap(),
+            status
+        )
+        .as_deref(),
         Ok("applied"),
         "hiding a tab keeps its retained document"
     );
@@ -292,26 +301,31 @@ fn window_document_in_the_same_frame(backend: Backend) {
     let store = app.world.resource::<UIDocumentStore>();
     let (reloaded_canvas, reloaded) = store
         .iter()
-        .find(|(_, document)| document.element_handle("palette-status").is_some())
+        .find(|(_, document)| document.element_handle(&app.world, "palette-status").is_some())
         .unwrap();
     assert_ne!(*reloaded_canvas, canvas, "new window instances own new canvases");
     assert_eq!(
-        acacia_ui_mount::presentation_text(reloaded, reloaded.element_handle("palette-status").unwrap()).as_deref(),
+        acacia_ui_mount::presentation_text(
+            &app.world,
+            reloaded,
+            reloaded.element_handle(&app.world, "palette-status").unwrap(),
+        )
+        .as_deref(),
         Ok("idle")
     );
     let new = acacia_ui_mount::presentation_element_rect(
         &app.world,
         reloaded,
-        reloaded.element_handle("palette-new").unwrap(),
+        reloaded.element_handle(&app.world, "palette-new").unwrap(),
     )
     .unwrap();
     let center = [new.x + new.width.get() / 2.0, new.y + new.height.get() / 2.0];
     let reloaded_canvas = *reloaded_canvas;
-    let reloaded_status = reloaded.element_handle("palette-status").unwrap();
+    let reloaded_status = reloaded.element_handle(&app.world, "palette-status").unwrap();
     let apply = acacia_ui_mount::presentation_element_rect(
         &app.world,
         reloaded,
-        reloaded.element_handle("palette-apply").unwrap(),
+        reloaded.element_handle(&app.world, "palette-apply").unwrap(),
     )
     .unwrap();
     let apply_center = [apply.x + apply.width.get() / 2.0, apply.y + apply.height.get() / 2.0];
@@ -321,6 +335,7 @@ fn window_document_in_the_same_frame(backend: Backend) {
         pointer_frame(&mut app, apply_center, false);
         assert_eq!(
             acacia_ui_mount::presentation_text(
+                &app.world,
                 app.world.resource::<UIDocumentStore>().get(reloaded_canvas).unwrap(),
                 reloaded_status
             )
@@ -426,10 +441,10 @@ fn window_opens_the_asset_it_declares(backend: Backend) {
         let store = app.world.resource::<UIDocumentStore>();
         let (_, document) = store
             .iter()
-            .find(|(_, document)| document.element_handle("swatch-status").is_some())
+            .find(|(_, document)| document.element_handle(&app.world, "swatch-status").is_some())
             .unwrap_or_else(|| panic!("no canvas presents {SWATCH_DOCUMENT} in its panel"));
-        let status = document.element_handle("swatch-status").unwrap();
-        acacia_ui_mount::presentation_text(document, status).unwrap()
+        let status = document.element_handle(&app.world, "swatch-status").unwrap();
+        acacia_ui_mount::presentation_text(&app.world, document, status).unwrap()
     };
     assert_eq!(status(&app), "idle", "the window's document mounts");
 

@@ -43,8 +43,8 @@ fn tick(world: &mut World) {
             let canvas = world.get_component::<UICanvas>(target.canvas)?;
             let store = world.resource::<UIDocumentStore>();
             let document = store.get(target.canvas)?;
-            document.resolve(target.image).ok()?;
-            document.resolve(target.container).ok()?;
+            document.resolve(world, target.image).ok()?;
+            document.resolve(world, target.container).ok()?;
             Some((
                 target.clone(),
                 UIDynamicSourceId::new(canvas.target_window, target.image),
@@ -95,12 +95,12 @@ fn tick(world: &mut World) {
     }
     for frame in &old {
         if !frames.active.iter().any(|live| live.source == frame.source) {
-            attach(world.resource_mut::<UIDocumentStore>(), frame, false);
+            attach(world, frame, false);
             world.resource_mut::<UIDynamicImageSources>().unregister(frame.source);
         }
     }
     for frame in &frames.active {
-        attach(world.resource_mut::<UIDocumentStore>(), frame, true);
+        attach(world, frame, true);
         world
             .resource_mut::<UIDynamicImageSources>()
             .register(frame.source, UIDynamicSourceFormat::Rgba8);
@@ -108,14 +108,16 @@ fn tick(world: &mut World) {
     world.insert_resource(frames);
 }
 
-fn attach(store: &mut UIDocumentStore, frame: &ThumbnailFrame, available: bool) {
-    let Some(document) = store.get_mut(frame.target.canvas) else {
-        return;
-    };
-    if let Ok(mut live) = document.resolve_live_node_mut(frame.target.image) {
-        live.set_dynamic_image(available.then_some(frame.source));
-    }
-    let _ = document.write_class(frame.target.container, "has-thumbnail", available);
+fn attach(world: &mut World, frame: &ThumbnailFrame, available: bool) {
+    world.resource_scope::<UIDocumentStore, _>(|world, store| {
+        let Some(document) = store.get_mut(frame.target.canvas) else {
+            return;
+        };
+        if let Ok(entity) = document.resolve(world, frame.target.image) {
+            document.set_dynamic_image_slot(world, entity, available.then_some(frame.source));
+        }
+        let _ = document.write_class(world, frame.target.container, "has-thumbnail", available);
+    });
 }
 
 fn pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {

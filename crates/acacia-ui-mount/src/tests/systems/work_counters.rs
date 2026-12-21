@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 #[test]
 fn work_counters_count_each_restyled_node_and_its_selector_matches() {
     let (mut world, entity) = fixture();
-    let nodes = canvas(&world, entity).node_count() as u64;
+    let nodes = canvas(&world, entity).node_count(&world) as u64;
 
     restyle_all(&mut world, entity);
     let once = take_counters();

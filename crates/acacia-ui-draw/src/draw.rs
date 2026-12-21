@@ -8,7 +8,8 @@
 
 use std::borrow::Cow;
 
-use acacia_core::Rect;
+use acacia_core::{Entity, Rect};
+use acacia_ecs::World;
 use acacia_text::FontMetrics;
 use acacia_text::{
     FontSystem, GlyphAtlas, PreparedText, ShapedText, TextAttributes, TextShaper, populate_glyph_atlas,
@@ -20,7 +21,8 @@ use acacia_ui_paint::UITextInstance;
 use acacia_ui_style::ComputedStyle;
 
 use super::path::{fill_path, stroke_path};
-use super::{MountedDom, NodeGeometry, UIDocumentStore, srgb_rgba};
+use super::{NodeGeometry, UIDocumentStore, UITreeView, UIWorldViews, srgb_rgba};
+use acacia_ui_mount::components::UILayoutState;
 use acacia_ui_mount::presentation::{DrawShapes, UIDrawItem};
 use acacia_ui_mount::systems::text::use_sdf_text;
 
@@ -31,18 +33,33 @@ use acacia_ui_mount::systems::text::use_sdf_text;
 /// Placing glyphs can grow the atlas and move glyphs placed before, so the
 /// placement is read back only once every list has placed its own; a list whose
 /// glyphs moved is painted again.
-pub(super) fn shape_draw_lists(store: &mut UIDocumentStore, fonts: &mut FontSystem, atlas: &mut GlyphAtlas) {
+pub(super) fn shape_draw_lists(world: &mut World, fonts: &mut FontSystem, atlas: &mut GlyphAtlas) {
     let faces = fonts.face_count();
-    for (_, state) in store.iter_mut() {
-        let scale = state.atlas_scale;
-        let device_ratio = state.device_ratio();
-        let render_mode = state.render_mode;
-        state.for_each_live_node_mut(|mut live| {
-            let next_shapes = {
-                let Some(list) = live.state().draw_list.as_deref() else {
-                    return;
+    let canvases: Vec<(Entity, f32, f32, acacia_ui_mount::canvas::RenderMode)> = world
+        .get_resource::<UIDocumentStore>()
+        .map(|store| {
+            store
+                .iter()
+                .map(|(_, state)| (state.root(), state.atlas_scale, state.device_ratio(), state.render_mode))
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let mut next_updates: Vec<(Entity, DrawShapes)> = Vec::new();
+    {
+        let views = UIWorldViews::new(world);
+        for &(root, scale, device_ratio, render_mode) in &canvases {
+            let mut stack = vec![root];
+            while let Some(node) = stack.pop() {
+                if let Some(kids) = views.children.get(node) {
+                    stack.extend(kids.0.iter().copied().rev());
+                }
+                let Some(list) = views.layouts.get(node).and_then(|l| l.draw_list.as_deref()) else {
+                    continue;
                 };
-                let style = live.style();
+                let Some(style) = views.styles.get(node).map(|s| &s.computed) else {
+                    continue;
+                };
                 let use_sdf = use_sdf_text(render_mode, style.text_rendering);
                 let font = (style.font_family.as_str(), style.font_weight, style.line_height);
                 if list.shapes.as_ref().is_some_and(|shapes| {
@@ -52,7 +69,7 @@ pub(super) fn shape_draw_lists(store: &mut UIDocumentStore, fonts: &mut FontSyst
                         && (shapes.font.0.as_str(), shapes.font.1, shapes.font.2) == font
                         && shapes.text.iter().flatten().all(|shaped| shaped.sdf == use_sdf)
                 }) {
-                    return;
+                    continue;
                 }
                 let text: Vec<Option<ShapedText>> = list
                     .items
@@ -68,44 +85,73 @@ pub(super) fn shape_draw_lists(store: &mut UIDocumentStore, fonts: &mut FontSyst
                 for shaped in text.iter().flatten() {
                     populate_glyph_atlas(shaped, fonts, atlas, scale);
                 }
-                DrawShapes {
-                    text,
-                    scale,
-                    device_ratio,
-                    faces,
-                    font: (font.0.to_owned(), font.1, font.2),
-                    revision: None,
-                }
-            };
-            if let Some(list) = live.draw_list_mut() {
-                list.shapes = Some(next_shapes);
+                next_updates.push((
+                    node,
+                    DrawShapes {
+                        text,
+                        scale,
+                        device_ratio,
+                        faces,
+                        font: (font.0.to_owned(), font.1, font.2),
+                        revision: None,
+                    },
+                ));
             }
-        });
+        }
     }
+    for (node, next_shapes) in next_updates {
+        if let Some(list) = world
+            .get_component_mut::<UILayoutState>(node)
+            .and_then(|l| l.draw_list.as_deref_mut())
+        {
+            list.shapes = Some(next_shapes);
+        }
+    }
+
     let revision = Some(atlas.placement_revision());
-    for (_, state) in store.iter_mut() {
+    let mut refreshed_by_canvas: Vec<(Entity, Vec<Entity>)> = Vec::new();
+    let canvas_roots: Vec<(Entity, Entity)> = world
+        .get_resource::<UIDocumentStore>()
+        .map(|store| store.iter().map(|(&c, s)| (c, s.root())).collect())
+        .unwrap_or_default();
+    for (canvas, root) in canvas_roots {
         let mut refreshed = Vec::new();
-        state.for_each_live_node_mut(|mut live| {
-            let needs_refresh = live
-                .state()
-                .draw_list
-                .as_deref()
-                .and_then(|list| list.shapes.as_ref())
-                .is_some_and(|shapes| shapes.revision != revision);
+        let mut stack = vec![root];
+        while let Some(node) = stack.pop() {
+            if let Some(kids) = world.get::<acacia_ecs::Children>(node) {
+                stack.extend(kids.0.iter().copied().rev());
+            }
+            let needs_refresh = world.get::<UILayoutState>(node).is_some_and(|l| {
+                l.draw_list
+                    .as_deref()
+                    .and_then(|list| list.shapes.as_ref())
+                    .is_some_and(|shapes| shapes.revision != revision)
+            });
             if !needs_refresh {
-                return;
+                continue;
             }
-            if let Some(shapes) = live.draw_list_mut().and_then(|list| list.shapes.as_mut()) {
-                for shaped in shapes.text.iter_mut().flatten() {
-                    refresh_glyph_uvs(shaped, atlas, shapes.scale);
+            if let Some(layout) = world.get_component_mut::<UILayoutState>(node) {
+                if let Some(shapes) = layout.draw_list.as_deref_mut().and_then(|list| list.shapes.as_mut()) {
+                    for shaped in shapes.text.iter_mut().flatten() {
+                        refresh_glyph_uvs(shaped, atlas, shapes.scale);
+                    }
+                    shapes.revision = revision;
                 }
-                shapes.revision = revision;
+                layout.mark(DirtyFlags::PAINT_DIRTY);
             }
-            live.mark_dirty(DirtyFlags::PAINT_DIRTY);
-            refreshed.push(live.index());
-        });
-        for index in refreshed {
-            state.geometry_cache.remove(index);
+            refreshed.push(node);
+        }
+        if !refreshed.is_empty() {
+            refreshed_by_canvas.push((canvas, refreshed));
+        }
+    }
+    if let Some(store) = world.get_resource_mut::<UIDocumentStore>() {
+        for (canvas, refreshed) in refreshed_by_canvas {
+            if let Some(state) = store.get_mut(canvas) {
+                for node in refreshed {
+                    state.geometry_cache.remove(node);
+                }
+            }
         }
     }
 }
@@ -139,15 +185,12 @@ fn shape(fonts: &mut FontSystem, style: &ComputedStyle, item: &UIDrawItem, devic
 /// from the top left of its border box at `layout`.
 pub(super) fn append_draw_list(
     geometry: &mut NodeGeometry,
-    view: MountedDom<'_>,
-    idx: u32,
+    view: UITreeView<'_, '_>,
+    idx: Entity,
     layout: &Rect,
     opacity: f32,
 ) {
-    let Some(live) = view.live_node(idx) else {
-        return;
-    };
-    let Some(list) = live.state().draw_list.as_deref() else {
+    let Some(list) = view.layout_component(idx).and_then(|l| l.draw_list.as_deref()) else {
         return;
     };
     for (at, item) in list.items.iter().enumerate() {
@@ -179,7 +222,7 @@ pub(super) fn append_draw_list(
         });
         match painted {
             Ok(vertices) => geometry.path_vertices.extend(vertices),
-            Err(error) => tracing::warn!(node = idx, item = at, %error, "invalid draw list shape"),
+            Err(error) => tracing::warn!(node = ?idx, item = at, %error, "invalid draw list shape"),
         }
     }
 }

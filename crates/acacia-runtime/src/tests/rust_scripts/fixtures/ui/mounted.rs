@@ -1,9 +1,11 @@
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
+use acacia_core::Entity;
+use acacia_events::u64_to_entity;
 use acacia_script_rs::script::{ScriptCtx, Update, script};
 use acacia_ui_api::{
     UIBindingId, UICollectionFieldId, UICollectionFieldValue, UICollectionId, UICollectionKey, UICommandError,
-    UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIValueData,
+    UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIValueData,
 };
 use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot, arena_str};
 
@@ -16,16 +18,16 @@ struct MountedDriver {
     stage: u32,
     instance: Option<UIDocumentInstanceId>,
     pending: Vec<UICommandId>,
-    title: Option<UIElementId>,
-    view: Option<UIElementId>,
-    input: Option<UIElementId>,
-    old_item: Option<UIElementId>,
-    new_item: Option<UIElementId>,
+    title: Option<Entity>,
+    view: Option<Entity>,
+    input: Option<Entity>,
+    old_item: Option<Entity>,
+    new_item: Option<Entity>,
 }
 
-fn element(value: UICommandResultValueData) -> UIElementId {
+fn element(value: UICommandResultValueData) -> Entity {
     match value {
-        UICommandResultValueData::Element(value) => value,
+        UICommandResultValueData::Element(value) => u64_to_entity(value),
         other => panic!("expected an element result, got {other:?}"),
     }
 }
@@ -72,7 +74,7 @@ impl Update for MountedDriver {
                     .iter()
                     .find(|document| Some(document.document_instance) == self.instance)
                     .unwrap();
-                assert_eq!(document.focused.get(), self.input);
+                assert_eq!(document.focused, self.input);
             }
             3 => self.old_item = Some(element(answers[0].1)),
             4 => self.new_item = Some(element(answers[2].1)),
@@ -86,7 +88,7 @@ impl Update for MountedDriver {
                 assert_eq!(arena_str(snapshot.arena(), text), Some("written after recycling"));
                 let rect = record.rect.get().expect("the full UI plugin laid out the item");
                 assert!(rect.width.get() > 0.0 && rect.height.get() > 0.0);
-                assert_ne!(old, record.element);
+                assert_ne!(old, u64_to_entity(record.element));
             }
             _ => unreachable!(),
         }

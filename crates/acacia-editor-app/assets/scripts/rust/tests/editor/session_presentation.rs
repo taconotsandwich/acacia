@@ -40,7 +40,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
         .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
-        .element_handle("note")
+        .element_handle(&app.world, "note")
         .unwrap();
     handle
         .with_services(move |_| {
@@ -50,7 +50,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
                 .push_list(&[api::UIPresentationCommand::new(
                     api::UIPresentationCommandData::WriteControlProperty(api::UICommandTargetValue {
                         command: api::UICommandId::new(1),
-                        element: status,
+                        element: acacia_events::entity_to_u64(status),
                         property: api::UIPropertyId::TEXT,
                         value: api::UIPropertyValue::new(api::UIPropertyValueData::String(text)),
                     }),
@@ -71,8 +71,12 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
     handle.with_services(|_| ()).unwrap();
     host_frame(&mut app);
     assert_eq!(
-        acacia_ui_mount::presentation_text(app.world.resource::<UIDocumentStore>().get(canvas).unwrap(), status,)
-            .as_deref(),
+        acacia_ui_mount::presentation_text(
+            &app.world,
+            app.world.resource::<UIDocumentStore>().get(canvas).unwrap(),
+            status,
+        )
+        .as_deref(),
         Ok("ordinary session delivery")
     );
     app.shutdown().unwrap();

@@ -199,6 +199,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     }
 
     acacia_ui_mount::canvas::register_canvas_components(&mut app.world);
+    acacia_ui_mount::register_ui_element_components(&mut app.world);
 
     // Input routes in EarlyUpdate: the action stream opens a new frame once, at
     // the start of the input frame, and the semantic actions this frame's input

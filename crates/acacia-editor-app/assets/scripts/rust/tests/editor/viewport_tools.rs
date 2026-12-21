@@ -4,15 +4,18 @@ use acacia_editor::state::{AssetEntry, ToolEntry};
 fn has_tool(app: &App, entity: acacia_core::Entity, key: &str) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.element_handle("viewport-declared-tools").is_some_and(|tools| {
-        document
-            .collection_item_handle(
-                tools,
-                &acacia_ui_mount::UISelectionKey::Text(key.into()),
-                "declared-tool",
-            )
-            .is_some()
-    })
+    document
+        .element_handle(&app.world, "viewport-declared-tools")
+        .is_some_and(|tools| {
+            document
+                .collection_item_handle(
+                    &app.world,
+                    tools,
+                    &acacia_ui_mount::UISelectionKey::Text(key.into()),
+                    "declared-tool",
+                )
+                .is_some()
+        })
 }
 
 #[test]
@@ -103,11 +106,12 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let tools = document
-        .element_handle("viewport-declared-tools")
+        .element_handle(&app.world, "viewport-declared-tools")
         .expect("declared tools have a toolbar collection");
     let button = |key: &str| {
         document
             .collection_item_handle(
+                &app.world,
                 tools,
                 &acacia_ui_mount::UISelectionKey::Text(key.into()),
                 "declared-tool",
@@ -115,7 +119,7 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
             .unwrap()
     };
     let rect = |handle| acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
-    let scale = rect(document.element_handle("viewport-tool-scale").unwrap());
+    let scale = rect(document.element_handle(&app.world, "viewport-tool-scale").unwrap());
     let early = rect(button("early"));
     let late = rect(button("late"));
     assert!(scale.x < early.x && early.x < late.x);
@@ -181,10 +185,11 @@ fn engine_tool_uses_a_shipped_icon_without_a_project_thumbnail() {
     run_until_idle(&mut app);
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let tools = document.element_handle("viewport-declared-tools").unwrap();
+    let tools = document.element_handle(&app.world, "viewport-declared-tools").unwrap();
     let item = |local: &str| {
         document
             .collection_item_handle(
+                &app.world,
                 tools,
                 &acacia_ui_mount::UISelectionKey::Text("acacia.shape".into()),
                 local,
@@ -193,8 +198,8 @@ fn engine_tool_uses_a_shipped_icon_without_a_project_thumbnail() {
     };
     let icon = item("declared-tool-builtin-icon");
     let image = item("declared-tool-icon");
-    assert!(document.is_visible_at(document.resolve(icon).unwrap()));
-    assert!(!document.is_visible_at(document.resolve(image).unwrap()));
+    assert!(!document.is_hidden_at(&app.world, document.resolve(&app.world, icon).unwrap()));
+    assert!(document.is_hidden_at(&app.world, document.resolve(&app.world, image).unwrap()));
     let button = item("declared-tool");
     drop(store);
     component_icons::assert_icon(&app, entity, icon, "shape-edit", 16.0);

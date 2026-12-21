@@ -19,6 +19,7 @@ use user_agent::{
     UA_FILE_SELECTOR_BUTTON_STYLESHEET, UA_PICKER_PARTS_STYLESHEET, UA_STYLESHEET, ua_stylesheets,
 };
 
+use acacia_core::Entity;
 use acacia_text::{Direction, FontMetrics, FontUnitMetrics};
 use acacia_ui_api::UIPropertyId;
 
@@ -160,7 +161,7 @@ impl StyleResolver {
     /// query containers, which decide the same for the container conditions.
     pub fn resolve(
         dom: &dyn DomAccess,
-        node_index: u32,
+        node_index: Entity,
         parent_style: Option<&ComputedStyle>,
         stylesheets: &[Stylesheet],
         scope: StyleContext<'_>,
@@ -177,7 +178,7 @@ impl StyleResolver {
     /// written, and the diagnostic only says so out loud.
     pub fn resolve_with_diagnostics(
         dom: &dyn DomAccess,
-        node_index: u32,
+        node_index: Entity,
         parent_style: Option<&ComputedStyle>,
         stylesheets: &[Stylesheet],
         scope: StyleContext<'_>,
@@ -336,7 +337,7 @@ impl StyleResolver {
     /// nobody wrote a `::selection` rule in carries no selection style at all.
     pub fn resolve_pseudo_element(
         dom: &dyn DomAccess,
-        node_index: u32,
+        node_index: Entity,
         slot: PseudoElement,
         part_state: PseudoState,
         element_style: &ComputedStyle,
@@ -399,7 +400,7 @@ impl StyleResolver {
     /// owner while the box is resolved.
     pub fn resolve_owned_box(
         dom: &dyn DomAccess,
-        node_index: u32,
+        node_index: Entity,
         slot: PseudoElement,
         open: bool,
         element_style: &ComputedStyle,
@@ -460,7 +461,7 @@ impl StyleResolver {
     /// as where a thumb stands, apply last.
     pub fn resolve_picker_part(
         dom: &dyn DomAccess,
-        node_index: u32,
+        node_index: Entity,
         parent_style: &ComputedStyle,
         scope: StyleContext<'_>,
     ) -> ComputedStyle {
@@ -512,7 +513,7 @@ impl StyleResolver {
         origin: CascadeOrigin,
         gate: AppearanceGate,
         dom: &dyn DomAccess,
-        node_index: u32,
+        node_index: Entity,
         slot: Option<(PseudoElement, PseudoState)>,
         scope: StyleContext<'_>,
         matched: &mut Vec<MatchedDeclaration<'a>>,
@@ -832,7 +833,7 @@ pub fn any_rule_targets(stylesheets: &[Stylesheet], slot: PseudoElement) -> bool
 pub fn state_flip_reach(
     dom: &dyn DomAccess,
     stylesheets: &[Stylesheet],
-    node: u32,
+    node: Entity,
     changed: PseudoState,
 ) -> StateReach {
     ua_stylesheets()
@@ -875,11 +876,11 @@ fn apply_declaration(
 /// leaves every answer where it was, matches nothing.
 pub fn condition_flip_readers(
     dom: &dyn DomAccess,
-    candidates: impl IntoIterator<Item = u32>,
+    candidates: impl IntoIterator<Item = Entity>,
     stylesheets: &[Stylesheet],
     previous: MediaEnvironment,
     current: MediaEnvironment,
-) -> Vec<u32> {
+) -> Vec<Entity> {
     let changed = previous.changed(current);
     if changed.is_empty() {
         return Vec::new();
@@ -920,12 +921,12 @@ pub fn condition_flip_readers(
 /// every answer where it was, matches nothing and settles there.
 pub fn container_flip_readers(
     dom: &dyn DomAccess,
-    candidates: impl IntoIterator<Item = u32>,
+    candidates: impl IntoIterator<Item = Entity>,
     stylesheets: &[Stylesheet],
     media: MediaEnvironment,
     previous: &dyn QueryContainers,
     current: &dyn QueryContainers,
-) -> Vec<u32> {
+) -> Vec<Entity> {
     let conditional: Vec<&StyleRule> = stylesheets
         .iter()
         .flat_map(|sheet| &sheet.rules)

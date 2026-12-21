@@ -5,10 +5,9 @@
 //! and advance widths in physical window pixels, plus its current anchor/focus
 //! selection mapped onto those runs.
 
-use acacia_core::Rect;
+use acacia_core::{Entity, Rect};
 use acacia_text::Direction;
 use acacia_text::{ShapedLine, TextAffinity, TextFieldState, TextSelection, clamp_grapheme_boundary};
-use acacia_ui_api::UIElementId;
 use acacia_ui_style::Transform;
 use acacia_window::{
     WindowAccessibilityActions, WindowAccessibilityNode, WindowAccessibilityNodeId, WindowAccessibilityRole,
@@ -16,6 +15,7 @@ use acacia_window::{
     WindowAccessibilityTextSelection, WindowAccessibilityValue,
 };
 
+use crate::ecs_dom::UITreeView;
 use crate::mounted::MountedUIInstance;
 use crate::systems::controls::{self, field_scroll, field_variant};
 
@@ -41,28 +41,28 @@ struct BuiltRun {
 /// `control` (which must be a text input or textarea).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn build_field_text_runs(
+    view: UITreeView<'_, '_>,
     state: &MountedUIInstance,
-    owner: UIElementId,
-    control: u32,
+    owner: Entity,
+    control: Entity,
     node_bounds: [f32; 4],
     origin: [f32; 2],
     horizontal: f32,
     vertical: f32,
     ids: &mut AccessibilityNodeIds,
 ) -> FieldTextRuns {
-    let view = state.view();
     let multiline = field_variant::is_multiline(view, control);
     let is_password = field_variant::is_password(view, control);
-    let raw_value = state.direct_text_content(control).unwrap_or_default();
+    let raw_value = view.direct_text_content(control).unwrap_or_default();
     let published_text = if is_password {
         acacia_text::mask_text(&raw_value)
     } else {
         raw_value.clone()
     };
 
-    let (layout, transform) = match controls::text_input_layout(state, control) {
+    let (layout, transform) = match controls::text_input_layout(view, state, control) {
         Some((rect, transform)) => {
-            let scrolled = field_scroll::scrolled(&rect, field_scroll::field_scroll(state, control, &rect));
+            let scrolled = field_scroll::scrolled(&rect, field_scroll::field_scroll(view, state, control, &rect));
             (scrolled, transform)
         }
         None => (
@@ -76,18 +76,17 @@ pub(super) fn build_field_text_runs(
         ),
     };
 
-    // Only read glyph metrics from `shaped_text` when it was shaped for the
+    // Only read glyph metrics from `UITextState` when it was shaped for the
     // exact committed (or masked) text we are publishing; placeholder shapes
     // and active IME preedits do not match `published_text`.
-    let shaped = state
-        .shaped_text_keys
-        .get(&control)
+    let shaped = view
+        .shaped_text_key(control)
         .filter(|key| key.text == published_text)
-        .and_then(|_| state.shaped_text.get(&control));
+        .and_then(|_| view.shaped_text(control));
 
-    let style = state.style(control);
+    let style = view.style(control);
     let align = style.text_align;
-    let default_line_height = state.view().line_height(style, style.font_size).max(1.0);
+    let default_line_height = view.line_height(style, style.font_size).max(1.0);
     let default_direction = match style.direction {
         Direction::Rtl => WindowAccessibilityTextDirection::RightToLeft,
         Direction::Ltr => WindowAccessibilityTextDirection::LeftToRight,
@@ -253,8 +252,8 @@ pub(super) fn build_field_text_runs(
 
     ids.retire_excess_text_runs(owner, runs.len());
 
-    let raw_selection = state
-        .text_field(control)
+    let raw_selection = view
+        .field(control)
         .map_or_else(TextSelection::default, TextFieldState::selection)
         .clamped(&raw_value);
     let anchor_byte = if is_password {

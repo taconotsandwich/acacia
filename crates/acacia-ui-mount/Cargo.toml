@@ -41,6 +41,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-window = { path = "../acacia-window" }
 glam = { workspace = true }
 taffy = { workspace = true }
+time = { workspace = true }
 tracing = { workspace = true }
 unicode-bidi = { workspace = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }

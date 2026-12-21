@@ -1,24 +1,18 @@
-//! What a mounted instance made of the document: control values, text, classes,
-//! custom states and style overrides.
-//!
-//! Every write here is the instance's. The authored document keeps saying what
-//! the author wrote, so a reload or a second mount of the same document starts
-//! from the authored baseline again.
+//! Runtime mutations on mounted UI element and text ECS components: control
+//! values, text, classes, custom states and style overrides.
 
-use acacia_ui_api::{UIElementId, UIStateId};
+use acacia_core::Entity;
+use acacia_ecs::World;
+use acacia_ui_api::UIStateId;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UIDynamicSourceId;
+use acacia_ui_style::PseudoState;
 
 use super::{MountedUIInstance, UIHandleRefusal};
-
-mod view;
-pub(crate) use view::format_inline_style;
+use crate::components::{UIComputedStyle, UIControlState, UIElement, UILayoutState, UIText, VectorImageSource};
+use crate::ecs_dom::{UIWorldViews, ui_children, ui_parent};
 
 /// One record's stable identity, as the instance that selected it holds it.
-///
-/// The wire spelling of a key is `UICollectionKey`, whose text points into the
-/// message arena it travelled in. This is the same key owned by the mounted
-/// instance, so a selection outlives the message that set it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum UISelectionKey {
     /// A stable integer key.
@@ -38,91 +32,103 @@ impl UISelectionKey {
 }
 
 /// What one element has selected.
-///
-/// A selection is one fact with two spellings: the position of a record among
-/// the ones the element was given, or the key of the record itself. Only the
-/// spelling that was written is kept -- until an element is given records there
-/// is nothing to translate a position into a key with -- so writing one clears
-/// the other, and reading the other answers with nothing rather than a guess.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MountedSelection {
     /// The selected position, when the selection was written as one.
     pub index: Option<i64>,
-    /// The selected keys, when the selection was written as keys. At most one
-    /// while the element selects a single record.
+    /// The selected keys, when the selection was written as keys.
     pub keys: Vec<UISelectionKey>,
 }
 
 impl MountedUIInstance {
-    /// One value of a mounted element, by node index.
-    pub fn value_at(&self, idx: u32, name: &str) -> Option<&str> {
-        self.view().value(idx, name)
+    /// One value of a mounted element, by entity.
+    pub fn value_at(&self, world: &World, entity: Entity, name: &str) -> Option<String> {
+        let views = UIWorldViews::new(world);
+        views.tree(self).value(entity, name).map(str::to_owned)
     }
 
-    /// Whether the control at `idx` is checked.
-    pub fn is_checked(&self, idx: u32) -> bool {
-        self.view().is_checked(idx)
+    /// Whether the control at `entity` is checked.
+    pub fn is_checked(&self, world: &World, entity: Entity) -> bool {
+        let views = UIWorldViews::new(world);
+        views.tree(self).is_checked(entity)
     }
 
-    /// Whether the control at `idx` is disabled.
-    pub fn is_disabled(&self, idx: u32) -> bool {
-        self.view().is_disabled(idx)
+    /// Whether the control at `entity` is disabled.
+    pub fn is_disabled(&self, world: &World, entity: Entity) -> bool {
+        let views = UIWorldViews::new(world);
+        views.tree(self).is_disabled(entity)
     }
 
-    /// The text one text node displays.
-    pub fn text_at(&self, idx: u32) -> Option<&str> {
-        self.view().text(idx)
+    /// The text one text node or button displays.
+    pub fn text_at(&self, world: &World, entity: Entity) -> Option<String> {
+        let views = UIWorldViews::new(world);
+        views.tree(self).text(entity).map(str::to_owned)
     }
 
     /// The element's own text, across its direct text runs.
-    pub fn direct_text_content(&self, idx: u32) -> Option<String> {
-        self.view().direct_text_content(idx)
+    pub fn direct_text_content(&self, world: &World, entity: Entity) -> Option<String> {
+        let views = UIWorldViews::new(world);
+        views.tree(self).direct_text_content(entity)
     }
 
-    /// The classes the element at `idx` matches with.
-    pub fn classes_at(&self, idx: u32) -> &[String] {
-        self.view().classes(idx)
+    /// The classes the element at `entity` matches with.
+    pub fn classes_at(&self, world: &World, entity: Entity) -> Vec<String> {
+        world
+            .get::<UIElement>(entity)
+            .map(|el| el.classes().to_vec())
+            .unwrap_or_default()
     }
 
-    /// The custom presentation states set on the element at `idx`.
-    pub fn custom_states_at(&self, idx: u32) -> &[UIStateId] {
-        self.view().custom_states(idx)
+    /// The custom presentation states set on `entity`.
+    pub fn custom_states_at(&self, world: &World, entity: Entity) -> Vec<UIStateId> {
+        world
+            .get::<UIElement>(entity)
+            .map(|el| el.custom_states.clone())
+            .unwrap_or_default()
     }
 
-    /// Whether the element at `idx` has one custom presentation state.
-    pub fn custom_state_at(&self, idx: u32, state: UIStateId) -> bool {
-        self.view().has_custom_state(idx, state)
+    /// Whether `entity` has one custom presentation state.
+    pub fn custom_state_at(&self, world: &World, entity: Entity, state: UIStateId) -> bool {
+        world
+            .get::<UIElement>(entity)
+            .is_some_and(|el| el.has_custom_state(state))
     }
 
-    /// Effective custom material referenced by the element at `idx`.
-    pub fn material_source_at(&self, idx: u32) -> acacia_ui_style::MaterialSource {
-        self.view().material_source(idx)
+    /// Effective custom material referenced by `entity`.
+    pub fn material_source_at(&self, world: &World, entity: Entity) -> acacia_ui_style::MaterialSource {
+        world
+            .get::<UIComputedStyle>(entity)
+            .map(|s| s.computed.material.clone())
+            .unwrap_or_default()
     }
 
-    /// Read an element's effective material property value: resolved style/override first,
-    /// falling back to the loaded material asset default in `world`.
+    /// Read an element's effective material property value: resolved
+    /// style/override first, falling back to the loaded material asset default.
     pub fn material_property_in_world(
         &self,
-        idx: u32,
-        world: &acacia_ecs::World,
+        entity: Entity,
+        world: &World,
         property: &str,
     ) -> Option<acacia_value::Value> {
-        if let Some(value) = self.style(idx).material_properties.get(property) {
+        if let Some(style) = world.get::<UIComputedStyle>(entity)
+            && let Some(value) = style.computed.material_properties.get(property)
+        {
             return Some(value.clone());
         }
         world
             .get_resource::<acacia_loader::AssetServer>()
-            .and_then(|assets| self.material_property_default_at(idx, &assets, property))
+            .and_then(|assets| self.material_property_default_at(world, entity, &assets, property))
     }
 
-    /// Resolve the effective material asset property default for `idx` when loaded.
+    /// Resolve the effective material asset property default for `entity`.
     pub fn material_property_default_at(
         &self,
-        idx: u32,
+        world: &World,
+        entity: Entity,
         assets: &acacia_loader::AssetServer,
         property: &str,
     ) -> Option<acacia_value::Value> {
-        let loaded = match self.view().material_source(idx) {
+        let loaded = match self.material_source_at(world, entity) {
             acacia_ui_style::MaterialSource::None => return None,
             acacia_ui_style::MaterialSource::Url(url) => acacia_ui_paint::material::load_by_key(assets, &url)?,
             acacia_ui_style::MaterialSource::Asset(id) => acacia_ui_paint::material::load_by_id(assets, id)?,
@@ -130,15 +136,41 @@ impl MountedUIInstance {
         acacia_ui_paint::material::property_value(&loaded, property).map(|(_, value)| value)
     }
 
-    /// Set or clear one custom presentation state on the element at `idx`,
-    /// reporting whether it changed.
-    ///
-    /// A state is one of the things rules select on, so a change costs what a
-    /// class toggle costs: this element restyles, and so does everything that
-    /// inherits from it. Nothing else is recomputed, because a state is not a
-    /// value, a box or a glyph.
-    pub(super) fn write_custom_state_slot(&mut self, idx: u32, state: UIStateId, enabled: bool) -> bool {
-        let states = &mut self.nodes[idx as usize].custom_states;
+    /// Replace `entity`'s interaction flags and notify relational selector
+    /// readers.
+    pub fn set_pseudo_state(&mut self, world: &mut World, entity: Entity, state: PseudoState) {
+        let Some(control) = world.get_component_mut::<UIControlState>(entity) else {
+            return;
+        };
+        if control.pseudo_state != state {
+            control.pseudo_state = state;
+            self.structural_readers.changed_interaction(entity);
+        }
+    }
+
+    /// Replace this `<img>`'s resolved vector drawing, dirtying paint and
+    /// evicting cached geometry.
+    pub fn set_vector_image(&mut self, world: &mut World, entity: Entity, image: Option<VectorImageSource>) {
+        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+            layout.vector_image = image.map(Box::new);
+            layout.mark(DirtyFlags::PAINT_DIRTY);
+        }
+        self.geometry_cache.remove(entity);
+    }
+
+    /// Set or clear one custom presentation state on `entity`, reporting
+    /// whether it changed.
+    pub fn write_custom_state_slot(
+        &mut self,
+        world: &mut World,
+        entity: Entity,
+        state: UIStateId,
+        enabled: bool,
+    ) -> bool {
+        let Some(element) = world.get_component_mut::<UIElement>(entity) else {
+            return false;
+        };
+        let states = &mut element.custom_states;
         let changed = match (states.binary_search(&state), enabled) {
             (Err(slot), true) => {
                 states.insert(slot, state);
@@ -151,244 +183,296 @@ impl MountedUIInstance {
             _ => false,
         };
         if changed {
-            // Restyling computes what the rules this state matches actually
-            // cost.
-            self.structural_readers.input_changed(idx);
-            self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
+            self.structural_readers.input_changed(entity);
+            self.mark_dirty_slot(world, entity, DirtyFlags::STYLE_DIRTY);
         }
         changed
     }
 
-    /// The dynamic image source attached to the element at `idx`.
-    pub fn dynamic_image_at(&self, idx: u32) -> Option<UIDynamicSourceId> {
-        self.view().dynamic_image(idx)
+    /// The dynamic image source attached to `entity`.
+    pub fn dynamic_image_at(&self, world: &World, entity: Entity) -> Option<UIDynamicSourceId> {
+        let views = UIWorldViews::new(world);
+        views.tree(self).dynamic_image(entity)
     }
 
-    /// Attach or clear the dynamic image source the element at `idx` draws,
-    /// reporting whether it changed.
-    ///
-    /// The node repaints when it changes: what it draws is a different image
-    /// from what it drew, and its box is unchanged, so this costs a repaint and
-    /// no relayout.
-    pub(super) fn set_dynamic_image_slot(&mut self, idx: u32, source: Option<UIDynamicSourceId>) -> bool {
-        self.set_image_source_slot(idx, source.map(acacia_ui_paint::UIImageSource::Dynamic))
+    /// Attach or clear the dynamic image source `entity` draws, reporting
+    /// whether it changed.
+    pub fn set_dynamic_image_slot(
+        &mut self,
+        world: &mut World,
+        entity: Entity,
+        source: Option<UIDynamicSourceId>,
+    ) -> bool {
+        self.set_image_source_slot(world, entity, source.map(acacia_ui_paint::UIImageSource::Dynamic))
     }
 
     /// Write or clear an element's runtime display text override directly.
-    pub(super) fn set_runtime_text_slot(&mut self, idx: u32, text: Option<&str>) -> bool {
+    pub fn set_runtime_text_slot(&mut self, world: &mut World, entity: Entity, text: Option<&str>) -> bool {
         let next = text.map(str::to_owned);
-        if self.nodes[idx as usize].text == next {
+        let Some(element) = world.get_component_mut::<UIElement>(entity) else {
+            return false;
+        };
+        if element.text == next {
             return false;
         }
-        let was_empty = self.nodes[idx as usize].text.as_deref().is_none_or(str::is_empty);
+        let was_empty = element.text.as_deref().is_none_or(str::is_empty);
         let is_empty = next.as_deref().is_none_or(str::is_empty);
-        self.nodes[idx as usize].text = next;
-        self.text_changed(idx);
+        element.text = next;
+        self.text_changed(world, entity);
         if was_empty != is_empty {
-            self.structural_readers.children_changed(idx);
-            self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
+            self.structural_readers.children_changed(entity);
+            self.mark_dirty_slot(world, entity, DirtyFlags::STYLE_DIRTY);
         }
-        self.mark_dirty_slot(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-        self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
+        self.mark_dirty_slot(world, entity, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+            layout.dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
+        }
         true
     }
 
-    pub(super) fn set_image_source_slot(&mut self, idx: u32, source: Option<acacia_ui_paint::UIImageSource>) -> bool {
-        if self.nodes[idx as usize].image_source == source {
+    pub fn set_image_source_slot(
+        &mut self,
+        world: &mut World,
+        entity: Entity,
+        source: Option<acacia_ui_paint::UIImageSource>,
+    ) -> bool {
+        if world.get::<UILayoutState>(entity).map(|l| l.image_source.clone()) == Some(source.clone()) {
             return false;
         }
-        let was_replaced = crate::systems::layout::replaced::is_replaced_node(self.view(), idx);
-        self.nodes[idx as usize].image_source = source;
-        let is_replaced = crate::systems::layout::replaced::is_replaced_node(self.view(), idx);
+        let was_replaced = {
+            let views = UIWorldViews::new(world);
+            crate::systems::layout::replaced::is_replaced_node(views.tree(self), entity)
+        };
+        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+            layout.image_source = source;
+        }
+        let is_replaced = {
+            let views = UIWorldViews::new(world);
+            crate::systems::layout::replaced::is_replaced_node(views.tree(self), entity)
+        };
         if was_replaced != is_replaced {
-            crate::systems::layout::replaced::sync_node_taffy_style(self, idx);
+            crate::systems::layout::replaced::sync_node_taffy_style(world, self, entity);
         }
-        self.mark_dirty_slot(idx, DirtyFlags::PAINT_DIRTY);
+        self.mark_dirty_slot(world, entity, DirtyFlags::PAINT_DIRTY);
         true
     }
 
-    /// Whether the runtime shows the node at `idx`.
-    pub fn is_visible_at(&self, idx: u32) -> bool {
-        self.view().is_visible(idx)
+    /// Whether `entity` carries the HTML `hidden` attribute.
+    pub fn is_hidden_at(&self, world: &World, entity: Entity) -> bool {
+        let views = UIWorldViews::new(world);
+        views.tree(self).is_hidden(entity)
     }
 
-    /// Open or close the runtime visibility gate on the node at `idx`,
-    /// reporting whether it changed.
-    ///
-    /// The gate is applied where styles resolve, so what closing it costs is
-    /// what `display: none` costs, computed from the longhand's own damage like
-    /// any other style change.
-    pub(super) fn set_visible_slot(&mut self, idx: u32, visible: bool) -> bool {
-        if self.nodes[idx as usize].visible == visible {
+    /// Set or remove the HTML `hidden` attribute on `entity`, reporting
+    /// whether it changed.
+    pub fn set_hidden_slot(&mut self, world: &mut World, entity: Entity, hidden: bool) -> bool {
+        let own_hidden = world
+            .get::<UIElement>(entity)
+            .is_some_and(|el| matches!(el.own_attribute("hidden"), Some(value) if value != "false"));
+        if own_hidden == hidden {
             return false;
         }
-        self.nodes[idx as usize].visible = visible;
-        self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
-        if let Some(select) = crate::systems::controls::select::option_owner(self.view(), idx)
-            .or_else(|| crate::systems::controls::select::optgroup_owner(self.view(), idx))
-        {
-            crate::systems::controls::select::reconcile_active(self, select);
+        if hidden {
+            self.set_value_slot(world, entity, "hidden", "")
+        } else {
+            self.clear_value_slot(world, entity, "hidden")
         }
-        true
     }
 
-    /// Write one value onto a mounted element, reporting whether it changed.
-    ///
-    /// What the write costs to lay out or paint is not decided here: a caller
-    /// that knows marks it. What it costs a reader is not the caller's to know
-    /// -- a mounted value is control state, and a control that changed says
-    /// something else -- so the semantic derivation is staled here, and so is
-    /// the style of any element whose value a selector reads.
-    pub(super) fn set_value_slot(&mut self, idx: u32, name: &str, value: &str) -> bool {
-        let sanitized = crate::systems::controls::picker::sanitize_write(self.view(), idx, name, value);
+    /// Write one attribute value onto a mounted element, reporting whether it
+    /// changed.
+    pub fn set_value_slot(&mut self, world: &mut World, entity: Entity, name: &str, value: &str) -> bool {
+        let (sanitized, same, select_owner, had_enabled, was_details_open, tag) = {
+            let views = UIWorldViews::new(world);
+            let tree = views.tree(self);
+            let sanitized = crate::systems::controls::picker::sanitize_write(tree, entity, name, value);
+            let effective = sanitized.as_deref().unwrap_or(value);
+            let same = tree.own_attribute(entity, name) == Some(effective);
+            let select_owner = crate::systems::controls::select::option_owner(tree, entity)
+                .or_else(|| crate::systems::controls::select::optgroup_owner(tree, entity));
+            let had_enabled = select_owner
+                .map(|select| crate::systems::controls::select::has_enabled_option(tree, select))
+                .unwrap_or(false);
+            let tag = tree.tag(entity).to_owned();
+            let was_details_open =
+                tag == "details" && name == "open" && crate::systems::controls::panels::expanded(tree, entity);
+            (sanitized, same, select_owner, had_enabled, was_details_open, tag)
+        };
+        if same {
+            return false;
+        }
         let value = sanitized.as_deref().unwrap_or(value);
-        if self.view().value(idx, name) == Some(value) {
-            return false;
-        }
-        let select_owner = crate::systems::controls::select::option_owner(self.view(), idx)
-            .or_else(|| crate::systems::controls::select::optgroup_owner(self.view(), idx));
-        let had_enabled = select_owner
-            .map(|select| crate::systems::controls::select::has_enabled_option(self.view(), select))
-            .unwrap_or(false);
-        let was_details_open = self.dom().nodes[idx as usize].tag == "details"
-            && name == "open"
-            && crate::systems::controls::panels::expanded(self.view(), idx);
-        self.nodes[idx as usize].removed.retain(|removed| removed != name);
-        let values = &mut self.nodes[idx as usize].values;
-        match values.iter_mut().find(|(slot, _)| slot == name) {
-            Some(slot) => slot.1 = value.to_owned(),
-            None => values.push((name.to_owned(), value.to_owned())),
-        }
-        self.invalidate_attribute(idx, name);
-        crate::systems::controls::panels::value_changed(self, idx, name, was_details_open);
-        crate::systems::controls::split::value_changed(self, idx, name);
-        self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
-        if (self.dom().nodes[idx as usize].tag == "progress" && matches!(name, "value" | "max"))
-            || (self.dom().nodes[idx as usize].tag == "path" && matches!(name, "d" | "stroke-width"))
-            || (self.dom().nodes[idx as usize].tag == "img" && name == "src")
-            || (self.dom().nodes[idx as usize].tag == "video" && matches!(name, "src" | "poster"))
-        {
-            self.mark_dirty_slot(idx, DirtyFlags::PAINT_DIRTY);
-        }
-        self.apply_svg_attribute_invalidation(idx, name);
-        if name == crate::popup::authored::TITLE {
-            self.sync_tooltip_node(idx);
-        }
-        if name == "value"
-            && let Some(parent) = self.dom.nodes[idx as usize].parent
-        {
-            let selection = &self.nodes[parent as usize].selection;
-            if selection.index.is_some() || !selection.keys.is_empty() {
-                self.sync_selection_aria(parent);
+        if let Some(element) = world.get_component_mut::<UIElement>(entity) {
+            element.removed.retain(|removed| removed != name);
+            match element.values.iter_mut().find(|(slot, _)| slot == name) {
+                Some(slot) => slot.1 = value.to_owned(),
+                None => element.values.push((name.to_owned(), value.to_owned())),
             }
         }
-        self.relabel_input_button(idx, name);
-        crate::systems::controls::picker::attribute_written(self, idx, name, false);
+        self.invalidate_attribute(world, entity, name);
+        crate::systems::controls::panels::value_changed(world, self, entity, name, was_details_open);
+        crate::systems::controls::split::value_changed(world, self, entity, name);
+        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+            layout.dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
+        }
+        if (tag == "progress" && matches!(name, "value" | "max"))
+            || (tag == "path" && matches!(name, "d" | "stroke-width"))
+            || (tag == "img" && name == "src")
+            || (tag == "video" && matches!(name, "src" | "poster"))
+        {
+            self.mark_dirty_slot(world, entity, DirtyFlags::PAINT_DIRTY);
+        }
+        self.apply_svg_attribute_invalidation(world, entity, name);
+        if name == crate::popup::authored::TITLE {
+            self.sync_tooltip_node(world, entity);
+        }
+        if name == "value"
+            && let Some(parent) = ui_parent(world, self.root, entity)
+        {
+            let has_selection = world
+                .get::<UIControlState>(parent)
+                .is_some_and(|c| c.selection.index.is_some() || !c.selection.keys.is_empty());
+            if has_selection {
+                self.sync_selection_aria(world, parent);
+            }
+        }
+        self.relabel_input_button(world, entity, name);
+        crate::systems::controls::picker::attribute_written(world, self, entity, name, false);
         if let Some(select) = select_owner {
-            self.notify_select_option_attribute(idx, select, name, had_enabled);
+            self.notify_select_option_attribute(world, entity, select, name, had_enabled);
         }
         true
     }
 
-    /// Lay an `<input>` button out again once `value`, the label it shows as
-    /// its own run, changed.
-    fn relabel_input_button(&mut self, idx: u32, name: &str) {
-        if name != "value"
-            || self.dom().nodes[idx as usize].tag != "input"
-            || crate::systems::controls::control_kind(self.view(), idx)
-                != Some(crate::systems::controls::ControlKind::Button)
-        {
+    fn relabel_input_button(&mut self, world: &mut World, entity: Entity, name: &str) {
+        if name != "value" {
             return;
         }
-        self.mark_dirty_slot(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-        if !self.inline_layout.manages(idx) && !self.inline_layout.contexts.contains_key(&idx) {
-            self.queue_layout_subtree(idx);
-            crate::systems::inline_layout::stage_context(self, idx);
+        let is_input_button = {
+            let views = UIWorldViews::new(world);
+            let tree = views.tree(self);
+            tree.tag(entity) == "input"
+                && crate::systems::controls::control_kind(tree, entity)
+                    == Some(crate::systems::controls::ControlKind::Button)
+        };
+        if !is_input_button {
+            return;
+        }
+        self.mark_dirty_slot(world, entity, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+        if !self.inline_layout.manages(entity) && !self.inline_layout.contexts.contains_key(&entity) {
+            self.queue_layout_subtree(entity);
+            crate::systems::inline_layout::stage_context(world, self, entity);
         }
     }
 
-    pub(super) fn clear_value_slot(&mut self, idx: u32, name: &str) -> bool {
-        let select_owner = crate::systems::controls::select::option_owner(self.view(), idx)
-            .or_else(|| crate::systems::controls::select::optgroup_owner(self.view(), idx));
-        let had_enabled = select_owner
-            .map(|select| crate::systems::controls::select::has_enabled_option(self.view(), select))
-            .unwrap_or(false);
-        let was_details_open = self.dom().nodes[idx as usize].tag == "details"
-            && name == "open"
-            && crate::systems::controls::panels::expanded(self.view(), idx);
-        let authored = self.dom().nodes[idx as usize].attribute(name).is_some();
-        let node = &mut self.nodes[idx as usize];
-        let written = node.values.iter().position(|(slot, _)| slot == name);
-        let hides_authored = authored && !node.removed.iter().any(|removed| removed == name);
+    /// Remove one attribute from a mounted element, hiding any authored value.
+    pub fn clear_value_slot(&mut self, world: &mut World, entity: Entity, name: &str) -> bool {
+        let (select_owner, had_enabled, was_details_open, tag) = {
+            let views = UIWorldViews::new(world);
+            let tree = views.tree(self);
+            let select_owner = crate::systems::controls::select::option_owner(tree, entity)
+                .or_else(|| crate::systems::controls::select::optgroup_owner(tree, entity));
+            let had_enabled = select_owner
+                .map(|select| crate::systems::controls::select::has_enabled_option(tree, select))
+                .unwrap_or(false);
+            let tag = tree.tag(entity).to_owned();
+            let was_details_open =
+                tag == "details" && name == "open" && crate::systems::controls::panels::expanded(tree, entity);
+            (select_owner, had_enabled, was_details_open, tag)
+        };
+        let Some(element) = world.get_component_mut::<UIElement>(entity) else {
+            return false;
+        };
+        let authored = element.authored_attribute(name).is_some();
+        let written = element.values.iter().position(|(slot, _)| slot == name);
+        let hides_authored = authored && !element.removed.iter().any(|removed| removed == name);
         if written.is_none() && !hides_authored {
             return false;
         }
         if let Some(pos) = written {
-            node.values.remove(pos);
+            element.values.remove(pos);
         }
         if authored {
-            node.removed.push(name.to_owned());
+            element.removed.push(name.to_owned());
         }
-        self.invalidate_attribute(idx, name);
-        crate::systems::controls::panels::value_changed(self, idx, name, was_details_open);
-        self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
-        if self.dom().nodes[idx as usize].tag == "progress" && matches!(name, "value" | "max") {
-            self.mark_dirty_slot(idx, DirtyFlags::PAINT_DIRTY);
+        self.invalidate_attribute(world, entity, name);
+        crate::systems::controls::panels::value_changed(world, self, entity, name, was_details_open);
+        if let Some(layout) = world.get_component_mut::<UILayoutState>(entity) {
+            layout.dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         }
-        self.relabel_input_button(idx, name);
-        self.apply_svg_attribute_invalidation(idx, name);
+        if tag == "progress" && matches!(name, "value" | "max") {
+            self.mark_dirty_slot(world, entity, DirtyFlags::PAINT_DIRTY);
+        }
+        self.relabel_input_button(world, entity, name);
+        self.apply_svg_attribute_invalidation(world, entity, name);
         if name == crate::popup::authored::TITLE {
-            self.sync_tooltip_node(idx);
+            self.sync_tooltip_node(world, entity);
         }
-        crate::systems::controls::picker::attribute_written(self, idx, name, true);
+        crate::systems::controls::picker::attribute_written(world, self, entity, name, true);
         if let Some(select) = select_owner {
-            self.notify_select_option_attribute(idx, select, name, had_enabled);
+            self.notify_select_option_attribute(world, entity, select, name, had_enabled);
         }
         true
     }
 
-    fn invalidate_attribute(&mut self, idx: u32, name: &str) {
+    fn invalidate_attribute(&mut self, world: &mut World, entity: Entity, name: &str) {
         if acacia_ui_style::cascade::attribute_affects_style(&self.stylesheets, name) {
-            self.structural_readers.input_changed(idx);
-            self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
+            self.structural_readers.input_changed(entity);
+            self.mark_dirty_slot(world, entity, DirtyFlags::STYLE_DIRTY);
         }
-        // A text field's value is its text, and an element's `dir` decides
-        // whether its text counts toward the direction of the elements around
-        // it.
+        let (is_text_input, tag) = {
+            let views = UIWorldViews::new(world);
+            let tree = views.tree(self);
+            (
+                crate::systems::controls::is_text_input(tree, entity),
+                tree.tag(entity).to_owned(),
+            )
+        };
         match name {
-            "value" if crate::systems::controls::is_text_input(self.view(), idx) => self.text_changed(idx),
+            "value" if is_text_input => self.text_changed(world, entity),
             "dir" => {
-                if let Some(parent) = self.dom.nodes[idx as usize].parent {
-                    self.text_changed(parent);
+                if let Some(parent) = ui_parent(world, self.root, entity) {
+                    self.text_changed(world, parent);
                 }
             }
             _ => {}
         }
-        if (matches!(name, "colspan" | "rowspan") && matches!(self.dom.nodes[idx as usize].tag.as_str(), "td" | "th"))
-            || (matches!(name, "cols" | "rows") && self.dom.nodes[idx as usize].tag == "textarea")
-            || (name == "size" && self.dom.nodes[idx as usize].tag == "input")
+        if (matches!(name, "colspan" | "rowspan") && matches!(tag.as_str(), "td" | "th"))
+            || (matches!(name, "cols" | "rows") && tag == "textarea")
+            || (name == "size" && tag == "input")
         {
-            self.mark_dirty_slot(idx, DirtyFlags::LAYOUT_DIRTY);
+            self.mark_dirty_slot(world, entity, DirtyFlags::LAYOUT_DIRTY);
         }
     }
 
-    fn notify_select_option_attribute(&mut self, idx: u32, select: u32, name: &str, had_enabled: bool) {
+    fn notify_select_option_attribute(
+        &mut self,
+        world: &mut World,
+        entity: Entity,
+        select: Entity,
+        name: &str,
+        had_enabled: bool,
+    ) {
         if name == "label" {
-            crate::systems::controls::select::sync_display(self, select);
+            crate::systems::controls::select::sync_display(world, self, select);
+        } else if name == "hidden" {
+            crate::systems::controls::select::reconcile_active(world, self, select);
         } else if matches!(name, "value" | "disabled") {
-            if self.dom.nodes[idx as usize].tag == "optgroup" && name == "disabled" {
-                let children: Vec<u32> = self.dom.nodes[idx as usize].children.clone();
-                for child in children {
-                    self.mark_dirty_slot(child, DirtyFlags::STYLE_DIRTY);
+            let is_optgroup = world.get::<UIElement>(entity).is_some_and(|el| el.tag == "optgroup");
+            if is_optgroup && name == "disabled" {
+                for child in ui_children(world, entity) {
+                    self.mark_dirty_slot(world, child, DirtyFlags::STYLE_DIRTY);
                 }
             }
-            crate::systems::controls::select::reconcile_options(self, select, had_enabled);
+            crate::systems::controls::select::reconcile_options(world, self, select, had_enabled);
         }
     }
 
-    fn apply_svg_attribute_invalidation(&mut self, idx: u32, name: &str) {
-        let tag = self.dom.nodes[idx as usize].tag.as_str();
-        let is_shape = matches!(tag, "circle" | "line" | "rect");
+    fn apply_svg_attribute_invalidation(&mut self, world: &mut World, entity: Entity, name: &str) {
+        let Some(tag) = world.get::<UIElement>(entity).map(|el| el.tag.clone()) else {
+            return;
+        };
+        let is_shape = matches!(tag.as_str(), "circle" | "line" | "rect");
         let is_svg = tag == "svg";
         let is_svg_element = is_svg || is_shape || tag == "path";
         if is_shape {
@@ -396,93 +480,118 @@ impl MountedUIInstance {
                 name,
                 "cx" | "cy" | "r" | "x1" | "y1" | "x2" | "y2" | "x" | "y" | "width" | "height" | "rx"
             ) {
-                self.refresh_svg_shape_path(idx);
-                self.mark_dirty_slot(idx, DirtyFlags::PAINT_DIRTY);
+                self.refresh_svg_shape_path(world, entity);
+                self.mark_dirty_slot(world, entity, DirtyFlags::PAINT_DIRTY);
             } else if name == "stroke-width" {
-                self.mark_dirty_slot(idx, DirtyFlags::PAINT_DIRTY);
+                self.mark_dirty_slot(world, entity, DirtyFlags::PAINT_DIRTY);
             }
         } else if is_svg {
             if name == "viewBox" {
-                self.mark_dirty_slot(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-                self.mark_svg_descendants_paint_dirty(idx);
+                self.mark_dirty_slot(world, entity, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+                self.mark_svg_descendants_paint_dirty(world, entity);
             } else if name == "stroke-width" {
-                self.mark_svg_descendants_paint_dirty(idx);
+                self.mark_svg_descendants_paint_dirty(world, entity);
             }
         }
         if is_svg_element && matches!(name, "fill" | "stroke" | "stroke-linecap" | "stroke-linejoin") {
-            self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
+            self.mark_dirty_slot(world, entity, DirtyFlags::STYLE_DIRTY);
         }
     }
 
-    /// Tell the elements whose automatic direction reads the text at `node`
-    /// that it changed: the element holding it and each one around that, up
-    /// to the first whose text does not count toward the element around it.
-    /// Only the ones whose direction the change flips are restyled.
-    pub(super) fn text_changed(&mut self, node: u32) {
-        let mut current = if self.dom.nodes[node as usize].is_text() {
-            self.dom.nodes[node as usize].parent
+    /// Notify ancestors whose automatic direction reads text at `node`.
+    pub(crate) fn text_changed(&mut self, world: &World, node: Entity) {
+        let mut current = if world.get::<UIText>(node).is_some() {
+            ui_parent(world, self.root, node)
         } else {
             Some(node)
         };
+        let views = UIWorldViews::new(world);
+        let tree = views.tree_parts(
+            self.root,
+            &self.visual_order,
+            &self.popups,
+            &self.font_metrics,
+            self.device_ratio,
+        );
         while let Some(element) = current {
             self.structural_readers.text_changed(element);
-            if !self.view().text_counts_around(element) {
+            if !tree.text_counts_around(element) {
                 break;
             }
-            current = self.dom.nodes[element as usize].parent;
+            current = tree.parent(element);
         }
     }
 
     /// Replace the text of an element's writable text slot, reporting whether
     /// it changed.
-    ///
-    /// An element with element children or several text runs holds no slot: the
-    /// write is refused before anything is stored, because there is no single
-    /// run it could be. The slot's authored run is where the text goes when the
-    /// document holds one; an element authored empty keeps it on itself.
-    pub(super) fn write_text_slot(&mut self, element: u32, value: &str) -> Result<bool, UIHandleRefusal> {
+    pub fn write_text_slot(
+        &mut self,
+        world: &mut World,
+        element: Entity,
+        value: &str,
+    ) -> Result<bool, UIHandleRefusal> {
         let slot = self.text_slot_of(element).ok_or(UIHandleRefusal::NotWritableText)?;
-        if self.view().direct_text_content(element).as_deref() == Some(value) {
+        let current = self.direct_text_content(world, element);
+        if current.as_deref() == Some(value) {
             return Ok(false);
         }
-        let was_empty = self.view().direct_text_content(element).unwrap_or_default().is_empty();
+        let was_empty = current.unwrap_or_default().is_empty();
         let target = slot.text.unwrap_or(element);
-        self.nodes[target as usize].text = Some(value.to_owned());
-        self.text_changed(element);
-        self.mark_dirty_slot(target, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-        self.nodes[element as usize].mark(DirtyFlags::PAINT_DIRTY);
-        // A field that stopped being empty stopped showing its placeholder, and
-        // that is something rules select on. Only the crossing costs a restyle:
-        // text replaced by other text displays the same way.
-        if was_empty != value.is_empty() || crate::systems::controls::field_variant::is_numeric(self.view(), element) {
+        if slot.text.is_some() {
+            if let Some(text) = world.get_component_mut::<UIText>(target) {
+                text.runtime = Some(value.to_owned());
+            }
+        } else if let Some(el) = world.get_component_mut::<UIElement>(target) {
+            el.text = Some(value.to_owned());
+        }
+        self.text_changed(world, element);
+        self.mark_dirty_slot(world, target, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+        if let Some(layout) = world.get_component_mut::<UILayoutState>(element) {
+            layout.mark(DirtyFlags::PAINT_DIRTY);
+        }
+        let is_numeric = {
+            let views = UIWorldViews::new(world);
+            crate::systems::controls::field_variant::is_numeric(views.tree(self), element)
+        };
+        if was_empty != value.is_empty() || is_numeric {
             self.structural_readers.children_changed(element);
             self.structural_readers.input_changed(element);
-            self.mark_dirty_slot(element, DirtyFlags::STYLE_DIRTY);
+            self.mark_dirty_slot(world, element, DirtyFlags::STYLE_DIRTY);
         }
-        crate::systems::controls::field_variant::accept_number(self, element, value);
-        if slot.text.is_none()
+        crate::systems::controls::field_variant::accept_number(world, self, element, value);
+        let needs_inline_stage = slot.text.is_none()
             && !self.inline_layout.manages(element)
             && !self.inline_layout.contexts.contains_key(&element)
-            && !crate::systems::controls::is_text_input(self.view(), element)
-            && !crate::systems::controls::select::is_select(self.view(), element)
-        {
+            && {
+                let views = UIWorldViews::new(world);
+                let tree = views.tree(self);
+                !crate::systems::controls::is_text_input(tree, element)
+                    && !crate::systems::controls::select::is_select(tree, element)
+            };
+        if needs_inline_stage {
             self.queue_layout_subtree(element);
-            crate::systems::inline_layout::stage_context(self, element);
+            crate::systems::inline_layout::stage_context(world, self, element);
         }
-        if let Some(select) = crate::systems::controls::select::option_owner(self.view(), element) {
-            crate::systems::controls::select::sync_display(self, select);
+        let select_owner = {
+            let views = UIWorldViews::new(world);
+            crate::systems::controls::select::option_owner(views.tree(self), element)
+        };
+        if let Some(select) = select_owner {
+            crate::systems::controls::select::sync_display(world, self, select);
         }
         Ok(true)
     }
 
     /// Add or remove one class on a mounted element, reporting whether it
     /// changed.
-    pub(super) fn write_class_slot(&mut self, element: u32, class_name: &str, enabled: bool) -> bool {
-        let classes = match self.nodes[element as usize].classes.take() {
-            Some(classes) => classes,
-            None => self.dom.nodes[element as usize].classes.clone(),
+    pub fn write_class_slot(&mut self, world: &mut World, element: Entity, class_name: &str, enabled: bool) -> bool {
+        let Some(el) = world.get_component_mut::<UIElement>(element) else {
+            return false;
         };
-        let mut classes = classes;
+        let mut classes = match el.classes.take() {
+            Some(classes) => classes,
+            None => el.authored_classes.clone(),
+        };
         let existing = classes.iter().position(|class| class == class_name);
         let changed = match (existing, enabled) {
             (None, true) => {
@@ -495,141 +604,142 @@ impl MountedUIInstance {
             }
             _ => false,
         };
-        self.nodes[element as usize].classes = Some(classes);
+        el.classes = Some(classes);
         if changed {
-            // Restyling computes what the rules this class matches actually
-            // cost.
             self.structural_readers.input_changed(element);
-            self.mark_dirty_slot(element, DirtyFlags::STYLE_DIRTY);
+            self.mark_dirty_slot(world, element, DirtyFlags::STYLE_DIRTY);
         }
         changed
     }
 
-    /// Update one compiled inline custom property declaration on `element` to a
-    /// finite number, copying the authored declaration list on the first change
-    /// and marking only `element` (plus any direct tooltip hint) for restyle.
-    pub(crate) fn write_bound_custom_property(&mut self, element: u32, declaration: u32, value: f64) -> bool {
-        if !self.is_live(element) || !value.is_finite() {
+    /// Update one compiled inline custom property declaration on `element` to
+    /// a finite number, copying authored declarations on first write.
+    pub(crate) fn write_bound_custom_property(
+        &mut self,
+        world: &mut World,
+        element: Entity,
+        declaration: u32,
+        value: f64,
+    ) -> bool {
+        if !value.is_finite() {
             return false;
         }
         let decl_idx = declaration as usize;
-        let changed = if let Some(inline) = self.nodes[element as usize].inline_style.as_mut() {
+        let Some(el) = world.get_component_mut::<UIElement>(element) else {
+            return false;
+        };
+        let changed = if let Some(inline) = el.inline_style.as_mut() {
             inline
                 .get_mut(decl_idx)
                 .is_some_and(|decl| decl.set_custom_property_number(value))
         } else {
-            let Some(authored) = self.dom.nodes[element as usize].inline_style.get(decl_idx) else {
+            let Some(authored) = el.authored_inline_style.get(decl_idx) else {
                 return false;
             };
             let mut probe = authored.clone();
             if !probe.set_custom_property_number(value) {
                 return false;
             }
-            let mut copied = self.dom.nodes[element as usize].inline_style.clone();
+            let mut copied = el.authored_inline_style.clone();
             copied[decl_idx] = probe;
-            self.nodes[element as usize].inline_style = Some(copied);
+            el.inline_style = Some(copied);
             true
         };
+        let hint = el.tooltip_node;
         if changed {
-            self.nodes[element as usize].style_attribute = std::sync::OnceLock::new();
+            el.style_attribute = std::sync::OnceLock::new();
             self.structural_readers.input_changed(element);
-            self.nodes[element as usize].mark(DirtyFlags::STYLE_DIRTY);
-            if let Some(hint) = self.nodes[element as usize].tooltip_node
-                && self.is_live(hint)
+            if let Some(layout) = world.get_component_mut::<UILayoutState>(element) {
+                layout.mark(DirtyFlags::STYLE_DIRTY);
+            }
+            if let Some(hint) = hint
+                && let Some(layout) = world.get_component_mut::<UILayoutState>(hint)
             {
-                self.nodes[hint as usize].mark(DirtyFlags::STYLE_DIRTY);
+                layout.mark(DirtyFlags::STYLE_DIRTY);
             }
         }
         changed
     }
 
-    /// Write the declarations the engine keeps in an element's `style`
-    /// attribute after the ones the document authored, replacing what it wrote
-    /// there before, and report whether the attribute changed. The element
-    /// restyles and keeps the authored declarations, bound ones included, where
-    /// they were.
-    pub(crate) fn write_engine_style(&mut self, element: u32, css: &str) -> bool {
-        if !self.is_live(element) {
+    /// Write engine-owned inline style declarations after authored ones.
+    pub(crate) fn write_engine_style(&mut self, world: &mut World, element: Entity, css: &str) -> bool {
+        let Some(el) = world.get_component_mut::<UIElement>(element) else {
             return false;
-        }
-        let authored = self.dom.nodes[element as usize].inline_style.len();
-        let mut declarations = self.nodes[element as usize]
+        };
+        let authored = el.authored_inline_style.len();
+        let mut declarations = el
             .inline_style
             .clone()
-            .unwrap_or_else(|| self.dom.nodes[element as usize].inline_style.clone());
+            .unwrap_or_else(|| el.authored_inline_style.clone());
         declarations.truncate(authored);
         declarations.extend(acacia_ui_style::parse_inline_style(css));
-        if declarations.as_slice()
-            == self.nodes[element as usize]
-                .inline_style
-                .as_deref()
-                .unwrap_or(&self.dom.nodes[element as usize].inline_style)
-        {
+        if declarations.as_slice() == el.inline_declarations() {
             return false;
         }
-        self.nodes[element as usize].inline_style = Some(declarations);
-        self.nodes[element as usize].style_attribute = std::sync::OnceLock::new();
+        el.inline_style = Some(declarations);
+        el.style_attribute = std::sync::OnceLock::new();
         self.structural_readers.input_changed(element);
-        self.mark_dirty_slot(element, DirtyFlags::STYLE_DIRTY);
+        self.mark_dirty_slot(world, element, DirtyFlags::STYLE_DIRTY);
         true
     }
 
     /// One value of the element `handle` names.
-    pub fn value(&self, handle: UIElementId, name: &str) -> Result<Option<&str>, UIHandleRefusal> {
-        let element = self.resolve(handle)?;
-        Ok(self.view().value(element, name))
+    pub fn value(&self, world: &World, handle: Entity, name: &str) -> Result<Option<String>, UIHandleRefusal> {
+        let element = self.resolve(world, handle)?;
+        Ok(self.value_at(world, element, name))
     }
 
     /// Write one value onto the element `handle` names.
-    pub fn set_value(&mut self, handle: UIElementId, name: &str, value: &str) -> Result<bool, UIHandleRefusal> {
-        let element = self.resolve(handle)?;
-        Ok(self.set_value_slot(element, name, value))
+    pub fn set_value(
+        &mut self,
+        world: &mut World,
+        handle: Entity,
+        name: &str,
+        value: &str,
+    ) -> Result<bool, UIHandleRefusal> {
+        let element = self.resolve(world, handle)?;
+        Ok(self.set_value_slot(world, element, name, value))
     }
 
     /// The text of the element `handle` names.
-    pub fn read_text(&self, handle: UIElementId) -> Result<Option<String>, UIHandleRefusal> {
-        let element = self.resolve(handle)?;
-        Ok(self.view().direct_text_content(element))
+    pub fn read_text(&self, world: &World, handle: Entity) -> Result<Option<String>, UIHandleRefusal> {
+        let element = self.resolve(world, handle)?;
+        Ok(self.direct_text_content(world, element))
     }
 
     /// Replace the text of the writable text slot `handle` names.
-    pub fn write_text(&mut self, handle: UIElementId, value: &str) -> Result<bool, UIHandleRefusal> {
-        let element = self.resolve(handle)?;
-        self.write_text_slot(element, value)
+    pub fn write_text(&mut self, world: &mut World, handle: Entity, value: &str) -> Result<bool, UIHandleRefusal> {
+        let element = self.resolve(world, handle)?;
+        self.write_text_slot(world, element, value)
     }
 
     /// Add or remove one class on the element `handle` names.
     pub fn write_class(
         &mut self,
-        handle: UIElementId,
+        world: &mut World,
+        handle: Entity,
         class_name: &str,
         enabled: bool,
     ) -> Result<bool, UIHandleRefusal> {
-        let element = self.resolve(handle)?;
-        Ok(self.write_class_slot(element, class_name, enabled))
+        let element = self.resolve(world, handle)?;
+        Ok(self.write_class_slot(world, element, class_name, enabled))
     }
 
     /// Whether the element `handle` names has one custom presentation state.
-    ///
-    /// This is what the presentation `TryGetState` command reads: the state is
-    /// the identifier `acacia_ui_style::intern_custom_state` handed out for a
-    /// name, so a caller asks about exactly what `:state()` matches.
-    pub fn custom_state(&self, handle: UIElementId, state: UIStateId) -> Result<bool, UIHandleRefusal> {
-        let element = self.resolve(handle)?;
-        Ok(self.custom_state_at(element, state))
+    pub fn custom_state(&self, world: &World, handle: Entity, state: UIStateId) -> Result<bool, UIHandleRefusal> {
+        let element = self.resolve(world, handle)?;
+        Ok(self.custom_state_at(world, element, state))
     }
 
-    /// Set or clear one custom presentation state on the element `handle`
-    /// names, reporting whether it changed.
-    ///
-    /// This is what the presentation `TrySetState` command writes.
+    /// Set or clear one custom presentation state on the element `handle` names.
     pub fn write_custom_state(
         &mut self,
-        handle: UIElementId,
+        world: &mut World,
+        handle: Entity,
         state: UIStateId,
         enabled: bool,
     ) -> Result<bool, UIHandleRefusal> {
-        let element = self.resolve(handle)?;
-        Ok(self.write_custom_state_slot(element, state, enabled))
+        let element = self.resolve(world, handle)?;
+        Ok(self.write_custom_state_slot(world, element, state, enabled))
     }
 }

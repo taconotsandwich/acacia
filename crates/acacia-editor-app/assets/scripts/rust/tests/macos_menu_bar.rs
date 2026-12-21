@@ -59,9 +59,13 @@ fn palette_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let dialog = document
-        .resolve(document.element_handle("command-palette-dialog").unwrap())
+        .resolve(
+            &app.world,
+            document.element_handle(&app.world, "command-palette-dialog").unwrap(),
+        )
         .unwrap();
-    document.view().is_open_popup(dialog)
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    views.tree(document).is_open_popup(dialog)
 }
 
 #[test]

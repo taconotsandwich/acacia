@@ -98,13 +98,15 @@ fn convert_cursor_texture(texture: &Texture) -> Option<(Arc<[u8]>, u16, u16)> {
 pub(super) fn window_cursor_request(
     world: &World,
     state: &MountedUIInstance,
-    node: u32,
+    node: Entity,
 ) -> (bool, Option<CursorRequest>) {
-    let cursor = &state.style(node).cursor;
-    match cursor {
+    let cursor = state.style(world, node).cursor.clone();
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    match &cursor {
         Cursor::Auto => {
-            if controls::split::is_split(state.view(), node) && !is_within_disabled_control(state.view(), node) {
-                let icon = if controls::split::axis(state.view(), node) == 0 {
+            if controls::split::is_split(view, node) && !is_within_disabled_control(view, node) {
+                let icon = if controls::split::axis(view, node) == 0 {
                     CursorIcon::ColResize
                 } else {
                     CursorIcon::RowResize
@@ -115,7 +117,7 @@ pub(super) fn window_cursor_request(
             }
         }
         Cursor::Image(image) => {
-            let fallback = fallback_icon(state, node, &image.fallback);
+            let fallback = fallback_icon(view, node, &image.fallback);
             let hotspot = image.hotspot.map_or([0, 0], |[x, y]| [x as u16, y as u16]);
             if let Some((rgba, width, height)) = load_cursor_image(world, &image.url)
                 && let Some(cursor_image) = WindowCursorImage::new(rgba, width, height, hotspot)
@@ -131,7 +133,7 @@ pub(super) fn window_cursor_request(
                 (true, Some(CursorRequest::Icon(fallback)))
             }
         }
-        other => (true, Some(CursorRequest::Icon(fallback_icon(state, node, other)))),
+        other => (true, Some(CursorRequest::Icon(fallback_icon(view, node, other)))),
     }
 }
 
@@ -145,12 +147,10 @@ fn load_cursor_image(world: &World, key: &str) -> Option<(Arc<[u8]>, u16, u16)> 
     cache.converted(key, texture)
 }
 
-fn fallback_icon(state: &MountedUIInstance, node: u32, cursor: &Cursor) -> CursorIcon {
+fn fallback_icon(view: UITreeView<'_, '_>, node: Entity, cursor: &Cursor) -> CursorIcon {
     match cursor {
-        Cursor::Auto
-            if controls::split::is_split(state.view(), node) && !is_within_disabled_control(state.view(), node) =>
-        {
-            if controls::split::axis(state.view(), node) == 0 {
+        Cursor::Auto if controls::split::is_split(view, node) && !is_within_disabled_control(view, node) => {
+            if controls::split::axis(view, node) == 0 {
                 CursorIcon::ColResize
             } else {
                 CursorIcon::RowResize
@@ -174,6 +174,6 @@ fn fallback_icon(state: &MountedUIInstance, node: u32, cursor: &Cursor) -> Curso
         Cursor::ColResize => CursorIcon::ColResize,
         Cursor::RowResize => CursorIcon::RowResize,
         Cursor::CursorNone => CursorIcon::Hidden,
-        Cursor::Image(image) => fallback_icon(state, node, &image.fallback),
+        Cursor::Image(image) => fallback_icon(view, node, &image.fallback),
     }
 }

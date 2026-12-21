@@ -15,7 +15,6 @@ const BINDING_ATTRIBUTE_PREFIX: &str = "acacia-bind-";
 fn binding_suffix(property: UIPropertyId, state_name: &str) -> &str {
     match property {
         UIPropertyId::ENABLED => "disabled",
-        UIPropertyId::VISIBLE => "hidden",
         UIPropertyId::EXPANDED => "open",
         UIPropertyId::IMAGE => "src",
         UIPropertyId::PATH_DATA => "d",
@@ -26,10 +25,10 @@ fn binding_suffix(property: UIPropertyId, state_name: &str) -> &str {
 
 /// Whether `attribute` writes the Boolean inverse of the property it binds.
 ///
-/// `acacia-bind-disabled` and `acacia-bind-hidden` carry negated web names
-/// while driving [`UIPropertyId::ENABLED`] and [`UIPropertyId::VISIBLE`].
+/// `acacia-bind-disabled` carries a negated web name while driving
+/// [`UIPropertyId::ENABLED`].
 pub fn binding_inverts(attribute: &str) -> bool {
-    matches!(attribute, "acacia-bind-disabled" | "acacia-bind-hidden")
+    matches!(attribute, "acacia-bind-disabled")
 }
 
 /// Every property a binding may drive beside the attribute that binds it.
@@ -117,7 +116,7 @@ impl CompiledBindingSurface<'_> {
             UIPropertyId::TEXT | UIPropertyId::CLASS | UIPropertyId::KEY_CLAIMS => Some(Kind::Text),
             UIPropertyId::PATH_DATA => (tag == "path").then_some(Kind::Text),
             UIPropertyId::STROKE_WIDTH => (tag == "path").then_some(Kind::Number),
-            UIPropertyId::VISIBLE | UIPropertyId::ENABLED => Some(Kind::Boolean),
+            UIPropertyId::HIDDEN | UIPropertyId::ENABLED => Some(Kind::Boolean),
             UIPropertyId::READ_ONLY | UIPropertyId::INPUT_MODE => {
                 let text_input = tag == "textarea"
                     || (tag == "input"

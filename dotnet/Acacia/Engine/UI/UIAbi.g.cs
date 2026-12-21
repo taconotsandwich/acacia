@@ -67,14 +67,6 @@ internal static class UIAbi
         internal const int Size = 8;
         internal const int Align = 8;
     }
-    internal static class UIElementId
-    {
-        internal const int Size = 16;
-        internal const int Align = 8;
-        internal const int @slot = 0;
-        internal const int @generation = 8;
-        internal const int @reserved = 12;
-    }
     internal static class UIElementRect
     {
         internal const int Size = 24;
@@ -87,14 +79,14 @@ internal static class UIAbi
     }
     internal static class UIPresentationHit
     {
-        internal const int Size = 48;
+        internal const int Size = 32;
         internal const int Align = 8;
         internal const int @window = 0;
         internal const int @element = 8;
-        internal const int @window_x = 32;
-        internal const int @window_y = 36;
-        internal const int @local_x = 40;
-        internal const int @local_y = 44;
+        internal const int @window_x = 16;
+        internal const int @window_y = 20;
+        internal const int @local_x = 24;
+        internal const int @local_y = 28;
     }
     internal static class UICollectionKeyKind
     {
@@ -726,14 +718,6 @@ internal static class UIAbi
         internal const int @reserved = 4;
         internal const int @value = 8;
     }
-    internal static class UIOptionElementId
-    {
-        internal const int Size = 24;
-        internal const int Align = 8;
-        internal const int @present = 0;
-        internal const int @reserved = 4;
-        internal const int @value = 8;
-    }
     internal static class UIOptionElementRect
     {
         internal const int Size = 32;
@@ -868,19 +852,19 @@ internal static class UIAbi
     }
     internal static class UIActionDrag
     {
-        internal const int Size = 120;
+        internal const int Size = 96;
         internal const int Align = 8;
         internal const int @source = 0;
-        internal const int @target = 16;
-        internal const int @facts = 40;
-        internal const int @value = 88;
+        internal const int @target = 8;
+        internal const int @facts = 16;
+        internal const int @value = 64;
     }
     internal static class UIActionPopup
     {
-        internal const int Size = 24;
+        internal const int Size = 16;
         internal const int Align = 8;
         internal const int @popup = 0;
-        internal const int @reason = 16;
+        internal const int @reason = 8;
     }
     internal static class UIActionWheel
     {
@@ -908,7 +892,7 @@ internal static class UIAbi
     }
     internal static class UIActionPayload
     {
-        internal const int Size = 128;
+        internal const int Size = 104;
         internal const int Align = 8;
         internal const int Payload = 8;
         internal const uint None = 0;
@@ -967,23 +951,23 @@ internal static class UIAbi
     }
     internal static class UIEventRecord
     {
-        internal const int Size = 272;
+        internal const int Size = 216;
         internal const int Align = 8;
         internal const int @frame = 0;
         internal const int @sequence = 8;
         internal const int @window = 16;
         internal const int @source = 24;
-        internal const int @origin = 40;
-        internal const int @event = 56;
-        internal const int @phase = 60;
-        internal const int @subject = 64;
-        internal const int @modifiers = 68;
-        internal const int @payload = 72;
-        internal const int @authored_id = 200;
-        internal const int @collection_view = 208;
-        internal const int @collection_key = 232;
-        internal const int @dispatch_phase = 264;
-        internal const int @reserved = 268;
+        internal const int @origin = 32;
+        internal const int @event = 40;
+        internal const int @phase = 44;
+        internal const int @subject = 48;
+        internal const int @modifiers = 52;
+        internal const int @payload = 56;
+        internal const int @authored_id = 160;
+        internal const int @collection_view = 168;
+        internal const int @collection_key = 176;
+        internal const int @dispatch_phase = 208;
+        internal const int @reserved = 212;
     }
     internal static class UICommandCanvas
     {
@@ -1002,12 +986,12 @@ internal static class UIAbi
     }
     internal static class UICommandFindItem
     {
-        internal const int Size = 56;
+        internal const int Size = 48;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @view = 8;
-        internal const int @key = 24;
-        internal const int @authored_id = 48;
+        internal const int @key = 16;
+        internal const int @authored_id = 40;
     }
     internal static class UICommandCollection
     {
@@ -1026,53 +1010,53 @@ internal static class UIAbi
     }
     internal static class UICommandTarget
     {
-        internal const int Size = 24;
+        internal const int Size = 16;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @element = 8;
     }
     internal static class UICommandTargetState
     {
-        internal const int Size = 32;
+        internal const int Size = 24;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @element = 8;
-        internal const int @state = 24;
+        internal const int @state = 16;
     }
     internal static class UICommandTargetStateFlag
     {
-        internal const int Size = 32;
+        internal const int Size = 24;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @element = 8;
-        internal const int @state = 24;
-        internal const int @enabled = 28;
+        internal const int @state = 16;
+        internal const int @enabled = 20;
     }
     internal static class UICommandTargetClass
     {
-        internal const int Size = 40;
-        internal const int Align = 8;
-        internal const int @command = 0;
-        internal const int @element = 8;
-        internal const int @class = 24;
-        internal const int @enabled = 32;
-    }
-    internal static class UICommandTargetValue
-    {
-        internal const int Size = 144;
-        internal const int Align = 8;
-        internal const int @command = 0;
-        internal const int @element = 8;
-        internal const int @property = 24;
-        internal const int @value = 32;
-    }
-    internal static class UICommandTargetProperty
-    {
         internal const int Size = 32;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @element = 8;
-        internal const int @property = 24;
+        internal const int @class = 16;
+        internal const int @enabled = 24;
+    }
+    internal static class UICommandTargetValue
+    {
+        internal const int Size = 136;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @element = 8;
+        internal const int @property = 16;
+        internal const int @value = 24;
+    }
+    internal static class UICommandTargetProperty
+    {
+        internal const int Size = 24;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @element = 8;
+        internal const int @property = 16;
     }
     internal static class UICommandWindow
     {
@@ -1091,20 +1075,20 @@ internal static class UIAbi
     }
     internal static class UICommandTargetScroll
     {
-        internal const int Size = 32;
+        internal const int Size = 24;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @element = 8;
-        internal const int @block = 24;
-        internal const int @inline = 28;
+        internal const int @block = 16;
+        internal const int @inline = 20;
     }
     internal static class UICommandPopupAnchor
     {
-        internal const int Size = 48;
+        internal const int Size = 24;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @popup = 8;
-        internal const int @anchor = 24;
+        internal const int @anchor = 16;
     }
     internal static class UICommandBindingValue
     {
@@ -1160,29 +1144,29 @@ internal static class UIAbi
     }
     internal static class UICommandCollectionFocus
     {
-        internal const int Size = 56;
+        internal const int Size = 48;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @element = 8;
-        internal const int @key = 24;
-        internal const int @local_id = 48;
+        internal const int @key = 16;
+        internal const int @local_id = 40;
     }
     internal static class UICommandTreeKey
+    {
+        internal const int Size = 40;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @element = 8;
+        internal const int @key = 16;
+    }
+    internal static class UICommandTreeKeyFlag
     {
         internal const int Size = 48;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @element = 8;
-        internal const int @key = 24;
-    }
-    internal static class UICommandTreeKeyFlag
-    {
-        internal const int Size = 56;
-        internal const int Align = 8;
-        internal const int @command = 0;
-        internal const int @element = 8;
-        internal const int @key = 24;
-        internal const int @expanded = 48;
+        internal const int @key = 16;
+        internal const int @expanded = 40;
     }
     internal static class UIDrawKind
     {
@@ -1207,19 +1191,19 @@ internal static class UIAbi
     }
     internal static class UICommandDrawList
     {
-        internal const int Size = 32;
+        internal const int Size = 24;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @element = 8;
-        internal const int @records = 24;
+        internal const int @records = 16;
     }
     internal static class UICommandTargetText
     {
-        internal const int Size = 32;
+        internal const int Size = 24;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @element = 8;
-        internal const int @text = 24;
+        internal const int @text = 16;
     }
     internal static class UICommandFindAll
     {
@@ -1231,21 +1215,21 @@ internal static class UIAbi
     }
     internal static class UICommandListener
     {
-        internal const int Size = 56;
+        internal const int Size = 48;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @element = 8;
-        internal const int @callback = 24;
-        internal const int @event_type = 32;
-        internal const int @options = 40;
+        internal const int @callback = 16;
+        internal const int @event_type = 24;
+        internal const int @options = 32;
     }
     internal static class UICommandListenerId
     {
-        internal const int Size = 32;
+        internal const int Size = 24;
         internal const int Align = 8;
         internal const int @command = 0;
         internal const int @element = 8;
-        internal const int @listener = 24;
+        internal const int @listener = 16;
     }
     internal static class UIListenerOptions
     {
@@ -1307,7 +1291,7 @@ internal static class UIAbi
     }
     internal static class UIPresentationCommand
     {
-        internal const int Size = 152;
+        internal const int Size = 144;
         internal const int Align = 8;
         internal const int Payload = 8;
         internal const uint ReadControlProperty = 0;
@@ -1412,33 +1396,33 @@ internal static class UIAbi
     }
     internal static class UIElementSnapshot
     {
-        internal const int Size = 152;
+        internal const int Size = 144;
         internal const int Align = 8;
         internal const int @element = 0;
-        internal const int @mounted_generation = 16;
-        internal const int @enabled = 20;
-        internal const int @visible = 24;
-        internal const int @focus_within = 28;
-        internal const int @value = 32;
-        internal const int @selected_index = 64;
-        internal const int @selected_keys = 80;
-        internal const int @custom_states = 88;
-        internal const int @bindings = 96;
-        internal const int @rect = 104;
-        internal const int @scroll_x = 136;
-        internal const int @scroll_y = 140;
-        internal const int @scroll_extent_x = 144;
-        internal const int @scroll_extent_y = 148;
+        internal const int @mounted_generation = 8;
+        internal const int @enabled = 12;
+        internal const int @visible = 16;
+        internal const int @focus_within = 20;
+        internal const int @value = 24;
+        internal const int @selected_index = 56;
+        internal const int @selected_keys = 72;
+        internal const int @custom_states = 80;
+        internal const int @bindings = 88;
+        internal const int @rect = 96;
+        internal const int @scroll_x = 128;
+        internal const int @scroll_y = 132;
+        internal const int @scroll_extent_x = 136;
+        internal const int @scroll_extent_y = 140;
     }
     internal static class UIPresentationSnapshot
     {
-        internal const int Size = 56;
+        internal const int Size = 40;
         internal const int Align = 8;
         internal const int @frame = 0;
         internal const int @document_instance = 8;
         internal const int @focused = 16;
-        internal const int @elements = 40;
-        internal const int @command_results = 48;
+        internal const int @elements = 24;
+        internal const int @command_results = 32;
     }
     internal static class UIMessageRootKind
     {

@@ -23,8 +23,9 @@ pub fn record(value: i64, parent: Option<i64>) -> UICollectionRecord {
 pub fn collection() -> UICollectionId {
     UICollectionId::from_name("rows")
 }
-pub fn fill(state: &mut MountedUIInstance) {
+pub fn fill(world: &mut acacia_ecs::World, state: &mut MountedUIInstance) {
     crate::replace_presentation_collection(
+        world,
         state,
         collection(),
         vec![

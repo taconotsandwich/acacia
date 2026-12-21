@@ -81,7 +81,7 @@ Package: `acacia-ui`. Zone: runtime.
    is refused at the parse with a diagnostic, never left unmatched.
 7. A `@container` query reads only sizes, and a query no container
    answers matches nothing. `condition_flip_readers` and
-   `container_flip_readers` take candidate nodes, so scans skip dead ones.
+   `container_flip_readers` take candidate `Entity` values, so scans skip dead ones.
 8. The authoring fragment's property, shorthand and keyword entries are
    generated from the registry, so the two cannot disagree. Keywords are
    filed once for the engine and keyed by spelling.

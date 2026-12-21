@@ -134,8 +134,8 @@ impl Editor {
         store
             .iter()
             .find_map(|(_, document)| {
-                let element = document.element_handle(LINE)?;
-                acacia_ui_mount::presentation_text(document, element).ok()
+                let element = document.element_handle(&self.app.world, LINE)?;
+                acacia_ui_mount::presentation_text(&self.app.world, document, element).ok()
             })
             .unwrap_or_default()
     }

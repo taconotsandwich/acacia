@@ -1,7 +1,7 @@
 //! Builds per-window routed [`UIInputWindowFrame`] snapshots directly from
 //! [`WindowFramesFeed`] and [`InputResource`].
 
-use acacia_ecs::{Borrow, BorrowMut, Resource, World};
+use acacia_ecs::{Resource, World};
 use acacia_input::InputResource;
 use acacia_input::gesture::GestureRecognizer;
 use acacia_input::multi_tap::{MultiTapSample, PointerMultiTapTracker};
@@ -46,30 +46,22 @@ pub(crate) struct FallbackUIInputState {
 
 impl Resource for FallbackUIInputState {}
 
-/// Borrowed handle to whichever [`GestureRecognizer`] owns surface gestures
-/// (`InputResource::gestures` when `InputPlugin` is present, else `FallbackUIInputState`).
-pub(crate) enum GestureHost<'a> {
-    Shared(Borrow<'a, InputResource>),
-    Fallback(BorrowMut<'a, FallbackUIInputState>),
-}
-
-impl<'a> GestureHost<'a> {
-    pub(crate) fn borrow(world: &'a World) -> Option<Self> {
-        let resources = world.resources();
-        if let Some(input) = resources.borrow::<InputResource>() {
-            return Some(Self::Shared(input));
-        }
-        resources.borrow_mut::<FallbackUIInputState>().map(Self::Fallback)
-    }
-
-    pub(crate) fn with_recognizer<R>(&mut self, f: impl FnOnce(&mut GestureRecognizer) -> R) -> R {
-        match self {
-            Self::Shared(input) => {
-                let mut rec = input.gestures.lock().expect("gesture recognizer lock");
-                f(&mut rec)
-            }
-            Self::Fallback(fallback) => f(&mut fallback.gestures),
-        }
+/// Run `f` with mutable access to whichever [`GestureRecognizer`] owns surface
+/// gestures (`InputResource::gestures` when `InputPlugin` is present, else
+/// `FallbackUIInputState`), leaving `&mut World` free for ECS mutations.
+pub(crate) fn with_gesture_recognizer<R>(
+    world: &mut World,
+    f: impl FnOnce(&mut World, &mut GestureRecognizer) -> R,
+) -> Option<R> {
+    if world.resources().contains::<InputResource>() {
+        world.resource_scope::<InputResource, _>(|world, input| {
+            let mut rec = input.gestures.lock().expect("gesture recognizer lock");
+            f(world, &mut rec)
+        })
+    } else if world.resources().contains::<FallbackUIInputState>() {
+        world.resource_scope::<FallbackUIInputState, _>(|world, fallback| f(world, &mut fallback.gestures))
+    } else {
+        None
     }
 }
 

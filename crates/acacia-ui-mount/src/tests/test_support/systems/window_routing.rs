@@ -48,7 +48,10 @@ pub fn mount_routed_canvas(
     sort_order: i16,
 ) -> acacia_core::Entity {
     let document = crate::test_support::document(html);
+    let entity = world.spawn();
     let state = build_canvas_state_from_doc(
+        world,
+        entity,
         &document,
         None,
         UICanvasBuildConfig {
@@ -69,7 +72,6 @@ pub fn mount_routed_canvas(
             clock: acacia_core::ClockId::REAL,
         },
     );
-    let entity = world.spawn();
     world
         .resource_mut::<UIDocumentStore>()
         .insert(entity, state);

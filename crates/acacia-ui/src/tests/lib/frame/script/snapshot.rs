@@ -25,7 +25,7 @@ fn a_snapshot_carries_the_declared_elements_and_no_others() {
     assert_eq!(published.documents().len(), 1);
     let records = &published.documents()[0].elements;
     assert_eq!(records.len(), 1, "one declaration is one record");
-    assert_eq!(records[0].element, caption);
+    assert_eq!(records[0].element, entity_to_u64(caption));
     assert!(
         published.element(switch).is_none(),
         "an element nobody declared is absent rather than empty, which is what \
@@ -268,13 +268,10 @@ fn a_declared_element_of_a_mount_that_is_gone_is_absent_rather_than_stale() {
 
     let replacement = acacia_ui_mount::test_support::document(CONTROLS.replace("old", "fresh").as_str());
     assert!(
-        acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
-            world
-                .resource_mut::<UIDocumentStore>()
-                .get_mut(canvas)
-                .expect("the canvas is mounted"),
-            &replacement,
-        ),
+        UIDocumentStore::with_instance_mut(&mut world, canvas, |world, state| {
+            acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(world, state, &replacement)
+        })
+        .expect("the canvas is mounted"),
         "the replacement document differs"
     );
     frame(&mut world);
@@ -390,7 +387,7 @@ fn a_declared_record_element_is_published_under_the_mount_that_projected_it() {
             .expect("every mount publishes a document")
             .elements
             .iter()
-            .map(|record| record.element)
+            .map(|record| u64_to_entity(record.element))
             .collect::<Vec<_>>()
     };
     assert_eq!(of(canvas), [list, label], "in slot order, ranges in the order taken");
@@ -471,16 +468,17 @@ fn a_scroll_no_command_asked_for_is_republished() {
 
     // The way a wheel or the host moves a box: on the mount, with nothing in
     // the script's queue.
-    let moved = acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
-        world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(canvas)
-            .expect("the canvas is mounted"),
-        None,
-        canvas,
-        view,
-        [0.0, 30.0],
-    );
+    let moved = UIDocumentStore::with_instance_mut(&mut world, canvas, |world, state| {
+        acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
+            world,
+            state,
+            None,
+            canvas,
+            view,
+            [0.0, 30.0],
+        )
+    })
+    .expect("the canvas is mounted");
     assert_eq!(moved, Ok(true));
     frame(&mut world);
 
@@ -508,17 +506,18 @@ fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() 
     });
     frame(&mut world);
 
-    let write = |world: &mut World, write: &dyn Fn(&mut acacia_ui_mount::MountedUIInstance)| {
-        let store = world.resource_mut::<UIDocumentStore>();
-        write(store.get_mut(canvas).expect("the canvas is mounted"));
+    let write = |world: &mut World, write: &dyn Fn(&mut World, &mut acacia_ui_mount::MountedUIInstance)| {
+        UIDocumentStore::with_instance_mut(world, canvas, |world, state| write(world, state))
+            .expect("the canvas is mounted");
         frame(world);
     };
 
     // A slot committed with the text its label already shows changes no
     // element, and still holds something a reader is told.
-    write(&mut world, &|state| {
+    write(&mut world, &|world, state| {
         assert_eq!(
             acacia_ui_mount::presentation::set_presentation_binding(
+                world,
                 state,
                 UIBindingId::from_name("score"),
                 acacia_ui_mount::presentation::UIBindingValue::text("0".to_owned()),
@@ -538,10 +537,10 @@ fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() 
     }
 
     // An element with no children restyles nothing when its selection changes.
-    write(&mut world, &|state| {
+    write(&mut world, &|world, state| {
         let keys = [acacia_ui_mount::UISelectionKey::Integer(3)];
         assert_eq!(
-            acacia_ui_mount::presentation::set_presentation_selected_keys(state, tags, &keys),
+            acacia_ui_mount::presentation::set_presentation_selected_keys(world, state, tags, &keys),
             Ok(true)
         );
     });

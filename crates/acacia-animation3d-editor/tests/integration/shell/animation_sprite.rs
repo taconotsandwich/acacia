@@ -227,25 +227,28 @@ impl SpriteProject {
     fn shown(&self, id: &str) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui_mount::presentation_visible(document, document.element_handle(id).unwrap()).unwrap()
+        let element = document.element_handle(&self.app.world, id).unwrap();
+        !acacia_ui_mount::presentation_hidden(&self.app.world, document, element).unwrap()
     }
 
-    fn has_class(&self, element: acacia_ui_api::UIElementId, class: &str) -> bool {
+    fn has_class(&self, element: acacia_core::Entity, class: &str) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        document
-            .view()
-            .classes(document.resolve(element).unwrap())
+        let views = acacia_ui_mount::UIWorldViews::new(&self.app.world);
+        views
+            .tree(document)
+            .classes(document.resolve(&self.app.world, element).unwrap())
             .iter()
             .any(|token| token == class)
     }
 
-    fn key_element(&self, index: usize, local: &str) -> acacia_ui_api::UIElementId {
+    fn key_element(&self, index: usize, local: &str) -> acacia_core::Entity {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document
             .collection_item_handle(
-                document.element_handle("animation-keys").unwrap(),
+                &self.app.world,
+                document.element_handle(&self.app.world, "animation-keys").unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text(index.to_string()),
                 local,
             )
@@ -295,7 +298,7 @@ impl SpriteProject {
         let rect = acacia_ui_mount::presentation_element_rect(
             &self.app.world,
             document,
-            document.element_handle("animation-scrub").unwrap(),
+            document.element_handle(&self.app.world, "animation-scrub").unwrap(),
         )
         .unwrap();
         [rect.x + rect.width.get() * fraction, rect.y + 12.0]

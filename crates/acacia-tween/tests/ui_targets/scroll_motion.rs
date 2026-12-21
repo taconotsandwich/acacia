@@ -1,8 +1,9 @@
 use std::time::Duration;
 
 use acacia_app::{FrameDemand, FrameRenderMode, FrameUpdateMode, Time};
+use acacia_core::Entity;
 use acacia_ui_api::{UIEventId, UIEventPhase};
-use acacia_ui_mount::{UIActionQueueExt, UIDocumentStore, systems::motion::ui_motion_frame_system};
+use acacia_ui_mount::{UIActionQueueExt, UIDocumentStore, UIWorldViews, systems::motion::ui_motion_frame_system};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowWheel, WindowWheelPhase, WindowWheelUnit};
 
 use super::css_motion::UIAppHarness;
@@ -13,19 +14,14 @@ fn near(actual: f32, expected: f32) -> bool {
 
 fn scroll_offset(harness: &UIAppHarness, selector: &str) -> [f32; 2] {
     let node = harness.node(selector);
-    harness
-        .world()
-        .resource::<UIDocumentStore>()
-        .get(harness.canvas)
-        .unwrap()
-        .view()
-        .live_node(node)
-        .unwrap()
-        .state()
-        .scroll_offset
+    let world = harness.world();
+    let store = world.resource::<UIDocumentStore>();
+    UIWorldViews::new(world)
+        .tree(store.get(harness.canvas).unwrap())
+        .scroll_offset(node)
 }
 
-fn scroll_phases(harness: &UIAppHarness, node: u32) -> Vec<UIEventPhase> {
+fn scroll_phases(harness: &UIAppHarness, node: Entity) -> Vec<UIEventPhase> {
     harness
         .world()
         .resource::<acacia_events::EngineEventQueue>()
@@ -60,28 +56,29 @@ fn smooth_programmatic_scroll_runs_on_tween_ui_motion_host() {
     let mut harness = UIAppHarness::new(SMOOTH_DOC);
     let demand = attach_demand(&mut harness);
     let viewport = harness.node("#viewport");
-    let element = harness.element("#viewport");
 
     harness
         .world_mut()
         .resource_mut::<acacia_events::EngineEventQueue>()
         .begin_frame();
-    let started = {
-        let resources = harness.world().resources();
-        let mut queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-        let mut stream = queue
-            .as_deref_mut()
-            .map(acacia_ui_mount::action_events::UIActionSink::new);
-        let mut store = resources.borrow_mut::<UIDocumentStore>().unwrap();
-        let state = store.get_mut(harness.canvas).unwrap();
-        acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
-            state,
-            stream.as_mut(),
-            harness.canvas,
-            element,
-            [0.0, 100.0],
-        )
-    };
+    let canvas = harness.canvas;
+    let started = harness
+        .world_mut()
+        .resource_scope::<acacia_events::EngineEventQueue, _>(|world, queue| {
+            let mut stream = acacia_ui_mount::action_events::UIActionSink::new(queue);
+            UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+                acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
+                    world,
+                    state,
+                    Some(&mut stream),
+                    canvas,
+                    viewport,
+                    [0.0, 100.0],
+                )
+            })
+            .unwrap()
+        })
+        .unwrap();
     assert_eq!(started, Ok(true));
     assert_eq!(scroll_offset(&harness, "#viewport"), [0.0, 0.0]);
 

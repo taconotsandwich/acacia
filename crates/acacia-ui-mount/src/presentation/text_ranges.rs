@@ -2,35 +2,34 @@
 
 use std::ops::Range;
 
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_text::ClassedRange;
-use acacia_ui_api::{UICommandError, UIElementId};
+use acacia_ui_api::UICommandError;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::resolve_range_class;
 
 use super::element_of;
 use crate::MountedUIInstance;
+use crate::components::UIControlState;
+use crate::ecs_dom::UIWorldViews;
 use crate::systems::controls::is_text_input;
 
-/// Put `ranges` on a text field in place of the ones it had, reporting whether
-/// that changed them. Each is a run of source bytes of the value the field
-/// holds and the class it is drawn in; an empty list takes every range off.
-///
-/// The runs must be sorted, apart and on character boundaries of the value,
-/// and every class one the document's stylesheet selects on its own with
-/// nothing in it but colour, weight and decoration. Anything else refuses the
-/// whole list, so a field never draws part of what a script asked for. A
-/// class is read when it is put on, so a rule that changes after that changes
-/// nothing until the ranges are put on again.
 pub fn set_presentation_text_ranges(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     ranges: &[(Range<usize>, &str)],
 ) -> Result<bool, UICommandError> {
-    let node = element_of(state, element)?;
-    if !is_text_input(state.view(), node) {
+    let node = element_of(world, state, element)?;
+    let is_field = {
+        let views = UIWorldViews::new(world);
+        is_text_input(views.tree(state), node)
+    };
+    if !is_field {
         return Err(UICommandError::PropertyNotWritable);
     }
-    let value = state.direct_text_content(node).unwrap_or_default();
+    let value = state.direct_text_content(world, node).unwrap_or_default();
     let mut reached = 0;
     let mut classed = Vec::with_capacity(ranges.len());
     for (source, class) in ranges {
@@ -51,11 +50,19 @@ pub fn set_presentation_text_ranges(
         });
         reached = source.end;
     }
-    let mut live = state.live_node_mut(node).ok_or(crate::UIHandleRefusal::Stale)?;
-    if live.state().text_ranges == classed {
-        return Ok(false);
+    let changed = {
+        let Some(control) = world.get_component_mut::<UIControlState>(node) else {
+            return Err(crate::UIHandleRefusal::Stale.into());
+        };
+        if control.text_ranges == classed {
+            false
+        } else {
+            control.text_ranges = classed;
+            true
+        }
+    };
+    if changed {
+        state.mark_dirty_slot(world, node, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
     }
-    live.state_mut().text_ranges = classed;
-    live.mark_dirty(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-    Ok(true)
+    Ok(changed)
 }

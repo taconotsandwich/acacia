@@ -3,7 +3,7 @@
 //! on the plane adds an element there; a dragged point commits where it lands, as
 //! one edit, and Escape or a document that moved on drops the drag.
 
-use acacia_core::Rect;
+use acacia_core::{Entity, Rect};
 
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
@@ -13,7 +13,7 @@ use crate::{
 };
 use acacia_editor::{presentation::inspector::asset_reference_label, state::AssetEntry};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIElementId, UIPointerButton};
+use acacia_ui_api::UIPointerButton;
 use acacia_ui_script::{UICollectionRow, UIEvent, UIPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
@@ -103,7 +103,7 @@ pub(super) fn rows(
 
 #[derive(Clone)]
 struct Drag {
-    source: UIElementId,
+    source: Entity,
     window: u64,
     index: usize,
     target: Target,
@@ -118,7 +118,7 @@ pub(super) struct Plane {
 }
 
 impl Plane {
-    pub fn cancel(&mut self, access: &mut Vec<(UIElementId, bool)>) -> bool {
+    pub fn cancel(&mut self, access: &mut Vec<(Entity, bool)>) -> bool {
         self.preview = None;
         let Some(drag) = self.drag.take() else {
             return false;
@@ -133,7 +133,7 @@ impl Plane {
         frames: &WindowInputFrames,
         elements: &Elements,
         session: &SessionHandle,
-        access: &mut Vec<(UIElementId, bool)>,
+        access: &mut Vec<(Entity, bool)>,
     ) -> bool {
         let bounds = elements
             .get("graph-point-plane")

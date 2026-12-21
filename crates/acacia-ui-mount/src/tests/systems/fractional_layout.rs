@@ -28,7 +28,7 @@ fn shrink_to_fit_text_keeps_its_fractional_width_on_one_line() {
     let (world, entity) = input_canvas(html, 400, 200);
     let state = canvas(&world, entity);
     let fit = state
-        .layout_rect(node_index(&world, entity, "#fit"))
+        .layout_rect(&world, node_index(&world, entity, "#fit"))
         .expect("the box is laid out");
     let text_width = advances(8, 12.0);
     assert_eq!(
@@ -62,7 +62,7 @@ fn a_line_laid_out_a_hair_narrower_than_it_measured_keeps_every_word() {
     let state = canvas(&world, entity);
     let rect = |selector: &str| {
         state
-            .layout_rect(node_index(&world, entity, selector))
+            .layout_rect(&world, node_index(&world, entity, selector))
             .expect("the box is laid out")
     };
     let free = rect("#free");
@@ -94,7 +94,7 @@ fn a_pointer_hits_the_third_paint_shows_under_it() {
         // and the items follow one another by f32 sums.
         let third = 100.0 * (1.0_f32 / 3.0);
         for (&item, left) in items.iter().zip([0.0, third, third + third]) {
-            let rect = state.layout_rect(item).expect("the item is laid out");
+            let rect = state.layout_rect(&world, item).expect("the item is laid out");
             assert_eq!([rect.x, rect.width], [left, third], "{scale}: the item keeps its third");
         }
         for pixel in 0..(100.0 * scale) as u32 {
@@ -134,6 +134,8 @@ fn text_sits_in_its_line_with_its_content_area_on_device_pixels() {
     ] {
         let (world, entity) = input_canvas_scaled(html, (200.0 * scale) as u32, (200.0 * scale) as u32, scale.into());
         let state = canvas(&world, entity);
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&state);
         let on_device_pixels = |length: f32| (length * scale).round() / scale;
         for (selector, [line_height, baseline]) in [
             ("#normal", normal),
@@ -141,12 +143,11 @@ fn text_sits_in_its_line_with_its_content_area_on_device_pixels() {
             ("#flex", normal),
             ("#tall-flex", tall),
         ] {
-            let text = state
-                .dom()
+            let text = view
                 .direct_text_nodes(node_index(&world, entity, selector))
                 .next()
                 .expect("the box holds its text");
-            let line = &state.shaped_text[&text].lines[0];
+            let line = &view.shaped_text(text).expect("the text is shaped").lines[0];
             assert_eq!(
                 [line.line_height, line.y - line.top],
                 [line_height, baseline],
@@ -177,7 +178,7 @@ fn a_new_device_ratio_lays_the_canvas_out_again() {
     </style><div id="normal">ab</div>"#;
     let (mut world, entity) = input_canvas_scaled(html, 200, 200, 1.0);
     let normal = node_index(&world, entity, "#normal");
-    let height = |world: &acacia_ecs::World| canvas(world, entity).layout_rect(normal).unwrap().height;
+    let height = |world: &acacia_ecs::World| canvas(world, entity).layout_rect(world, normal).unwrap().height;
     assert_eq!(height(&world), 26.0);
     for (scale, expected) in [(2.0_f32, 26.5), (1.0, 26.0)] {
         {

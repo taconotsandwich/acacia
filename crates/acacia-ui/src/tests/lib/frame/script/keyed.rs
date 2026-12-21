@@ -23,16 +23,18 @@ fn script_keyed_focus_materializes_a_template_target_and_returns_its_handle() {
     let UICommandResultValueData::Element(focused) = served(&world, focus) else {
         panic!("focus returns an element");
     };
+    let focused = u64_to_entity(focused);
     assert_eq!(refused(&world, missing), UICommandError::UnknownElement);
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    assert_eq!(state.focused_node, Some(state.resolve(focused).unwrap()));
+    assert_eq!(state.focused_node, Some(state.resolve(&world, focused).unwrap()));
     assert_eq!(
-        state.collection_item_handle(list, &acacia_ui_mount::UISelectionKey::Integer(500), "edit"),
+        state.collection_item_handle(&world, list, &acacia_ui_mount::UISelectionKey::Integer(500), "edit"),
         Some(focused)
     );
-    let list_node = state.resolve(list).unwrap();
-    assert!(state.view().element_children(list_node).count() < 12);
+    let list_node = state.resolve(&world, list).unwrap();
+    let views = UIWorldViews::new(&world);
+    assert!(views.tree(state).element_children(list_node).count() < 12);
 }
 
 #[test]
@@ -65,11 +67,11 @@ fn keyed_focus_observes_visibility_changed_earlier_in_the_command_batch() {
     let edit = collection_element(&world, canvas, 1, "edit");
     assert_eq!(
         served(&world, focus),
-        UICommandResultValueData::Element(edit)
+        UICommandResultValueData::Element(entity_to_u64(edit))
     );
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    assert_eq!(state.focused_node, Some(state.resolve(edit).unwrap()));
+    assert_eq!(state.focused_node, Some(state.resolve(&world, edit).unwrap()));
 }
 
 #[test]
@@ -80,13 +82,13 @@ fn focus_observes_visibility_writes_without_bypassing_authored_display() {
     let edit = element(&world, canvas, "edit");
     let hidden = element(&world, canvas, "hidden");
     queue(&mut world, |commands| {
-        commands.set_visible(edit, false);
-        commands.set_visible(hidden, false);
+        commands.set_hidden(edit, true);
+        commands.set_hidden(hidden, true);
     });
     frame(&mut world);
     let (focus, refused_focus) = queue(&mut world, |commands| {
-        commands.set_visible(edit, true);
-        commands.set_visible(hidden, true);
+        commands.set_hidden(edit, false);
+        commands.set_hidden(hidden, false);
         (commands.focus(edit), commands.focus(hidden))
     });
     frame(&mut world);
@@ -97,5 +99,5 @@ fn focus_observes_visibility_writes_without_bypassing_authored_display() {
     );
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    assert_eq!(state.focused_node, Some(state.resolve(edit).unwrap()));
+    assert_eq!(state.focused_node, Some(state.resolve(&world, edit).unwrap()));
 }

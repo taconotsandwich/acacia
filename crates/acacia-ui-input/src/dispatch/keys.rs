@@ -17,12 +17,11 @@ use super::*;
 pub(super) struct Keys<'k> {
     pub(super) keyboard: &'k UIInputKeyStep,
     /// The one canvas on this window receiving semantic `UIEventId::Key` events.
-    pub(super) key_recipient: Option<acacia_core::Entity>,
+    pub(super) key_recipient: Option<Entity>,
     /// The focus step, and the one canvas that answers for it.
     pub(super) navigating: Option<navigate::Navigation>,
-    pub(super) time: Option<&'k acacia_app::Time>,
     pub(super) allow_gamepad_osk: bool,
-    pub(super) active_osk_canvas: Option<acacia_core::Entity>,
+    pub(super) active_osk_canvas: Option<Entity>,
     /// Whether Escape may cancel a focused text field edit. False when a
     /// dismissable dialog or popover sits above the field and owns Escape.
     pub(super) allow_field_escape: bool,
@@ -38,7 +37,7 @@ pub(super) struct Typed {
     /// Invoked `acacia-osk-key` inside an active modal OSK canvas.
     pub(super) osk_key: Option<String>,
     /// Request to open the modal OSK fallback for a focused text field.
-    pub(super) open_osk: Option<(u32, acacia_window::TextInputPurpose)>,
+    pub(super) open_osk: Option<(Entity, acacia_window::TextInputPurpose)>,
 }
 
 pub(super) struct PlatformKeyHost<'a> {
@@ -50,11 +49,14 @@ pub(super) struct PlatformKeyHost<'a> {
 /// Route the keys through this canvas's focused element: semantic Key events,
 /// text editing, panel and split stepping, slider stepping, select keys,
 /// scrolling by key, focus navigation, and commands.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn route(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     keys: &Keys<'_>,
+    now: f64,
     scrolling: &mut Scrolling<'_>,
     mut host: PlatformKeyHost<'_>,
 ) -> Typed {
@@ -65,16 +67,19 @@ pub(super) fn route(
     // Native text editing: apply committed text exactly once, keep IME
     // preedit outside the DOM value, and edit by grapheme boundaries.
     if let Some(focused) = state.focused_node {
-        let is_editable =
-            control_kind(state.view(), focused) == Some(ControlKind::TextInput) && !state.is_disabled(focused);
-        if is_editable {
-            let readonly = state.view().value(focused, "readonly").is_some();
+        let editable = {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            (control_kind(view, focused) == Some(ControlKind::TextInput) && !view.is_disabled(focused)).then(|| {
+                let readonly = view.value(focused, "readonly").is_some();
+                let purpose = crate::text_edit::element_text_input_purpose(view, focused);
+                (readonly, purpose)
+            })
+        };
+        if let Some((readonly, purpose)) = editable {
             let trigger_osk = keys.allow_gamepad_osk && !readonly && keyboard.submit && !keyboard.submit_from_keyboard;
             let field_step = if trigger_osk {
-                typed.open_osk = Some((
-                    focused,
-                    crate::text_edit::element_text_input_purpose(state.view(), focused),
-                ));
+                typed.open_osk = Some((focused, purpose));
                 let mut suppressed = keyboard.clone();
                 suppressed.submit = false;
                 suppressed.submit_activate = false;
@@ -83,6 +88,7 @@ pub(super) fn route(
                 std::borrow::Cow::Borrowed(keyboard)
             };
             typed.escape_consumed = field_input::keyboard(
+                world,
                 state,
                 focused,
                 field_step.as_ref(),
@@ -96,10 +102,11 @@ pub(super) fn route(
         }
     }
 
-    panels::keyboard(state, stream.as_deref_mut(), entity, keyboard);
-    if let Some((owner, value)) = split::keyboard(state, keyboard) {
-        let source = UIActionSource::new(state, owner);
+    panels::keyboard(world, state, stream.as_deref_mut(), entity, keyboard);
+    if let Some((owner, value)) = split::keyboard(world, state, keyboard) {
+        let source = UIActionSource::new(world, state, owner);
         push_number_input(
+            world,
             state,
             stream.as_deref_mut(),
             entity,
@@ -108,15 +115,29 @@ pub(super) fn route(
             modifiers,
             value,
         );
-        push_number_changed(state, stream.as_deref_mut(), entity, source, window, modifiers, value);
+        push_number_changed(
+            world,
+            state,
+            stream.as_deref_mut(),
+            entity,
+            source,
+            window,
+            modifiers,
+            value,
+        );
     }
 
     let step = keyboard.step.map(step_op_from_port);
     if let (Some(op), Some(focused)) = (step, state.focused_node) {
-        let is_slider = control_kind(state.view(), focused) == Some(ControlKind::Slider) && !state.is_disabled(focused);
-        if is_slider && let Some(value) = controls::step_slider_value(state, focused, op) {
-            let source = UIActionSource::new(state, focused);
+        let is_slider = {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            control_kind(view, focused) == Some(ControlKind::Slider) && !view.is_disabled(focused)
+        };
+        if is_slider && let Some(value) = controls::step_slider_value(world, state, focused, op) {
+            let source = UIActionSource::new(world, state, focused);
             push_number_input(
+                world,
                 state,
                 stream.as_deref_mut(),
                 entity,
@@ -125,12 +146,21 @@ pub(super) fn route(
                 modifiers,
                 value,
             );
-            push_number_changed(state, stream.as_deref_mut(), entity, source, window, modifiers, value);
+            push_number_changed(
+                world,
+                state,
+                stream.as_deref_mut(),
+                entity,
+                source,
+                window,
+                modifiers,
+                value,
+            );
         }
     }
 
-    let now = acacia_ui_mount::systems::clock_time_secs(keys.time, state.clock);
     select::keyboard(
+        world,
         state,
         stream.as_deref_mut(),
         entity,
@@ -138,26 +168,26 @@ pub(super) fn route(
         now,
         host.select_host.as_mut(),
     );
-    picker::keyboard(state, stream.as_deref_mut(), entity, keyboard);
+    picker::keyboard(world, state, stream.as_deref_mut(), entity, keyboard);
 
-    let jumped = collection::jump(state, stream.as_deref_mut(), entity, modifiers, step);
+    let jumped = collection::jump(world, state, stream.as_deref_mut(), entity, modifiers, step);
     if !jumped {
-        scrolling.keys(state, step);
+        scrolling.keys(world, state, step);
     }
 
     if let Some(navigation) = keys.navigating.filter(|moving| moving.canvas == entity) {
-        typed.navigated = navigate::apply(state, stream.as_deref_mut(), window, modifiers, navigation);
+        typed.navigated = navigate::apply(world, state, stream.as_deref_mut(), window, modifiers, navigation);
     }
 
     let previous_focus = state.focused_node;
-    if let Some(target) = command(state, stream, routed, keys, host.select_host.as_mut()) {
+    if let Some(target) = command(world, state, stream, routed, keys, host.select_host.as_mut()) {
         if state.focused_node != previous_focus {
             typed.navigated = true;
         }
         if keys.active_osk_canvas == Some(entity)
-            && let Some(osk_key) = state.view().value(target, "acacia-osk-key")
+            && let Some(osk_key) = state.value_at(world, target, "acacia-osk-key")
         {
-            typed.osk_key = Some(osk_key.to_owned());
+            typed.osk_key = Some(osk_key);
         }
     }
     typed
@@ -165,16 +195,30 @@ pub(super) fn route(
 
 /// Activate the focused element when the step asks for it.
 fn command(
+    world: &mut World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     keys: &Keys<'_>,
     select_host: Option<&mut super::super::select::SelectMenuHost<'_>>,
-) -> Option<u32> {
+) -> Option<Entity> {
     let (entity, window) = (routed.canvas, routed.window);
-    if let Some((target, key_modifiers)) = keyboard_target(state, keys.keyboard) {
-        let click = clicks_when_activated(state.view(), target);
-        activate_without_pointer(state, stream, entity, window, key_modifiers, target, click, select_host);
+    if let Some((target, key_modifiers)) = keyboard_target(world, state, keys.keyboard) {
+        let click = {
+            let views = UIWorldViews::new(world);
+            clicks_when_activated(views.tree(state), target)
+        };
+        activate_without_pointer(
+            world,
+            state,
+            stream,
+            entity,
+            window,
+            key_modifiers,
+            target,
+            click,
+            select_host,
+        );
         return Some(target);
     }
     None
@@ -184,7 +228,9 @@ fn command(
 /// context menu, or at the document when nothing is focused, then raise the
 /// menu the author gave it against it. No pointer asked: the facts name none
 /// and stand at the middle of the element's box.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn context_menu(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
@@ -194,10 +240,10 @@ pub(super) fn context_menu(
 ) {
     let target = state
         .focused_node
-        .filter(|&node| node_accepts_input(state, node))
-        .unwrap_or_else(|| state.view().root());
+        .filter(|&node| node_accepts_input(world, state, node))
+        .unwrap_or_else(|| state.root());
     let [window_x, window_y] = state
-        .layout_rect(target)
+        .layout_rect(world, target)
         .and_then(|rect| {
             window_position_from_canvas(
                 state,
@@ -221,6 +267,7 @@ pub(super) fn context_menu(
         click_count: 1,
     };
     acacia_ui_mount::systems::push_node_event(
+        world,
         stream.as_deref_mut(),
         state,
         routed.canvas,
@@ -230,5 +277,14 @@ pub(super) fn context_menu(
         routed.modifiers,
         UIActionPayloadData::Pointer(facts),
     );
-    super::super::popup::context_menu(state, stream, witness, routed.canvas, target, None, routed.modifiers);
+    super::super::popup::context_menu(
+        world,
+        state,
+        stream,
+        witness,
+        routed.canvas,
+        target,
+        None,
+        routed.modifiers,
+    );
 }

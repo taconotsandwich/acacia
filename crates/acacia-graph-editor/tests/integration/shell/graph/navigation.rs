@@ -9,7 +9,7 @@ fn canvas(app: &App, entity: acacia_core::Entity) -> [f32; 4] {
     let rect = acacia_ui_mount::presentation_element_rect(
         &app.world,
         document,
-        document.element_handle("graph-canvas").unwrap(),
+        document.element_handle(&app.world, "graph-canvas").unwrap(),
     )
     .unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
@@ -88,14 +88,14 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
         .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
-        .element_handle("graph-canvas")
+        .element_handle(&app.world, "graph-canvas")
         .unwrap();
     assert!(
         app.world
             .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .documents()
             .iter()
-            .any(|doc| doc.focused.get() == Some(canvas_id))
+            .any(|doc| doc.focused == Some(canvas_id))
     );
     assert!(
         thread
@@ -290,7 +290,7 @@ fn graph_minimap_viewport_moves_vertically_opposite_to_negative_pan_y() {
     let vp_rect = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let el = document.element_handle("graph-minimap-viewport").unwrap();
+        let el = document.element_handle(&app.world, "graph-minimap-viewport").unwrap();
         acacia_ui_mount::presentation_element_rect(&app.world, document, el).unwrap()
     };
     let at_zero = vp_rect(&app);

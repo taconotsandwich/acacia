@@ -3,7 +3,7 @@ fn inline_text_under_hidden_page_is_not_shaped_and_returns_when_shown() {
     let html = r#"
         <style>
             #page { display: none; }
-            #page.shown { display: block; }
+            #page.shown:not([hidden]) { display: block; }
             #text { display: block; width: 180px; }
         </style>
         <section id="page"><p id="text">A hidden practice page</p></section>
@@ -11,29 +11,23 @@ fn inline_text_under_hidden_page_is_not_shaped_and_returns_when_shown() {
     let (mut world, entity) = input_canvas(html, 640, 480);
     let page = node_index(&world, entity, "#page");
     let paragraph = node_index(&world, entity, "#text");
-    let text = canvas(&world, entity).dom().node(paragraph).children[0];
-    assert!(!canvas(&world, entity).shaped_text.contains_key(&text));
-    {
-        let state = world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
-        let element = state.element_handle("page").unwrap();
-        crate::set_presentation_class(state, element, "shown", true).unwrap();
-    }
+    let text = UIWorldViews::new(&world)
+        .tree(&canvas(&world, entity))
+        .children(paragraph)[0];
+    assert!(canvas(&world, entity).shaped_text(&world, text).is_none());
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        let element = state.element_handle(world, "page").unwrap();
+        crate::set_presentation_class(world, state, element, "shown", true).unwrap();
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
-    assert!(canvas(&world, entity).shaped_text[&text].width > 0.0);
-    {
-        let state = world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
-        state.live_node_mut(page).unwrap().set_visible(false);
-    }
+    assert!(canvas(&world, entity).shaped_text(&world, text).unwrap().width > 0.0);
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        state.set_hidden_slot(world, page, true);
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
-    assert!(!canvas(&world, entity).shaped_text.contains_key(&text));
+    assert!(canvas(&world, entity).shaped_text(&world, text).is_none());
 }
 
 #[test]
@@ -52,7 +46,7 @@ fn hidden_inline_span_does_not_take_space_but_visibility_hidden_does() {
     let state = canvas(&world, entity);
     let width = |selector| {
         let node = node_index(&world, entity, selector);
-        state.layout_rect(node).unwrap().width
+        state.layout_rect(&world, node).unwrap().width
     };
     assert_close(width("#actual"), width("#expected"), "hidden span width");
     assert!(width("#retained") > width("#expected"));
@@ -75,15 +69,15 @@ fn intrinsic_inline_text_sizes_and_centers_its_flex_item() {
     let button = node_index(&world, entity, "#button");
     {
         let state = canvas(&world, entity);
-        let title_box = state.layout_rect(title).unwrap();
+        let title_box = state.layout_rect(&world, title).unwrap();
         assert!(
             title_box.width > 50.0,
             "text must contribute intrinsic width: {title_box:?}"
         );
         assert_close(title_box.x + title_box.width * 0.5, 640.0, "title center");
-        let button_box = state.layout_rect(button).unwrap();
-        let text = state.dom().node(button).children[0];
-        let text_box = state.layout_rect(text).unwrap();
+        let button_box = state.layout_rect(&world, button).unwrap();
+        let text = UIWorldViews::new(&world).tree(&state).children(button)[0];
+        let text_box = state.layout_rect(&world, text).unwrap();
         assert_close(
             text_box.x + text_box.width * 0.5,
             button_box.x + button_box.width * 0.5,
@@ -95,23 +89,21 @@ fn intrinsic_inline_text_sizes_and_centers_its_flex_item() {
             "button text middle",
         );
     }
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        let element = state.element_handle("title").unwrap();
-        crate::set_presentation_text(state, element, "A LONGER MOMENT").unwrap();
-    }
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        let element = state.element_handle(world, "title").unwrap();
+        crate::set_presentation_text(world, state, element, "A LONGER MOMENT").unwrap();
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let state = canvas(&world, entity);
-    let title_box = state.layout_rect(title).unwrap();
+    let title_box = state.layout_rect(&world, title).unwrap();
     assert_close(
         title_box.x + title_box.width * 0.5,
         640.0,
         "changed title center",
     );
-    let text = state.dom().node(title).children[0];
-    let text_width = state.layout_rect(text).unwrap().width;
+    let text = UIWorldViews::new(&world).tree(&state).children(title)[0];
+    let text_width = state.layout_rect(&world, text).unwrap().width;
     assert!(
         title_box.width >= text_width && title_box.width - text_width < 1.0,
         "intrinsic width rounds outward to a pixel"
@@ -134,15 +126,17 @@ fn intrinsic_inline_text_preserves_block_alignment_and_constrained_wrapping() {
     let block = node_index(&world, entity, "#block");
     let wrapped = node_index(&world, entity, "#wrapped");
     let state = canvas(&world, entity);
-    let block_text = state.dom().node(block).children[0];
-    let rect = state.layout_rect(block_text).unwrap();
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
+    let block_text = view.children(block)[0];
+    let rect = state.layout_rect(&world, block_text).unwrap();
     assert_close(
         rect.x + rect.width * 0.5,
-        state.layout_rect(block).unwrap().x + 90.0,
+        state.layout_rect(&world, block).unwrap().x + 90.0,
         "block text center",
     );
-    let wrapped_text = state.dom().node(wrapped).children[0];
-    let shaped = state.shaped_text.get(&wrapped_text).unwrap();
+    let wrapped_text = view.children(wrapped)[0];
+    let shaped = view.shaped_text(wrapped_text).unwrap();
     assert!(
         shaped.lines.len() > 1,
         "max-content measurement must not disable wrapping"
@@ -153,7 +147,7 @@ fn intrinsic_inline_text_preserves_block_alignment_and_constrained_wrapping() {
         shaped.width
     );
     assert_close(
-        state.layout_rect(wrapped).unwrap().height,
+        state.layout_rect(&world, wrapped).unwrap().height,
         shaped.height,
         "wrapped intrinsic height",
     );
@@ -176,11 +170,13 @@ fn intrinsic_inline_text_stretches_across_column_flex_content() {
     "#;
     let (world, entity) = input_canvas(html, 640, 480);
     let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     for (selector, fraction) in [("#center", 0.5), ("#right", 1.0), ("#reverse", 1.0)] {
         let owner = node_index(&world, entity, selector);
-        let text = state.dom().node(owner).children[0];
-        let owner_rect = state.layout_rect(owner).unwrap();
-        let text_rect = state.layout_rect(text).unwrap();
+        let text = view.children(owner)[0];
+        let owner_rect = state.layout_rect(&world, owner).unwrap();
+        let text_rect = state.layout_rect(&world, text).unwrap();
         assert_close(
             text_rect.x + text_rect.width * fraction,
             owner_rect.x + owner_rect.width * fraction,
@@ -206,11 +202,13 @@ fn intrinsic_inline_text_keeps_explicit_column_item_alignment() {
     "#;
     let (world, entity) = input_canvas(html, 640, 480);
     let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     for (selector, fraction) in [("#start", 0.0), ("#center", 0.5), ("#end", 1.0)] {
         let owner = node_index(&world, entity, selector);
-        let text = state.dom().node(owner).children[0];
-        let owner_rect = state.layout_rect(owner).unwrap();
-        let text_rect = state.layout_rect(text).unwrap();
+        let text = view.children(owner)[0];
+        let owner_rect = state.layout_rect(&world, owner).unwrap();
+        let text_rect = state.layout_rect(&world, text).unwrap();
         assert!(
             !state.inline_layout.contexts.contains_key(&owner),
             "flex container must not establish an inline formatting context"
@@ -243,11 +241,13 @@ fn intrinsic_inline_text_aligns_within_its_grid_track() {
     "#;
     let (world, entity) = input_canvas(html, 640, 480);
     let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     for (selector, fraction) in [("#center", 0.5), ("#right", 1.0)] {
         let owner = node_index(&world, entity, selector);
-        let text = state.dom().node(owner).children[0];
-        let owner_rect = state.layout_rect(owner).unwrap();
-        let text_rect = state.layout_rect(text).unwrap();
+        let text = view.children(owner)[0];
+        let owner_rect = state.layout_rect(&world, owner).unwrap();
+        let text_rect = state.layout_rect(&world, text).unwrap();
         assert_close(
             text_rect.x + text_rect.width * fraction,
             owner_rect.x + 120.0 * fraction,
@@ -270,21 +270,23 @@ fn intrinsic_inline_text_sizes_auto_width_column_and_grid_owners() {
     let (mut world, entity) = input_canvas(html, 640, 480);
     for updated in [false, true] {
         if updated {
-            let store = world.resource_mut::<UIDocumentStore>();
-            let state = store.get_mut(entity).unwrap();
-            for id in ["column", "grid"] {
-                let element = state.element_handle(id).unwrap();
-                crate::set_presentation_text(state, element, "LONGER INTRINSIC TEXT").unwrap();
-            }
+            crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+                for id in ["column", "grid"] {
+                    let element = state.element_handle(world, id).unwrap();
+                    crate::set_presentation_text(world, state, element, "LONGER INTRINSIC TEXT").unwrap();
+                }
+            });
             ui_style_resolution_system(&mut world);
             ui_layout_system(&mut world);
         }
         let state = canvas(&world, entity);
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&state);
         for selector in ["#column", "#grid"] {
             let owner = node_index(&world, entity, selector);
-            let text = state.dom().node(owner).children[0];
-            let owner_rect = state.layout_rect(owner).unwrap();
-            let text_rect = state.layout_rect(text).unwrap();
+            let text = view.children(owner)[0];
+            let owner_rect = state.layout_rect(&world, owner).unwrap();
+            let text_rect = state.layout_rect(&world, text).unwrap();
             assert!(text_rect.width > 20.0);
             assert!(
                 owner_rect.width >= text_rect.width && owner_rect.width - text_rect.width < 1.0,
@@ -318,12 +320,10 @@ fn shrink_to_fit_blocks_with_text_are_as_wide_as_the_text() {
         <div id="tip" popover="manual">No projects yet</div>
     "#;
     let (mut world, entity) = input_canvas(html, 800, 600);
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        let tip = state.element_handle("tip").unwrap();
-        assert!(crate::try_presentation_open_popup(state, None, entity, tip, None).unwrap());
-    }
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        let tip = state.element_handle(world, "tip").unwrap();
+        assert!(crate::try_presentation_open_popup(world, state, None, entity, tip, None).unwrap());
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     crate::systems::popup::ui_popup_placement_system(&mut world);
@@ -331,7 +331,7 @@ fn shrink_to_fit_blocks_with_text_are_as_wide_as_the_text() {
     let state = canvas(&world, entity);
     let width = |selector| {
         let node = node_index(&world, entity, selector);
-        state.layout_rect(node).unwrap().width
+        state.layout_rect(&world, node).unwrap().width
     };
     let text = width("#reference");
     assert!(text > 50.0 && text < 400.0, "the text has a width of its own: {text}");

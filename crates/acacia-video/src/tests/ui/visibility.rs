@@ -6,34 +6,29 @@ use acacia_app::Time;
 use acacia_ui_style::Display;
 use acacia_window::{WindowId, WindowState, Windows};
 
-/// `(canvas, panel, screen)` for the document these tests share: the `<html>`
-/// root at [`DomTree::root`], its `<body>`, one panel, and a `<video>` leaf
-/// inside it.
+/// `(world, canvas_entity, screen)` for the document these tests share: the
+/// `<html>` root, its `<body>`, one panel, and a `<video>` leaf inside it.
 ///
 /// Every box is stated in pixels so zero-area boxes are requested explicitly.
-fn visibility_canvas(extra_css: &str) -> (acacia_ui_mount::MountedUIInstance, usize, usize) {
+fn visibility_canvas(extra_css: &str) -> (World, acacia_core::Entity, acacia_core::Entity) {
     let markup = format!(
         "<style>html, body {{ margin: 0; padding: 0; }} html {{ width: 960px; height: 540px; }} \
          #panel {{ width: 200px; height: 100px; }} video {{ width: 100px; height: 50px; }} {extra_css}</style>\
          <div id=\"panel\"><Video /></div>"
     );
-    let mut canvas = build_canvas(&markup);
+    let mut world = World::new();
+    world.insert_resource(UIDocumentStore::new());
+    let entity = world.spawn();
+    let mut canvas = build_canvas(&mut world, entity, &markup);
     acacia_ui_mount::systems::style::resolve_styles_for_canvas(
+        &mut world,
         &mut canvas,
         acacia_ui_mount::MediaEnvironment::default(),
         0.0,
     );
-    let screen = canvas
-        .live_nodes()
-        .find(|node| node.node().tag == VIDEO_TAG)
-        .expect("video node")
-        .index() as usize;
-    let panel = canvas
-        .view()
-        .live_node(screen as u32)
-        .and_then(|node| node.parent())
-        .expect("panel") as usize;
-    (canvas, panel, screen)
+    let screen = video_index(&world, &canvas);
+    world.resource_mut::<UIDocumentStore>().insert(entity, canvas);
+    (world, entity, screen)
 }
 
 /// Lay the canvas out the way the engine does, on a 960 by 540 primary window
@@ -42,56 +37,53 @@ fn visibility_canvas(extra_css: &str) -> (acacia_ui_mount::MountedUIInstance, us
 /// without fonts. The canvas arrives with a taffy tree and no computed layout
 /// at all, which is what the policy's own unlaid-document rule is about, so
 /// laying it out is opt-in here.
-fn lay_out(canvas: acacia_ui_mount::MountedUIInstance) -> acacia_ui_mount::MountedUIInstance {
-    let mut world = World::new();
+fn lay_out(world: &mut World) {
     world.insert_resource(WindowState {
         width: 960,
         height: 540,
         ..WindowState::default()
     });
     world.insert_resource(acacia_text::FontSystem::new());
-    world.insert_resource(UIDocumentStore::new());
-    let entity = world.spawn();
-    world.resource_mut::<UIDocumentStore>().insert(entity, canvas);
-    acacia_ui_mount::systems::layout::ui_layout_system(&mut world);
-    world
-        .resource_mut::<UIDocumentStore>()
-        .remove(entity)
-        .expect("laid-out canvas")
+    acacia_ui_mount::systems::layout::ui_layout_system(world);
 }
 
-fn is_visible(canvas: &acacia_ui_mount::MountedUIInstance, index: usize) -> bool {
-    canvas
-        .picture_is_visible(canvas.identify(index as u32), None)
-        .expect("live element")
+fn is_visible(world: &World, entity: acacia_core::Entity, screen: acacia_core::Entity) -> bool {
+    let store = world.resource::<UIDocumentStore>();
+    let canvas = store.get(entity).expect("canvas");
+    canvas.picture_is_visible(world, screen, None).expect("live element")
 }
 
 #[test]
 fn a_laid_out_element_with_a_box_is_visible() {
-    let (canvas, _panel, screen) = visibility_canvas("");
-    let canvas = lay_out(canvas);
-    assert!(is_visible(&canvas, screen));
+    let (mut world, entity, screen) = visibility_canvas("");
+    lay_out(&mut world);
+    assert!(is_visible(&world, entity, screen));
 }
 
 #[test]
 fn display_none_on_the_element_hides_it() {
-    let (canvas, _panel, screen) = visibility_canvas("video { display: none; }");
-    let canvas = lay_out(canvas);
-    assert!(!is_visible(&canvas, screen));
+    let (mut world, entity, screen) = visibility_canvas("video { display: none; }");
+    lay_out(&mut world);
+    assert!(!is_visible(&world, entity, screen));
 }
 
 /// `display` does not inherit, so the element's own computed value says nothing
 /// about its ancestors and the walk is what finds this.
 #[test]
 fn display_none_on_an_ancestor_hides_it() {
-    let (canvas, _panel, screen) = visibility_canvas("#panel { display: none; }");
-    let canvas = lay_out(canvas);
+    let (mut world, entity, screen) = visibility_canvas("#panel { display: none; }");
+    lay_out(&mut world);
     assert_eq!(
-        canvas.style(screen as u32).display,
+        world
+            .resource::<UIDocumentStore>()
+            .get(entity)
+            .expect("canvas")
+            .style(&world, screen)
+            .display,
         Display::Inline,
         "the element's own value is untouched, which is the point"
     );
-    assert!(!is_visible(&canvas, screen));
+    assert!(!is_visible(&world, entity, screen));
 }
 
 /// `visibility` does inherit -- the cascade copies it down -- so the element's
@@ -99,16 +91,16 @@ fn display_none_on_an_ancestor_hides_it() {
 /// walk.
 #[test]
 fn visibility_hidden_hides_it() {
-    let (canvas, _panel, screen) = visibility_canvas("video { visibility: hidden; }");
-    let canvas = lay_out(canvas);
-    assert!(!is_visible(&canvas, screen));
+    let (mut world, entity, screen) = visibility_canvas("video { visibility: hidden; }");
+    lay_out(&mut world);
+    assert!(!is_visible(&world, entity, screen));
 }
 
 #[test]
 fn zero_opacity_on_the_element_hides_it() {
-    let (canvas, _panel, screen) = visibility_canvas("video { opacity: 0; }");
-    let canvas = lay_out(canvas);
-    assert!(!is_visible(&canvas, screen));
+    let (mut world, entity, screen) = visibility_canvas("video { opacity: 0; }");
+    lay_out(&mut world);
+    assert!(!is_visible(&world, entity, screen));
 }
 
 /// Opacity does not compose down the tree in this engine: each node's geometry
@@ -116,48 +108,48 @@ fn zero_opacity_on_the_element_hides_it() {
 /// opaque. Reading it as CSS does would blank a video that is being drawn.
 #[test]
 fn zero_opacity_on_an_ancestor_does_not_hide_it() {
-    let (canvas, _panel, screen) = visibility_canvas("#panel { opacity: 0; }");
-    let canvas = lay_out(canvas);
-    assert!(is_visible(&canvas, screen));
+    let (mut world, entity, screen) = visibility_canvas("#panel { opacity: 0; }");
+    lay_out(&mut world);
+    assert!(is_visible(&world, entity, screen));
 }
 
 #[test]
 fn an_empty_box_hides_it() {
-    let (canvas, _panel, screen) = visibility_canvas("video { width: 0px; height: 50px; }");
-    let canvas = lay_out(canvas);
-    assert!(!is_visible(&canvas, screen));
+    let (mut world, entity, screen) = visibility_canvas("video { width: 0px; height: 50px; }");
+    lay_out(&mut world);
+    assert!(!is_visible(&world, entity, screen));
 }
 
 #[test]
 fn a_box_an_overflow_hidden_ancestor_does_not_reach_is_hidden() {
-    let (canvas, _panel, screen) =
+    let (mut world, entity, screen) =
         visibility_canvas("#panel { overflow: hidden; } video { position: absolute; left: 300px; top: 0px; }");
-    let canvas = lay_out(canvas);
-    assert!(!is_visible(&canvas, screen));
+    lay_out(&mut world);
+    assert!(!is_visible(&world, entity, screen));
 }
 
 /// Touching edges do not overlap: a box flush against the clip's right edge
 /// shows a zero-width sliver, which is no picture.
 #[test]
 fn a_box_flush_against_the_clip_edge_shows_nothing() {
-    let (canvas, _panel, screen) =
+    let (mut world, entity, screen) =
         visibility_canvas("#panel { overflow: hidden; } video { position: absolute; left: 200px; top: 0px; }");
-    let canvas = lay_out(canvas);
-    assert!(!is_visible(&canvas, screen));
+    lay_out(&mut world);
+    assert!(!is_visible(&world, entity, screen));
 
-    let (canvas, _panel, screen) =
+    let (mut world, entity, screen) =
         visibility_canvas("#panel { overflow: hidden; } video { position: absolute; left: 199px; top: 0px; }");
-    let canvas = lay_out(canvas);
-    assert!(is_visible(&canvas, screen), "one pixel of it is on screen");
+    lay_out(&mut world);
+    assert!(is_visible(&world, entity, screen), "one pixel of it is on screen");
 }
 
 /// The mounted painter clips scroll containers on their used overflow axes.
 #[test]
 fn overflow_scroll_clips_offscreen_pictures() {
-    let (canvas, _panel, screen) =
+    let (mut world, entity, screen) =
         visibility_canvas("#panel { overflow: scroll; } video { position: absolute; left: 300px; top: 0px; }");
-    let canvas = lay_out(canvas);
-    assert!(!is_visible(&canvas, screen));
+    lay_out(&mut world);
+    assert!(!is_visible(&world, entity, screen));
 }
 
 /// The root's box is the outermost clip whether or not it says so, and reaching
@@ -165,13 +157,13 @@ fn overflow_scroll_clips_offscreen_pictures() {
 /// panel that is itself off the canvas.
 #[test]
 fn a_box_outside_the_canvas_is_hidden() {
-    let (canvas, _panel, screen) = visibility_canvas("#panel { position: absolute; left: 1000px; top: 0px; }");
-    let canvas = lay_out(canvas);
-    assert!(!is_visible(&canvas, screen));
+    let (mut world, entity, screen) = visibility_canvas("#panel { position: absolute; left: 1000px; top: 0px; }");
+    lay_out(&mut world);
+    assert!(!is_visible(&world, entity, screen));
 
-    let (canvas, _panel, screen) = visibility_canvas("#panel { position: absolute; left: 900px; top: 0px; }");
-    let canvas = lay_out(canvas);
-    assert!(is_visible(&canvas, screen), "60 pixels of it are on screen");
+    let (mut world, entity, screen) = visibility_canvas("#panel { position: absolute; left: 900px; top: 0px; }");
+    lay_out(&mut world);
+    assert!(is_visible(&world, entity, screen), "60 pixels of it are on screen");
 }
 
 /// Layout runs earlier in the frame than the presenter does, but a document
@@ -180,39 +172,47 @@ fn a_box_outside_the_canvas_is_hidden() {
 /// and the styles still answer.
 #[test]
 fn a_document_that_has_not_been_laid_out_is_visible() {
-    let (canvas, _panel, screen) = visibility_canvas("");
-    assert!(is_visible(&canvas, screen), "no layout, no geometry answer");
+    let (world, entity, screen) = visibility_canvas("");
+    assert!(is_visible(&world, entity, screen), "no layout, no geometry answer");
 
-    let (canvas, _panel, screen) = visibility_canvas("video { display: none; }");
-    assert!(!is_visible(&canvas, screen), "the styles still answer");
+    let (world, entity, screen) = visibility_canvas("video { display: none; }");
+    assert!(!is_visible(&world, entity, screen), "the styles still answer");
 }
 
 #[test]
 fn a_minimized_window_hides_the_surface() {
-    let (canvas, _panel, screen) = visibility_canvas("");
-    let canvas = lay_out(canvas);
+    let (mut world, entity, screen) = visibility_canvas("");
+    lay_out(&mut world);
     let windows = Windows::from_primary(WindowState {
         minimized: true,
         ..WindowState::default()
     });
-    assert!(!canvas
-        .picture_is_visible(canvas.identify(screen as u32), Some(&windows))
-        .expect("live element"));
+    let store = world.resource::<UIDocumentStore>();
+    let canvas = store.get(entity).expect("canvas");
+    assert!(
+        !canvas
+            .picture_is_visible(&world, screen, Some(&windows))
+            .expect("live element")
+    );
 }
 
 /// An unfocused window is not hidden. It is still on screen, and a cutscene
 /// behind a chat overlay is still playing.
 #[test]
 fn an_unfocused_window_does_not_hide_the_surface() {
-    let (canvas, _panel, screen) = visibility_canvas("");
-    let canvas = lay_out(canvas);
+    let (mut world, entity, screen) = visibility_canvas("");
+    lay_out(&mut world);
     let windows = Windows::from_primary(WindowState {
         focused: false,
         ..WindowState::default()
     });
-    assert!(canvas
-        .picture_is_visible(canvas.identify(screen as u32), Some(&windows))
-        .expect("live element"));
+    let store = world.resource::<UIDocumentStore>();
+    let canvas = store.get(entity).expect("canvas");
+    assert!(
+        canvas
+            .picture_is_visible(&world, screen, Some(&windows))
+            .expect("live element")
+    );
 }
 
 /// Every unknown resolves to visible, including a window the resource does not
@@ -220,16 +220,24 @@ fn an_unfocused_window_does_not_hide_the_surface() {
 /// freezes a picture somebody is looking at.
 #[test]
 fn a_window_the_resource_does_not_name_is_visible() {
-    let (canvas, _panel, screen) = visibility_canvas("");
-    let mut canvas = lay_out(canvas);
-    canvas.target_window = WindowId(7);
+    let (mut world, entity, screen) = visibility_canvas("");
+    lay_out(&mut world);
+    world
+        .resource_mut::<UIDocumentStore>()
+        .get_mut(entity)
+        .expect("canvas")
+        .target_window = WindowId(7);
     let windows = Windows::from_primary(WindowState {
         minimized: true,
         ..WindowState::default()
     });
-    assert!(canvas
-        .picture_is_visible(canvas.identify(screen as u32), Some(&windows))
-        .expect("live element"));
+    let store = world.resource::<UIDocumentStore>();
+    let canvas = store.get(entity).expect("canvas");
+    assert!(
+        canvas
+            .picture_is_visible(&world, screen, Some(&windows))
+            .expect("live element")
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -258,15 +266,17 @@ fn settle(world: &mut World, condition: impl Fn(&World) -> bool) {
 
 /// Say whether the `<video>` element is drawn, the way the cascade would.
 fn hide_video(world: &mut World, entity: acacia_core::Entity, hidden: bool) {
-    let store = world.resource_mut::<UIDocumentStore>();
-    let canvas = store.get_mut(entity).expect("canvas");
-    let index = video_index(canvas);
-    canvas.live_node_mut(index).expect("live video").set_visible(!hidden);
-    acacia_ui_mount::systems::style::resolve_styles_for_canvas(
-        canvas,
-        acacia_ui_mount::MediaEnvironment::default(),
-        0.0,
-    );
+    UIDocumentStore::with_instance_mut(world, entity, |world, canvas| {
+        let index = video_index(world, canvas);
+        canvas.set_hidden_slot(world, index, hidden);
+        acacia_ui_mount::systems::style::resolve_styles_for_canvas(
+            world,
+            canvas,
+            acacia_ui_mount::MediaEnvironment::default(),
+            0.0,
+        );
+    })
+    .expect("canvas");
 }
 
 /// A world holding one autoplaying `<video>`, with a clock to drive it.

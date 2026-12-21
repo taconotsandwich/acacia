@@ -164,8 +164,7 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
     use acacia_editor_rs::native::{HostRequest, PresentationOperation, PresentationUIEvent};
     use acacia_editor_rs::ui::{
         UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult, UIDocumentInstanceId,
-        UIElementId, UIMessage, UIMessageRootKind, UIMessageWriter, UIPresentationCommandData, UIPropertyId,
-        UIPropertyValueData,
+        UIMessage, UIMessageRootKind, UIMessageWriter, UIPresentationCommandData, UIPropertyId, UIPropertyValueData,
     };
     use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, json};
 
@@ -192,11 +191,11 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
                     }
                 };
                 let slot = u64::try_from(index).unwrap() + 1;
-                UICommandResultValue::new(UICommandResultValueData::Element(UIElementId::new(slot, 1)))
+                UICommandResultValue::new(UICommandResultValueData::Element((1_u64 << 32) | slot))
             }
             UIPresentationCommandData::WriteControlProperty(set) if set.property == UIPropertyId::TEXT => {
                 if let Ok(UIPropertyValueData::String(text)) = set.value.data() {
-                    let index = usize::try_from(set.element.slot).unwrap() - 1;
+                    let index = usize::try_from(set.element as u32).unwrap() - 1;
                     if refused.as_ref() == Some(&elements[index]) {
                         return Err(format!("Refused '{}'", elements[index]));
                     }

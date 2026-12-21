@@ -136,7 +136,9 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
             let store = app.world.resource::<UIDocumentStore>();
             let document = store.get(entity).unwrap();
             assert_eq!(
-                document.style(document.resolve(painted).unwrap()).opacity,
+                document
+                    .style(&app.world, document.resolve(&app.world, painted).unwrap())
+                    .opacity,
                 opacity,
                 "{port} {local}"
             );
@@ -154,7 +156,10 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
     let border = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        document.style(document.resolve(dot).unwrap()).border_color.top
+        document
+            .style(&app.world, document.resolve(&app.world, dot).unwrap())
+            .border_color
+            .top
     };
     let rejected = border(&app);
     assert!(rejected.r > 0.9 && rejected.g < 0.5, "{rejected:?}");
@@ -174,7 +179,7 @@ fn graph_port_dots_and_nodes_paint_their_border_ring() {
         let element = item(app, entity, "graph-items", &key, local);
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let style = document.style(document.resolve(element).unwrap());
+        let style = document.style(&app.world, document.resolve(&app.world, element).unwrap());
         (
             format!("{:?}", style.border_width.left),
             format!("{:?}", style.border_style.left),
@@ -276,7 +281,6 @@ fn graph_tab_passes_over_checkboxes_and_dropdowns() {
             .find(|document| document.canvas == entity)
             .unwrap()
             .focused
-            .get()
     };
     let first = point(&app, entity, &format!("property:{SOURCE}:position"), "graph-property-0");
     let tab = |app: &mut App| viewport::keys(app, &[("Tab", true), ("Tab", false)]);
@@ -284,7 +288,7 @@ fn graph_tab_passes_over_checkboxes_and_dropdowns() {
         viewport::keys(app, &[("ShiftLeft", true), ("Tab", true)]);
         viewport::keys(app, &[("Tab", false), ("ShiftLeft", false)]);
     };
-    let left_the_property = |landed: Option<acacia_ui_api::UIElementId>| {
+    let left_the_property = |landed: Option<acacia_core::Entity>| {
         landed.is_some_and(|element| !channels.contains(&element) && !skipped.contains(&element))
     };
     click_at(&mut app, first);
@@ -339,7 +343,7 @@ fn graph_slider_drag_cancels_when_canvas_collapses_vertically() {
         let canvas = acacia_ui_mount::presentation_element_rect(
             &app.world,
             document,
-            document.element_handle("graph-canvas").unwrap(),
+            document.element_handle(&app.world, "graph-canvas").unwrap(),
         )
         .unwrap();
         assert!(canvas.width.get() > 0.0 && canvas.height.get() <= 0.0, "{canvas:?}");
@@ -473,7 +477,11 @@ fn graph_point_plane_scales_vertical_point_position_by_plane_height() {
     run_until_idle(&mut app);
     let plane_el = {
         let store = app.world.resource::<UIDocumentStore>();
-        store.get(entity).unwrap().element_handle("graph-point-plane").unwrap()
+        store
+            .get(entity)
+            .unwrap()
+            .element_handle(&app.world, "graph-point-plane")
+            .unwrap()
     };
     let plane_rect = rect(&app, entity, plane_el);
     let point_el = item(&app, entity, "graph-plane-points", "0", "graph-plane-point");
@@ -499,7 +507,7 @@ fn graph_minimap_avoids_default_column_nodes_and_fits_its_own_box() {
     run_until_idle(&mut app);
     let element_id = |name: &str| {
         let store = app.world.resource::<UIDocumentStore>();
-        store.get(entity).unwrap().element_handle(name).unwrap()
+        store.get(entity).unwrap().element_handle(&app.world, name).unwrap()
     };
     let minimap = rect(&app, entity, element_id("graph-minimap"));
     assert_eq!([minimap[2], minimap[3]], [96.0, 64.0], "{minimap:?}");

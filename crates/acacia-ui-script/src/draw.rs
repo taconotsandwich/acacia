@@ -1,6 +1,8 @@
 //! Replacing a `<canvas>` element's draw list from its wire records.
 
 use acacia_core::Color;
+use acacia_ecs::World;
+use acacia_events::u64_to_entity;
 use acacia_ui_api::{UICommandDrawList, UICommandError, UIDrawRecord};
 
 use super::arena::arena_slice;
@@ -9,6 +11,7 @@ use acacia_ui_mount::MountedUIInstance;
 use acacia_ui_mount::presentation::{UIDrawItem, replace_presentation_draw_list};
 
 pub(super) fn replace(
+    world: &mut World,
     state: &mut MountedUIInstance,
     args: UICommandDrawList,
     arena: &[u8],
@@ -18,7 +21,7 @@ pub(super) fn replace(
         .into_iter()
         .map(|record| item(record, arena))
         .collect::<Result<Vec<_>, _>>()?;
-    replace_presentation_draw_list(state, args.element, items)
+    replace_presentation_draw_list(world, state, u64_to_entity(args.element), items)
 }
 
 fn item(record: UIDrawRecord, arena: &[u8]) -> Result<UIDrawItem, UICommandError> {

@@ -69,8 +69,9 @@ fn a_popup_leaves_its_authored_ancestors_transform_when_it_enters_the_layer() {
     let anchor = node_index(&world, entity, "#anchor");
     let menu = open_menu(&mut world, entity, UIPopupAnchor::Element(anchor));
     let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
     let rect = acacia_ui_mount::systems::coordinates::absolute_layout_rect(
-        state.view(),
+        views.tree(&state),
         &state.layout_tree,
         &state.inline_layout,
         menu,
@@ -80,7 +81,7 @@ fn a_popup_leaves_its_authored_ancestors_transform_when_it_enters_the_layer() {
         [rect.x, rect.y, rect.width, rect.height],
         [80.0, 110.0, 60.0, 30.0]
     );
-    assert_eq!(hit_test_canvas_at(&state, [90.0, 120.0]), Some(menu));
+    assert_eq!(hit_test_canvas_at(&world, &state, [90.0, 120.0]), Some(menu));
     assert_eq!(drawn(&world, MENU).1, [80.0, 110.0]);
 }
 
@@ -126,7 +127,7 @@ fn an_open_popup_is_hit_before_the_boxes_it_covers() {
     let cover = node_index(&world, entity, "#cover");
 
     assert_eq!(
-        hit_test_canvas_at(&canvas(&world, entity), [100.0, 120.0]),
+        hit_test_canvas_at(&world, &canvas(&world, entity), [100.0, 120.0]),
         Some(cover),
         "closed, nothing of the popup is there: the point is 80 pixels below \
          the column that holds it and clipped out of it besides"
@@ -136,13 +137,13 @@ fn an_open_popup_is_hit_before_the_boxes_it_covers() {
     let menu = open_menu(&mut world, entity, UIPopupAnchor::Element(anchor));
 
     assert_eq!(
-        hit_test_canvas_at(&canvas(&world, entity), [100.0, 120.0]),
+        hit_test_canvas_at(&world, &canvas(&world, entity), [100.0, 120.0]),
         Some(menu),
         "open, the popup is over the box that covers it and outside the clip \
          it was written inside, so the pointer reaches it"
     );
     assert_eq!(
-        hit_test_canvas_at(&canvas(&world, entity), [100.0, 20.0]),
+        hit_test_canvas_at(&world, &canvas(&world, entity), [100.0, 20.0]),
         Some(cover),
         "and the place it used to be is the document's again"
     );
@@ -202,13 +203,9 @@ fn a_popup_inside_a_subtree_the_document_took_away_is_not_shown() {
     let menu = open_menu(&mut world, entity, UIPopupAnchor::Element(anchor));
     let column = node_index(&world, entity, "#column");
 
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .expect("the canvas is mounted")
-        .live_node_mut(column)
-        .unwrap()
-        .set_visible(false);
+    with_canvas_mut(&mut world, entity, |world, state| {
+        state.set_hidden_slot(world, column, true);
+    });
     popup_frame(&mut world);
 
     assert!(
@@ -218,7 +215,7 @@ fn a_popup_inside_a_subtree_the_document_took_away_is_not_shown() {
          opened inside it with it"
     );
     assert_ne!(
-        hit_test_canvas_at(&canvas(&world, entity), [100.0, 120.0]),
+        hit_test_canvas_at(&world, &canvas(&world, entity), [100.0, 120.0]),
         Some(menu),
         "and what is not drawn is not pointed at"
     );
@@ -239,13 +236,11 @@ fn modal_dialog_draws_backdrop_behind_dialog_and_above_document() {
         <dialog id="hidden-bd"></dialog>
     </body></html>"#;
     let (mut world, entity) = input_canvas(html, 200, 100);
-    let dlg_id = canvas(&world, entity).element_handle("dlg").unwrap();
-    let hidden_id = canvas(&world, entity).element_handle("hidden-bd").unwrap();
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        acacia_ui_mount::try_presentation_open_modal(state, None, entity, dlg_id, None).unwrap();
-    }
+    let dlg_id = canvas(&world, entity).element_handle(&world, "dlg").unwrap();
+    let hidden_id = canvas(&world, entity).element_handle(&world, "hidden-bd").unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
+        acacia_ui_mount::try_presentation_open_modal(world, state, None, entity, dlg_id, None).unwrap();
+    });
     popup_frame(&mut world);
 
     let (page_idx, _) = drawn(&world, [120.0, 50.0]);
@@ -258,24 +253,20 @@ fn modal_dialog_draws_backdrop_behind_dialog_and_above_document() {
     assert!((backdrop_rect.color[0] - 1.0).abs() < 1e-3 && (backdrop_rect.color[3] - 0.5).abs() < 1e-3);
 
     // Non-modal dialog draws no backdrop.
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        let dlg = state.resolve(dlg_id).unwrap();
-        state.close_popup(dlg);
-        acacia_ui_mount::try_presentation_open_popup(state, None, entity, dlg_id, None).unwrap();
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        let dlg = state.resolve(world, dlg_id).unwrap();
+        state.close_popup(world, dlg);
+        acacia_ui_mount::try_presentation_open_popup(world, state, None, entity, dlg_id, None).unwrap();
+    });
     popup_frame(&mut world);
     assert!(!was_drawn(&world, [200.0, 100.0]), "non-modal dialog has no backdrop");
 
     // `::backdrop { display: none; }` suppresses drawing.
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        let dlg = state.resolve(dlg_id).unwrap();
-        state.close_popup(dlg);
-        acacia_ui_mount::try_presentation_open_modal(state, None, entity, hidden_id, None).unwrap();
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        let dlg = state.resolve(world, dlg_id).unwrap();
+        state.close_popup(world, dlg);
+        acacia_ui_mount::try_presentation_open_modal(world, state, None, entity, hidden_id, None).unwrap();
+    });
     popup_frame(&mut world);
     assert!(!was_drawn(&world, [200.0, 100.0]), "display:none backdrop is not drawn");
 }

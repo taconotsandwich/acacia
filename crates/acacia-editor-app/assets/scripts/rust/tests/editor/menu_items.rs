@@ -182,7 +182,7 @@ fn managed_menu_shows_without_commands_and_create_ends_on_its_header() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let title = document.element_handle("menu-managed-open").unwrap();
+        let title = document.element_handle(&app.world, "menu-managed-open").unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, title).unwrap();
         assert!(rect.width.get() > 0.0, "the Managed title shows");
     }
@@ -191,9 +191,13 @@ fn managed_menu_shows_without_commands_and_create_ends_on_its_header() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let popup = document
-            .resolve(document.element_handle("menu-managed").unwrap())
+            .resolve(&app.world, document.element_handle(&app.world, "menu-managed").unwrap())
             .unwrap();
-        assert!(document.view().is_open_popup(popup));
+        assert!(
+            acacia_ui_mount::UIWorldViews::new(&app.world)
+                .tree(document)
+                .is_open_popup(popup)
+        );
     }
     assert_eq!(
         labels(&menu(&app, "menu-node-create").unwrap()),

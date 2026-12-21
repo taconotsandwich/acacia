@@ -1,6 +1,7 @@
 //! Queries whether an authored `!important` rule currently governs a target
 //! property on an element so CSS `@keyframes` yields to `Author !important`.
 
+use acacia_core::Entity;
 use acacia_ui_api::UIPropertyId;
 
 use crate::cascade::StyleContext;
@@ -27,7 +28,7 @@ fn declaration_targets_property(
 /// `style="... !important"` declaration targeting the specified property.
 pub fn has_important_author_declaration(
     dom: &dyn DomAccess,
-    node_index: u32,
+    node_index: Entity,
     stylesheets: &[Stylesheet],
     scope: StyleContext<'_>,
     property: Option<UIPropertyId>,

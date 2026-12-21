@@ -5,16 +5,21 @@ fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let dialog = document
-        .resolve(document.element_handle("command-palette-dialog").unwrap())
+        .resolve(
+            &app.world,
+            document.element_handle(&app.world, "command-palette-dialog").unwrap(),
+        )
         .unwrap();
-    document.view().is_open_popup(dialog)
+    acacia_ui_mount::UIWorldViews::new(&app.world)
+        .tree(document)
+        .is_open_popup(dialog)
 }
 
 fn input_source(app: &App, entity: acacia_core::Entity) -> acacia_ui_mount::UIActionSource {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let input = document.element_handle("command-palette-input").unwrap();
-    acacia_ui_mount::UIActionSource::new(document, document.resolve(input).unwrap())
+    let input = document.element_handle(&app.world, "command-palette-input").unwrap();
+    acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, input).unwrap())
 }
 
 fn selected_key(app: &App, entity: acacia_core::Entity) -> Option<String> {
@@ -132,13 +137,18 @@ fn command_palette_filters_ranks_and_activates_panels_nodes_and_commands() {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert!(
-            acacia_ui_mount::presentation_visible(document, document.element_handle("command-palette-empty").unwrap())
-                .unwrap()
+            !acacia_ui_mount::presentation_hidden(
+                &app.world,
+                document,
+                document.element_handle(&app.world, "command-palette-empty").unwrap(),
+            )
+            .unwrap()
         );
         assert!(
-            !acacia_ui_mount::presentation_visible(
+            acacia_ui_mount::presentation_hidden(
+                &app.world,
                 document,
-                document.element_handle("command-palette-results").unwrap(),
+                document.element_handle(&app.world, "command-palette-results").unwrap(),
             )
             .unwrap()
         );
@@ -147,9 +157,10 @@ fn command_palette_filters_ranks_and_activates_panels_nodes_and_commands() {
     let row = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let list = document.element_handle("command-palette-results").unwrap();
+        let list = document.element_handle(&app.world, "command-palette-results").unwrap();
         let entry = document
             .collection_item_handle(
+                &app.world,
                 list,
                 &acacia_ui_mount::UISelectionKey::Text("cmd:project-settings".into()),
                 "command-palette-row",
@@ -193,10 +204,11 @@ fn command_palette_finds_nodes_the_hierarchy_filter_hides() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let list = document.element_handle("command-palette-results").unwrap();
+        let list = document.element_handle(&app.world, "command-palette-results").unwrap();
         assert!(
             document
                 .collection_item_handle(
+                    &app.world,
                     list,
                     &acacia_ui_mount::UISelectionKey::Text(format!("node:{node}")),
                     "command-palette-row",
@@ -280,18 +292,18 @@ fn command_palette_panel_row_icon_keeps_width_gap_and_full_label() {
     {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let list = document.element_handle("command-palette-results").unwrap();
+        let list = document.element_handle(&app.world, "command-palette-results").unwrap();
         let row = document
-            .collection_item_handle(list, &key, "command-palette-row")
+            .collection_item_handle(&app.world, list, &key, "command-palette-row")
             .unwrap();
         let icon = document
-            .collection_item_handle(list, &key, "command-palette-icon")
+            .collection_item_handle(&app.world, list, &key, "command-palette-icon")
             .unwrap();
         let label = document
-            .collection_item_handle(list, &key, "command-palette-label")
+            .collection_item_handle(&app.world, list, &key, "command-palette-label")
             .unwrap();
         let category = document
-            .collection_item_handle(list, &key, "command-palette-category")
+            .collection_item_handle(&app.world, list, &key, "command-palette-category")
             .unwrap();
 
         let row_rect = acacia_ui_mount::presentation_element_rect(&app.world, document, row).unwrap();
@@ -304,7 +316,7 @@ fn command_palette_panel_row_icon_keeps_width_gap_and_full_label() {
         assert_eq!(icon_rect.x, row_rect.x + 12.0);
         assert_eq!(label_rect.x - (icon_rect.x + icon_rect.width.get()), 8.0);
         assert_eq!(
-            acacia_ui_mount::presentation_text(document, label).unwrap(),
+            acacia_ui_mount::presentation_text(&app.world, document, label).unwrap(),
             "Game View"
         );
         assert!(

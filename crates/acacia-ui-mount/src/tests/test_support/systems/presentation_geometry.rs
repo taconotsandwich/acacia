@@ -27,7 +27,7 @@ pub fn element_rect(
 ) -> Result<acacia_ui_api::UIElementRect, acacia_ui_api::UICommandError> {
     let state = canvas(world, entity);
     let element = state
-        .element_handle(authored_id)
+        .element_handle(world, authored_id)
         .expect("test document authors this id");
     crate::presentation_element_rect(world, &state, element)
 }

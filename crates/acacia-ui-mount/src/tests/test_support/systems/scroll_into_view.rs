@@ -29,7 +29,7 @@ div { position: absolute; left: 0; }
 </style></head><body><div id="outer"><div id="pad"></div><div id="inner"><div id="filler"></div><div id="target"></div></div></div></body></html>"#;
 
 /// The boxes one stream published a scroll for, with the pixels each took.
-pub fn published_scrolls(stream: &acacia_events::EngineEventQueue) -> Vec<(u32, [f32; 2])> {
+pub fn published_scrolls(stream: &acacia_events::EngineEventQueue) -> Vec<(acacia_core::Entity, [f32; 2])> {
     stream
         .ui_actions()
         .iter()
@@ -52,22 +52,23 @@ pub fn show_element(
     authored_id: &str,
     block: UIScrollAlignment,
     inline: UIScrollAlignment,
-) -> (bool, Vec<(u32, [f32; 2])>) {
+) -> (bool, Vec<(acacia_core::Entity, [f32; 2])>) {
     let mut queue = acacia_events::EngineEventQueue::new();
-    let mut stream = crate::action_events::UIActionSink::new(&mut queue);
-    let store = world.resource_mut::<UIDocumentStore>();
-    let state = store.get_mut(entity).expect("the canvas is mounted");
-    let element = state
-        .element_handle(authored_id)
-        .expect("the test document authors this id");
-    let moved = crate::try_presentation_scroll_into_view(
-        state,
-        Some(&mut stream),
-        entity,
-        element,
-        block,
-        inline,
-    )
-    .expect("a mounted element can be shown");
+    let moved = with_canvas_mut(world, entity, |world, state| {
+        let mut stream = crate::action_events::UIActionSink::new(&mut queue);
+        let element = state
+            .element_handle(world, authored_id)
+            .expect("the test document authors this id");
+        crate::try_presentation_scroll_into_view(
+            world,
+            state,
+            Some(&mut stream),
+            entity,
+            element,
+            block,
+            inline,
+        )
+        .expect("a mounted element can be shown")
+    });
     (moved, published_scrolls(&queue))
 }

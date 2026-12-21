@@ -10,8 +10,8 @@ fn filtering_hierarchy_keeps_hidden_selection_and_restores_its_highlight() {
     let source = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let field = document.element_handle("hierarchy-filter").unwrap();
-        acacia_ui_mount::UIActionSource::new(document, document.resolve(field).unwrap())
+        let field = document.element_handle(&app.world, "hierarchy-filter").unwrap();
+        acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, field).unwrap())
     };
     type_field(&mut app, entity, &source, "no matching nodes");
     assert_eq!(thread.handle().read().snapshot.selected_node_id, selected);
@@ -20,12 +20,15 @@ fn filtering_hierarchy_keeps_hidden_selection_and_restores_its_highlight() {
     let document = store.get(entity).unwrap();
     let row = document
         .collection_item_handle(
-            document.element_handle("hierarchy").unwrap(),
+            &app.world,
+            document.element_handle(&app.world, "hierarchy").unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(selected),
             "hierarchy-row",
         )
         .unwrap();
-    let color = document.style(document.resolve(row).unwrap()).background_color;
+    let color = document
+        .style(&app.world, document.resolve(&app.world, row).unwrap())
+        .background_color;
     let fill = [color.r, color.g, color.b, color.a];
     let selection = acacia_editor_theme::SELECTION_BG;
     let expected = [
@@ -57,9 +60,10 @@ fn populated_hierarchy_mounts_records_and_selects_nodes_through_pointer_input() 
     let point = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let view = document.element_handle("hierarchy").unwrap();
+        let view = document.element_handle(&app.world, "hierarchy").unwrap();
         let row = document
             .collection_item_handle(
+                &app.world,
                 view,
                 &acacia_ui_mount::UISelectionKey::Text(first.clone()),
                 "hierarchy-row",

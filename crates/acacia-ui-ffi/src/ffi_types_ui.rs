@@ -56,6 +56,5 @@ pub struct FfiFfiUICanvas {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiFfiUICanvasMount {
     pub host: u64,
-    pub element_slot: u64,
-    pub element_generation: u32,
+    pub element: u64,
 }

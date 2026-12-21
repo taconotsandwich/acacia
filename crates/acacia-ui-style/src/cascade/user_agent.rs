@@ -309,6 +309,7 @@ const UA_PICKER_PARTS_CSS: &str = r#"
 [aria-disabled="true"] { color: #c4c5cc; }
 [aria-selected="true"] { color: #ffffff; background-color: #2f6fed; }
 [data-active] { outline-width: 2px; outline-style: solid; outline-color: #2f6fed; outline-offset: -2px; }
+[part][hidden], [hidden] { display: none; }
 "#;
 
 pub(super) static UA_PICKER_PARTS_STYLESHEET: LazyLock<Stylesheet> = LazyLock::new(|| {

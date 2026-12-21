@@ -1,44 +1,34 @@
 //! `hit-test-alpha`: a pointer on an image element hits it only where the
 //! image is at least that opaque.
-//!
-//! The alpha is the image's own, read from the mask the upload built beside
-//! its natural size (see [`acacia_ui_paint::UIImageCoverage`]), at the texel
-//! drawn under the pointer: the pointer is already in the box's own space,
-//! past every transform above it, and from there it goes through the same
-//! `object-fit` and `object-position` the image was drawn with. A pointer on
-//! the part of the box the fit leaves uncovered is on no image at all.
 
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_layout::LayoutTree;
 use acacia_ui_paint::{UICoverageMasks, UIImageCoverage, UIImagePlacement};
 
 use super::boxes::{containing_block_width, content_paint_box};
-use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::ecs_dom::{UITreeView, UIWorldViews};
+use crate::mounted::MountedUIInstance;
 
-/// The catalog image `idx` shows as its own content, when it shows one.
-///
-/// A package's attached surface outranks an authored `src`, as it does when
-/// the element is drawn, and a surface with no catalog key has no mask.
-fn content_image(tree: MountedDom<'_>, idx: u32) -> Option<&str> {
+fn content_image<'a>(tree: UITreeView<'a, '_>, idx: Entity) -> Option<&'a str> {
     match tree.image_source(idx) {
         Some(source) => source.asset_key(),
-        None if tree.node(idx).tag == "img" => tree.value(idx, "src").filter(|key| !key.is_empty()),
+        None if tree.tag(idx) == "img" => tree.value(idx, "src").filter(|key| !key.is_empty()),
         None => None,
     }
 }
 
-/// Ask for the mask of every image an element of `canvases` hit-tests with
-/// alpha, and hand each canvas the masks there are.
-///
-/// Runs once a frame, before the upload, so a mask asked for this frame is
-/// built from the texture the upload decodes this frame and hit-tested
-/// against from the next.
-pub fn share_coverage<'a>(canvases: impl Iterator<Item = &'a mut MountedUIInstance>, coverage: &mut UIImageCoverage) {
+pub fn share_coverage<'a>(
+    world: &World,
+    canvases: impl Iterator<Item = &'a mut MountedUIInstance>,
+    coverage: &mut UIImageCoverage,
+) {
     coverage.begin_frame();
+    let views = UIWorldViews::new(world);
     for state in canvases {
-        let tree = state.view();
-        for live in tree.live_nodes() {
-            let idx = live.index();
-            if live.style().hit_test_alpha > 0.0
+        let tree = views.tree(state);
+        for idx in tree.pre_order() {
+            if tree.style(idx).hit_test_alpha > 0.0
                 && let Some(key) = content_image(tree, idx)
             {
                 coverage.want(key);
@@ -48,17 +38,11 @@ pub fn share_coverage<'a>(canvases: impl Iterator<Item = &'a mut MountedUIInstan
     }
 }
 
-/// Whether the image `idx` shows is opaque enough at `point`, in the space
-/// its border box `[x, y, width, height]` is measured in, for the pointer to
-/// hit it there (framed inside its content box).
-///
-/// An element that asks for no alpha test, shows no catalog image, or whose
-/// image has no mask yet is hit by its box, as it always was.
 pub(crate) fn is_opaque_at(
-    tree: MountedDom<'_>,
+    tree: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
     masks: &UICoverageMasks,
-    idx: u32,
+    idx: Entity,
     [x, y, width, height]: [f32; 4],
     point: [f32; 2],
 ) -> bool {

@@ -4,7 +4,7 @@ use crate::parser::parse_stylesheet_with_diagnostics;
 use crate::pseudo::PseudoState;
 use crate::selector::DomAccess;
 use crate::specified::Declaration;
-use acacia_core::Color;
+use acacia_core::{Color, Entity};
 
 struct SingleDivDom {
     classes: Vec<String>,
@@ -12,31 +12,31 @@ struct SingleDivDom {
 }
 
 impl DomAccess for SingleDivDom {
-    fn tag(&self, _node: u32) -> &str {
+    fn tag(&self, _node: Entity) -> &str {
         "div"
     }
-    fn id(&self, _node: u32) -> Option<&str> {
+    fn id(&self, _node: Entity) -> Option<&str> {
         None
     }
-    fn classes(&self, _node: u32) -> &[String] {
+    fn classes(&self, _node: Entity) -> &[String] {
         &self.classes
     }
-    fn attribute(&self, _node: u32, _name: &str) -> Option<&str> {
+    fn attribute(&self, _node: Entity, _name: &str) -> Option<&str> {
         None
     }
-    fn pseudo_state(&self, _node: u32) -> PseudoState {
+    fn pseudo_state(&self, _node: Entity) -> PseudoState {
         PseudoState::empty()
     }
-    fn parent_idx(&self, _node: u32) -> Option<u32> {
+    fn parent_idx(&self, _node: Entity) -> Option<Entity> {
         None
     }
-    fn child_count(&self, _node: u32) -> usize {
+    fn child_count(&self, _node: Entity) -> usize {
         0
     }
-    fn child_at(&self, _node: u32, _position: usize) -> Option<u32> {
+    fn child_at(&self, _node: Entity, _position: usize) -> Option<Entity> {
         None
     }
-    fn inline_declarations(&self, _node: u32) -> &[Declaration] {
+    fn inline_declarations(&self, _node: Entity) -> &[Declaration] {
         &self.inline
     }
 }
@@ -52,7 +52,14 @@ fn resolve_color(css_sheets: &[&str], inline_css: &str) -> Color {
         classes: vec!["target".to_owned()],
         inline: crate::parse_inline_style(inline_css),
     };
-    StyleResolver::resolve(&dom, 0, None, &sheets, StyleContext::on(MediaEnvironment::default())).color
+    StyleResolver::resolve(
+        &dom,
+        Entity::new(0, 1),
+        None,
+        &sheets,
+        StyleContext::on(MediaEnvironment::default()),
+    )
+    .color
 }
 
 #[test]

@@ -1,5 +1,6 @@
+use acacia_core::Entity;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionId, UIDocumentInstanceId, UIElementId, UIPropertyId};
+use acacia_ui_api::{UIActionId, UIDocumentInstanceId, UIPropertyId};
 use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
 
 use crate::{
@@ -12,7 +13,7 @@ use crate::{
 pub struct Projects {
     previous: Option<(acacia_editor_host::new_project::NewProjectDraft, Option<u64>, bool)>,
     templates: Vec<acacia_editor_host::new_project::NewProjectTemplate>,
-    dialog: Option<UIElementId>,
+    dialog: Option<Entity>,
 }
 
 impl Projects {

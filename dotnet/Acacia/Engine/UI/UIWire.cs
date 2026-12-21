@@ -20,7 +20,7 @@ internal static partial class UIWire
     private const int MessageAlign = 8;
     private const int HeaderBytes = 32;
     private const int EventBytes = UIAbi.UIEventRecord.Size;
-    private const int ElementIdBytes = 16;
+    private const int ElementIdBytes = 8;
     private const int PointerFactsBytes = UIAbi.UIPointerFacts.Size;
     private const int ValueBytes = 32;
     private const int CollectionKeyBytes = 24;
@@ -156,9 +156,7 @@ internal static partial class UIWire
             0b1111u,
             "action modifiers"
         );
-        UIElementId? view = ReadOptionalElementId(
-            record.Slice(UIAbi.UIEventRecord.collection_view, UIAbi.UIOptionElementId.Size)
-        );
+        Element? view = ReadOptionalElement(record, UIAbi.UIEventRecord.collection_view);
         ReadOnlySpan<byte> keyOption = record.Slice(
             UIAbi.UIEventRecord.collection_key,
             UIAbi.UIOptionCollectionKey.Size
@@ -174,8 +172,8 @@ internal static partial class UIWire
         uint subject = ReadU32(record, UIAbi.UIEventRecord.subject);
         var init = new UIEventInit(
             EventType: eventType,
-            Target: ReadElementId(record.Slice(UIAbi.UIEventRecord.origin, ElementIdBytes)),
-            CurrentTarget: ReadElementId(record.Slice(UIAbi.UIEventRecord.source, ElementIdBytes)),
+            Target: ReadElement(record, UIAbi.UIEventRecord.origin),
+            CurrentTarget: ReadElement(record, UIAbi.UIEventRecord.source),
             DispatchPhase: dispatchPhase,
             Bubbles: @event.Bubbles(phase),
             Cancelable: @event.Cancelable(phase),
@@ -212,7 +210,7 @@ internal static partial class UIWire
             UIActionPayloadKind.None => 0,
             UIActionPayloadKind.Pointer => PointerFactsBytes,
             UIActionPayloadKind.Scroll => UIAbi.UIActionScroll.Size,
-            UIActionPayloadKind.Focus => UIAbi.UIOptionElementId.Size,
+            UIActionPayloadKind.Focus => ElementIdBytes,
             UIActionPayloadKind.Value => ValueBytes,
             UIActionPayloadKind.Command => UIAbi.UIActionCommand.Size,
             UIActionPayloadKind.Drag => UIAbi.UIActionDrag.Size,
@@ -260,7 +258,7 @@ internal static partial class UIWire
                 return new UIEvent(in withScroll);
             }
             case UIActionPayloadKind.Focus:
-                return new FocusEvent(in init, ReadOptionalElementId(data.Slice(0, 24)));
+                return new FocusEvent(in init, ReadOptionalElement(data, 0));
             case UIActionPayloadKind.Value:
             {
                 UIValue value = ReadValue(message, envelope, data.Slice(0, ValueBytes));
@@ -287,7 +285,7 @@ internal static partial class UIWire
             case UIActionPayloadKind.Popup:
                 return new ToggleEvent(
                     in init,
-                    ReadElementId(data.Slice(UIAbi.UIActionPopup.popup, ElementIdBytes)),
+                    ReadElement(data, UIAbi.UIActionPopup.popup),
                     phase == UIEventPhase.Start,
                     (UIPopupReason)ReadEnum(
                         data,
@@ -346,8 +344,8 @@ internal static partial class UIWire
         UIPointerFacts facts = ReadPointerFacts(record.Slice(UIAbi.UIActionDrag.facts, PointerFactsBytes));
         return new DragEvent(
             in init,
-            ReadElementId(record.Slice(UIAbi.UIActionDrag.source, ElementIdBytes)),
-            ReadOptionalElementId(record.Slice(UIAbi.UIActionDrag.target, UIAbi.UIOptionElementId.Size)),
+            ReadElement(record, UIAbi.UIActionDrag.source),
+            ReadOptionalElement(record, UIAbi.UIActionDrag.target),
             facts.Window.X,
             facts.Window.Y,
             ReadValue(message, envelope, record.Slice(UIAbi.UIActionDrag.value, ValueBytes))
@@ -466,20 +464,11 @@ internal static partial class UIWire
         return new UICollectionKey(kind, integer, text);
     }
 
-    private static UIElementId ReadElementId(ReadOnlySpan<byte> record)
-    {
-        if (ReadU32(record, 12) != 0)
-            throw Malformed("element id reserved field is not zero");
-        return new UIElementId(ReadU64(record, 0), ReadU32(record, 8));
-    }
+    private static Element ReadElement(ReadOnlySpan<byte> source, int offset) =>
+        Element.FromWire(ReadU64(source, offset));
 
-    private static UIElementId? ReadOptionalElementId(ReadOnlySpan<byte> option)
-    {
-        if (ReadPresence(option, "element id"))
-            return ReadElementId(option.Slice(8, ElementIdBytes));
-        RequireZero(option.Slice(8, ElementIdBytes), "absent element id");
-        return null;
-    }
+    private static Element? ReadOptionalElement(ReadOnlySpan<byte> source, int offset) =>
+        Element.FromOptionalWire(ReadU64(source, offset));
 
     private static string ReadText(ReadOnlySpan<byte> message, Envelope envelope, ReadOnlySpan<byte> reference)
     {
@@ -587,13 +576,13 @@ internal static partial class UIWire
         internal UICommandError? Error { get; init; }
         internal bool Success => Error is null;
         internal UIValue Value { get; init; } = UIValue.None.Instance;
-        internal UIElementId? Element { get; init; }
+        internal Element? Element { get; init; }
         internal bool Boolean { get; init; }
         internal UIPresentationHit Hit { get; init; }
         internal uint State { get; init; }
         internal ulong Document { get; init; }
         internal UIPropertyValue? Property { get; init; }
-        internal ImmutableArray<UIElementId> Elements { get; init; } = ImmutableArray<UIElementId>.Empty;
+        internal ImmutableArray<Element> Elements { get; init; } = ImmutableArray<Element>.Empty;
         internal UIListenerId? Listener { get; init; }
     }
 
@@ -622,7 +611,7 @@ internal static partial class UIWire
         {
             UIAbi.UICommandResultValue.None => 0,
             UIAbi.UICommandResultValue.Value => UIAbi.UIValue.Size,
-            UIAbi.UICommandResultValue.Element => UIAbi.UIElementId.Size,
+            UIAbi.UICommandResultValue.Element => ElementIdBytes,
             UIAbi.UICommandResultValue.Boolean => 4,
             UIAbi.UICommandResultValue.Binding => UIAbi.UIBindingReadback.Size,
             UIAbi.UICommandResultValue.HitTest => UIAbi.UIPresentationHit.Size,
@@ -657,7 +646,7 @@ internal static partial class UIWire
             {
                 Value = ReadValue(message, envelope, data[..UIAbi.UIValue.Size]),
             },
-            UIAbi.UICommandResultValue.Element => new() { Element = ReadElementId(data[..UIAbi.UIElementId.Size]) },
+            UIAbi.UICommandResultValue.Element => new() { Element = ReadOptionalElement(data, 0) },
             UIAbi.UICommandResultValue.Boolean => new() { Boolean = ReadBool(data, 0, "result boolean") },
             UIAbi.UICommandResultValue.Binding => new()
             {
@@ -667,7 +656,7 @@ internal static partial class UIWire
             {
                 Hit = new UIPresentationHit(
                     ReadU64(data, UIAbi.UIPresentationHit.window),
-                    ReadOptionalElementId(data.Slice(UIAbi.UIPresentationHit.element, UIAbi.UIOptionElementId.Size)),
+                    ReadOptionalElement(data, UIAbi.UIPresentationHit.element),
                     new(
                         ReadF32(data, UIAbi.UIPresentationHit.window_x, "window x"),
                         ReadF32(data, UIAbi.UIPresentationHit.window_y, "window y")
@@ -686,14 +675,14 @@ internal static partial class UIWire
             },
             UIAbi.UICommandResultValue.Elements => new()
             {
-                Elements = ReadElementIds(message, envelope, data[..UIAbi.UISliceRef.Size]),
+                Elements = ReadElements(message, envelope, data[..UIAbi.UISliceRef.Size]),
             },
             UIAbi.UICommandResultValue.Listener => new() { Listener = new UIListenerId(ReadU64(data, 0)) },
             _ => throw Malformed("unknown result kind"),
         };
     }
 
-    private static ImmutableArray<UIElementId> ReadElementIds(
+    private static ImmutableArray<Element> ReadElements(
         ReadOnlySpan<byte> message,
         Envelope envelope,
         ReadOnlySpan<byte> reference
@@ -703,17 +692,10 @@ internal static partial class UIWire
         uint count = ReadU32(reference, UIAbi.UISliceRef.count);
         if (count > MaxListCount)
             throw Malformed($"an element list of {count} is longer than the ABI allows");
-        var bytes = ArenaSlice(
-            message,
-            envelope,
-            "element list",
-            offset,
-            count * (uint)UIAbi.UIElementId.Size,
-            UIAbi.UIElementId.Align
-        );
-        var elements = ImmutableArray.CreateBuilder<UIElementId>((int)count);
+        var bytes = ArenaSlice(message, envelope, "element list", offset, count * (uint)ElementIdBytes, ElementIdBytes);
+        var elements = ImmutableArray.CreateBuilder<Element>((int)count);
         for (int index = 0; index < count; index++)
-            elements.Add(ReadElementId(bytes.Slice(index * UIAbi.UIElementId.Size, UIAbi.UIElementId.Size)));
+            elements.Add(ReadElement(bytes, index * ElementIdBytes));
         return elements.MoveToImmutable();
     }
 

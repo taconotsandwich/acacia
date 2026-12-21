@@ -32,16 +32,15 @@ div {{ position: absolute; left: 0; }}
 pub fn viewport_scroll_area(world: &World, entity: acacia_core::Entity) -> crate::systems::scroll::ScrollArea {
     let viewport = node_index(world, entity, "#viewport");
     let state = canvas(world, entity);
-    crate::systems::scroll::area(state.scroll_view(), viewport).unwrap()
+    let views = crate::ecs_dom::UIWorldViews::new(world);
+    crate::systems::scroll::area(state.scroll_view(&views), viewport).unwrap()
 }
 
 /// The offset `selector` holds.
 pub fn offset_of(world: &World, entity: acacia_core::Entity, selector: &str) -> [f32; 2] {
     let node = node_index(world, entity, selector);
-    canvas(world, entity)
-        .view()
-        .live_node(node)
+    world
+        .get::<crate::components::UILayoutState>(node)
         .unwrap()
-        .state()
         .scroll_offset
 }

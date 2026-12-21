@@ -87,7 +87,7 @@ fn typed_in(id: &str, first: &[Vec<Report>], rest: &[Vec<Report>]) -> String {
 fn text(app: &App, entity: acacia_core::Entity, id: &str) -> String {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
+    acacia_ui_mount::presentation_text(&app.world, document, document.element_handle(&app.world, id).unwrap()).unwrap()
 }
 
 fn typed(id: &str, first: &[Vec<Report>], rest: &[Vec<Report>]) -> (App, SessionThread, acacia_core::Entity) {
@@ -138,7 +138,9 @@ fn escape_in_a_new_project_field_closes_the_dialog() {
         let field = {
             let store = app.world.resource::<UIDocumentStore>();
             let document = store.get(entity).unwrap();
-            document.resolve(document.element_handle(id).unwrap()).ok()
+            document
+                .resolve(&app.world, document.element_handle(&app.world, id).unwrap())
+                .ok()
         };
         assert_eq!(menu_keys::focused(&app, entity), field, "{id}");
         frame(&mut app, &[tap("Escape")]);
@@ -155,9 +157,16 @@ fn escape_in_a_new_project_field_closes_the_dialog() {
             let store = app.world.resource::<UIDocumentStore>();
             let document = store.get(entity).unwrap();
             let dialog = document
-                .resolve(document.element_handle("new-project-dialog").unwrap())
+                .resolve(
+                    &app.world,
+                    document.element_handle(&app.world, "new-project-dialog").unwrap(),
+                )
                 .unwrap();
-            assert!(!document.view().is_open_popup(dialog), "{id}: dialog popup is closed");
+            let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+            assert!(
+                !views.tree(document).is_open_popup(dialog),
+                "{id}: dialog popup is closed"
+            );
         }
         assert_eq!(menu_keys::focused(&app, entity), None, "{id}");
         app.shutdown().unwrap();

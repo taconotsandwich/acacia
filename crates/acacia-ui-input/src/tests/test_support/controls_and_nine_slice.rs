@@ -10,7 +10,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // of its travel is x = 70.
     pointer_frame(&mut world, [70.0, 5.0], &["LeftButton"]);
     let value: f32 = canvas(&world, entity)
-        .value_at(s, "value")
+        .value_at(&world, s, "value")
         .expect("value written")
         .parse()
         .unwrap();
@@ -51,24 +51,24 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     // Typing inserts characters and advances the caret.
     type_frame(&mut world, [20.0, 14.0], "hi");
     assert_eq!(
-        canvas(&world, entity).direct_text_content(f).as_deref(),
+        canvas(&world, entity).direct_text_content(&world, f).as_deref(),
         Some("hi")
     );
-    assert_eq!(canvas(&world, entity).selection().caret(), 2);
+    assert_eq!(canvas(&world, entity).selection(&world).caret(), 2);
 
     // Backspace deletes before the caret.
     key_frame(&mut world, [20.0, 14.0], &["Backspace"]);
     assert_eq!(
-        canvas(&world, entity).direct_text_content(f).as_deref(),
+        canvas(&world, entity).direct_text_content(&world, f).as_deref(),
         Some("h")
     );
-    assert_eq!(canvas(&world, entity).selection().caret(), 1);
+    assert_eq!(canvas(&world, entity).selection(&world).caret(), 1);
 
     // Home moves the caret to the start without changing text.
     key_frame(&mut world, [20.0, 14.0], &["Home"]);
-    assert_eq!(canvas(&world, entity).selection().caret(), 0);
+    assert_eq!(canvas(&world, entity).selection(&world).caret(), 0);
     assert_eq!(
-        canvas(&world, entity).direct_text_content(f).as_deref(),
+        canvas(&world, entity).direct_text_content(&world, f).as_deref(),
         Some("h")
     );
 
@@ -114,9 +114,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
     key_frame(&mut world, [50.0, 5.0], &[key]);
-    let value = canvas(&world, entity)
-        .value_at(s, "value")
+    canvas(&world, entity)
+        .value_at(&world, s, "value")
         .expect("stepping should write a value")
-        .to_owned();
-    value.to_string()
 }

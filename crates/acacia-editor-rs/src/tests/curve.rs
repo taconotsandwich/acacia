@@ -570,8 +570,8 @@ mod binding {
     #[test]
     fn remounting_curve_editor_to_a_new_document_rebinds_element_pool() {
         use crate::ui::{
-            UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult, UIElementId,
-            UIMessageRootKind, UIMessageWriter,
+            UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult, UIMessageRootKind,
+            UIMessageWriter,
         };
         use std::rc::Rc;
 
@@ -610,9 +610,8 @@ mod binding {
                         finds_ref.set(finds_ref.get() + 1);
                         UICommandResult::served(
                             id,
-                            UICommandResultValue::new(UICommandResultValueData::Element(UIElementId::new(
-                                finds_ref.get() as u64,
-                                1,
+                            UICommandResultValue::new(UICommandResultValueData::Element(crate::gui::entity_to_wire(
+                                acacia_core::Entity::new(finds_ref.get() as u32, 1),
                             ))),
                         )
                     }

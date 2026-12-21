@@ -20,7 +20,7 @@ const LIST: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 
 /// Mount a canvas of [`OPENER_DOC`] at `#panel` of `host`, open its list
 /// below the opener, and answer the canvas and the list.
-fn open_list(world: &mut World, host: acacia_core::Entity) -> (acacia_core::Entity, u32) {
+fn open_list(world: &mut World, host: acacia_core::Entity) -> (acacia_core::Entity, acacia_core::Entity) {
     let panel = element(world, host, "panel");
     let child = world.spawn();
     world.add_component(child, overlay(loaded(OPENER_DOC), OTHER_WINDOW));
@@ -28,16 +28,15 @@ fn open_list(world: &mut World, host: acacia_core::Entity) -> (acacia_core::Enti
     settle(world);
     let opener = node_index(world, child, "#opener");
     let list = node_index(world, child, "#list");
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(child)
-        .expect("the child is mounted")
-        .open_popup(
+    with_canvas_mut(world, child, |world, state| {
+        state.open_popup(
+            world,
             list,
             UIPopupAnchor::Element(opener),
             BELOW,
             acacia_ui_mount::UIPopupBehavior::default(),
         );
+    });
     settle(world);
     (child, list)
 }

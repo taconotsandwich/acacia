@@ -51,8 +51,8 @@ pub mod panels;
 pub mod radio;
 pub mod split;
 
-use acacia_core::Color;
-use acacia_core::Rect;
+use acacia_core::{Color, Entity, Rect};
+use acacia_ecs::World;
 use acacia_text::TextAlign;
 use acacia_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
 use acacia_text::{TextFieldPolicy, TextFieldState, TextInputFilter, TextSelection};
@@ -60,8 +60,9 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UIRectInstance;
 use acacia_ui_style::{Appearance, ComputedStyle};
 
+use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::geometry_cache::NodeGeometry;
-use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::mounted::MountedUIInstance;
 
 /// Accent fill for a checked toggle and the played portion of a slider track.
 /// Matches the authoring button accent (`#2f6fed`).
@@ -169,8 +170,8 @@ fn input_control_kind(input_type: Option<&str>) -> Option<ControlKind> {
 /// for a submit or reset button that has none the default HTML gives it
 /// (§4.10.5.1.18, §4.10.5.1.20). `None` for any other element, and for a
 /// label with no text.
-pub(crate) fn input_button_label<'a>(view: MountedDom<'a>, idx: u32) -> Option<&'a str> {
-    if view.node(idx).tag != "input" {
+pub(crate) fn input_button_label<'a>(view: UITreeView<'a, '_>, idx: Entity) -> Option<&'a str> {
+    if view.tag(idx) != "input" {
         return None;
     }
     let kind = view.value(idx, "type")?;
@@ -189,14 +190,14 @@ pub(crate) fn input_button_label<'a>(view: MountedDom<'a>, idx: u32) -> Option<&
 /// Whether `idx` is a link: an `<a>` with an `href` (HTML §4.6.1). A link
 /// takes focus and activates on Enter, and nothing here navigates: activation
 /// reports `click` for whatever handles it.
-pub fn is_link(view: MountedDom<'_>, idx: u32) -> bool {
-    view.node(idx).tag == "a" && view.value(idx, "href").is_some()
+pub fn is_link(view: UITreeView<'_, '_>, idx: Entity) -> bool {
+    view.tag(idx) == "a" && view.value(idx, "href").is_some()
 }
 
 /// Classify a mounted node as an interactive control, or `None` for a plain
 /// element.
-pub fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
-    match view.node(idx).tag.as_str() {
+pub fn control_kind(view: UITreeView<'_, '_>, idx: Entity) -> Option<ControlKind> {
+    match view.tag(idx) {
         "acacia-tab" if panels::tabs_owner(view, idx).is_some() => Some(ControlKind::Tab),
         "summary" if panels::details_owner(view, idx).is_some() => Some(ControlKind::Disclosure),
         // The button a select was written with is the select's face, not a
@@ -222,8 +223,9 @@ pub fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
 /// A control the document gives no text slot is read-only for the same reason:
 /// there is nowhere to put a new value. Saying so here is what keeps a cut from
 /// handing text over that the field then fails to remove.
-pub fn text_field_policy(state: &MountedUIInstance, idx: u32) -> TextFieldPolicy {
-    let view = state.view();
+pub fn text_field_policy(world: &World, state: &MountedUIInstance, idx: Entity) -> TextFieldPolicy {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
     TextFieldPolicy {
         read_only: state.text_slot_of(idx).is_none()
             || matches!(view.value(idx, "readonly"), Some(value) if value != "false"),
@@ -243,7 +245,7 @@ pub fn text_field_policy(state: &MountedUIInstance, idx: u32) -> TextFieldPolicy
 
 /// Whether `idx` declares a non-empty `command` or `commandfor` attribute
 /// (authored or written at runtime).
-pub(crate) fn has_command_attribute(view: MountedDom<'_>, idx: u32) -> bool {
+pub(crate) fn has_command_attribute(view: UITreeView<'_, '_>, idx: Entity) -> bool {
     view.value(idx, "command").is_some_and(|v| !v.trim().is_empty())
         || view.value(idx, "commandfor").is_some_and(|v| !v.trim().is_empty())
 }
@@ -255,7 +257,7 @@ pub(crate) fn has_command_attribute(view: MountedDom<'_>, idx: u32) -> bool {
 ///
 /// A split view holds its panes rather than being made of them, so the walk
 /// stops if it reaches one from inside.
-pub fn nearest_activatable_ancestor(view: MountedDom<'_>, start: u32) -> Option<u32> {
+pub fn nearest_activatable_ancestor(view: UITreeView<'_, '_>, start: Entity) -> Option<Entity> {
     let mut current = Some(start);
     while let Some(idx) = current {
         match control_kind(view, idx) {
@@ -278,7 +280,7 @@ pub fn nearest_activatable_ancestor(view: MountedDom<'_>, start: u32) -> Option<
 /// A split view holds its panes rather than being made of them, so the walk
 /// stops at one it reaches from inside: what a pane holds is no part of it,
 /// and a press there is no press on its handle.
-pub fn nearest_interactive_control(view: MountedDom<'_>, start: u32) -> Option<u32> {
+pub fn nearest_interactive_control(view: UITreeView<'_, '_>, start: Entity) -> Option<Entity> {
     let mut current = Some(start);
     while let Some(idx) = current {
         match control_kind(view, idx) {
@@ -295,14 +297,11 @@ pub fn nearest_interactive_control(view: MountedDom<'_>, start: u32) -> Option<u
 /// Events targeted at descendants of disabled controls are suppressed as a
 /// unit; otherwise a nested decorative element could still activate the
 /// disabled control's enabled ancestor or leak pointer events to consumers.
-pub fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
+pub fn is_within_disabled_control(view: UITreeView<'_, '_>, start: Entity) -> bool {
     let mut current = Some(start);
     while let Some(idx) = current {
         if (control_kind(view, idx).is_some()
-            || matches!(
-                view.node(idx).tag.as_str(),
-                "fieldset" | "optgroup" | "acacia-tabs" | "details"
-            ))
+            || matches!(view.tag(idx), "fieldset" | "optgroup" | "acacia-tabs" | "details"))
             && view.is_disabled(idx)
         {
             return true;
@@ -314,8 +313,8 @@ pub fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
 
 /// Absolute layout rect of a node in canvas space, including every ancestor's
 /// child scroll offset through the shared paint/hit-test coordinate path.
-pub fn absolute_layout_rect(state: &MountedUIInstance, idx: u32) -> Option<Rect> {
-    state.layout_rect(idx)
+pub fn absolute_layout_rect(world: &World, state: &MountedUIInstance, idx: Entity) -> Option<Rect> {
+    state.layout_rect(world, idx)
 }
 
 // ---------------------------------------------------------------------------
@@ -332,9 +331,9 @@ pub fn absolute_layout_rect(state: &MountedUIInstance, idx: u32) -> Option<Rect>
 /// `.toggle:checked` rule applies immediately, and it fans out to descendants so
 /// a `:checked` rule targeting inner parts restyles too. The write is
 /// runtime-only: the authored markup is never rewritten.
-pub fn toggle_checked(state: &mut MountedUIInstance, control: u32) -> bool {
-    let checked = !state.is_checked(control);
-    set_checked(state, control, checked);
+pub fn toggle_checked(world: &mut World, state: &mut MountedUIInstance, control: Entity) -> bool {
+    let checked = !state.is_checked(world, control);
+    set_checked(world, state, control, checked);
     checked
 }
 
@@ -345,15 +344,26 @@ pub fn toggle_checked(state: &mut MountedUIInstance, control: u32) -> bool {
 /// every other member of the group it belongs to. Doing it here rather than in
 /// the press path is what keeps a group with one answer whichever surface wrote
 /// it -- a click, a script, or a bound property.
-pub fn set_checked(state: &mut MountedUIInstance, control: u32, checked: bool) -> bool {
-    let mut changed = state.is_checked(control) != checked;
+pub fn set_checked(world: &mut World, state: &mut MountedUIInstance, control: Entity, checked: bool) -> bool {
+    let mut changed = state.is_checked(world, control) != checked;
     if changed {
-        write_checked(state, control, checked);
+        write_checked(world, state, control, checked);
     }
-    if checked && control_kind(state.view(), control) == Some(ControlKind::Radio) {
-        for member in radio::members(state.view(), control) {
-            if member != control && state.is_checked(member) {
-                write_checked(state, member, false);
+    let radio_members = if checked {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        if control_kind(view, control) == Some(ControlKind::Radio) {
+            Some(radio::members(view, control))
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    if let Some(members) = radio_members {
+        for member in members {
+            if member != control && state.is_checked(world, member) {
+                write_checked(world, state, member, false);
                 changed = true;
             }
         }
@@ -363,18 +373,16 @@ pub fn set_checked(state: &mut MountedUIInstance, control: u32, checked: bool) -
 
 /// Write one control's checked state and mark what it costs. `:checked`
 /// decides which rules match it, so the change restyles as well as repaints.
-fn write_checked(state: &mut MountedUIInstance, control: u32, checked: bool) {
-    if let Some(mut live) = state.live_node_mut(control) {
-        live.set_value("checked", if checked { "true" } else { "false" });
-        live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
-    }
+fn write_checked(world: &mut World, state: &mut MountedUIInstance, control: Entity, checked: bool) {
+    state.set_value_slot(world, control, "checked", if checked { "true" } else { "false" });
+    state.mark_dirty_slot(world, control, DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
 }
 
 /// Select `radio` in the group the author wrote it into, reporting the element
 /// the change is addressed to and the value the group now holds. `None` when
 /// the press changes nothing.
-pub fn select_radio(state: &mut MountedUIInstance, radio: u32) -> Option<(u32, String)> {
-    radio::select(state, radio)
+pub fn select_radio(world: &mut World, state: &mut MountedUIInstance, radio: Entity) -> Option<(Entity, String)> {
+    radio::select(world, state, radio)
 }
 
 // ---------------------------------------------------------------------------
@@ -415,8 +423,8 @@ pub(crate) fn text_align_offset_x(align: TextAlign, layout_width: f32, line_widt
 /// node's opacity exactly as the base geometry does.
 pub fn append_control_parts(
     geo: &mut NodeGeometry,
-    view: MountedDom<'_>,
-    idx: u32,
+    view: UITreeView<'_, '_>,
+    idx: Entity,
     layout: &Rect,
     text_layout: &Rect,
     text_input: TextInputPaintState<'_>,
@@ -432,7 +440,7 @@ pub fn append_control_parts(
         Some(ControlKind::Option) => select::append_checkmark(geo, view, idx, text_layout, opacity),
         _ => {}
     }
-    if let Some(ascending) = view.live_node(idx).and_then(|live| live.state().table_sort) {
+    if let Some(ascending) = view.table_sort(idx) {
         let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
         for step in 0..4 {
             let width = 1.0 + step as f32 * 2.0;
@@ -452,7 +460,7 @@ pub fn append_control_parts(
             ));
         }
     }
-    if let Some(expanded) = view.live_node(idx).and_then(|live| live.state().item_expanded) {
+    if let Some(expanded) = view.item_expanded(idx) {
         let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
         geo.control_rects.push(fill_rect(
             layout.x + 4.0,
@@ -533,8 +541,8 @@ pub fn append_control_parts(
             // declared a background replaces the runtime's own; one that did
             // not leaves it, because a fill nobody wrote is no fill at all.
             let highlight = view
-                .live_node(idx)
-                .and_then(|live| live.state().selection_style)
+                .style_component(idx)
+                .and_then(|s| s.selection_style)
                 .and_then(|selection| selection.background)
                 .map_or(SELECTION_FILL, |fill| [fill.r, fill.g, fill.b, fill.a]);
             if let Some(shaped) = shaped {

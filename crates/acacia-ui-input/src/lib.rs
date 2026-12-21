@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
+use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_input::gesture::SurfacePanned;
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase, UIFocusDirection, UIPointerId,
     UIPointerType, UIPropertyId,
@@ -14,7 +14,8 @@ use acacia_ui_style::{PseudoState, UserSelect};
 use acacia_window::WindowId;
 
 use acacia_ui_mount::action_events::UIActionSink;
-use acacia_ui_mount::mounted::{MountedDom, MountedUIInstance, UIDocumentStore};
+use acacia_ui_mount::ecs_dom::{UITreeView, UIWorldViews};
+use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 
 use acacia_text::{HistoryStep, TextEditKeys, TextFieldOp, TextFieldState};
 use acacia_ui_controls::StepOp;
@@ -78,8 +79,21 @@ pub use platform::ui_accessibility_action_system;
 pub use prompt::ui_input_prompt_sync_system;
 pub use system::{ensure_ui_actions_enabled, publish_ui_context_claims, ui_input_system};
 
-pub(crate) fn canvas_key(entity: acacia_core::Entity) -> u64 {
+pub(crate) fn canvas_key(entity: Entity) -> u64 {
     (u64::from(entity.generation()) << 32) | u64::from(entity.index())
+}
+
+pub(crate) fn with_optional_resource<R: acacia_ecs::Resource, T>(
+    world: &mut World,
+    f: impl FnOnce(&mut World, Option<&mut R>) -> T,
+) -> T {
+    if world.resources().contains::<R>() {
+        world
+            .resource_scope::<R, _>(|world, res| f(world, Some(res)))
+            .expect("resource checked present")
+    } else {
+        f(world, None)
+    }
 }
 
 pub(crate) fn step_op_from_port(op: UIInputStepOp) -> StepOp {

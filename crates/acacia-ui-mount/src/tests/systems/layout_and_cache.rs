@@ -8,12 +8,12 @@ fn whitespace_keeps_advance_but_emits_no_raster_quad() {
     ui_layout_system(&mut world);
     ui_text_shaping_system(&mut world);
 
+    let text_idx = text_child_idx(&world, entity);
     let store = world.resource::<UIDocumentStore>();
     let shaped = store
         .get(entity)
         .unwrap()
-        .shaped_text
-        .get(&text_child_idx())
+        .shaped_text(&world, text_idx)
         .unwrap();
     let space = shaped
         .lines
@@ -34,15 +34,17 @@ fn text_wraps_in_narrow_flex_container() {
 
     let (mut narrow_world, narrow_entity) = world_with_text_in_container(60.0, long);
     ui_layout_system(&mut narrow_world);
+    let narrow_text = text_child_idx(&narrow_world, narrow_entity);
     let narrow_store = narrow_world.get_resource::<UIDocumentStore>().unwrap();
     let narrow_state = narrow_store.get(narrow_entity).unwrap();
-    let narrow_shaped = narrow_state.shaped_text.get(&text_child_idx()).unwrap();
+    let narrow_shaped = narrow_state.shaped_text(&narrow_world, narrow_text).unwrap();
 
     let (mut wide_world, wide_entity) = world_with_text_in_container(2000.0, long);
     ui_layout_system(&mut wide_world);
+    let wide_text = text_child_idx(&wide_world, wide_entity);
     let wide_store = wide_world.get_resource::<UIDocumentStore>().unwrap();
     let wide_state = wide_store.get(wide_entity).unwrap();
-    let wide_shaped = wide_state.shaped_text.get(&text_child_idx()).unwrap();
+    let wide_shaped = wide_state.shaped_text(&wide_world, wide_text).unwrap();
 
     assert_eq!(
         wide_shaped.lines.len(),
@@ -76,42 +78,45 @@ fn text_reshapes_when_container_resizes() {
     let (mut world, entity) = world_with_text_in_container(2000.0, long);
     ui_layout_system(&mut world);
 
+    let text_idx = text_child_idx(&world, entity);
     let wide_width = {
         let store = world.get_resource::<UIDocumentStore>().unwrap();
         let shaped = store
             .get(entity)
             .unwrap()
-            .shaped_text
-            .get(&text_child_idx())
+            .shaped_text(&world, text_idx)
             .unwrap();
         assert_eq!(shaped.lines.len(), 1, "should start on one line when wide");
         shaped.width
     };
 
     // Shrink the container and mark the tree dirty (parent resize).
-    {
-        let store = world.get_resource_mut::<UIDocumentStore>().unwrap();
-        let state = store.get_mut(entity).unwrap();
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        let root = state.root();
         let (taffy_id, taffy_style) = {
-            let mut root = state.live_node_mut(0).unwrap();
-            root.state_mut().computed_style.width = LengthPercentageAuto::Px(60.0);
-            let taffy_id = root.state().taffy_node.unwrap();
-            let taffy_style = computed_to_taffy(root.style());
+            world
+                .get_component_mut::<crate::components::UIComputedStyle>(root)
+                .unwrap()
+                .computed
+                .width = LengthPercentageAuto::Px(60.0);
+            let taffy_id = world
+                .get::<crate::components::UILayoutState>(root)
+                .unwrap()
+                .taffy_node
+                .unwrap();
+            let taffy_style = computed_to_taffy(&state.style(world, root));
             (taffy_id, taffy_style)
         };
         state.layout_tree.set_style(taffy_id, taffy_style);
-        state.for_each_live_node_mut(|mut node| {
-            node.mark_dirty(DirtyFlags::LAYOUT_DIRTY);
-        });
-    }
+        state.mark_all_dirty(world, DirtyFlags::LAYOUT_DIRTY);
+    });
     ui_layout_system(&mut world);
 
     let store = world.get_resource::<UIDocumentStore>().unwrap();
     let shaped = store
         .get(entity)
         .unwrap()
-        .shaped_text
-        .get(&text_child_idx())
+        .shaped_text(&world, text_idx)
         .unwrap();
     assert!(
         shaped.lines.len() > 1,
@@ -140,23 +145,26 @@ fn measure_cache_reuses_shape_for_same_width() {
     let (mut world, entity) = world_with_text_in_container(60.0, "hello world wrapping text");
     ui_layout_system(&mut world);
 
+    let text_idx = text_child_idx(&world, entity);
     let cache_len_before = {
         let store = world.get_resource::<UIDocumentStore>().unwrap();
         let state = store.get(entity).unwrap();
         // The text child should have a cache entry at its final width bucket.
-        let text_live = state.view().live_node(text_child_idx()).unwrap();
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(state);
         let final_width = {
-            let taffy_id = text_live.state().taffy_node.unwrap();
+            let taffy_id = view.taffy_node(text_idx).unwrap();
             state.layout_tree.layout(taffy_id).width
         };
         let bucket = width_bucket(final_width);
+        let style = view.style(text_idx);
         let key = text_measure_key(
-            text_child_idx(),
+            text_idx,
             bucket,
-            text_live.node().text().unwrap(),
-            text_live.style(),
-            state.view().line_height(text_live.style(), text_live.style().font_size),
-            text_live.style().direction,
+            view.text(text_idx).unwrap(),
+            style,
+            view.line_height(style, style.font_size),
+            style.direction,
             acacia_text::LineOverflow::Clip,
         );
         assert!(
@@ -166,7 +174,7 @@ fn measure_cache_reuses_shape_for_same_width() {
         let entries_for_text = state
             .measure_cache
             .keys()
-            .filter(|key| key.node_index == text_child_idx())
+            .filter(|key| key.entity == text_idx)
             .count();
         // The final reshape reuses the measure bucket (definite width path),
         // so only one bucket is stored for the text node.
@@ -193,40 +201,36 @@ fn dirty_same_size_layout_reuses_existing_final_shape() {
     let (mut world, entity) = world_with_text_in_container(60.0, "hello world wrapping text");
     ui_layout_system(&mut world);
 
+    let text_idx = text_child_idx(&world, entity);
     let (shape_ptr_before, key_before) = {
         let store = world.get_resource::<UIDocumentStore>().unwrap();
         let state = store.get(entity).unwrap();
-        let shaped = state.shaped_text.get(&text_child_idx()).unwrap();
+        let shaped = state.shaped_text(&world, text_idx).unwrap();
         (
-            shaped as *const ShapedText as usize,
+            shaped.lines.as_ptr() as usize,
             state
-                .shaped_text_keys
-                .get(&text_child_idx())
+                .shaped_text_key(&world, text_idx)
                 .expect("final shape key should be tracked")
                 .clone(),
         )
     };
 
-    {
-        let store = world.get_resource_mut::<UIDocumentStore>().unwrap();
-        let state = store.get_mut(entity).unwrap();
-        state.for_each_live_node_mut(|mut node| {
-            node.mark_dirty(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-        });
-    }
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        state.mark_all_dirty(world, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+    });
 
     ui_layout_system(&mut world);
 
     let store = world.get_resource::<UIDocumentStore>().unwrap();
     let state = store.get(entity).unwrap();
-    let shaped = state.shaped_text.get(&text_child_idx()).unwrap();
-    let shape_ptr_after = shaped as *const ShapedText as usize;
+    let shaped = state.shaped_text(&world, text_idx).unwrap();
+    let shape_ptr_after = shaped.lines.as_ptr() as usize;
     assert_eq!(
         shape_ptr_after, shape_ptr_before,
         "unchanged final-width text shape should stay in place across dirty layout"
     );
     assert_eq!(
-        state.shaped_text_keys.get(&text_child_idx()),
+        state.shaped_text_key(&world, text_idx).as_deref(),
         Some(&key_before),
         "same final-width shape should retain the same cache key"
     );
@@ -239,16 +243,16 @@ fn text_shaping_skips_already_atlas_resolved_shape() {
     ui_layout_system(&mut world);
     ui_text_shaping_system(&mut world);
 
+    let text_idx = text_child_idx(&world, entity);
     let first_glyph_x = {
         let store = world.get_resource::<UIDocumentStore>().unwrap();
         let state = store.get(entity).unwrap();
         assert!(
-            state.shaped_text_atlas_keys.contains_key(&text_child_idx()),
+            state.shaped_text_atlas_key(&world, text_idx).is_some(),
             "first shaping pass should mark atlas resolution"
         );
         state
-            .shaped_text
-            .get(&text_child_idx())
+            .shaped_text(&world, text_idx)
             .unwrap()
             .lines
             .first()
@@ -259,22 +263,16 @@ fn text_shaping_skips_already_atlas_resolved_shape() {
             .x
     };
 
-    {
-        let store = world.get_resource_mut::<UIDocumentStore>().unwrap();
-        let state = store.get_mut(entity).unwrap();
-        state
-            .live_node_mut(text_child_idx())
-            .unwrap()
-            .mark_dirty(DirtyFlags::PAINT_DIRTY);
-    }
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        state.mark_dirty_slot(world, text_idx, DirtyFlags::PAINT_DIRTY);
+    });
 
     ui_text_shaping_system(&mut world);
 
     let store = world.get_resource::<UIDocumentStore>().unwrap();
     let state = store.get(entity).unwrap();
     let second_glyph_x = state
-        .shaped_text
-        .get(&text_child_idx())
+        .shaped_text(&world, text_idx)
         .unwrap()
         .lines
         .first()
@@ -365,7 +363,7 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
         let store = world.get_resource::<UIDocumentStore>().unwrap();
         let state = store.get(entity).unwrap();
         assert!(
-            !state.any_dirty(DirtyFlags::LAYOUT_DIRTY),
+            !state.any_dirty(&world, DirtyFlags::LAYOUT_DIRTY),
             "layout pass should clear layout dirtiness before replacement"
         );
         assert!(
@@ -375,37 +373,33 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
         (state.document.as_ref().clone(), state.measure_cache.len())
     };
 
-    {
-        let store = world.get_resource_mut::<UIDocumentStore>().unwrap();
-        let state = store.get_mut(entity).unwrap();
-        let _ = replace_canvas_state_document(state, &same_document);
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        let _ = replace_canvas_state_document(world, state, &same_document);
         assert_eq!(
             state.measure_cache.len(),
             cache_len_before,
             "identical runtime snapshots must preserve shaped text cache"
         );
         assert!(
-            !state.any_dirty(DirtyFlags::LAYOUT_DIRTY),
+            !state.any_dirty(world, DirtyFlags::LAYOUT_DIRTY),
             "identical runtime snapshots must not dirty layout"
         );
-    }
+    });
 
     let mut changed_dom = crate::test_support::fixture_dom(&same_document);
-    changed_dom.nodes[text_child_idx() as usize].kind =
+    let text_dom_idx = changed_dom.nodes[changed_dom.root as usize].children[0] as usize;
+    changed_dom.nodes[text_dom_idx].kind =
         acacia_ui_core::DomNodeKind::Text("changed text".to_string());
-    let sheets = crate::mounted::compiled::MountSeed::from_compiled(&same_document, None).stylesheets;
-    let changed_document = crate::test_support::from_dom(changed_dom, sheets);
-    {
-        let store = world.get_resource_mut::<UIDocumentStore>().unwrap();
-        let state = store.get_mut(entity).unwrap();
-        let _ = replace_canvas_state_document(state, &changed_document);
+    let changed_document = crate::test_support::from_dom(changed_dom, Vec::new());
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        let _ = replace_canvas_state_document(world, state, &changed_document);
         assert!(
             state.measure_cache.is_empty(),
             "changed runtime snapshots rebuild state and clear stale measure cache"
         );
         assert!(
-            state.any_dirty(DirtyFlags::LAYOUT_DIRTY),
+            state.any_dirty(world, DirtyFlags::LAYOUT_DIRTY),
             "changed runtime snapshots must dirty layout"
         );
-    }
+    });
 }

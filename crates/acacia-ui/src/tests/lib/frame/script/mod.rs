@@ -11,16 +11,17 @@
 
 use acacia_text::{FontSystem, GlyphAtlas};
 use acacia_ui_api::{
-    UIBindingId, UIBindingUpdate, UICollectionKey, UICommandError, UICommandId, UICommandResultValueData, UIElementId,
+    UIBindingId, UIBindingUpdate, UICollectionKey, UICommandError, UICommandId, UICommandResultValueData,
     UIFocusDirection, UILengthPercentage, UIPosition2, UIPropertyValue, UIPropertyValueData, UIValue, UIValueData,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_events::{entity_to_u64, u64_to_entity};
 use acacia_ui_mount::UIActionQueueExt;
 use acacia_ui_mount::mounted::UIDocumentStore;
-use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIWorldViews};
 use acacia_ui_script::test_support::*;
 use acacia_ui_script::*;
 use {
@@ -64,29 +65,6 @@ fn world(html: &str) -> (World, Entity) {
 
 /// A world holding one canvas at `sort_order`, before any frame has run.
 fn bare_world(html: &str, sort_order: i16) -> (World, Entity) {
-    let document = acacia_ui_mount::test_support::document(html);
-    let state = build_canvas_state_from_doc(
-        &document,
-        None,
-        UICanvasBuildConfig {
-            mode: RenderMode::ScreenSpaceOverlay,
-            scale_mode: CanvasScaleMode::ConstantPixelSize,
-            target_window: PRIMARY_WINDOW_ID,
-            sort_layer: 1,
-            sort_order,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [200.0, 200.0],
-            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 100.0,
-            world_size: [1.0, 1.0],
-            depth_test: true,
-            face_camera: false,
-            clock: acacia_core::ClockId::REAL,
-        },
-    );
-
     let mut world = World::new();
     world.insert_resource(WindowState {
         width: 200,
@@ -106,16 +84,11 @@ fn bare_world(html: &str, sort_order: i16) -> (World, Entity) {
     world.insert_resource(UIPresentationSnapshot::new());
     world.insert_resource(UIScriptCommandResults::default());
 
-    let entity = world.spawn();
-    world.resource_mut::<UIDocumentStore>().insert(entity, state);
-    (world, entity)
-}
-
-/// Mount a second canvas on the same window, above or below the first
-/// depending on `sort_order`.
-fn add_canvas(world: &mut World, html: &str, sort_order: i16) -> Entity {
     let document = acacia_ui_mount::test_support::document(html);
+    let entity = world.spawn();
     let state = build_canvas_state_from_doc(
+        &mut world,
+        entity,
         &document,
         None,
         UICanvasBuildConfig {
@@ -136,7 +109,38 @@ fn add_canvas(world: &mut World, html: &str, sort_order: i16) -> Entity {
             clock: acacia_core::ClockId::REAL,
         },
     );
+    world.resource_mut::<UIDocumentStore>().insert(entity, state);
+    (world, entity)
+}
+
+/// Mount a second canvas on the same window, above or below the first
+/// depending on `sort_order`.
+fn add_canvas(world: &mut World, html: &str, sort_order: i16) -> Entity {
+    let document = acacia_ui_mount::test_support::document(html);
     let entity = world.spawn();
+    let state = build_canvas_state_from_doc(
+        world,
+        entity,
+        &document,
+        None,
+        UICanvasBuildConfig {
+            mode: RenderMode::ScreenSpaceOverlay,
+            scale_mode: CanvasScaleMode::ConstantPixelSize,
+            target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
+            sort_order,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [200.0, 200.0],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: true,
+            face_camera: false,
+            clock: acacia_core::ClockId::REAL,
+        },
+    );
     world.resource_mut::<UIDocumentStore>().insert(entity, state);
     entity
 }
@@ -178,12 +182,12 @@ fn queue<T>(world: &mut World, write: impl FnOnce(&mut UIPresentationCommands) -
 }
 
 /// The identity of the element an authored id names on `canvas`.
-fn element(world: &World, canvas: Entity, authored_id: &str) -> UIElementId {
+fn element(world: &World, canvas: Entity, authored_id: &str) -> Entity {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("the canvas is mounted")
-        .element_handle(authored_id)
+        .element_handle(world, authored_id)
         .expect("the test document authors this id")
 }
 

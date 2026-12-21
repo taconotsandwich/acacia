@@ -19,8 +19,8 @@ use acacia_events::{
 };
 use acacia_ui_api::{
     AbiDecodeError, AbiType, UI_ABI_MAX_ACTION_COUNT, UIActionModifiers, UIActionPayload, UICollectionKey,
-    UIDispatchPhase, UIElementId, UIEvent, UIEventKey, UIEventPhase, UIEventRecord, UIMessageWriter,
-    UIOptionCollectionKey, UIOptionElementId, UISliceRef, UIStringRef, UIValue, UIValueData,
+    UIDispatchPhase, UIEvent, UIEventKey, UIEventPhase, UIEventRecord, UIMessageWriter, UIOptionCollectionKey,
+    UISliceRef, UIStringRef, UIValue, UIValueData,
 };
 
 /// How many frames of events the unified queue retains (re-exported for UI tests).
@@ -34,7 +34,7 @@ pub const UI_ACTION_FRAME_ARENA_BYTES: usize = acacia_events::MAX_FRAME_ARENA_BY
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UIActionRecord {
     pub canvas: Entity,
-    pub node: u32,
+    pub node: Entity,
     pub event: UIEventRecord,
 }
 
@@ -42,18 +42,16 @@ pub struct UIActionRecord {
 /// chain from direct parent to outermost root.
 #[derive(Clone, Debug)]
 pub struct UIActionSource {
-    pub node: u32,
-    pub element: UIElementId,
+    pub node: Entity,
     pub authored_id: String,
-    pub collection: Option<(UIElementId, crate::UISelectionKey)>,
-    pub ancestors: Vec<UIElementId>,
+    pub collection: Option<(Entity, crate::UISelectionKey)>,
+    pub ancestors: Vec<Entity>,
 }
 
 impl Default for UIActionSource {
     fn default() -> Self {
         Self {
-            node: 0,
-            element: UIElementId::NONE,
+            node: Entity::PLACEHOLDER,
             authored_id: String::new(),
             collection: None,
             ancestors: Vec::new(),
@@ -62,8 +60,13 @@ impl Default for UIActionSource {
 }
 
 /// Whether an active code listener hears this event on the mounted path.
-pub fn has_listener(instance: &crate::MountedUIInstance, node: u32, key: UIEventKey) -> bool {
-    instance.has_code_listener_on_node(node, key, true)
+pub fn has_listener(
+    world: &acacia_ecs::World,
+    instance: &crate::MountedUIInstance,
+    node: Entity,
+    key: UIEventKey,
+) -> bool {
+    instance.has_code_listener_on_node(world, node, key, true)
 }
 
 /// Scoped staging writer over [`EngineEventQueue`] for UI passes that intern
@@ -150,7 +153,7 @@ impl<'a> UIActionSink<'a> {
             key,
             modifiers,
             payload,
-            origin: source.element,
+            origin: source.node,
         };
         deliver_source_to_queue(
             self.queue,
@@ -167,43 +170,36 @@ impl<'a> UIActionSink<'a> {
     #[allow(clippy::too_many_arguments)]
     pub fn push_node(
         &mut self,
+        world: &acacia_ecs::World,
         instance: &crate::mounted::MountedUIInstance,
         canvas: Entity,
-        node: u32,
+        node: Entity,
         window: u64,
         key: UIEventKey,
         modifiers: UIActionModifiers,
         payload: UIActionPayload,
     ) -> bool {
         self.pending = None;
-        if instance.dispatch_queue.dispatching() || instance.has_code_listener_on_node(node, key, false) {
-            let source = UIActionSource::new(instance, node);
-            return self.push_mounted(instance, canvas, source, window, key, modifiers, payload);
+        if instance.dispatch_queue.dispatching() || instance.has_code_listener_on_node(world, node, key, false) {
+            let source = UIActionSource::new(world, instance, node);
+            return self.push_mounted(world, instance, canvas, source, window, key, modifiers, payload);
         }
-        let origin = instance.identify(node);
         let action = UIAction {
             canvas,
             window,
             key,
             modifiers,
             payload,
-            origin,
+            origin: node,
         };
-        deliver_node_to_queue(
-            self.queue,
-            &mut self.scratch_arena,
-            instance,
-            node,
-            &action,
-            UIDispatchPhase::Target,
-            &self.staging,
-        )
+        self.deliver_node(world, instance, &action)
     }
 
     /// Publish an event whose source was captured before a state transition.
     #[allow(clippy::too_many_arguments)]
     pub fn push_mounted(
         &mut self,
+        world: &acacia_ecs::World,
         instance: &crate::MountedUIInstance,
         canvas: Entity,
         source: UIActionSource,
@@ -219,7 +215,7 @@ impl<'a> UIActionSink<'a> {
             key,
             modifiers,
             payload,
-            origin: source.element,
+            origin: source.node,
         };
         if !deliver_source_to_queue(
             self.queue,
@@ -231,8 +227,8 @@ impl<'a> UIActionSink<'a> {
         ) {
             return false;
         }
-        if instance.dispatch_queue.dispatching() || instance.has_code_listener(&source, key, false) {
-            let cancelable = key.id.cancelable(key.phase) && instance.has_code_listener(&source, key, true);
+        if instance.dispatch_queue.dispatching() || instance.has_code_listener(world, &source, key, false) {
+            let cancelable = key.id.cancelable(key.phase) && instance.has_code_listener(world, &source, key, true);
             let id = instance.dispatch_queue.push(PendingEvent {
                 action,
                 source,
@@ -383,7 +379,11 @@ pub fn decode_ui_engine_record<'a>(record: &FfiEngineEvent, payload: &'a [u8]) -
     Some((
         UIActionRecord {
             canvas: u64_to_entity(record.source_entity),
-            node: record.u32_2,
+            node: if record.u32_3 == 0 {
+                Entity::PLACEHOLDER
+            } else {
+                Entity::new(record.u32_2, record.u32_3)
+            },
             event,
         },
         &payload[EVENT_BYTES..],
@@ -394,7 +394,7 @@ pub fn decode_ui_engine_record<'a>(record: &FfiEngineEvent, payload: &'a [u8]) -
 /// ready for `EngineEventQueue`.
 pub fn encode_ui_event_for_engine_arena(
     canvas: Entity,
-    node: u32,
+    node: Entity,
     action: &UIEventRecord,
     source_arena: &[u8],
 ) -> Option<(EventDraft, Vec<u8>)> {
@@ -429,15 +429,14 @@ pub fn encode_ui_event_for_engine_arena(
         ui_phase_to_engine_phase(action.phase),
     );
     draft.source_entity = canvas;
-    draft.source_id = action.source.slot;
-    draft.target_id = action.origin.slot;
+    draft.source_id = action.source;
+    draft.target_id = action.origin;
     draft.subject_u64 = u64::from(action.subject);
     draft.u64_aux = action.window;
     draft.u32_0 = action.subject;
     draft.u32_1 = action.modifiers.bits();
-    draft.u32_2 = node;
-    draft.u32_3 = action.source.generation;
-    let _ = entity_to_u64(canvas);
+    draft.u32_2 = node.index();
+    draft.u32_3 = node.generation();
     Some((draft, out))
 }
 
@@ -447,22 +446,20 @@ struct UIAction {
     key: UIEventKey,
     modifiers: UIActionModifiers,
     payload: UIActionPayload,
-    origin: UIElementId,
+    origin: Entity,
 }
 
 #[derive(Clone, Copy)]
 struct BorrowedSource<'a> {
-    node: u32,
-    element: UIElementId,
+    node: Entity,
     authored_id: &'a str,
-    collection: Option<(UIElementId, &'a crate::UISelectionKey)>,
+    collection: Option<(Entity, &'a crate::UISelectionKey)>,
 }
 
 impl<'a> From<&'a UIActionSource> for BorrowedSource<'a> {
     fn from(source: &'a UIActionSource) -> Self {
         Self {
             node: source.node,
-            element: source.element,
             authored_id: &source.authored_id,
             collection: source.collection.as_ref().map(|(view, key)| (*view, key)),
         }
@@ -487,33 +484,43 @@ fn deliver_source_to_queue(
     )
 }
 
-fn deliver_node_to_queue(
-    queue: &mut EngineEventQueue,
-    scratch_arena: &mut Vec<u8>,
-    instance: &crate::mounted::MountedUIInstance,
-    node: u32,
-    action: &UIAction,
-    dispatch_phase: UIDispatchPhase,
-    staging: &[u8],
-) -> bool {
-    let view = instance.view();
-    let authored = view.node(node);
-    let collection = instance.projected_item(node).and_then(|(view_idx, item)| {
-        let projection = instance.collections.projection(view_idx)?;
-        let root = projection.mounted[item].1.root;
-        Some((
-            instance.identify(instance.collection_views[view_idx].element),
-            view.live_node(root)?.state().item_key.as_ref()?,
-        ))
-    });
-    let authored_id = authored.local_id.as_deref().or(authored.id.as_deref()).unwrap_or("");
-    let target = BorrowedSource {
-        node,
-        element: instance.identify(node),
-        authored_id,
-        collection,
-    };
-    deliver_borrowed_to_queue(queue, scratch_arena, target, action, dispatch_phase, staging)
+impl UIActionSink<'_> {
+    fn deliver_node(
+        &mut self,
+        world: &acacia_ecs::World,
+        instance: &crate::mounted::MountedUIInstance,
+        action: &UIAction,
+    ) -> bool {
+        let node = action.origin;
+        let collection_root = instance.projected_item(node).and_then(|(view_idx, item)| {
+            let projection = instance.collections.projection(view_idx)?;
+            let root = projection.mounted[item].1.root;
+            let view_element = instance.collection_views[view_idx].element;
+            let guard = world.get::<crate::components::UIElement>(root)?;
+            Some((view_element, guard))
+        });
+        let collection = collection_root
+            .as_ref()
+            .and_then(|(view_element, guard)| Some((*view_element, guard.item_key.as_ref()?)));
+        let element_guard = world.get::<crate::components::UIElement>(node);
+        let authored_id = element_guard
+            .as_deref()
+            .and_then(crate::components::UIElement::authored_id)
+            .unwrap_or("");
+        let target = BorrowedSource {
+            node,
+            authored_id,
+            collection,
+        };
+        deliver_borrowed_to_queue(
+            self.queue,
+            &mut self.scratch_arena,
+            target,
+            action,
+            UIDispatchPhase::Target,
+            &self.staging,
+        )
+    }
 }
 
 fn deliver_borrowed_to_queue(
@@ -532,7 +539,7 @@ fn deliver_borrowed_to_queue(
         DeliveryTarget {
             frame: queue.frame(),
             sequence: queue.next_cursor(),
-            current_target: source.element,
+            current_target: source.node,
             target: source,
             dispatch_phase,
         },
@@ -561,14 +568,14 @@ fn deliver_borrowed_to_queue(
             return false;
         }
         draft.source_entity = action.canvas;
-        draft.source_id = source.element.slot;
-        draft.target_id = action.origin.slot;
+        draft.source_id = entity_to_u64(source.node);
+        draft.target_id = entity_to_u64(action.origin);
         draft.subject_u64 = u64::from(action.key.subject);
         draft.u64_aux = action.window;
         draft.u32_0 = action.key.subject;
         draft.u32_1 = action.modifiers.bits();
-        draft.u32_2 = source.node;
-        draft.u32_3 = source.element.generation;
+        draft.u32_2 = source.node.index();
+        draft.u32_3 = source.node.generation();
 
         let mut event_bytes = [0u8; EVENT_BYTES];
         event.abi_write(&mut event_bytes);
@@ -585,7 +592,7 @@ fn deliver_borrowed_to_queue(
 struct DeliveryTarget<'a> {
     frame: u64,
     sequence: u64,
-    current_target: UIElementId,
+    current_target: Entity,
     target: BorrowedSource<'a>,
     dispatch_phase: UIDispatchPhase,
 }
@@ -600,7 +607,7 @@ fn action_for_delivery(
         delivery.frame,
         delivery.sequence,
         action.window,
-        delivery.current_target,
+        entity_to_u64(delivery.current_target),
         action.key,
         action.modifiers,
         action.payload,
@@ -617,14 +624,14 @@ fn action_for_delivery(
                     UICollectionKey::text(text)
                 }
             };
-            (UIOptionElementId::some(view), UIOptionCollectionKey::some(key))
+            (entity_to_u64(view), UIOptionCollectionKey::some(key))
         }
-        None => (UIOptionElementId::none(), UIOptionCollectionKey::none()),
+        None => (0, UIOptionCollectionKey::none()),
     };
     let payload = copy_payload(action.payload, staging, &mut arena)?;
 
     let mut event = event;
-    event.origin = action.origin;
+    event.origin = entity_to_u64(action.origin);
     event.authored_id = authored_id;
     event.collection_view = collection_view;
     event.collection_key = collection_key;

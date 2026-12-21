@@ -49,12 +49,12 @@ fn window_action(
 
 fn two_windows() -> (World, BTreeMap<String, NodeRef>) {
     let (mut world, aliases) = fixture(1.0);
-    let (mut other, other_aliases) = fixture(2.0);
-    let other_canvas = other.lookup_by_id(other_aliases["Hud"].value()).unwrap();
-    let mut document = other.resource_mut::<UIDocumentStore>().remove(other_canvas).unwrap();
-    document.target_window = WindowId(7);
-    let canvas = world.spawn();
-    world.resource_mut::<UIDocumentStore>().insert(canvas, document);
+    let canvas = mount_canvas_in(&mut world, CHOICE_MARKUP);
+    world
+        .resource_mut::<UIDocumentStore>()
+        .get_mut(canvas)
+        .unwrap()
+        .target_window = WindowId(7);
     let mut windows = Windows::from_primary(world.resource::<WindowState>().clone());
     windows.insert(WindowState {
         id: WindowId(7),
@@ -141,11 +141,10 @@ fn duplicate_window_titles_and_occluded_canvases_fail_instead_of_clicking_anothe
         .message
         .contains("ambiguous")
     );
-    let (mut overlay, overlay_aliases) = fixture(1.0);
-    let canvas = overlay.lookup_by_id(overlay_aliases["Hud"].value()).unwrap();
-    let document = overlay.resource_mut::<UIDocumentStore>().remove(canvas).unwrap();
-    let entity = world.spawn();
-    world.resource_mut::<UIDocumentStore>().insert(entity, document);
+    let _overlay = mount_canvas_in(&mut world, CHOICE_MARKUP);
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
     assert!(
         resolve(
             &world,
@@ -182,13 +181,17 @@ acacia-item-template="row"></acacia-list-view></body></html>"#;
     let (mut world, aliases) = fixture_markup(1.0, markup);
     let canvas = world.lookup_by_id(aliases["Hud"].value()).unwrap();
     let fill = |world: &mut World, keys: &[i64]| {
-        acacia_ui_mount::replace_presentation_collection(
-            world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap(),
-            UICollectionId::from_name("rows"),
-            keys.iter()
-                .map(|key| UICollectionRecord::new(UISelectionKey::Integer(*key), vec![]))
-                .collect(),
-        )
+        UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+            acacia_ui_mount::replace_presentation_collection(
+                world,
+                state,
+                UICollectionId::from_name("rows"),
+                keys.iter()
+                    .map(|key| UICollectionRecord::new(UISelectionKey::Integer(*key), vec![]))
+                    .collect(),
+            )
+            .unwrap();
+        })
         .unwrap();
         ui_style_resolution_system(world);
         ui_layout_system(world);
@@ -360,26 +363,24 @@ fn mounted_page() -> (World, BTreeMap<String, NodeRef>) {
 fn mounted_page_in(chrome: &str) -> (World, BTreeMap<String, NodeRef>) {
     let (mut world, aliases) = fixture_markup(1.0, chrome);
     let chrome = world.lookup_by_id(aliases["Hud"].value()).unwrap();
-    let content = {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(chrome).unwrap();
+    let content = UIDocumentStore::with_instance_mut(&mut world, chrome, |world, state| {
         state.sort_order = 11;
-        state.element_handle("browser-content").unwrap()
-    };
-    let (mut other, other_aliases) = fixture_markup(1.0, PAGE);
-    let built = other.lookup_by_id(other_aliases["Hud"].value()).unwrap();
-    let mut page = other.resource_mut::<UIDocumentStore>().remove(built).unwrap();
-    page.sort_order = 10;
-    page.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
-        acacia_ui_mount::UICanvasMount {
-            host: chrome,
-            element: content,
-        },
-    ));
-    acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(&mut page);
-    let entity = world.spawn();
+        state.element_handle(world, "browser-content").unwrap()
+    })
+    .unwrap();
+    let entity = mount_canvas_in(&mut world, PAGE);
     let node = NodeRef::from_uuid(world.assign_id(entity));
-    world.resource_mut::<UIDocumentStore>().insert(entity, page);
+    UIDocumentStore::with_instance_mut(&mut world, entity, |world, page| {
+        page.sort_order = 10;
+        page.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
+            acacia_ui_mount::UICanvasMount {
+                host: chrome,
+                element: content,
+            },
+        ));
+        acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(world, page);
+    })
+    .unwrap();
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -451,11 +452,9 @@ fn a_host_popup_over_a_mounted_page_covers_its_element_and_takes_the_click() {
     resolve(&world, &aliases, &search, UITestAction::Click).unwrap();
 
     let chrome = world.lookup_by_id(aliases["Chrome"].value()).unwrap();
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(chrome).unwrap();
-        let menu = state.dom().query_selector("#menu").unwrap();
-        let address = state.dom().query_selector("#address").unwrap();
+    UIDocumentStore::with_instance_mut(&mut world, chrome, |world, state| {
+        let menu = state.query_selector(world, "#menu").unwrap();
+        let address = state.query_selector(world, "#address").unwrap();
         let below = acacia_ui_api::UIPopupPlacement {
             side: acacia_ui_api::UIPopupSide::Bottom,
             alignment: acacia_ui_api::UIPopupAlignment::Start,
@@ -465,12 +464,14 @@ fn a_host_popup_over_a_mounted_page_covers_its_element_and_takes_the_click() {
             },
         };
         assert!(state.open_popup(
+            world,
             menu,
             acacia_ui_mount::UIPopupAnchor::Element(address),
             below,
             acacia_ui_mount::UIPopupBehavior::default(),
         ));
-    }
+    })
+    .unwrap();
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     ui_popup_placement_system(&mut world);

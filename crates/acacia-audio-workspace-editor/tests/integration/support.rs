@@ -34,8 +34,10 @@ pub(crate) fn type_field(
     source: &acacia_ui_mount::UIActionSource,
     value: &str,
 ) {
-    let store = app.world.resource_mut::<UIDocumentStore>();
-    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
+    UIDocumentStore::with_instance_mut(&mut app.world, entity, |world, document| {
+        acacia_ui_mount::set_presentation_text(world, document, source.node, value).unwrap();
+    })
+    .unwrap();
     let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     queue.begin_frame();
     let mut stream = acacia_ui_mount::UIActionSink::new(queue);
@@ -84,12 +86,13 @@ pub(crate) mod fields {
         entity: acacia_core::Entity,
         row: &InspectorRow,
         local: &str,
-    ) -> acacia_ui_api::UIElementId {
+    ) -> acacia_core::Entity {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document
             .collection_item_handle(
-                document.element_handle("inspector-fields").unwrap(),
+                &app.world,
+                document.element_handle(&app.world, "inspector-fields").unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text(row.key.clone()),
                 local,
             )
@@ -102,7 +105,7 @@ pub(crate) mod fields {
             .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
-            .element_handle("inspector-fields")
+            .element_handle(&app.world, "inspector-fields")
             .unwrap();
         app.world
             .resource_mut::<acacia_ui_script::UIPresentationCommands>()
@@ -121,11 +124,11 @@ pub(crate) mod menus {
     pub(crate) fn point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        let element = document.element_handle(popup).unwrap();
+        let element = document.element_handle(&app.world, popup).unwrap();
         let element = item
             .map(|key| {
                 document
-                    .collection_item_handle(element, &UISelectionKey::Text(key.into()), "menu-command")
+                    .collection_item_handle(&app.world, element, &UISelectionKey::Text(key.into()), "menu-command")
                     .unwrap()
             })
             .unwrap_or(element);

@@ -9,8 +9,8 @@ use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
     AbiDecodeError, AbiType, UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult,
-    UIElementId, UIListenerCallback, UIListenerHostKind, UIListenerId, UIMessage, UIMessageRootKind, UIMessageWriter,
-    UIPropertyValue, UIPropertyValueData, UISliceRef, UITextRange,
+    UIListenerCallback, UIListenerHostKind, UIListenerId, UIListenerOptions, UIMessage, UIMessageRootKind,
+    UIMessageWriter, UIPropertyValue, UIPropertyValueData, UISliceRef, UITextRange,
 };
 use acacia_ui_mount::{
     UIDocumentStore,
@@ -20,26 +20,50 @@ use acacia_ui_mount::{
 };
 
 /// Whether `element` is a live element mounted on `canvas`.
-pub fn canvas_owns_element(world: &World, canvas: Entity, element: UIElementId) -> bool {
+pub fn canvas_owns_element(world: &World, canvas: Entity, element: Entity) -> bool {
     world
         .get_resource::<UIDocumentStore>()
-        .is_some_and(|store| store.contains(canvas) && element_owner(&store, element) == Ok(canvas))
+        .is_some_and(|store| store.contains(canvas) && element_owner(world, &store, element) == Ok(canvas))
 }
 
 /// Whether `listener` is a listener slot on `element` of the instance mounted on `canvas`.
-pub fn canvas_owns_listener(world: &World, canvas: Entity, element: UIElementId, listener: UIListenerId) -> bool {
-    world
-        .get_resource::<UIDocumentStore>()
-        .is_some_and(|store| store.owns_listener(canvas, element, listener))
+pub fn canvas_owns_listener(world: &World, canvas: Entity, element: Entity, listener: UIListenerId) -> bool {
+    UIDocumentStore::owns_listener(world, canvas, element, listener)
+}
+
+/// Install a UI listener on `element` of `canvas` using shared [`World`] access.
+pub fn add_canvas_event_listener(
+    world: &World,
+    canvas: Entity,
+    element: Entity,
+    event_type: &str,
+    options: UIListenerOptions,
+    callback: Arc<dyn UIListenerCallback>,
+) -> Option<UIListenerId> {
+    let store = world.get_resource::<UIDocumentStore>()?;
+    let state = store.get(canvas)?;
+    state
+        .add_event_listener_in_world(world, element, event_type, options, callback)
+        .ok()
+        .filter(|id| id.value() != 0)
+}
+
+/// Remove `listener` from `element` of `canvas` using shared [`World`] access.
+pub fn remove_canvas_event_listener(world: &World, canvas: Entity, element: Entity, listener: UIListenerId) -> bool {
+    let Some(store) = world.get_resource::<UIDocumentStore>() else {
+        return false;
+    };
+    let Some(state) = store.get(canvas) else {
+        return false;
+    };
+    state.remove_event_listener_in_world(world, element, listener)
 }
 
 /// Remove every listener `owner` owns on every canvas, or only those of its
 /// `instance`, releasing their callables. A host calls this when what owns
 /// the callables goes: a script instance detaching, or managed play ending.
 pub fn remove_listeners_of(world: &mut World, owner: UIListenerHostKind, instance: Option<u64>) {
-    if let Some(store) = world.get_resource_mut::<UIDocumentStore>() {
-        store.remove_listeners_of(owner, instance);
-    }
+    UIDocumentStore::remove_listeners_of(world, owner, instance);
 }
 
 /// Execute one validated batch exactly once and return its owned canonical result message.
@@ -49,7 +73,7 @@ pub fn remove_listeners_of(world: &mut World, owner: UIListenerHostKind, instanc
 /// batch is about to install, so a value it turns into a callable belongs to
 /// the slot; a value it answers `None` for is refused and stays the caller's.
 pub fn execute_presentation_message(
-    world: &World,
+    world: &mut World,
     input: &[u8],
     callbacks: &mut dyn FnMut(u64) -> Option<Arc<dyn UIListenerCallback>>,
 ) -> Result<Vec<u8>, AbiDecodeError> {
@@ -66,7 +90,7 @@ pub fn execute_presentation_message(
 /// logged with its identity and its error, and a batch that does not decode
 /// is logged and skipped. A listener recorded there names no callable this
 /// world holds, so it is refused.
-pub fn apply_presentation_messages(world: &World, messages: &[Vec<u8>]) {
+pub fn apply_presentation_messages(world: &mut World, messages: &[Vec<u8>]) {
     for message in messages {
         match execute(world, message, &mut |_| None) {
             Ok((results, _)) => {
@@ -88,10 +112,23 @@ pub fn apply_presentation_messages(world: &World, messages: &[Vec<u8>]) {
     }
 }
 
+pub(super) fn with_optional_queue<R>(
+    world: &mut World,
+    f: impl FnOnce(&mut World, Option<&mut EngineEventQueue>) -> R,
+) -> R {
+    if world.resources().contains::<EngineEventQueue>() {
+        world
+            .resource_scope::<EngineEventQueue, _>(|world, queue| f(world, Some(queue)))
+            .expect("EngineEventQueue presence checked before resource_scope")
+    } else {
+        f(world, None)
+    }
+}
+
 /// Apply one batch to `world`, answering one result per command and the arena
 /// those results name.
 fn execute(
-    world: &World,
+    world: &mut World,
     input: &[u8],
     callbacks: &mut dyn FnMut(u64) -> Option<Arc<dyn UIListenerCallback>>,
 ) -> Result<(Vec<UICommandResult>, UIMessageArena), AbiDecodeError> {
@@ -99,21 +136,40 @@ fn execute(
     let commands = message.presentation_commands()?;
     let mut arena = UIMessageArena::new();
     let order = routing_order(world);
-    let resources = world.resources();
-    let mut store = resources.borrow_mut::<UIDocumentStore>();
-    let mut empty = UIDocumentStore::default();
-    let mut queue = resources.borrow_mut::<EngineEventQueue>();
-    let mut actions = queue.as_deref_mut().map(UIActionSink::new);
-    let results = apply_commands(
-        world,
-        store.as_deref_mut().unwrap_or(&mut empty),
-        actions.as_mut(),
-        &order,
-        &commands,
-        input,
-        &mut arena,
-        callbacks,
-    );
+    let results = if world.resources().contains::<UIDocumentStore>() {
+        world
+            .resource_scope::<UIDocumentStore, _>(|world, store| {
+                with_optional_queue(world, |world, queue| {
+                    let mut actions = queue.map(UIActionSink::new);
+                    apply_commands(
+                        world,
+                        store,
+                        actions.as_mut(),
+                        &order,
+                        &commands,
+                        input,
+                        &mut arena,
+                        callbacks,
+                    )
+                })
+            })
+            .expect("UIDocumentStore presence checked before resource_scope")
+    } else {
+        let mut empty = UIDocumentStore::default();
+        with_optional_queue(world, |world, queue| {
+            let mut actions = queue.map(UIActionSink::new);
+            apply_commands(
+                world,
+                &mut empty,
+                actions.as_mut(),
+                &order,
+                &commands,
+                input,
+                &mut arena,
+                callbacks,
+            )
+        })
+    };
     Ok((results, arena))
 }
 

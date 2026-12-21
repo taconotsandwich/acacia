@@ -45,8 +45,12 @@ fn the_open_sheet_and_its_draft_survive_a_document_reload() {
     fixture.reload_document();
     assert!(fixture.shows(fixture.element("new-project-sheet")));
     let store = fixture.app.world.resource::<UIDocumentStore>();
-    let name = acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element("project-name"))
-        .unwrap();
+    let name = acacia_ui_mount::presentation_text(
+        &fixture.app.world,
+        store.get(fixture.canvas).unwrap(),
+        fixture.element("project-name"),
+    )
+    .unwrap();
     assert_eq!(name, "draft");
 }
 

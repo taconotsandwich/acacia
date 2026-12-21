@@ -16,7 +16,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 pub fn derived_content(
     world: &World,
     entity: acacia_core::Entity,
-    owner: u32,
+    owner: acacia_core::Entity,
     slot: acacia_ui_style::PseudoElement,
 ) -> Option<acacia_ui_style::GeneratedContent> {
     canvas(world, entity)

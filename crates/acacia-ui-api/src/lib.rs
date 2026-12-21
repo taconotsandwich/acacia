@@ -76,8 +76,8 @@ pub use command::{
 };
 pub use geometry::{UIElementRect, UIPresentationHit};
 pub use ids::{
-    UIActionId, UIBindingId, UICollectionFieldId, UICollectionId, UICommandId, UIDocumentInstanceId, UIElementId,
-    UIKeywordId, UIListenerId, UIPointerId, UIPropertyId, UIStateId,
+    UIActionId, UIBindingId, UICollectionFieldId, UICollectionId, UICommandId, UIDocumentInstanceId, UIKeywordId,
+    UIListenerId, UIPointerId, UIPropertyId, UIStateId,
 };
 pub use input::{
     UIActionModifiers, UICursorIcon, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType, UIWheelDeltaMode,
@@ -94,8 +94,8 @@ pub use navigation::{
     UIScrollAlignment, UISelectionMode,
 };
 pub use option::{
-    UIOptionCollectionKey, UIOptionCommandError, UIOptionElementId, UIOptionElementRect, UIOptionI64,
-    UIOptionLengthPercentage, UIOptionValue,
+    UIOptionCollectionKey, UIOptionCommandError, UIOptionElementRect, UIOptionI64, UIOptionLengthPercentage,
+    UIOptionValue,
 };
 pub use property::{STATE_PROPERTIES, UIPropertyAccess, UIStateProperty};
 pub use snapshot::{UIElementSnapshot, UIPresentationSnapshot};

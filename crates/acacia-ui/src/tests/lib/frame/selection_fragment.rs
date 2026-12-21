@@ -25,7 +25,7 @@ fn select_back(world: &mut World, count: usize) {
 }
 
 /// How many glyphs the field painted in `color`.
-fn glyphs_colored(world: &World, entity: acacia_core::Entity, node: u32, color: [f32; 4]) -> usize {
+fn glyphs_colored(world: &World, entity: acacia_core::Entity, node: acacia_core::Entity, color: [f32; 4]) -> usize {
     node_glyphs(world, entity, node)
         .iter()
         .filter(|glyph| glyph.color == color)

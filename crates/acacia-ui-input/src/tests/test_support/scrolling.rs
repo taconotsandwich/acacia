@@ -1,5 +1,5 @@
 /// The boxes this frame published a scroll for, with the pixels each took.
-pub fn frame_scrolls(world: &World) -> Vec<(u32, [f32; 2])> {
+pub fn frame_scrolls(world: &World) -> Vec<(Entity, [f32; 2])> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()

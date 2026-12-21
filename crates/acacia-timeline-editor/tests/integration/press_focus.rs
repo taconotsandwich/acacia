@@ -3,23 +3,26 @@
 //! reaches no focus scope: focus stays where it was.
 
 use super::*;
-use acacia_ui_api::UIElementId;
+use acacia_core::Entity;
 
-fn focused(app: &App) -> Option<UIElementId> {
+fn focused(app: &App) -> Option<Entity> {
     app.world
         .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
-        .get()
 }
 
 /// Click the hierarchy filter, which takes focus, as a person does before
 /// pressing somewhere else.
-fn focus_the_filter(app: &mut App, entity: acacia_core::Entity) -> UIElementId {
+fn focus_the_filter(app: &mut App, entity: Entity) -> Entity {
     click_at(app, menus::point(app, entity, "hierarchy-filter", None));
     let filter = {
         let store = app.world.resource::<UIDocumentStore>();
-        store.get(entity).unwrap().element_handle("hierarchy-filter").unwrap()
+        store
+            .get(entity)
+            .unwrap()
+            .element_handle(&app.world, "hierarchy-filter")
+            .unwrap()
     };
     assert_eq!(focused(app), Some(filter), "a click focuses the filter");
     filter
@@ -45,7 +48,8 @@ fn clip_body(app: &App, thread: &SessionThread, entity: acacia_core::Entity) -> 
     let document = store.get(entity).unwrap();
     let body = document
         .collection_item_handle(
-            document.element_handle("timeline-clips").unwrap(),
+            &app.world,
+            document.element_handle(&app.world, "timeline-clips").unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(key),
             "timeline-clip-body",
         )

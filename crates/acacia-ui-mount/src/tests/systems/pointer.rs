@@ -7,7 +7,11 @@ fn canvas_state_layout_root_follows_dom_root() {
     let dom = DomTree::from_nodes(vec![child, body], 1);
     let document = crate::test_support::from_dom(dom, Vec::new());
 
+    let mut world = World::new();
+    let canvas = world.spawn();
     let state = build_canvas_state_from_doc(
+        &mut world,
+        canvas,
         &document,
         None,
         UICanvasBuildConfig {
@@ -34,17 +38,17 @@ fn canvas_state_layout_root_follows_dom_root() {
         .root()
         .expect("canvas layout tree should have a root");
     assert_eq!(document.root().value(), 1);
-    assert_eq!(state.layout_tree.node_data(root).dom_index, state.root());
-    assert_eq!(state.dom().node(state.root()).tag, "body");
+    assert_eq!(state.layout_tree.node_data(root).entity, state.root());
+    assert_eq!(UIWorldViews::new(&world).tree(&state).tag(state.root()), "body");
 }
 
 #[test]
 fn scaled_overlay_pointer_maps_viewport_position_to_canvas_layout() {
-    let state = scaled_overlay_state([1344.0, 768.0]);
+    let (world, state) = scaled_overlay_state([1344.0, 768.0]);
     let mut sizes = HashMap::new();
     sizes.insert(PRIMARY_WINDOW_ID, (1024.0, 768.0));
 
-    let mapped = canvas_pointer_position(&state, [512.0, 384.0], &sizes, None, None)
+    let mapped = canvas_pointer_position(&world, &state, [512.0, 384.0], &sizes, None, None)
         .expect("pointer should map into screen-space canvas");
     let (layout_width, layout_height) = canvas_layout_size(&state, 1024.0, 768.0);
 
@@ -58,7 +62,7 @@ fn scaled_overlay_pointer_maps_viewport_position_to_canvas_layout() {
 
 #[test]
 fn overlay_authoring_pointer_maps_preview_rect_to_target_layout() {
-    let state = scaled_overlay_state([960.0, 448.0]);
+    let (world, state) = scaled_overlay_state([960.0, 448.0]);
     let camera = acacia_core::Entity::new(42, 0);
     let mut preview = UIScreenCameraAuthoringPreview::default();
     preview.set_main_target(camera, [120, 80, 600, 280], [1920, 896], 2.0);
@@ -74,13 +78,13 @@ fn overlay_authoring_pointer_maps_preview_rect_to_target_layout() {
         Some([120, 80, 600, 280])
     );
 
-    let mapped = canvas_pointer_position(&state, [420.0, 220.0], &sizes, Some(&preview), None)
+    let mapped = canvas_pointer_position(&world, &state, [420.0, 220.0], &sizes, Some(&preview), None)
         .expect("pointer inside authoring rect should map");
     assert!((mapped[0] - 480.0).abs() < 0.001);
     assert!((mapped[1] - 224.0).abs() < 0.001);
 
     assert!(
-        canvas_pointer_position(&state, [100.0, 220.0], &sizes, Some(&preview), None).is_none(),
+        canvas_pointer_position(&world, &state, [100.0, 220.0], &sizes, Some(&preview), None).is_none(),
         "pointer outside authoring rect should not hit the overlay canvas"
     );
 }
@@ -91,7 +95,11 @@ fn screen_camera_authoring_pointer_maps_preview_rect_to_target_layout() {
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
     );
     let camera = acacia_core::Entity::new(42, 0);
+    let mut world = World::new();
+    let canvas = world.spawn();
     let state = build_canvas_state_from_doc(
+        &mut world,
+        canvas,
         &document,
         None,
         UICanvasBuildConfig {
@@ -116,13 +124,13 @@ fn screen_camera_authoring_pointer_maps_preview_rect_to_target_layout() {
     preview.set_main_target(camera, [120, 80, 600, 280], [1920, 896], 2.0);
     let sizes = HashMap::new();
 
-    let mapped = canvas_pointer_position(&state, [420.0, 220.0], &sizes, Some(&preview), None)
+    let mapped = canvas_pointer_position(&world, &state, [420.0, 220.0], &sizes, Some(&preview), None)
         .expect("pointer inside authoring rect should map");
     assert!((mapped[0] - 480.0).abs() < 0.001);
     assert!((mapped[1] - 224.0).abs() < 0.001);
 
     assert!(
-        canvas_pointer_position(&state, [100.0, 220.0], &sizes, Some(&preview), None).is_none(),
+        canvas_pointer_position(&world, &state, [100.0, 220.0], &sizes, Some(&preview), None).is_none(),
         "pointer outside authoring rect should not hit the canvas"
     );
 }
@@ -133,7 +141,11 @@ fn screen_camera_runtime_pointer_maps_camera_viewport_to_canvas_layout() {
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
     );
     let camera = acacia_core::Entity::new(42, 0);
+    let mut world = World::new();
+    let canvas = world.spawn();
     let state = build_canvas_state_from_doc(
+        &mut world,
+        canvas,
         &document,
         None,
         UICanvasBuildConfig {
@@ -158,6 +170,7 @@ fn screen_camera_runtime_pointer_maps_camera_viewport_to_canvas_layout() {
     sizes.insert(PRIMARY_WINDOW_ID, (1000.0, 500.0));
 
     let mapped = canvas_pointer_position(
+        &world,
         &state,
         [500.0, 250.0],
         &sizes,
@@ -170,6 +183,7 @@ fn screen_camera_runtime_pointer_maps_camera_viewport_to_canvas_layout() {
 
     assert!(
         canvas_pointer_position(
+            &world,
             &state,
             [100.0, 250.0],
             &sizes,
@@ -183,7 +197,7 @@ fn screen_camera_runtime_pointer_maps_camera_viewport_to_canvas_layout() {
 
 #[test]
 fn window_position_from_canvas_inverts_scaled_overlay_and_rejects_world_space() {
-    let state = scaled_overlay_state([1344.0, 768.0]);
+    let (_world, state) = scaled_overlay_state([1344.0, 768.0]);
     let mut sizes = HashMap::new();
     sizes.insert(PRIMARY_WINDOW_ID, (1024.0, 768.0));
     let (layout_width, layout_height) = canvas_layout_size(&state, 1024.0, 768.0);

@@ -17,7 +17,7 @@ fn reach_dom(row_state: PseudoState) -> (TestDom, [u32; 5]) {
 /// How far flipping `changed` on `node` carries under `css`.
 fn reach(css: &str, dom: &TestDom, node: u32, changed: PseudoState) -> StateReach {
     let sheet = crate::parser::parse_stylesheet(css).expect("test css must parse");
-    state_flip_reach(dom, &[sheet], node, changed)
+    state_flip_reach(dom, &[sheet], ent(node), changed)
 }
 
 #[test]
@@ -124,7 +124,7 @@ fn the_user_agent_sheet_reads_no_interaction_state() {
     let (dom, [body, panel, row, label, after]) = reach_dom(PseudoState::empty());
     for node in [body, panel, row, label, after] {
         assert_eq!(
-            state_flip_reach(&dom, &[], node, PseudoState::all()),
+            state_flip_reach(&dom, &[], ent(node), PseudoState::all()),
             StateReach::Nowhere
         );
     }

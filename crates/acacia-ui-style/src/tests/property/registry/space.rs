@@ -16,7 +16,7 @@ const PINNED_STATE: &[(u32, &str)] = &[
     (1004, "checked"),
     (1005, "selected-key"),
     (1006, "enabled"),
-    (1007, "visible"),
+    (1007, "hidden"),
     (1008, "expanded"),
     (1009, "readonly"),
     (1010, "input-mode"),

@@ -18,10 +18,10 @@ fn formatting_indentation_does_not_create_an_inline_context() {
     let second = node_index(&world, entity, "#second");
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
-    let body = state.dom().node(first).parent.unwrap();
+    let body = UIWorldViews::new(&world).tree(state).parent(first).unwrap();
     assert!(!state.inline_layout.contexts.contains_key(&body));
-    let first_rect = state.layout_rect(first).unwrap();
-    let second_rect = state.layout_rect(second).unwrap();
+    let first_rect = state.layout_rect(&world, first).unwrap();
+    let second_rect = state.layout_rect(&world, second).unwrap();
     assert!(second_rect.y >= first_rect.y + first_rect.height - 0.5);
 }
 
@@ -43,12 +43,11 @@ fn inline_preparation_keeps_shaped_clusters_in_authored_offsets() {
     let line = node_index(&world, entity, "#line");
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
-    let text = state.dom().node(line).children[0];
-    let source = state.dom().node(text).text().expect("authored text");
-    let shaped = state
-        .shaped_text
-        .get(&text)
-        .expect("inline text should keep a shape");
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(state);
+    let text = view.children(line)[0];
+    let source = view.text(text).expect("authored text");
+    let shaped = view.shaped_text(text).expect("inline text should keep a shape");
 
     // Preparation collapses the three authored spaces into one, so the middle
     // cluster stands for all of them and the trailing letter keeps its
@@ -77,23 +76,17 @@ fn restyling_one_element_does_not_reshape_other_inline_contexts() {
     let untouched = node_index(&world, entity, "#untouched");
     let (restyled_text, untouched_text, narrow) = {
         let state = canvas(&world, entity);
-        let restyled_text = state.dom().node(restyled).children[0];
-        let narrow = state.shaped_text[&restyled_text].width;
-        (
-            restyled_text,
-            state.dom().node(untouched).children[0],
-            narrow,
-        )
+        let views = UIWorldViews::new(&world);
+        let view = views.tree(&state);
+        let restyled_text = view.children(restyled)[0];
+        let narrow = view.shaped_text(restyled_text).unwrap().width;
+        (restyled_text, view.children(untouched)[0], narrow)
     };
     crate::test_support::take();
 
-    world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(entity)
-        .unwrap()
-        .live_node_mut(restyled)
-        .unwrap()
-        .write_class("big", true);
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        state.write_class_slot(world, restyled, "big", true);
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
 
@@ -107,20 +100,22 @@ fn restyling_one_element_does_not_reshape_other_inline_contexts() {
         "a context nothing it reads has moved keeps its shapes"
     );
     let state = canvas(&world, entity);
-    assert!(state.shaped_text[&restyled_text].width > narrow);
-    let moved = state.layout_rect(untouched).unwrap();
+    assert!(state.shaped_text(&world, restyled_text).unwrap().width > narrow);
+    let moved = state.layout_rect(&world, untouched).unwrap();
     assert!(
         moved.y >= 36.0 - 0.5,
         "the kept context is placed where it now sits: {moved:?}"
     );
-    assert!(state.shaped_text.contains_key(&untouched_text));
+    assert!(state.shaped_text(&world, untouched_text).is_some());
 }
 
 #[test]
 fn a_font_the_database_gains_reshapes_every_kept_inline_context() {
     let (mut world, entity) = input_canvas(TWO_CONTEXTS, 640, 160);
     let untouched = node_index(&world, entity, "#untouched");
-    let text = canvas(&world, entity).dom().node(untouched).children[0];
+    let text = UIWorldViews::new(&world)
+        .tree(&canvas(&world, entity))
+        .children(untouched)[0];
     crate::test_support::take();
 
     let mut server = AssetServer::new();
@@ -161,8 +156,9 @@ fn only_a_restyle_its_lines_read_reaches_an_inline_context() {
     let word = node_index(&world, entity, "#word");
     let revision = |world: &World| canvas(world, entity).inline_layout.contexts[&para].input_revision;
     let toggle_class = |world: &mut World, class: &str| {
-        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-        assert!(state.live_node_mut(word).unwrap().write_class(class, true));
+        crate::test_support::systems::with_canvas_mut(world, entity, |world, state| {
+            assert!(state.write_class_slot(world, word, class, true));
+        });
         ui_style_resolution_system(world);
     };
     let before = revision(&world);
@@ -194,10 +190,9 @@ fn atomic_inline_width_change_invalidates_its_inline_context() {
     let inline_box = node_index(&world, entity, "#box");
     let before = canvas(&world, entity).inline_layout.contexts[&para].input_revision;
 
-    {
-        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-        assert!(state.live_node_mut(inline_box).unwrap().write_class("wide", true));
-    }
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(state.write_class_slot(world, inline_box, "wide", true));
+    });
     ui_style_resolution_system(&mut world);
     let after = canvas(&world, entity).inline_layout.contexts[&para].input_revision;
     assert!(after > before, "changing atomic inline width must invalidate its context");

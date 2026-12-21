@@ -146,8 +146,8 @@ public sealed partial class EditorApiSurfaceTests
         new(
             new UIEventInit(
                 EventType: "click",
-                Target: new UIElementId(1, 1),
-                CurrentTarget: new UIElementId(1, 1),
+                Target: Element.FromWire((1UL << 32) | 1UL),
+                CurrentTarget: Element.FromWire((1UL << 32) | 1UL),
                 DispatchPhase: UIDispatchPhase.Target,
                 Bubbles: true,
                 Cancelable: true,

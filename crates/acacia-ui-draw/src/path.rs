@@ -1,4 +1,4 @@
-use acacia_core::Rect;
+use acacia_core::{Entity, Rect};
 use acacia_ui_api::UIFillRule;
 use acacia_ui_layout::LayoutTree;
 use acacia_ui_paint::UIPathVertex;
@@ -14,7 +14,7 @@ use lyon_tessellation::{
 };
 use svgtypes::{SimplePathSegment, SimplifyingPathParser};
 
-use super::{MountedDom, NodeGeometry, srgb_rgba};
+use super::{NodeGeometry, UITreeView, srgb_rgba};
 
 enum ViewBoxMapping {
     Identity,
@@ -34,7 +34,7 @@ pub(super) fn bounds(vertices: &[UIPathVertex]) -> Option<[f32; 4]> {
     Some([min[0], min[1], max[0] - min[0], max[1] - min[1]])
 }
 
-pub(super) fn effective_stroke_width(view: MountedDom<'_>, idx: u32) -> Result<f32, String> {
+pub(super) fn effective_stroke_width(view: UITreeView<'_, '_>, idx: Entity) -> Result<f32, String> {
     let mut current = Some(idx);
     while let Some(node) = current {
         if let Some(raw) = view.value(node, "stroke-width") {
@@ -44,7 +44,7 @@ pub(super) fn effective_stroke_width(view: MountedDom<'_>, idx: u32) -> Result<f
                 .parse::<f32>()
                 .map_err(|_| "stroke-width must be numeric".into());
         }
-        if view.node(node).tag == "svg" {
+        if view.tag(node) == "svg" {
             break;
         }
         current = view.parent(node);
@@ -52,17 +52,17 @@ pub(super) fn effective_stroke_width(view: MountedDom<'_>, idx: u32) -> Result<f
     Ok(1.0)
 }
 
-fn view_box_mapping(view: MountedDom<'_>, layout_tree: &LayoutTree, idx: u32, layout: &Rect) -> ViewBoxMapping {
+fn view_box_mapping(view: UITreeView<'_, '_>, layout_tree: &LayoutTree, idx: Entity, layout: &Rect) -> ViewBoxMapping {
     let mut sum_x = 0.0f32;
     let mut sum_y = 0.0f32;
     let mut current = Some(idx);
     let mut svg_idx = None;
     while let Some(node) = current {
-        if view.node(node).tag == "svg" {
+        if view.tag(node) == "svg" {
             svg_idx = Some(node);
             break;
         }
-        if let Some(taffy_id) = view.live_node(node).and_then(|live| live.state().taffy_node) {
+        if let Some(taffy_id) = view.taffy_node(node) {
             let local = layout_tree.layout(taffy_id);
             sum_x += local.x;
             sum_y += local.y;
@@ -78,7 +78,7 @@ fn view_box_mapping(view: MountedDom<'_>, layout_tree: &LayoutTree, idx: u32, la
     let Some([min_x, min_y, vb_w, vb_h]) = acacia_ui_mount::mounted::parse_svg_view_box(vb_raw) else {
         return ViewBoxMapping::Identity;
     };
-    let Some(svg_taffy) = view.live_node(svg_idx).and_then(|live| live.state().taffy_node) else {
+    let Some(svg_taffy) = view.taffy_node(svg_idx) else {
         return ViewBoxMapping::Identity;
     };
     let (co_x, co_y) = layout_tree.content_origin(svg_taffy);
@@ -97,13 +97,13 @@ fn view_box_mapping(view: MountedDom<'_>, layout_tree: &LayoutTree, idx: u32, la
 
 pub(super) fn append_path(
     geometry: &mut NodeGeometry,
-    view: MountedDom<'_>,
+    view: UITreeView<'_, '_>,
     layout_tree: &LayoutTree,
-    idx: u32,
+    idx: Entity,
     layout: &Rect,
     opacity: f32,
 ) {
-    if !matches!(view.node(idx).tag.as_str(), "path" | "circle" | "line" | "rect") {
+    if !matches!(view.tag(idx), "path" | "circle" | "line" | "rect") {
         return;
     }
     let Some(data) = view.svg_path(idx) else {
@@ -142,7 +142,7 @@ pub(super) fn append_path(
     });
     match painted {
         Ok(vertices) => geometry.path_vertices.extend(vertices),
-        Err(error) => tracing::warn!(node = idx, %error, "invalid authored vector path"),
+        Err(error) => tracing::warn!(node = ?idx, %error, "invalid authored vector path"),
     }
 }
 

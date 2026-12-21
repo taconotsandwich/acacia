@@ -35,7 +35,7 @@ fn cursor(world: &World) -> u64 {
 
 /// Where each record of `what` published since `from` was delivered, and
 /// its sequence.
-fn records(world: &World, from: u64, what: (UIEventId, UIEventPhase)) -> Vec<(u32, u64)> {
+fn records(world: &World, from: u64, what: (UIEventId, UIEventPhase)) -> Vec<(Entity, u64)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .ui_actions()
@@ -46,7 +46,7 @@ fn records(world: &World, from: u64, what: (UIEventId, UIEventPhase)) -> Vec<(u3
 }
 
 /// Where each click, input and change published since `from` went.
-fn reported(world: &World, from: u64) -> Vec<(u32, UIEventId)> {
+fn reported(world: &World, from: u64) -> Vec<(Entity, UIEventId)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .ui_actions()
@@ -71,11 +71,11 @@ impl acacia_ui_api::UIListenerCallback for Cancel {
         outcome: &mut acacia_ui_api::UIDispatchOutcome,
     ) {
         if self.preactivated {
-            let handle = call.action.origin;
+            let handle = acacia_events::u64_to_entity(call.action.origin);
             let store = world.resource::<UIDocumentStore>();
-            let canvas = acacia_ui_mount::presentation::element_owner(&store, handle).unwrap();
+            let canvas = acacia_ui_mount::presentation::element_owner(world, &store, handle).unwrap();
             let state = store.get(canvas).unwrap();
-            assert!(state.is_checked(state.resolve(handle).unwrap()));
+            assert!(state.is_checked(world, state.resolve(world, handle).unwrap()));
         }
         outcome.default_prevented = self.cancel;
     }
@@ -89,26 +89,27 @@ impl acacia_ui_api::UIListenerCallback for Cancel {
 fn listen_once(
     world: &mut World,
     canvas: acacia_core::Entity,
-    node: u32,
+    node: Entity,
     what: (UIEventId, UIEventPhase),
     listener: Cancel,
 ) {
-    let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
     let options = acacia_ui_api::UIListenerOptions {
         capture: false.into(),
         passive: false.into(),
         once: true.into(),
     };
     let event_type = acacia_ui_api::dom_event_name(what.0, what.1).expect("known DOM event");
-    state
-        .add_event_listener(state.identify(node), event_type, options, std::sync::Arc::new(listener))
-        .unwrap();
+    with_canvas_mut(world, canvas, |world, state| {
+        state
+            .add_event_listener(world, node, event_type, options, std::sync::Arc::new(listener))
+            .unwrap();
+    });
 }
 
 fn cancel_next(
     world: &mut World,
     canvas: acacia_core::Entity,
-    node: u32,
+    node: Entity,
     what: (UIEventId, UIEventPhase),
     preactivated: bool,
 ) {
@@ -119,24 +120,21 @@ fn cancel_next(
     listen_once(world, canvas, node, what, listener);
 }
 
-fn checked(world: &World, canvas: acacia_core::Entity, node: u32) -> bool {
-    self::canvas(world, canvas).is_checked(node)
+fn checked(world: &World, canvas: acacia_core::Entity, node: Entity) -> bool {
+    self::canvas(world, canvas).is_checked(world, node)
 }
 
 /// Open the popup `selector` names, with nothing else changed.
-fn open(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> u32 {
+fn open(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> Entity {
     let popup = node_index(world, canvas, selector);
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(canvas).unwrap();
-        let element = state.identify(popup);
-        assert!(acacia_ui_mount::try_presentation_open_popup(state, None, canvas, element, None).unwrap());
-    }
+    with_canvas_mut(world, canvas, |world, state| {
+        assert!(acacia_ui_mount::try_presentation_open_popup(world, state, None, canvas, popup, None).unwrap());
+    });
     settle_documents(world);
     popup
 }
 
-fn is_open(world: &mut World, canvas: acacia_core::Entity, popup: u32) -> bool {
+fn is_open(world: &mut World, canvas: acacia_core::Entity, popup: Entity) -> bool {
     settle_documents(world);
     self::canvas(world, canvas).popups.is_open(popup)
 }
@@ -298,7 +296,7 @@ fn a_canceled_keydown_in_a_field_does_not_submit_its_form() {
     let from = cursor(&world);
     hold_keys(&mut world, &["Enter"]);
     hold_keys(&mut world, &[]);
-    let nodes = |what| -> Vec<u32> { records(&world, from, what).into_iter().map(|(node, _)| node).collect() };
+    let nodes = |what| -> Vec<Entity> { records(&world, from, what).into_iter().map(|(node, _)| node).collect() };
     assert_eq!(nodes(CLICK), [go]);
     assert_eq!(nodes(SUBMIT), [name, signin]);
 }
@@ -375,7 +373,7 @@ fn a_composition_commits_though_its_keydown_is_heard() {
     key_with_text(&mut world, "KeyN", [KeyText("n".to_owned())]);
     assert_eq!(field_text(&world, canvas, name), "");
     assert_eq!(
-        self::canvas(&world, canvas).text_field(name).unwrap().preedit(),
+        self::canvas(&world, canvas).text_field(&world, name).unwrap().preedit(),
         "にほん"
     );
     hold_keys(&mut world, &[]);

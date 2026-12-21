@@ -1,18 +1,12 @@
-//! The nodes of the popup a color or date-like input picks its value in.
-//!
-//! The popup is one internal `popover="auto"` node under the document root,
-//! made the first time an input opens it, and what it holds are `div`s that
-//! name what they are in a `part` attribute. None of them is a node an
-//! author wrote: selectors that count the root's children do not see the
-//! popup, and only the user-agent picker sheet styles what is inside it.
-//! These are the writes [`crate::systems::controls::picker`] builds and
-//! updates it with.
+//! The ECS entities of the popup a color or date-like input picks its value in.
 
-use acacia_ui_core::dom::DomNode;
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_layout::DirtyFlags;
 
-use super::node::MountedNode;
-use super::{MountedDom, MountedUIInstance};
+use super::MountedUIInstance;
+use crate::components::{UIControlState, UIElement, UILayoutState, spawn_ui_element};
+use crate::ecs_dom::collect_pre_order;
 use crate::popup::authored::POPOVER;
 use crate::systems::controls::date_field::DateField;
 use crate::systems::controls::file::FileSelection;
@@ -21,123 +15,100 @@ use crate::systems::controls::file::FileSelection;
 pub(crate) const PART: &str = "part";
 
 impl MountedUIInstance {
-    /// Add one picker node: the popup itself under the document root when
+    /// Spawn one picker entity: the popup itself under the document root when
     /// `parent` is `None`, otherwise a `div` holding `part` inside `parent`.
-    pub(crate) fn push_picker_node(&mut self, parent: Option<u32>, part: &str) -> u32 {
-        let node = self.dom.nodes.len() as u32;
-        let mut dom_node = DomNode::new("div");
-        dom_node.attributes.push((PART.to_owned(), part.to_owned()));
+    pub(crate) fn push_picker_node(&mut self, world: &mut World, parent: Option<Entity>, part: &str) -> Entity {
+        let mut el = UIElement::new(self.canvas, "div");
+        el.authored_attributes.push((PART.to_owned(), part.to_owned()));
+        el.in_picker = true;
         let parent = match parent {
             Some(parent) => parent,
             None => {
-                dom_node.attributes.push((POPOVER.to_owned(), "auto".to_owned()));
+                el.authored_attributes.push((POPOVER.to_owned(), "auto".to_owned()));
                 self.root()
             }
         };
-        self.dom.nodes.push(dom_node);
-        super::live::set_parent(&mut self.dom.nodes, node, Some(parent));
-        self.dom.nodes[parent as usize].children.push(node);
-        let mut mounted = MountedNode::new();
-        mounted.in_picker = true;
-        self.nodes.push(mounted);
-        self.live.push_live();
-        self.reserve_slots(self.dom.nodes.len());
-        if self.nodes[parent as usize].taffy_node.is_some() {
+        let node = spawn_ui_element(world, el);
+        world.set_parent(node, parent);
+        if world
+            .get::<UILayoutState>(parent)
+            .is_some_and(|l| l.taffy_node.is_some())
+        {
             self.queue_layout_subtree(parent);
         }
         node
     }
 
-    /// Replace the declarations written on a picker node, which is where a
-    /// thumb stands and what colour an area shows.
-    pub(crate) fn set_picker_style(&mut self, node: u32, css: &str) {
+    /// Replace the declarations written on a picker node.
+    pub(crate) fn set_picker_style(&mut self, world: &mut World, node: Entity, css: &str) {
         let declarations = acacia_ui_style::parse_inline_style(css);
-        let entry = &mut self.nodes[node as usize];
-        if entry.inline_style.as_deref() == Some(declarations.as_slice()) {
+        let Some(el) = world.get_component_mut::<UIElement>(node) else {
+            return;
+        };
+        if el.inline_style.as_deref() == Some(declarations.as_slice()) {
             return;
         }
-        entry.inline_style = Some(declarations);
-        self.mark_dirty_slot(node, DirtyFlags::STYLE_DIRTY);
+        el.inline_style = Some(declarations);
+        el.style_attribute = std::sync::OnceLock::new();
+        self.mark_dirty_slot(world, node, DirtyFlags::STYLE_DIRTY);
     }
 
     /// Show `text` in a picker node.
-    pub(crate) fn set_picker_text(&mut self, node: u32, text: &str) {
-        if self.nodes[node as usize].text.as_deref() == Some(text) {
+    pub(crate) fn set_picker_text(&mut self, world: &mut World, node: Entity, text: &str) {
+        let Some(el) = world.get_component_mut::<UIElement>(node) else {
+            return;
+        };
+        if el.text.as_deref() == Some(text) {
             return;
         }
-        self.nodes[node as usize].text = Some(text.to_owned());
+        el.text = Some(text.to_owned());
         self.inline_layout.invalidate_inputs(node);
         self.mark_dirty_slot(
+            world,
             node,
             DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
         );
-        if self.nodes[node as usize].taffy_node.is_some()
-            && !self.inline_layout.manages(node)
-            && !self.inline_layout.contexts.contains_key(&node)
-        {
+        let has_taffy = world.get::<UILayoutState>(node).is_some_and(|l| l.taffy_node.is_some());
+        if has_taffy && !self.inline_layout.manages(node) && !self.inline_layout.contexts.contains_key(&node) {
             self.queue_layout_subtree(node);
-            crate::systems::inline_layout::stage_context(self, node);
+            crate::systems::inline_layout::stage_context(world, self, node);
         }
     }
 
-    /// Set or take away an attribute of a picker node, which is how a cell
-    /// says it is selected, disabled or where the keyboard is. Only the
-    /// user-agent picker sheet reads these, so the node restyles itself.
-    pub(crate) fn set_picker_attribute(&mut self, node: u32, name: &str, value: Option<&str>) {
+    /// Set or take away an attribute of a picker node.
+    pub(crate) fn set_picker_attribute(&mut self, world: &mut World, node: Entity, name: &str, value: Option<&str>) {
         let changed = match value {
-            Some(value) => self.set_value_slot(node, name, value),
-            None => self.clear_value_slot(node, name),
+            Some(value) => self.set_value_slot(world, node, name, value),
+            None => self.clear_value_slot(world, node, name),
         };
         if changed {
-            self.mark_dirty_slot(node, DirtyFlags::STYLE_DIRTY);
+            self.mark_dirty_slot(world, node, DirtyFlags::STYLE_DIRTY);
         }
-    }
-
-    /// The segments date-like input `input` shows.
-    pub(crate) fn date_field(&self, input: u32) -> Option<&DateField> {
-        self.nodes[input as usize].date_field.as_deref()
     }
 
     /// Hold `field` as the segments `input` shows.
-    pub(crate) fn set_date_field(&mut self, input: u32, field: Option<DateField>) {
-        self.nodes[input as usize].date_field = field.map(Box::new);
-    }
-
-    /// The files the file input `input` holds.
-    pub(crate) fn file_selection(&self, input: u32) -> Option<&FileSelection> {
-        self.nodes[input as usize].file_selection.as_deref()
+    pub(crate) fn set_date_field(&mut self, world: &mut World, input: Entity, field: Option<DateField>) {
+        if let Some(control) = world.get_component_mut::<UIControlState>(input) {
+            control.date_field = field.map(Box::new);
+        }
     }
 
     /// Hold `selection` as the files of `input`, or let them go.
-    pub(crate) fn set_file_selection(&mut self, input: u32, selection: Option<FileSelection>) {
-        self.nodes[input as usize].file_selection = selection.map(Box::new);
+    pub(crate) fn set_file_selection(&mut self, world: &mut World, input: Entity, selection: Option<FileSelection>) {
+        if let Some(control) = world.get_component_mut::<UIControlState>(input) {
+            control.file_selection = selection.map(Box::new);
+        }
     }
 
     /// Show or hide a picker node.
-    pub(crate) fn set_picker_shown(&mut self, node: u32, shown: bool) {
-        self.set_visible_slot(node, shown);
+    pub(crate) fn set_picker_shown(&mut self, world: &mut World, node: Entity, shown: bool) {
+        self.set_hidden_slot(world, node, !shown);
     }
 
-    /// Restyle the popup and everything in it, which is what pointing it at
-    /// another input costs: its box is that input's `::-acacia-picker`, and
-    /// what it holds inherits from that box.
-    pub(crate) fn restyle_picker(&mut self, host: u32) {
-        let mut stack = vec![host];
-        while let Some(node) = stack.pop() {
-            self.mark_dirty_slot(node, DirtyFlags::STYLE_DIRTY);
-            stack.extend_from_slice(&self.dom.nodes[node as usize].children);
+    /// Restyle the popup and everything in it.
+    pub(crate) fn restyle_picker(&mut self, world: &mut World, host: Entity) {
+        for node in collect_pre_order(world, host) {
+            self.mark_dirty_slot(world, node, DirtyFlags::STYLE_DIRTY);
         }
-    }
-}
-
-impl<'a> MountedDom<'a> {
-    /// The segments date-like input `input` shows, once it shows any.
-    pub fn date_field(self, input: u32) -> Option<&'a DateField> {
-        self.nodes[input as usize].date_field.as_deref()
-    }
-
-    /// The files the file input `input` holds.
-    pub fn file_selection(self, input: u32) -> Option<&'a FileSelection> {
-        self.nodes[input as usize].file_selection.as_deref()
     }
 }

@@ -32,23 +32,16 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
     {
         let state = canvas(&world, entity);
-        assert_eq!(
-            state.view().live_node(viewport).unwrap().state().scroll_offset,
-            [0.0, 20.0]
-        );
+        let views = acacia_ui_mount::UIWorldViews::new(&world);
+        let view = views.tree(&state);
+        assert_eq!(view.scroll_offset(viewport), [0.0, 20.0]);
         assert!(
-            state
-                .view()
-                .live_node(target)
-                .unwrap()
-                .state()
-                .dirty
-                .contains(DirtyFlags::PAINT_DIRTY),
+            view.dirty(target).contains(DirtyFlags::PAINT_DIRTY),
             "scrolling must invalidate cached descendant geometry"
         );
-        assert_eq!(hit_test_canvas_at(&state, [20.0, 35.0]), Some(target));
+        assert_eq!(hit_test_canvas_at(&world, &state, [20.0, 35.0]), Some(target));
         assert_ne!(
-            hit_test_canvas_at(&state, [20.0, 70.0]),
+            hit_test_canvas_at(&world, &state, [20.0, 70.0]),
             Some(target),
             "the moved child must not hit outside the stationary scroll clip"
         );

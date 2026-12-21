@@ -10,7 +10,7 @@ pub const TALL: &str = r#"<div id="content" style="top: 0; width: 100px; height:
 
 /// Mount the tall page on a clock at zero, under a host that runs a frame only
 /// when asked to, and answer the viewport.
-pub fn tall() -> (World, acacia_core::Entity, acacia_app::FrameDemand, u32) {
+pub fn tall() -> (World, acacia_core::Entity, acacia_app::FrameDemand, acacia_core::Entity) {
     let (mut world, entity) = scroll_canvas("", TALL);
     world.insert_resource(acacia_app::Time::new());
     let demand = acacia_app::FrameDemand::new(

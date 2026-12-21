@@ -31,7 +31,7 @@ const AWAY: [f32; 2] = [360.0, 360.0];
 const INPUT: (UIEventId, UIEventPhase) = (UIEventId::Input, UIEventPhase::End);
 const CHANGE: (UIEventId, UIEventPhase) = (UIEventId::Change, UIEventPhase::End);
 
-fn page() -> (World, acacia_core::Entity, u32) {
+fn page() -> (World, acacia_core::Entity, Entity) {
     let (world, canvas) = input_canvas(PAGE, 400, 400);
     let pick = node_index(&world, canvas, "#pick");
     (world, canvas, pick)
@@ -45,7 +45,7 @@ fn lay_out(world: &mut World) {
     settle_documents(world);
 }
 
-fn open_for(world: &World, canvas: acacia_core::Entity) -> Option<u32> {
+fn open_for(world: &World, canvas: acacia_core::Entity) -> Option<Entity> {
     picker::open_owner(&canvas_state(world, canvas))
 }
 
@@ -55,15 +55,19 @@ fn canvas_state(world: &World, canvas: acacia_core::Entity) -> acacia_ecs::Borro
     })
 }
 
-fn value(world: &World, canvas: acacia_core::Entity, pick: u32) -> String {
-    picker::value(canvas_state(world, canvas).view(), pick).to_owned()
+fn value(world: &World, canvas: acacia_core::Entity, pick: Entity) -> String {
+    let state = canvas_state(world, canvas);
+    let views = UIWorldViews::new(world);
+    picker::value(views.tree(&state), pick).to_owned()
 }
 
 /// Where the picker's colour area is, and how big.
 fn area(world: &World, canvas: acacia_core::Entity) -> acacia_core::Rect {
     let state = canvas_state(world, canvas);
-    let area = state.dom().query_selector(r#"[part="area"]"#).expect("the colour area");
-    state.layout_rect(area).expect("the colour area is laid out")
+    let area = state
+        .query_selector(world, r#"[part="area"]"#)
+        .expect("the colour area");
+    state.layout_rect(world, area).expect("the colour area is laid out")
 }
 
 #[test]

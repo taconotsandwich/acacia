@@ -14,15 +14,15 @@ const IN_OTHER_FIELD: [f32; 2] = [20.0, 42.0];
 
 /// Write `text` into the slot the first field binds.
 fn bind_amount(world: &mut World, entity: acacia_core::Entity, text: &str) {
-    acacia_ui_mount::set_presentation_binding(
-        world
-            .resource_mut::<UIDocumentStore>()
-            .get_mut(entity)
-            .unwrap(),
-        acacia_ui_api::UIBindingId::from_name("amount"),
-        acacia_ui_mount::UIBindingValue::text(text.into()),
-    )
-    .unwrap();
+    with_canvas_mut(world, entity, |world, state| {
+        acacia_ui_mount::set_presentation_binding(
+            world,
+            state,
+            acacia_ui_api::UIBindingId::from_name("amount"),
+            acacia_ui_mount::UIBindingValue::text(text.into()),
+        )
+        .unwrap();
+    });
 }
 
 #[test]

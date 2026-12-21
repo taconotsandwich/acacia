@@ -1,18 +1,22 @@
-use crate::action_events::UIActionSink;
-use crate::{MountedUIInstance, UISelectionKey};
 use acacia_core::Entity;
-use acacia_ui_api::{UICommandError, UIElementId};
+use acacia_ecs::World;
+use acacia_ui_api::UICommandError;
+
+use crate::action_events::UIActionSink;
+use crate::ecs_dom::UIWorldViews;
+use crate::{MountedUIInstance, UISelectionKey};
 
 /// Focus a record's local element, expanding its ancestors and scrolling it into view.
 pub fn try_presentation_collection_focus(
+    world: &mut World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UIElementId,
+    element: Entity,
     key: &UISelectionKey,
     local_id: &str,
-) -> Result<UIElementId, UICommandError> {
-    let node = super::element_of(state, element)?;
+) -> Result<Entity, UICommandError> {
+    let node = super::element_of(world, state, element)?;
     let view = state.keyed_view(node).ok_or(UICommandError::WrongValueKind)?;
     let template = state
         .item_template(state.collection_views[view].template)
@@ -28,16 +32,26 @@ pub fn try_presentation_collection_focus(
             .map(|index| index as u32)
             .ok_or(UICommandError::UnknownElement)?
     };
-    let previous = state.focused_node.map(|node| crate::UIActionSource::new(state, node));
-    let target = state.materialize_collection_target(view, key, local)?;
-    let target =
-        crate::systems::focus::focus_target(state.view(), target).ok_or(UICommandError::PropertyNotWritable)?;
-    crate::systems::focus::seat_focus(state, Some(target), crate::systems::UIFocusModality::Programmatic);
-    let next = crate::UIActionSource::new(state, target);
-    let element = next.element;
-    if previous.as_ref().map(|source| source.element) != Some(element) {
+    let previous = state
+        .focused_node
+        .map(|node| crate::UIActionSource::new(world, state, node));
+    let target = state.materialize_collection_target(world, view, key, local)?;
+    let target = {
+        let views = UIWorldViews::new(world);
+        crate::systems::focus::focus_target(views.tree(state), target).ok_or(UICommandError::PropertyNotWritable)?
+    };
+    crate::systems::focus::seat_focus(
+        world,
+        state,
+        Some(target),
+        crate::systems::UIFocusModality::Programmatic,
+    );
+    let next = crate::UIActionSource::new(world, state, target);
+    let element = next.node;
+    if previous.as_ref().map(|source| source.node) != Some(element) {
         let mut stream = stream;
         crate::systems::focus::flush_field_commit(
+            world,
             state,
             stream.as_deref_mut(),
             canvas,
@@ -45,6 +59,7 @@ pub fn try_presentation_collection_focus(
             acacia_ui_api::UIActionModifiers::EMPTY,
         );
         crate::systems::focus::push_focus_change(
+            world,
             state,
             stream,
             canvas,

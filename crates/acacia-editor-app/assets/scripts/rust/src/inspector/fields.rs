@@ -7,9 +7,10 @@ use crate::{
     elements::Elements,
     thumbnails::ThumbnailTarget,
 };
+use acacia_core::Entity;
 use acacia_editor::presentation::inspector::{FieldFeedback, InspectorPanel, InspectorRow};
 use acacia_editor::state::AssetEntry;
-use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
+use acacia_ui_api::UIDocumentInstanceId;
 use acacia_ui_script::{UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
 
 /// The in-list Add Component button, which the component picker opens over.
@@ -29,7 +30,7 @@ pub struct Fields {
 }
 
 impl Fields {
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
         let mut found = self.anchors.poll(snapshot);
         found.extend(self.icons.poll(snapshot));
         found.extend(self.ranges.poll(snapshot));
@@ -49,7 +50,7 @@ impl Fields {
     /// draw their images into.
     pub fn thumbnails(
         &self,
-        canvas: acacia_core::Entity,
+        canvas: Entity,
         snapshot: &UIPresentationSnapshot,
         elements: &Elements,
         project: &str,
@@ -59,7 +60,7 @@ impl Fields {
     }
 
     /// The Add Component button in the action band, once it is mounted.
-    pub fn add_button(&self) -> Option<UIElementId> {
+    pub fn add_button(&self) -> Option<Entity> {
         self.anchors.get(ADD)
     }
 

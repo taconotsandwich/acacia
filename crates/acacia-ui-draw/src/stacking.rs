@@ -1,12 +1,11 @@
 //! CSS stacking contexts, Appendix E 7-step paint order, and group opacity /
 //! backdrop-root layer isolation.
 
-use std::collections::HashMap;
-
-use acacia_text::{ShapedText, TextFieldState};
-use acacia_ui_mount::canvas_state::{InlineLayoutState, TextMeasureKey};
+use acacia_core::Entity;
+use acacia_text::TextFieldState;
+use acacia_ui_mount::canvas_state::InlineLayoutState;
+use acacia_ui_mount::ecs_dom::{UITreeView, UIWorldViews};
 use acacia_ui_mount::geometry_cache::{GeometryCache, NodeGeometry};
-use acacia_ui_mount::mounted::MountedDom;
 use acacia_ui_mount::mounted::generated::GeneratedBoxes;
 use acacia_ui_mount::systems::coordinates::ChildSpace;
 use acacia_ui_mount::systems::geometry::boxes::{containing_block_width, generated_containing_block_width};
@@ -25,15 +24,13 @@ use super::cache::{
 use super::generated_text::paint_generated_box;
 use super::geometry::{replay_box_surfaces_with_style, replay_box_text_with_opacity, replay_outline_with_opacity};
 
-pub(super) struct PaintContext<'a, 's> {
-    pub view: MountedDom<'a>,
+pub(super) struct PaintContext<'a, 'w, 's> {
+    pub views: &'a UIWorldViews<'w>,
+    pub view: UITreeView<'a, 'w>,
     pub layout_tree: &'a LayoutTree,
     pub inline_layout: &'a InlineLayoutState,
-    pub shaped_text: &'a HashMap<u32, ShapedText>,
-    pub shaped_text_keys: &'a HashMap<u32, TextMeasureKey>,
     pub cache: &'a mut GeometryCache,
-    pub compositor_opacity: &'a HashMap<u32, f32>,
-    pub focused_node: Option<u32>,
+    pub focused_node: Option<Entity>,
     pub focused_field: Option<&'a TextFieldState>,
     pub caret_shown: bool,
     pub generated: &'a GeneratedBoxes,
@@ -44,8 +41,8 @@ use acacia_ui_layout::LayoutTree;
 
 /// Paint a tree rooted at `root` in CSS 2.1 Appendix E 7-step order.
 pub(super) fn paint_root_stacking_context(
-    ctx: &mut PaintContext<'_, '_>,
-    root: u32,
+    ctx: &mut PaintContext<'_, '_, '_>,
+    root: Entity,
     space: ChildSpace,
     builder: &mut DrawListBuilder,
 ) {
@@ -55,7 +52,6 @@ pub(super) fn paint_root_stacking_context(
             layout_tree: ctx.layout_tree,
             inline_layout: ctx.inline_layout,
             generated: Some(ctx.generated),
-            compositor_opacity: Some(ctx.compositor_opacity),
         },
         root,
         space,
@@ -67,7 +63,7 @@ pub(super) fn paint_root_stacking_context(
     paint_stacking_context(ctx, &plan, builder);
 }
 
-fn prepare_stacking_cache(ctx: &mut PaintContext<'_, '_>, plan: &StackingContextPlan) {
+fn prepare_stacking_cache(ctx: &mut PaintContext<'_, '_, '_>, plan: &StackingContextPlan) {
     prepare_scope_cache(ctx, &plan.scope);
     for neg in &plan.neg_stacking {
         if let StackingChildContent::Element(sub) = &neg.content {
@@ -81,7 +77,7 @@ fn prepare_stacking_cache(ctx: &mut PaintContext<'_, '_>, plan: &StackingContext
     }
 }
 
-fn prepare_scope_cache(ctx: &mut PaintContext<'_, '_>, scope: &PaintScope) {
+fn prepare_scope_cache(ctx: &mut PaintContext<'_, '_, '_>, scope: &PaintScope) {
     prepare_placement_cache(ctx, &scope.root);
     for block in &scope.blocks {
         if let BlockEntry::Element(el) = block {
@@ -105,7 +101,7 @@ fn prepare_scope_cache(ctx: &mut PaintContext<'_, '_>, scope: &PaintScope) {
     }
 }
 
-fn prepare_inline_cache(ctx: &mut PaintContext<'_, '_>, entry: &InlineEntry) {
+fn prepare_inline_cache(ctx: &mut PaintContext<'_, '_, '_>, entry: &InlineEntry) {
     match entry {
         InlineEntry::OwnerDirectText(_) | InlineEntry::Generated(_) => {}
         InlineEntry::TextNode(el) => prepare_placement_cache(ctx, el),
@@ -119,14 +115,14 @@ fn prepare_inline_cache(ctx: &mut PaintContext<'_, '_>, entry: &InlineEntry) {
     }
 }
 
-fn prepare_placement_cache(ctx: &mut PaintContext<'_, '_>, placement: &NodePlacement) {
+fn prepare_placement_cache(ctx: &mut PaintContext<'_, '_, '_>, placement: &NodePlacement) {
     let idx = placement.idx;
     if is_suppressed_text_child(ctx.view, idx) {
         return;
     }
     let style = ctx.view.style(idx);
     let hidden = style.visibility != Visibility::Visible;
-    let promoted = ctx.compositor_opacity.get(&idx).copied();
+    let promoted = ctx.view.compositor_opacity(idx);
     let has_material = !hidden
         && material_effect(
             ctx.view,
@@ -146,24 +142,28 @@ fn prepare_placement_cache(ctx: &mut PaintContext<'_, '_>, placement: &NodePlace
     );
 }
 
-fn is_suppressed_text_child(view: MountedDom<'_>, idx: u32) -> bool {
-    let node = view.node(idx);
-    node.is_text()
-        && node
-            .parent
+fn is_suppressed_text_child(view: UITreeView<'_, '_>, idx: Entity) -> bool {
+    view.is_text(idx)
+        && view
+            .parent(idx)
             .is_some_and(|parent| acacia_ui_mount::systems::controls::is_text_input(view, parent))
 }
 
-fn has_overlapping_primitives(view: MountedDom<'_>, idx: u32, geo: &NodeGeometry, style: &ComputedStyle) -> bool {
+fn has_overlapping_primitives(
+    view: UITreeView<'_, '_>,
+    idx: Entity,
+    geo: &NodeGeometry,
+    style: &ComputedStyle,
+) -> bool {
     let has_bg_fill = style.background_color.a > 0.0 && !geo.rects.is_empty();
     let has_border = !geo.rects.is_empty() && (!has_bg_fill || geo.rects.len() > 1);
-    let multi_vector = view.live_node(idx).is_some_and(|live| {
-        live.state()
+    let multi_vector = view.layout_component(idx).is_some_and(|layout| {
+        layout
             .vector_image
             .as_deref()
             .is_some_and(|img| img.drawing.as_deref().is_some_and(|d| d.shapes.len() > 1))
-            || live.state().draw_list.as_deref().is_some_and(|dl| dl.items.len() > 1)
-    }) || (matches!(view.node(idx).tag.as_str(), "path" | "circle" | "line" | "rect")
+            || layout.draw_list.as_deref().is_some_and(|dl| dl.items.len() > 1)
+    }) || (matches!(view.tag(idx), "path" | "circle" | "line" | "rect")
         && style.fill.resolve(style.color).a > 0.0
         && style.stroke.resolve(style.color).a > 0.0
         && super::path::effective_stroke_width(view, idx).is_ok_and(|w| w > 0.0));
@@ -190,7 +190,7 @@ fn has_overlapping_primitives(view: MountedDom<'_>, idx: u32, geo: &NodeGeometry
     layer_count > 1
 }
 
-fn scope_has_children(view: MountedDom<'_>, plan: &StackingContextPlan) -> bool {
+fn scope_has_children(view: UITreeView<'_, '_>, plan: &StackingContextPlan) -> bool {
     !plan.neg_stacking.is_empty()
         || !plan.pos_stacking.is_empty()
         || !plan.scope.blocks.is_empty()
@@ -213,7 +213,7 @@ fn push_opacity_before_blend(chain: &mut Vec<UIEffect>, opacity: f32) {
 }
 
 fn grow_placement_layers(
-    ctx: &PaintContext<'_, '_>,
+    ctx: &PaintContext<'_, '_, '_>,
     placement: &NodePlacement,
     hidden: bool,
     builder: &mut DrawListBuilder,
@@ -229,7 +229,11 @@ fn grow_placement_layers(
     }
 }
 
-fn paint_stacking_context(ctx: &mut PaintContext<'_, '_>, plan: &StackingContextPlan, builder: &mut DrawListBuilder) {
+fn paint_stacking_context(
+    ctx: &mut PaintContext<'_, '_, '_>,
+    plan: &StackingContextPlan,
+    builder: &mut DrawListBuilder,
+) {
     builder.with_clips(&plan.parent_clips, |builder| {
         let sc_root = &plan.scope.root;
         let idx = sc_root.idx;
@@ -239,8 +243,8 @@ fn paint_stacking_context(ctx: &mut PaintContext<'_, '_>, plan: &StackingContext
         let style = ctx.view.style(idx);
         let coordinates = sc_root.coordinates;
         let hidden = style.visibility != Visibility::Visible;
-        let promoted = ctx.compositor_opacity.get(&idx).copied();
-        let effective_op = effective_opacity(style, Some(ctx.compositor_opacity), idx);
+        let promoted = ctx.view.compositor_opacity(idx);
+        let effective_op = effective_opacity(ctx.view, style, idx);
         if effective_op <= 0.0 && promoted.is_none() {
             return;
         }
@@ -306,7 +310,7 @@ fn paint_stacking_context(ctx: &mut PaintContext<'_, '_>, plan: &StackingContext
             && promoted.is_none()
             && !group_layer_opacity
             && is_backdrop_root(style, effective_op, has_material)
-            && subtree_reads_backdrop(ctx.view, idx, Some(ctx.compositor_opacity));
+            && subtree_reads_backdrop(ctx.view, idx);
         let isolated = !chain.is_empty() || promoted.is_some() || needs_backdrop_root;
         if isolated {
             let layer = builder.push_layer(reach, chain);
@@ -365,7 +369,7 @@ fn paint_stacking_context(ctx: &mut PaintContext<'_, '_>, plan: &StackingContext
 }
 
 fn paint_scope_contents(
-    ctx: &mut PaintContext<'_, '_>,
+    ctx: &mut PaintContext<'_, '_, '_>,
     scope: &PaintScope,
     builder: &mut DrawListBuilder,
     root_opacity: f32,
@@ -416,7 +420,7 @@ fn paint_scope_contents(
 }
 
 fn paint_element_surfaces(
-    ctx: &PaintContext<'_, '_>,
+    ctx: &PaintContext<'_, '_, '_>,
     placement: &NodePlacement,
     builder: &mut DrawListBuilder,
     opacity: f32,
@@ -446,10 +450,10 @@ fn paint_element_surfaces(
 }
 
 fn paint_inlines(
-    ctx: &mut PaintContext<'_, '_>,
+    ctx: &mut PaintContext<'_, '_, '_>,
     inlines: &[InlineEntry],
     builder: &mut DrawListBuilder,
-    scope_root_idx: u32,
+    scope_root_idx: Entity,
     root_opacity: f32,
 ) {
     for entry in inlines {
@@ -511,7 +515,7 @@ fn paint_inlines(
 }
 
 fn paint_generated_placement(
-    ctx: &PaintContext<'_, '_>,
+    ctx: &PaintContext<'_, '_, '_>,
     placed: &GeneratedBoxPlacement,
     builder: &mut DrawListBuilder,
 ) {
@@ -591,7 +595,7 @@ fn paint_generated_placement(
     });
 }
 
-fn is_dom_ancestor(view: MountedDom<'_>, ancestor: u32, mut node: u32) -> bool {
+fn is_dom_ancestor(view: UITreeView<'_, '_>, ancestor: Entity, mut node: Entity) -> bool {
     while let Some(parent) = view.parent(node) {
         if parent == ancestor {
             return true;
@@ -601,7 +605,7 @@ fn is_dom_ancestor(view: MountedDom<'_>, ancestor: u32, mut node: u32) -> bool {
     false
 }
 
-fn paint_mounted_child_canvases(ctx: &mut PaintContext<'_, '_>, scope: &PaintScope, builder: &mut DrawListBuilder) {
+fn paint_mounted_child_canvases(ctx: &mut PaintContext<'_, '_, '_>, scope: &PaintScope, builder: &mut DrawListBuilder) {
     let mut deferred: Vec<&NodePlacement> = Vec::new();
     for block in &scope.blocks {
         let BlockEntry::Element(el) = block else {
@@ -622,15 +626,16 @@ fn paint_mounted_child_canvases(ctx: &mut PaintContext<'_, '_>, scope: &PaintSco
     paint_placement_mount(ctx, &scope.root, builder);
 }
 
-fn paint_placement_mount(ctx: &mut PaintContext<'_, '_>, placement: &NodePlacement, builder: &mut DrawListBuilder) {
+fn paint_placement_mount(ctx: &mut PaintContext<'_, '_, '_>, placement: &NodePlacement, builder: &mut DrawListBuilder) {
     let idx = placement.idx;
     if ctx.view.style(idx).visibility != Visibility::Visible {
         return;
     }
-    let taffy_node = ctx.view.live_node(idx).and_then(|live| live.state().taffy_node);
+    let taffy_node = ctx.view.taffy_node(idx);
     builder.with_clips(&placement.content_clips, |builder| {
         builder.set_transform(placement.coordinates.batch_transform());
         super::mount::paint_at(
+            ctx.views,
             ctx.mounts,
             idx,
             ctx.layout_tree,
@@ -641,7 +646,11 @@ fn paint_placement_mount(ctx: &mut PaintContext<'_, '_>, placement: &NodePlaceme
     });
 }
 
-fn paint_placement_scrollbars(ctx: &PaintContext<'_, '_>, placement: &NodePlacement, builder: &mut DrawListBuilder) {
+fn paint_placement_scrollbars(
+    ctx: &PaintContext<'_, '_, '_>,
+    placement: &NodePlacement,
+    builder: &mut DrawListBuilder,
+) {
     let idx = placement.idx;
     if is_suppressed_text_child(ctx.view, idx) {
         return;
@@ -668,7 +677,7 @@ fn paint_placement_scrollbars(ctx: &PaintContext<'_, '_>, placement: &NodePlacem
 }
 
 fn paint_scope_outlines(
-    ctx: &PaintContext<'_, '_>,
+    ctx: &PaintContext<'_, '_, '_>,
     scope: &PaintScope,
     builder: &mut DrawListBuilder,
     root_opacity: f32,
@@ -694,7 +703,7 @@ fn paint_scope_outlines(
     }
 }
 
-fn paint_inline_outlines(ctx: &PaintContext<'_, '_>, entry: &InlineEntry, builder: &mut DrawListBuilder) {
+fn paint_inline_outlines(ctx: &PaintContext<'_, '_, '_>, entry: &InlineEntry, builder: &mut DrawListBuilder) {
     match entry {
         InlineEntry::OwnerDirectText(_) | InlineEntry::TextNode(_) | InlineEntry::Generated(_) => {}
         InlineEntry::InlineElement { node, children } => {
@@ -708,7 +717,7 @@ fn paint_inline_outlines(ctx: &PaintContext<'_, '_>, entry: &InlineEntry, builde
 }
 
 fn paint_placement_outline(
-    ctx: &PaintContext<'_, '_>,
+    ctx: &PaintContext<'_, '_, '_>,
     placement: &NodePlacement,
     builder: &mut DrawListBuilder,
     opacity: f32,

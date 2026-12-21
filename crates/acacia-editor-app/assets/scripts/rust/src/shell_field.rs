@@ -1,7 +1,7 @@
 //! Shared inline editable text-field state machine and pending UI replacement
 //! flushing used by editor panels and package shells.
 
-use acacia_ui_api::UIElementId;
+use acacia_core::Entity;
 use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEffect, FieldEvent};
 use acacia_ui_script::{UIEvent, UIPresentationCommands};
 
@@ -9,7 +9,7 @@ use acacia_ui_script::{UIEvent, UIPresentationCommands};
 /// commands at publish time.
 pub fn publish_pending_edits(
     commands: &mut UIPresentationCommands,
-    replacements: &mut Vec<(UIElementId, String)>,
+    replacements: &mut Vec<(Entity, String)>,
     clear_focus: &mut Option<u64>,
 ) {
     for (element, value) in replacements.drain(..) {
@@ -24,7 +24,7 @@ pub fn publish_pending_edits(
 
 #[derive(Clone)]
 pub struct ShellFieldDraft<T> {
-    pub source: UIElementId,
+    pub source: Entity,
     pub target: T,
     pub value: String,
     pub bound: String,
@@ -32,7 +32,7 @@ pub struct ShellFieldDraft<T> {
 }
 
 impl<T> ShellFieldDraft<T> {
-    pub fn new(source: UIElementId, target: T, value: String, bound: String) -> Self {
+    pub fn new(source: Entity, target: T, value: String, bound: String) -> Self {
         Self {
             source,
             target,
@@ -68,7 +68,7 @@ pub enum ShellFieldOutcome<T> {
 #[derive(Clone)]
 pub struct ShellFieldSession<T> {
     pub draft: Option<ShellFieldDraft<T>>,
-    pub replacements: Vec<(UIElementId, String)>,
+    pub replacements: Vec<(Entity, String)>,
     pub clear_focus: Option<u64>,
 }
 

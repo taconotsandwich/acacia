@@ -24,9 +24,10 @@ fn display_contents_unboxes_children_into_flex_and_grid_and_toggles_dynamically(
     let b = node_index(&world, entity, "#b");
     let ga = node_index(&world, entity, "#ga");
     let gb = node_index(&world, entity, "#gb");
-    let rect_of = |state: &crate::mounted::MountedUIInstance, idx| {
+    let rect_of = |world: &World, state: &crate::mounted::MountedUIInstance, idx| {
+        let views = UIWorldViews::new(world);
         let r = crate::systems::coordinates::absolute_layout_rect(
-            state.view(),
+            views.tree(state),
             &state.layout_tree,
             &state.inline_layout,
             idx,
@@ -37,42 +38,38 @@ fn display_contents_unboxes_children_into_flex_and_grid_and_toggles_dynamically(
 
     {
         let state = canvas(&world, entity);
-        assert_rect(rect_of(&state, a), [0.0, 0.0, 100.0, 20.0]);
-        assert_rect(rect_of(&state, b), [100.0, 0.0, 100.0, 20.0]);
-        assert_rect(rect_of(&state, ga), [0.0, 40.0, 100.0, 20.0]);
-        assert_rect(rect_of(&state, gb), [100.0, 40.0, 100.0, 20.0]);
-        assert_rect(rect_of(&state, wrap), [0.0, 0.0, 0.0, 0.0]);
-        assert_eq!(hit_test_canvas_at(&state, [50.0, 10.0]), Some(a));
-        assert_eq!(hit_test_canvas_at(&state, [150.0, 10.0]), Some(b));
+        assert_rect(rect_of(&world, &state, a), [0.0, 0.0, 100.0, 20.0]);
+        assert_rect(rect_of(&world, &state, b), [100.0, 0.0, 100.0, 20.0]);
+        assert_rect(rect_of(&world, &state, ga), [0.0, 40.0, 100.0, 20.0]);
+        assert_rect(rect_of(&world, &state, gb), [100.0, 40.0, 100.0, 20.0]);
+        assert_rect(rect_of(&world, &state, wrap), [0.0, 0.0, 0.0, 0.0]);
+        assert_eq!(hit_test_canvas_at(&world, &state, [50.0, 10.0]), Some(a));
+        assert_eq!(hit_test_canvas_at(&world, &state, [150.0, 10.0]), Some(b));
     }
 
     // Dynamically switch `#wrap` from `contents` to `block`: `#wrap` becomes a
     // single flex item holding stacked block children `#a` and `#b`.
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        assert!(state.live_node_mut(wrap).unwrap().write_class("as-block", true));
-    }
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(state.write_class_slot(world, wrap, "as-block", true));
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     {
         let state = canvas(&world, entity);
-        assert_rect(rect_of(&state, a), [0.0, 0.0, 0.0, 20.0]);
-        assert_rect(rect_of(&state, b), [0.0, 20.0, 0.0, 20.0]);
+        assert_rect(rect_of(&world, &state, a), [0.0, 0.0, 0.0, 20.0]);
+        assert_rect(rect_of(&world, &state, b), [0.0, 20.0, 0.0, 20.0]);
     }
 
     // Switch back to `contents`: `#a` and `#b` unbox directly into `#flex` again.
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        assert!(state.live_node_mut(wrap).unwrap().write_class("as-block", false));
-    }
+    crate::test_support::systems::with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(state.write_class_slot(world, wrap, "as-block", false));
+    });
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     {
         let state = canvas(&world, entity);
-        assert_rect(rect_of(&state, a), [0.0, 0.0, 100.0, 20.0]);
-        assert_rect(rect_of(&state, b), [100.0, 0.0, 100.0, 20.0]);
+        assert_rect(rect_of(&world, &state, a), [0.0, 0.0, 100.0, 20.0]);
+        assert_rect(rect_of(&world, &state, b), [100.0, 0.0, 100.0, 20.0]);
     }
 }
 
@@ -97,6 +94,8 @@ fn accent_color_drives_checked_toggle_slider_and_progress_fills() {
     let s = node_index(&world, entity, "#s");
     let p = node_index(&world, entity, "#p");
     let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
 
     let paint_parts = |idx| {
         let mut geo = crate::geometry_cache::NodeGeometry::default();
@@ -117,7 +116,7 @@ fn accent_color_drives_checked_toggle_slider_and_progress_fills() {
             composition_range: None,
             clip: None,
         };
-        crate::systems::controls::append_control_parts(&mut geo, state.view(), idx, &rect, &rect, input, 1.0);
+        crate::systems::controls::append_control_parts(&mut geo, view, idx, &rect, &rect, input, 1.0);
         geo
     };
 
@@ -126,7 +125,7 @@ fn accent_color_drives_checked_toggle_slider_and_progress_fills() {
     assert_close(t_geo.control_rects[0].color[1], 0.0, "toggle accent green");
 
     let s_parts = crate::systems::controls::control_part_boxes(
-        state.view(),
+        view,
         s,
         &acacia_core::Rect {
             x: 0.0,
@@ -145,7 +144,7 @@ fn accent_color_drives_checked_toggle_slider_and_progress_fills() {
     assert_close(s_parts[0].style.background_color.g, 1.0, "slider accent green");
 
     let p_parts = crate::systems::controls::control_part_boxes(
-        state.view(),
+        view,
         p,
         &acacia_core::Rect {
             x: 0.0,
@@ -191,6 +190,8 @@ fn slider_checkbox_radio_and_progress_parts_respect_appearance_rtl_and_state() {
 
     let (world, entity) = input_canvas(html, 300, 100);
     let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     let rect = acacia_core::Rect {
         x: 0.0,
         y: 0.0,
@@ -199,16 +200,16 @@ fn slider_checkbox_radio_and_progress_parts_respect_appearance_rtl_and_state() {
     };
 
     let s = node_index(&world, entity, "#s");
-    let slider = crate::systems::controls::control_part_boxes(state.view(), s, &rect, &rect, 1.0);
+    let slider = crate::systems::controls::control_part_boxes(view, s, &rect, &rect, 1.0);
     assert_eq!(slider.len(), 2, "auto range paints fill and thumb");
     assert_close(slider[0].layout.width, 50.0, "range fill width");
     assert_close(slider[1].layout.width, 20.0, "range thumb width");
 
     let none_rng = node_index(&world, entity, "#none-rng");
-    assert!(crate::systems::controls::control_part_boxes(state.view(), none_rng, &rect, &rect, 1.0).is_empty());
+    assert!(crate::systems::controls::control_part_boxes(view, none_rng, &rect, &rect, 1.0).is_empty());
 
     let rtl_rng = node_index(&world, entity, "#rtl-rng");
-    let rtl_parts = crate::systems::controls::control_part_boxes(state.view(), rtl_rng, &rect, &rect, 1.0);
+    let rtl_parts = crate::systems::controls::control_part_boxes(view, rtl_rng, &rect, &rect, 1.0);
     assert_eq!(rtl_parts.len(), 2);
     assert!(rtl_parts[0].layout.x > 50.0, "rtl fill anchors on right edge");
 
@@ -222,7 +223,7 @@ fn slider_checkbox_radio_and_progress_parts_respect_appearance_rtl_and_state() {
     let mut ind_geo = crate::geometry_cache::NodeGeometry::default();
     crate::systems::controls::append_control_parts(
         &mut ind_geo,
-        state.view(),
+        view,
         ind_chk,
         &chk_rect,
         &chk_rect,
@@ -243,7 +244,7 @@ fn slider_checkbox_radio_and_progress_parts_respect_appearance_rtl_and_state() {
     assert!(ind_geo.control_rects[0].size[0] > ind_geo.control_rects[0].size[1]);
 
     let rad_on = node_index(&world, entity, "#rad-on");
-    let rad_parts = crate::systems::controls::control_part_boxes(state.view(), rad_on, &chk_rect, &chk_rect, 1.0);
+    let rad_parts = crate::systems::controls::control_part_boxes(view, rad_on, &chk_rect, &chk_rect, 1.0);
     assert_eq!(rad_parts.len(), 1, "checked radio emits circular dot part");
     assert_eq!(
         rad_parts[0].style.border_radius.top_left,
@@ -251,23 +252,23 @@ fn slider_checkbox_radio_and_progress_parts_respect_appearance_rtl_and_state() {
     );
 
     let rad_off = node_index(&world, entity, "#rad-off");
-    assert!(crate::systems::controls::control_part_boxes(state.view(), rad_off, &chk_rect, &chk_rect, 1.0).is_empty());
+    assert!(crate::systems::controls::control_part_boxes(view, rad_off, &chk_rect, &chk_rect, 1.0).is_empty());
 
     let prg = node_index(&world, entity, "#prg");
-    let prg_parts = crate::systems::controls::control_part_boxes(state.view(), prg, &rect, &rect, 1.0);
+    let prg_parts = crate::systems::controls::control_part_boxes(view, prg, &rect, &rect, 1.0);
     assert_eq!(prg_parts.len(), 1, "auto progress paints fill");
     assert_close(prg_parts[0].layout.width, 40.0, "determinate fill width");
 
     let none_prg = node_index(&world, entity, "#none-prg");
-    assert!(crate::systems::controls::control_part_boxes(state.view(), none_prg, &rect, &rect, 1.0).is_empty());
+    assert!(crate::systems::controls::control_part_boxes(view, none_prg, &rect, &rect, 1.0).is_empty());
 
     let rtl_prg = node_index(&world, entity, "#rtl-prg");
-    let rtl_prg_parts = crate::systems::controls::control_part_boxes(state.view(), rtl_prg, &rect, &rect, 1.0);
+    let rtl_prg_parts = crate::systems::controls::control_part_boxes(view, rtl_prg, &rect, &rect, 1.0);
     assert_close(rtl_prg_parts[0].layout.width, 25.0, "rtl progress fill width");
     assert_close(rtl_prg_parts[0].layout.x, 75.0, "rtl progress fill anchors on right edge");
 
     let ind_prg = node_index(&world, entity, "#ind-prg");
-    assert!(state.view().is_indeterminate(ind_prg));
-    let ind_prg_parts = crate::systems::controls::control_part_boxes(state.view(), ind_prg, &rect, &rect, 1.0);
+    assert!(view.is_indeterminate(ind_prg));
+    let ind_prg_parts = crate::systems::controls::control_part_boxes(view, ind_prg, &rect, &rect, 1.0);
     assert_eq!(ind_prg_parts.len(), 1, "indeterminate progress emits fill");
 }

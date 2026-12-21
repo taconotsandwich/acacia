@@ -1,5 +1,10 @@
+use acacia_core::Entity;
+use acacia_ecs::World;
+
 use super::{MountedUIInstance, UICollectionRecord, UISelectionKey};
-/// Flatten the expanded hierarchy into the order the existing recycler reads.
+use crate::components::UIElement;
+
+/// Flatten the expanded hierarchy into projected row order.
 pub fn order(records: &[UICollectionRecord], expanded: &[UISelectionKey]) -> Vec<(usize, u32)> {
     let mut stack: Vec<_> = records
         .iter()
@@ -27,16 +32,19 @@ pub fn order(records: &[UICollectionRecord], expanded: &[UISelectionKey]) -> Vec
 }
 
 impl MountedUIInstance {
-    pub(crate) fn tree_view_index(&self, element: u32) -> Option<usize> {
-        if self.view().node(element).tag != "acacia-tree-view" {
+    pub(crate) fn tree_view_index(&self, world: &World, element: Entity) -> Option<usize> {
+        if world
+            .get::<UIElement>(element)
+            .is_none_or(|el| el.tag != "acacia-tree-view")
+        {
             return None;
         }
         self.collection_views.iter().position(|view| view.element == element)
     }
 
-    pub fn tree_item(&self, node: u32) -> Option<(usize, usize)> {
+    pub fn tree_item(&self, world: &World, node: Entity) -> Option<(usize, usize)> {
         let (view, item) = self.projected_item(node)?;
-        self.tree_view_index(self.collection_views[view].element)?;
+        self.tree_view_index(world, self.collection_views[view].element)?;
         Some((view, item))
     }
 }

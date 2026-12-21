@@ -111,11 +111,12 @@ impl SkeletalClipFixture {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         let value = document.collection_item_handle(
-            document.element_handle("animation-outputs").unwrap(),
+            &self.app.world,
+            document.element_handle(&self.app.world, "animation-outputs").unwrap(),
             &acacia_ui_mount::UISelectionKey::Text(row.into()),
             "animation-output-value",
         )?;
-        acacia_ui_mount::presentation_text(document, value).ok()
+        acacia_ui_mount::presentation_text(&self.app.world, document, value).ok()
     }
 
     fn lanes(&self) -> Vec<String> {
@@ -142,7 +143,8 @@ impl SkeletalClipFixture {
             let document = store.get(self.entity).unwrap();
             let item = document
                 .collection_item_handle(
-                    document.element_handle(view).unwrap(),
+                    &self.app.world,
+                    document.element_handle(&self.app.world, view).unwrap(),
                     &acacia_ui_mount::UISelectionKey::Text(key.into()),
                     local,
                 )
@@ -165,7 +167,7 @@ impl SkeletalClipFixture {
             let rect = acacia_ui_mount::presentation_element_rect(
                 &self.app.world,
                 document,
-                document.element_handle("animation-scrub").unwrap(),
+                document.element_handle(&self.app.world, "animation-scrub").unwrap(),
             )
             .unwrap();
             [rect.x + rect.width.get() * fraction, rect.y + 16.0]
@@ -182,7 +184,7 @@ impl SkeletalClipFixture {
         let rect = acacia_ui_mount::presentation_element_rect(
             &self.app.world,
             document,
-            document.element_handle("notifications").unwrap(),
+            document.element_handle(&self.app.world, "notifications").unwrap(),
         )
         .unwrap();
         (rect.height.get() > 0.0).then(|| [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() - 16.0])
@@ -241,7 +243,7 @@ fn the_shortest_animation_panel_keeps_a_lane_beside_the_clip_outputs() {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.entity).unwrap();
     let rect = |id: &str| {
-        let element = document.element_handle(id).unwrap();
+        let element = document.element_handle(&fixture.app.world, id).unwrap();
         acacia_ui_mount::presentation_element_rect(&fixture.app.world, document, element).unwrap()
     };
     let bottom = |id: &str| rect(id).y + rect(id).height.get();

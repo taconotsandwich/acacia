@@ -5,7 +5,8 @@
 //! touching this crate. The committed manifest holds the bytes of a sample of
 //! every longhand's values. A longhand or keyword that is new adds rows; a row
 //! that moves or disappears means documents already written no longer read the
-//! same, which is only allowed together with a new schema version.
+//! same, so regenerating the manifest records the change and invalidates
+//! `acacia-ui-import`'s cache key digest.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -97,6 +98,10 @@ fn moved<'a>(committed: &'a Manifest, declared: &Manifest) -> Vec<&'a (u32, Stri
 fn committed_manifest_matches_the_stored_declarations() {
     let emitted = emit();
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(MANIFEST_PATH);
+    if std::env::var_os(UPDATE).is_some() {
+        fs::write(&path, &emitted).expect("the committed manifest is writable");
+        return;
+    }
     let committed = fs::read_to_string(&path).ok();
 
     if let Some(committed) = committed.as_deref().map(parse)
@@ -112,10 +117,6 @@ fn committed_manifest_matches_the_stored_declarations() {
         );
     }
 
-    if std::env::var_os(UPDATE).is_some() {
-        fs::write(&path, &emitted).expect("the committed manifest is writable");
-        return;
-    }
     assert!(
         committed.as_deref() == Some(emitted.as_str()),
         "{MANIFEST_PATH} no longer lists the stored declarations.\n\

@@ -1,8 +1,9 @@
 use crate::session::{AnimationEditing, AnimationKeys};
+use acacia_core::Entity;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIElementId, UIPointerButton};
+use acacia_ui_api::UIPointerButton;
 use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
 use acacia_window::WindowInputFrames;
 
@@ -32,7 +33,7 @@ const GUTTER: f32 = 240.0;
 
 #[derive(Clone)]
 struct Capture {
-    source: UIElementId,
+    source: Entity,
     window: u64,
 }
 
@@ -137,7 +138,7 @@ impl Animation {
     }
 
     /// The reference field a press in this panel asks to open, and its anchor.
-    pub fn reference_field(&self, event: &UIEvent, session: &SessionHandle) -> Option<(ReferenceField, UIElementId)> {
+    pub fn reference_field(&self, event: &UIEvent, session: &SessionHandle) -> Option<(ReferenceField, Entity)> {
         let field = clip::reference_field(event, session)
             .or_else(|| retarget::reference_field(event, session))
             .or_else(|| motion_database::reference_field(event, session));
@@ -312,7 +313,7 @@ impl ShellPanel for Animation {
         Ok(Animation::cancel(self, session))
     }
 
-    fn reference_field(&self, event: &UIEvent, session: &SessionHandle) -> Option<(ReferenceField, UIElementId)> {
+    fn reference_field(&self, event: &UIEvent, session: &SessionHandle) -> Option<(ReferenceField, Entity)> {
         Animation::reference_field(self, event, session)
     }
 

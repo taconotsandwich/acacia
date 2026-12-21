@@ -14,13 +14,17 @@
 //! them: the user-agent picker sheet styles them, and an author reaches them
 //! through the box around them, by what it inherits.
 
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIEventKey, UILengthPercentage, UIPopupAlignment, UIPopupPlacement,
     UIPopupReason, UIPopupSide, UIPropertyId, UIValue,
 };
 
 use crate::action_events::{UIActionSink, UIActionSource};
-use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::components::{UIComputedStyle, UIElement};
+use crate::ecs_dom::{UITreeView, UIWorldViews, collect_pre_order};
+use crate::mounted::MountedUIInstance;
 use crate::popup::UIPopupAnchor;
 use crate::systems::popup::PopupOpening;
 
@@ -60,12 +64,12 @@ impl PickerSection {
 /// the input it is open for is in the middle of.
 #[derive(Debug)]
 pub struct InputPicker {
-    host: u32,
-    owner: Option<u32>,
+    host: Entity,
+    owner: Option<Entity>,
     /// The input the popup was last opened for, kept after it closes: the
     /// popup's box stays that input's `::-acacia-picker`, closed or not.
-    styled_for: Option<u32>,
-    sections: Vec<(PickerSection, Vec<u32>)>,
+    styled_for: Option<Entity>,
+    sections: Vec<(PickerSection, Vec<Entity>)>,
     /// The value the owner held when the popup opened for it, which a
     /// cancelled pick goes back to and a committed one is compared with.
     opened_value: String,
@@ -75,23 +79,23 @@ pub struct InputPicker {
 
 impl InputPicker {
     /// The popup node.
-    pub fn host(&self) -> u32 {
+    pub fn host(&self) -> Entity {
         self.host
     }
 
     /// The input whose `::-acacia-picker` the popup is, open or closed.
-    pub(crate) fn styled_for(&self) -> Option<u32> {
+    pub(crate) fn styled_for(&self) -> Option<Entity> {
         self.styled_for
     }
 
     /// The input the popup is open for.
-    pub fn owner(&self) -> Option<u32> {
+    pub fn owner(&self) -> Option<Entity> {
         self.owner
     }
 
     /// The nodes of `section`, in the order it made them, or none before it
     /// is made.
-    pub fn section(&self, section: PickerSection) -> &[u32] {
+    pub fn section(&self, section: PickerSection) -> &[Entity] {
         self.sections
             .iter()
             .find(|(made, _)| *made == section)
@@ -100,7 +104,7 @@ impl InputPicker {
 }
 
 /// Whether `input` is a control this popup picks for.
-pub fn picks_for(view: MountedDom<'_>, input: u32) -> bool {
+pub fn picks_for(view: UITreeView<'_, '_>, input: Entity) -> bool {
     matches!(
         control_kind(view, input),
         Some(ControlKind::Color | ControlKind::DateTime)
@@ -108,19 +112,24 @@ pub fn picks_for(view: MountedDom<'_>, input: u32) -> bool {
 }
 
 /// The value of `input`, an input this popup picks for.
-pub fn value(view: MountedDom<'_>, input: u32) -> &str {
+pub fn value<'a>(view: UITreeView<'a, '_>, input: Entity) -> &'a str {
     view.value(input, color::VALUE).unwrap_or_default()
 }
 
 /// Write `text` as `input`'s value from a script, sanitized as the input
 /// sanitizes what it is given, reporting whether the value changed. An open
 /// popup shows the value written.
-pub fn set_value(state: &mut MountedUIInstance, input: u32, text: &str) -> bool {
-    let changed = write_value(state, input, text);
-    if changed && is_open_for(state.view(), input) {
-        match control_kind(state.view(), input) {
-            Some(ControlKind::Color) => color::picker_opened(state, input),
-            Some(ControlKind::DateTime) => calendar::picker_opened(state, input),
+pub fn set_value(world: &mut World, state: &mut MountedUIInstance, input: Entity, text: &str) -> bool {
+    let changed = write_value(world, state, input, text);
+    if changed {
+        let open_kind = {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            is_open_for(view, input).then(|| control_kind(view, input)).flatten()
+        };
+        match open_kind {
+            Some(ControlKind::Color) => color::picker_opened(world, state, input),
+            Some(ControlKind::DateTime) => calendar::picker_opened(world, state, input),
             _ => {}
         }
     }
@@ -130,37 +139,47 @@ pub fn set_value(state: &mut MountedUIInstance, input: u32, text: &str) -> bool 
 /// What a write of `value` to `input`'s `name` stores instead, when `input`
 /// is an input this popup picks for being given a value: the value its type
 /// sanitizes it to.
-pub(crate) fn sanitize_write(view: MountedDom<'_>, input: u32, name: &str, value: &str) -> Option<String> {
+pub(crate) fn sanitize_write(view: UITreeView<'_, '_>, input: Entity, name: &str, value: &str) -> Option<String> {
     color::sanitize_write(view, input, name, value).or_else(|| date_time::sanitize_write(view, input, name, value))
 }
 
 /// Bring `input`'s value and face up to date after `name` was written, or
 /// taken away when `cleared`. A value written to a color input was already
 /// sanitized on its way in.
-pub(crate) fn attribute_written(state: &mut MountedUIInstance, input: u32, name: &str, cleared: bool) {
+pub(crate) fn attribute_written(
+    world: &mut World,
+    state: &mut MountedUIInstance,
+    input: Entity,
+    name: &str,
+    cleared: bool,
+) {
     if cleared || name != color::VALUE {
-        color::mode_changed(state, input, name);
+        color::mode_changed(world, state, input, name);
     }
-    date_field::attribute_changed(state, input, name);
-    file::attribute_changed(state, input, name);
+    date_field::attribute_changed(world, state, input, name);
+    file::attribute_changed(world, state, input, name);
 }
 
 /// Bring every picking input's value to what its type sanitizes it to, and
 /// show each date-like and file input's face.
-pub(crate) fn initialize(state: &mut MountedUIInstance) {
-    for input in 0..state.node_count() as u32 {
-        initialize_one(state, input);
+pub(crate) fn initialize(world: &mut World, state: &mut MountedUIInstance) {
+    for input in collect_pre_order(world, state.root()) {
+        initialize_one(world, state, input);
     }
 }
 
 /// Bring `input`'s value, when it picks with this popup, to what its type
 /// sanitizes it to, and show its face; a file input shows that it holds no
 /// files yet.
-pub(crate) fn initialize_one(state: &mut MountedUIInstance, input: u32) {
-    match control_kind(state.view(), input) {
-        Some(ControlKind::Color) => color::initialize_one(state, input),
-        Some(ControlKind::DateTime) => date_field::initialize_one(state, input),
-        _ => file::initialize_one(state, input),
+pub(crate) fn initialize_one(world: &mut World, state: &mut MountedUIInstance, input: Entity) {
+    let kind = {
+        let views = UIWorldViews::new(world);
+        control_kind(views.tree(state), input)
+    };
+    match kind {
+        Some(ControlKind::Color) => color::initialize_one(world, state, input),
+        Some(ControlKind::DateTime) => date_field::initialize_one(world, state, input),
+        _ => file::initialize_one(world, state, input),
     }
 }
 
@@ -168,32 +187,36 @@ pub(crate) fn initialize_one(state: &mut MountedUIInstance, input: u32) {
 /// algorithm of each type): a file input holds no files, and a color or
 /// date-like input takes its written `value` again, sanitized. Reports
 /// whether it changed.
-pub(crate) fn reset(state: &mut MountedUIInstance, input: u32) -> bool {
-    if file::is_file(state.view(), input) {
-        return file::choose(state, input, Vec::new());
+pub(crate) fn reset(world: &mut World, state: &mut MountedUIInstance, input: Entity) -> bool {
+    let is_file = {
+        let views = UIWorldViews::new(world);
+        file::is_file(views.tree(state), input)
+    };
+    if is_file {
+        return file::choose(world, state, input, Vec::new());
     }
-    let written = state.dom().nodes[input as usize]
-        .attribute(color::VALUE)
-        .unwrap_or_default()
-        .to_owned();
-    set_value(state, input, &written)
+    let written = world
+        .get::<UIElement>(input)
+        .and_then(|el| el.authored_attribute(color::VALUE).map(str::to_owned))
+        .unwrap_or_default();
+    set_value(world, state, input, &written)
 }
 
 /// The input the popup is open for, if it is open.
-pub fn open_owner(state: &MountedUIInstance) -> Option<u32> {
+pub fn open_owner(state: &MountedUIInstance) -> Option<Entity> {
     let picker = state.input_picker.as_ref()?;
     picker.owner.filter(|_| state.popups.is_open(picker.host))
 }
 
 /// Whether the popup is open for `input`.
-pub fn is_open_for(view: MountedDom<'_>, input: u32) -> bool {
+pub fn is_open_for(view: UITreeView<'_, '_>, input: Entity) -> bool {
     view.popups
         .iter()
         .any(|open| view.is_picker_node(open.node) && open.anchor == UIPopupAnchor::Element(input))
 }
 
 /// The picker node at or above `node` that names its part, with the part.
-pub fn part_at(view: MountedDom<'_>, node: u32) -> Option<(u32, &str)> {
+pub fn part_at<'a>(view: UITreeView<'a, '_>, node: Entity) -> Option<(Entity, &'a str)> {
     let mut current = Some(node);
     while let Some(at) = current.filter(|&at| view.is_picker_node(at)) {
         if let Some(part) = view.value(at, PART) {
@@ -207,19 +230,33 @@ pub fn part_at(view: MountedDom<'_>, node: u32) -> Option<(u32, &str)> {
 /// Open the popup for `input`, closing it for any other input first.
 /// Answers whether it opened.
 pub fn open(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
-    input: u32,
+    canvas: Entity,
+    input: Entity,
     modifiers: UIActionModifiers,
 ) -> bool {
-    if !picks_for(state.view(), input) || state.is_disabled(input) || is_open_for(state.view(), input) {
+    let (can_open, opened_value, wanted, is_color) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let can_open = picks_for(view, input) && !view.is_disabled(input) && !is_open_for(view, input);
+        let opened_value = view.value(input, color::VALUE).unwrap_or_default().to_owned();
+        let wanted: &'static [PickerSection] = match DateKind::of(view, input) {
+            Some(kind) => calendar::sections(kind),
+            None => &[PickerSection::Color],
+        };
+        let is_color = control_kind(view, input) == Some(ControlKind::Color);
+        (can_open, opened_value, wanted, is_color)
+    };
+    if !can_open {
         return false;
     }
     if let Some(host) = state.input_picker.as_ref().map(InputPicker::host)
         && state.popups.is_open(host)
     {
         crate::systems::popup::close(
+            world,
             state,
             stream.as_deref_mut(),
             canvas,
@@ -231,7 +268,7 @@ pub fn open(
     let host = match state.input_picker.as_ref() {
         Some(picker) => picker.host,
         None => {
-            let host = state.push_picker_node(None, "picker");
+            let host = state.push_picker_node(world, None, "picker");
             state.input_picker = Some(InputPicker {
                 host,
                 owner: None,
@@ -244,21 +281,16 @@ pub fn open(
             host
         }
     };
-    let opened_value = state.view().value(input, color::VALUE).unwrap_or_default().to_owned();
     {
         let picker = state.input_picker.as_mut().expect("the picker was just made");
         picker.owner = Some(input);
         picker.styled_for = Some(input);
         picker.opened_value = opened_value;
     }
-    let wanted: &[PickerSection] = match DateKind::of(state.view(), input) {
-        Some(kind) => calendar::sections(kind),
-        None => &[PickerSection::Color],
-    };
     for &section in wanted {
-        ensure_section(state, section);
+        ensure_section(world, state, section);
     }
-    let sections: Vec<(PickerSection, u32)> = state
+    let sections: Vec<(PickerSection, Entity)> = state
         .input_picker
         .as_ref()
         .map(|picker| {
@@ -270,39 +302,40 @@ pub fn open(
         })
         .unwrap_or_default();
     for (section, node) in sections {
-        state.set_picker_shown(node, wanted.contains(&section));
+        state.set_picker_shown(world, node, wanted.contains(&section));
     }
-    if control_kind(state.view(), input) == Some(ControlKind::Color) {
-        color::picker_opened(state, input);
+    if is_color {
+        color::picker_opened(world, state, input);
     } else {
-        calendar::picker_opened(state, input);
+        calendar::picker_opened(world, state, input);
     }
-    state.restyle_picker(host);
-    let mut opening = PopupOpening::authored(state, host, UIPopupReason::Invoke);
+    state.restyle_picker(world, host);
+    let mut opening = PopupOpening::authored(world, state, host, UIPopupReason::Invoke);
     opening.anchor = UIPopupAnchor::Element(input);
     opening.within = Some(input);
-    if !state.view().live_node(host).is_some_and(|live| live.state().styled) {
+    if !world.get::<UIComputedStyle>(host).is_some_and(|s| s.styled) {
         opening.placement = UIPopupPlacement {
             side: UIPopupSide::Bottom,
             alignment: UIPopupAlignment::Start,
             offset: UILengthPercentage::px(2.0),
         };
     }
-    crate::systems::popup::open_as(state, stream, canvas, host, opening, modifiers)
+    crate::systems::popup::open_as(world, state, stream, canvas, host, opening, modifiers)
 }
 
 /// Close the popup for whichever input it is open for, for `reason`.
 pub fn close(
+    world: &mut World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     reason: UIPopupReason,
     modifiers: UIActionModifiers,
 ) -> bool {
     let Some(host) = state.input_picker.as_ref().map(InputPicker::host) else {
         return false;
     };
-    state.popups.is_open(host) && crate::systems::popup::close(state, stream, canvas, host, reason, modifiers)
+    state.popups.is_open(host) && crate::systems::popup::close(world, state, stream, canvas, host, reason, modifiers)
 }
 
 /// What closing the popup does to the input it was open for. A color
@@ -312,12 +345,14 @@ pub fn close(
 /// input committed each pick as it was made.
 /// `asked` is the popup the close was asked of, which went for `reason`;
 /// the popup goes with it when it was opened from there.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn closed(
+    world: &mut World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
-    asked: u32,
-    closed: &[u32],
+    canvas: Entity,
+    asked: Entity,
+    closed: &[Entity],
     reason: UIPopupReason,
     modifiers: UIActionModifiers,
 ) {
@@ -337,13 +372,21 @@ pub(crate) fn closed(
         return;
     };
     let opened = std::mem::take(&mut picker.opened_value);
-    let current = state.view().value(input, color::VALUE).unwrap_or_default().to_owned();
-    if current == opened || control_kind(state.view(), input) != Some(ControlKind::Color) {
+    let (current, is_color) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        (
+            view.value(input, color::VALUE).unwrap_or_default().to_owned(),
+            control_kind(view, input) == Some(ControlKind::Color),
+        )
+    };
+    if current == opened || !is_color {
         return;
     }
     if matches!(reason, UIPopupReason::Cancel | UIPopupReason::Escape) {
-        if write_value(state, input, &opened) {
+        if write_value(world, state, input, &opened) {
             push_value_event(
+                world,
                 stream,
                 state,
                 canvas,
@@ -354,6 +397,7 @@ pub(crate) fn closed(
         }
     } else {
         push_value_event(
+            world,
             stream,
             state,
             canvas,
@@ -366,12 +410,13 @@ pub(crate) fn closed(
 
 /// Write `value` as `input`'s value, sanitized as its type sanitizes every
 /// value it is given, reporting whether it changed.
-pub(crate) fn write_value(state: &mut MountedUIInstance, input: u32, value: &str) -> bool {
-    let changed = state
-        .live_node_mut(input)
-        .is_some_and(|mut live| live.set_value(color::VALUE, value));
-    if changed && let Some(mut live) = state.live_node_mut(input) {
-        live.mark_dirty(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+pub(crate) fn write_value(world: &mut World, state: &mut MountedUIInstance, input: Entity, value: &str) -> bool {
+    if !world.is_alive(input) {
+        return false;
+    }
+    let changed = state.set_value_slot(world, input, color::VALUE, value);
+    if changed {
+        state.mark_dirty_slot(world, input, acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
     }
     changed
 }
@@ -379,25 +424,27 @@ pub(crate) fn write_value(state: &mut MountedUIInstance, input: u32, value: &str
 /// Publish `input`'s value as `key`: `input` while the user picks, `change`
 /// once the pick is committed.
 pub fn push_value_event(
+    world: &World,
     stream: Option<&mut UIActionSink<'_>>,
     state: &MountedUIInstance,
-    canvas: acacia_core::Entity,
-    input: u32,
+    canvas: Entity,
+    input: Entity,
     key: UIEventKey,
     modifiers: UIActionModifiers,
 ) {
     let Some(stream) = stream else {
         return;
     };
-    let value = state.view().value(input, color::VALUE).unwrap_or_default();
-    let Some(text) = stream.push_text(value) else {
+    let value = state.value_at(world, input, color::VALUE).unwrap_or_default();
+    let Some(text) = stream.push_text(&value) else {
         return;
     };
     crate::systems::push_ui_event(
+        world,
         state,
         Some(stream),
         canvas,
-        UIActionSource::new(state, input),
+        UIActionSource::new(world, state, input),
         state.target_window,
         key,
         modifiers,
@@ -406,7 +453,7 @@ pub fn push_value_event(
 }
 
 /// Make `section` in the popup the first time an input needs it.
-fn ensure_section(state: &mut MountedUIInstance, section: PickerSection) {
+fn ensure_section(world: &mut World, state: &mut MountedUIInstance, section: PickerSection) {
     let Some(host) = state.input_picker.as_ref().map(InputPicker::host) else {
         return;
     };
@@ -417,12 +464,12 @@ fn ensure_section(state: &mut MountedUIInstance, section: PickerSection) {
     {
         return;
     }
-    let root = state.push_picker_node(Some(host), section.part());
+    let root = state.push_picker_node(world, Some(host), section.part());
     let mut nodes = vec![root];
     match section {
-        PickerSection::Color => color::build_section(state, root, &mut nodes),
+        PickerSection::Color => color::build_section(world, state, root, &mut nodes),
         PickerSection::Calendar | PickerSection::Months | PickerSection::Clock => {
-            calendar::build(state, section, root, &mut nodes);
+            calendar::build(world, state, section, root, &mut nodes);
         }
     }
     if let Some(picker) = state.input_picker.as_mut() {

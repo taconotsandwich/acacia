@@ -192,13 +192,15 @@ pub(super) fn click_document(
         let slot = acacia_ui_mount::presentation_element_rect(&app.world, shell, host).unwrap();
         let (canvas, document) = store
             .iter()
-            .find(|(canvas, document)| **canvas != entity && document.element_handle("turret-fire").is_some())
+            .find(|(canvas, document)| {
+                **canvas != entity && document.element_handle(&app.world, "turret-fire").is_some()
+            })
             .unwrap_or_else(|| panic!("no canvas presents {TURRET_DOCUMENT} in its section"));
         assert_eq!(slot.height.get(), 96.0, "the GUI's element takes the document's height");
-        let fire = document.element_handle("turret-fire").unwrap();
-        let status = document.element_handle("turret-status").unwrap();
+        let fire = document.element_handle(&app.world, "turret-fire").unwrap();
+        let status = document.element_handle(&app.world, "turret-status").unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_text(document, status).as_deref(),
+            acacia_ui_mount::presentation_text(&app.world, document, status).as_deref(),
             Ok("idle")
         );
         let bounds = acacia_ui_mount::presentation_element_rect(&app.world, document, fire).unwrap();
@@ -223,7 +225,7 @@ pub(super) fn click_document(
     click_at(app, center);
     let store = app.world.resource::<UIDocumentStore>();
     assert_eq!(
-        acacia_ui_mount::presentation_text(store.get(canvas).unwrap(), status).as_deref(),
+        acacia_ui_mount::presentation_text(&app.world, store.get(canvas).unwrap(), status).as_deref(),
         Ok("fired"),
         "the click ran the editor's handler and presented its change"
     );

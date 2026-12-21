@@ -1,11 +1,13 @@
-use crate::canvas_state::InlineLayoutState;
-use crate::mounted::MountedUIInstance;
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_style::ComputedStyle;
 
+use crate::canvas_state::InlineLayoutState;
+use crate::ecs_dom::{UITreeView, UIWorldViews, ui_parent};
+use crate::mounted::MountedUIInstance;
+
 impl InlineLayoutState {
-    /// A write reaches the lines that read this node's text, inline edges or
-    /// embedded box. Ancestor layout damage is not an input write.
-    pub(crate) fn invalidate_inputs(&mut self, node: u32) {
+    pub(crate) fn invalidate_inputs(&mut self, node: Entity) {
         let roots = [
             Some(node),
             self.managed_by.get(&node).copied(),
@@ -27,16 +29,24 @@ impl InlineLayoutState {
     }
 }
 
-pub(super) fn refresh_order(state: &mut MountedUIInstance) {
+pub(super) fn refresh_order(world: &World, state: &mut MountedUIInstance) {
     if state.inline_layout.pending_order.is_empty() {
         return;
     }
+    let views = UIWorldViews::new(world);
+    let view = views.tree_parts(
+        state.root(),
+        &state.visual_order,
+        &state.popups,
+        &state.font_metrics,
+        state.device_ratio,
+    );
     let pending = std::mem::take(&mut state.inline_layout.pending_order);
     let mut roots = std::mem::take(&mut state.inline_layout.order);
     if roots.is_empty() {
         roots.extend(state.inline_layout.contexts.keys().copied());
         for &root in &roots {
-            let depth = super::node_depth(state.view(), root);
+            let depth = super::node_depth(view, root);
             state.inline_layout.contexts.get_mut(&root).unwrap().depth = depth;
         }
         roots.sort_unstable_by_key(|root| (std::cmp::Reverse(state.inline_layout.contexts[root].depth), *root));
@@ -46,7 +56,7 @@ pub(super) fn refresh_order(state: &mut MountedUIInstance) {
             if !state.inline_layout.contexts.contains_key(&root) {
                 continue;
             }
-            let depth = super::node_depth(state.view(), root);
+            let depth = super::node_depth(view, root);
             state.inline_layout.contexts.get_mut(&root).unwrap().depth = depth;
             let key = (std::cmp::Reverse(depth), root);
             let position = roots
@@ -60,8 +70,8 @@ pub(super) fn refresh_order(state: &mut MountedUIInstance) {
     state.inline_layout.order = roots;
 }
 
-pub(crate) fn style_changed(state: &mut MountedUIInstance, node: u32, old: &ComputedStyle) {
-    let new = state.style(node);
+pub(crate) fn style_changed(world: &World, state: &mut MountedUIInstance, node: Entity, old: &ComputedStyle) {
+    let new = state.style(world, node);
     let text_changed = old.font_family != new.font_family
         || old.font_size != new.font_size
         || old.font_weight != new.font_weight
@@ -96,23 +106,24 @@ pub(crate) fn style_changed(state: &mut MountedUIInstance, node: u32, old: &Comp
             || old.inset != new.inset
             || old.display != new.display);
     let flow_role_changed = old.display != new.display || old.float != new.float || old.position != new.position;
-    if (old.display == acacia_ui_style::Display::Contents) != (new.display == acacia_ui_style::Display::Contents)
-        && let Some(owner) = nearest_layout_ancestor(state, node)
-    {
-        state.pending_layout_structure.insert(owner);
-        state.inline_layout.pending_contents_structure = true;
+    if (old.display == acacia_ui_style::Display::Contents) != (new.display == acacia_ui_style::Display::Contents) {
+        let views = UIWorldViews::new(world);
+        if let Some(owner) = nearest_layout_ancestor(views.tree(state), node) {
+            state.pending_layout_structure.insert(owner);
+            state.inline_layout.pending_contents_structure = true;
+        }
     }
     if text_changed || edges_changed || box_changed || flow_role_changed {
         state.inline_layout.invalidate_inputs(node);
-        if flow_role_changed && let Some(parent) = state.view().parent(node) {
+        if flow_role_changed && let Some(parent) = ui_parent(world, state.root(), node) {
             state.inline_layout.invalidate_inputs(parent);
         }
     }
 }
 
-pub(super) fn nearest_layout_ancestor(state: &MountedUIInstance, mut node: u32) -> Option<u32> {
-    while let Some(parent) = state.view().parent(node) {
-        if state.style(parent).display != acacia_ui_style::Display::Contents {
+pub(super) fn nearest_layout_ancestor(view: UITreeView<'_, '_>, mut node: Entity) -> Option<Entity> {
+    while let Some(parent) = view.parent(node) {
+        if view.style(parent).display != acacia_ui_style::Display::Contents {
             return Some(parent);
         }
         node = parent;

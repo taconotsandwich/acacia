@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use acacia_core::Entity;
 use acacia_ui_api::UIImageSampler;
 use acacia_ui_paint::{
     NineSliceSource, UIColorMatrix, UIEffect, UIGradientQuad, UIImageInstance, UIRectBorder, UIRectInstance,
@@ -375,7 +376,7 @@ impl NodeGeometry {
 /// their cached instances directly into the draw-list builder.
 #[derive(Debug, Default)]
 pub struct GeometryCache {
-    nodes: HashMap<u32, NodeGeometry>,
+    nodes: HashMap<Entity, NodeGeometry>,
 }
 
 impl GeometryCache {
@@ -383,16 +384,16 @@ impl GeometryCache {
         Self { nodes: HashMap::new() }
     }
 
-    pub fn get(&self, idx: u32) -> Option<&NodeGeometry> {
-        self.nodes.get(&idx)
+    pub fn get(&self, entity: Entity) -> Option<&NodeGeometry> {
+        self.nodes.get(&entity)
     }
 
-    pub fn insert(&mut self, idx: u32, geo: NodeGeometry) {
-        self.nodes.insert(idx, geo);
+    pub fn insert(&mut self, entity: Entity, geo: NodeGeometry) {
+        self.nodes.insert(entity, geo);
     }
 
-    pub fn remove(&mut self, idx: u32) {
-        self.nodes.remove(&idx);
+    pub fn remove(&mut self, entity: Entity) {
+        self.nodes.remove(&entity);
     }
 
     pub fn clear(&mut self) {

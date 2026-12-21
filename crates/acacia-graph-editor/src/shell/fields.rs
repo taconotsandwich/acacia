@@ -9,9 +9,9 @@ use crate::{
     graph_projection::{GraphPropertyProjection, list_element},
     graph_surface::commands,
 };
+use acacia_core::Entity;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIElementId;
 use acacia_ui_script::UIEvent;
 
 use super::{
@@ -63,7 +63,7 @@ impl Graph {
     }
 
     /// The reference field a press on an asset row asks to open, and its anchor.
-    pub(crate) fn reference_field(&self, event: &UIEvent) -> Option<(ReferenceField, UIElementId)> {
+    pub(crate) fn reference_field(&self, event: &UIEvent) -> Option<(ReferenceField, Entity)> {
         if event.authored_id() != "graph-property-asset" || event.as_command().is_none() {
             return None;
         }

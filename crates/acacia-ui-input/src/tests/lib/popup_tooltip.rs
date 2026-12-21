@@ -192,16 +192,17 @@ fn a_title_opens_a_hint_above_the_element_it_is_written_on() {
     let hint = world
         .resource::<UIDocumentStore>()
         .get(canvas)
-        .and_then(|state| state.tooltip_node(owner))
+        .and_then(|state| state.tooltip_node(&world, owner))
         .expect("a title owns a hint");
     assert!(!up(&world, canvas, hint), "closed until the pointer rests");
     rest(&mut world, [120.0, 90.0]);
     assert!(up(&world, canvas, hint), "open once the pointer rests on the element");
     {
+        let views = acacia_ui_mount::UIWorldViews::new(&world);
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         let bubble = acacia_ui_mount::systems::coordinates::absolute_layout_rect(
-            state.view(),
+            views.tree(state),
             &state.layout_tree,
             &state.inline_layout,
             hint,
@@ -229,7 +230,7 @@ fn a_title_hint_opens_only_after_the_default_delay_and_closes_on_leave() {
     let hint = world
         .resource::<UIDocumentStore>()
         .get(canvas)
-        .and_then(|state| state.tooltip_node(owner))
+        .and_then(|state| state.tooltip_node(&world, owner))
         .expect("a title owns a hint");
     let wait = |world: &mut World, seconds: f32| {
         world

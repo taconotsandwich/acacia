@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) struct PresentationFrame {
-    pub found: Vec<acacia_ui_api::UIElementId>,
+    pub found: Vec<Entity>,
     pub changed: bool,
     pub dock_frame: Option<dock::DockFrame>,
     /// Whether the document's layout fits its window.

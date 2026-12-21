@@ -2,18 +2,18 @@
 
 #[test]
 fn a_changed_font_size_restyles_the_em_lengths_it_decides() {
-    let mut state = build_test_state(&font_size_document("10px"), None);
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    let (mut world, mut state) = build_test_state(&font_size_document("10px"), None);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
 
-    let root = state.dom().query_selector("#root").expect("root");
-    let reader = state.dom().query_selector("#reader").expect("reader");
-    let deep = state.dom().query_selector("#deep").expect("deep");
+    let root = state.query_selector(&world, "#root").expect("root");
+    let reader = state.query_selector(&world, "#reader").expect("reader");
+    let deep = state.query_selector(&world, "#deep").expect("deep");
     assert_eq!(
-        state.style(reader).width,
+        state.style(&world, reader).width,
         acacia_ui_style::LengthPercentageAuto::Px(20.0)
     );
     assert!(
-        state.style(reader).unit_dependencies.font(),
+        state.style(&world, reader).unit_dependencies.font(),
         "the reader's style depends on the font size it measured against"
     );
 
@@ -22,32 +22,27 @@ fn a_changed_font_size_restyles_the_em_lengths_it_decides() {
     assert_eq!(state.stylesheets.len(), 1);
     state.stylesheets[0] =
         acacia_ui_style::parse_stylesheet(&font_size_css("20px")).expect("test css must parse");
-    state.for_each_live_node_mut(|mut node| {
-        node.clear_dirty(DirtyFlags::all());
-    });
+    for node in crate::ecs_dom::collect_pre_order(&world, state.root()) {
+        state.clear_dirty(&mut world, node, DirtyFlags::all());
+    }
     // A value nothing in the document writes, so surviving it proves the
     // element under the pinned font size was never restyled.
-    state
-        .live_node_mut(deep)
+    world
+        .get_component_mut::<crate::components::UIComputedStyle>(deep)
         .unwrap()
-        .state_mut()
-        .computed_style
+        .computed
         .width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
-    state
-        .live_node_mut(root)
-        .unwrap()
-        .state_mut()
-        .mark(DirtyFlags::STYLE_DIRTY);
+    state.mark_local(&mut world, root, DirtyFlags::STYLE_DIRTY);
 
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
 
     assert_eq!(
-        state.style(reader).width,
+        state.style(&world, reader).width,
         acacia_ui_style::LengthPercentageAuto::Px(40.0),
         "an element whose `em` lengths changed is restyled"
     );
     assert_eq!(
-        state.style(deep).width,
+        state.style(&world, deep).width,
         acacia_ui_style::LengthPercentageAuto::Px(42.0),
         "a subtree under an element that pins its font size is left alone"
     );
@@ -55,50 +50,45 @@ fn a_changed_font_size_restyles_the_em_lengths_it_decides() {
 
 #[test]
 fn a_changed_root_font_size_restyles_the_rem_lengths_and_nothing_else() {
-    let mut state = build_test_state(&root_font_size_document("10px"), None);
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    let (mut world, mut state) = build_test_state(&root_font_size_document("10px"), None);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
 
-    let root = state.dom().root;
-    let reader = state.dom().query_selector("#reader").expect("reader");
-    let bystander = state.dom().query_selector("#bystander").expect("bystander");
+    let root = state.root();
+    let reader = state.query_selector(&world, "#reader").expect("reader");
+    let bystander = state.query_selector(&world, "#bystander").expect("bystander");
     assert_eq!(
-        state.style(reader).width,
+        state.style(&world, reader).width,
         acacia_ui_style::LengthPercentageAuto::Px(20.0)
     );
-    assert_eq!(state.style(reader).root_font_size, 10.0);
-    assert!(state.style(reader).unit_dependencies.root_font());
+    assert_eq!(state.style(&world, reader).root_font_size, 10.0);
+    assert!(state.style(&world, reader).unit_dependencies.root_font());
 
     state.stylesheets[0] = acacia_ui_style::parse_stylesheet(&root_font_size_css("20px"))
         .expect("test css must parse");
-    state.for_each_live_node_mut(|mut node| {
-        node.clear_dirty(DirtyFlags::all());
-    });
-    state
-        .live_node_mut(bystander)
+    for node in crate::ecs_dom::collect_pre_order(&world, state.root()) {
+        state.clear_dirty(&mut world, node, DirtyFlags::all());
+    }
+    world
+        .get_component_mut::<crate::components::UIComputedStyle>(bystander)
         .unwrap()
-        .state_mut()
-        .computed_style
+        .computed
         .width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
-    state
-        .live_node_mut(root)
-        .unwrap()
-        .state_mut()
-        .mark(DirtyFlags::STYLE_DIRTY);
+    state.mark_local(&mut world, root, DirtyFlags::STYLE_DIRTY);
 
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
 
     assert_eq!(
-        state.style(reader).width,
+        state.style(&world, reader).width,
         acacia_ui_style::LengthPercentageAuto::Px(40.0),
         "an element that wrote `rem` is restyled wherever it sits"
     );
     assert_eq!(
-        state.style(reader).root_font_size,
+        state.style(&world, reader).root_font_size,
         20.0,
         "and holds the root font size its `rem` now stands for"
     );
     assert_eq!(
-        state.style(bystander).width,
+        state.style(&world, bystander).width,
         acacia_ui_style::LengthPercentageAuto::Px(42.0),
         "an element that wrote none is left alone"
     );
@@ -128,48 +118,43 @@ fn a_changed_root_line_height_restyles_the_rlh_lengths_and_nothing_else() {
         "#,
         css("10px")
     ));
-    let mut state = build_test_state(&document, None);
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    let (mut world, mut state) = build_test_state(&document, None);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
 
-    let root = state.dom().root;
-    let reader = state.dom().query_selector("#reader").expect("reader");
-    let bystander = state.dom().query_selector("#bystander").expect("bystander");
+    let root = state.root();
+    let reader = state.query_selector(&world, "#reader").expect("reader");
+    let bystander = state.query_selector(&world, "#bystander").expect("bystander");
     assert_eq!(
-        state.style(reader).width,
+        state.style(&world, reader).width,
         acacia_ui_style::LengthPercentageAuto::Px(20.0)
     );
-    assert!(state.style(reader).unit_dependencies.root_font());
+    assert!(state.style(&world, reader).unit_dependencies.root_font());
 
     state.stylesheets[0] = acacia_ui_style::parse_stylesheet(&css("20px")).expect("test css must parse");
-    state.for_each_live_node_mut(|mut node| {
-        node.clear_dirty(DirtyFlags::all());
-    });
-    state
-        .live_node_mut(bystander)
+    for node in crate::ecs_dom::collect_pre_order(&world, state.root()) {
+        state.clear_dirty(&mut world, node, DirtyFlags::all());
+    }
+    world
+        .get_component_mut::<crate::components::UIComputedStyle>(bystander)
         .unwrap()
-        .state_mut()
-        .computed_style
+        .computed
         .width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
-    state
-        .live_node_mut(root)
-        .unwrap()
-        .state_mut()
-        .mark(DirtyFlags::STYLE_DIRTY);
+    state.mark_local(&mut world, root, DirtyFlags::STYLE_DIRTY);
 
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
 
     assert_eq!(
-        state.style(reader).width,
+        state.style(&world, reader).width,
         acacia_ui_style::LengthPercentageAuto::Px(40.0),
         "an element that wrote `rlh` is restyled wherever it sits"
     );
     assert_eq!(
-        state.style(reader).root_line_height,
+        state.style(&world, reader).root_line_height,
         20.0,
         "and holds the root line height its `rlh` now stands for"
     );
     assert_eq!(
-        state.style(bystander).width,
+        state.style(&world, bystander).width,
         acacia_ui_style::LengthPercentageAuto::Px(42.0),
         "an element that wrote none is left alone"
     );
@@ -191,57 +176,56 @@ fn new_fonts_restyle_the_ch_and_ex_lengths_and_nothing_else() {
             </html>
         "#,
     );
-    let mut state = build_test_state(&document, None);
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    let (mut world, mut state) = build_test_state(&document, None);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
 
-    let reader = state.dom().query_selector("#reader").expect("reader");
-    let bystander = state.dom().query_selector("#bystander").expect("bystander");
+    let reader = state.query_selector(&world, "#reader").expect("reader");
+    let bystander = state.query_selector(&world, "#bystander").expect("bystander");
     assert_eq!(
-        state.style(reader).width,
+        state.style(&world, reader).width,
         acacia_ui_style::LengthPercentageAuto::Px(20.0),
         "with no fonts to measure, `ch` is half an em"
     );
-    assert!(state.style(reader).unit_dependencies.font_metrics());
-    assert!(!state.style(bystander).unit_dependencies.font_metrics());
+    assert!(state.style(&world, reader).unit_dependencies.font_metrics());
+    assert!(!state.style(&world, bystander).unit_dependencies.font_metrics());
 
-    state.for_each_live_node_mut(|mut node| {
-        node.clear_dirty(DirtyFlags::all());
-    });
+    for node in crate::ecs_dom::collect_pre_order(&world, state.root()) {
+        state.clear_dirty(&mut world, node, DirtyFlags::all());
+    }
     // A value nothing in the document writes, so surviving it proves the
     // element that measured no font was never restyled.
-    state
-        .live_node_mut(bystander)
+    world
+        .get_component_mut::<crate::components::UIComputedStyle>(bystander)
         .unwrap()
-        .state_mut()
-        .computed_style
+        .computed
         .height = acacia_ui_style::LengthPercentageAuto::Px(42.0);
     let fonts = acacia_text::FontSystem::new().metrics_source();
-    crate::systems::style::restyle_font_metric_readers(&mut state, &fonts);
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    crate::systems::style::restyle_font_metric_readers(&mut world, &mut state, &fonts);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
 
     // The embedded JetBrains Mono answers for sans-serif: its `0` is 0.6 em
     // wide and its x-height 0.55 em.
     let (zero_advance, x_height): (f32, f32) = (0.6, 0.55);
     assert_eq!(
-        state.style(reader).width,
+        state.style(&world, reader).width,
         acacia_ui_style::LengthPercentageAuto::Px(2.0 * 20.0 * zero_advance)
     );
     assert_eq!(
-        state.style(reader).height,
+        state.style(&world, reader).height,
         acacia_ui_style::LengthPercentageAuto::Px(2.0 * 20.0 * x_height)
     );
     assert_eq!(
-        state.style(bystander).height,
+        state.style(&world, bystander).height,
         acacia_ui_style::LengthPercentageAuto::Px(42.0),
         "an element that measured no font is left alone"
     );
 
-    state.for_each_live_node_mut(|mut node| {
-        node.clear_dirty(DirtyFlags::all());
-    });
-    crate::systems::style::restyle_font_metric_readers(&mut state, &fonts);
+    for node in crate::ecs_dom::collect_pre_order(&world, state.root()) {
+        state.clear_dirty(&mut world, node, DirtyFlags::all());
+    }
+    crate::systems::style::restyle_font_metric_readers(&mut world, &mut state, &fonts);
     assert!(
-        !state.any_dirty(DirtyFlags::STYLE_DIRTY),
+        !state.any_dirty(&world, DirtyFlags::STYLE_DIRTY),
         "the fonts the styles were measured in restyle nothing"
     );
 }

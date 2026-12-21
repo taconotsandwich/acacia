@@ -74,7 +74,25 @@ fn runtime_style_transition_repaints_nested_absolute_panel() {
             </html>
             "##,
     );
+    let mut world = World::new();
+    world.insert_resource(WindowState {
+        width: 2560,
+        height: 1440,
+        scale_factor: 2.0,
+        ..WindowState::default()
+    });
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
+    world.insert_resource(FontSystem::new());
+    world.insert_resource(GlyphAtlas::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
+    let entity = world.spawn();
     let mut state = build_canvas_state_from_doc(
+        &mut world,
+        entity,
         &doc,
         None,
         UICanvasBuildConfig {
@@ -95,37 +113,14 @@ fn runtime_style_transition_repaints_nested_absolute_panel() {
             clock: acacia_core::ClockId::REAL,
         },
     );
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
-    let title = state
-        .dom()
-        .query_selector("#title-screen")
-        .expect("title screen");
-    let game = state
-        .dom()
-        .query_selector("#game-screen")
-        .expect("game screen");
-    let howto = state.dom().query_selector("#howto").expect("howto");
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
+    let title = state.query_selector(&world, "#title-screen").expect("title screen");
+    let game = state.query_selector(&world, "#game-screen").expect("game screen");
+    let howto = state.query_selector(&world, "#howto").expect("howto");
 
-    assert!(state.live_node_mut(title).unwrap().write_class("hidden", true));
-    assert!(state.live_node_mut(game).unwrap().write_class("shown", true));
-    assert!(state.live_node_mut(howto).unwrap().write_class("shown", true));
-
-    let mut world = World::new();
-    world.insert_resource(WindowState {
-        width: 2560,
-        height: 1440,
-        scale_factor: 2.0,
-        ..WindowState::default()
-    });
-    world.insert_resource(UIFrameContext::default());
-    world.insert_resource(UIDocumentStore::new());
-    world.insert_resource(FontSystem::new());
-    world.insert_resource(GlyphAtlas::new());
-    world.insert_resource(UIDrawList::new());
-    world.insert_resource(UIOverlayDrawList::new());
-    world.insert_resource(UIScreenCameraDrawList::new());
-    world.insert_resource(UIWorldSpaceDrawList::new());
-    let entity = world.spawn();
+    assert!(state.write_class_slot(&mut world, title, "hidden", true));
+    assert!(state.write_class_slot(&mut world, game, "shown", true));
+    assert!(state.write_class_slot(&mut world, howto, "shown", true));
     world
         .resource_mut::<UIDocumentStore>()
         .insert(entity, state);

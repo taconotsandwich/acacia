@@ -196,21 +196,21 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
         .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
-        .element_handle("fx")
+        .element_handle(&app.world, "fx")
         .unwrap();
     let fx_node = app
         .world
         .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
-        .resolve(fx_handle)
+        .resolve(&app.world, fx_handle)
         .unwrap();
     let source_id = app
         .world
         .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
-        .dynamic_image_at(fx_node)
+        .dynamic_image_at(&app.world, fx_node)
         .expect("<acacia-vfx> must attach a dynamic image source");
     assert_eq!(
         app.world.resource::<UIDynamicImageSources>().format(source_id),
@@ -222,12 +222,10 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
     );
 
     // Switch attribute to secondary camera, then unsupported HDR camera, then empty.
-    app.world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(canvas)
-        .unwrap()
-        .set_value(fx_handle, "camera", "secondary_cam")
-        .unwrap();
+    UIDocumentStore::with_instance_mut(&mut app.world, canvas, |world, state| {
+        state.set_value(world, fx_handle, "camera", "secondary_cam").unwrap();
+    })
+    .unwrap();
     ui_extension_system(&mut app.world);
     assert_eq!(
         app.world.resource::<UIElementImages>().image(canvas, fx_handle),
@@ -235,24 +233,22 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
     );
 
     // Unsupported HDR RenderTexture must refuse cleanly and clear stale source.
-    app.world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(canvas)
-        .unwrap()
-        .set_value(fx_handle, "camera", "hdr_cam")
-        .unwrap();
+    UIDocumentStore::with_instance_mut(&mut app.world, canvas, |world, state| {
+        state.set_value(world, fx_handle, "camera", "hdr_cam").unwrap();
+    })
+    .unwrap();
     ui_extension_system(&mut app.world);
     assert_eq!(app.world.resource::<UIElementImages>().image(canvas, fx_handle), None);
     assert!(app.world.resource::<UIDynamicImageSources>().is_empty());
 
     // Entity bits fallback also resolves, and unmounting cleans up.
     let cam_a_bits = ((cam_a.generation() as u64) << 32) | cam_a.index() as u64;
-    app.world
-        .resource_mut::<UIDocumentStore>()
-        .get_mut(canvas)
-        .unwrap()
-        .set_value(fx_handle, "camera", &cam_a_bits.to_string())
-        .unwrap();
+    UIDocumentStore::with_instance_mut(&mut app.world, canvas, |world, state| {
+        state
+            .set_value(world, fx_handle, "camera", &cam_a_bits.to_string())
+            .unwrap();
+    })
+    .unwrap();
     ui_extension_system(&mut app.world);
     assert_eq!(
         app.world.resource::<UIElementImages>().image(canvas, fx_handle),

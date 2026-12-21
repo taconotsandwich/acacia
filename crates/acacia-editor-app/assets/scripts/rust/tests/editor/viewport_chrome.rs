@@ -44,7 +44,8 @@ fn project(packages: &[&str]) -> (tempfile::TempDir, App, SessionThread, acacia_
 fn rect(app: &App, entity: acacia_core::Entity, id: &str) -> UIElementRect {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap()).unwrap()
+    acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(&app.world, id).unwrap())
+        .unwrap()
 }
 
 /// Where `id` sits in `outer`, and its size.
@@ -57,14 +58,14 @@ fn place(app: &App, entity: acacia_core::Entity, id: &str, outer: UIElementRect)
 fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool) {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    let handle = document.element_handle(id).unwrap();
+    let handle = document.element_handle(&app.world, id).unwrap();
     let active = document
-        .classes_at(document.resolve(handle).unwrap())
+        .classes_at(&app.world, document.resolve(&app.world, handle).unwrap())
         .iter()
         .any(|class| class == "active");
     (
-        acacia_ui_mount::presentation_visible(document, handle).unwrap(),
-        acacia_ui_mount::presentation_enabled(document, handle).unwrap(),
+        !acacia_ui_mount::presentation_hidden(&app.world, document, handle).unwrap(),
+        acacia_ui_mount::presentation_enabled(&app.world, document, handle).unwrap(),
         active,
     )
 }
@@ -72,7 +73,7 @@ fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool)
 fn text(app: &App, entity: acacia_core::Entity, id: &str) -> String {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
+    acacia_ui_mount::presentation_text(&app.world, document, document.element_handle(&app.world, id).unwrap()).unwrap()
 }
 
 fn press(app: &mut App, entity: acacia_core::Entity, id: &str) {
@@ -94,9 +95,13 @@ fn profile_index(thread: &SessionThread) -> i32 {
 fn popup_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.view().is_open_popup(
+    let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+    views.tree(document).is_open_popup(
         document
-            .resolve(document.element_handle("game-profile-popup").unwrap())
+            .resolve(
+                &app.world,
+                document.element_handle(&app.world, "game-profile-popup").unwrap(),
+            )
             .unwrap(),
     )
 }
@@ -119,7 +124,8 @@ pub(super) fn choose_profile(app: &mut App, entity: acacia_core::Entity, index: 
         let document = store.get(entity).unwrap();
         document
             .collection_item_handle(
-                document.element_handle("game-profile-options").unwrap(),
+                &app.world,
+                document.element_handle(&app.world, "game-profile-options").unwrap(),
                 &acacia_ui_mount::UISelectionKey::Text(index.into()),
                 "game-profile-option",
             )
@@ -131,7 +137,7 @@ pub(super) fn choose_profile(app: &mut App, entity: acacia_core::Entity, index: 
 }
 
 fn hint(app: &mut App, entity: acacia_core::Entity, id: &str) -> Option<String> {
-    let element = activity::source(app, entity, id).element;
+    let element = activity::source(app, entity, id).node;
     tooltips::hint(app, entity, element)
 }
 

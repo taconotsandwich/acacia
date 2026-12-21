@@ -30,8 +30,8 @@ fn root_and_child_in(css: &str, fonts: &dyn FontMetrics) -> (ComputedStyle, Comp
         fonts,
     };
 
-    let root_style = StyleResolver::resolve(&dom, root, None, std::slice::from_ref(&sheet), scope);
-    let child_style = StyleResolver::resolve(&dom, child, Some(&root_style), &[sheet], scope);
+    let root_style = StyleResolver::resolve(&dom, ent(root), None, std::slice::from_ref(&sheet), scope);
+    let child_style = StyleResolver::resolve(&dom, ent(child), Some(&root_style), &[sheet], scope);
     (root_style, child_style)
 }
 

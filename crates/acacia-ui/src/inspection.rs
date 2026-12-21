@@ -24,7 +24,7 @@ pub use acacia_ui_mount::inspection::{
 #[derive(Default)]
 struct UIInspectionRecorder {
     frame: u64,
-    pressed_by_canvas: HashMap<Entity, u32>,
+    pressed_by_canvas: HashMap<Entity, Entity>,
 }
 
 impl Resource for UIInspectionRecorder {}
@@ -115,7 +115,7 @@ impl InspectionProvider for UIInspectionProvider {
                 document_path,
                 pressed_node: recorder.pressed_by_canvas.get(&entity).copied(),
             };
-            let snapshot = snapshot_mounted_canvas(uuid, instance, &context, &query);
+            let snapshot = snapshot_mounted_canvas(world, uuid, instance, &context, &query);
             let payload =
                 encode_ui_canvas(&snapshot).map_err(|error| InspectionProviderError::Domain(Box::new(error)))?;
             records.push(InspectionRecord {

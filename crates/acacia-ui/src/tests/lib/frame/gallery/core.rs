@@ -1,6 +1,7 @@
 use super::*;
+use acacia_core::Entity;
 use acacia_ui_api::UIBindingId;
-use acacia_ui_mount::{UIBindingValue, UISelectionKey};
+use acacia_ui_mount::{UIBindingValue, UISelectionKey, UIWorldViews};
 use {acacia_ui_input::test_support::keyed, acacia_ui_input::test_support::tree};
 
 pub(super) fn document_structure() {
@@ -39,9 +40,12 @@ pub(super) fn document_structure() {
         let (world, entity) = input_canvas(&markup, 200, 100);
         let node = node_index(&world, entity, "#box");
         let state = canvas(&world, entity);
-        let layout = state.layout_rect(node).unwrap();
+        let layout = state.layout_rect(&world, node).unwrap();
         assert_eq!([layout.width, layout.height], [81.0, 32.0], "{tag}");
-        assert_eq!(state.element_handle("identity"), state.element_handle("box"));
+        assert_eq!(
+            state.element_handle(&world, "identity"),
+            state.element_handle(&world, "box")
+        );
     }
     {
         // A span is inline: CSS 2.1 §10.3.1 and §10.6.1 leave width and height
@@ -55,9 +59,11 @@ pub(super) fn document_structure() {
         let (world, entity) = input_canvas(markup, 200, 100);
         let state = canvas(&world, entity);
         let inline = node_index(&world, entity, "#inline");
-        assert_eq!(state.style(inline).display, acacia_ui_style::Display::Inline);
-        assert_eq!(state.layout_rect(inline).unwrap().width, 0.0, "span");
-        let atomic = state.layout_rect(node_index(&world, entity, "#atomic")).unwrap();
+        assert_eq!(state.style(&world, inline).display, acacia_ui_style::Display::Inline);
+        assert_eq!(state.layout_rect(&world, inline).unwrap().width, 0.0, "span");
+        let atomic = state
+            .layout_rect(&world, node_index(&world, entity, "#atomic"))
+            .unwrap();
         assert_eq!([atomic.width, atomic.height], [81.0, 32.0], "inline-block span");
     }
     {
@@ -70,7 +76,7 @@ pub(super) fn document_structure() {
         );
         let (world, entity) = input_canvas(markup, 200, 100);
         let layout = canvas(&world, entity)
-            .layout_rect(node_index(&world, entity, "#box"))
+            .layout_rect(&world, node_index(&world, entity, "#box"))
             .unwrap();
         assert_eq!([layout.width, layout.height], [81.0, 4.0], "hr");
     }
@@ -84,11 +90,14 @@ pub(super) fn document_structure() {
         let (world, entity) = input_canvas(markup, 100, 100);
         let state = canvas(&world, entity);
         let hid = node_index(&world, entity, "#hid");
-        assert_eq!(state.style(hid).display, acacia_ui_style::Display::None);
+        assert_eq!(state.style(&world, hid).display, acacia_ui_style::Display::None);
         let rtl = node_index(&world, entity, "#rtl");
-        assert_eq!(state.style(rtl).direction, acacia_text::Direction::Rtl);
+        assert_eq!(state.style(&world, rtl).direction, acacia_text::Direction::Rtl);
         let auto = node_index(&world, entity, "#auto");
-        assert_eq!(state.style(auto).unicode_bidi, acacia_text::UnicodeBidi::Plaintext);
+        assert_eq!(
+            state.style(&world, auto).unicode_bidi,
+            acacia_text::UnicodeBidi::Plaintext
+        );
     }
     let (mut mat_world, mat_entity) = input_canvas(
         r#"<!DOCTYPE html><html><body><div id="fx"
@@ -98,7 +107,9 @@ pub(super) fn document_structure() {
     );
     let mat_node = node_index(&mat_world, mat_entity, "#fx");
     assert_eq!(
-        canvas(&mat_world, mat_entity).view().material_source(mat_node),
+        UIWorldViews::new(&mat_world)
+            .tree(&canvas(&mat_world, mat_entity))
+            .material_source(mat_node),
         acacia_ui_style::MaterialSource::Url("fx.mat".into())
     );
     ui_paint_system(&mut mat_world);
@@ -125,16 +136,16 @@ pub(super) fn document_text() {
         let (world, entity) = input_canvas(markup, 200, 100);
         let state = canvas(&world, entity);
         assert_eq!(
-            state.style(node_index(&world, entity, "#t")).display,
+            state.style(&world, node_index(&world, entity, "#t")).display,
             acacia_ui_style::Display::None
         );
         assert_eq!(
-            state.style(node_index(&world, entity, "#m")).display,
+            state.style(&world, node_index(&world, entity, "#m")).display,
             acacia_ui_style::Display::None
         );
         let out = node_index(&world, entity, "#out");
-        assert_eq!(state.style(out).unicode_bidi, acacia_text::UnicodeBidi::Isolate);
-        assert_eq!(state.direct_text_content(out).as_deref(), Some("42"));
+        assert_eq!(state.style(&world, out).unicode_bidi, acacia_text::UnicodeBidi::Isolate);
+        assert_eq!(state.direct_text_content(&world, out).as_deref(), Some("42"));
     }
     for tag in [
         "label", "p", "h1", "h2", "h3", "a", "b", "strong", "i", "em", "u", "s", "small", "code", "sub", "sup", "abbr",
@@ -145,7 +156,10 @@ pub(super) fn document_text() {
         );
         let (mut world, entity) = input_canvas(&markup, 200, 100);
         let node = node_index(&world, entity, "#text");
-        assert_eq!(canvas(&world, entity).direct_text_content(node).as_deref(), Some("Ab"));
+        assert_eq!(
+            canvas(&world, entity).direct_text_content(&world, node).as_deref(),
+            Some("Ab")
+        );
         ui_paint_system(&mut world);
         assert!(
             !world.resource::<UIDrawList>().text_instances.is_empty(),
@@ -165,10 +179,16 @@ pub(super) fn document_text() {
         200,
     );
     let state = canvas(&world, entity);
-    assert!(state.layout_rect(node_index(&world, entity, "#br-box")).unwrap().height >= 39.0);
     assert!(
         state
-            .layout_rect(node_index(&world, entity, "#wbr-box"))
+            .layout_rect(&world, node_index(&world, entity, "#br-box"))
+            .unwrap()
+            .height
+            >= 39.0
+    );
+    assert!(
+        state
+            .layout_rect(&world, node_index(&world, entity, "#wbr-box"))
             .unwrap()
             .height
             >= 39.0
@@ -195,14 +215,21 @@ pub(super) fn content_language() {
         320,
     );
     let state = canvas(&world, entity);
-    let language = |selector| state.style(node_index(&world, entity, selector)).language.clone();
+    let language = |selector| {
+        state
+            .style(&world, node_index(&world, entity, selector))
+            .language
+            .clone()
+    };
     assert_eq!(language("#tr").as_deref(), Some("tr"));
     assert_eq!(language("#inherited").as_deref(), Some("tr"));
     assert_eq!(language("#unknown"), None, "lang=\"\" marks the language unknown");
     assert_eq!(language("#en").as_deref(), Some("en"));
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     let first_glyph = |selector| {
-        let text = state.dom().node(node_index(&world, entity, selector)).children[0];
-        state.shaped_text.get(&text).expect("shaped text").lines[0].glyphs[0].glyph_id
+        let text = view.children(node_index(&world, entity, selector))[0];
+        state.shaped_text(&world, text).expect("shaped text").lines[0].glyphs[0].glyph_id
     };
     assert_eq!(
         first_glyph("#inherited"),
@@ -260,7 +287,8 @@ svg { display: block; width: 48px; height: 48px; }
     let [circle, butt, square, rect] =
         ["#circle", "#butt", "#square", "#rect"].map(|selector| node_index(&world, entity, selector));
     let state = canvas(&world, entity);
-    let view = state.view();
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     assert_eq!(
         view.svg_path(circle),
         Some("M 7 12 A 5 5 0 1 0 17 12 A 5 5 0 1 0 7 12 Z")
@@ -270,13 +298,16 @@ svg { display: block; width: 48px; height: 48px; }
         view.svg_path(rect),
         Some("M 4 14 H 20 A 2 2 0 0 1 22 16 V 20 A 2 2 0 0 1 20 22 H 4 A 2 2 0 0 1 2 20 V 16 A 2 2 0 0 1 4 14 Z")
     );
-    assert_eq!(state.style(butt).stroke_linecap, acacia_ui_style::StrokeLinecap::Butt);
     assert_eq!(
-        state.style(square).stroke_linecap,
+        state.style(&world, butt).stroke_linecap,
+        acacia_ui_style::StrokeLinecap::Butt
+    );
+    assert_eq!(
+        state.style(&world, square).stroke_linecap,
         acacia_ui_style::StrokeLinecap::Square
     );
     assert_eq!(
-        state.style(square).stroke_linejoin,
+        state.style(&world, square).stroke_linejoin,
         acacia_ui_style::StrokeLinejoin::Bevel
     );
 
@@ -325,8 +356,8 @@ pub(super) fn draw_lists() {
     let state = canvas(&world, entity);
     // HTML §15.4.1 leaves a canvas at the initial `display: inline`, and an
     // unsized one is 300 by 150 (HTML §4.12.5).
-    assert_eq!(state.style(node).display, acacia_ui_style::Display::Inline);
-    let layout = state.layout_rect(node).unwrap();
+    assert_eq!(state.style(&world, node).display, acacia_ui_style::Display::Inline);
+    let layout = state.layout_rect(&world, node).unwrap();
     assert_eq!([layout.width, layout.height], [300.0, 150.0]);
 }
 
@@ -362,8 +393,8 @@ pub(super) fn controls() {
         let state = canvas(&world, entity);
         let pin = node_index(&world, entity, "#pin");
         let dec = node_index(&world, entity, "#dec");
-        assert_eq!(state.value_at(pin, "inputmode"), Some("numeric"));
-        assert_eq!(state.value_at(dec, "inputmode"), Some("decimal"));
+        assert_eq!(state.value_at(&world, pin, "inputmode").as_deref(), Some("numeric"));
+        assert_eq!(state.value_at(&world, dec, "inputmode").as_deref(), Some("decimal"));
     }
     numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface();
     password_concealment_keeps_source_caret_and_semantic_value_separate();
@@ -396,9 +427,9 @@ pub(super) fn controls() {
             200,
         );
         let state = canvas(&world, entity);
-        let sized = state.layout_rect(node_index(&world, entity, "#sized")).unwrap();
-        let ta = state.layout_rect(node_index(&world, entity, "#ta")).unwrap();
-        let meter = state.layout_rect(node_index(&world, entity, "#m")).unwrap();
+        let sized = state.layout_rect(&world, node_index(&world, entity, "#sized")).unwrap();
+        let ta = state.layout_rect(&world, node_index(&world, entity, "#ta")).unwrap();
+        let meter = state.layout_rect(&world, node_index(&world, entity, "#m")).unwrap();
         assert!(sized.width > 0.0 && ta.width > sized.width);
         assert_eq!(ta.height, 3.0 * 20.0 + 6.0);
         assert_eq!([meter.width, meter.height], [80.0, 16.0]);
@@ -471,44 +502,49 @@ pub(super) fn collections() {
         );
         let state = canvas(&world, entity);
         assert_eq!(
-            state.style(node_index(&world, entity, "#t")).display,
+            state.style(&world, node_index(&world, entity, "#t")).display,
             acacia_ui_style::Display::Table
         );
         assert_eq!(
-            state.style(node_index(&world, entity, "#cap")).display,
+            state.style(&world, node_index(&world, entity, "#cap")).display,
             acacia_ui_style::Display::TableCaption
         );
         assert_eq!(
-            state.style(node_index(&world, entity, "#cg")).display,
+            state.style(&world, node_index(&world, entity, "#cg")).display,
             acacia_ui_style::Display::TableColumnGroup
         );
         assert_eq!(
-            state.style(node_index(&world, entity, "#col")).display,
+            state.style(&world, node_index(&world, entity, "#col")).display,
             acacia_ui_style::Display::TableColumn
         );
-        assert_eq!(state.value_at(node_index(&world, entity, "#col"), "span"), Some("3"));
         assert_eq!(
-            state.style(node_index(&world, entity, "#thg")).display,
+            state
+                .value_at(&world, node_index(&world, entity, "#col"), "span")
+                .as_deref(),
+            Some("3")
+        );
+        assert_eq!(
+            state.style(&world, node_index(&world, entity, "#thg")).display,
             acacia_ui_style::Display::TableHeaderGroup
         );
         assert_eq!(
-            state.style(node_index(&world, entity, "#tbg")).display,
+            state.style(&world, node_index(&world, entity, "#tbg")).display,
             acacia_ui_style::Display::TableRowGroup
         );
         assert_eq!(
-            state.style(node_index(&world, entity, "#tfg")).display,
+            state.style(&world, node_index(&world, entity, "#tfg")).display,
             acacia_ui_style::Display::TableFooterGroup
         );
         assert_eq!(
-            state.style(node_index(&world, entity, "#hr")).display,
+            state.style(&world, node_index(&world, entity, "#hr")).display,
             acacia_ui_style::Display::TableRow
         );
         assert_eq!(
-            state.style(node_index(&world, entity, "#hc")).display,
+            state.style(&world, node_index(&world, entity, "#hc")).display,
             acacia_ui_style::Display::TableCell
         );
         assert_eq!(
-            state.style(node_index(&world, entity, "#dc")).display,
+            state.style(&world, node_index(&world, entity, "#dc")).display,
             acacia_ui_style::Display::TableCell
         );
     }
@@ -548,11 +584,14 @@ pub(super) fn components() {
     let (mut world, entity) = input_canvas(markup, 200, 100);
     let state = canvas(&world, entity);
     let titles = [
-        state.dom().query_selector("#one .title").unwrap(),
-        state.dom().query_selector("#two .title").unwrap(),
+        state.query_selector(&world, "#one .title").unwrap(),
+        state.query_selector(&world, "#two .title").unwrap(),
     ];
-    assert_eq!(state.direct_text_content(titles[0]).as_deref(), Some("Fallback"));
-    assert_eq!(state.direct_text_content(titles[1]).as_deref(), Some("Ready"));
+    assert_eq!(
+        state.direct_text_content(&world, titles[0]).as_deref(),
+        Some("Fallback")
+    );
+    assert_eq!(state.direct_text_content(&world, titles[1]).as_deref(), Some("Ready"));
     drop(state);
     ui_paint_system(&mut world);
     assert!(!world.resource::<UIDrawList>().text_instances.is_empty());
@@ -562,15 +601,15 @@ pub(super) fn slots() {
     let markup = r#"<!DOCTYPE html><html><head><acacia-component name="x-card"><header><slot name="heading"><label>Fallback</label></slot></header><section><slot></slot></section></acacia-component></head><body><x-card><p id="body">Body</p><h1 slot="heading" id="heading">Heading</h1></x-card></body></html>"#;
     let (world, entity) = input_canvas(markup, 200, 100);
     let state = canvas(&world, entity);
-    let heading = state.dom().query_selector("header > h1").unwrap();
-    let body = state.dom().query_selector("section > p").unwrap();
-    assert_eq!(state.direct_text_content(heading).as_deref(), Some("Heading"));
-    assert_eq!(state.direct_text_content(body).as_deref(), Some("Body"));
-    assert!(state.layout_rect(body).unwrap().y >= state.layout_rect(heading).unwrap().y);
+    let heading = state.query_selector(&world, "header > h1").unwrap();
+    let body = state.query_selector(&world, "section > p").unwrap();
+    assert_eq!(state.direct_text_content(&world, heading).as_deref(), Some("Heading"));
+    assert_eq!(state.direct_text_content(&world, body).as_deref(), Some("Body"));
+    assert!(state.layout_rect(&world, body).unwrap().y >= state.layout_rect(&world, heading).unwrap().y);
 }
 
 pub(super) fn bindings() {
-    let mut state = resolved(
+    let (mut world, mut state) = resolved(
         r#"<!DOCTYPE html><html><body>
 <label id="text" acacia-bind-text="text"></label>
 <input id="input" acacia-bind-value="input" acacia-bind-readonly="readonly">
@@ -597,26 +636,49 @@ pub(super) fn bindings() {
         ("key", UIBindingValue::CollectionKey(UISelectionKey::Integer(42))),
         ("keys", UIBindingValue::CollectionKeys(vec![UISelectionKey::Integer(5)])),
     ] {
-        acacia_ui_mount::set_presentation_binding(&mut state, UIBindingId::from_name(name), value).unwrap();
+        acacia_ui_mount::set_presentation_binding(&mut world, &mut state, UIBindingId::from_name(name), value).unwrap();
         if name == "index" {
-            let node = state.dom().query_selector("#single").unwrap();
-            assert_eq!(state.selection_at(node).index, Some(3));
+            let node = state.query_selector(&world, "#single").unwrap();
+            assert_eq!(state.selection_at(&world, node).index, Some(3));
         }
     }
-    let node = |id: &str| state.dom().query_selector(&format!("#{id}")).unwrap();
-    assert_eq!(state.direct_text_content(node("text")).as_deref(), Some("Bound"));
-    assert_eq!(state.direct_text_content(node("input")).as_deref(), Some("Edited"));
-    assert!(state.is_checked(node("toggle")));
-    assert_eq!(state.value_at(node("input"), "readonly"), Some("true"));
-    assert!(state.is_disabled(node("toggle")));
-    assert!(!state.is_visible_at(node("panel")));
-    assert!(state.classes_at(node("panel")).iter().any(|name| name == "ready"));
-    assert_eq!(state.value_at(node("image"), "src"), Some(image.to_string().as_str()));
-    assert_eq!(state.selection_at(node("single")).keys, [UISelectionKey::Integer(42)]);
-    assert_eq!(state.selection_at(node("multiple")).keys, [UISelectionKey::Integer(5)]);
-    // Verify both directions of `!` and `disabled`/`hidden` inversion, while
-    // direct presentation setters stay uninverted (`ENABLED` / `VISIBLE`).
-    let mut inv = resolved(
+    let node = |id: &str| state.query_selector(&world, &format!("#{id}")).unwrap();
+    assert_eq!(
+        state.direct_text_content(&world, node("text")).as_deref(),
+        Some("Bound")
+    );
+    assert_eq!(
+        state.direct_text_content(&world, node("input")).as_deref(),
+        Some("Edited")
+    );
+    assert!(state.is_checked(&world, node("toggle")));
+    assert_eq!(
+        state.value_at(&world, node("input"), "readonly").as_deref(),
+        Some("true")
+    );
+    assert!(state.is_disabled(&world, node("toggle")));
+    assert!(state.is_hidden_at(&world, node("panel")));
+    assert!(
+        state
+            .classes_at(&world, node("panel"))
+            .iter()
+            .any(|name| name == "ready")
+    );
+    assert_eq!(
+        state.value_at(&world, node("image"), "src").as_deref(),
+        Some(image.to_string().as_str())
+    );
+    assert_eq!(
+        state.selection_at(&world, node("single")).keys,
+        [UISelectionKey::Integer(42)]
+    );
+    assert_eq!(
+        state.selection_at(&world, node("multiple")).keys,
+        [UISelectionKey::Integer(5)]
+    );
+    // Verify both directions of `!` and `disabled` inversion, while `hidden`
+    // and direct presentation setters stay uninverted (`ENABLED` / `HIDDEN`).
+    let (mut inv_world, mut inv) = resolved(
         r#"<!DOCTYPE html><html><body>
 <button id="busy-btn" acacia-bind-disabled="busy"></button>
 <div id="hid-box" acacia-bind-hidden="hid"></div>
@@ -624,22 +686,32 @@ pub(super) fn bindings() {
 </body></html>"#,
     );
     for (slot, val) in [("busy", true), ("hid", true), ("off", true)] {
-        acacia_ui_mount::set_presentation_binding(&mut inv, UIBindingId::from_name(slot), UIBindingValue::boolean(val))
-            .unwrap();
+        acacia_ui_mount::set_presentation_binding(
+            &mut inv_world,
+            &mut inv,
+            UIBindingId::from_name(slot),
+            UIBindingValue::boolean(val),
+        )
+        .unwrap();
     }
-    let btn = inv.dom().query_selector("#busy-btn").unwrap();
-    let box_node = inv.dom().query_selector("#hid-box").unwrap();
-    let chk = inv.dom().query_selector("#chk").unwrap();
-    assert!(inv.is_disabled(btn));
-    assert!(!inv.is_visible_at(box_node));
-    assert!(!inv.is_checked(chk));
+    let btn = inv.query_selector(&inv_world, "#busy-btn").unwrap();
+    let box_node = inv.query_selector(&inv_world, "#hid-box").unwrap();
+    let chk = inv.query_selector(&inv_world, "#chk").unwrap();
+    assert!(inv.is_disabled(&inv_world, btn));
+    assert!(inv.is_hidden_at(&inv_world, box_node));
+    assert!(!inv.is_checked(&inv_world, chk));
     for (slot, val) in [("busy", false), ("hid", false), ("off", false)] {
-        acacia_ui_mount::set_presentation_binding(&mut inv, UIBindingId::from_name(slot), UIBindingValue::boolean(val))
-            .unwrap();
+        acacia_ui_mount::set_presentation_binding(
+            &mut inv_world,
+            &mut inv,
+            UIBindingId::from_name(slot),
+            UIBindingValue::boolean(val),
+        )
+        .unwrap();
     }
-    assert!(!inv.is_disabled(btn));
-    assert!(inv.is_visible_at(box_node));
-    assert!(inv.is_checked(chk));
+    assert!(!inv.is_disabled(&inv_world, btn));
+    assert!(!inv.is_hidden_at(&inv_world, box_node));
+    assert!(inv.is_checked(&inv_world, chk));
     select_options::select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys();
     read_only_binding_preserves_copy_and_applies_to_pending_paste();
     inputmode_hints_a_keyboard_without_filtering_typing_or_paste();
@@ -665,24 +737,39 @@ fn bind_style_drives_layout_geometry() {
     );
     let (mut world, entity) = input_canvas(markup, 400, 200);
     let bar = node_index(&world, entity, "#bar");
-    let initial = canvas(&world, entity).layout_rect(bar).unwrap();
+    let initial = canvas(&world, entity).layout_rect(&world, bar).unwrap();
     assert_eq!([initial.width, initial.height], [20.0, 10.0]);
 
     let items = UICollectionId::from_name("items");
     let item_w = UICollectionFieldId::from_name("w");
     let row_key = UISelectionKey::Integer(1);
     let apply = |world: &mut World, width: f64, height: f64, row_width: f64| {
-        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-        set_presentation_binding(state, UIBindingId::from_name("width"), UIBindingValue::number(width)).unwrap();
-        set_presentation_binding(state, UIBindingId::from_name("height"), UIBindingValue::number(height)).unwrap();
-        replace_presentation_collection(
-            state,
-            items,
-            vec![UICollectionRecord::new(
-                row_key.clone(),
-                vec![(item_w, UIBindingValue::number(row_width))],
-            )],
-        )
+        UIDocumentStore::with_instance_mut(world, entity, |world, state| {
+            set_presentation_binding(
+                world,
+                state,
+                UIBindingId::from_name("width"),
+                UIBindingValue::number(width),
+            )
+            .unwrap();
+            set_presentation_binding(
+                world,
+                state,
+                UIBindingId::from_name("height"),
+                UIBindingValue::number(height),
+            )
+            .unwrap();
+            replace_presentation_collection(
+                world,
+                state,
+                items,
+                vec![UICollectionRecord::new(
+                    row_key.clone(),
+                    vec![(item_w, UIBindingValue::number(row_width))],
+                )],
+            )
+            .unwrap();
+        })
         .unwrap();
         ui_frame_context_system(world);
         ui_style_resolution_system(world);
@@ -691,21 +778,21 @@ fn bind_style_drives_layout_geometry() {
 
     apply(&mut world, 120.0, 35.0, 84.0);
     let state = canvas(&world, entity);
-    let list_id = state.element_handle("list").unwrap();
-    let row_handle = state.collection_item_handle(list_id, &row_key, "row").unwrap();
-    let row_node = state.resolve(row_handle).unwrap();
-    let first_bar = state.layout_rect(bar).unwrap();
-    let first_row = state.layout_rect(row_node).unwrap();
+    let list_id = state.element_handle(&world, "list").unwrap();
+    let row_handle = state.collection_item_handle(&world, list_id, &row_key, "row").unwrap();
+    let row_node = state.resolve(&world, row_handle).unwrap();
+    let first_bar = state.layout_rect(&world, bar).unwrap();
+    let first_row = state.layout_rect(&world, row_node).unwrap();
     assert_eq!([first_bar.width, first_bar.height], [120.0, 35.0]);
     assert_eq!([first_row.width, first_row.height], [84.0, 20.0]);
     drop(state);
 
     apply(&mut world, 64.0, 48.0, 156.0);
     let state = canvas(&world, entity);
-    let row_handle = state.collection_item_handle(list_id, &row_key, "row").unwrap();
-    let row_node = state.resolve(row_handle).unwrap();
-    let second_bar = state.layout_rect(bar).unwrap();
-    let second_row = state.layout_rect(row_node).unwrap();
+    let row_handle = state.collection_item_handle(&world, list_id, &row_key, "row").unwrap();
+    let row_node = state.resolve(&world, row_handle).unwrap();
+    let second_bar = state.layout_rect(&world, bar).unwrap();
+    let second_row = state.layout_rect(&world, row_node).unwrap();
     assert_eq!([second_bar.width, second_bar.height], [64.0, 48.0]);
     assert_eq!([second_row.width, second_row.height], [156.0, 20.0]);
 }
@@ -845,34 +932,36 @@ pub(super) fn input_prompts() {
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let state = canvas(&world, entity);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
     let active = node_index(&world, entity, "#active");
     let ps = node_index(&world, entity, "#ps");
     let plain = node_index(&world, entity, "#plain");
-    let image_of = |kbd: u32| {
-        let children: Vec<u32> = state.view().element_children(kbd).collect();
+    let image_of = |kbd: Entity| {
+        let children: Vec<Entity> = view.element_children(kbd).collect();
         assert_eq!(children.len(), 1, "a prompt holds one image");
-        assert_eq!(state.view().node(children[0]).tag, "img");
+        assert_eq!(view.tag(children[0]), "img");
         children[0]
     };
     let (active_image, ps_image) = (image_of(active), image_of(ps));
-    assert_eq!(state.direct_text_content(active), None);
-    assert_eq!(state.direct_text_content(ps), None);
+    assert_eq!(state.direct_text_content(&world, active), None);
+    assert_eq!(state.direct_text_content(&world, ps), None);
+    assert_eq!(view.value(active_image, "src"), Some(xbox_glyph.to_string().as_str()));
+    assert_eq!(view.value(active_image, "alt"), Some("A"));
+    assert_eq!(view.value(ps_image, "src"), Some(ps_glyph.to_string().as_str()));
+    assert_eq!(view.value(ps_image, "alt"), Some("Cross"));
+    assert_eq!(view.image_source(ps), None);
     assert_eq!(
-        state.view().value(active_image, "src"),
-        Some(xbox_glyph.to_string().as_str())
+        state.style(&world, active).display,
+        acacia_ui_style::Display::InlineBlock
     );
-    assert_eq!(state.view().value(active_image, "alt"), Some("A"));
-    assert_eq!(state.view().value(ps_image, "src"), Some(ps_glyph.to_string().as_str()));
-    assert_eq!(state.view().value(ps_image, "alt"), Some("Cross"));
-    assert_eq!(state.view().image_source(ps), None);
-    assert_eq!(state.style(active).display, acacia_ui_style::Display::InlineBlock);
-    assert_eq!(state.style(plain).display, acacia_ui_style::Display::Inline);
-    assert_eq!(state.direct_text_content(plain).as_deref(), Some("Enter"));
-    assert_eq!(state.view().element_children(plain).count(), 0);
-    assert_eq!(state.view().value(plain, "data-device-kind"), None);
+    assert_eq!(state.style(&world, plain).display, acacia_ui_style::Display::Inline);
+    assert_eq!(state.direct_text_content(&world, plain).as_deref(), Some("Enter"));
+    assert_eq!(view.element_children(plain).count(), 0);
+    assert_eq!(view.value(plain, "data-device-kind"), None);
 
-    let size = |node: u32| {
-        let rect = state.layout_rect(node).unwrap();
+    let size = |node: Entity| {
+        let rect = state.layout_rect(&world, node).unwrap();
         [rect.width, rect.height]
     };
     assert_eq!(size(active), [24.0, 24.0]);
@@ -904,12 +993,8 @@ fn a_form_attribute_names_the_form_a_control_belongs_to() {
     );
     let [a, b, inside, outside] = ["#a", "#b", "#inside", "#outside"].map(|id| node_index(&world, entity, id));
     let state = canvas(&world, entity);
-    assert_eq!(
-        acacia_ui_mount::systems::controls::form::owner(state.view(), inside),
-        Some(b)
-    );
-    assert_eq!(
-        acacia_ui_mount::systems::controls::form::owner(state.view(), outside),
-        Some(a)
-    );
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(&state);
+    assert_eq!(acacia_ui_mount::systems::controls::form::owner(view, inside), Some(b));
+    assert_eq!(acacia_ui_mount::systems::controls::form::owner(view, outside), Some(a));
 }

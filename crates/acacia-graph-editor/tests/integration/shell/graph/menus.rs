@@ -252,7 +252,7 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
         let rect = acacia_ui_mount::presentation_element_rect(
             &app.world,
             document,
-            document.element_handle("graph-canvas").unwrap(),
+            document.element_handle(&app.world, "graph-canvas").unwrap(),
         )
         .unwrap();
         [rect.x + rect.width.get() - 30.0, rect.y + 35.0]
@@ -260,11 +260,11 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
     let open = |app: &App| {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        document.view().is_open_popup(
-            document
-                .resolve(document.element_handle("graph-create-popup").unwrap())
-                .unwrap(),
-        )
+        let views = acacia_ui_mount::UIWorldViews::new(&app.world);
+        let popup = document.element_handle(&app.world, "graph-create-popup").unwrap();
+        views
+            .tree(document)
+            .is_open_popup(document.resolve(&app.world, popup).unwrap())
     };
     click_at(&mut app, point);
     click_at(&mut app, point);
@@ -276,13 +276,12 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
             .iter()
             .find(|doc| doc.canvas == entity)
             .unwrap()
-            .focused
-            .get(),
+            .focused,
         app.world
             .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
-            .element_handle("graph-create-filter")
+            .element_handle(&app.world, "graph-create-filter")
     );
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
     assert!(!open(&app));
@@ -477,7 +476,6 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
             .find(|doc| doc.canvas == entity)
             .unwrap()
             .focused
-            .get()
     };
     assert_eq!(focused(&app), Some(first), "enum initial focus");
     viewport::keys(&mut app, &[("ArrowDown", true), ("ArrowDown", false)]);
@@ -535,7 +533,7 @@ fn graph_context_menu_paste_subtracts_negative_pan_when_mapping_to_surface() {
         let rect = acacia_ui_mount::presentation_element_rect(
             &app.world,
             document,
-            document.element_handle("graph-canvas").unwrap(),
+            document.element_handle(&app.world, "graph-canvas").unwrap(),
         )
         .unwrap();
         [rect.x + 300.0, rect.y + 50.0]

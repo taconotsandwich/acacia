@@ -75,15 +75,8 @@ pub fn ui_input_system(world: &mut World) {
         }
     }
     for answer in &answers {
-        if let Some((target_canvas, target_element, target_node, purpose)) = answer.osk_open {
-            osk::open_for_field(
-                world,
-                answer.window,
-                target_canvas,
-                target_element,
-                target_node,
-                purpose,
-            );
+        if let Some((target_canvas, target_element, purpose)) = answer.osk_open {
+            osk::open_for_field(world, answer.window, target_canvas, target_element, purpose);
             topology_changed = true;
         }
     }
@@ -147,11 +140,15 @@ pub fn publish_ui_context_claims(world: &mut World) {
 }
 
 fn flush_forgotten_gesture_nodes(world: &mut World) {
-    let mut forgotten = Vec::new();
+    let mut forgotten: Vec<(u64, Vec<u32>)> = Vec::new();
     if let Some(store) = world.get_resource_mut::<UIDocumentStore>() {
         for (&entity, state) in store.iter_mut() {
             if !state.forgotten_gesture_nodes.is_empty() {
-                forgotten.push((canvas_key(entity), std::mem::take(&mut state.forgotten_gesture_nodes)));
+                let nodes = std::mem::take(&mut state.forgotten_gesture_nodes)
+                    .into_iter()
+                    .map(Entity::index)
+                    .collect();
+                forgotten.push((canvas_key(entity), nodes));
             }
         }
     }
@@ -185,33 +182,32 @@ fn apply_claims_and_cursors(world: &mut World, claims: &[UIWindowContextClaim]) 
     world.insert_resource(input);
 }
 
-pub(crate) fn build_window_claims(
-    world: &World,
-    order: &[(WindowId, Vec<acacia_core::Entity>)],
-) -> Vec<UIWindowContextClaim> {
+pub(crate) fn build_window_claims(world: &World, order: &[(WindowId, Vec<Entity>)]) -> Vec<UIWindowContextClaim> {
     let Some(store) = world.get_resource::<UIDocumentStore>() else {
         return Vec::new();
     };
+    let views = UIWorldViews::new(world);
     let cursors = world.get_resource::<window::UIReportedCursors>();
     let osk_res = world.get_resource::<osk::UIOnScreenKeyboard>();
     order
         .iter()
         .map(|(window, canvases)| {
-            let popups = popup::stack(&store, canvases);
+            let popups = popup::stack(world, &store, canvases);
             let modal_active = popups.has_modal() || osk_res.as_deref().is_some_and(|o| o.is_open_on(*window));
-            let answering =
-                navigate::answering_canvas(&store, osk_res.as_deref(), canvases).and_then(|canvas| store.get(canvas));
+            let answering = navigate::answering_canvas(world, &store, osk_res.as_deref(), canvases)
+                .and_then(|canvas| store.get(canvas));
             let focused = answering.is_some_and(|state| {
                 state
                     .focused_node
-                    .is_some_and(|node| focus::is_focusable(state.view(), node))
+                    .is_some_and(|node| focus::is_focusable(views.tree(state), node))
             });
             let text_input_claimed = store.canvases_iter_for(canvases).any(|state| {
+                let view = views.tree(state);
                 state.focused_node.is_some_and(|focused| {
-                    control_kind(state.view(), focused) == Some(ControlKind::TextInput) && !state.is_disabled(focused)
+                    control_kind(view, focused) == Some(ControlKind::TextInput) && !view.is_disabled(focused)
                 })
             });
-            let (claims_all_keys, claimed_keys) = focused_key_claims(answering);
+            let (claims_all_keys, claimed_keys) = focused_key_claims(world, answering);
             let (owns_pointer, cursor_request) = cursors.as_deref().map_or((false, None), |map| map.get(*window));
             UIWindowContextClaim {
                 window: window.0,
@@ -228,70 +224,71 @@ pub(crate) fn build_window_claims(
 }
 
 trait StoreCanvasesExt {
-    fn canvases_iter_for<'a>(
-        &'a self,
-        canvases: &'a [acacia_core::Entity],
-    ) -> impl Iterator<Item = &'a MountedUIInstance>;
+    fn canvases_iter_for<'a>(&'a self, canvases: &'a [Entity]) -> impl Iterator<Item = &'a MountedUIInstance>;
 }
 
 impl StoreCanvasesExt for UIDocumentStore {
-    fn canvases_iter_for<'a>(
-        &'a self,
-        canvases: &'a [acacia_core::Entity],
-    ) -> impl Iterator<Item = &'a MountedUIInstance> {
+    fn canvases_iter_for<'a>(&'a self, canvases: &'a [Entity]) -> impl Iterator<Item = &'a MountedUIInstance> {
         canvases.iter().filter_map(|&entity| self.get(entity))
     }
 }
 
 fn apply_pending_text_edits(
-    world: &World,
-    order: &[(WindowId, Vec<acacia_core::Entity>)],
+    world: &mut World,
+    order: &[(WindowId, Vec<Entity>)],
     edits: &[(WindowId, UITextEditCommand)],
 ) {
-    let resources = world.resources();
-    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
+    if !world.resources().contains::<UIDocumentStore>() {
         return;
-    };
-    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-    let mut stream = stream_queue
-        .as_deref_mut()
-        .map(acacia_ui_mount::action_events::UIActionSink::new);
-    let mut input_frames = resources.borrow_mut::<acacia_window::WindowInputFrames>();
-    let mut window_commands = resources.borrow_mut::<acacia_window::WindowCommands>();
-
-    for &(window_id, command) in edits {
-        let Some((window, canvases)) = order.iter().find(|(window, _)| *window == window_id) else {
-            continue;
-        };
-        let target = canvases.iter().copied().find_map(|canvas| {
-            let state = store.get(canvas)?;
-            let focused = state.focused_node?;
-            (control_kind(state.view(), focused) == Some(ControlKind::TextInput) && !state.is_disabled(focused))
-                .then_some((canvas, focused))
-        });
-        let Some((canvas, focused)) = target else {
-            continue;
-        };
-        let Some(state) = store.get_mut(canvas) else {
-            continue;
-        };
-        field_input::menu_edit(
-            state,
-            focused,
-            command,
-            stream.as_mut(),
-            (canvas, *window),
-            input_frames.as_deref_mut(),
-            window_commands.as_deref_mut(),
-        );
     }
+    with_optional_resource::<acacia_events::EngineEventQueue, _>(world, |world, queue| {
+        let mut stream = queue.map(acacia_ui_mount::action_events::UIActionSink::new);
+        with_optional_resource::<acacia_window::WindowInputFrames, _>(world, |world, mut input_frames| {
+            with_optional_resource::<acacia_window::WindowCommands, _>(world, |world, mut window_commands| {
+                for &(window_id, command) in edits {
+                    let Some((window, canvases)) = order.iter().find(|(window, _)| *window == window_id) else {
+                        continue;
+                    };
+                    let target = {
+                        let Some(store) = world.get_resource::<UIDocumentStore>() else {
+                            return;
+                        };
+                        let views = UIWorldViews::new(world);
+                        canvases.iter().copied().find_map(|canvas| {
+                            let state = store.get(canvas)?;
+                            let focused = state.focused_node?;
+                            let view = views.tree(state);
+                            (control_kind(view, focused) == Some(ControlKind::TextInput) && !view.is_disabled(focused))
+                                .then_some((canvas, focused))
+                        })
+                    };
+                    let Some((canvas, focused)) = target else {
+                        continue;
+                    };
+                    UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+                        field_input::menu_edit(
+                            world,
+                            state,
+                            focused,
+                            command,
+                            stream.as_mut(),
+                            (canvas, *window),
+                            input_frames.as_deref_mut(),
+                            window_commands.as_deref_mut(),
+                        );
+                    });
+                }
+            });
+        });
+    });
 }
 
-fn focused_key_claims(answering: Option<&MountedUIInstance>) -> (bool, Vec<String>) {
+fn focused_key_claims(world: &World, answering: Option<&MountedUIInstance>) -> (bool, Vec<String>) {
     let Some(state) = answering else {
         return (false, Vec::new());
     };
-    let view = state.view();
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
     let Some(focused) = state.focused_node.filter(|&node| focus::is_focusable(view, node)) else {
         return (false, Vec::new());
     };
@@ -318,7 +315,7 @@ fn request_tooltip_frame(world: &World, time: Option<&acacia_app::Time>) {
             .filter_map(|(_, state)| {
                 let scale = acacia_ui_mount::systems::active_clock_scale(time, state.clock)?;
                 let now = acacia_ui_mount::systems::clock_time_secs(time, state.clock);
-                popup::tooltip_wait(state, now).map(|delay| delay / f64::from(scale))
+                popup::tooltip_wait(world, state, now).map(|delay| delay / f64::from(scale))
             })
             .reduce(f64::min)
     });
@@ -338,10 +335,10 @@ pub(super) struct WindowAnswer {
     pub(super) candidate_area: Option<acacia_core::Rect>,
     pub(super) owns_pointer: bool,
     pub(super) cursor_request: Option<CursorRequest>,
-    pub(super) focus_took: Option<acacia_core::Entity>,
+    pub(super) focus_took: Option<Entity>,
     pub(super) hover_stale: bool,
     pub(super) text_input_purpose: TextInputPurpose,
     pub(super) cancel_unconsumed: bool,
     pub(super) osk_keys: Vec<String>,
-    pub(super) osk_open: Option<(acacia_core::Entity, acacia_ui_api::UIElementId, u32, TextInputPurpose)>,
+    pub(super) osk_open: Option<(Entity, Entity, TextInputPurpose)>,
 }

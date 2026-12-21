@@ -2,9 +2,9 @@
 
 use crate::native::{HostRequest, PresentationOperation, PresentationUIEvent};
 use crate::ui::{
-    AbiType, UIActionCommand, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIElementId,
-    UIEvent, UIEventId, UIEventKey, UIEventPhase, UIOptionValue, UIPointerButton, UIPointerButtons, UIPointerFacts,
-    UIPointerId, UIPointerType, UIStringRef, UIUnitScalar,
+    AbiType, UIActionCommand, UIActionId, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIEvent, UIEventId,
+    UIEventKey, UIEventPhase, UIOptionValue, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId,
+    UIPointerType, UIStringRef, UIUnitScalar,
 };
 use crate::{
     ComponentEditor, EditorGui, EditorPluginSession, EditorWindow, InspectorGui, SettingsPage, Value, component_editor,
@@ -73,7 +73,7 @@ fn wire_event(sequence: u64, id: &str, key: UIEventKey, payload: UIActionPayload
         1,
         sequence,
         1,
-        UIElementId::new(1, 1),
+        crate::gui::entity_to_wire(acacia_core::Entity::new(1, 1)),
         key,
         UIActionModifiers::EMPTY,
         payload,

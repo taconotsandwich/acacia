@@ -442,8 +442,12 @@ pub fn fixture_with_document(
     let area = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle("dock-area").unwrap())
-            .unwrap()
+        acacia_ui_mount::presentation_element_rect(
+            &app.world,
+            document,
+            document.element_handle(&app.world, "dock-area").unwrap(),
+        )
+        .unwrap()
     };
     dock.set_area(area.width.get(), area.height.get());
     dock.resolve();
@@ -463,7 +467,8 @@ pub fn fixture_with_document(
 /// receiver does. Tests supply the dock and declaration views themselves;
 /// the rendering payloads require no consumer in this headless fixture.
 fn receive_session_presentation(world: &mut acacia_ecs::World) {
-    if let Some(frame) = world.resource::<SessionHandle>().take_frame() {
+    let frame = world.resource::<SessionHandle>().take_frame();
+    if let Some(frame) = frame {
         acacia_ui_script::apply_presentation_messages(world, &frame.presentation);
     }
 }

@@ -1,12 +1,8 @@
 //! What a mounted instance remembers about the interactions in flight on it.
-//!
-//! Input reads each frame's pointers and keys and decides what they mean, but
-//! a drag, a gesture or a typed field outlives the frame that started it, and
-//! the tree that holds it is the mounted instance. The state lives here, beside
-//! the instance that stores it; what it means stays with input.
 
+use acacia_core::Entity;
 use acacia_text::TextSelection;
-use acacia_ui_api::{UIActionModifiers, UIElementId, UIPointerFacts, UIPointerId};
+use acacia_ui_api::{UIActionModifiers, UIPointerFacts, UIPointerId};
 
 /// What one canvas's drag is doing.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -19,45 +15,32 @@ pub enum DragState {
     Pressed {
         pointer: UIPointerId,
         /// Element the press landed on, or the nearest drag source above it.
-        source: u32,
+        source: Entity,
         /// Where the press landed, in logical window units.
         origin: [f32; 2],
     },
     /// A drag is in flight.
     Dragging {
         /// Element the drag started from.
-        source: u32,
+        source: Entity,
         /// The compatible drop target under the pointer, when it is over one.
-        target: Option<u32>,
-        /// Where the pointer was last seen, holding no movement of its own, so
-        /// a drag the window stops reporting still cancels where it left off.
+        target: Option<Entity>,
+        /// Where the pointer was last seen, holding no movement of its own.
         facts: UIPointerFacts,
     },
 }
 
 /// The focused field someone has typed into, and the text its binding asked it
 /// to show since.
-///
-/// Typing into a Slint field ends its binding, and the field takes its bound
-/// text again only while it is not focused, so what a person typed -- and
-/// committed -- stays as they typed it until they leave the field. A binding
-/// written meanwhile waits here instead of replacing it. A focused field
-/// nobody has typed into still follows its binding, as Slint's does.
 pub(crate) struct TypedField {
-    pub control: u32,
+    pub control: Entity,
     pub bound: Option<String>,
 }
 
 /// A field whose selection something moved since selection changes were last
 /// published, and where the selection stood before the first move.
-///
-/// A selection is published once for all the moves between two flushes, and
-/// only when it ends somewhere other than where it started. One an edit moved
-/// is not published at all: the text change the edit publishes already says
-/// the caret went with the text.
 pub(crate) struct PendingTextSelection {
-    pub control: u32,
-    pub id: UIElementId,
+    pub control: Entity,
     pub before: TextSelection,
     pub edited: bool,
 }
@@ -65,7 +48,7 @@ pub(crate) struct PendingTextSelection {
 #[derive(Clone, Copy, Debug)]
 pub struct SplitGrab {
     pub pointer: UIPointerId,
-    pub element: UIElementId,
+    pub element: Entity,
     pub offset: f32,
     pub initial_value: f32,
 }
@@ -74,7 +57,7 @@ pub struct SplitGrab {
 /// `change` is measured against.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FocusedFieldCommit {
-    pub control: u32,
+    pub control: Entity,
     pub committed_text: String,
     pub committed_number: Option<f32>,
 }
@@ -83,7 +66,7 @@ pub struct FocusedFieldCommit {
 /// one, each published as `change`.
 #[derive(Clone, Debug)]
 pub struct FieldCommit {
-    pub control: u32,
+    pub control: Entity,
     pub source: crate::UIActionSource,
     pub text: Option<String>,
     pub number: Option<f32>,
@@ -93,7 +76,7 @@ pub struct FieldCommit {
 /// the release publishes `change` only when the drag moved it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SliderDragCommit {
-    pub control: u32,
+    pub control: Entity,
     pub pointer: UIPointerId,
     pub initial_value: f32,
 }
@@ -113,7 +96,7 @@ pub struct HeldDefault {
 pub enum DefaultAction {
     /// A click's activation behaviour: invoke `target` as the click would.
     Activate {
-        target: UIElementId,
+        target: Entity,
         /// The clicking pointer; none for a click keys or assistive
         /// technology made.
         pointer: Option<PointerActivation>,
@@ -125,15 +108,15 @@ pub enum DefaultAction {
     },
     /// Submit a field's form implicitly (HTML §4.10.21.2), the default of
     /// Enter in the field.
-    ImplicitSubmit { field: UIElementId },
+    ImplicitSubmit { field: Entity },
     /// Close the popup a button inside it submitted.
-    SubmitPopup { popup: UIElementId },
+    SubmitPopup { popup: Entity },
     /// Reset a form (HTML §4.10.21.4).
-    ResetForm { form: UIElementId },
+    ResetForm { form: Entity },
     /// Run a built-in command (HTML §4.10.6) that `invoker` names at `target`.
     RunCommand {
-        invoker: UIElementId,
-        target: UIElementId,
+        invoker: Entity,
+        target: Entity,
         command: String,
     },
 }
@@ -148,16 +131,12 @@ pub struct PointerActivation {
 }
 
 /// The checkedness a click changes before its listeners hear it, and puts
-/// back when one cancels it (HTML §4.10.5.5, legacy-pre-activation and
-/// legacy-canceled-activation behaviour).
+/// back when one cancels it (HTML §4.10.5.5).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PreActivation {
     /// A checkbox the click flipped, and whether it was checked before.
-    Toggle { control: UIElementId, was_checked: bool },
+    Toggle { control: Entity, was_checked: bool },
     /// A radio the click checked, and the member of its group that was
     /// checked before, if one was.
-    Radio {
-        control: UIElementId,
-        previous: Option<UIElementId>,
-    },
+    Radio { control: Entity, previous: Option<Entity> },
 }

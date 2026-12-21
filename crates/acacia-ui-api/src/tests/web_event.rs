@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_events::PropagationOutcome;
+use acacia_events::{PropagationOutcome, entity_to_u64};
 
 use crate::abi::{AbiType, UIUnitScalar};
 use crate::action::{
@@ -7,12 +7,12 @@ use crate::action::{
     UIDispatchPhase, UIEventId, UIEventKey, UIEventPhase, UIEventRecord,
 };
 use crate::arena::UIStringRef;
-use crate::ids::{UIActionId, UIElementId, UIPointerId, UIPropertyId};
+use crate::ids::{UIActionId, UIPointerId, UIPropertyId};
 use crate::input::{
     UIActionModifiers, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType, UIWheelDeltaMode,
 };
 use crate::navigation::UIPopupReason;
-use crate::option::{UIOptionElementId, UIOptionValue};
+use crate::option::UIOptionValue;
 use crate::presentation::UIValue as OwnedValue;
 use crate::value::UIValue;
 use crate::web_event::UIEvent;
@@ -42,7 +42,7 @@ fn wire_bytes(record: &UIEventRecord, arena: &[u8]) -> Vec<u8> {
 #[test]
 fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_decode_into_web_events() {
     let canvas = Entity::new(1, 1);
-    let target = UIElementId::new(9, 1);
+    let target = entity_to_u64(Entity::new(9, 1));
 
     let mut click = UIEventRecord::new(
         1,
@@ -93,15 +93,13 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_decode_into
         target,
         UIEventId::Focus.at(UIEventPhase::Start),
         UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Focus(UIOptionElementId::some(UIElementId::new(
-            2, 1,
-        )))),
+        UIActionPayload::new(UIActionPayloadData::Focus(entity_to_u64(Entity::new(2, 1)))),
     )
     .unwrap();
     let decoded = UIEvent::from_wire(canvas, &focus, &[]).unwrap();
     assert_eq!(decoded.event_type(), "focus");
     assert!(!decoded.bubbles());
-    assert_eq!(decoded.as_focus().unwrap().related_target, Some(UIElementId::new(2, 1)));
+    assert_eq!(decoded.as_focus().unwrap().related_target, Some(Entity::new(2, 1)));
 
     let change = UIEventRecord::new(
         1,
@@ -150,7 +148,7 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_decode_into
         UIActionModifiers::EMPTY,
         UIActionPayload::new(UIActionPayloadData::Drag(UIActionDrag {
             source: target,
-            target: UIOptionElementId::none(),
+            target: 0,
             facts: facts(),
             value: UIValue::integer(7),
         })),
@@ -215,7 +213,7 @@ fn pointer_keyboard_focus_input_wheel_drag_toggle_command_and_scroll_decode_into
 #[test]
 fn dispatch_methods_honor_cancelable_passive_and_propagation_flags() {
     let canvas = Entity::new(1, 1);
-    let target = UIElementId::new(1, 1);
+    let target = entity_to_u64(Entity::new(1, 1));
     let click = UIEventRecord::new(
         1,
         2,

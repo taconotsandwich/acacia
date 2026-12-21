@@ -232,13 +232,15 @@ fn rounded_padding_box_overflow_and_transformed_clip_path_pixels_match_hit_test(
     let world = gallery::authored(clip_css, clip_body, false, SIZE);
     let store = world.resource::<acacia_ui_mount::UIDocumentStore>();
     let (_, clip_idx) = store.iter().next().expect("mounted canvas");
-    let clip_id = clip_idx.element_handle("clip").and_then(|h| clip_idx.resolve(h).ok());
+    let clip_id = clip_idx
+        .element_handle(&world, "clip")
+        .and_then(|h| clip_idx.resolve(&world, h).ok());
     assert_eq!(
-        acacia_ui_mount::systems::hit_test_canvas_at(clip_idx, [24.5, 20.5]),
+        acacia_ui_mount::systems::hit_test_canvas_at(&world, clip_idx, [24.5, 20.5]),
         clip_id
     );
     assert_ne!(
-        acacia_ui_mount::systems::hit_test_canvas_at(clip_idx, [40.5, 20.5]),
+        acacia_ui_mount::systems::hit_test_canvas_at(&world, clip_idx, [40.5, 20.5]),
         clip_id
     );
 }

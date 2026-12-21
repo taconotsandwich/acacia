@@ -4,7 +4,7 @@
 
 #[test]
 fn every_builder_answers_the_identity_its_queued_command_carries() {
-    let target = UIElementId::new(7, 1);
+    let target = Entity::new(7, 1);
     let document = UIDocumentInstanceId::new(5);
     let rows = UICollectionId::from_name("rows");
     let score = UIBindingId::from_name("score");
@@ -27,8 +27,8 @@ fn every_builder_answers_the_identity_its_queued_command_carries() {
         ("set_checked", q.set_checked(target, true)),
         ("get_enabled", q.get_enabled(target)),
         ("set_enabled", q.set_enabled(target, false)),
-        ("get_visible", q.get_visible(target)),
-        ("set_visible", q.set_visible(target, false)),
+        ("get_hidden", q.get_hidden(target)),
+        ("set_hidden", q.set_hidden(target, true)),
         ("get_focus_within", q.get_focus_within(target)),
         ("get_selected_index", q.get_selected_index(target)),
         ("set_selected_index", q.set_selected_index(target, Some(1))),
@@ -117,7 +117,7 @@ fn every_builder_answers_the_identity_its_queued_command_carries() {
 fn the_queue_arena_holds_the_text_its_commands_name() {
     let mut commands = UIPresentationCommands::new();
     assert!(commands.arena().is_empty());
-    commands.set_text(UIElementId::new(7, 1), "hello");
+    commands.set_text(Entity::new(7, 1), "hello");
 
     let Ok(UIPresentationCommandData::WriteControlProperty(args)) = commands.commands()[0].data() else {
         panic!("a text write is a control property write");
@@ -131,7 +131,7 @@ fn the_queue_arena_holds_the_text_its_commands_name() {
 
 #[test]
 fn taking_the_queue_empties_it_and_identities_keep_counting() {
-    let target = UIElementId::new(7, 1);
+    let target = Entity::new(7, 1);
     let mut commands = UIPresentationCommands::new();
     assert!(commands.is_empty(), "a new queue holds nothing");
 
@@ -155,8 +155,8 @@ fn taking_the_queue_empties_it_and_identities_keep_counting() {
 
 #[test]
 fn declarations_are_kept_once_each_in_slot_order() {
-    let low = UIElementId::new(2, 1);
-    let high = UIElementId::new(9, 1);
+    let low = Entity::new(2, 1);
+    let high = Entity::new(9, 1);
     let mut commands = UIPresentationCommands::new();
 
     assert!(commands.declare_access(high));

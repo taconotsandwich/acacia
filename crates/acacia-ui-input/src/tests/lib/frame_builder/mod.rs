@@ -55,12 +55,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </style></head><body><button id="btn">Click</button></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 100);
     let btn = node_index(&world, entity, "#btn");
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        let el = state.identify(btn);
-        acacia_ui_mount::try_presentation_focus(state, None, entity, el).unwrap();
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        acacia_ui_mount::try_presentation_focus(world, state, None, entity, btn).unwrap();
+    });
 
     // Frame 1: KeyG down -> UIEventId::Key Start
     world.resource_mut::<WindowInputFrames>().begin_frame();
@@ -206,12 +203,9 @@ button { width: 120px; height: 24px; }
     let first = node_index(&world, entity, "#first");
     let second = node_index(&world, entity, "#second");
     let popup = node_index(&world, entity, "#popup");
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
-        let el = state.identify(first);
-        acacia_ui_mount::try_presentation_focus(state, None, entity, el).unwrap();
-    }
+    with_canvas_mut(&mut world, entity, |world, state| {
+        acacia_ui_mount::try_presentation_focus(world, state, None, entity, first).unwrap();
+    });
 
     // Clear window pointer frames so ZERO pointer activity exists.
     world.remove_resource::<WindowInputFrames>();
@@ -263,16 +257,15 @@ button { width: 120px; height: 24px; }
     );
 
     // Frame 3: open dismissible menu popup, press Gamepad/East -> UI/Cancel closes popup
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
         state.open_popup(
+            world,
             popup,
             acacia_ui_mount::popup::UIPopupAnchor::Element(second),
             BELOW,
             acacia_ui_mount::popup::UIPopupBehavior::menu(),
         );
-    }
+    });
     settle_documents(&mut world);
     acacia_ui_mount::systems::popup::ui_popup_placement_system(&mut world);
     assert!(canvas(&world, entity).popups.is_open(popup));
@@ -346,16 +339,15 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relat
     assert_eq!(settle(&mut world), vec![CursorIcon::Crosshair]);
 
     // 4. Open modal popup -> modal claims pointer with None -> falls back to Default
-    {
-        let store = world.resource_mut::<UIDocumentStore>();
-        let state = store.get_mut(entity).unwrap();
+    with_canvas_mut(&mut world, entity, |world, state| {
         state.open_popup(
+            world,
             dialog,
             acacia_ui_mount::popup::UIPopupAnchor::Point([10.0, 80.0]),
             BELOW,
             acacia_ui_mount::popup::UIPopupBehavior::modal(),
         );
-    }
+    });
     settle_documents(&mut world);
     acacia_ui_mount::systems::popup::ui_popup_placement_system(&mut world);
     drive_window_pointer(&mut world, [20.0, 20.0], &[]);
@@ -460,7 +452,10 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
     route_frame(&mut world);
     assert!(!is_dash_pressed(&world));
     let field = node_index(&world, entity, "#field");
-    assert_eq!(canvas(&world, entity).direct_text_content(field).as_deref(), Some("f"));
+    assert_eq!(
+        canvas(&world, entity).direct_text_content(&world, field).as_deref(),
+        Some("f")
+    );
 
     // Click away from #field -> releases UITextInput claim; Dash works again.
     queue.lock().unwrap().push(QueuedInputEvent {

@@ -3,7 +3,7 @@ namespace Acacia.Engine.UI;
 /// <summary>Popup and disclosure toggle event data for <c>"toggle"</c>.</summary>
 public sealed class ToggleEvent : UIEvent
 {
-    internal ToggleEvent(in UIEventInit init, UIElementId popup, bool isOpen, UIPopupReason reason)
+    internal ToggleEvent(in UIEventInit init, Element popup, bool isOpen, UIPopupReason reason)
         : base(in init)
     {
         Popup = popup;
@@ -11,7 +11,7 @@ public sealed class ToggleEvent : UIEvent
         Reason = reason;
     }
 
-    public UIElementId Popup { get; }
+    public Element Popup { get; }
     public bool IsOpen { get; }
     public UIPopupReason Reason { get; }
 }

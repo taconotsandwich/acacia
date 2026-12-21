@@ -12,7 +12,9 @@ pub fn aria_keyshortcuts_is_a_label_only() {
     let (mut world, canvas) = navigation_world(COMMAND_PAGE);
     let save = node_index(&world, canvas, "#save");
     assert_eq!(
-        self::canvas(&world, canvas).value_at(save, "aria-keyshortcuts"),
+        self::canvas(&world, canvas)
+            .value_at(&world, save, "aria-keyshortcuts")
+            .as_deref(),
         Some("Control+S"),
         "aria-keyshortcuts remains readable as a label"
     );
@@ -27,7 +29,7 @@ pub fn aria_keyshortcuts_is_a_label_only() {
 
 /// Every command this frame published: which canvas and element it names, and
 /// which authored action it stands for.
-pub(crate) fn commands(world: &World) -> Vec<(acacia_core::Entity, u32, acacia_ui_api::UIActionId)> {
+pub(crate) fn commands(world: &World) -> Vec<(acacia_core::Entity, Entity, acacia_ui_api::UIActionId)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()

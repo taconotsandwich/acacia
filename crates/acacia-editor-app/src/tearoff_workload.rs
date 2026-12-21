@@ -121,11 +121,11 @@ impl TearoffWorkload {
                 let document = store.get(canvas);
                 let chrome = document.is_some_and(|document| {
                     document
-                        .element_handle("dock-redock")
+                        .element_handle(&self.app.world, "dock-redock")
                         .is_some_and(|element| document.semantics().get(element).is_some())
                 });
                 let laid_out = document
-                    .and_then(|document| document.layout_rect(document.root()))
+                    .and_then(|document| document.layout_rect(&self.app.world, document.root()))
                     .is_some_and(|rect| rect.width > 0.0 && rect.height > 0.0);
                 let entries = &self.app.world.resource::<acacia_ui_paint::UIOverlayDrawList>().entries;
                 let batches = |target| {

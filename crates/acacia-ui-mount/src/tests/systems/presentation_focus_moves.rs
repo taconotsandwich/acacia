@@ -137,7 +137,8 @@ fn acacia_focusable_false_excludes_focus_and_true_does_not_grant_it() {
 
     let store = world.resource::<crate::UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    let view = state.view();
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(state);
 
     assert!(crate::systems::focus::is_focusable(view, yes));
     assert!(!crate::systems::focus::is_focusable(view, only_true));
@@ -146,7 +147,7 @@ fn acacia_focusable_false_excludes_focus_and_true_does_not_grant_it() {
     assert!(crate::systems::focus::written_unfocusable(view, disabled_by_attr));
     assert!(!crate::systems::focus::written_unfocusable(view, only_true));
     assert!(!crate::systems::focus::written_unfocusable(view, yes));
-    assert!(!crate::systems::focus::written_unfocusable(view, view.len() as u32));
+    assert!(!crate::systems::focus::written_unfocusable(view, Entity::PLACEHOLDER));
 }
 
 #[test]
@@ -162,10 +163,9 @@ fn sortable_header_and_item_key_parent_rules_gate_focusability() {
     let th_sort = node_index(&world, canvas, "#th_sort");
     let th_plain = node_index(&world, canvas, "#th_plain");
     let div_sort = node_index(&world, canvas, "#div_sort");
-    let item_outside = {
-        let store = world.resource_mut::<crate::UIDocumentStore>();
-        let state = store.get_mut(canvas).unwrap();
+    let item_outside = crate::test_support::systems::with_canvas_mut(&mut world, canvas, |world, state| {
         crate::replace_presentation_collection(
+            world,
             state,
             acacia_ui_api::UICollectionId::from_name("rows"),
             vec![crate::UICollectionRecord::new(
@@ -174,18 +174,16 @@ fn sortable_header_and_item_key_parent_rules_gate_focusability() {
             )],
         )
         .unwrap();
-        let list = state.element_handle("plain_parent").unwrap();
-        state
-            .resolve(
-                state
-                    .collection_item_handle(list, &crate::UISelectionKey::Integer(1), "item_outside")
-                    .unwrap(),
-            )
-            .unwrap()
-    };
+        let list = state.element_handle(world, "plain_parent").unwrap();
+        let item = state
+            .collection_item_handle(world, list, &crate::UISelectionKey::Integer(1), "item_outside")
+            .unwrap();
+        state.resolve(world, item).unwrap()
+    });
 
     let store = world.resource::<crate::UIDocumentStore>();
-    let view = store.get(canvas).unwrap().view();
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(store.get(canvas).unwrap());
     assert!(crate::systems::focus::is_focusable(view, th_sort));
     assert!(!crate::systems::focus::is_focusable(view, th_plain));
     assert!(!crate::systems::focus::is_focusable(view, div_sort));
@@ -206,7 +204,8 @@ fn a_link_takes_focus_and_an_anchor_without_an_href_does_not() {
     let (world, canvas) = navigation_world(doc);
     let store = world.resource::<crate::UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    let view = state.view();
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(state);
     for (selector, link) in [("#link", true), ("#empty", true), ("#plain", false), ("#div", false)] {
         let node = node_index(&world, canvas, selector);
         assert_eq!(crate::systems::controls::is_link(view, node), link, "{selector}");

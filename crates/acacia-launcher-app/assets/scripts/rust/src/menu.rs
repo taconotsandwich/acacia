@@ -3,9 +3,10 @@
 
 use std::path::PathBuf;
 
+use acacia_core::Entity;
 use acacia_launcher::presentation::{movable_to_trash, removable_from_list};
 use acacia_ui_api::{
-    UIActionId, UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId, presentation::UICollectionKey,
+    UIActionId, UICommandId, UICommandResultValueData, UIDocumentInstanceId, presentation::UICollectionKey,
 };
 use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowContextMenuId, WindowContextMenuResult, WindowMenu, WindowMenuEntry, WindowMenuItem};
@@ -17,7 +18,7 @@ use crate::state::LauncherState;
 #[derive(Clone, Copy)]
 enum Change {
     /// Open against the More button.
-    Open(UIElementId),
+    Open(Entity),
     Close,
 }
 
@@ -31,7 +32,7 @@ pub(crate) enum PopupRequest {
 #[derive(Clone, Default)]
 pub(crate) struct Menu {
     /// The menu popup, once the document has said which element it is.
-    popup: Option<UIElementId>,
+    popup: Option<Entity>,
     /// The question that asks the document for the menu popup.
     lookup: Option<UICommandId>,
     change: Option<Change>,
@@ -58,8 +59,8 @@ impl Menu {
     /// Take the menu popup from the snapshot that answers for it.
     pub(crate) fn poll(&mut self, snapshot: &UIPresentationSnapshot) {
         if let Some(result) = self.lookup.and_then(|lookup| snapshot.result(lookup)) {
-            if let Ok(UICommandResultValueData::Element(element)) = result.value.data() {
-                self.popup = Some(element);
+            if let Ok(UICommandResultValueData::Element(bits)) = result.value.data() {
+                self.popup = Some(crate::wire_to_entity(bits));
             }
             self.lookup = None;
         }

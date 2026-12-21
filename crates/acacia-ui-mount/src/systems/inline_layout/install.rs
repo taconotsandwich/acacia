@@ -1,15 +1,12 @@
 //! Writing a formatted inline context back into the canvas state.
-//!
-//! Formatting works in the context's own coordinate space; installing is what
-//! places those results in the document: boxes relative to each node's parent,
-//! fragments relative to their own box, the fragments of generated content's
-//! inline boxes and shapes relative to the node they paint in, and one measure
-//! key per shaped node so a later frame can tell whether the shape it holds is
-//! still the right one.
 
-use acacia_core::Rect;
+use acacia_core::{Entity, Rect};
+use acacia_ecs::World;
+use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::PseudoElement;
 
+use crate::components::UITextState;
+use crate::ecs_dom::UIWorldViews;
 use crate::mounted::MountedUIInstance;
 
 use super::format::FormattedContext;
@@ -18,15 +15,21 @@ use super::geometry::{inline_parent_origin, translate_shape};
 pub(crate) struct InstalledContext {
     revision: u64,
     placement: [u32; 3],
-    nodes: Vec<u32>,
-    shapes: Vec<u32>,
+    nodes: Vec<Entity>,
+    shapes: Vec<Entity>,
 }
 
 fn placement(layout: Rect) -> [u32; 3] {
     [layout.x, layout.y, layout.width].map(f32::to_bits)
 }
 
-pub(super) fn is_current(state: &MountedUIInstance, root: u32, run_index: usize, revision: u64, layout: Rect) -> bool {
+pub(super) fn is_current(
+    state: &MountedUIInstance,
+    root: Entity,
+    run_index: usize,
+    revision: u64,
+    layout: Rect,
+) -> bool {
     state
         .inline_layout
         .installed
@@ -34,8 +37,7 @@ pub(super) fn is_current(state: &MountedUIInstance, root: u32, run_index: usize,
         .is_some_and(|installed| installed.revision == revision && installed.placement == placement(layout))
 }
 
-/// Take everything `root`'s contexts installed back out of the document.
-pub(super) fn discard_context(state: &mut MountedUIInstance, root: u32) {
+pub(super) fn discard_context(world: &mut World, state: &mut MountedUIInstance, root: Entity) {
     let keys: Vec<_> = state
         .inline_layout
         .installed
@@ -44,11 +46,11 @@ pub(super) fn discard_context(state: &mut MountedUIInstance, root: u32) {
         .filter(|&(node, _)| node == root)
         .collect();
     for (_, run_index) in keys {
-        discard_context_run(state, root, run_index);
+        discard_context_run(world, state, root, run_index);
     }
 }
 
-fn discard_context_run(state: &mut MountedUIInstance, root: u32, run_index: usize) {
+fn discard_context_run(world: &mut World, state: &mut MountedUIInstance, root: Entity, run_index: usize) {
     let Some(installed) = state.inline_layout.installed.remove(&(root, run_index)) else {
         return;
     };
@@ -59,29 +61,28 @@ fn discard_context_run(state: &mut MountedUIInstance, root: u32, run_index: usiz
         for slot in PseudoElement::BOXES {
             state.inline_layout.generated_fragments.remove(&(node, slot));
         }
-        if let Some(mut live) = state.live_node_mut(node) {
-            live.mark_local(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
-        }
+        state.mark_local(world, node, DirtyFlags::PAINT_DIRTY);
     }
     for node in installed.shapes {
-        state.shaped_text.remove(&node);
-        state.shaped_text_keys.remove(&node);
-        state.shaped_text_atlas_keys.remove(&node);
-        if let Some(mut live) = state.live_node_mut(node) {
-            live.mark_local(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+        if let Some(text_state) = world.get_component_mut::<UITextState>(node) {
+            text_state.shaped = None;
+            text_state.measure_key = None;
+            text_state.atlas_key = None;
         }
+        state.mark_local(world, node, DirtyFlags::PAINT_DIRTY);
     }
 }
 
 pub(super) fn install_context(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    root: u32,
+    root: Entity,
     run_index: usize,
     revision: u64,
     context_layout: Rect,
     mut formatted: FormattedContext,
 ) {
-    discard_context_run(state, root, run_index);
+    discard_context_run(world, state, root, run_index);
     let mut nodes: Vec<_> = formatted
         .node_boxes
         .keys()
@@ -94,9 +95,7 @@ pub(super) fn install_context(
     nodes.dedup();
     for &node in &nodes {
         state.placements.invalidate(node);
-        if let Some(mut live) = state.live_node_mut(node) {
-            live.mark_local(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
-        }
+        state.mark_local(world, node, DirtyFlags::PAINT_DIRTY);
     }
     state.inline_layout.installed.insert(
         (root, run_index),
@@ -127,20 +126,28 @@ pub(super) fn install_context(
     }
 
     let global_boxes = formatted.node_boxes.clone();
-    for (node, global) in &global_boxes {
-        if *node == root {
-            continue;
-        }
-        let parent_origin = inline_parent_origin(state, root, *node, &global_boxes);
-        state.inline_layout.node_boxes.insert(
-            *node,
-            Rect {
-                x: global.x - parent_origin[0],
-                y: global.y - parent_origin[1],
-                width: global.width,
-                height: global.height,
-            },
-        );
+    let local_boxes: Vec<(Entity, Rect)> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        global_boxes
+            .iter()
+            .filter(|&(&node, _)| node != root)
+            .map(|(&node, global)| {
+                let parent_origin = inline_parent_origin(view, state, root, node, &global_boxes);
+                (
+                    node,
+                    Rect {
+                        x: global.x - parent_origin[0],
+                        y: global.y - parent_origin[1],
+                        width: global.width,
+                        height: global.height,
+                    },
+                )
+            })
+            .collect()
+    };
+    for (node, rect) in local_boxes {
+        state.inline_layout.node_boxes.insert(node, rect);
     }
 
     for (node, fragments) in formatted.fragments {
@@ -164,8 +171,6 @@ pub(super) fn install_context(
         );
     }
 
-    // A generated box's fragments are relative to its element's box, except
-    // the context root's, which stay in the root's own space as its shape does.
     for ((owner, slot), fragments) in formatted.generated_fragments {
         let origin = if owner == root {
             [0.0, 0.0]
@@ -188,36 +193,47 @@ pub(super) fn install_context(
         );
     }
 
-    // The context root is the block container these lines belong to, so it is
-    // the one whose `text-overflow` every shape in it was cut with.
-    let root_style = state.style(root);
-    let overflow =
-        super::super::layout::line_overflow(root_style.text_overflow, root_style.overflow().x, context_layout.width);
-    // The base direction is the block container's too: it is what the lines of
-    // this context were shaped under, whatever direction a span inside states.
-    let direction = super::super::layout::text_direction(state.style(root));
-    for (node, mut shape) in formatted.shapes {
-        let Some(global_box) = global_boxes.get(&node) else {
-            continue;
-        };
-        if node != root {
-            translate_shape(&mut shape, -global_box.x, -global_box.y);
-        }
-        shape.width = global_box.width;
-        shape.height = global_box.height;
-        let text = state.text_at(node).unwrap_or_default();
-        let style = state.style(node);
-        let key = super::super::layout::text_measure_key(
-            node,
-            super::super::layout::width_bucket(context_layout.width),
-            text,
-            style,
-            state.view().line_height(style, style.font_size),
-            direction,
-            overflow,
+    let shape_writes: Vec<(Entity, acacia_text::ShapedText, crate::canvas_state::TextMeasureKey)> = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let root_style = view.style(root);
+        let overflow = super::super::layout::line_overflow(
+            root_style.text_overflow,
+            root_style.overflow().x,
+            context_layout.width,
         );
-        state.shaped_text.insert(node, shape);
-        state.shaped_text_keys.insert(node, key);
-        state.shaped_text_atlas_keys.remove(&node);
+        let direction = super::super::layout::text_direction(root_style);
+        formatted
+            .shapes
+            .into_iter()
+            .filter_map(|(node, mut shape)| {
+                let global_box = global_boxes.get(&node)?;
+                if node != root {
+                    translate_shape(&mut shape, -global_box.x, -global_box.y);
+                }
+                shape.width = global_box.width;
+                shape.height = global_box.height;
+                let text = view.text(node).unwrap_or_default();
+                let style = view.style(node);
+                let key = super::super::layout::text_measure_key(
+                    node,
+                    super::super::layout::width_bucket(context_layout.width),
+                    text,
+                    style,
+                    view.line_height(style, style.font_size),
+                    direction,
+                    overflow,
+                );
+                Some((node, shape, key))
+            })
+            .collect()
+    };
+    let mut text_states = world.component_view_mut::<UITextState>();
+    for (node, shape, key) in shape_writes {
+        if let Some(text_state) = text_states.get_mut(node) {
+            text_state.shaped = Some(shape);
+            text_state.measure_key = Some(key);
+            text_state.atlas_key = None;
+        }
     }
 }

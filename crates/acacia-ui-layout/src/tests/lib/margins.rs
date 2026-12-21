@@ -11,7 +11,7 @@ fn block_margins(top: f32, bottom: f32) -> Sides<LengthPercentageAuto> {
 
 /// A block-level box with `style`.
 fn flow_box(tree: &mut LayoutTree, dom: u32, style: ComputedStyle) -> taffy::NodeId {
-    tree.add_node(
+    tree.add_test_node(
         computed_to_taffy(&ComputedStyle {
             display: Display::Block,
             ..style
@@ -280,7 +280,7 @@ fn floats_inline_blocks_and_positioned_boxes_hold_their_childs_margin() {
         let label = format!("{:?} {:?} {:?}", style.display, style.float, style.position);
         let mut tree = LayoutTree::new();
         let root = new_root(&mut tree);
-        let container = tree.add_node(computed_to_taffy(&style), 1);
+        let container = tree.add_test_node(computed_to_taffy(&style), 1);
         let child = spaced(&mut tree, 2, 10.0, 0.0);
         tree.set_children(container, &[child]);
         lay_out_root(&mut tree, root, &[container]);

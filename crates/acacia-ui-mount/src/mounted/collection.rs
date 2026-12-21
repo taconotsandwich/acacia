@@ -1,21 +1,17 @@
 //! What a mounted instance holds for each collection its document projects.
 //!
-//! A collection is a list of records with stable keys. The store here is the
-//! whole of that: an ordered list per collection, plus the copies of the item
-//! template each record is currently projected through. Nothing here decides
-//! whether a change is allowed -- that is checked before any of it is applied,
-//! so a store that exists is a store that agrees with the tree beside it.
+//! A collection is a list of records with stable keys. Each visible record is
+//! materialized as a live ECS element/text subtree under its collection view
+//! entity and despawned when the record leaves the mounted window.
 
-use super::compiled::UICollectionView;
+use acacia_core::Entity;
 use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 
+use super::compiled::UICollectionView;
 use super::{MountedUIInstance, UISelectionKey};
 use crate::presentation::UIBindingValue;
 
 /// One record of a collection.
-///
-/// The key is carried beside the fields rather than being one of them, so a
-/// record's identity never depends on a value a caller may rewrite.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UICollectionRecord {
     /// What names this record, for as long as it is in the collection.
@@ -52,115 +48,65 @@ impl UICollectionRecord {
 }
 
 /// One change to one collection.
-///
-/// A diff is a batch of these. The batch is checked as a whole against what
-/// the collection holds, and only then applied, so a change that names a
-/// record the batch removed earlier is refused rather than half-applied.
 #[derive(Clone, Debug, PartialEq)]
 pub enum UICollectionChange {
     /// Insert a new record after `after`, or at the start when it names none.
     Insert {
-        /// The sibling to insert after.
         after: Option<UISelectionKey>,
-        /// The record to insert.
         record: UICollectionRecord,
     },
-    /// Replace some fields of an existing record. Fields it does not name keep
-    /// what they held.
+    /// Replace some fields of an existing record.
     Update {
-        /// The record to update.
         key: UISelectionKey,
-        /// The field values to write.
         fields: Vec<(UICollectionFieldId, UIBindingValue)>,
     },
     /// Move an existing record after `after`, or to the start.
     Move {
-        /// The record to move.
         key: UISelectionKey,
-        /// The sibling to move it after.
         after: Option<UISelectionKey>,
     },
     /// Remove an existing record.
-    Remove {
-        /// The record to remove.
-        key: UISelectionKey,
-    },
+    Remove { key: UISelectionKey },
     /// Remove every record.
     Clear,
 }
 
-/// One collection's records and the copies projecting them.
+/// One collection's records.
 #[derive(Clone, Debug, Default)]
 pub struct UICollectionState {
     /// The records, in the order they are projected.
     pub records: Vec<UICollectionRecord>,
 }
 
-/// An opaque, detached copy of an item template parked in a collection view's pool.
-///
-/// External callers cannot construct, inspect, or mutate a parked copy; only
-/// `mounted` may release an attached item into one or reattach it through
-/// [`super::LiveNode`].
-///
-/// ```compile_fail
-/// use acacia_ui_mount::mounted::collection::PooledCopy;
-///
-/// let _ = PooledCopy {
-///     mount: 0,
-///     view: 0,
-///     template: 0,
-///     root: 0,
-///     length: 0,
-///     generation: 0,
-///     scaffold_epoch: 0,
-///     hints: Vec::new(),
-/// };
-/// ```
-///
-/// ```compile_fail
-/// use acacia_ui_mount::mounted::collection::PooledCopy;
-///
-/// fn duplicate(copy: &PooledCopy) -> PooledCopy {
-///     copy.clone()
-/// }
-/// ```
-#[derive(Debug)]
-pub struct PooledCopy {
-    pub(super) mount: u64,
-    pub(super) view: usize,
-    pub(super) template: u32,
-    pub(super) root: u32,
-    pub(super) length: u32,
-    pub(super) generation: u32,
-    pub(super) scaffold_epoch: u64,
-    pub(super) hints: Vec<(u32, u32)>,
-    pub(super) default_summaries: Vec<(u32, u32)>,
-}
-
-/// One copy of an item template, attached and live.
+/// One materialized ECS subtree of an item template, attached and live.
 #[derive(Debug)]
 pub(crate) struct ProjectedItem {
-    pub(crate) generation: u32,
-    /// The first node index of the copy, which is its root.
-    pub(crate) root: u32,
-    /// How many nodes the copy holds, so the copy's node `n` of the template
-    /// is `root + n`.
-    pub(crate) length: u32,
-    /// What each of the template's bindings last wrote through this copy, in
-    /// the template's binding order. A copy taken for another record has to
-    /// know what the previous one left on it: a bound class is worn until the
-    /// binding that put it there takes it off.
+    /// The root entity of this item subtree.
+    pub(crate) root: Entity,
+    /// Every spawned ECS entity in this item subtree, indexed by template node
+    /// offset (`nodes[0]` is `root`).
+    pub(crate) nodes: Vec<Entity>,
+    /// What each of the template's bindings last wrote through this item, in
+    /// the template's binding order.
     pub(crate) bound: Vec<Option<UIBindingValue>>,
 }
 
 impl ProjectedItem {
-    /// Whether `node` is one of this copy's nodes.
-    pub(crate) fn holds(&self, node: u32) -> bool {
-        node >= self.root && node - self.root < self.length
+    /// Whether `entity` is one of this item's spawned entities.
+    pub(crate) fn holds(&self, entity: Entity) -> bool {
+        self.nodes.contains(&entity)
+    }
+
+    /// Template offset of `entity` within this item, if it belongs to it.
+    pub(crate) fn offset_of(&self, entity: Entity) -> Option<u32> {
+        self.nodes
+            .iter()
+            .position(|&known| known == entity)
+            .map(|pos| pos as u32)
     }
 }
 
-/// The copies one view projects through, and which record holds each.
+/// The projected items one view holds, and which record owns each.
 #[derive(Debug, Default)]
 pub(crate) struct UIProjection {
     pub(crate) expanded: Vec<UISelectionKey>,
@@ -168,10 +114,8 @@ pub(crate) struct UIProjection {
     pub(crate) table_width: f32,
     pub(crate) selection_anchor: Option<UISelectionKey>,
     pub(crate) rows: super::virtual_list::VirtualRows,
-    /// Attached copies in projected order, each paired with its record key.
+    /// Attached ECS item subtrees in projected order, paired with record key.
     pub(crate) mounted: Vec<(UISelectionKey, ProjectedItem)>,
-    /// Detached copies parked for reuse by this view's template.
-    pool: Vec<PooledCopy>,
 }
 
 impl UIProjection {
@@ -179,26 +123,9 @@ impl UIProjection {
     pub(crate) fn item_of(&self, key: &UISelectionKey) -> Option<usize> {
         self.mounted.iter().position(|(known, _)| known == key)
     }
-
-    pub(super) fn push_pooled(&mut self, copy: PooledCopy) {
-        self.pool.push(copy);
-    }
-
-    pub(super) fn pop_pooled(&mut self) -> Option<PooledCopy> {
-        self.pool.pop()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn total_copies(&self) -> usize {
-        self.mounted.len() + self.pool.len()
-    }
 }
 
 /// Every collection a mounted instance holds, and every view projecting one.
-///
-/// The tables are sized from the document at mount, so a collection the
-/// document does not project is not here and a write naming it is refused for
-/// naming nothing rather than quietly stored.
 #[derive(Debug, Default)]
 pub struct UICollections {
     /// One entry per collection the document projects, in document order.
@@ -239,12 +166,12 @@ impl UICollections {
             .map(|(_, state)| state)
     }
 
-    /// The copies this view projects through.
+    /// The items this view projects through.
     pub(crate) fn projection_mut(&mut self, view: usize) -> Option<&mut UIProjection> {
         self.projections.get_mut(view)
     }
 
-    /// The copies the view at `view` projects through.
+    /// The items the view at `view` projects through.
     pub(crate) fn projection(&self, view: usize) -> Option<&UIProjection> {
         self.projections.get(view)
     }
@@ -257,12 +184,12 @@ impl MountedUIInstance {
         self.collections.get(collection).map(|state| state.records.as_slice())
     }
 
-    /// The range-selection anchor stored for the collection view at `view`, when set.
+    /// The range-selection anchor stored for the collection view at `view`.
     pub fn selection_anchor(&self, view: usize) -> Option<&UISelectionKey> {
         self.collections.projection(view)?.selection_anchor.as_ref()
     }
 
-    /// Set or clear the range-selection anchor stored for the collection view at `view`.
+    /// Set or clear the range-selection anchor stored for the collection view.
     pub fn set_selection_anchor(&mut self, view: usize, key: Option<UISelectionKey>) {
         if let Some(projection) = self.collections.projection_mut(view) {
             projection.selection_anchor = key;

@@ -4,9 +4,12 @@ use acacia_editor_ui::platform::{EditorPlatform, PlatformRequest};
 pub(super) fn is_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    document
-        .view()
-        .is_open_popup(document.resolve(document.element_handle(popup).unwrap()).unwrap())
+    let node = document
+        .resolve(&app.world, document.element_handle(&app.world, popup).unwrap())
+        .unwrap();
+    acacia_ui_mount::UIWorldViews::new(&app.world)
+        .tree(document)
+        .is_open_popup(node)
 }
 
 pub(super) fn hover(app: &mut App, point: [f32; 2]) {
@@ -34,7 +37,7 @@ pub(super) fn quit_requested(app: &App) -> bool {
     })
 }
 
-pub(super) fn focused(app: &App, entity: acacia_core::Entity) -> Option<u32> {
+pub(super) fn focused(app: &App, entity: acacia_core::Entity) -> Option<acacia_core::Entity> {
     app.world
         .resource::<UIDocumentStore>()
         .get(entity)
@@ -233,7 +236,7 @@ fn closing_a_menu_gives_focus_back_and_its_items_keep_working() {
     let input = activity::source(&app, entity, "console-command");
     app.world
         .resource_mut::<acacia_ui_script::UIPresentationCommands>()
-        .focus(input.element);
+        .focus(input.node);
     run_until_idle(&mut app);
     assert_eq!(focused(&app, entity), Some(input.node));
     menus::open(&mut app, entity, "menu-edit");

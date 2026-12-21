@@ -15,7 +15,7 @@ use acacia_ecs::{Resource, World};
 use acacia_events::EngineEventQueue;
 use acacia_loader::Handle;
 use acacia_text::{TextEditKeys, TextFieldOp};
-use acacia_ui_api::{UIActionModifiers, UIElementId, UIFocusDirection};
+use acacia_ui_api::{UIActionModifiers, UIFocusDirection};
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_mount::action_events::{UIActionSink, UIActionSource};
@@ -23,6 +23,7 @@ use acacia_ui_mount::canvas::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, register_canvas_components,
 };
 use acacia_ui_mount::canvas_state::UIDocumentAssets;
+use acacia_ui_mount::ecs_dom::UIWorldViews;
 use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
 use acacia_ui_mount::systems::controls::{field_edit, field_variant};
@@ -31,6 +32,8 @@ use acacia_ui_mount::systems::focus::{
 };
 use acacia_ui_mount::systems::{push_text_changed, push_ui_event};
 use acacia_window::{TextInputPurpose, WindowId, WindowState, Windows};
+
+use super::with_optional_resource;
 
 /// Bottom inset (in layout pixels) reserved when the modal fallback OSK is active.
 pub const OSK_KEYBOARD_INSET_HEIGHT: f32 = 220.0;
@@ -50,7 +53,7 @@ const SYMBOL_BANK: &[char] = &[
 #[derive(Clone, Copy, Debug)]
 struct SavedFocus {
     canvas: Entity,
-    element: UIElementId,
+    element: Entity,
 }
 
 #[derive(Clone, Debug)]
@@ -58,7 +61,7 @@ struct ActiveOskSession {
     canvas: Entity,
     doc_id: AssetId,
     target_canvas: Entity,
-    target_element: UIElementId,
+    target_element: Entity,
     saved_focus: Option<SavedFocus>,
     previous_windows_inset: Option<f32>,
     previous_primary_inset: Option<f32>,
@@ -66,7 +69,7 @@ struct ActiveOskSession {
     draft: String,
     shift: bool,
     symbols: bool,
-    alpha_slots: Vec<(u32, String)>,
+    alpha_slots: Vec<(Entity, String)>,
 }
 
 /// Manages active per-window modal on-screen keyboard sessions.
@@ -117,8 +120,7 @@ pub fn open_for_field(
     world: &mut World,
     window: WindowId,
     target_canvas: Entity,
-    target_element: UIElementId,
-    target_node: u32,
+    target_element: Entity,
     purpose: TextInputPurpose,
 ) {
     if world
@@ -132,7 +134,7 @@ pub fn open_for_field(
         .and_then(|store| {
             store
                 .get(target_canvas)
-                .and_then(|state| state.direct_text_content(target_node))
+                .and_then(|state| state.direct_text_content(world, target_element))
         })
         .unwrap_or_default();
 
@@ -179,7 +181,7 @@ pub fn open_for_field(
     };
     let osk_canvas = world.spawn();
     world.insert(osk_canvas, ui_canvas);
-    let mounted = build_canvas_state_from_doc(&doc, None, build_cfg);
+    let mounted = build_canvas_state_from_doc(world, osk_canvas, &doc, None, build_cfg);
     world.resource_mut::<UIDocumentStore>().insert(osk_canvas, mounted);
 
     let saved_focus = capture_and_blur_window_focus(world, window, Some(osk_canvas));
@@ -303,9 +305,7 @@ fn close_session(world: &mut World, window: WindowId, commit: bool) {
         session.previous_windows_inset,
         session.previous_primary_inset,
     );
-    if let Some(store) = world.get_resource_mut::<UIDocumentStore>() {
-        store.remove(session.canvas);
-    }
+    UIDocumentStore::unmount(world, session.canvas);
     if let Some(assets) = world.get_resource_mut::<UIDocumentAssets>() {
         assets.remove(session.doc_id);
     }
@@ -366,7 +366,7 @@ fn capture_and_blur_window_focus(
         let store = world.get_resource::<UIDocumentStore>()?;
         store.iter().find_map(|(&entity, state)| {
             if state.target_window == window && Some(entity) != exclude_canvas {
-                state.focused_node.map(|node| (entity, state.identify(node)))
+                state.focused_node.map(|node| (entity, node))
             } else {
                 None
             }
@@ -380,71 +380,73 @@ fn capture_and_blur_window_focus(
 }
 
 fn clear_canvas_focus(world: &mut World, window: WindowId, canvas: Entity) {
-    let resources = world.resources();
-    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
-        return;
-    };
-    let Some(state) = store.get_mut(canvas) else {
-        return;
-    };
-    let Some(previous) = seat_focus(state, None, UIFocusModality::Programmatic) else {
-        return;
-    };
-    let mut stream_queue = resources.borrow_mut::<EngineEventQueue>();
-    let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
-    flush_field_commit(state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
-    push_focus_change(
-        state,
-        stream.as_mut(),
-        canvas,
-        window,
-        UIActionModifiers::EMPTY,
-        previous.map(|node| UIActionSource::new(state, node)),
-        None,
-    );
-    if let Some(mut root) = state.live_node_mut(state.root()) {
-        root.mark_dirty(DirtyFlags::STYLE_DIRTY);
-    }
+    with_optional_resource::<EngineEventQueue, _>(world, |world, queue| {
+        UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+            let Some(previous) = seat_focus(world, state, None, UIFocusModality::Programmatic) else {
+                return;
+            };
+            let mut stream = queue.map(UIActionSink::new);
+            flush_field_commit(world, state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
+            push_focus_change(
+                world,
+                state,
+                stream.as_mut(),
+                canvas,
+                window,
+                UIActionModifiers::EMPTY,
+                previous.map(|node| UIActionSource::new(world, state, node)),
+                None,
+            );
+            state.mark_dirty_slot(world, state.root(), DirtyFlags::STYLE_DIRTY);
+        });
+    });
 }
 
 fn restore_saved_focus(world: &mut World, window: WindowId, saved: SavedFocus) {
-    let resources = world.resources();
-    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
-        return;
-    };
-    let Some(state) = store.get_mut(saved.canvas) else {
-        return;
-    };
-    let Ok(node) = state.resolve(saved.element) else {
-        return;
-    };
-    if !(is_focusable(state.view(), node) && may_take(state.view(), Some(node))) {
-        return;
-    }
-    let Some(previous) = seat_focus(state, Some(node), UIFocusModality::Programmatic) else {
-        return;
-    };
-    let mut stream_queue = resources.borrow_mut::<EngineEventQueue>();
-    let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
-    flush_field_commit(state, stream.as_mut(), saved.canvas, window, UIActionModifiers::EMPTY);
-    push_focus_change(
-        state,
-        stream.as_mut(),
-        saved.canvas,
-        window,
-        UIActionModifiers::EMPTY,
-        previous.map(|prev| UIActionSource::new(state, prev)),
-        Some(UIActionSource::new(state, node)),
-    );
-    if let Some(mut live) = state.live_node_mut(node) {
-        live.mark_dirty(DirtyFlags::STYLE_DIRTY);
-    }
+    with_optional_resource::<EngineEventQueue, _>(world, |world, queue| {
+        UIDocumentStore::with_instance_mut(world, saved.canvas, |world, state| {
+            let Ok(node) = state.resolve(world, saved.element) else {
+                return;
+            };
+            let can_focus = {
+                let views = UIWorldViews::new(world);
+                let view = views.tree(state);
+                is_focusable(view, node) && may_take(view, Some(node))
+            };
+            if !can_focus {
+                return;
+            }
+            let Some(previous) = seat_focus(world, state, Some(node), UIFocusModality::Programmatic) else {
+                return;
+            };
+            let mut stream = queue.map(UIActionSink::new);
+            flush_field_commit(
+                world,
+                state,
+                stream.as_mut(),
+                saved.canvas,
+                window,
+                UIActionModifiers::EMPTY,
+            );
+            push_focus_change(
+                world,
+                state,
+                stream.as_mut(),
+                saved.canvas,
+                window,
+                UIActionModifiers::EMPTY,
+                previous.map(|prev| UIActionSource::new(world, state, prev)),
+                Some(UIActionSource::new(world, state, node)),
+            );
+            state.mark_dirty_slot(world, node, DirtyFlags::STYLE_DIRTY);
+        });
+    });
 }
 
-fn find_default_focus(state: &MountedUIInstance) -> Option<u32> {
-    let view = state.view();
-    for live in view.live_nodes() {
-        let node = live.index();
+fn find_default_focus(world: &World, state: &MountedUIInstance) -> Option<Entity> {
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    for node in view.pre_order() {
         let autofocus = view
             .value(node, "autofocus")
             .is_some_and(|v| !v.eq_ignore_ascii_case("false"));
@@ -452,115 +454,121 @@ fn find_default_focus(state: &MountedUIInstance) -> Option<u32> {
             return Some(node);
         }
     }
-    focus_step(state, UIFocusDirection::Next).filter(|&n| is_focusable(view, n) && may_take(view, Some(n)))
+    focus_step(world, state, UIFocusDirection::Next).filter(|&n| is_focusable(view, n) && may_take(view, Some(n)))
 }
 
 fn seat_initial_focus(world: &mut World, window: WindowId, canvas: Entity) -> bool {
-    let resources = world.resources();
-    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
-        return false;
-    };
-    let Some(state) = store.get_mut(canvas) else {
-        return false;
-    };
-    if let Some(current) = state.focused_node
-        && is_focusable(state.view(), current)
-    {
-        return true;
-    }
-    let Some(target) = find_default_focus(state) else {
-        return false;
-    };
-    let Some(previous) = seat_focus(state, Some(target), UIFocusModality::Programmatic) else {
-        return false;
-    };
-    let mut stream_queue = resources.borrow_mut::<EngineEventQueue>();
-    let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
-    flush_field_commit(state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
-    push_focus_change(
-        state,
-        stream.as_mut(),
-        canvas,
-        window,
-        UIActionModifiers::EMPTY,
-        previous.map(|prev| UIActionSource::new(state, prev)),
-        Some(UIActionSource::new(state, target)),
-    );
-    if let Some(mut live) = state.live_node_mut(target) {
-        live.mark_dirty(DirtyFlags::STYLE_DIRTY);
-    }
-    true
+    with_optional_resource::<EngineEventQueue, _>(world, |world, queue| {
+        UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+            if let Some(current) = state.focused_node {
+                let views = UIWorldViews::new(world);
+                if is_focusable(views.tree(state), current) {
+                    return true;
+                }
+            }
+            let Some(target) = find_default_focus(world, state) else {
+                return false;
+            };
+            let Some(previous) = seat_focus(world, state, Some(target), UIFocusModality::Programmatic) else {
+                return false;
+            };
+            let mut stream = queue.map(UIActionSink::new);
+            flush_field_commit(world, state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
+            push_focus_change(
+                world,
+                state,
+                stream.as_mut(),
+                canvas,
+                window,
+                UIActionModifiers::EMPTY,
+                previous.map(|prev| UIActionSource::new(world, state, prev)),
+                Some(UIActionSource::new(world, state, target)),
+            );
+            state.mark_dirty_slot(world, target, DirtyFlags::STYLE_DIRTY);
+            true
+        })
+        .unwrap_or(false)
+    })
 }
 
 fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveOskSession) {
-    let resources = world.resources();
-    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
-        return;
-    };
-    let Some(state) = store.get_mut(session.target_canvas) else {
-        return;
-    };
-    let Ok(control) = state.resolve(session.target_element) else {
-        return;
-    };
+    with_optional_resource::<EngineEventQueue, _>(world, |world, queue| {
+        UIDocumentStore::with_instance_mut(world, session.target_canvas, |world, state| {
+            let Ok(control) = state.resolve(world, session.target_element) else {
+                return;
+            };
 
-    field_edit::apply_op(state, control, TextFieldOp::SelectAll);
-    let committed = if session.draft.is_empty() {
-        field_edit::edit(
-            state,
-            control,
-            TextFieldOp::Keys(TextEditKeys {
-                backspace: true,
-                ..Default::default()
-            }),
-        )
-        .unwrap_or_default()
-    } else {
-        field_edit::edit(state, control, TextFieldOp::Commit(&session.draft)).unwrap_or_else(|| session.draft.clone())
-    };
-    if field_variant::is_numeric(state.view(), control) {
-        field_variant::finish_number(state, control);
-    }
+            field_edit::apply_op(world, state, control, TextFieldOp::SelectAll);
+            let committed = if session.draft.is_empty() {
+                field_edit::edit(
+                    world,
+                    state,
+                    control,
+                    TextFieldOp::Keys(TextEditKeys {
+                        backspace: true,
+                        ..Default::default()
+                    }),
+                )
+                .unwrap_or_default()
+            } else {
+                field_edit::edit(world, state, control, TextFieldOp::Commit(&session.draft))
+                    .unwrap_or_else(|| session.draft.clone())
+            };
+            let is_numeric = {
+                let views = UIWorldViews::new(world);
+                field_variant::is_numeric(views.tree(state), control)
+            };
+            if is_numeric {
+                field_variant::finish_number(world, state, control);
+            }
 
-    let final_text = state.direct_text_content(control).unwrap_or(committed);
-    let mut stream_queue = resources.borrow_mut::<EngineEventQueue>();
-    let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
-    if let Some(sink) = stream.as_mut() {
-        let source = UIActionSource::new(state, control);
-        acacia_ui_mount::systems::push_text_input(
-            state,
-            sink,
-            session.target_canvas,
-            source.clone(),
-            window,
-            UIActionModifiers::EMPTY,
-            &final_text,
-        );
-        push_text_changed(
-            state,
-            sink,
-            session.target_canvas,
-            source,
-            window,
-            UIActionModifiers::EMPTY,
-            &final_text,
-        );
-    }
-    field_edit::sync_committed_baseline(state, control);
-    push_ui_event(
-        state,
-        stream.as_mut(),
-        session.target_canvas,
-        UIActionSource::new(state, control),
-        window,
-        acacia_ui_api::UIEventId::Submit.at(acacia_ui_api::UIEventPhase::End),
-        UIActionModifiers::EMPTY,
-        acacia_ui_api::UIActionPayloadData::Command(acacia_ui_api::UIActionCommand {
-            action: acacia_ui_mount::action_id_for_node(state.dom(), control)
-                .unwrap_or(acacia_ui_api::UIActionId::NONE),
-            argument: acacia_ui_api::UIOptionValue::none(),
-        }),
-    );
+            let final_text = state.direct_text_content(world, control).unwrap_or(committed);
+            let mut stream = queue.map(UIActionSink::new);
+            if let Some(sink) = stream.as_mut() {
+                let source = UIActionSource::new(world, state, control);
+                acacia_ui_mount::systems::push_text_input(
+                    world,
+                    state,
+                    sink,
+                    session.target_canvas,
+                    source.clone(),
+                    window,
+                    UIActionModifiers::EMPTY,
+                    &final_text,
+                );
+                push_text_changed(
+                    world,
+                    state,
+                    sink,
+                    session.target_canvas,
+                    source,
+                    window,
+                    UIActionModifiers::EMPTY,
+                    &final_text,
+                );
+            }
+            field_edit::sync_committed_baseline(world, state, control);
+            let action = {
+                let views = UIWorldViews::new(world);
+                acacia_ui_mount::action_id_for_node(views.tree(state), control)
+                    .unwrap_or(acacia_ui_api::UIActionId::NONE)
+            };
+            push_ui_event(
+                world,
+                state,
+                stream.as_mut(),
+                session.target_canvas,
+                UIActionSource::new(world, state, control),
+                window,
+                acacia_ui_api::UIEventId::Submit.at(acacia_ui_api::UIEventPhase::End),
+                UIActionModifiers::EMPTY,
+                acacia_ui_api::UIActionPayloadData::Command(acacia_ui_api::UIActionCommand {
+                    action,
+                    argument: acacia_ui_api::UIOptionValue::none(),
+                }),
+            );
+        });
+    });
 }
 
 fn sync_draft_preview(world: &mut World, window: WindowId) {
@@ -578,21 +586,14 @@ fn sync_draft_preview(world: &mut World, window: WindowId) {
     }) else {
         return;
     };
-    let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
-        return;
-    };
-    let Some(state) = store.get_mut(canvas) else {
-        return;
-    };
-    let Some(draft_idx) = state.dom().query_selector("#osk-draft") else {
-        return;
-    };
-    if let Some(mut node) = state.live_node_mut(draft_idx) {
-        let _ = node.write_text(&preview_text);
-    }
+    UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+        if let Some(draft_idx) = state.query_selector(world, "#osk-draft") {
+            let _ = state.write_text_slot(world, draft_idx, &preview_text);
+        }
+    });
 }
 
-fn collect_alpha_slots(world: &World, canvas: Entity) -> Vec<(u32, String)> {
+fn collect_alpha_slots(world: &World, canvas: Entity) -> Vec<(Entity, String)> {
     let Some(store) = world.get_resource::<UIDocumentStore>() else {
         return Vec::new();
     };
@@ -600,9 +601,9 @@ fn collect_alpha_slots(world: &World, canvas: Entity) -> Vec<(u32, String)> {
         return Vec::new();
     };
     let mut slots = Vec::new();
-    let view = state.view();
-    for live in view.live_nodes() {
-        let node_idx = live.index();
+    let views = UIWorldViews::new(world);
+    let view = views.tree(state);
+    for node_idx in view.pre_order() {
         if let Some(key) = view.value(node_idx, "acacia-osk-key")
             && let Some(suffix) = key.strip_prefix("char:")
             && suffix.len() == 1
@@ -621,33 +622,31 @@ fn apply_key_mode_labels(world: &mut World, window: WindowId, shift: bool, symbo
     else {
         return;
     };
-    let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
-        return;
-    };
-    let Some(state) = store.get_mut(canvas) else {
-        return;
-    };
-
     let label = if symbols { "ABC" } else { "123" };
-    state.for_each_live_node_mut(|mut node| {
-        if node.node().tag == "button" && node.view().value(node.index(), "acacia-osk-key") == Some("symbols") {
-            let _ = node.write_text(label);
+    UIDocumentStore::with_instance_mut(world, canvas, |world, state| {
+        let symbol_buttons: Vec<Entity> = {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            view.pre_order()
+                .filter(|&node| view.tag(node) == "button" && view.value(node, "acacia-osk-key") == Some("symbols"))
+                .collect()
+        };
+        for button in symbol_buttons {
+            let _ = state.write_text_slot(world, button, label);
+        }
+        for (slot_pos, &(node_idx, ref base)) in alpha_slots.iter().enumerate() {
+            let next_ch = if symbols {
+                SYMBOL_BANK[slot_pos % SYMBOL_BANK.len()].to_string()
+            } else if shift {
+                base.to_ascii_uppercase()
+            } else {
+                base.to_ascii_lowercase()
+            };
+            let next_key = format!("char:{next_ch}");
+            state.set_value_slot(world, node_idx, "acacia-osk-key", &next_key);
+            let _ = state.write_text_slot(world, node_idx, &next_ch);
         }
     });
-    for (slot_pos, (node_idx, base)) in alpha_slots.iter().enumerate() {
-        let next_ch = if symbols {
-            SYMBOL_BANK[slot_pos % SYMBOL_BANK.len()].to_string()
-        } else if shift {
-            base.to_ascii_uppercase()
-        } else {
-            base.to_ascii_lowercase()
-        };
-        let next_key = format!("char:{next_ch}");
-        if let Some(mut node) = state.live_node_mut(*node_idx) {
-            node.set_value("acacia-osk-key", &next_key);
-            let _ = node.write_text(&next_ch);
-        }
-    }
 }
 
 fn template_bytes_for_purpose(purpose: TextInputPurpose) -> &'static [u8] {

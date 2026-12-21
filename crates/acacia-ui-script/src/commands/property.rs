@@ -1,18 +1,21 @@
-use super::UIPresentationCommands;
+use acacia_core::Entity;
+use acacia_events::entity_to_u64;
 use acacia_ui_api::{
-    UICommandId, UICommandTargetProperty, UICommandTargetValue, UIElementId, UIPresentationCommandData, UIPropertyId,
+    UICommandId, UICommandTargetProperty, UICommandTargetValue, UIPresentationCommandData, UIPropertyId,
     UIPropertyValue,
 };
 
+use super::UIPresentationCommands;
+
 impl UIPresentationCommands {
     /// Read one control property of an element.
-    pub(super) fn get_control(&mut self, element: UIElementId, property: UIPropertyId) -> UICommandId {
+    pub(super) fn get_control(&mut self, element: Entity, property: UIPropertyId) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
             UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
                 command,
-                element,
+                element: entity_to_u64(element),
                 property,
             }),
         )
@@ -21,7 +24,7 @@ impl UIPresentationCommands {
     /// Write one control property of an element.
     pub(super) fn set_control(
         &mut self,
-        element: UIElementId,
+        element: Entity,
         property: UIPropertyId,
         value: UIPropertyValue,
     ) -> UICommandId {
@@ -30,7 +33,7 @@ impl UIPresentationCommands {
             command,
             UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command,
-                element,
+                element: entity_to_u64(element),
                 property,
                 value,
             }),
@@ -38,13 +41,13 @@ impl UIPresentationCommands {
     }
 
     /// Hand one control property of an element back to what it would be unwritten.
-    pub(super) fn clear_control(&mut self, element: UIElementId, property: UIPropertyId) -> UICommandId {
+    pub(super) fn clear_control(&mut self, element: Entity, property: UIPropertyId) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
             UIPresentationCommandData::ClearControlProperty(UICommandTargetProperty {
                 command,
-                element,
+                element: entity_to_u64(element),
                 property,
             }),
         )

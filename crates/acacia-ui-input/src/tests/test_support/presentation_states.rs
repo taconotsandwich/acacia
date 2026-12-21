@@ -26,7 +26,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [20.0, 12.0], &["LeftButton"]);
     pointer_frame(&mut world, [20.0, 12.0], &[]);
     assert!(
-        is_green(canvas(&world, entity).style(field)),
+        is_green(&canvas(&world, entity).style(&world, field)),
         "a control that takes typing advertises its focus however it arrived"
     );
 
@@ -34,11 +34,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [100.0, 12.0], &[]);
     let styles = canvas(&world, entity);
     assert!(
-        styles.style(slider).color.b > 0.99,
+        styles.style(&world, slider).color.b > 0.99,
         "a control the pointer focused holds the focus without advertising it"
     );
     assert!(
-        is_red(styles.style(field)),
+        is_red(&styles.style(&world, field)),
         "the control that lost the focus stopped advertising it"
     );
 }
@@ -53,12 +53,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 </style></head><body><div id="wrap"><input id="f"></input></div><div id="away" tabindex="-1"></div></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 100);
     let wrap = node_index(&world, entity, "#wrap");
-    assert!(is_red(canvas(&world, entity).style(wrap)));
+    assert!(is_red(&canvas(&world, entity).style(&world, wrap)));
 
     pointer_frame(&mut world, [20.0, 12.0], &["LeftButton"]);
     pointer_frame(&mut world, [20.0, 12.0], &[]);
     assert!(
-        is_green(canvas(&world, entity).style(wrap)),
+        is_green(&canvas(&world, entity).style(&world, wrap)),
         "the focus is inside the wrapper"
     );
 
@@ -66,7 +66,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [130.0, 12.0], &["LeftButton"]);
     pointer_frame(&mut world, [130.0, 12.0], &[]);
     assert!(
-        is_red(canvas(&world, entity).style(wrap)),
+        is_red(&canvas(&world, entity).style(&world, wrap)),
         "focus left the wrapper, so the wrapper restyled"
     );
 }

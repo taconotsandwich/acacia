@@ -22,6 +22,11 @@ fn mixed_inline_content_contributes_to_scroll_bounds() {
     drive_window_wheel(&mut world, [20.0, 20.0], &[], [0.0, -20.0]);
     step_ui_input(&mut world);
 
-    let state = canvas(&world, entity);
-    assert!(state.view().live_node(viewport).unwrap().state().scroll_offset[1] > 0.0);
+    assert!(
+        world
+            .get::<acacia_ui_mount::components::UILayoutState>(viewport)
+            .unwrap()
+            .scroll_offset[1]
+            > 0.0
+    );
 }

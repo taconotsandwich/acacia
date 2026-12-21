@@ -1,9 +1,19 @@
-use crate::{MountedUIInstance, UISelectionKey};
-use acacia_ui_api::{UICommandError, UIElementId};
+use acacia_core::Entity;
+use acacia_ecs::World;
+use acacia_ui_api::UICommandError;
 
-fn target(state: &MountedUIInstance, element: UIElementId, key: &UISelectionKey) -> Result<usize, UICommandError> {
-    let node = super::element_of(state, element)?;
-    let view = state.tree_view_index(node).ok_or(UICommandError::WrongValueKind)?;
+use crate::{MountedUIInstance, UISelectionKey};
+
+fn target(
+    world: &World,
+    state: &MountedUIInstance,
+    element: Entity,
+    key: &UISelectionKey,
+) -> Result<usize, UICommandError> {
+    let node = super::element_of(world, state, element)?;
+    let view = state
+        .tree_view_index(world, node)
+        .ok_or(UICommandError::WrongValueKind)?;
     let collection = state.collection_views[view].collection;
     if !state
         .collection_records(collection)
@@ -16,27 +26,27 @@ fn target(state: &MountedUIInstance, element: UIElementId, key: &UISelectionKey)
     Ok(view)
 }
 
-/// Whether a tree projects the children of a record, including offscreen records.
 pub fn presentation_tree_expanded(
+    world: &World,
     state: &MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     key: &UISelectionKey,
 ) -> Result<bool, UICommandError> {
-    let view = target(state, element, key)?;
+    let view = target(world, state, element, key)?;
     Ok(state
         .collections
         .projection(view)
         .is_some_and(|projection| projection.expanded.contains(key)))
 }
 
-/// Expand or collapse one full typed record key in this tree view.
 pub fn set_presentation_tree_expanded(
+    world: &mut World,
     state: &mut MountedUIInstance,
-    element: UIElementId,
+    element: Entity,
     key: &UISelectionKey,
     expanded: bool,
 ) -> Result<bool, UICommandError> {
-    let view = target(state, element, key)?;
+    let view = target(world, state, element, key)?;
     let collection = state.collection_views[view].collection;
     if expanded
         && !state
@@ -59,6 +69,6 @@ pub fn set_presentation_tree_expanded(
     } else {
         projection.expanded.retain(|known| known != key);
     }
-    state.project_collection(collection);
+    state.project_collection(world, collection);
     Ok(true)
 }

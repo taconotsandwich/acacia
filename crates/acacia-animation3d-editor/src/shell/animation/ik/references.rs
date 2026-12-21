@@ -5,9 +5,9 @@ use crate::{
     presentation::retarget::path_label,
     session::IKEditing,
 };
+use acacia_core::Entity;
 use acacia_editor::{presentation::options::ReferenceOptionRow, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIElementId;
 use acacia_ui_script::UIEvent;
 
 use super::{run, stamp};
@@ -98,7 +98,7 @@ fn rows(view: &IKPanelView, row: &IKRow) -> Vec<ReferenceOptionRow> {
 pub(in crate::shell::animation) fn reference_field(
     event: &UIEvent,
     session: &SessionHandle,
-) -> Option<(ReferenceField, UIElementId)> {
+) -> Option<(ReferenceField, Entity)> {
     if event.event_type() != "command" || event.authored_id() != "ik-pick" {
         return None;
     }

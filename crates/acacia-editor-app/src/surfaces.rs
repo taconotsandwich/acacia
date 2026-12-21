@@ -186,7 +186,7 @@ fn tick(world: &mut World) {
     }
     let shown = world.resource::<SurfaceFrames>().shown();
     let kinds: Vec<_> = shown.iter().map(|(kind, _)| *kind).collect();
-    let active = attach(world.resource_mut::<UIDocumentStore>(), &bindings, &kinds);
+    let active = attach(world, &bindings, &kinds);
     let old = std::mem::replace(&mut world.resource_mut::<SurfaceFrames>().active, active.clone());
     let sources = world.resource_mut::<UIDynamicImageSources>();
     for (_, id) in old {
@@ -202,25 +202,29 @@ fn tick(world: &mut World) {
 }
 
 fn attach(
-    store: &mut UIDocumentStore,
+    world: &mut World,
     bindings: &[(SurfaceTarget, UIDynamicSourceId, f64)],
     images: &[SurfaceKind],
 ) -> Vec<(SurfaceKind, UIDynamicSourceId)> {
-    let mut active = Vec::new();
-    for (target, id, _) in bindings {
-        let Some(document) = store.get_mut(target.canvas) else {
-            continue;
-        };
-        let Ok(mut live) = document.resolve_live_node_mut(target.element) else {
-            continue;
-        };
-        let source = images.contains(&target.kind).then_some(*id);
-        live.set_dynamic_image(source);
-        if let Some(source) = source {
-            active.push((target.kind, source));
-        }
-    }
-    active
+    world
+        .resource_scope::<UIDocumentStore, _>(|world, store| {
+            let mut active = Vec::new();
+            for (target, id, _) in bindings {
+                let Some(document) = store.get_mut(target.canvas) else {
+                    continue;
+                };
+                let Ok(entity) = document.resolve(world, target.element) else {
+                    continue;
+                };
+                let source = images.contains(&target.kind).then_some(*id);
+                document.set_dynamic_image_slot(world, entity, source);
+                if let Some(source) = source {
+                    active.push((target.kind, source));
+                }
+            }
+            active
+        })
+        .unwrap_or_default()
 }
 
 impl SurfaceFrames {

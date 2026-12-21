@@ -8,8 +8,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns `LayoutTree`, the tree `taffy` lays out, with its own generational
-  node storage, per-node dirty flags, baselines and placed geometry.
+- Owns `LayoutTree`, the tree `taffy` lays out, with `Entity`-keyed node
+  storage, per-node dirty flags, baselines and placed geometry.
 - Owns the conversion from `ComputedStyle` to `taffy::Style`
   (`computed_to_taffy`), with the CSS rules `taffy` does not model:
   `content-box` sizing, scrollbar gutters, `auto` overflow, inline
@@ -41,14 +41,14 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Key types
 
-- `LayoutTree`: slots addressed by `taffy::NodeId` (slot index and
-  generation), each with its parent, children, `taffy` cache, layout,
-  and the out-of-flow boxes hoisted to it.
+- `LayoutTree`: `Entity`-keyed nodes addressed by `taffy::NodeId` (encoding
+  `Entity` bits, generation 0 reserved for anonymous boxes), each with its
+  parent, children, `taffy` cache, layout, and hoisted out-of-flow boxes.
 - `LayoutStyle`: what `computed_to_taffy` returns. It derefs to
   `taffy::Style` and carries `CalcId` handles for `calc()` lengths that
   mix lengths and percentages, plus the style they were built against.
-- `UINodeData`: the per-node context the measure closure sees: the DOM
-  index, `DirtyFlags`, and the explicit, measured and resolved first
+- `UINodeData`: the per-node context the measure closure sees: the owning
+  `Entity`, `DirtyFlags`, and the explicit, measured and resolved first
   baselines with revision counters for size and baseline.
 - `TableBox`: the part a node plays in a table (`set_table_box`); a
   `TableRole::Table` node lays out its subtree by table layout and keeps
@@ -90,7 +90,7 @@ Package: `acacia-ui`. Zone: runtime.
 2. When a caller edits a field of a `LayoutStyle` through `DerefMut`,
    `into_parts` drops the deferred `calc()` for that field only, so an
    explicit override always wins.
-3. Using a removed node's id panics; generations skip zero on wrap.
+3. Using a removed node's id panics; anonymous ids use generation 0.
 4. Layout never rounds: every position, size, border and padding keeps
    its fractions; paint alone snaps box edges onto device pixels.
 5. `VisualOrder` sorts by `(order, source index)` on flex and grid boxes
@@ -126,7 +126,7 @@ Package: `acacia-ui`. Zone: runtime.
 ## Dependencies
 
 - `acacia-ui-style` (computed styles, `CalcId`, `UIDamage`),
-  `acacia-core` (`Rect`); external `taffy`, `bitflags`, `thiserror`;
+  `acacia-core` (`Entity`, `Rect`); external `taffy`, `bitflags`, `thiserror`;
   `criterion` and `acacia-benchmark-support` for the benchmark.
 - Dependents: `acacia-ui-mount` (a `LayoutTree` per mounted document),
   `acacia-ui-draw`, `acacia-ui-input`, `acacia-video`; tests of

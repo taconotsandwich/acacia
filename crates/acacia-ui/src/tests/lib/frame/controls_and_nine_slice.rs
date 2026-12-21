@@ -20,9 +20,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     placeholder_frame(&mut world);
     {
         let state = canvas(&world, entity);
-        assert_eq!(state.direct_text_content(f).as_deref(), Some("Ada"));
+        let views = acacia_ui_mount::UIWorldViews::new(&world);
+        assert_eq!(state.direct_text_content(&world, f).as_deref(), Some("Ada"));
         assert!(
-            state.dom().direct_text_nodes(f).next().is_none(),
+            views.tree(&state).direct_text_nodes(f).next().is_none(),
             "the value is displayed, never added to the document"
         );
     }
@@ -39,7 +40,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     key_frame(&mut world, [20.0, 14.0], &["Backspace"]);
     placeholder_frame(&mut world);
     assert_eq!(
-        canvas(&world, entity).direct_text_content(f).as_deref(),
+        canvas(&world, entity).direct_text_content(&world, f).as_deref(),
         Some("")
     );
     assert!(

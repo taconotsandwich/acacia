@@ -7,21 +7,17 @@ use super::*;
 
 /// Let go of the keyboard on every canvas among `canvases`: the focused field
 /// drops the text it was composing, and no clipboard read is awaited.
-pub(super) fn keyboard(world: &World, canvases: &[acacia_core::Entity]) {
-    let resources = world.resources();
-    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
-        return;
-    };
+pub(super) fn keyboard(world: &mut World, canvases: &[Entity]) {
     for &entity in canvases {
-        let Some(state) = store.get_mut(entity) else {
-            continue;
-        };
-        if let Some(focused) = state
-            .focused_node
-            .filter(|&node| control_kind(state.view(), node) == Some(ControlKind::TextInput))
-        {
-            field_edit::clear_text_composition(state, focused);
-        }
-        state.pending_paste = None;
+        UIDocumentStore::with_instance_mut(world, entity, |world, state| {
+            let focused = state.focused_node.filter(|&node| {
+                let views = UIWorldViews::new(world);
+                control_kind(views.tree(state), node) == Some(ControlKind::TextInput)
+            });
+            if let Some(focused) = focused {
+                field_edit::clear_text_composition(world, state, focused);
+            }
+            state.pending_paste = None;
+        });
     }
 }

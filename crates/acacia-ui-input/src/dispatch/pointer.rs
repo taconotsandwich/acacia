@@ -21,21 +21,21 @@ pub(super) struct Primary {
     /// Where it is on this canvas, while it is on it.
     pub(super) position: Option<[f32; 2]>,
     /// The element it is over.
-    pub(super) hovered: Option<u32>,
+    pub(super) hovered: Option<Entity>,
     /// The element it is bound to on this canvas, from the press that bound
     /// it until it lifts.
-    pub(super) pressed: Option<u32>,
+    pub(super) pressed: Option<Entity>,
 }
 
 impl Primary {
     /// Where the pointer's movement is addressed: the element holding it
     /// while a button is down, wherever the pointer has travelled to, and the
     /// element it is over once it has let go.
-    pub(super) fn bound(&self) -> Option<u32> {
+    pub(super) fn bound(&self) -> Option<Entity> {
         self.pressed.filter(|_| self.frame.any_held).or(self.hovered)
     }
 
-    fn over_disabled(&self, view: MountedDom<'_>) -> bool {
+    fn over_disabled(&self, view: UITreeView<'_, '_>) -> bool {
         self.hovered
             .map(|target| is_within_disabled_control(view, target))
             .unwrap_or(false)
@@ -43,14 +43,16 @@ impl Primary {
 }
 
 fn push_pointer(
+    world: &World,
     state: &MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
-    node: u32,
+    node: Entity,
     key: UIEventKey,
     facts: acacia_ui_api::UIPointerFacts,
 ) {
     acacia_ui_mount::systems::push_node_event(
+        world,
         stream,
         state,
         routed.canvas,
@@ -66,17 +68,18 @@ fn push_pointer(
 /// for each left ancestor below the lowest common ancestor, then `pointerenter`
 /// outermost-first for each entered ancestor (Pointer Events Level 3 §5.2.6/8).
 pub(super) fn cross(
+    world: &World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     pointer: &UIInputPointerFrame,
-    hovering: Option<u32>,
+    hovering: Option<Entity>,
 ) {
     let synced = match hovering {
         Some(node) => state
             .hovered_chain
             .last()
-            .is_some_and(|&(last, id)| last == node && state.resolve(id) == Ok(node)),
+            .is_some_and(|&last| last == node && state.resolve(world, last) == Ok(node)),
         None => state.hovered_chain.is_empty(),
     };
     if state.hovered_node == hovering && synced {
@@ -84,11 +87,12 @@ pub(super) fn cross(
     }
     let mut next_chain = Vec::new();
     if let Some(target) = hovering {
-        let view = state.view();
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
         let mut current = Some(target);
         while let Some(node) = current {
-            if !view.node(node).is_select_picker {
-                next_chain.push((node, state.identify(node)));
+            if !view.is_select_picker(node) {
+                next_chain.push(node);
             }
             current = view.parent(node);
         }
@@ -102,14 +106,14 @@ pub(super) fn cross(
         .count();
     let facts = pointer_facts(pointer, UIPointerButton::None, [0.0, 0.0]);
     let leave_key = UIEventId::Hover.at(UIEventPhase::End);
-    for &(node, id) in state.hovered_chain[common..].iter().rev() {
-        if state.resolve(id) == Ok(node) {
-            push_pointer(state, stream.as_deref_mut(), routed, node, leave_key, facts);
+    for &node in state.hovered_chain[common..].iter().rev() {
+        if state.resolve(world, node) == Ok(node) {
+            push_pointer(world, state, stream.as_deref_mut(), routed, node, leave_key, facts);
         }
     }
     let enter_key = UIEventId::Hover.at(UIEventPhase::Start);
-    for &(node, _) in &next_chain[common..] {
-        push_pointer(state, stream.as_deref_mut(), routed, node, enter_key, facts);
+    for &node in &next_chain[common..] {
+        push_pointer(world, state, stream.as_deref_mut(), routed, node, enter_key, facts);
     }
     state.hovered_node = hovering;
     state.hovered_chain = next_chain;
@@ -121,6 +125,7 @@ pub(super) fn cross(
 /// crossings report leaving an element, this reports movement a held element
 /// is entitled to hear about even once the pointer has left it.
 pub(super) fn report(
+    world: &World,
     state: &MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
@@ -132,15 +137,19 @@ pub(super) fn report(
     {
         let facts = pointer_facts(pointer, UIPointerButton::None, pointer.delta);
         let key = UIEventId::Hover.at(UIEventPhase::Update);
-        push_pointer(state, stream.as_deref_mut(), routed, current, key, facts);
+        push_pointer(world, state, stream.as_deref_mut(), routed, current, key, facts);
     }
-    if primary.over_disabled(state.view()) {
+    let over_disabled = {
+        let views = UIWorldViews::new(world);
+        primary.over_disabled(views.tree(state))
+    };
+    if over_disabled {
         return;
     }
     if let (Some(button), Some(target)) = (pointer.down, primary.hovered) {
         let facts = pointer_facts(pointer, button, [0.0, 0.0]);
         let key = UIEventId::Press.at(UIEventPhase::Start);
-        push_pointer(state, stream, routed, target, key, facts);
+        push_pointer(world, state, stream, routed, target, key, facts);
     }
 }
 
@@ -154,6 +163,7 @@ pub(super) fn report(
 /// routed. Nothing takes focus on a canvas a modal scope up on one of its
 /// hosts has `covered`.
 pub(super) fn press(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
@@ -163,19 +173,33 @@ pub(super) fn press(
     let pointer = &primary.frame;
     let mut focused = false;
     if pointer.down.is_some()
-        && !primary.over_disabled(state.view())
         && let Some(hovered) = primary.hovered
     {
-        match reduce::press_focus(state.view(), hovered) {
-            reduce::PressFocus::Focus(target) => {
+        let action = {
+            let views = UIWorldViews::new(world);
+            let view = views.tree(state);
+            if primary.over_disabled(view) {
+                None
+            } else {
+                let press_focus = reduce::press_focus(view, hovered);
+                let may_take = match press_focus {
+                    reduce::PressFocus::Focus(target) => !covered && focus::may_take(view, Some(target)),
+                    reduce::PressFocus::Blur => {
+                        pointer.down == Some(UIPointerButton::Primary) && !covered && focus::may_take(view, None)
+                    }
+                    reduce::PressFocus::Preserve => false,
+                };
+                Some((press_focus, may_take))
+            }
+        };
+        match action {
+            Some((reduce::PressFocus::Focus(target), true)) => {
                 // A modal scope keeps focus, so a press that lands outside one
                 // moves focus nowhere.
-                if !covered
-                    && focus::may_take(state.view(), Some(target))
-                    && let Some(previous) = focus::seat_focus(state, Some(target), focus::UIFocusModality::Pointer)
-                {
+                if let Some(previous) = focus::seat_focus(world, state, Some(target), focus::UIFocusModality::Pointer) {
                     focused = true;
                     focus::flush_field_commit(
+                        world,
                         state,
                         stream.as_deref_mut(),
                         routed.canvas,
@@ -183,40 +207,41 @@ pub(super) fn press(
                         routed.modifiers,
                     );
                     push_focus_change(
+                        world,
                         state,
                         stream.as_deref_mut(),
                         routed.canvas,
                         routed.window,
                         routed.modifiers,
-                        previous.map(|node| UIActionSource::new(state, node)),
-                        Some(UIActionSource::new(state, target)),
+                        previous.map(|node| UIActionSource::new(world, state, node)),
+                        Some(UIActionSource::new(world, state, target)),
                     );
                 }
             }
-            reduce::PressFocus::Preserve => {}
-            reduce::PressFocus::Blur => {
-                if pointer.down == Some(UIPointerButton::Primary) && !covered && focus::may_take(state.view(), None) {
-                    focused = true;
-                    if let Some(Some(previous)) = focus::seat_focus(state, None, focus::UIFocusModality::Pointer) {
-                        focus::flush_field_commit(
-                            state,
-                            stream.as_deref_mut(),
-                            routed.canvas,
-                            routed.window,
-                            routed.modifiers,
-                        );
-                        push_focus_change(
-                            state,
-                            stream.as_deref_mut(),
-                            routed.canvas,
-                            routed.window,
-                            routed.modifiers,
-                            Some(UIActionSource::new(state, previous)),
-                            None,
-                        );
-                    }
+            Some((reduce::PressFocus::Blur, true)) => {
+                focused = true;
+                if let Some(Some(previous)) = focus::seat_focus(world, state, None, focus::UIFocusModality::Pointer) {
+                    focus::flush_field_commit(
+                        world,
+                        state,
+                        stream.as_deref_mut(),
+                        routed.canvas,
+                        routed.window,
+                        routed.modifiers,
+                    );
+                    push_focus_change(
+                        world,
+                        state,
+                        stream.as_deref_mut(),
+                        routed.canvas,
+                        routed.window,
+                        routed.modifiers,
+                        Some(UIActionSource::new(world, state, previous)),
+                        None,
+                    );
                 }
             }
+            _ => {}
         }
     }
 
@@ -224,6 +249,7 @@ pub(super) fn press(
         && let (Some(target), Some(position)) = (primary.hovered, primary.position)
     {
         field_input::pointer_clear(
+            world,
             state,
             target,
             position,
@@ -242,6 +268,7 @@ pub(super) fn press(
 /// `extend` is held shift, the modifier that turns keyboard navigation into
 /// selection.
 pub(super) fn hold(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
@@ -249,13 +276,14 @@ pub(super) fn hold(
     extend: bool,
 ) {
     for ((frame, target), position) in routed.pointers.iter().zip(routed.targets).zip(routed.positions) {
-        match split::pointer(state, frame, *target, *position) {
+        match split::pointer(world, state, frame, *target, *position) {
             Some(split::SplitPointerEvent::Drag(owner, value)) => {
                 push_number_input(
+                    world,
                     state,
                     stream.as_deref_mut(),
                     routed.canvas,
-                    UIActionSource::new(state, owner),
+                    UIActionSource::new(world, state, owner),
                     routed.window,
                     routed.modifiers,
                     value,
@@ -263,10 +291,11 @@ pub(super) fn hold(
             }
             Some(split::SplitPointerEvent::Commit(owner, value)) => {
                 push_number_changed(
+                    world,
                     state,
                     stream.as_deref_mut(),
                     routed.canvas,
-                    UIActionSource::new(state, owner),
+                    UIActionSource::new(world, state, owner),
                     routed.window,
                     routed.modifiers,
                     value,
@@ -277,13 +306,14 @@ pub(super) fn hold(
     }
 
     let pointer = &primary.frame;
-    let Some(pressed) = primary
-        .pressed
-        .filter(|&pressed| !is_within_disabled_control(state.view(), pressed))
-    else {
+    let Some(pressed) = primary.pressed.filter(|&pressed| {
+        let views = UIWorldViews::new(world);
+        !is_within_disabled_control(views.tree(state), pressed)
+    }) else {
         return;
     };
     if picker::hold(
+        world,
         state,
         stream.as_deref_mut(),
         routed.canvas,
@@ -294,8 +324,13 @@ pub(super) fn hold(
     ) {
         return;
     }
-    let control = nearest_interactive_control(state.view(), pressed);
-    let kind = control.and_then(|control| control_kind(state.view(), control));
+    let (control, kind) = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        let control = nearest_interactive_control(view, pressed);
+        let kind = control.and_then(|control| control_kind(view, control));
+        (control, kind)
+    };
 
     // Native slider drag: after a press on (or within) a slider, the press and each
     // move while the primary button is held track the pointer across the rail, emitting
@@ -307,18 +342,23 @@ pub(super) fn hold(
         && let (Some(slider), Some(ControlKind::Slider), Some(position)) = (control, kind, primary.position)
     {
         if press {
+            let initial_value = {
+                let views = UIWorldViews::new(world);
+                controls::control_value(views.tree(state), slider)
+            };
             state.slider_drag_commit = Some(acacia_ui_mount::mounted::interaction::SliderDragCommit {
                 control: slider,
                 pointer: pointer.pointer,
-                initial_value: controls::control_value(state.view(), slider),
+                initial_value,
             });
         }
-        if let Some(value) = controls::set_slider_value_from_pointer(state, slider, position[0]) {
+        if let Some(value) = controls::set_slider_value_from_pointer(world, state, slider, position[0]) {
             push_number_input(
+                world,
                 state,
                 stream,
                 routed.canvas,
-                UIActionSource::new(state, slider),
+                UIActionSource::new(world, state, slider),
                 routed.window,
                 routed.modifiers,
                 value,
@@ -337,8 +377,8 @@ pub(super) fn hold(
         && let (Some(input), Some(ControlKind::TextInput), Some(position)) = (control, kind, primary.position)
     {
         let extend = pointer.down.is_none() || extend;
-        let select = state.style(pressed).user_select;
-        text_edit::place_caret(state, input, position, extend, select);
+        let select = state.style(world, pressed).user_select;
+        text_edit::place_caret(world, state, input, position, extend, select);
     }
 }
 
@@ -349,7 +389,9 @@ pub(super) fn hold(
 /// published by gesture recognition once the contact is no pan or pinch. A
 /// `clickless` release, one that ended a drag or asked for a context menu,
 /// completes none, and a cancelled press is no release.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn release(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
@@ -357,11 +399,11 @@ pub(super) fn release(
     clickless: bool,
     pressed_disclosure: bool,
     select_host: Option<&mut super::super::select::SelectMenuHost<'_>>,
-) -> Option<u32> {
+) -> Option<Entity> {
     let pointer = &primary.frame;
     picker::release(state, pointer);
     if let Some(button) = pointer.cancel {
-        cancel(state, stream, routed, pointer, button, primary.pressed);
+        cancel(world, state, stream, routed, pointer, button, primary.pressed);
         return None;
     }
     // Letting the primary button go ends the slider drag this pointer began,
@@ -377,20 +419,28 @@ pub(super) fn release(
     let (Some(button), Some(target)) = (pointer.up, primary.pressed) else {
         return None;
     };
-    if is_within_disabled_control(state.view(), target) {
+    let disabled = {
+        let views = UIWorldViews::new(world);
+        is_within_disabled_control(views.tree(state), target)
+    };
+    if disabled {
         return None;
     }
     let facts = pointer_facts(pointer, button, [0.0, 0.0]);
     let key = UIEventId::Press.at(UIEventPhase::End);
-    push_pointer(state, stream.as_deref_mut(), routed, target, key, facts);
+    push_pointer(world, state, stream.as_deref_mut(), routed, target, key, facts);
     if let Some(commit) = slider_drag {
-        let current = controls::control_value(state.view(), commit.control);
+        let current = {
+            let views = UIWorldViews::new(world);
+            controls::control_value(views.tree(state), commit.control)
+        };
         if current != commit.initial_value {
             push_number_changed(
+                world,
                 state,
                 stream.as_deref_mut(),
                 routed.canvas,
-                UIActionSource::new(state, commit.control),
+                UIActionSource::new(world, state, commit.control),
                 routed.window,
                 routed.modifiers,
                 current,
@@ -406,9 +456,9 @@ pub(super) fn release(
     let click_target = primary
         .position
         .filter(|_| primary.hovered.is_some())
-        .and_then(|point| release_click_target(state, target, point))?;
+        .and_then(|point| release_click_target(world, state, target, point))?;
     let key = UIEventId::Click.at(UIEventPhase::End);
-    push_pointer(state, stream.as_deref_mut(), routed, click_target, key, facts);
+    push_pointer(world, state, stream.as_deref_mut(), routed, click_target, key, facts);
     let click = stream.as_deref().and_then(UIActionSink::pending_default);
     let activation = PointerActivation {
         position: primary.position,
@@ -417,32 +467,36 @@ pub(super) fn release(
     // A label's activation is a click at its control (HTML §4.10.4), so the
     // control hears the click it is about to act on, with this pointer's
     // facts as browsers forward them.
-    let labelled = controls::label::activatable_target(state.view(), click_target);
+    let labelled = {
+        let views = UIWorldViews::new(world);
+        controls::label::activatable_target(views.tree(state), click_target)
+    };
     if let (Some(event), Some(_)) = (click, labelled) {
         default_action::hold(
             state,
             event,
             routed.modifiers,
             DefaultAction::Activate {
-                target: state.identify(click_target),
+                target: click_target,
                 pointer: Some(activation),
                 label_click: Some(facts),
                 pre_activation: None,
             },
         );
-        double_click(state, stream, routed, click_target, facts);
+        double_click(world, state, stream, routed, click_target, facts);
         return None;
     }
     if let Some(control) = labelled {
-        push_pointer(state, stream.as_deref_mut(), routed, control, key, facts);
+        push_pointer(world, state, stream.as_deref_mut(), routed, control, key, facts);
     }
     let listened = click.or_else(|| stream.as_deref().and_then(UIActionSink::pending_default));
     let invoked = match listened {
         Some(event) => {
-            default_action::hold_activation(state, event, routed.modifiers, click_target, Some(activation));
+            default_action::hold_activation(world, state, event, routed.modifiers, click_target, Some(activation));
             false
         }
         None => invoke_pointer(
+            world,
             state,
             stream.as_deref_mut(),
             routed.canvas,
@@ -454,7 +508,7 @@ pub(super) fn release(
             false,
         ),
     };
-    double_click(state, stream, routed, click_target, facts);
+    double_click(world, state, stream, routed, click_target, facts);
     invoked.then_some(click_target)
 }
 
@@ -464,23 +518,26 @@ pub(super) fn release(
 /// §4.3.3). Every even click of a streak completes a pair; the platform's
 /// double-click limits decide how long the streak runs.
 pub(super) fn double_click(
+    world: &World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
-    target: u32,
+    target: Entity,
     facts: UIPointerFacts,
 ) {
-    let previous = state.last_click.and_then(|element| state.resolve(element).ok());
-    state.last_click = Some(state.identify(target));
+    let previous = state.last_click.and_then(|element| state.resolve(world, element).ok());
+    state.last_click = Some(target);
     if facts.click_count < 2 || !facts.click_count.is_multiple_of(2) {
         return;
     }
-    let Some(node) = previous.and_then(|previous| reduce::lowest_common_ancestor(state.view(), previous, target))
-    else {
+    let Some(node) = previous.and_then(|previous| {
+        let views = UIWorldViews::new(world);
+        reduce::lowest_common_ancestor(views.tree(state), previous, target)
+    }) else {
         return;
     };
     let key = UIEventId::DoubleClick.at(UIEventPhase::End);
-    push_pointer(state, stream, routed, node, key, facts);
+    push_pointer(world, state, stream, routed, node, key, facts);
 }
 
 /// The button whose press asks for a context menu, which its release opens
@@ -501,6 +558,7 @@ pub(super) fn menu_button(
 /// Report `contextmenu` on the element the pointer asked about with
 /// `button`, then raise the menu the author gave it at the pointer.
 pub(super) fn context_menu(
+    world: &mut World,
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
@@ -508,7 +566,11 @@ pub(super) fn context_menu(
     button: UIPointerButton,
     witness: &mut popup::PressWitness,
 ) {
-    if primary.over_disabled(state.view()) {
+    let over_disabled = {
+        let views = UIWorldViews::new(world);
+        primary.over_disabled(views.tree(state))
+    };
+    if over_disabled {
         return;
     }
     let (Some(target), Some(position)) = (primary.hovered, primary.position) else {
@@ -516,8 +578,9 @@ pub(super) fn context_menu(
     };
     let facts = pointer_facts(&primary.frame, button, [0.0, 0.0]);
     let key = UIEventId::ContextMenu.at(UIEventPhase::End);
-    push_pointer(state, stream.as_deref_mut(), routed, target, key, facts);
+    push_pointer(world, state, stream.as_deref_mut(), routed, target, key, facts);
     popup::context_menu(
+        world,
         state,
         stream,
         witness,
@@ -535,12 +598,13 @@ pub(super) fn context_menu(
 /// wheel.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn wheel(
+    world: &World,
     state: &MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     window: WindowId,
     modifiers: UIActionModifiers,
-    target: u32,
+    target: Entity,
     pointer: &UIInputPointerFrame,
     wheels: &[UIInputWheel],
 ) {
@@ -558,6 +622,7 @@ pub(super) fn wheel(
             reserved: UIReserved32::ZERO,
         };
         acacia_ui_mount::systems::push_node_event(
+            world,
             stream.as_deref_mut(),
             state,
             canvas,
@@ -574,12 +639,13 @@ pub(super) fn wheel(
 /// takes the place of `pointerup` and the click, and the slider the pointer
 /// was dragging keeps the value it reached without committing it.
 pub(super) fn cancel(
+    world: &World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     pointer: &UIInputPointerFrame,
     button: UIPointerButton,
-    pressed: Option<u32>,
+    pressed: Option<Entity>,
 ) {
     if state
         .slider_drag_commit
@@ -588,11 +654,15 @@ pub(super) fn cancel(
     {
         state.slider_drag_commit = None;
     }
-    let Some(target) = pressed.filter(|&target| !is_within_disabled_control(state.view(), target)) else {
+    let Some(target) = pressed.filter(|&target| {
+        let views = UIWorldViews::new(world);
+        !is_within_disabled_control(views.tree(state), target)
+    }) else {
         return;
     };
     let facts = pointer_facts(pointer, button, [0.0, 0.0]);
     push_pointer(
+        world,
         state,
         stream,
         routed,

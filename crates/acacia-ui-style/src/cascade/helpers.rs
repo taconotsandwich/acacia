@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use acacia_core::Entity;
 use acacia_text::{FontMetrics, FontUnitMetrics};
 
 use super::MatchedDeclaration;
@@ -12,7 +13,7 @@ use crate::property::{Display, Float, Position};
 use crate::selector::DomAccess;
 use crate::specified::{CssWideKeyword, Declaration, SpecifiedValue};
 
-pub(super) fn svg_presentation_declarations(dom: &dyn DomAccess, node_index: u32) -> Vec<Declaration> {
+pub(super) fn svg_presentation_declarations(dom: &dyn DomAccess, node_index: Entity) -> Vec<Declaration> {
     if !matches!(dom.tag(node_index), "svg" | "path" | "circle" | "line" | "rect") {
         return Vec::new();
     }

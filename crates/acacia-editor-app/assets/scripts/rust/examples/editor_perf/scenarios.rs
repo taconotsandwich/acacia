@@ -7,12 +7,12 @@
 use std::collections::BTreeMap;
 
 use acacia_app::App;
+use acacia_core::Entity;
 use acacia_editor_host::render_coordinator::tick::ProfilerPanelUpdate;
 use acacia_editor_host::viewport_input::DragMode;
 use acacia_profiler::{
     PhaseTimings, ProfilerFrame, ProfilerFrameSummary, ProfilerSnapshot, ProfilerTarget, SpanRecord, SystemTiming,
 };
-use acacia_ui_api::UIElementId;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent, WindowWheel, WindowWheelPhase,
     WindowWheelUnit,
@@ -379,12 +379,13 @@ fn show(rig: &mut Rig, panel: &str) {
 
 /// The Inspector row that edits the selected node's position, and its
 /// first channel's field.
-fn position_field(rig: &Rig) -> Option<(String, UIElementId)> {
+fn position_field(rig: &Rig) -> Option<(String, Entity)> {
     let row = inspector_row_by_field(rig, "position")?;
     let store = rig.app.world.resource::<acacia_ui_mount::UIDocumentStore>();
     let document = store.get(rig.canvas)?;
-    let view = document.element_handle("inspector-fields")?;
+    let view = document.element_handle(&rig.app.world, "inspector-fields")?;
     let field = document.collection_item_handle(
+        &rig.app.world,
         view,
         &acacia_ui_mount::UISelectionKey::Text(row.key.clone()),
         "field-channel-0",

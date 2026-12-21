@@ -16,21 +16,18 @@ fn a_changed_custom_property_restyles_its_readers_and_leaves_the_rest_alone() {
         "#,
         custom_property_css("4px")
     ));
-    let mut state = build_test_state(&doc, None);
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    let (mut world, mut state) = build_test_state(&doc, None);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
 
-    let root = state.dom().query_selector("#root").expect("root");
-    let reader = state.dom().query_selector("#reader").expect("reader");
-    let bystander = state.dom().query_selector("#bystander").expect("bystander");
+    let root = state.query_selector(&world, "#root").expect("root");
+    let reader = state.query_selector(&world, "#reader").expect("reader");
+    let bystander = state.query_selector(&world, "#bystander").expect("bystander");
     assert_eq!(
-        state.style(reader).width,
+        state.style(&world, reader).width,
         acacia_ui_style::LengthPercentageAuto::Px(4.0)
     );
     assert!(
-        state
-            .style(reader)
-            .custom_dependencies
-            .reads("--gap"),
+        state.style(&world, reader).custom_dependencies.reads("--gap"),
         "the reader's style depends on the custom property it read"
     );
 
@@ -39,32 +36,27 @@ fn a_changed_custom_property_restyles_its_readers_and_leaves_the_rest_alone() {
     assert_eq!(state.stylesheets.len(), 1);
     state.stylesheets[0] = acacia_ui_style::parse_stylesheet(&custom_property_css("9px"))
         .expect("test css must parse");
-    state.for_each_live_node_mut(|mut node| {
-        node.clear_dirty(DirtyFlags::all());
-    });
+    for node in crate::ecs_dom::collect_pre_order(&world, state.root()) {
+        state.clear_dirty(&mut world, node, DirtyFlags::all());
+    }
     // A value nothing in the document writes, so surviving it proves the
     // bystander was never restyled.
-    state
-        .live_node_mut(bystander)
+    world
+        .get_component_mut::<crate::components::UIComputedStyle>(bystander)
         .unwrap()
-        .state_mut()
-        .computed_style
+        .computed
         .width = acacia_ui_style::LengthPercentageAuto::Px(42.0);
-    state
-        .live_node_mut(root)
-        .unwrap()
-        .state_mut()
-        .mark(DirtyFlags::STYLE_DIRTY);
+    state.mark_local(&mut world, root, DirtyFlags::STYLE_DIRTY);
 
-    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    resolve_styles_for_canvas(&mut world, &mut state, MediaEnvironment::default(), 0.0);
 
     assert_eq!(
-        state.style(reader).width,
+        state.style(&world, reader).width,
         acacia_ui_style::LengthPercentageAuto::Px(9.0),
         "an element that reads a changed custom property is restyled"
     );
     assert_eq!(
-        state.style(bystander).width,
+        state.style(&world, bystander).width,
         acacia_ui_style::LengthPercentageAuto::Px(42.0),
         "an element that reads none of them is left alone"
     );

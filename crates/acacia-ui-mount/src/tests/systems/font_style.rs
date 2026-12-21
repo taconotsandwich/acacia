@@ -37,9 +37,11 @@ fn a_span_is_set_in_its_own_slant_inside_a_shared_paragraph() {
         .get(entity)
         .expect("the canvas should hold a document");
 
-    let paragraph = state.dom().node(element);
-    let upright = raster_keys(state, paragraph.children[0]);
-    let slanted = raster_keys(state, state.dom().node(paragraph.children[1]).children[0]);
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(state);
+    let children = view.children(element);
+    let upright = raster_keys(&world, state, children[0]);
+    let slanted = raster_keys(&world, state, view.children(children[1])[0]);
 
     assert!(same_glyphs_apart(&slanted, &upright));
 }
@@ -64,14 +66,15 @@ fn the_measure_key_records_the_slant() {
         .get(entity)
         .expect("the canvas should hold a document");
 
+    let views = UIWorldViews::new(&world);
+    let view = views.tree(state);
     let mut keys = Vec::new();
     for selector in ["#a", "#b"] {
         let element = node_index(&world, entity, selector);
-        let text_node = state.dom().node(element).children[0];
+        let text_node = view.children(element)[0];
         keys.push(
             state
-                .shaped_text_keys
-                .get(&text_node)
+                .shaped_text_key(&world, text_node)
                 .unwrap_or_else(|| panic!("{selector} should have a shape key"))
                 .clone(),
         );

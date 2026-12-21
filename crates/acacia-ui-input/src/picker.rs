@@ -6,6 +6,8 @@
 //! the input opened with. What a date-like input does with its picker and
 //! its segments is in [`super::date_field`].
 
+use acacia_core::Entity;
+use acacia_ecs::World;
 use acacia_ui_api::{
     UIActionModifiers, UIEventKey, UIFocusDirection, UIPointerButton, UIPointerButtons, UIPopupReason, UIPropertyId,
 };
@@ -13,7 +15,8 @@ use acacia_ui_api::{
 use super::{UIInputKeyStep, UIInputPointerFrame, UIInputStepOp};
 
 use acacia_ui_mount::action_events::UIActionSink;
-use acacia_ui_mount::mounted::{MountedDom, MountedUIInstance};
+use acacia_ui_mount::ecs_dom::{UITreeView, UIWorldViews};
+use acacia_ui_mount::mounted::MountedUIInstance;
 use acacia_ui_mount::systems::controls::color::{self, ColorNudge};
 use acacia_ui_mount::systems::controls::{ControlKind, control_kind, file, nearest_interactive_control, picker};
 
@@ -25,69 +28,103 @@ const PAGE_HUE_STEP: f32 = 10.0;
 /// Open or close the picker of the input `target` activates, or take a
 /// click inside an open picker. Answers whether `target` was either.
 pub(super) fn invoke(
+    world: &mut World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     modifiers: UIActionModifiers,
-    target: u32,
+    target: Entity,
 ) -> bool {
-    let view = state.view();
-    if view.is_picker_node(target) {
-        super::date_field::click(state, stream, canvas, modifiers, target);
-        return true;
+    enum Action {
+        PickerNode,
+        File(Entity),
+        Picker { input: Entity, open: bool },
+        None,
     }
-    if let Some(input) = nearest_interactive_control(view, target).filter(|&input| file::is_file(view, input)) {
-        file::request_dialog(state, input);
-        return true;
-    }
-    let Some(input) = nearest_interactive_control(view, target).filter(|&input| picker::picks_for(view, input)) else {
-        return false;
+    let action = {
+        let views = UIWorldViews::new(world);
+        let view = views.tree(state);
+        if view.is_picker_node(target) {
+            Action::PickerNode
+        } else if let Some(input) =
+            nearest_interactive_control(view, target).filter(|&input| file::is_file(view, input))
+        {
+            Action::File(input)
+        } else if let Some(input) =
+            nearest_interactive_control(view, target).filter(|&input| picker::picks_for(view, input))
+        {
+            Action::Picker {
+                input,
+                open: picker::is_open_for(view, input),
+            }
+        } else {
+            Action::None
+        }
     };
-    if picker::is_open_for(view, input) {
-        picker::close(state, stream, canvas, UIPopupReason::Invoke, modifiers);
-    } else {
-        picker::open(state, stream, canvas, input, modifiers);
+    match action {
+        Action::PickerNode => {
+            super::date_field::click(world, state, stream, canvas, modifiers, target);
+            true
+        }
+        Action::File(input) => {
+            file::request_dialog(world, state, input);
+            true
+        }
+        Action::Picker { input, open } => {
+            if open {
+                picker::close(world, state, stream, canvas, UIPopupReason::Invoke, modifiers);
+            } else {
+                picker::open(world, state, stream, canvas, input, modifiers);
+            }
+            true
+        }
+        Action::None => false,
     }
-    true
 }
 
 /// Whether arrow keys belong to `focused` rather than to focus navigation:
 /// they do while its picker is open, and a date-like input steps its
 /// segments with them.
-pub(super) fn claims_arrows(view: MountedDom<'_>, focused: u32) -> bool {
+pub(super) fn claims_arrows(view: UITreeView<'_, '_>, focused: Entity) -> bool {
     picker::is_open_for(view, focused) || control_kind(view, focused) == Some(ControlKind::DateTime)
 }
 
 /// Drag in the open picker with the held primary pointer: a press on the
 /// colour area or a strip grabs it, and each move while held drags it.
 /// Answers whether the pointer is dragging in the picker.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn hold(
+    world: &mut World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     modifiers: UIActionModifiers,
     pointer: &UIInputPointerFrame,
-    pressed: u32,
+    pressed: Entity,
     position: Option<[f32; 2]>,
 ) -> bool {
     let Some(position) = position else {
         return false;
     };
     let changed = if pointer.down == Some(UIPointerButton::Primary) {
-        let Some(grab) = color::grab_at(state, pressed) else {
+        let Some(grab) = ({
+            let views = UIWorldViews::new(world);
+            color::grab_at(views.tree(state), pressed)
+        }) else {
             return false;
         };
-        color::press(state, grab, position)
+        color::press(world, state, grab, position)
     } else if color::dragging(state)
         && pointer.buttons.contains(UIPointerButtons::PRIMARY)
         && pointer.delta != [0.0, 0.0]
     {
-        color::drag(state, position)
+        color::drag(world, state, position)
     } else {
         return color::dragging(state);
     };
     if changed && let Some(input) = picker::open_owner(state) {
         picker::push_value_event(
+            world,
             stream,
             state,
             canvas,
@@ -109,15 +146,18 @@ pub(super) fn release(state: &mut MountedUIInstance, pointer: &UIInputPointerFra
 /// Step the colour of the open picker from the keyboard: the arrows move
 /// saturation and value, Page Up and Page Down turn the hue.
 pub(super) fn keyboard(
+    world: &mut World,
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
-    canvas: acacia_core::Entity,
+    canvas: Entity,
     keyboard: &UIInputKeyStep,
 ) {
-    if let Some(focused) = state.focused_node
-        && control_kind(state.view(), focused) == Some(ControlKind::DateTime)
-    {
-        super::date_field::keyboard(state, stream, canvas, focused, keyboard);
+    let focused_date = state.focused_node.filter(|&focused| {
+        let views = UIWorldViews::new(world);
+        control_kind(views.tree(state), focused) == Some(ControlKind::DateTime)
+    });
+    if let Some(focused) = focused_date {
+        super::date_field::keyboard(world, state, stream, canvas, focused, keyboard);
         return;
     }
     let Some(input) = picker::open_owner(state).filter(|&input| state.focused_node == Some(input)) else {
@@ -132,8 +172,9 @@ pub(super) fn keyboard(
         (_, Some(UIInputStepOp::PageDecrement)) => ColorNudge::Hue(-PAGE_HUE_STEP),
         _ => return,
     };
-    if color::nudge(state, nudge) {
+    if color::nudge(world, state, nudge) {
         picker::push_value_event(
+            world,
             stream,
             state,
             canvas,
