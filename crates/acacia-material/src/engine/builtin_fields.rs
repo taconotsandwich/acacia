@@ -170,15 +170,15 @@ pub fn resolve(material: &dyn Material, name: &str) -> Option<BuiltinMaterialFie
         match_fields!(LitMaterial, name; floats [shininess]; rgba [base_color]; rgb []; lobes [])
     } else if material.as_any().is::<PbrMaterial>() {
         match_fields!(PbrMaterial, name;
-            floats [metallic, roughness, normal_scale, occlusion_strength, emissive_strength, uv_rotation,
-                clearcoat, clearcoat_roughness, sheen_roughness, ior, specular, transmission, thickness,
-                attenuation_distance, anisotropy_strength, anisotropy_rotation];
-            rgba [base_color];
-            rgb [emissive_color, sheen_color, specular_color, attenuation_color];
-            lobes [
-                "clearcoat", "sheen_color", "ior", "specular", "specular_color", "transmission",
-                "anisotropy_strength"
-            ])
+        floats [metallic, roughness, normal_scale, occlusion_strength, emissive_strength, uv_rotation,
+            clearcoat, clearcoat_roughness, sheen_roughness, ior, specular, transmission, thickness,
+            attenuation_distance, anisotropy_strength, anisotropy_rotation];
+        rgba [base_color];
+        rgb [emissive_color, sheen_color, specular_color, attenuation_color];
+        lobes [
+            "clearcoat", "sheen_color", "ior", "specular", "specular_color", "transmission",
+            "anisotropy_strength"
+        ])
     } else if material.as_any().is::<StylizedMaterial>() {
         match_fields!(StylizedMaterial, name;
             floats [

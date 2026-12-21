@@ -54,10 +54,6 @@ using Acacia;
     "Rust registers a closure pointer by method name; C# subscribes with events and delegates."
 )]
 [assembly: NoCSharpTwin(
-    "acacia_audio::AudioEffectProcessor",
-    "Native effects run on the audio thread; C# configures effects and does not implement them."
-)]
-[assembly: NoCSharpTwin(
     "acacia_net::WebSocketServerConfig",
     "C# passes the path, the WebSocketServerSecurity and the allowed origins to NetworkListener.WebSocket; "
         + "Rust holds them in one config."

@@ -93,7 +93,7 @@ fn invalid_and_subfloor_speeds_follow_the_transport_policy() {
 fn engine_time_waits_while_cold_audio_is_priming() {
     const WEBM: &[u8] = include_bytes!("../../decode/fixtures/contracts/tiny_av1_opus.webm");
 
-    let clip = Arc::new(VideoClip::from_bytes(WEBM).expect("fixture loads"));
+    let clip = Arc::new(VideoClip::from_bytes_internal(WEBM).expect("fixture loads"));
     let mut session = session();
     session.audio.stream =
         Some(crate::audio_stream::AudioDecodeStream::for_clip(clip, 0.0, false).expect("audio stream opens"));
@@ -152,7 +152,7 @@ fn a_seek_held_while_loading_lands_on_the_first_ready_tick() {
     assert_eq!(session.position(), 0.0);
     assert_eq!(session.pending_seek(), Some(1.0e6));
 
-    let clip = VideoClip::from_bytes(WEBM).expect("fixture loads");
+    let clip = VideoClip::from_bytes_internal(WEBM).expect("fixture loads");
     let duration = clip.duration;
     assert!(handle.set_loaded(clip));
 
@@ -508,7 +508,7 @@ fn a_clip_wrapping_round_is_not_a_stall() {
 fn progress_tracks_normalized_position_over_positive_duration() {
     const WEBM: &[u8] = include_bytes!("../../decode/fixtures/contracts/tiny_av1_opus.webm");
 
-    let clip = VideoClip::from_bytes(WEBM).expect("fixture loads");
+    let clip = VideoClip::from_bytes_internal(WEBM).expect("fixture loads");
     let duration = clip.duration;
     assert!(duration > 0.0);
 

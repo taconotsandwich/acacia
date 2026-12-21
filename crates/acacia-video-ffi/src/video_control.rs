@@ -9,7 +9,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
 use acacia_scripting_core::status::StatusCode;
 use acacia_scripting_core::{FfiEntity, report};
-use acacia_video::{VideoFit, VideoPlaybackError, VideoState, VideoSurface, VideoSurfaceId, VideoSurfaceToken};
+use acacia_video::{VideoPlaybackError, VideoState, VideoSurface, VideoSurfaceId, VideoSurfaceToken};
 
 use super::video_abi::{VIDEO_ABI_VERSION, require_video_abi};
 
@@ -142,8 +142,8 @@ pub extern "C" fn acacia_video_read_snapshot(
                 width: snapshot.width,
                 height: snapshot.height,
                 generation: snapshot.generation,
-                readiness: FfiVideoReadiness(snapshot.readiness.code()),
-                state: FfiVideoPlaybackState(snapshot.state.code()),
+                readiness: FfiVideoReadiness(acacia_video::engine::video_readiness_code(snapshot.readiness)),
+                state: FfiVideoPlaybackState(acacia_video::engine::video_playback_state_code(snapshot.state)),
                 looping: u8::from(snapshot.looping),
                 has_audio: u8::from(snapshot.has_audio),
                 surface_stable: u8::from(snapshot.surface_is_stable),
@@ -152,15 +152,15 @@ pub extern "C" fn acacia_video_read_snapshot(
                 // failure carries its own below, and the two answer different
                 // questions.
                 backend: FfiVideoBackend(
-                    snapshot
-                        .selection
-                        .as_ref()
+                    acacia_video::engine::video_snapshot_selection(&snapshot)
                         .map_or(0, |selection| selection.chosen.code()),
                 ),
-                error_category: FfiVideoErrorCategory(error.map_or(0, |error| error.category().code())),
+                error_category: FfiVideoErrorCategory(error.map_or(0, |error| {
+                    acacia_video::engine::video_error_category_code(error.category())
+                })),
                 error_backend: FfiVideoBackend(
                     error
-                        .and_then(VideoPlaybackError::backend)
+                        .and_then(acacia_video::engine::video_playback_error_backend)
                         .map_or(0, |backend| backend.code()),
                 ),
                 error_retryable: u8::from(error.is_some_and(VideoPlaybackError::is_retryable)),
@@ -169,7 +169,7 @@ pub extern "C" fn acacia_video_read_snapshot(
                 audio_priority: snapshot.audio.priority(),
                 audio_volume: snapshot.audio.volume(),
                 audio_bus: snapshot.audio.bus(),
-                fit: FfiVideoFit(snapshot.presentation.fit().code()),
+                fit: FfiVideoFit(acacia_video::engine::video_fit_code(snapshot.presentation.fit())),
                 align_x: snapshot.presentation.alignment()[0],
                 align_y: snapshot.presentation.alignment()[1],
                 poster_when_stopped: u8::from(snapshot.presentation.poster_when_stopped()),
@@ -335,7 +335,7 @@ pub extern "C" fn acacia_video_set_audio_priority(surface: u64, priority: u8) ->
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_fit(surface: u64, fit: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let Some(fit) = VideoFit::from_code(fit) else {
+        let Some(fit) = acacia_video::engine::video_fit_from_code(fit) else {
             set_last_error("video fit code names no fit");
             return StatusCode::InvalidArgument;
         };

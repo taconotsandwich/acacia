@@ -23,9 +23,9 @@ pub fn release_workload() {
         .canonicalize()
         .unwrap();
     let media = std::fs::read(&path).unwrap();
-    let clip = VideoClip::from_bytes(&media).unwrap();
+    let clip = VideoClip::from_bytes_internal(&media).unwrap();
     assert_eq!((clip.width, clip.height), (1920, 1080));
-    assert!(clip.audio().is_some());
+    assert!(clip.audio_internal().is_some());
     acacia_benchmark_support::record_context("video-output-format", "1920x1080, audio, 512frames, 48000Hz");
     #[cfg(target_os = "macos")]
     {
@@ -63,7 +63,7 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
     assert!(budget.max_decoders() >= surfaces as u32);
     let clips: Vec<_> = media
         .iter()
-        .map(|bytes| VideoClip::from_bytes(bytes).unwrap())
+        .map(|bytes| VideoClip::from_bytes_internal(bytes).unwrap())
         .collect();
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);

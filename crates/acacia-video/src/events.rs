@@ -60,11 +60,10 @@ impl VideoEventKind {
     /// The value this kind travels as across the ABI.
     ///
     /// Written out rather than derived from the discriminant, for the reason
-    /// `VideoPlaybackState::code` is: the list is declared in lifecycle order and
+    /// `VideoPlaybackState`'s ABI code is: the list is declared in lifecycle order and
     /// the codes were assigned in the order the kinds were added, so deriving
     /// them would renumber every event the day a kind is inserted.
-    #[doc(hidden)]
-    pub fn code(&self) -> u8 {
+    pub(crate) fn code_internal(&self) -> u8 {
         match self {
             Self::Started => 0,
             Self::Ended => 1,
@@ -285,8 +284,8 @@ pub fn publish_video_event_to_queue(queue: &mut EngineEventQueue, event: &VideoE
     let (event_id, phase) = video_event_spec(&event.kind);
     let (u32_1, u32_2, u32_3, message) = match &event.kind {
         VideoEventKind::Error(error) => (
-            u32::from(error.category().code()),
-            u32::from(error.backend().map_or(0, |backend| backend.code())),
+            u32::from(error.category().code_internal()),
+            u32::from(error.backend_internal().map_or(0, |backend| backend.code())),
             u32::from(error.is_retryable()),
             Some(error.message()),
         ),

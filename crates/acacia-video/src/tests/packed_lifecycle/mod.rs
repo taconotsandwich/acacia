@@ -444,7 +444,7 @@ impl PlayerHarness {
             .values()
             .next()
             .and_then(|session| session.clip().get())
-            .is_some_and(|clip| clip.source().path().is_none())
+            .is_some_and(|clip| clip.source_internal().path().is_none())
     }
 }
 

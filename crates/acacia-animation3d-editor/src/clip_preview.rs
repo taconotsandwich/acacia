@@ -416,8 +416,13 @@ fn tag_fact(tag: &acacia_animation3d::AnimationTag) -> ClipTagFact {
 fn storage_label(clip: &AnimationClip, tracks: &[&ClipTracks]) -> String {
     let compressed = tracks.iter().any(|tracks| {
         tracks.bones.iter().any(|track| {
-            track.translations.is_compressed() || track.rotations.is_compressed() || track.scales.is_compressed()
-        }) || tracks.morphs.iter().any(|track| track.weights.is_compressed())
+            acacia_curve::engine::curve_is_compressed(&track.translations)
+                || acacia_curve::engine::curve_is_compressed(&track.rotations)
+                || acacia_curve::engine::curve_is_compressed(&track.scales)
+        }) || tracks
+            .morphs
+            .iter()
+            .any(|track| acacia_curve::engine::curve_is_compressed(&track.weights))
     });
     let form = if compressed {
         "Compressed curves"

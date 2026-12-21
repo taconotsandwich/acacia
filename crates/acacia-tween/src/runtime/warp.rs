@@ -125,8 +125,5 @@ fn critical_points(settings: &TweenSettings, points: &mut Vec<f64>) -> Result<()
         }
         return Ok(());
     }
-    settings
-        .ease
-        .push_critical_points(points)
-        .map_err(|_| TweenError::CapacityExceeded)
+    acacia_curve::engine::ease_push_critical_points(settings.ease, points).map_err(|_| TweenError::CapacityExceeded)
 }

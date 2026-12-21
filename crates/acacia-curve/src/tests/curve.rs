@@ -21,11 +21,23 @@ fn spline<T: CurveValue>(value: impl Fn(f32) -> T) -> Curve<T> {
 
 #[test]
 fn interpolation_modes_decode_from_their_wire_bytes() {
-    assert_eq!(CurveInterpolation::from_u8(0), Some(CurveInterpolation::Step));
-    assert_eq!(CurveInterpolation::from_u8(1), Some(CurveInterpolation::Linear));
-    assert_eq!(CurveInterpolation::from_u8(2), Some(CurveInterpolation::CubicSpline));
-    assert_eq!(CurveInterpolation::from_u8(3), Some(CurveInterpolation::CubicHermite));
-    assert_eq!(CurveInterpolation::from_u8(4), None);
+    assert_eq!(
+        crate::engine::curve_interpolation_from_u8(0),
+        Some(CurveInterpolation::Step)
+    );
+    assert_eq!(
+        crate::engine::curve_interpolation_from_u8(1),
+        Some(CurveInterpolation::Linear)
+    );
+    assert_eq!(
+        crate::engine::curve_interpolation_from_u8(2),
+        Some(CurveInterpolation::CubicSpline)
+    );
+    assert_eq!(
+        crate::engine::curve_interpolation_from_u8(3),
+        Some(CurveInterpolation::CubicHermite)
+    );
+    assert_eq!(crate::engine::curve_interpolation_from_u8(4), None);
 }
 
 #[test]

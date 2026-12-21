@@ -39,20 +39,8 @@ fn static_scene(count: usize) -> (World, Vec<Entity>) {
                     ..Default::default()
                 },
             );
-            world.add_component(
-                entity,
-                MeshFilter {
-                    mesh: mesh.clone(),
-                    lod_meshes: Vec::new(),
-                },
-            );
-            world.add_component(
-                entity,
-                MeshRenderer {
-                    material,
-                    ..Default::default()
-                },
-            );
+            world.add_component(entity, MeshFilter::new(mesh.clone()));
+            world.add_component(entity, MeshRenderer::default().with_material(material));
             entity
         })
         .collect();
@@ -119,7 +107,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     criterion_case!(group, "render3d.skinning.static-inputs.16384", |bencher| {
         bencher.iter(|| {
             renderer.set_skinning(matrices.clone(), influences.clone());
-            black_box(renderer.geometry_revision());
+            black_box(acacia_render3d::engine::skinned_mesh_geometry_revision(&renderer));
         });
     },);
     criterion_case!(group, "render3d.skinning.input-update.16384", |bencher| {
@@ -129,7 +117,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
             let mut animated = matrices.clone();
             animated[1] = Mat4::from_rotation_y(frame as f32 * 0.0001);
             renderer.set_skin_matrices(animated);
-            black_box(renderer.geometry_revision());
+            black_box(acacia_render3d::engine::skinned_mesh_geometry_revision(&renderer));
         });
     },);
     let targets = Arc::new(MorphTargetSet::new(Arc::new(SyntheticTarget {
@@ -141,14 +129,15 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
         bencher.iter(|| {
             frame = frame.wrapping_add(1);
             let amount = (frame as f32 * 0.0001).sin() * 0.01;
-            renderer.set_morphs(
+            acacia_render3d::engine::skinned_mesh_set_morphs(
+                &mut renderer,
                 Arc::clone(&targets),
                 vec![MorphWeight {
                     target: 0,
                     weight: amount,
                 }],
             );
-            black_box(renderer.geometry_revision());
+            black_box(acacia_render3d::engine::skinned_mesh_geometry_revision(&renderer));
         });
     },);
     // Indie, AA and AAA scene sizes.

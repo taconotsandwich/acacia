@@ -52,9 +52,12 @@ fn import_modes_publish_only_playable_soundtrack_layouts() {
                 continue;
             }
             result.unwrap_or_else(|error| panic!("{name} {mode:?}: {error}"));
-            let clip = VideoClip::from_bytes(&fs::read(output).unwrap()).unwrap();
-            assert_eq!(clip.audio().is_some(), channels.is_some());
-            assert!(clip.audio().is_none_or(|audio| matches!(audio.channels, 1 | 2)));
+            let clip = acacia_video::engine::video_clip_from_bytes(&fs::read(output).unwrap()).unwrap();
+            assert_eq!(
+                acacia_video::engine::video_clip_audio(&clip).is_some(),
+                channels.is_some()
+            );
+            assert!(acacia_video::engine::video_clip_audio(&clip).is_none_or(|audio| matches!(audio.channels, 1 | 2)));
             assert_streams(clip, channels.is_some());
         }
     }
@@ -131,8 +134,8 @@ fn preserved_metadata_respects_the_runtime_boundary_before_publication() {
                 assert!(!temporary.exists());
             } else {
                 result.unwrap_or_else(|error| panic!("Tags {size} {mode:?}: {error}"));
-                let clip = VideoClip::from_bytes(&fs::read(output).unwrap()).unwrap();
-                assert!(clip.poster_frame().is_some());
+                let clip = acacia_video::engine::video_clip_from_bytes(&fs::read(output).unwrap()).unwrap();
+                assert!(acacia_video::engine::video_clip_poster_frame(&clip).is_some());
             }
         }
     }

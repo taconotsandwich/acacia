@@ -41,7 +41,7 @@ impl VideoDecoder for FailsAfterPicture {
 #[test]
 fn workload_rejects_a_decoder_failure_after_successful_playback() {
     let budget = Arc::new(crate::decode::budget::DecodeBudget::for_host());
-    let clip = VideoClip::from_bytes(STEREO).unwrap();
+    let clip = VideoClip::from_bytes_internal(STEREO).unwrap();
     let (mut decoder, _) = clip.open_decoder(budget.threads_per_decoder()).unwrap();
     let first = decoder.next_frame().unwrap().unwrap();
     drop(decoder);

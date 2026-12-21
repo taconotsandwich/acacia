@@ -32,7 +32,7 @@ fn assert_packed_step_holds_source_keys<T>(source: &Curve<T>, packed: &Curve<T>,
 where
     T: AclCurveValue + PartialEq + std::fmt::Debug + acacia_curve::CurveValue,
 {
-    assert!(packed.is_compressed());
+    assert!(acacia_curve::engine::curve_is_compressed(packed));
     for index in 0..source.len() {
         let time = source.key(index).unwrap().time;
         let next = source.key(index + 1).map_or(time + 1.0, |key| key.time);
@@ -81,9 +81,9 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
         let scalar_packed = roundtrip(&compress_curve(&scalar, 0.001).unwrap());
         let vector_packed = roundtrip(&compress_curve(&vector, 0.001).unwrap());
         let rotation_packed = roundtrip(&compress_curve(&rotation, 0.001).unwrap());
-        assert!(scalar_packed.is_compressed());
-        assert!(vector_packed.is_compressed());
-        assert!(rotation_packed.is_compressed());
+        assert!(acacia_curve::engine::curve_is_compressed(&scalar_packed));
+        assert!(acacia_curve::engine::curve_is_compressed(&vector_packed));
+        assert!(acacia_curve::engine::curve_is_compressed(&rotation_packed));
         assert!(encode_curve(&vector_packed).len() < encode_curve(&vector).len());
         for i in (0..2048).rev() {
             let time = ((i * 347) % 2048) as f32 / 400.0 - 0.25;
@@ -104,8 +104,7 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
         CurveInterpolation::Linear,
     );
     let packed = compress_curve(&constant, 0.001).unwrap();
-    let backing = packed
-        .compressed_backing()
+    let backing = acacia_curve::engine::curve_compressed_backing(&packed)
         .and_then(|b| b.as_any().downcast_ref::<AclCurveBacking<Vec3>>())
         .expect("constant components should compress");
     assert!(backing.keys.values.as_bytes().len() < 100);
@@ -119,11 +118,13 @@ fn strict_bounds_keep_lossless_values_and_invalid_sources_report_errors() {
         CurveInterpolation::CubicSpline,
     );
     let packed = compress_curve(&source, 1e-8).unwrap();
-    assert!(!packed.is_compressed());
+    assert!(!acacia_curve::engine::curve_is_compressed(&packed));
     for time in [0.0, 32.54, 100.78, 128.0] {
         assert_eq!(source.sample(time).to_bits(), packed.sample(time).to_bits());
     }
-    assert!(!compress_curve(&source, 0.0).unwrap().is_compressed());
+    assert!(!acacia_curve::engine::curve_is_compressed(
+        &compress_curve(&source, 0.0).unwrap()
+    ));
     for limit in [-1.0, f32::NAN, f32::INFINITY] {
         assert!(matches!(
             compress_curve(&source, limit),
@@ -233,7 +234,7 @@ proptest! {
             CurveInterpolation::CubicSpline,
         );
         let packed = roundtrip(&compress_curve(&source, 0.001).unwrap());
-        prop_assert!(packed.is_compressed());
+        prop_assert!(acacia_curve::engine::curve_is_compressed(&packed));
         prop_assert!(source.sample(time).error(packed.sample(time)) <= 0.001);
         prop_assert_eq!(
             packed.keyframes().map(|key| key.time.to_bits()).collect::<Vec<_>>(),
@@ -257,7 +258,7 @@ fn off_grid_keys_preserve_step_boundaries_cubic_shape_and_rotation_arc() {
             .collect();
         let source = Curve::new(keys, mode);
         let packed = roundtrip(&compress_curve(&source, 0.001).unwrap());
-        assert!(packed.is_compressed());
+        assert!(acacia_curve::engine::curve_is_compressed(&packed));
         for key in source.keyframes() {
             for time in [key.time.next_down(), key.time, key.time.next_up(), key.time + 0.019] {
                 assert!(

@@ -168,10 +168,10 @@ fn an_authored_position_that_does_not_parse_is_refused_whole() {
 #[test]
 fn a_code_that_names_no_fit_is_refused_rather_than_rounded() {
     for fit in [VideoFit::Contain, VideoFit::Cover, VideoFit::Stretch, VideoFit::Native] {
-        assert_eq!(VideoFit::from_code(fit.code()), Some(fit));
+        assert_eq!(VideoFit::from_code_internal(fit.code_internal()), Some(fit));
     }
-    assert_eq!(VideoFit::from_code(4), None);
-    assert_eq!(VideoFit::from_code(255), None);
+    assert_eq!(VideoFit::from_code_internal(4), None);
+    assert_eq!(VideoFit::from_code_internal(255), None);
 }
 
 /// A stop leaves a picture on the surface unless the author asks otherwise, so

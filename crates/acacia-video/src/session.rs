@@ -79,8 +79,8 @@ impl VideoPlaybackState {
     ///
     /// Written out rather than derived from the discriminant so that reordering
     /// the variants cannot silently renumber a contract, which is the same
-    /// reason `VideoErrorCategory::code` exists.
-    pub fn code(self) -> u8 {
+    /// reason `VideoErrorCategory`'s ABI code exists.
+    pub(crate) fn code_internal(self) -> u8 {
         match self {
             Self::Stopped => 0,
             Self::Playing => 1,
@@ -102,8 +102,8 @@ pub enum VideoReadiness {
 
 impl VideoReadiness {
     /// The value this readiness travels as across the ABI. Written out for the
-    /// reason [`VideoPlaybackState::code`] is.
-    pub fn code(self) -> u8 {
+    /// reason `VideoPlaybackState`'s ABI code is.
+    pub(crate) fn code_internal(self) -> u8 {
         match self {
             Self::Loading => 0,
             Self::Ready => 1,

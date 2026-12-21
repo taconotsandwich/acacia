@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use acacia_video::{
-    DecodeOptions, DecodeRequest, FramePayload, VideoClip, VideoDecoder, VideoFrame, Yuv420Planes, default_registry,
+    DecodeOptions, DecodeRequest, FramePayload, VideoDecoder, VideoFrame, Yuv420Planes, default_registry,
 };
 
 use super::harness::FIXTURE;
@@ -50,10 +50,8 @@ pub(crate) fn flat_frame(base: &VideoFrame, luma: u8, cb: u8, cr: u8) -> VideoFr
 }
 
 pub(crate) fn poster() -> VideoFrame {
-    VideoClip::from_bytes(FIXTURE)
-        .expect("load the fixture")
-        .poster_frame()
-        .expect("decode the fixture's first frame")
+    let clip = acacia_video::engine::video_clip_from_bytes(FIXTURE).expect("load the fixture");
+    acacia_video::engine::video_clip_poster_frame(&clip).expect("decode the fixture's first frame")
 }
 
 /// Decode one fixture through the registry and decoder path playback opens.
@@ -66,12 +64,16 @@ pub(crate) fn decode_first_frame(bytes: &[u8]) -> VideoFrame {
 }
 
 pub(crate) fn open_fixture_decoder(bytes: &[u8]) -> Box<dyn VideoDecoder> {
-    let clip = VideoClip::from_bytes(bytes).expect("load the fixture");
-    let metadata = clip.metadata();
+    let clip = acacia_video::engine::video_clip_from_bytes(bytes).expect("load the fixture");
+    let metadata = acacia_video::engine::video_clip_metadata(&clip);
     let request = DecodeRequest::new(metadata.codec, metadata.container, metadata.width, metadata.height);
     let (decoder, _) = default_registry()
         .expect("build the engine decoder registry")
-        .open(&request, Arc::clone(clip.source()), DecodeOptions::default())
+        .open(
+            &request,
+            Arc::clone(acacia_video::engine::video_clip_source(&clip)),
+            DecodeOptions::default(),
+        )
         .expect("open the fixture decoder through the engine registry");
     decoder
 }

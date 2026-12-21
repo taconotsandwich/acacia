@@ -78,7 +78,7 @@ fn sampling_matches_the_curve_crate_for_every_interpolation() {
 #[test]
 fn an_eased_key_shapes_its_segment_and_an_invalid_ease_is_refused() {
     let eased = FfiCurveKey {
-        ease: Ease::InQuad.to_wire().into(),
+        ease: acacia_curve::engine::ease_to_wire(Ease::InQuad).into(),
         flags: FLAG_HAS_EASE,
         ..float_key(0.0, 0.0, 0.0, 0.0)
     };

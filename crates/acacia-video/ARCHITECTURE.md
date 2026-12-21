@@ -30,6 +30,7 @@ Package: `acacia-video`. Zone: runtime.
 | `events`, `error` | `VideoEvent`, `VideoEventQueue`, `flush_video_events`; `VideoPlaybackError`, `VideoErrorCategory`, `VideoPresentationError` |
 | `ui`, `authoring` | `VideoUIExtension` and `video_ui_bind_pump` (`ui`); `video_authoring_fragment` |
 | `contract`, `workloads` | The media contract, docs only; benchmark workloads (`benchmarks`, tests) |
+| `src/engine.rs` | Engine-facing clip loading, metadata, poster decoding, ABI code conversions and backend selection helpers |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -43,7 +44,7 @@ Package: `acacia-video`. Zone: runtime.
 
 ## Flow
 
-1. `VideoClip::from_bytes` strips the artifact envelope and reads
+1. `engine::video_clip_from_bytes` strips the artifact envelope and reads
    `VideoMetadata` through `Av1Backend` directly (`open_canonical`).
 2. Each frame acacia-ui runs `VideoUIExtension` over the `<video>`
    elements: apply markup changes, resolve `src` (catalog first, then a
@@ -146,4 +147,4 @@ hardware backend declines falls through to rav1d.
 ## Entry points
 
 - `VideoPlugin` (`VideoUIExtension`, `video_ui_bind_pump`, `video-playback` shutdown), `install_backends`; benchmark examples.
-- `script`: opt-in script surface re-exporting `VideoClip`, `VideoSurface`, `VideoSnapshot`, events and error/fit enums.
+- `script`: opt-in script surface re-exporting `VideoClip`, `VideoSurface`, `VideoSnapshot`, `VideoEvent`, settings and enums; `engine`: clip loading, ABI codes and selection helpers.

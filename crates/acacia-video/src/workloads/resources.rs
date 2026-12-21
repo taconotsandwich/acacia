@@ -197,7 +197,9 @@ pub fn churn_probe(measured: bool) {
     );
     let fixture = TemporaryFixtureFile::create("churn", WEBM);
     let path = fixture.path();
-    let metadata = VideoClip::from_bytes(WEBM).expect("inspect churn fixture").metadata();
+    let metadata = VideoClip::from_bytes_internal(WEBM)
+        .expect("inspect churn fixture")
+        .metadata_internal();
     let budget = single_thread_budget();
     if !measured {
         for _ in 0..4 {
@@ -309,7 +311,9 @@ pub fn loop_probe(measured: bool) {
     );
     let fixture = TemporaryFixtureFile::create("loop", WEBM);
     let path = fixture.path();
-    let metadata = VideoClip::from_bytes(WEBM).expect("inspect loop fixture").metadata();
+    let metadata = VideoClip::from_bytes_internal(WEBM)
+        .expect("inspect loop fixture")
+        .metadata_internal();
     let budget = single_thread_budget();
     let mut player = loaded_file_player(path, &metadata, &budget);
     player.set_looping(true);

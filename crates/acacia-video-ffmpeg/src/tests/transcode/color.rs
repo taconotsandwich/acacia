@@ -1,6 +1,6 @@
 use super::*;
 use crate::transcode::{TranscodeOptions, transcode_path};
-use acacia_video::{ColorMatrix, ColorRange, VideoClip};
+use acacia_video::{ColorMatrix, ColorRange};
 
 #[test]
 fn absent_pixel_descriptors_and_unspecified_yuv_keep_the_fallback_separate() {
@@ -73,8 +73,8 @@ fn transcode_preserves_explicit_matrix_range_and_decoded_samples() {
             let output = directory.path().join("out.webm");
             source(&input, color(space, range));
             transcode_path(&input, &output, &mut TranscodeOptions::default()).unwrap();
-            let clip = VideoClip::from_bytes(&std::fs::read(output).unwrap()).unwrap();
-            let frame = clip.poster_frame().unwrap();
+            let clip = acacia_video::engine::video_clip_from_bytes(&std::fs::read(output).unwrap()).unwrap();
+            let frame = acacia_video::engine::video_clip_poster_frame(&clip).unwrap();
             assert_eq!(frame.color.matrix, matrix);
             assert_eq!(frame.color.range, expected_range);
             let acacia_video::FramePayload::Yuv420Planar(planes) = &frame.payload else {

@@ -18,7 +18,7 @@ use acacia_scripting_core::{
 };
 
 use acacia_core::Entity;
-use acacia_curve::{Ease, EaseWire};
+use acacia_curve::EaseWire;
 
 use acacia_tween::{
     TweenError, TweenSettings,
@@ -99,7 +99,7 @@ impl TweenStartFfi {
                 .ok_or(TweenError::InvalidValue)?;
             Some((entity, to))
         };
-        let ease = Ease::from_wire(EaseWire {
+        let ease = acacia_curve::engine::ease_from_wire(EaseWire {
             tag: self.ease_tag,
             a: self.ease_a,
             b: self.ease_b,

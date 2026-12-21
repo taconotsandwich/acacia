@@ -72,7 +72,7 @@ struct WorkerArgs {
 impl AudioDecodeStream {
     pub(crate) fn for_clip(clip: Arc<VideoClip>, start: f64, looping: bool) -> Result<Self, VideoError> {
         let audio = clip
-            .audio()
+            .audio_internal()
             .ok_or_else(|| VideoError::Decode("video has no audio stream".into()))?;
         let channels = crate::decode::limits::validate_stream_channels(audio.channels)?;
         let (producer, consumer) = streaming_voice(OUTPUT_SAMPLE_RATE, channels)
@@ -82,7 +82,7 @@ impl AudioDecodeStream {
         let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
         let (event_tx, event_rx) = mpsc::channel();
         let (finished_tx, finished_rx) = mpsc::sync_channel(0);
-        let source = Arc::clone(clip.source());
+        let source = Arc::clone(clip.source_internal());
         let duration = clip.duration;
         let worker_interrupt = Arc::clone(&interrupt);
         let initial = SeekRequest {

@@ -86,17 +86,15 @@ pub struct VideoClip {
     /// decoder opened over this clip.
     source: Arc<dyn VideoSource>,
     /// Exact frame count when the container provides one.
-    pub frame_count: Option<usize>,
-    pub width: u32,
-    pub height: u32,
-    pub frame_rate: f32,
-    pub duration: f64,
+    pub(crate) frame_count: Option<usize>,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) frame_rate: f32,
+    pub(crate) duration: f64,
     /// The video codec, in the engine's vocabulary rather than a backend's.
-    #[doc(hidden)]
-    pub codec: VideoCodec,
+    pub(crate) codec: VideoCodec,
     /// The container the clip's streams are packed in.
-    #[doc(hidden)]
-    pub container: VideoContainer,
+    pub(crate) container: VideoContainer,
     /// The compressed soundtrack's description. Samples stay in `source` and
     /// are decoded into each playback's fixed streaming voice.
     audio: Option<VideoAudioMetadata>,
@@ -123,13 +121,37 @@ impl std::fmt::Debug for VideoClip {
 }
 
 impl VideoClip {
+    /// Exact frame count when the container provides one.
+    pub const fn frame_count(&self) -> Option<usize> {
+        self.frame_count
+    }
+
+    /// Coded picture width in pixels.
+    pub const fn width(&self) -> u32 {
+        self.width
+    }
+
+    /// Coded picture height in pixels.
+    pub const fn height(&self) -> u32 {
+        self.height
+    }
+
+    /// Nominal frame rate in frames per second.
+    pub const fn frame_rate(&self) -> f32 {
+        self.frame_rate
+    }
+
+    /// Clip duration in seconds.
+    pub const fn duration(&self) -> f64 {
+        self.duration
+    }
+
     /// Load compressed container bytes through the engine's own decoder.
     ///
     /// Copies the borrowed payload once into owned memory. Budget its complete
     /// compressed size for the clip lifetime, plus the caller's input during
     /// loading and bounded decoder buffers. Clones share the owned allocation.
-    #[doc(hidden)]
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, AssetError> {
+    pub(crate) fn from_bytes_internal(bytes: &[u8]) -> Result<Self, AssetError> {
         if bytes.is_empty() {
             return Err(AssetError::Deserialize("video file is empty".into()));
         }
@@ -174,13 +196,11 @@ impl VideoClip {
     ///
     /// Backend-neutral on purpose: this is what a decoder is opened over, and
     /// what lets the choice of decoder stop being baked into the asset type.
-    #[doc(hidden)]
-    pub fn source(&self) -> &Arc<dyn VideoSource> {
+    pub(crate) fn source_internal(&self) -> &Arc<dyn VideoSource> {
         &self.source
     }
 
-    #[doc(hidden)]
-    pub fn metadata(&self) -> VideoMetadata {
+    pub(crate) fn metadata_internal(&self) -> VideoMetadata {
         VideoMetadata {
             frame_count: self.frame_count,
             width: self.width,
@@ -220,8 +240,7 @@ impl VideoClip {
     /// Samples are deliberately absent: playback decodes them on its worker
     /// only as the fixed mixer ring makes room. A caller asking whether sound
     /// exists or which format it has therefore pays for no PCM allocation.
-    #[doc(hidden)]
-    pub fn audio(&self) -> Option<&VideoAudioMetadata> {
+    pub(crate) fn audio_internal(&self) -> Option<&VideoAudioMetadata> {
         self.audio.as_ref()
     }
 
@@ -230,8 +249,7 @@ impl VideoClip {
     /// One thread, and not on the surface budget: this decodes exactly one
     /// frame and is thrown away, so it neither needs threads nor competes for
     /// room with a clip that is playing.
-    #[doc(hidden)]
-    pub fn poster_frame(&self) -> Option<VideoFrame> {
+    pub(crate) fn poster_frame_internal(&self) -> Option<VideoFrame> {
         let (mut decoder, _) = self.open_decoder(DecodeThreads::default()).ok()?;
         decoder.next_frame().ok().flatten()
     }
@@ -248,7 +266,7 @@ impl AssetLoader for VideoClipLoader {
     type Asset = VideoClip;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<VideoClip, AssetError> {
-        VideoClip::from_bytes(bytes)
+        VideoClip::from_bytes_internal(bytes)
     }
 
     fn extensions(&self) -> &[&str] {

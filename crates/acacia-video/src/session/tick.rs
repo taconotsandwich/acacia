@@ -187,7 +187,7 @@ impl PlaybackSession {
             self.apply_seek(0.0, duration);
             if let Err(error) = self.reset_audio_after_seek(audio) {
                 let backend = self.selection().map(|selection| selection.chosen);
-                return self.fail(VideoPlaybackError::decode(&error, backend), audio);
+                return self.fail(VideoPlaybackError::decode_internal(&error, backend), audio);
             }
         }
         if let Some(target) = self.seek_request.take() {
@@ -195,7 +195,7 @@ impl PlaybackSession {
             self.announce_seek = true;
             if let Err(error) = self.reset_audio_after_seek(audio) {
                 let backend = self.selection().map(|selection| selection.chosen);
-                return self.fail(VideoPlaybackError::decode(&error, backend), audio);
+                return self.fail(VideoPlaybackError::decode_internal(&error, backend), audio);
             }
         }
 
@@ -203,7 +203,7 @@ impl PlaybackSession {
             Ok(master) => master,
             Err(error) => {
                 let backend = self.selection().map(|selection| selection.chosen);
-                return self.fail(VideoPlaybackError::decode(&error, backend), audio);
+                return self.fail(VideoPlaybackError::decode_internal(&error, backend), audio);
             }
         };
         let mut events = self.step_clock(master, dt, duration);
@@ -217,7 +217,7 @@ impl PlaybackSession {
         match self.drive_stream(clip) {
             Err(error) => {
                 let backend = self.selection().map(|selection| selection.chosen);
-                let mut update = self.fail(VideoPlaybackError::decode(&error, backend), audio);
+                let mut update = self.fail(VideoPlaybackError::decode_internal(&error, backend), audio);
                 events.append(&mut update.events);
                 SessionUpdate::of(events, update.readiness)
             }

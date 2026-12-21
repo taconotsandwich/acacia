@@ -73,11 +73,11 @@ fn curve_err(error: CurveError) -> StatusCode {
 }
 
 pub fn decode_ease(wire: FfiEase) -> Result<Ease, StatusCode> {
-    Ease::from_wire(wire.into()).map_err(curve_err)
+    acacia_curve::engine::ease_from_wire(wire.into()).map_err(curve_err)
 }
 
 fn decode_interpolation(raw: u8) -> Result<CurveInterpolation, StatusCode> {
-    CurveInterpolation::from_u8(raw).ok_or_else(|| {
+    acacia_curve::engine::curve_interpolation_from_u8(raw).ok_or_else(|| {
         set_last_error("invalid curve interpolation mode");
         StatusCode::InvalidArgument
     })

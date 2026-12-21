@@ -15,7 +15,7 @@ const WEBM: &[u8] = include_bytes!("../../decode/fixtures/contracts/tiny_av1_opu
 const BLOCK_FRAMES: usize = 256;
 
 fn clip() -> Arc<VideoClip> {
-    Arc::new(VideoClip::from_bytes(WEBM).expect("fixture loads"))
+    Arc::new(VideoClip::from_bytes_internal(WEBM).expect("fixture loads"))
 }
 
 fn ten_minute_clip() -> Arc<VideoClip> {
@@ -23,7 +23,7 @@ fn ten_minute_clip() -> Arc<VideoClip> {
 
     let mut bytes = WEBM.to_vec();
     bytes[DURATION_OFFSET..DURATION_OFFSET + std::mem::size_of::<f64>()].copy_from_slice(&600_000_f64.to_be_bytes());
-    let clip = Arc::new(VideoClip::from_bytes(&bytes).expect("long fixture loads"));
+    let clip = Arc::new(VideoClip::from_bytes_internal(&bytes).expect("long fixture loads"));
     assert!((clip.duration - 600.0).abs() < 1e-6);
     clip
 }
@@ -250,7 +250,7 @@ fn decoded_pcm_has_a_fixed_three_region_working_set() {
     let mono_region_bytes = MAX_FRAME_SAMPLES * std::mem::size_of::<f32>();
     let clip = clip();
     let decoder = OpusStreamDecoder::open(
-        Arc::clone(clip.source()),
+        Arc::clone(clip.source_internal()),
         clip.duration,
         Arc::new(InterruptFlag::default()),
     )

@@ -53,7 +53,7 @@ pub struct VideoSnapshot {
     /// Which backend is decoding this source, and what the ones ahead of it
     /// said. `None` until a decoder has been opened, which is also the answer
     /// while the source is still loading and after it has failed.
-    pub selection: Option<Selection>,
+    pub(crate) selection: Option<Selection>,
     /// Why the surface has no picture, if it has none. Outlives the event that
     /// reported it.
     ///
@@ -86,7 +86,7 @@ impl VideoSnapshot {
             duration: session.duration(),
             speed: session.speed(),
             looping: session.looping(),
-            has_audio: clip.as_ref().is_some_and(|clip| clip.audio().is_some()),
+            has_audio: clip.as_ref().is_some_and(|clip| clip.audio_internal().is_some()),
             audio_underrun_frames: session.audio_underrun_frames(),
             audio,
             presentation,

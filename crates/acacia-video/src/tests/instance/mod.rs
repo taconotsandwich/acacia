@@ -239,7 +239,7 @@ fn a_refused_frame_is_readable_while_the_clip_is_still_playing() {
     let error = snapshot.last_error.expect("the failure is readable");
     assert_eq!(error.category(), VideoErrorCategory::Presentation);
     assert!(error.is_retryable(), "the next frame's upload tries again");
-    assert_eq!(error.backend(), None);
+    assert_eq!(error.backend_internal(), None);
 }
 
 /// Clearing it silently would leave a game that reacted to the failure with

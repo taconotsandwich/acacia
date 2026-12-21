@@ -178,7 +178,8 @@ fn apply_ease_or_curve_field(
         "@ease-direction" => apply_ease_direction(document, ctx),
         "@step-position" => match serde_json::from_value::<Ease>(ctx.setting["ease"].clone()).map_err(invalid)? {
             Ease::Steps { count, .. } => {
-                let position = StepPosition::from_u8(ctx.option() as u8).ok_or_else(|| invalid("step position"))?;
+                let position = acacia_curve::engine::step_position_from_u8(ctx.option() as u8)
+                    .ok_or_else(|| invalid("step position"))?;
                 let ease = Ease::steps(count, position).map_err(invalid)?;
                 document.set_field(
                     ctx.index,
@@ -258,7 +259,7 @@ fn apply_ease_kind(document: &mut TweenDocument, ctx: &EditContext<'_>) -> Resul
 }
 
 fn apply_ease_direction(document: &mut TweenDocument, ctx: &EditContext<'_>) -> Result<(), EditorProjectError> {
-    let dir = EaseDirection::from_u8(ctx.option() as u8).ok_or_else(|| invalid("direction"))?;
+    let dir = acacia_curve::engine::ease_direction_from_u8(ctx.option() as u8).ok_or_else(|| invalid("direction"))?;
     match serde_json::from_value::<Ease>(ctx.setting["ease"].clone()).map_err(invalid)? {
         Ease::Back { overshoot, .. } => document.set_field(
             ctx.index,

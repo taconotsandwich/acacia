@@ -604,6 +604,7 @@ pub use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
 pub use acacia_audio_voice::voice;
 
+pub mod engine;
 pub mod script;
 
 #[cfg(test)]

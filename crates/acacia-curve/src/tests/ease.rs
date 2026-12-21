@@ -8,7 +8,7 @@ fn assert_close(actual: f32, expected: f32, what: &str) {
 
 fn critical_points(ease: Ease) -> Vec<f64> {
     let mut points = Vec::new();
-    ease.push_critical_points(&mut points).unwrap();
+    crate::engine::ease_push_critical_points(ease, &mut points).unwrap();
     points
 }
 
@@ -32,10 +32,10 @@ fn bezier_y_at(x1: f64, x2: f64, t: f64) -> f64 {
 
 #[test]
 fn ease_directions_decode_from_their_wire_bytes() {
-    assert_eq!(EaseDirection::from_u8(0), Some(EaseDirection::In));
-    assert_eq!(EaseDirection::from_u8(1), Some(EaseDirection::Out));
-    assert_eq!(EaseDirection::from_u8(2), Some(EaseDirection::InOut));
-    assert_eq!(EaseDirection::from_u8(3), None);
+    assert_eq!(crate::engine::ease_direction_from_u8(0), Some(EaseDirection::In));
+    assert_eq!(crate::engine::ease_direction_from_u8(1), Some(EaseDirection::Out));
+    assert_eq!(crate::engine::ease_direction_from_u8(2), Some(EaseDirection::InOut));
+    assert_eq!(crate::engine::ease_direction_from_u8(3), None);
 }
 
 #[test]

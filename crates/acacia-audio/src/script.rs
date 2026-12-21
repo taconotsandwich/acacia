@@ -49,7 +49,6 @@ pub use acacia_audio_effects::AudioEffectKind;
 pub use acacia_audio_effects::AudioEffectParameterInfo;
 pub use acacia_audio_effects::AudioEffectParameterShape;
 pub use acacia_audio_effects::AudioEffectParameterValue;
-pub use acacia_audio_effects::AudioEffectProcessor;
 pub use acacia_audio_effects::effects::AudioEffectConfig;
 pub use acacia_audio_event::AudioEventPlayOptions;
 pub use acacia_audio_event::AudioSpawnOptions;
