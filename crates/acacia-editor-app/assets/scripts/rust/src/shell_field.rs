@@ -2,23 +2,24 @@
 //! flushing used by editor panels and package shells.
 
 use acacia_core::Entity;
+use acacia_ui_api::UIEvent;
 use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEffect, FieldEvent};
-use acacia_ui_script::{UIEvent, UIPresentationCommands};
+use acacia_ui_mount::dom::Document;
 
-/// Flushes queued field text replacements and deferred focus clearing onto UI
-/// commands at publish time.
+/// Flushes queued field text replacements and deferred focus clearing onto DOM
+/// elements at publish time.
 pub fn publish_pending_edits(
-    commands: &mut UIPresentationCommands,
+    doc: &Document<'_>,
     replacements: &mut Vec<(Entity, String)>,
     clear_focus: &mut Option<u64>,
 ) {
-    for (element, value) in replacements.drain(..) {
-        commands.declare_access(element);
-        commands.set_text(element, &value);
-        commands.release_access(element);
+    for (entity, value) in replacements.drain(..) {
+        if let Some(el) = doc.get_element(entity) {
+            let _ = el.set_value(&value);
+        }
     }
-    if let Some(window) = clear_focus.take() {
-        commands.clear_focus(window);
+    if clear_focus.take().is_some() {
+        let _ = doc.clear_focus();
     }
 }
 
@@ -99,8 +100,8 @@ impl<T> ShellFieldSession<T> {
         true
     }
 
-    pub fn publish(&mut self, commands: &mut UIPresentationCommands) {
-        publish_pending_edits(commands, &mut self.replacements, &mut self.clear_focus);
+    pub fn publish(&mut self, doc: &Document<'_>) {
+        publish_pending_edits(doc, &mut self.replacements, &mut self.clear_focus);
     }
 
     /// Maps `submit` / `blur` / `cancel` events on the active draft element

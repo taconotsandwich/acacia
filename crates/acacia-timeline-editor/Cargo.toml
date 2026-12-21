@@ -16,7 +16,6 @@ shell = [
     "dep:acacia-editor-host",
     "dep:acacia-editor-theme",
     "dep:acacia-editor-ui",
-    "dep:acacia-ui-script",
     "dep:acacia-ui-mount",
     "dep:acacia-ui-api",
     "dep:acacia-window",
@@ -35,7 +34,6 @@ acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 acacia-tweening-editor = { path = "../acacia-tweening-editor" }
-acacia-ui-script = { path = "../acacia-ui-script", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-api = { path = "../acacia-ui-api", optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls" }

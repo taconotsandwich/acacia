@@ -17,7 +17,7 @@ use acacia_value::Value;
 use uuid::Uuid;
 
 use crate::action_events::UIActionSink;
-use crate::components::{UIElement, UILayoutState};
+use crate::components::UIElement;
 use crate::ecs_dom::UIWorldViews;
 use crate::mounted::{UICollectionChange, UICollectionRecord, UISelectionKey};
 use crate::presentation::{
@@ -588,10 +588,8 @@ pub fn scroll_offset(world: &World, state: &MountedUIInstance, element: Entity) 
 /// Current scroll extent `[width, height]` of `element` in logical pixels.
 pub fn scroll_extent(world: &World, state: &MountedUIInstance, element: Entity) -> Result<[f32; 2], UICommandError> {
     let node = element_of(world, state, element)?;
-    let extent = world
-        .get::<UILayoutState>(node)
-        .and_then(|l| l.scroll_extent.get().copied())
-        .unwrap_or([0.0, 0.0]);
+    let views = UIWorldViews::new(world);
+    let extent = crate::systems::scroll::area(state.scroll_view(&views), node).map_or([0.0, 0.0], |area| area.limit());
     Ok([
         if extent[0].is_finite() { extent[0] } else { 0.0 },
         if extent[1].is_finite() { extent[1] } else { 0.0 },

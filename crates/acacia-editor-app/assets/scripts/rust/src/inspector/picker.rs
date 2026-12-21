@@ -10,13 +10,13 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId, presentation::UICollectionKey};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::{UIEvent, UIPropertyId, presentation::UICollectionKey};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
+use acacia_ui_mount::engine::request_frame_after;
 
 use crate::{
     actions,
     component_icons::{self, IconImages, IconView},
-    elements::Elements,
     presentation::{flag, text},
     reference_field::{OptionRow, ReferenceField, ReferenceTarget},
     ui_event,
@@ -198,18 +198,16 @@ impl Picker {
         }
     }
 
-    /// Reads the width of the field that opened the picker as the snapshot
-    /// carries it, the frame after the field is laid out. Returns whether it
-    /// changed.
-    pub fn measure(&mut self, snapshot: &UIPresentationSnapshot) -> bool {
+    /// Reads the width of the field that opened the picker, returning whether
+    /// it changed.
+    pub fn measure(&mut self, doc: &Document<'_>) -> bool {
         if self.components_open() {
             return false;
         }
         let width = self
             .anchor
-            .and_then(|anchor| snapshot.element(anchor))
-            .and_then(|record| record.rect.get())
-            .map(|rect| rect.width.get());
+            .and_then(|anchor| crate::presentation::element_rect(doc, anchor))
+            .map(|rect| rect.width);
         let changed = width.is_some() && width != self.width;
         if changed {
             self.width = width;
@@ -238,7 +236,7 @@ impl Picker {
 
     /// Sizes a field popup to the field it opens from and marks that field
     /// open, as Slint's field popups clear the field's hover border.
-    pub fn fit(&mut self, commands: &mut UIPresentationCommands, document: UIDocumentInstanceId) {
+    pub fn fit(&mut self, doc: &Document<'_>) {
         let (Some(size), Some(anchor)) = (self.popup_size(), self.anchor) else {
             return;
         };
@@ -248,14 +246,16 @@ impl Picker {
         } else {
             "field-picker-popup"
         };
-        crate::presentation::size(commands, document, prefix, size);
-        commands.set_class(anchor, "picker-open", true);
+        crate::presentation::size(doc, prefix, size);
+        if let Some(el) = doc.get_element(anchor) {
+            let _ = el.class_list().add("picker-open");
+        }
     }
 
     /// Fits an open field popup again once its field changed width.
-    pub fn refit(&mut self, commands: &mut UIPresentationCommands, document: UIDocumentInstanceId) {
+    pub fn refit(&mut self, doc: &Document<'_>) {
         if self.popup_size() != self.fitted {
-            self.fit(commands, document);
+            self.fit(doc);
         }
     }
 
@@ -363,51 +363,51 @@ impl Picker {
 
 pub(super) fn publish(
     picker: Option<&Picker>,
-    commands: &mut UIPresentationCommands,
-    document: UIDocumentInstanceId,
+    doc: &Document<'_>,
     snapshot: &EditorPanelSnapshot,
     collections: &mut UICollectionRows,
     icons: &mut IconImages,
-    elements: &Elements,
 ) {
     let Some(picker) = picker else {
-        icons.clear(commands);
+        if icons.clear() {
+            request_frame_after(doc, std::time::Duration::ZERO);
+        }
         return;
     };
     if picker.is_combo() {
-        icons.clear(commands);
+        if icons.clear() {
+            request_frame_after(doc, std::time::Duration::ZERO);
+        }
         let rows = picker
             .combo_options()
             .into_iter()
             .map(|(value, label)| UICollectionRow::new(value).text("label", label))
             .collect();
-        collections.publish(commands, document, "field-enum-options", rows);
+        collections.publish(doc, "field-enum-options", rows);
         return;
     }
     let component = picker.components_open();
     let searchable = picker.searchable();
-    text(commands, document, "picker-class", picker.class());
-    flag(commands, document, "picker-searchable", searchable);
-    text(commands, document, "picker-placeholder", picker.placeholder());
+    text(doc, "picker-class", picker.class());
+    flag(doc, "picker-searchable", searchable);
+    text(doc, "picker-placeholder", picker.placeholder());
     flag(
-        commands,
-        document,
+        doc,
         "picker-placeholder-visible",
         searchable && picker.view.filter.is_empty(),
     );
-    text(commands, document, "picker-filter", &picker.view.filter);
+    text(doc, "picker-filter", &picker.view.filter);
     let options = picker.options(snapshot);
-    flag(commands, document, "picker-empty", options.is_empty());
-    flag(commands, document, "picker-has-options", !options.is_empty());
-    flag(commands, document, "picker-can-build", picker.can_build(snapshot));
+    flag(doc, "picker-empty", options.is_empty());
+    flag(doc, "picker-has-options", !options.is_empty());
+    flag(doc, "picker-can-build", picker.can_build(snapshot));
     let empty_message = if component {
         options::component_picker_message(snapshot)
     } else {
         "No matching options".into()
     };
     text(
-        commands,
-        document,
+        doc,
         "picker-message-tone",
         if empty_message == "No attachable components" {
             ""
@@ -415,7 +415,7 @@ pub(super) fn publish(
             "error"
         },
     );
-    text(commands, document, "picker-empty-message", &empty_message);
+    text(doc, "picker-empty-message", &empty_message);
     let rows = options
         .iter()
         .map(|option| {
@@ -431,8 +431,7 @@ pub(super) fn publish(
         })
         .collect();
     let refresh = collections.publish(
-        commands,
-        document,
+        doc,
         if component {
             "component-options"
         } else {
@@ -440,23 +439,22 @@ pub(super) fn publish(
         },
         rows,
     );
-    icons.publish(
-        commands,
-        IconView {
-            view: if component {
-                elements.get("component-options")
-            } else {
-                None
+    if component {
+        icons.publish(
+            doc,
+            IconView {
+                image: "component-option-icon-image",
+                container: "component-option-icon",
             },
-            image: "component-option-icon-image",
-            container: "component-option-icon",
-        },
-        options
-            .iter()
-            .map(|option| (option.key.as_str(), option.icon_path.as_str())),
-        &snapshot.assets,
-        refresh,
-    );
+            options
+                .iter()
+                .map(|option| (option.key.as_str(), option.icon_path.as_str())),
+            &snapshot.assets,
+            refresh,
+        );
+    } else if icons.clear() {
+        request_frame_after(doc, std::time::Duration::ZERO);
+    }
 }
 
 pub(super) fn handle(

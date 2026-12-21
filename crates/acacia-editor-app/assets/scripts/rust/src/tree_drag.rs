@@ -4,16 +4,17 @@ use acacia_editor::{
     state::{DropPosition, EditorPanelSnapshot},
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionModifiers, UIPointerButton};
+use acacia_ui_api::{UIActionModifiers, UIEvent, UIPointerButton};
 use acacia_ui_controls::{
     TreeDropTarget, TreeDropZone,
     pointer::{Effect, Event, Phase, PointerGesture, Policy},
     tree_drop_target,
 };
-use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
+use acacia_ui_mount::dom::Document;
+use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
 use acacia_window::{WindowId, WindowInputFrames};
 
-use crate::{actions, asset_structure, elements::Elements, ui_event};
+use crate::{actions, asset_structure, ui_event};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tree {
@@ -87,23 +88,14 @@ impl TreeDrag {
         true
     }
 
-    pub fn observe(
-        &mut self,
-        snapshot: &UIPresentationSnapshot,
-        frames: &WindowInputFrames,
-        elements: &Elements,
-        session: &SessionHandle,
-    ) -> bool {
+    pub fn observe(&mut self, doc: &Document<'_>, frames: &WindowInputFrames, session: &SessionHandle) -> bool {
         let Some(capture) = &self.capture else {
             return false;
         };
         let model = session.read().snapshot;
-        let hidden = elements
-            .get(capture.tree.element())
-            .and_then(|element| snapshot.element(element))
-            .is_none_or(|element| {
-                !element.visible.get() || element.rect.get().is_none_or(|rect| rect.height.get() <= 0.0)
-            });
+        let hidden = doc
+            .get_element_by_id(capture.tree.element())
+            .is_none_or(|el| !element_is_shown(&el) || element_layout_rect(&el).is_none_or(|rect| rect.height <= 0.0));
         // Slint's hierarchy row gesture ignores keys, so only the structure
         // tree drops its drag on Escape. Neither drops it when its window loses
         // focus: Slint keeps the press, and the platform still reports the
@@ -127,8 +119,7 @@ impl TreeDrag {
     pub fn handle(
         &mut self,
         event: &UIEvent,
-        snapshot: &UIPresentationSnapshot,
-        elements: &Elements,
+        doc: &Document<'_>,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if self
@@ -152,7 +143,7 @@ impl TreeDrag {
             let tree = [Tree::Hierarchy, Tree::Structure].into_iter().find(|tree| {
                 event
                     .collection_view()
-                    .is_some_and(|view| Some(view) == elements.get(tree.element()))
+                    .is_some_and(|view| Some(view) == doc.get_element_by_id(tree.element()).map(|el| el.entity()))
             })?;
             let key = ui_event::item_text_key(event)?;
             if key.is_empty() {
@@ -201,7 +192,7 @@ impl TreeDrag {
             }
         }
         if matches!(effect, Effect::Start | Effect::Move | Effect::Drop) {
-            self.locate(capture.tree, point, &model, snapshot, elements);
+            self.locate(capture.tree, point, &model, doc);
         }
         if effect == Effect::Drop {
             let target = self.target;
@@ -268,27 +259,18 @@ impl TreeDrag {
         Some(Ok(()))
     }
 
-    fn locate(
-        &mut self,
-        tree: Tree,
-        point: [f32; 2],
-        model: &EditorPanelSnapshot,
-        snapshot: &UIPresentationSnapshot,
-        elements: &Elements,
-    ) {
+    fn locate(&mut self, tree: Tree, point: [f32; 2], model: &EditorPanelSnapshot, doc: &Document<'_>) {
         self.target = None;
-        let Some(element) = elements
-            .get(tree.element())
-            .and_then(|element| snapshot.element(element))
-        else {
+        let Some(element) = doc.get_element_by_id(tree.element()) else {
             return;
         };
-        let Some(rect) = element.rect.get() else {
+        let Some(rect) = element_layout_rect(&element) else {
             return;
         };
         // Slint's row keeps the pointer captured and clamps it to the first or
         // last row, so a drag keeps a target anywhere in the window.
-        let Some(target) = tree_drop_target(0, point[1] - rect.y + element.scroll_y, 20.0, tree.count(model)) else {
+        let scroll_y = element.scroll_offset().y;
+        let Some(target) = tree_drop_target(0, point[1] - rect.y + scroll_y, 20.0, tree.count(model)) else {
             return;
         };
         // Nor does a drop land on one.

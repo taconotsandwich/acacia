@@ -4,7 +4,6 @@
 
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::script::ScriptCtx;
-use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenus, Windows};
 
 use crate::{EditorShell, menus::MenuFrame};
@@ -38,37 +37,23 @@ impl EditorShell {
             })
             .unwrap_or_default();
         let focus_changed = self.update_window_focus(cx, session, window);
-        let focused = cx.resource::<UIPresentationSnapshot>().and_then(|snapshot| {
-            snapshot
-                .documents()
-                .iter()
-                .find(|document| document.canvas == canvas)
-                .and_then(|document| document.focused)
-        });
+        let doc = cx.ui_document(canvas);
+        let focused = doc.active_element().map(|el| el.entity());
         let popup_before = self.menus.popup_open();
         let mut changed = focus_changed
-            | cx.resource_mut::<UIPresentationCommands>().is_some_and(|mut commands| {
-                self.menus.frame(
-                    MenuFrame {
-                        now,
-                        presses: &presses,
-                        moved,
-                        focused,
-                    },
-                    &self.elements,
-                    &mut commands,
-                )
-            });
+            | self.menus.frame(
+                MenuFrame {
+                    now,
+                    presses: &presses,
+                    moved,
+                    focused,
+                },
+                &doc,
+            );
         if let Some(window) = window {
             let playing = session.read().snapshot.play_session_state.is_active();
-            let live = cx
-                .resource::<UIPresentationSnapshot>()
-                .is_some_and(|snapshot| crate::viewport::game_view::GameView::live(&snapshot, &self.elements));
-            if let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() {
-                self.viewport
-                    .game
-                    .focus_play(&mut commands, &self.elements, window.0, focused, playing, live);
-            }
+            let live = crate::viewport::game_view::GameView::live(&doc);
+            self.viewport.game.focus_play(&doc, focused, playing, live);
             self.run_menu_item(cx, session, window);
         }
         // An open popup takes the keys, and the Escape that closed one is
@@ -112,15 +97,12 @@ impl EditorShell {
                 changed = true;
             }
         }
-        let (Some(frames), Some(snapshot)) = (
-            cx.resource::<WindowInputFrames>(),
-            cx.resource::<UIPresentationSnapshot>(),
-        ) else {
+        let Some(frames) = cx.resource::<WindowInputFrames>() else {
             return changed;
         };
         let windows = cx.resource::<Windows>();
         let windows = windows.as_deref();
-        self.viewport.keyboard(&frames, windows, &snapshot, session, &claimed);
+        self.viewport.keyboard(&frames, windows, &doc, session, &claimed);
         if let Some(result) = self.asset_preview.input(&frames, windows, session) {
             self.notifications.report(now, result);
             changed = true;
@@ -131,7 +113,7 @@ impl EditorShell {
             && let Some(result) = self
                 .panels
                 .iter_mut()
-                .find_map(|panel| panel.keyboard(&frames, windows, &snapshot, session))
+                .find_map(|panel| panel.keyboard(&frames, windows, &doc, session))
         {
             self.notifications.report(now, result);
             changed = true;
@@ -156,10 +138,9 @@ impl EditorShell {
         if let Some(mut menus) = cx.resource_mut::<WindowMenus>() {
             menus.activate(window, &action, text_focused);
         }
-        if let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() {
-            self.follow_up
-                .request(&mut commands, "a chosen menu action runs on the next frame");
-        }
+        let doc = cx.ui_document(cx.entity());
+        self.follow_up
+            .request(&doc, "a chosen menu action runs on the next frame");
     }
 }
 

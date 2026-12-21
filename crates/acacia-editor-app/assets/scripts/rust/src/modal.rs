@@ -35,11 +35,8 @@ impl EditorShell {
                 return Some(Ok(()));
             }
         }
-        let palette = {
-            let mut commands = cx.resource_mut::<UIPresentationCommands>();
-            self.palette
-                .handle_event(event, &self.elements, commands.as_deref_mut())
-        };
+        let doc = cx.ui_document(cx.entity());
+        let palette = self.palette.handle_event(event, &doc);
         if let Some(result) = palette {
             if let crate::command_palette::PaletteEvent::Activate(target) = result {
                 self.execute_palette_target(
@@ -60,10 +57,8 @@ impl EditorShell {
                 metrics,
             );
         }
-        self.inspector.picker_open().then(|| {
-            cx.resource_mut::<UIPresentationCommands>()
-                .and_then(|mut commands| self.inspector.handle(event, session, &self.elements, &mut commands))
-                .unwrap_or(Ok(()))
-        })
+        self.inspector
+            .picker_open()
+            .then(|| self.inspector.handle(event, session, &doc).unwrap_or(Ok(())))
     }
 }

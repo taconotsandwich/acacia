@@ -28,16 +28,12 @@ pub(crate) fn run_until_idle(app: &mut App) {
             return;
         }
     }
-    let published = published_documents(app);
+    let mounted = mounted_documents(app);
     let commands = host_frame(app);
     if !demand.has_untimed_update_work() {
         return;
     }
-    let news = published != published_documents(app)
-        || app
-            .world
-            .get_resource::<acacia_ui_script::UIPresentationSnapshot>()
-            .is_some_and(|snapshot| !snapshot.command_results().is_empty());
+    let news = mounted != mounted_documents(app);
     let follow_ups = app
         .world
         .get_resource::<acacia_editor_ui::platform::EditorPlatform>()
@@ -47,9 +43,9 @@ pub(crate) fn run_until_idle(app: &mut App) {
         "the editor still asks for a frame after {FRAME_CAP} frames; the last one {}, asked \
          for the next frame for {follow_ups:?} and queued the window commands {commands:?}",
         if news {
-            "published snapshot news"
+            "changed mounted documents"
         } else {
-            "published no snapshot news"
+            "left mounted documents unchanged"
         },
     );
 }
@@ -137,10 +133,27 @@ fn update_window(app: &mut App, id: WindowId, change: impl Fn(&mut WindowState))
     }
 }
 
-fn published_documents(app: &App) -> Option<(Vec<acacia_ui_script::UIDocumentSnapshot>, Vec<u8>)> {
-    app.world
-        .get_resource::<acacia_ui_script::UIPresentationSnapshot>()
-        .map(|snapshot| (snapshot.documents().to_vec(), snapshot.arena().to_vec()))
+type MountedDocumentSummary = (
+    acacia_core::Entity,
+    acacia_ui_api::UIDocumentInstanceId,
+    u32,
+    Option<acacia_core::Entity>,
+);
+
+fn mounted_documents(app: &App) -> Option<Vec<MountedDocumentSummary>> {
+    app.world.get_resource::<UIDocumentStore>().map(|store| {
+        store
+            .iter()
+            .map(|(&canvas, state)| {
+                (
+                    canvas,
+                    state.document_instance(),
+                    state.generation(),
+                    state.focused_node,
+                )
+            })
+            .collect()
+    })
 }
 
 fn compiled_document_bytes(markup: &str) -> Vec<u8> {

@@ -3,8 +3,8 @@ use acacia_editor::{
     state::{BuiltinTool, EditorPanelSnapshot},
 };
 use acacia_editor_host::{editor_services::EditorServices, session_thread::SessionHandle};
-use acacia_ui_api::{UIActionId, UIDocumentInstanceId};
-use acacia_ui_script::{UIEvent, UIPresentationCommands};
+use acacia_ui_api::{UIActionId, UIEvent};
+use acacia_ui_mount::dom::Document;
 
 use crate::ui_event;
 
@@ -75,8 +75,7 @@ pub fn handle(event: &UIEvent, session: &SessionHandle) -> Option<Result<(), cra
 /// Publish the tool pill: the active tool, and the view mode and navigation
 /// overlay `view` the host last reported.
 pub fn publish(
-    commands: &mut UIPresentationCommands,
-    document: UIDocumentInstanceId,
+    doc: &Document<'_>,
     snapshot: &EditorPanelSnapshot,
     view: (i32, bool),
     follows_game_camera_effects: bool,
@@ -86,41 +85,25 @@ pub fn publish(
     for tool in BuiltinTool::ALL {
         let id = format!("viewport-tool-{}", tool.id());
         let on = snapshot.active_tool.builtin() == Some(tool);
-        text(commands, document, &id, active(on));
+        text(doc, &id, active(on));
     }
     for (index, name) in VIEWS.into_iter().enumerate() {
         let id = format!("viewport-view-{name}");
-        text(commands, document, &id, active(index as i32 == view.0));
+        text(doc, &id, active(index as i32 == view.0));
     }
-    text(commands, document, "viewport-navigation", active(view.1));
-    text(
-        commands,
-        document,
-        "viewport-camera-effects",
-        active(follows_game_camera_effects),
-    );
+    text(doc, "viewport-navigation", active(view.1));
+    text(doc, "viewport-camera-effects", active(follows_game_camera_effects));
     let root = std::path::Path::new(&snapshot.project_path);
     let capabilities = render_authoring_capabilities_for_project(root).unwrap_or_default();
     let view_modes = capabilities.0;
     flag(
-        commands,
-        document,
+        doc,
         "viewport-camera-effects-available",
         view_modes && capabilities.2 && view.0 == 0,
     );
     let navigation = view_modes && view.0 == 0 && navigation_overlay_capability_for_project(root).unwrap_or(false);
-    flag(commands, document, "viewport-view-modes", view_modes);
-    flag(commands, document, "viewport-navigation-available", navigation);
-    flag(
-        commands,
-        document,
-        "viewport-editable",
-        !snapshot.play_session_state.is_active(),
-    );
-    flag(
-        commands,
-        document,
-        "viewport-can-frame",
-        !snapshot.selected_node_id.is_empty(),
-    );
+    flag(doc, "viewport-view-modes", view_modes);
+    flag(doc, "viewport-navigation-available", navigation);
+    flag(doc, "viewport-editable", !snapshot.play_session_state.is_active());
+    flag(doc, "viewport-can-frame", !snapshot.selected_node_id.is_empty());
 }

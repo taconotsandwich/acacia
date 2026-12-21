@@ -8,10 +8,11 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::{game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle};
-use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::Document;
 use acacia_window::WindowInputFrames;
 
-use crate::{actions, elements::Elements, ui_event};
+use crate::{actions, ui_event};
 
 #[derive(Clone)]
 struct Capture {
@@ -80,12 +81,7 @@ impl AssetDrag {
         active
     }
 
-    pub fn observe(
-        &mut self,
-        snapshot: &UIPresentationSnapshot,
-        frames: &WindowInputFrames,
-        session: &SessionHandle,
-    ) -> bool {
+    pub fn observe(&mut self, doc: &Document<'_>, frames: &WindowInputFrames, session: &SessionHandle) -> bool {
         let Some(capture) = &self.capture else {
             return false;
         };
@@ -94,7 +90,7 @@ impl AssetDrag {
         let cancelled = crate::presentation::escape_pressed(frames, capture.window, true);
         if cancelled
             || !capture.matches(&session.read().snapshot)
-            || crate::presentation::element_hidden(snapshot, capture.source)
+            || crate::presentation::element_hidden(doc, capture.source)
         {
             return self.cancel();
         }
@@ -104,13 +100,14 @@ impl AssetDrag {
     pub fn handle(
         &mut self,
         event: &UIEvent,
-        snapshot: &UIPresentationSnapshot,
-        elements: &Elements,
+        doc: &Document<'_>,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let drag = event.as_drag()?;
         if event.event_type() == "dragstart"
-            && event.collection_view() == elements.get("assets")
+            && event
+                .collection_view()
+                .is_some_and(|view| Some(view) == doc.get_element_by_id("assets").map(|el| el.entity()))
             && event.authored_id() == "asset-entry"
         {
             self.cancel();
@@ -163,7 +160,7 @@ impl AssetDrag {
                 let capture = self.capture.take().unwrap();
                 self.hover(None);
                 Some(if accepted {
-                    drop_asset(capture, event, &model, snapshot, session)
+                    drop_asset(capture, event, &model, doc, session)
                 } else {
                     Ok(())
                 })
@@ -172,9 +169,11 @@ impl AssetDrag {
         }
     }
 
-    pub fn publish(&mut self, commands: &mut UIPresentationCommands) {
+    pub fn publish(&mut self, doc: &Document<'_>) {
         for (element, enabled) in self.styles.drain(..) {
-            commands.set_class(element, "asset-drop-hover", enabled);
+            if let Some(el) = doc.get_element(element) {
+                let _ = el.class_list().toggle("asset-drop-hover", Some(enabled));
+            }
         }
     }
 }
@@ -183,7 +182,7 @@ fn drop_asset(
     capture: Capture,
     event: &UIEvent,
     model: &EditorPanelSnapshot,
-    snapshot: &UIPresentationSnapshot,
+    doc: &Document<'_>,
     session: &SessionHandle,
 ) -> Result<(), crate::actions::ShellActionError> {
     use crate::actions::ShellActionError;
@@ -207,9 +206,7 @@ fn drop_asset(
                 .command(move |session| session.edit_inspector_field(&stamp, InspectorFieldEdit::Value(&capture.asset)))
         }
         "world-input" => {
-            let rect = snapshot
-                .element(event.target())
-                .and_then(|element| element.rect.get())
+            let rect = crate::presentation::element_rect(doc, event.target())
                 .ok_or_else(|| ShellActionError::refused("The viewport is unavailable."))?;
             let Some(drag) = event.as_drag() else {
                 return Err(ShellActionError::refused("The asset drag is unavailable."));
@@ -219,15 +216,8 @@ fn drop_asset(
                 .with_services(move |services| {
                     let render = services.render();
                     let (width, height) = render.viewport_size();
-                    let (x, y) = panel_point_to_buffer_px(
-                        rect.width.get(),
-                        rect.height.get(),
-                        1.0,
-                        width,
-                        height,
-                        point[0],
-                        point[1],
-                    );
+                    let (x, y) =
+                        panel_point_to_buffer_px(rect.width, rect.height, 1.0, width, height, point[0], point[1]);
                     render.viewport_drop_position(x, y)
                 })
                 .ok_or_else(|| ShellActionError::refused("Editor viewport services are unavailable."))?;

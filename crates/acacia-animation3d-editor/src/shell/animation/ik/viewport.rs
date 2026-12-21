@@ -2,8 +2,7 @@ use crate::ik_authoring::{IKHandle, IKPanelView};
 use crate::session::IKEditing;
 use acacia_editor_host::{game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle};
 use acacia_graph::VariableId;
-use acacia_ui_api::UIPointerButton;
-use acacia_ui_script::UIEvent;
+use acacia_ui_api::{UIEvent, UIPointerButton};
 use acacia_window::{WindowId, WindowInputFrames};
 use glam::Vec3;
 

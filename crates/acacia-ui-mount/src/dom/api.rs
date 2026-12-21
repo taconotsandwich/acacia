@@ -123,9 +123,19 @@ impl<'w> Document<'w> {
         Some(Element { doc: self, entity })
     }
 
-    /// Currently focused element on this document, if any.
+    /// Currently focused element on this document (or inside a canvas mounted
+    /// within it), if any.
     pub fn active_element(&self) -> Option<Element<'_, 'w>> {
-        let entity = self.with_instance(|_, state| state.focused_node).flatten()?;
+        let entity = self.with_world(|world| {
+            let store = world.get_resource::<UIDocumentStore>()?;
+            if let Some(focused) = store.get(self.canvas).and_then(|state| state.focused_node) {
+                return Some(focused);
+            }
+            crate::presentation::focus_paths(world, &store)
+                .into_iter()
+                .find(|path| path.contains_canvas(self.canvas))
+                .map(|path| path.focused)
+        })?;
         Some(Element { doc: self, entity })
     }
 

@@ -1,13 +1,14 @@
 use acacia_core::Entity;
-use acacia_ui_api::{UIBindingId, UIDocumentInstanceId, UIPointerButton, UIPropertyId, UIValue};
+use acacia_ui_api::{UIEvent, UIPointerButton, UIPropertyId};
 use acacia_ui_controls::{
     pointer::{Effect, Event, PointerGesture, Policy},
     value_edit::{ValueContext, ValueEdit, ValueEffect, ValueEvent},
 };
-use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_mount::dom::Document;
+use acacia_ui_mount::engine::{element_is_shown, element_layout_rect, set_element_number};
 use acacia_window::{PointerButton, WindowId, WindowInputFrames};
 
-use crate::{elements::Elements, presentation, ui_event};
+use crate::{presentation, ui_event};
 
 #[derive(Clone)]
 pub struct Slider {
@@ -60,30 +61,30 @@ impl Slider {
         Some(self.edit.transition(ValueEvent::Cancel, context))
     }
 
-    pub fn measure(&mut self, snapshot: &UIPresentationSnapshot, element: impl Fn(&str) -> Option<Entity>) {
+    pub fn measure(&mut self, doc: &Document<'_>, element: impl Fn(&str) -> Option<Entity>) {
         self.slider_rect = element(self.id)
-            .and_then(|element| snapshot.element(element))
-            .filter(|element| element.visible.get())
-            .and_then(|element| element.rect.get())
-            .map(|rect| [rect.x, rect.y, rect.width.get(), rect.height.get()]);
+            .and_then(|entity| doc.get_element(entity))
+            .filter(|el| element_is_shown(el))
+            .and_then(|el| element_layout_rect(&el))
+            .map(|rect| [rect.x, rect.y, rect.width, rect.height]);
     }
 
     pub fn observe(
         &mut self,
         context: &ValueContext<'_>,
-        snapshot: &UIPresentationSnapshot,
+        doc: &Document<'_>,
         frames: &WindowInputFrames,
         element: impl Fn(&str) -> Option<Entity>,
     ) -> Option<ValueEffect> {
-        self.measure(snapshot, &element);
+        self.measure(doc, &element);
         let (source, window) = self.capture?;
         let frame = frames.get(WindowId(window));
         if self.cancelled && frame.is_none_or(|frame| !frame.buttons().contains(PointerButton::Left)) {
             self.cancelled = false;
         }
         let hidden = element(&format!("{}-host", self.id))
-            .and_then(|element| snapshot.element(element))
-            .is_none_or(|element| !element.visible.get());
+            .and_then(|entity| doc.get_element(entity))
+            .is_none_or(|el| !element_is_shown(&el));
         // A drag outlives its window's focus, as Slint's press does, while the
         // inline field closes when the window loses focus, as Slint's field
         // does when it loses the keyboard.
@@ -198,19 +199,13 @@ impl Slider {
         }
     }
 
-    pub fn publish(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        context: &ValueContext<'_>,
-        elements: &Elements,
-    ) {
+    pub fn publish(&mut self, doc: &Document<'_>, context: &ValueContext<'_>) {
         let value = self.value(context);
-        commands.set_binding(document, UIBindingId::from_name(self.id), UIValue::number(value.into()));
-        presentation::flag(commands, document, &format!("{}-editing", self.id), self.edit.editing);
-        presentation::flag(commands, document, &format!("{}-sliding", self.id), !self.edit.editing);
-        presentation::text(commands, document, &format!("{}-draft", self.id), &self.draft);
-        self.paint(commands, |id| elements.get(id));
+        presentation::number(doc, self.id, value.into());
+        presentation::flag(doc, &format!("{}-editing", self.id), self.edit.editing);
+        presentation::flag(doc, &format!("{}-sliding", self.id), !self.edit.editing);
+        presentation::text(doc, &format!("{}-draft", self.id), &self.draft);
+        self.paint(doc, |id| doc.get_element_by_id(id).map(|el| el.entity()));
     }
 
     pub fn value(&self, context: &ValueContext<'_>) -> f32 {
@@ -229,15 +224,19 @@ impl Slider {
         &self.draft
     }
 
-    pub fn paint(&mut self, commands: &mut UIPresentationCommands, element: impl Fn(&str) -> Option<Entity>) {
-        if let Some((element, value)) = self.restore.take() {
-            commands.set_number(element, value.into());
+    pub fn paint(&mut self, doc: &Document<'_>, element: impl Fn(&str) -> Option<Entity>) {
+        if let Some((entity, value)) = self.restore.take()
+            && let Some(el) = doc.get_element(entity)
+        {
+            let _ = set_element_number(&el, value.into());
         }
-        if let Some(window) = self.blur.take() {
-            commands.clear_focus(window);
+        if self.blur.take().is_some() {
+            let _ = doc.clear_focus();
         }
-        if let Some(element) = self.focus.as_ref().and_then(|id| element(id)) {
-            commands.focus(element);
+        if let Some(entity) = self.focus.as_ref().and_then(|id| element(id))
+            && let Some(el) = doc.get_element(entity)
+        {
+            let _ = el.focus();
             self.focus = None;
         }
     }

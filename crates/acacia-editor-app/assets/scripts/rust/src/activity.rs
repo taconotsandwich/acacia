@@ -2,10 +2,9 @@ use acacia_editor::presentation::activity::{debugger_rows, task_rows};
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle};
-use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId, presentation::UICollectionKey};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::{UIEvent, UIPropertyId, presentation::UICollectionKey};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
-use crate::elements::Elements;
 use crate::presentation::{flag, text};
 use crate::ui_event;
 
@@ -21,8 +20,8 @@ pub struct Activity {
 }
 
 impl Activity {
-    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, elements: &Elements) -> bool {
-        self.follow.observe(snapshot, elements)
+    pub fn observe(&mut self, doc: &Document<'_>) -> bool {
+        self.follow.observe(doc)
     }
 
     /// Forgets the elements of a document that was replaced.
@@ -32,13 +31,13 @@ impl Activity {
 
     /// Gives the command field the keyboard as the Log tab comes into view,
     /// as Slint's field takes focus when the tab builds it.
-    pub fn reveal(&mut self, commands: &mut UIPresentationCommands, shown: bool, elements: &Elements) {
+    pub fn reveal(&mut self, doc: &Document<'_>, shown: bool) {
         if !shown {
             self.shown = false;
         } else if !self.shown
-            && let Some(input) = elements.get("console-command")
+            && let Some(input) = doc.get_element_by_id("console-command")
         {
-            commands.focus(input);
+            let _ = input.focus();
             self.shown = true;
         }
     }
@@ -156,16 +155,9 @@ impl Activity {
         }
     }
 
-    pub fn publish(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        snapshot: &EditorPanelSnapshot,
-        collections: &mut UICollectionRows,
-        elements: &Elements,
-    ) {
+    pub fn publish(&mut self, doc: &Document<'_>, snapshot: &EditorPanelSnapshot, collections: &mut UICollectionRows) {
         let panel = &snapshot.log_panel;
-        self.follow.publish(panel.rows.len(), commands, elements);
+        self.follow.publish(panel.rows.len(), doc);
         let options = panel.options;
         for (name, value) in [
             ("log-info", options.show_info),
@@ -173,11 +165,10 @@ impl Activity {
             ("log-error", options.show_error),
             ("log-collapse", options.collapse_duplicates),
         ] {
-            flag(commands, document, name, value);
+            flag(doc, name, value);
         }
         collections.publish(
-            commands,
-            document,
+            doc,
             "logs",
             panel
                 .rows
@@ -190,12 +181,12 @@ impl Activity {
                 })
                 .collect(),
         );
-        if let Some(logs) = elements.get("logs") {
+        if let Some(logs) = doc.get_element_by_id("logs") {
             let selected = panel
                 .selected
                 .as_ref()
-                .map(|row| commands.text_key(&row.index.to_string()));
-            commands.set_selected_key(logs, selected);
+                .map(|row| UICollectionKey::Text(row.index.to_string()));
+            let _ = logs.set_selected_key(selected.as_ref());
         }
         let selected = panel.selected.as_ref();
         for (name, value) in [
@@ -208,18 +199,17 @@ impl Activity {
             ("log-selected-source", selected.map_or("", |row| row.source.as_str())),
             ("log-selected-detail", selected.map_or("", |row| row.detail.as_str())),
         ] {
-            text(commands, document, name, value);
+            text(doc, name, value);
         }
         if self.clear_command
-            && let Some(input) = elements.get("console-command")
+            && let Some(input) = doc.get_element_by_id("console-command")
         {
-            commands.set_text(input, "");
+            let _ = input.set_value("");
             self.clear_command = false;
         }
         let play = acacia_editor::presentation::play::play_chrome_state(snapshot.play_session_state);
         text(
-            commands,
-            document,
+            doc,
             "debugger-session",
             &if play.label == "Stopped" {
                 "No active play session".to_owned()
@@ -228,13 +218,12 @@ impl Activity {
             },
         );
         let tasks = task_rows(snapshot);
-        flag(commands, document, "has-tasks", !tasks.is_empty());
-        flag(commands, document, "no-tasks", tasks.is_empty());
+        flag(doc, "has-tasks", !tasks.is_empty());
+        flag(doc, "no-tasks", tasks.is_empty());
         // A running task fills its share of the track; any other leaves it
         // empty.
         collections.publish(
-            commands,
-            document,
+            doc,
             "tasks",
             tasks
                 .into_iter()
@@ -254,15 +243,9 @@ impl Activity {
                 .collect(),
         );
         use acacia_editor::presentation::activity::{input_debugger_rows, input_debugger_status, input_trace_rows};
+        text(doc, "input-debugger-status", &input_debugger_status(snapshot));
         text(
-            commands,
-            document,
-            "input-debugger-status",
-            &input_debugger_status(snapshot),
-        );
-        text(
-            commands,
-            document,
+            doc,
             "input-trace-pause-label",
             if snapshot.play_input_trace_paused {
                 "Resume trace"
@@ -275,8 +258,7 @@ impl Activity {
             ("input-trace", input_trace_rows(snapshot)),
         ] {
             collections.publish(
-                commands,
-                document,
+                doc,
                 collection,
                 rows.into_iter()
                     .enumerate()
@@ -292,11 +274,10 @@ impl Activity {
             );
         }
         let debugger = debugger_rows(snapshot);
-        flag(commands, document, "has-debugger", !debugger.is_empty());
-        flag(commands, document, "no-debugger", debugger.is_empty());
+        flag(doc, "has-debugger", !debugger.is_empty());
+        flag(doc, "no-debugger", debugger.is_empty());
         collections.publish(
-            commands,
-            document,
+            doc,
             "debugger",
             debugger
                 .into_iter()

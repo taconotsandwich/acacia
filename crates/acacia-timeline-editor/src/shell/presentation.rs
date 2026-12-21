@@ -3,34 +3,18 @@ use acacia_editor::{
     presentation::timeline::{TimelinePoint, TimelinePointPreview},
     state::EditorPanelSnapshot,
 };
-use acacia_editor_ui::{
-    elements::Elements,
-    presentation::{flag, number, text},
-};
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_editor_ui::presentation::{flag, number, text};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 impl Timeline {
     pub fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        generation: u32,
+        doc: &Document<'_>,
+        _generation: u32,
         snapshot: &EditorPanelSnapshot,
-        _elements: &Elements,
         collections: &mut UICollectionRows,
     ) {
-        for (element, active) in self.access.drain(..) {
-            if active {
-                commands.declare_access(element);
-            } else {
-                commands.release_access(element);
-            }
-        }
-        if self.document != Some((document, generation)) {
-            self.document = Some((document, generation));
-        }
-        self.tween.publish(commands, document, snapshot);
+        self.tween.publish(doc, snapshot);
         let view = snapshot.timeline_panel.as_ref();
         let selection = &snapshot.timeline_selection;
         self.context = selection.context.clone();
@@ -58,7 +42,7 @@ impl Timeline {
             ("timeline-previewing", previewing.is_some()),
             ("timeline-no-tracks", view.is_some_and(|view| view.tracks.is_empty())),
         ] {
-            flag(commands, document, name, value);
+            flag(doc, name, value);
         }
         for (name, value) in [
             (
@@ -81,11 +65,10 @@ impl Timeline {
                 },
             ),
         ] {
-            text(commands, document, name, value);
+            text(doc, name, value);
         }
         text(
-            commands,
-            document,
+            doc,
             "timeline-playhead",
             &if playback {
                 format!("t = {} s", selection.playhead)
@@ -94,8 +77,7 @@ impl Timeline {
             },
         );
         text(
-            commands,
-            document,
+            doc,
             "timeline-preview-status",
             if previewing.is_some() {
                 "Previewing: the source is unchanged"
@@ -104,14 +86,12 @@ impl Timeline {
             },
         );
         text(
-            commands,
-            document,
+            doc,
             "timeline-duration",
             &format!("/ {} s", view.map_or(0.0, |view| view.duration)),
         );
         text(
-            commands,
-            document,
+            doc,
             "timeline-counts",
             &view.map_or(String::new(), |view| {
                 format!(
@@ -127,14 +107,12 @@ impl Timeline {
         let lane_height = acacia_editor_theme::LANE_HEIGHT;
         let tracks = view.map(|view| view.tracks.as_slice()).unwrap_or_default();
         number(
-            commands,
-            document,
+            doc,
             "timeline-lane-h",
             f64::from(tracks.len().max(1) as f32 * lane_height),
         );
         collections.publish(
-            commands,
-            document,
+            doc,
             "timeline-tracks",
             tracks
                 .iter()
@@ -156,8 +134,7 @@ impl Timeline {
             .map(|view| acacia_ui_controls::ruler_ticks(view.duration))
             .unwrap_or_default();
         collections.publish(
-            commands,
-            document,
+            doc,
             "timeline-ticks",
             ticks
                 .iter()
@@ -171,8 +148,7 @@ impl Timeline {
         );
         let clips = view.map(|view| view.clips.as_slice()).unwrap_or_default();
         collections.publish(
-            commands,
-            document,
+            doc,
             "timeline-clips",
             clips
                 .iter()
@@ -217,8 +193,7 @@ impl Timeline {
         });
         let key_rate = selected_clip.map_or(1.0, |clip| clip.speed);
         collections.publish(
-            commands,
-            document,
+            doc,
             "timeline-key-marks",
             keys.iter()
                 .enumerate()
@@ -245,8 +220,7 @@ impl Timeline {
         );
         let markers = view.map(|view| view.markers.as_slice()).unwrap_or_default();
         collections.publish(
-            commands,
-            document,
+            doc,
             "timeline-marker-marks",
             markers
                 .iter()
@@ -264,10 +238,10 @@ impl Timeline {
                 })
                 .collect(),
         );
-        self.details.publish(commands, document, snapshot, collections);
+        self.details.publish(doc, snapshot, collections);
         let playhead = GUTTER + selection.playhead * scale;
-        number(commands, document, "timeline-marker-x", f64::from(playhead - 4.5));
-        number(commands, document, "timeline-playhead-x", f64::from(playhead));
+        number(doc, "timeline-marker-x", f64::from(playhead - 4.5));
+        number(doc, "timeline-playhead-x", f64::from(playhead));
     }
 }
 

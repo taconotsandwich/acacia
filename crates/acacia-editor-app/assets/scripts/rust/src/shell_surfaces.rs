@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ui_mount::engine::element_layout_rect;
 
 impl EditorShell {
     pub(super) fn update_surfaces(
@@ -8,81 +9,58 @@ impl EditorShell {
         dock_frame: Option<&dock::DockFrame>,
     ) {
         let canvas = cx.entity();
-        let targets: Vec<_> =
-            cx.resource::<UIPresentationSnapshot>()
-                .map(|snapshot| {
-                    SurfaceKind::ALL
-                        .into_iter()
-                        .filter_map(|(kind, name)| {
-                            if !dock_frame.as_ref().is_some_and(|frame| {
-                                frame.leaves.iter().any(|leaf| leaf.selected_panel == kind.panel())
-                            }) {
-                                return None;
-                            }
-                            let element = self.elements.get(name)?;
-                            let record = snapshot.element(element)?;
-                            if !record.visible.get() {
-                                return None;
-                            }
-                            let rect = if kind == SurfaceKind::GameView {
-                                snapshot.element(self.elements.get("game-stage")?)?.rect.get()?
-                            } else if matches!(kind, SurfaceKind::AssetPreview | SurfaceKind::AssetOverlay) {
-                                snapshot
-                                    .element(self.elements.get("asset-preview-input")?)
-                                    .filter(|element| element.visible.get())?
-                                    .rect
-                                    .get()?
-                            } else {
-                                record.rect.get()?
-                            };
-                            Some(SurfaceTarget {
-                                canvas,
-                                element,
-                                kind,
-                                width: rect.width.get(),
-                                height: rect.height.get(),
-                            })
-                        })
-                        .collect()
+        let doc = cx.ui_document(canvas);
+        let targets: Vec<_> = SurfaceKind::ALL
+            .into_iter()
+            .filter_map(|(kind, name)| {
+                if !dock_frame
+                    .as_ref()
+                    .is_some_and(|frame| frame.leaves.iter().any(|leaf| leaf.selected_panel == kind.panel()))
+                {
+                    return None;
+                }
+                let el = doc.get_element_by_id(name)?;
+                if el.hidden() {
+                    return None;
+                }
+                let rect = if kind == SurfaceKind::GameView {
+                    element_layout_rect(&doc.get_element_by_id("game-stage")?)?
+                } else if matches!(kind, SurfaceKind::AssetPreview | SurfaceKind::AssetOverlay) {
+                    let input = doc.get_element_by_id("asset-preview-input")?;
+                    (!input.hidden()).then(|| element_layout_rect(&input)).flatten()?
+                } else {
+                    element_layout_rect(&el)?
+                };
+                Some(SurfaceTarget {
+                    canvas,
+                    element: el.entity(),
+                    kind,
+                    width: rect.width,
+                    height: rect.height,
                 })
-                .unwrap_or_default();
+            })
+            .collect();
         if let Some(mut surfaces) = cx.resource_mut::<EditorSurfaces>() {
             surfaces.targets.retain(|target| target.canvas != canvas);
             surfaces.targets.extend(targets);
         }
-        let targets = cx
-            .resource::<UIPresentationSnapshot>()
-            .map(|snapshot| {
-                let project = session.read().snapshot.project_path.clone();
-                let mut targets = self.assets.thumbnails(canvas, &snapshot, &self.elements, &project);
-                targets.extend(
-                    self.inspector
-                        .fields
-                        .thumbnails(canvas, &snapshot, &self.elements, &project),
-                );
-                targets.extend(self.inspector.picker_icons.thumbnails(
-                    canvas,
-                    &snapshot,
-                    self.elements.get("component-options"),
-                    &project,
-                ));
-                targets.extend(self.hierarchy.icons.thumbnails(
-                    canvas,
-                    &snapshot,
-                    self.elements.get("hierarchy"),
-                    &project,
-                ));
-                targets.extend(
-                    self.viewport
-                        .tools
-                        .thumbnails(canvas, &snapshot, &self.elements, &project),
-                );
-                for panel in self.panels.iter() {
-                    targets.extend(panel.thumbnails(canvas, &snapshot, session, &self.elements));
-                }
-                targets
-            })
-            .unwrap_or_default();
+        let project = session.read().snapshot.project_path.clone();
+        let mut targets = self.assets.thumbnails(&doc, &project);
+        targets.extend(self.inspector.fields.thumbnails(&doc, &project));
+        targets.extend(self.inspector.picker_icons.thumbnails(
+            &doc,
+            doc.get_element_by_id("component-options").map(|el| el.entity()),
+            &project,
+        ));
+        targets.extend(self.hierarchy.icons.thumbnails(
+            &doc,
+            doc.get_element_by_id("hierarchy").map(|el| el.entity()),
+            &project,
+        ));
+        targets.extend(self.viewport.tools.thumbnails(&doc, &project));
+        for panel in self.panels.iter() {
+            targets.extend(panel.thumbnails(&doc, session));
+        }
         if let Some(mut thumbnails) = cx.resource_mut::<thumbnails::EditorThumbnails>() {
             thumbnails.targets.retain(|target| target.canvas != canvas);
             thumbnails.targets.extend(targets);

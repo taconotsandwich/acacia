@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use acacia_core::Entity;
 use acacia_editor::state::AssetEntry;
-use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::presentation::UICollectionKey;
+use acacia_ui_mount::dom::Document;
+use acacia_ui_mount::engine::request_frame_after;
 
-use crate::{
-    collection_elements::CollectionElements,
-    thumbnails::{self, ThumbnailTarget},
-};
+use crate::thumbnails::{self, ThumbnailTarget};
 
 pub fn token(icon: &str, fallback: &str) -> &'static str {
     acacia_script_rs::script::EditorIcons::name(icon)
@@ -17,56 +17,34 @@ pub fn token(icon: &str, fallback: &str) -> &'static str {
 
 #[derive(Clone, Default)]
 pub struct IconImages {
-    elements: CollectionElements,
+    image: &'static str,
+    container: &'static str,
     assets: BTreeMap<String, String>,
-    viewport: Option<[f32; 3]>,
-    refresh: bool,
 }
 
-pub struct IconView<'a> {
-    pub view: Option<Entity>,
-    pub image: &'a str,
-    pub container: &'a str,
+pub struct IconView {
+    pub image: &'static str,
+    pub container: &'static str,
 }
 
 impl IconImages {
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
-        self.elements.poll(snapshot)
-    }
-
-    pub fn clear(&mut self, commands: &mut UIPresentationCommands) {
-        self.elements.clear(commands);
+    pub fn clear(&mut self) -> bool {
+        let had = !self.assets.is_empty();
         self.assets.clear();
-        self.viewport = None;
-        self.refresh = false;
-    }
-
-    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, view: Option<Entity>) -> bool {
-        let viewport = view
-            .and_then(|view| snapshot.element(view))
-            .filter(|record| record.visible.get())
-            .and_then(|record| {
-                record
-                    .rect
-                    .get()
-                    .map(|rect| [record.scroll_y, rect.width.get(), rect.height.get()])
-            });
-        let changed = self.viewport != viewport;
-        self.viewport = viewport;
-        self.refresh |= changed;
-        changed
+        had
     }
 
     pub fn publish<'a>(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        view: IconView<'_>,
+        doc: &Document<'_>,
+        view: IconView,
         icons: impl IntoIterator<Item = (&'a str, &'a str)>,
         assets: &[AssetEntry],
         refresh: bool,
     ) {
-        let refresh = std::mem::take(&mut self.refresh) || refresh;
-        self.assets = icons
+        self.image = view.image;
+        self.container = view.container;
+        let next: BTreeMap<String, String> = icons
             .into_iter()
             .filter(|(_, icon)| !icon.is_empty())
             .filter_map(|(key, icon)| {
@@ -74,37 +52,31 @@ impl IconImages {
                 Some((key.to_owned(), asset.id.clone()))
             })
             .collect();
-        if let Some(collection) = view.view {
-            for key in self.assets.keys() {
-                for (slot, local) in [("image", view.image), ("container", view.container)] {
-                    self.elements
-                        .request(commands, collection, format!("{slot}:{key}"), key, local, refresh);
-                }
-            }
+        let changed = self.assets != next;
+        self.assets = next;
+        if changed || (refresh && !self.assets.is_empty()) {
+            request_frame_after(doc, Duration::ZERO);
         }
-        let assets = &self.assets;
-        self.elements.retain(commands, |slot, _| {
-            view.view.is_some() && slot.split_once(':').is_some_and(|(_, key)| assets.contains_key(key))
-        });
     }
 
-    pub fn thumbnails(
-        &self,
-        canvas: Entity,
-        snapshot: &UIPresentationSnapshot,
-        clip: Option<Entity>,
-        project: &str,
-    ) -> Vec<ThumbnailTarget> {
-        let Some(clip) = thumbnails::clip(snapshot, clip) else {
+    pub fn thumbnails(&self, doc: &Document<'_>, view: Option<Entity>, project: &str) -> Vec<ThumbnailTarget> {
+        if self.assets.is_empty() || self.image.is_empty() || self.container.is_empty() {
+            return Vec::new();
+        }
+        let Some(view_el) = view.and_then(|entity| doc.get_element(entity)) else {
             return Vec::new();
         };
-        self.elements
+        let Some(clip) = thumbnails::clip(doc, Some(view_el.entity())) else {
+            return Vec::new();
+        };
+        let canvas = doc.canvas();
+        self.assets
             .iter()
-            .filter_map(|(slot, image)| {
-                let key = slot.strip_prefix("image:")?;
-                let container = self.elements.get(&format!("container:{key}"))?;
-                let asset = self.assets.get(key)?;
-                thumbnails::shown(snapshot, &clip, container).then(|| ThumbnailTarget {
+            .filter_map(|(key, asset)| {
+                let key = UICollectionKey::Text(key.clone());
+                let image = doc.find_collection_item(&view_el, &key, self.image)?.entity();
+                let container = doc.find_collection_item(&view_el, &key, self.container)?.entity();
+                thumbnails::shown(doc, &clip, container).then(|| ThumbnailTarget {
                     canvas,
                     image,
                     container,

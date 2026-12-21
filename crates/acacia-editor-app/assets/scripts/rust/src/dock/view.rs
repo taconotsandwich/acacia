@@ -1,14 +1,13 @@
-use acacia_ui_script::{UICollectionRow, UICollectionRows};
-use std::collections::BTreeSet;
-
 use acacia_core::Entity;
 use acacia_editor::dock::controller::{DockTab, DockWindow};
-use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_api::presentation::UICollectionKey;
+use acacia_ui_api::{UIDocumentInstanceId, UIEvent};
 use acacia_ui_controls::pointer::{Effect, Event, Phase, PointerGesture, Policy};
-use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_mount::dom::{Document, Element, UICollectionRow, UICollectionRows};
+use acacia_ui_mount::engine::{document_generation, element_focus_within, element_is_shown};
 
 use super::{DockAction, DockFrame, DockRequest, EditorDock};
-use crate::{elements::Elements, ui_event};
+use crate::ui_event;
 
 #[derive(Clone, Default)]
 pub struct DockView {
@@ -16,7 +15,6 @@ pub struct DockView {
     frame: Option<DockFrame>,
     focused_panel: Option<String>,
     playing: bool,
-    items: crate::collection_elements::CollectionElements,
     gesture: PointerGesture,
     capture: Option<(Entity, u64)>,
     splitter: Option<bool>,
@@ -26,23 +24,19 @@ pub struct DockView {
 }
 
 impl DockView {
-    pub fn focused_panel<'a>(&self, snapshot: &UIPresentationSnapshot, frame: &'a DockFrame) -> Option<&'a str> {
-        let contains_focus = |key: &str| {
-            self.items
-                .get(key)
-                .and_then(|element| snapshot.element(element))
-                .is_some_and(|element| element.visible.get() && element.focus_within.get())
-        };
+    pub fn focused_panel<'a>(&self, doc: &Document<'_>, frame: &'a DockFrame) -> Option<&'a str> {
+        let tabs_view = doc.get_element_by_id("dock-tabs");
+        let extensions_view = doc.get_element_by_id("dock-extensions");
         frame
             .leaves
             .iter()
             .find(|leaf| {
                 !leaf.empty
-                    && (contains_focus(&format!("extension:{}", leaf.selected_panel))
+                    && (collection_item_focused(doc, extensions_view.as_ref(), &leaf.selected_panel, "dock-extension")
                         || leaf
                             .tabs
                             .iter()
-                            .any(|tab| contains_focus(&format!("tab:{}", tab.panel_id))))
+                            .any(|tab| collection_item_focused(doc, tabs_view.as_ref(), &tab.panel_id, "dock-tab")))
             })
             .map(|leaf| leaf.selected_panel.as_str())
     }
@@ -65,23 +59,14 @@ impl DockView {
         true
     }
 
-    pub fn lost_capture(&self, snapshot: &UIPresentationSnapshot, frames: &acacia_window::WindowInputFrames) -> bool {
+    pub fn lost_capture(&self, doc: &Document<'_>, frames: &acacia_window::WindowInputFrames) -> bool {
         let Some((element, window)) = self.capture else {
             return false;
         };
-        snapshot
-            .element(element)
-            .is_none_or(|element| !element.visible.get())
+        crate::presentation::element_hidden(doc, element)
             // The drag outlives its window's focus, as Slint's press does: the
             // platform still reports the release to this window.
-            || frames
-                .get(acacia_window::WindowId(window))
-                .is_none_or(|frame| {
-                    frame
-                        .key_transitions()
-                        .iter()
-                        .any(|key| key.pressed && key.control_path == "Keyboard/Escape")
-                })
+            || crate::presentation::escape_pressed(frames, window, true)
     }
 
     pub fn matches(&self, frame: Option<&DockFrame>, focused_panel: Option<&str>, playing: bool) -> bool {
@@ -93,10 +78,6 @@ impl DockView {
 
     fn panel_drag(&self) -> bool {
         self.splitter.is_none() && self.gesture.phase == Phase::Dragging
-    }
-
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
-        self.items.poll(snapshot)
     }
 
     pub fn handle(&mut self, event: &UIEvent, dock: &mut EditorDock) -> bool {
@@ -206,29 +187,24 @@ impl DockView {
         true
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        generation: u32,
+        doc: &Document<'_>,
         frame: &DockFrame,
         focused_panel: Option<&str>,
         playing: bool,
         windows: &[acacia_editor_host::managed_editor::presentation::RegisteredWindowView],
-        elements: &Elements,
         collections: &mut UICollectionRows,
     ) {
-        let remounted = self.document != Some((document, generation));
-        if remounted {
-            self.items.clear(commands);
+        let mount = doc.document_instance().zip(document_generation(doc));
+        if self.document != mount {
             self.gesture = PointerGesture::default();
-            self.document = Some((document, generation));
+            self.document = mount;
         }
         let floating = matches!(frame.owner, DockWindow::Floating(_));
-        crate::presentation::flag(commands, document, "main-window", !floating);
-        crate::presentation::flag(commands, document, "floating-window", floating);
-        crate::presentation::text(commands, document, "dock-redock-tooltip", &redock_tooltip(frame));
+        crate::presentation::flag(doc, "main-window", !floating);
+        crate::presentation::flag(doc, "floating-window", floating);
+        crate::presentation::text(doc, "dock-redock-tooltip", &redock_tooltip(frame));
         // The tabs hide their hints while a panel is dragged. The rows stay as
         // they are, so the tab holding the drag keeps its pointer: the strip
         // alone says whether the pointer is in this window, where the tab
@@ -236,8 +212,7 @@ impl DockView {
         // area does.
         self.dragging = self.panel_drag();
         crate::presentation::text(
-            commands,
-            document,
+            doc,
             "dock-tabs-class",
             match (self.dragging, frame.avatar.is_some()) {
                 (true, true) => "dragging-in",
@@ -253,7 +228,6 @@ impl DockView {
                 .map(|leaf| leaf.selected_panel.as_str())
         });
         let accent_class = if playing { "playing" } else { "edit" };
-        let mut focus_keys = BTreeSet::new();
         let leaves = frame
             .leaves
             .iter()
@@ -270,12 +244,11 @@ impl DockView {
                 )
             })
             .collect();
-        collections.publish(commands, document, "dock-leaves", leaves);
+        collections.publish(doc, "dock-leaves", leaves);
         let mut tabs = Vec::new();
         for leaf in &frame.leaves {
             if floating {
                 for (index, tab) in leaf.tabs.iter().enumerate() {
-                    focus_keys.insert(format!("tab:{}", tab.panel_id));
                     tabs.push(row_rect(
                         UICollectionRow::new(&tab.panel_id)
                             .text("title", &tab.title)
@@ -318,7 +291,6 @@ impl DockView {
             for (tab, ideal) in leaf.tabs.iter().zip(ideals) {
                 let width = if scale < 1.0 { (ideal * scale).max(24.0) } else { ideal };
                 let class = if tab.active { "active" } else { "" };
-                focus_keys.insert(format!("tab:{}", tab.panel_id));
                 tabs.push(row_rect(
                     UICollectionRow::new(&tab.panel_id)
                         .text("title", if compact { &tab.short_title } else { &tab.title })
@@ -335,16 +307,7 @@ impl DockView {
                 cursor_x += width + TAB_GAP;
             }
         }
-        let changed = collections.publish(commands, document, "dock-tabs", tabs);
-        if let Some(view) = elements.get("dock-tabs") {
-            for leaf in &frame.leaves {
-                for tab in &leaf.tabs {
-                    let key = format!("tab:{}", tab.panel_id);
-                    self.items
-                        .request(commands, view, key, &tab.panel_id, "dock-tab", changed);
-                }
-            }
-        }
+        collections.publish(doc, "dock-tabs", tabs);
         let splitters = frame
             .splitters
             .iter()
@@ -366,17 +329,13 @@ impl DockView {
                 )
             })
             .collect();
-        collections.publish(commands, document, "dock-splitters", splitters);
-        let extensions = frame
+        collections.publish(doc, "dock-splitters", splitters);
+        let rows = frame
             .leaves
             .iter()
             .filter(|leaf| !leaf.empty && !super::PANEL_ELEMENTS.iter().any(|(id, _)| *id == leaf.selected_panel))
-            .collect::<Vec<_>>();
-        let rows = extensions
-            .iter()
             .map(|leaf| {
                 let id = &leaf.selected_panel;
-                focus_keys.insert(format!("extension:{id}"));
                 let error = windows
                     .iter()
                     .find(|window| &window.id == id)
@@ -395,24 +354,15 @@ impl DockView {
                 )
             })
             .collect();
-        let changed = collections.publish(commands, document, "dock-extensions", rows);
-        if let Some(view) = elements.get("dock-extensions") {
-            for leaf in extensions {
-                let id = &leaf.selected_panel;
-                self.items
-                    .request(commands, view, format!("extension:{id}"), id, "dock-extension", changed);
-            }
-        }
-        self.items.retain(commands, |key, _| focus_keys.contains(key));
+        collections.publish(doc, "dock-extensions", rows);
         for (panel, authored) in super::PANEL_ELEMENTS {
             let leaf = frame.leaves.iter().find(|leaf| leaf.selected_panel == panel);
-            if let Some(element) = elements.get(authored) {
-                commands.set_hidden(element, leaf.is_none());
+            if let Some(element) = doc.get_element_by_id(authored) {
+                let _ = element.set_hidden(leaf.is_none());
             }
             if let Some(leaf) = leaf {
                 crate::presentation::rect(
-                    commands,
-                    document,
+                    doc,
                     authored,
                     snap_rect([
                         leaf.x,
@@ -423,30 +373,37 @@ impl DockView {
                 );
             }
         }
-        if let Some(element) = elements.get("dock-drop") {
-            commands.set_hidden(element, frame.drop_rect.is_none());
+        if let Some(element) = doc.get_element_by_id("dock-drop") {
+            let _ = element.set_hidden(frame.drop_rect.is_none());
         }
         if let Some(rect) = frame.drop_rect {
-            crate::presentation::rect(commands, document, "dock-drop", snap_rect(rect));
+            crate::presentation::rect(doc, "dock-drop", snap_rect(rect));
         }
-        if let Some(element) = elements.get("dock-avatar") {
-            commands.set_hidden(element, frame.avatar.is_none());
+        if let Some(element) = doc.get_element_by_id("dock-avatar") {
+            let _ = element.set_hidden(frame.avatar.is_none());
         }
         if let Some(avatar) = &frame.avatar {
             // The pointer sits just inside the avatar's top-left corner.
             let [x, y] = avatar.pointer;
             crate::presentation::rect(
-                commands,
-                document,
+                doc,
                 "dock-avatar",
                 snap_rect([x - 12.0, y - 12.0, AVATAR_SIZE, AVATAR_SIZE]),
             );
-            crate::presentation::text(commands, document, "dock-avatar-title", &avatar.title);
+            crate::presentation::text(doc, "dock-avatar-title", &avatar.title);
         }
         self.focused_panel = focused_panel.map(str::to_owned);
         self.playing = playing;
         self.frame = Some(frame.clone());
     }
+}
+
+fn collection_item_focused<'w>(doc: &Document<'w>, view: Option<&Element<'_, 'w>>, key: &str, local_id: &str) -> bool {
+    let Some(view) = view else {
+        return false;
+    };
+    doc.find_collection_item(view, &UICollectionKey::Text(key.into()), local_id)
+        .is_some_and(|el| element_is_shown(&el) && element_focus_within(&el))
 }
 
 /// The width of a floating window's tab, which Slint's floating window fixes.

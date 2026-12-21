@@ -1,4 +1,3 @@
-use acacia_core::Entity;
 use acacia_editor::{
     asset_tree,
     presentation::assets::{self, FolderRow},
@@ -6,92 +5,77 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_theme as theme;
-use acacia_ui_api::{UIDocumentInstanceId, UIPointerButton, UIPropertyId};
+use acacia_ui_api::presentation::UICollectionKey;
+use acacia_ui_api::{UIEvent, UIPointerButton, UIPropertyId};
 use acacia_ui_controls::value_edit::{ValueContext, ValueEffect};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 use acacia_window::WindowInputFrames;
 
-use crate::{collection_elements::CollectionElements, elements::Elements, presentation, ui_event};
+use crate::{presentation, ui_event};
 
 /// The folder pane's width bounds, as Slint's splitter clamps them.
 const FOLDER_PANE: (f32, f32) = (120.0, 400.0);
 
 #[derive(Clone)]
 pub struct AssetBrowser {
-    document: Option<(UIDocumentInstanceId, u32)>,
-    items: CollectionElements,
+    asset_ids: Vec<String>,
     /// The browser body's left edge, which the folder pane starts at.
     body: f32,
     folder_width: f32,
     /// Whether a press on the splitter is resizing the folder pane.
     splitting: bool,
-    clear_focus: Option<u64>,
+    clear_focus: bool,
     zoom: crate::slider::Slider,
 }
 
 impl Default for AssetBrowser {
     fn default() -> Self {
         Self {
-            document: None,
-            items: CollectionElements::default(),
+            asset_ids: Vec::new(),
             body: 0.0,
             folder_width: 150.0,
             splitting: false,
-            clear_focus: None,
+            clear_focus: false,
             zoom: crate::slider::Slider::new("asset-zoom"),
         }
     }
 }
 
 impl AssetBrowser {
-    pub fn thumbnails(
-        &self,
-        canvas: Entity,
-        snapshot: &UIPresentationSnapshot,
-        elements: &Elements,
-        project: &str,
-    ) -> Vec<crate::thumbnails::ThumbnailTarget> {
-        let Some(clip) = crate::thumbnails::clip(snapshot, elements.get("asset-scroll")) else {
+    pub fn thumbnails(&self, doc: &Document<'_>, project: &str) -> Vec<crate::thumbnails::ThumbnailTarget> {
+        let Some(clip) = crate::thumbnails::clip(doc, doc.get_element_by_id("asset-scroll").map(|el| el.entity()))
+        else {
             return Vec::new();
         };
-        self.items
+        let Some(view) = doc.get_element_by_id("assets") else {
+            return Vec::new();
+        };
+        let canvas = doc.canvas();
+        self.asset_ids
             .iter()
-            .filter_map(|(slot, image)| {
-                let asset = slot.strip_prefix("image:asset:")?;
-                let container = self.items.get(&format!("preview:asset:{asset}"))?;
-                crate::thumbnails::shown(snapshot, &clip, container).then(|| crate::thumbnails::ThumbnailTarget {
+            .filter_map(|asset| {
+                let key = UICollectionKey::Text(format!("asset:{asset}"));
+                let image = doc.find_collection_item(&view, &key, "asset-thumbnail-image")?.entity();
+                let container = doc.find_collection_item(&view, &key, "asset-thumbnail")?.entity();
+                crate::thumbnails::shown(doc, &clip, container).then(|| crate::thumbnails::ThumbnailTarget {
                     canvas,
                     image,
                     container,
                     project: project.into(),
-                    asset: asset.into(),
+                    asset: asset.clone(),
                 })
             })
             .collect()
     }
 
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
-        self.items.poll(snapshot)
-    }
-
-    pub fn observe(
-        &mut self,
-        snapshot: &UIPresentationSnapshot,
-        frames: &WindowInputFrames,
-        elements: &Elements,
-        session: &SessionHandle,
-    ) -> bool {
-        let body = elements
-            .get("asset-body")
-            .and_then(|element| snapshot.element(element))
-            .and_then(|element| element.rect.get())
-            .map_or(0.0, |rect| rect.x);
+    pub fn observe(&mut self, doc: &Document<'_>, frames: &WindowInputFrames, session: &SessionHandle) -> bool {
+        let body = presentation::element_rect_by_id(doc, "asset-body").map_or(0.0, |rect| rect.x);
         let mut changed = self.body != body;
         self.body = body;
         if let Some(effect) = self
             .zoom
-            .observe(&zoom_context(&session.read().snapshot), snapshot, frames, |id| {
-                elements.get(id)
+            .observe(&zoom_context(&session.read().snapshot), doc, frames, |id| {
+                doc.get_element_by_id(id).map(|el| el.entity())
             })
         {
             apply_zoom(effect, session);
@@ -113,10 +97,8 @@ impl AssetBrowser {
         &mut self,
         event: &UIEvent,
         session: &SessionHandle,
-        elements: &Elements,
-        now: f64,
+        doc: &Document<'_>,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
-        let _ = now;
         if let Some(effect) = self.zoom.handle(event, &zoom_context(&session.read().snapshot)) {
             apply_zoom(effect, session);
             return Some(Ok(()));
@@ -141,7 +123,7 @@ impl AssetBrowser {
                     .is_some_and(|pointer| pointer.button == UIPointerButton::Primary)
                     && event
                         .collection_view()
-                        .is_some_and(|view| Some(view) == elements.get("folders")) =>
+                        .is_some_and(|view| Some(view) == doc.get_element_by_id("folders").map(|el| el.entity())) =>
             {
                 let folder = ui_event::item_text_key(event)?.to_owned();
                 if folder != session.read().snapshot.asset_browser_folder {
@@ -157,7 +139,7 @@ impl AssetBrowser {
             // Escape empties the search and leaves it, as Slint's field does.
             ("asset-filter", "cancel") => {
                 session.with_session(|session| session.presentation_mut().assets.filter.clear())?;
-                self.clear_focus = Some(event.window());
+                self.clear_focus = true;
             }
             // The splitter sets the folder pane's width from the pointer on
             // press and through the drag, as Slint's does.
@@ -182,21 +164,9 @@ impl AssetBrowser {
         Some(Ok(()))
     }
 
-    pub fn publish(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        generation: u32,
-        snapshot: &EditorPanelSnapshot,
-        elements: &Elements,
-        collections: &mut UICollectionRows,
-    ) {
-        if self.document != Some((document, generation)) {
-            self.items.clear(commands);
-            self.document = Some((document, generation));
-        }
+    pub fn publish(&mut self, doc: &Document<'_>, snapshot: &EditorPanelSnapshot, collections: &mut UICollectionRows) {
         let view = &snapshot.presentation.assets;
-        presentation::text(commands, document, "asset-filter", &view.filter);
+        presentation::text(doc, "asset-filter", &view.filter);
         let path = assets::selected_asset(snapshot)
             .map(|asset| asset.path.clone())
             .unwrap_or_else(|| {
@@ -206,36 +176,28 @@ impl AssetBrowser {
                     format!("Assets/{}", snapshot.asset_browser_folder)
                 }
             });
-        presentation::text(commands, document, "asset-path", &path);
-        self.zoom.publish(commands, document, &zoom_context(snapshot), elements);
-        presentation::number(commands, document, "folders-w", f64::from(self.folder_width));
+        presentation::text(doc, "asset-path", &path);
+        self.zoom.publish(doc, &zoom_context(snapshot));
+        presentation::number(doc, "folders-w", f64::from(self.folder_width));
         presentation::number(
-            commands,
-            document,
+            doc,
             "asset-splitter-x",
             f64::from(self.folder_width - theme::SPLITTER_HIT_SIZE / 2.0),
         );
         let zoom = view.zoom();
         let preview = theme::ASSET_TILE_PREVIEW * zoom;
+        presentation::number(doc, "asset-tile-w", f64::from(theme::ASSET_TILE_W * zoom));
         presentation::number(
-            commands,
-            document,
-            "asset-tile-w",
-            f64::from(theme::ASSET_TILE_W * zoom),
-        );
-        presentation::number(
-            commands,
-            document,
+            doc,
             "asset-tile-h",
             f64::from(preview + 2.0 * theme::SPACING_TIGHT + theme::ASSET_TILE_CAPTION_BLOCK),
         );
-        presentation::number(commands, document, "asset-thumbnail-h", f64::from(preview));
-        if let Some(window) = self.clear_focus.take() {
-            commands.clear_focus(window);
+        presentation::number(doc, "asset-thumbnail-h", f64::from(preview));
+        if std::mem::take(&mut self.clear_focus) {
+            let _ = doc.clear_focus();
         }
         collections.publish(
-            commands,
-            document,
+            doc,
             "folders",
             asset_tree::folder_tree(&snapshot.assets)
                 .iter()
@@ -257,13 +219,11 @@ impl AssetBrowser {
         } else {
             Vec::new()
         };
-        let mut keys = Vec::new();
         let mut records = folders
             .iter()
             .map(|node| {
                 let row = assets::folder_row(node, "");
                 let key = format!("folder:{}", row.path);
-                keys.push(key.clone());
                 let count = count(&row);
                 let tooltip = if count.is_empty() { "Folder" } else { &count };
                 UICollectionRow::new(key)
@@ -276,35 +236,20 @@ impl AssetBrowser {
                     .text("tooltip", if list { "" } else { tooltip })
             })
             .collect::<Vec<_>>();
+        self.asset_ids.clear();
         records.extend(
             assets::filtered_assets_in_folder(&snapshot.assets, &snapshot.asset_browser_folder, &view.filter)
                 .into_iter()
                 .map(|asset| {
+                    self.asset_ids.push(asset.id.clone());
                     let key = format!("asset:{}", asset.id);
-                    keys.push(key.clone());
                     asset_record(key, asset, snapshot, list)
                 }),
         );
-        let changed = collections.publish(commands, document, "assets", records);
-        if let Some(content) = elements.get("assets") {
-            commands.set_class(content, "asset-list", list);
-            for key in keys.iter().filter(|key| key.starts_with("asset:")) {
-                // The tile is the drag source `AssetDrag` watches; the
-                // thumbnail and its image are where `thumbnails` draws.
-                for (slot, local) in [
-                    ("tile", "asset-entry"),
-                    ("preview", "asset-thumbnail"),
-                    ("image", "asset-thumbnail-image"),
-                ] {
-                    self.items
-                        .request(commands, content, format!("{slot}:{key}"), key, local, changed);
-                }
-            }
+        collections.publish(doc, "assets", records);
+        if let Some(content) = doc.get_element_by_id("assets") {
+            let _ = content.class_list().toggle("asset-list", Some(list));
         }
-        self.items.retain(commands, |slot, _| {
-            slot.split_once(':')
-                .is_some_and(|(_, key)| keys.iter().any(|known| known == key))
-        });
     }
 }
 

@@ -69,10 +69,11 @@ impl SkeletalClipFixture {
 
     fn scroll_panel(&mut self, offset: f32) {
         let panel = self.named("retarget-panel");
-        self.app
-            .world
-            .resource_mut::<acacia_ui_script::UIPresentationCommands>()
-            .set_scroll_offset(panel, [0.0, offset]);
+        {
+            let doc = acacia_ui_mount::engine::document_from_world(&mut self.app.world, self.entity);
+            let element = doc.get_element(panel).unwrap();
+            element.set_scroll_offset(glam::Vec2::new(0.0, offset)).unwrap();
+        }
         for _ in 0..8 {
             self.app.update();
         }

@@ -385,9 +385,9 @@ fn hierarchy_inline_rename_commits_and_cancels_without_changing_node_identity() 
     let input = source(&app, entity, &first, "hierarchy-rename-input");
     assert_eq!(
         app.world
-            .resource::<acacia_ui_script::UIPresentationSnapshot>()
-            .documents()[0]
-            .focused,
+            .resource::<UIDocumentStore>()
+            .get(entity)
+            .and_then(|doc| doc.focused_node),
         Some(input.node)
     );
     type_field(&mut app, entity, &input, "Camera rig");

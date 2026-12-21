@@ -12,8 +12,8 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -38,8 +38,7 @@ impl Retarget {
 
     pub(super) fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         snapshot: &EditorPanelSnapshot,
         collections: &mut UICollectionRows,
     ) {
@@ -57,24 +56,18 @@ impl Retarget {
             ("retarget-undo", view.is_some_and(|view| view.can_undo)),
             ("retarget-redo", view.is_some_and(|view| view.can_redo)),
         ] {
-            flag(commands, document, key, value);
+            flag(doc, key, value);
         }
-        text(commands, document, "retarget-create-name", self.fields.name());
+        text(doc, "retarget-create-name", self.fields.name());
         let Some(view) = view else {
             for key in ["retarget-mappings", "retarget-chains", "retarget-diagnostics"] {
-                collections.publish(commands, document, key, Vec::new());
+                collections.publish(doc, key, Vec::new());
             }
             return;
         };
+        text(doc, "retarget-name", &view.source_path.display().to_string());
         text(
-            commands,
-            document,
-            "retarget-name",
-            &view.source_path.display().to_string(),
-        );
-        text(
-            commands,
-            document,
+            doc,
             "retarget-status",
             match &view.validation {
                 Ok(()) if view.dirty => "Valid draft. Apply saves one undoable asset edit.",
@@ -86,11 +79,10 @@ impl Retarget {
             ("retarget-source", view.descriptor.source_skeleton),
             ("retarget-target", view.descriptor.target_skeleton),
         ] {
-            text(commands, document, key, &asset_path_label(snapshot, id));
+            text(doc, key, &asset_path_label(snapshot, id));
         }
         text(
-            commands,
-            document,
+            doc,
             "retarget-unmapped",
             if view.descriptor.unmapped_bones == UnmappedBonePolicy::Reject {
                 "Unmapped: reject"
@@ -111,18 +103,17 @@ impl Retarget {
         ];
         for (key, value) in values {
             let value = self.fields.shown(key, value.to_string());
-            text(commands, document, key, &value);
+            text(doc, key, &value);
         }
         text(
-            commands,
-            document,
+            doc,
             "retarget-clip",
             &view.preview.as_ref().map_or_else(
                 || "Choose source clip".to_owned(),
                 |preview| asset_path_label(snapshot, preview.clip_id),
             ),
         );
-        text(commands, document, "retarget-preview-status", &view.preview.as_ref().map_or_else(
+        text(doc, "retarget-preview-status", &view.preview.as_ref().map_or_else(
             || "Asset Preview compares imported rest poses. Choose a clip, then enter a time to scrub mapped motion.".to_owned(),
             |preview| match &preview.pose {
                 Ok(_) => format!("{:.3} / {:.3} s. Source: blue. Target: orange.", preview.time, preview.duration),
@@ -130,8 +121,7 @@ impl Retarget {
             },
         ));
         collections.publish(
-            commands,
-            document,
+            doc,
             "retarget-mappings",
             view.descriptor
                 .mappings
@@ -177,10 +167,9 @@ impl Retarget {
                 .collect(),
         );
         let rows = chains::rows(view, self.fields.drafts());
-        collections.publish(commands, document, "retarget-chains", rows);
+        collections.publish(doc, "retarget-chains", rows);
         collections.publish(
-            commands,
-            document,
+            doc,
             "retarget-diagnostics",
             diagnostics(view, &snapshot.diagnostics)
                 .into_iter()

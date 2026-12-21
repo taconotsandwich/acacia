@@ -1,10 +1,10 @@
 use acacia_editor::presentation::{GameViewSettings, GameViewSize};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
-use acacia_ui_script::{UIEvent, UIPresentationCommands};
+use acacia_ui_api::{UIEvent, UIPropertyId};
+use acacia_ui_mount::dom::{Document, UICollectionRow};
+use acacia_ui_mount::engine::show_popover_at;
 
 use crate::{
-    elements::Elements,
     presentation::{flag, text},
     ui_event,
 };
@@ -134,18 +134,13 @@ impl CustomEditor {
         Some(Ok(()))
     }
 
-    pub fn publish(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        elements: &Elements,
-    ) {
-        let Some(popup) = elements.get("game-custom-popup") else {
+    pub fn publish(&mut self, doc: &Document<'_>) {
+        let Some(popup) = doc.get_element_by_id("game-custom-popup") else {
             return;
         };
         let Some(draft) = &self.draft else {
             if self.shown {
-                commands.close_popup(popup);
+                let _ = popup.close();
             }
             self.shown = false;
             return;
@@ -156,12 +151,11 @@ impl CustomEditor {
             ("height", &draft.height),
             ("error", &draft.error),
         ] {
-            text(commands, document, &format!("game-custom-{name}"), value);
+            text(doc, &format!("game-custom-{name}"), value);
         }
-        flag(commands, document, "game-custom-aspect", draft.aspect);
+        flag(doc, "game-custom-aspect", draft.aspect);
         text(
-            commands,
-            document,
+            doc,
             "game-custom-kind",
             if draft.aspect {
                 "Aspect ratio"
@@ -170,16 +164,16 @@ impl CustomEditor {
             },
         );
         if !self.shown {
-            commands.open_popup(popup, elements.get("game-profile"));
-            if let Some(field) = elements.get("game-custom-label") {
-                commands.focus(field);
+            let _ = show_popover_at(&popup, doc.get_element_by_id("game-profile").map(|el| el.entity()));
+            if let Some(field) = doc.get_element_by_id("game-custom-label") {
+                let _ = field.focus();
             }
             self.shown = true;
         }
     }
 }
 
-pub(super) fn menu_rows(view: &GameViewSettings) -> Vec<acacia_ui_script::UICollectionRow> {
+pub(super) fn menu_rows(view: &GameViewSettings) -> Vec<UICollectionRow> {
     let custom = view.custom_entry(view.profile_index).is_some();
     [
         ("add", "Add custom size...", true),
@@ -188,7 +182,7 @@ pub(super) fn menu_rows(view: &GameViewSettings) -> Vec<acacia_ui_script::UIColl
     ]
     .into_iter()
     .map(|(key, label, enabled)| {
-        acacia_ui_script::UICollectionRow::new(key)
+        UICollectionRow::new(key)
             .text("label", label)
             .text("state", "")
             .flag("enabled", enabled)

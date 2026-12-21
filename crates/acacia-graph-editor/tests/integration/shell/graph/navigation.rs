@@ -90,12 +90,13 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
         .unwrap()
         .element_handle(&app.world, "graph-canvas")
         .unwrap();
-    assert!(
+    assert_eq!(
         app.world
-            .resource::<acacia_ui_script::UIPresentationSnapshot>()
-            .documents()
-            .iter()
-            .any(|doc| doc.focused == Some(canvas_id))
+            .resource::<UIDocumentStore>()
+            .get(entity)
+            .unwrap()
+            .focused_node,
+        Some(canvas_id)
     );
     assert!(
         thread

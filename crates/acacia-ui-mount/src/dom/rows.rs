@@ -10,9 +10,9 @@ use super::Document;
 /// One keyed row for a UI collection view.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UICollectionRow {
-    pub key: String,
-    pub parent: Option<String>,
-    pub fields: Vec<(&'static str, UIValue)>,
+    key: String,
+    parent: Option<String>,
+    fields: Vec<(&'static str, UIValue)>,
 }
 
 impl UICollectionRow {
@@ -26,8 +26,8 @@ impl UICollectionRow {
     }
 
     /// Place this row under `parent` in a tree-shaped collection.
-    pub fn parent(mut self, parent: impl Into<String>) -> Self {
-        self.parent = Some(parent.into());
+    pub fn parent(mut self, parent: Option<String>) -> Self {
+        self.parent = parent;
         self
     }
 
@@ -79,13 +79,14 @@ impl UICollectionRows {
     }
 
     /// Publish `rows` into collection `name` when they differ from what was
-    /// last published.
-    pub fn publish(&mut self, document: &Document<'_>, name: &'static str, rows: Vec<UICollectionRow>) {
+    /// last published, returning `true` if updated.
+    pub fn publish(&mut self, document: &Document<'_>, name: &'static str, rows: Vec<UICollectionRow>) -> bool {
         if self.published.get(name) == Some(&rows) {
-            return;
+            return false;
         }
         let records: Vec<UICollectionRecord> = rows.iter().map(UICollectionRow::to_record).collect();
         let _ = document.replace_collection(UICollectionId::from_name(name), &records);
         self.published.insert(name, rows);
+        true
     }
 }

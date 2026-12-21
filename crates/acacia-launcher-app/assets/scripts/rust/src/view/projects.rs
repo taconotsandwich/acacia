@@ -7,7 +7,7 @@ use acacia_launcher::presentation::list::{EditorOpen, ProjectRow, ProjectSection
 use acacia_launcher::presentation::notices::{Notice, NoticeTone};
 use acacia_launcher::presentation::opening::{OpeningPanel, clock};
 use acacia_launcher::project::ProjectInfo;
-use acacia_ui_script::UICollectionRow;
+use acacia_ui_mount::dom::UICollectionRow;
 
 use super::{View, progress};
 use crate::state::LauncherState;

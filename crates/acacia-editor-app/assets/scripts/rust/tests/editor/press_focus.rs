@@ -8,9 +8,10 @@ use acacia_core::Entity;
 
 pub(super) fn focused(app: &App) -> Option<Entity> {
     app.world
-        .resource::<acacia_ui_script::UIPresentationSnapshot>()
-        .documents()[0]
-        .focused
+        .resource::<UIDocumentStore>()
+        .iter()
+        .next()
+        .and_then(|(_, doc)| doc.focused_node)
 }
 
 fn item(app: &App, entity: Entity, list: &str, key: &str, local: &str) -> Entity {

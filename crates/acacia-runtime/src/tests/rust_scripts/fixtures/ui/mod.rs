@@ -1,119 +1,84 @@
-use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
 use acacia_core::Entity;
-use acacia_script_rs::script::{ScriptCtx, Update, script};
-use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
+use acacia_script_rs::script::{ScriptCtx, TimeResource, Update, script};
+use acacia_ui_api::UIBindingId;
 
-// The mounted driver's test compiles its document from markup, which only a
-// `test-support` build can do.
+// The mounted driver's test runs under `test-support`.
 #[cfg(feature = "test-support")]
 mod mounted;
 #[cfg(feature = "test-support")]
-pub(crate) use mounted::{script_ui_plugin_mounted_instance, script_ui_plugin_mounted_stage};
+pub(crate) use mounted::{
+    script_ui_plugin_mounted_instance, script_ui_plugin_mounted_old_item, script_ui_plugin_mounted_stage,
+};
 mod quit;
 pub(crate) use quit::script_ui_plugin_quit_count;
 
-/// "No such observation": distinct from every real code, since a refusal code
-/// and an event id are both small.
+/// "No such observation": distinct from every real refusal code.
 const NONE: u32 = u32::MAX;
 
-/// The element the driver addresses. Nothing mounts that slot, so the host's
-/// answer is a refusal - which is still a full round trip: queued here, applied
-/// there, and reported back in the snapshot this script reads next frame.
+/// Canvas entity with no mounted document, exercising `ScriptCtx::ui_document`
+/// on an unmounted target.
 const TARGET_SLOT: u32 = 9;
 const TARGET_GENERATION: u32 = 1;
 
-static READER_UPDATES: AtomicUsize = AtomicUsize::new(0);
-static SNAPSHOT_FRAME: AtomicU64 = AtomicU64::new(0);
-static SNAPSHOT_RESULTS: AtomicUsize = AtomicUsize::new(0);
-static RESULT_COMMAND: AtomicU64 = AtomicU64::new(0);
-static RESULT_ERROR: AtomicU32 = AtomicU32::new(NONE);
+static DECLARED_ENTRIES: AtomicUsize = AtomicUsize::new(0);
+static DECLARED_COMPLETED: AtomicUsize = AtomicUsize::new(0);
 static DRIVER_UPDATES: AtomicUsize = AtomicUsize::new(0);
-static QUEUED: AtomicUsize = AtomicUsize::new(0);
-static DECLARED: AtomicUsize = AtomicUsize::new(0);
-static FIRST_COMMAND: AtomicU64 = AtomicU64::new(0);
+static DRIVER_COMPLETED: AtomicUsize = AtomicUsize::new(0);
+static DRIVER_MOUNTED: AtomicBool = AtomicBool::new(true);
+static DRIVER_CREATE_ERROR: AtomicU32 = AtomicU32::new(NONE);
+static DRIVER_BINDING_ERROR: AtomicU32 = AtomicU32::new(NONE);
 
-/// Read the committed snapshot.
-#[script(access(resource_read(UIPresentationSnapshot)))]
+/// Declared-access script attempting to reach `cx.ui_document`, which requires
+/// world-exclusive script access and must fault before returning.
+#[script(access(resource_read(TimeResource)))]
 #[derive(Default, Clone)]
 struct Reader;
 
 impl Update for Reader {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        READER_UPDATES.fetch_add(1, Ordering::SeqCst);
-        let Some(snapshot) = cx.resource::<UIPresentationSnapshot>() else {
-            return;
-        };
-        SNAPSHOT_FRAME.store(snapshot.frame(), Ordering::SeqCst);
-        let results = snapshot.command_results();
-        SNAPSHOT_RESULTS.store(results.len(), Ordering::SeqCst);
-        match results.first() {
-            Some(result) => {
-                RESULT_COMMAND.store(result.command.value(), Ordering::SeqCst);
-                RESULT_ERROR.store(
-                    result.error.get().map_or(NONE, |error| error.to_u32()),
-                    Ordering::SeqCst,
-                );
-            }
-            None => {
-                RESULT_COMMAND.store(0, Ordering::SeqCst);
-                RESULT_ERROR.store(NONE, Ordering::SeqCst);
-            }
-        }
+        DECLARED_ENTRIES.fetch_add(1, Ordering::SeqCst);
+        let target = Entity::new(TARGET_SLOT, TARGET_GENERATION);
+        let _ = cx.ui_document(target);
+        DECLARED_COMPLETED.fetch_add(1, Ordering::SeqCst);
     }
 }
 
-/// Queue one command on the frame it first runs, and never again: the host
-/// looks at what one write produced, not at a growing pile.
-#[script(access(resource_write(UIPresentationCommands)))]
+/// Exclusive script driving `cx.ui_document` against an unmounted canvas.
+#[script]
 #[derive(Default, Clone)]
-struct Driver {
-    /// Whether this instance has already written its command.
-    wrote: bool,
-}
+struct Driver;
 
 impl Update for Driver {
     fn update(&mut self, cx: &mut ScriptCtx) {
         DRIVER_UPDATES.fetch_add(1, Ordering::SeqCst);
-        if self.wrote {
-            return;
-        }
-        let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() else {
-            return;
-        };
         let target = Entity::new(TARGET_SLOT, TARGET_GENERATION);
-        commands.declare_access(target);
-        let command = commands.set_text(target, "from the plugin");
-        FIRST_COMMAND.store(command.value(), Ordering::SeqCst);
-        QUEUED.store(commands.commands().len(), Ordering::SeqCst);
-        DECLARED.store(commands.declared_access().len(), Ordering::SeqCst);
-        self.wrote = true;
+        let doc = cx.ui_document(target);
+        assert_eq!(doc.canvas(), target);
+        DRIVER_MOUNTED.store(doc.is_mounted(), Ordering::SeqCst);
+        assert!(doc.document_instance().is_none());
+        assert!(doc.root().is_none());
+        assert!(doc.get_element(target).is_none());
+        let create_err = doc.create_element("div").err().map_or(NONE, |error| error.to_u32());
+        let binding_err = doc
+            .get_binding(UIBindingId::from_name("caption"))
+            .err()
+            .map_or(NONE, |error| error.to_u32());
+        DRIVER_CREATE_ERROR.store(create_err, Ordering::SeqCst);
+        DRIVER_BINDING_ERROR.store(binding_err, Ordering::SeqCst);
+        DRIVER_COMPLETED.fetch_add(1, Ordering::SeqCst);
     }
 }
 
-/// Number of `Reader::update` calls so far.
-pub(crate) fn script_ui_plugin_reader_updates() -> usize {
-    READER_UPDATES.load(Ordering::SeqCst)
+/// Number of `Reader::update` attempts so far.
+pub(crate) fn script_ui_plugin_declared_entries() -> usize {
+    DECLARED_ENTRIES.load(Ordering::SeqCst)
 }
 
-/// The frame the last snapshot the reader saw was published on.
-pub(crate) fn script_ui_plugin_snapshot_frame() -> u64 {
-    SNAPSHOT_FRAME.load(Ordering::SeqCst)
-}
-
-/// Command results carried by the last snapshot the reader saw.
-pub(crate) fn script_ui_plugin_snapshot_results() -> usize {
-    SNAPSHOT_RESULTS.load(Ordering::SeqCst)
-}
-
-/// The command the first of those results answers.
-pub(crate) fn script_ui_plugin_result_command() -> u64 {
-    RESULT_COMMAND.load(Ordering::SeqCst)
-}
-
-/// That result's refusal code, or `u32::MAX` when it was served or absent.
-pub(crate) fn script_ui_plugin_result_error() -> u32 {
-    RESULT_ERROR.load(Ordering::SeqCst)
+/// Number of `Reader::update` calls that returned past `cx.ui_document`.
+pub(crate) fn script_ui_plugin_declared_completed() -> usize {
+    DECLARED_COMPLETED.load(Ordering::SeqCst)
 }
 
 /// Number of `Driver::update` calls so far.
@@ -121,19 +86,24 @@ pub(crate) fn script_ui_plugin_driver_updates() -> usize {
     DRIVER_UPDATES.load(Ordering::SeqCst)
 }
 
-/// Commands the queue held right after the driver wrote.
-pub(crate) fn script_ui_plugin_queued() -> usize {
-    QUEUED.load(Ordering::SeqCst)
+/// Number of `Driver::update` calls that completed without faulting.
+pub(crate) fn script_ui_plugin_driver_completed() -> usize {
+    DRIVER_COMPLETED.load(Ordering::SeqCst)
 }
 
-/// Elements the driver had declared access to right after it wrote.
-pub(crate) fn script_ui_plugin_declared() -> usize {
-    DECLARED.load(Ordering::SeqCst)
+/// Whether the unmounted canvas reported `is_mounted()`.
+pub(crate) fn script_ui_plugin_driver_mounted() -> bool {
+    DRIVER_MOUNTED.load(Ordering::SeqCst)
 }
 
-/// The identity the host handed back for the driver's command.
-pub(crate) fn script_ui_plugin_first_command() -> u64 {
-    FIRST_COMMAND.load(Ordering::SeqCst)
+/// Refusal code from `create_element` on the unmounted canvas.
+pub(crate) fn script_ui_plugin_driver_create_error() -> u32 {
+    DRIVER_CREATE_ERROR.load(Ordering::SeqCst)
+}
+
+/// Refusal code from `get_binding` on the unmounted canvas.
+pub(crate) fn script_ui_plugin_driver_binding_error() -> u32 {
+    DRIVER_BINDING_ERROR.load(Ordering::SeqCst)
 }
 
 /// Reset the observations so a test starts from a known baseline.
@@ -141,13 +111,11 @@ pub(crate) fn script_ui_plugin_reset() {
     #[cfg(feature = "test-support")]
     mounted::reset();
     quit::reset();
-    READER_UPDATES.store(0, Ordering::SeqCst);
-    SNAPSHOT_FRAME.store(0, Ordering::SeqCst);
-    SNAPSHOT_RESULTS.store(0, Ordering::SeqCst);
-    RESULT_COMMAND.store(0, Ordering::SeqCst);
-    RESULT_ERROR.store(NONE, Ordering::SeqCst);
+    DECLARED_ENTRIES.store(0, Ordering::SeqCst);
+    DECLARED_COMPLETED.store(0, Ordering::SeqCst);
     DRIVER_UPDATES.store(0, Ordering::SeqCst);
-    QUEUED.store(0, Ordering::SeqCst);
-    DECLARED.store(0, Ordering::SeqCst);
-    FIRST_COMMAND.store(0, Ordering::SeqCst);
+    DRIVER_COMPLETED.store(0, Ordering::SeqCst);
+    DRIVER_MOUNTED.store(true, Ordering::SeqCst);
+    DRIVER_CREATE_ERROR.store(NONE, Ordering::SeqCst);
+    DRIVER_BINDING_ERROR.store(NONE, Ordering::SeqCst);
 }

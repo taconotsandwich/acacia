@@ -1,66 +1,41 @@
 #[test]
-fn script_tree_parent_records_and_expansion_use_the_canonical_command_arena() {
-    use acacia_ui_api::{UICollectionId, UIOptionCollectionKey};
+fn script_tree_parent_records_and_expansion_work_through_the_document() {
     let markup = COLLECTION_MARKUP
         .replace("acacia-item-key=\"$key\"", "acacia-item-key=\"$key\" style=\"height: 20px\"")
         .replace("<div id=\"list\"", "<acacia-tree-view id=\"list\"")
         .replace("</div></body>", "</acacia-tree-view></body>");
     let (mut world, canvas) = world(&markup);
-    let instance = collection_instance(&world, canvas);
-    let list = element(&world, canvas, "list");
-    let (replace, expand, read) = queue(&mut world, |commands| {
-        let parent_key = commands.text_key("parent");
-        let child_key = commands.text_key("child");
-        let field = acacia_ui_api::UICollectionFieldId::from_name("label");
-        let parent_value = commands.text_value("Parent");
-        let child_value = commands.text_value("Child");
-        let parent = commands.record(
-            parent_key,
-            &[acacia_ui_api::UICollectionFieldValue {
-                field,
-                value: parent_value,
-            }],
-        );
-        let mut child = commands.record(
-            child_key,
-            &[acacia_ui_api::UICollectionFieldValue {
-                field,
-                value: child_value,
-            }],
-        );
-        child.parent = UIOptionCollectionKey::some(parent_key);
-        (
-            commands.replace_collection(
-                instance,
-                UICollectionId::from_name("rows"),
-                &[parent, child],
-            ),
-            commands.try_set_tree_expanded(list, parent_key, true),
-            commands.try_get_tree_expanded(list, parent_key),
-        )
-    });
+    let collection = UICollectionId::from_name("rows");
+    let parent_key = UICollectionKey::Text("parent".into());
+    let child_key = UICollectionKey::Text("child".into());
+    let parent = UICollectionRecord::new(parent_key.clone(), vec![UICollectionField::new("label", "Parent")]);
+    let child = UICollectionRecord {
+        key: child_key.clone(),
+        parent: Some(parent_key.clone()),
+        fields: vec![UICollectionField::new("label", "Child")],
+    };
+
+    {
+        let doc = document_from_world(&mut world, canvas);
+        let list = doc.get_element_by_id("list").unwrap();
+        assert_eq!(doc.replace_collection(collection, &[parent, child]), Ok(true));
+        assert_eq!(list.set_tree_expanded(&parent_key, true), Ok(true));
+        assert_eq!(list.get_tree_expanded(&parent_key), Ok(true));
+    }
     frame(&mut world);
-    served(&world, replace);
-    served(&world, expand);
-    assert!(
-        matches!(served(&world, read), UICommandResultValueData::Boolean(value) if value.get())
-    );
+
+    {
+        let doc = document_from_world(&mut world, canvas);
+        let list = doc.get_element_by_id("list").unwrap();
+        assert_eq!(list.get_tree_expanded(&parent_key), Ok(true));
+        let child_label = doc.find_collection_item(&list, &child_key, "label").unwrap();
+        assert_eq!(child_label.text_content(), "Child");
+    }
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    let records = state
-        .collection_records(UICollectionId::from_name("rows"))
-        .unwrap();
+    let records = state.collection_records(collection).unwrap();
     assert_eq!(
         records[1].parent,
         Some(acacia_ui_mount::UISelectionKey::Text("parent".into()))
     );
-    let child = state
-        .collection_item_handle(
-            &world,
-            list,
-            &acacia_ui_mount::UISelectionKey::Text("child".into()),
-            "label",
-        )
-        .unwrap();
-    assert_eq!(state.read_text(&world, child), Ok(Some("Child".into())));
 }

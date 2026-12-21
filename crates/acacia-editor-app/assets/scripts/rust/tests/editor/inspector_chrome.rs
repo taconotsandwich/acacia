@@ -25,9 +25,10 @@ fn named(app: &App, entity: Entity, id: &str) -> Entity {
 
 fn focused(app: &App) -> Option<Entity> {
     app.world
-        .resource::<acacia_ui_script::UIPresentationSnapshot>()
-        .documents()[0]
-        .focused
+        .resource::<UIDocumentStore>()
+        .iter()
+        .next()
+        .and_then(|(_, doc)| doc.focused_node)
 }
 
 fn popup_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
@@ -622,11 +623,9 @@ fn the_inspector_keeps_its_scroll_offset_when_the_target_changes() {
     fields::scroll(&mut app, entity, 120.0);
     let view = named(&app, entity, "inspector-fields");
     let offset = |app: &App| {
-        app.world
-            .resource::<acacia_ui_script::UIPresentationSnapshot>()
-            .element(view)
-            .unwrap()
-            .scroll_y
+        let store = app.world.resource::<UIDocumentStore>();
+        let state = store.get(entity).unwrap();
+        acacia_ui_mount::dom::ops::scroll_offset(&app.world, state, view).unwrap()[1]
     };
     let before = offset(&app);
     assert!(before > 0.0, "the inspector must scroll: {before}");

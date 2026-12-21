@@ -5,7 +5,8 @@ use crate::graph_surface::GraphPanel;
 use crate::session::GraphEditing;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::ui_event;
-use acacia_ui_script::{UICollectionRow, UIEvent};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::UICollectionRow;
 
 use super::Graph;
 

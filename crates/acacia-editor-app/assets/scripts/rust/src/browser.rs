@@ -3,13 +3,12 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIPointerButton, UIPropertyId};
+use acacia_ui_api::{UIEvent, UIPointerButton, UIPropertyId};
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use crate::{
     component_icons::{self, IconImages, IconView},
-    elements::Elements,
     presentation, ui_event,
 };
 use acacia_script_rs::script::EditorIcons;
@@ -20,13 +19,11 @@ const DEPTHS: i32 = 16;
 /// Publishes the world rows as Slint paints them. `press` is the row a
 /// pointer press holds and, once it drags, where it would drop.
 pub fn publish(
-    commands: &mut UIPresentationCommands,
-    document: UIDocumentInstanceId,
+    doc: &Document<'_>,
     snapshot: &EditorPanelSnapshot,
     press: Option<(&str, Option<TreeDropTarget>)>,
     collections: &mut UICollectionRows,
     icons: &mut IconImages,
-    elements: &Elements,
 ) {
     let filter = &snapshot.presentation.hierarchy.filter;
     let rename = RenameSession::world(snapshot);
@@ -77,21 +74,20 @@ pub fn publish(
                 .flag("drop-after", zone == Some(TreeDropZone::After))
         })
         .collect();
-    let refresh = collections.publish(commands, document, "nodes", records);
+    let changed = collections.publish(doc, "nodes", records);
     icons.publish(
-        commands,
+        doc,
         IconView {
-            view: elements.get("hierarchy"),
             image: "hierarchy-icon-image",
             container: "hierarchy-icon",
         },
         rows.iter().map(|row| (row.id.as_str(), row.icon_token.as_str())),
         &snapshot.assets,
-        refresh,
+        changed,
     );
-    presentation::flag(commands, document, "hierarchy-has-mark", !mark.is_empty());
-    presentation::text(commands, document, "hierarchy-mark", &mark);
-    presentation::text(commands, document, "hierarchy-filter", filter);
+    presentation::flag(doc, "hierarchy-has-mark", !mark.is_empty());
+    presentation::text(doc, "hierarchy-mark", &mark);
+    presentation::text(doc, "hierarchy-filter", filter);
     let drag = if !filter.is_empty() {
         "filtered"
     } else if target.is_some() {
@@ -99,7 +95,7 @@ pub fn publish(
     } else {
         ""
     };
-    presentation::text(commands, document, "hierarchy-drag", drag);
+    presentation::text(doc, "hierarchy-drag", drag);
 }
 
 /// What hovering a row says, as Slint's hierarchy row does: its issues, then

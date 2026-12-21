@@ -4,8 +4,8 @@ use crate::{
 };
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -36,8 +36,7 @@ impl MotionDatabasePanel {
 
     pub(super) fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         snapshot: &EditorPanelSnapshot,
         collections: &mut UICollectionRows,
     ) {
@@ -55,30 +54,19 @@ impl MotionDatabasePanel {
             ("motion-database-undo", view.is_some_and(|view| view.can_undo)),
             ("motion-database-redo", view.is_some_and(|view| view.can_redo)),
         ] {
-            flag(commands, document, key, value);
+            flag(doc, key, value);
         }
-        text(commands, document, "motion-database-create-name", self.fields.name());
+        text(doc, "motion-database-create-name", self.fields.name());
         let Some(view) = view else {
             for key in COLLECTIONS {
-                collections.publish(commands, document, key, Vec::new());
+                collections.publish(doc, key, Vec::new());
             }
             return;
         };
+        text(doc, "motion-database-name", &view.source_path.display().to_string());
+        text(doc, "motion-database-status", &status(view, &snapshot.diagnostics));
         text(
-            commands,
-            document,
-            "motion-database-name",
-            &view.source_path.display().to_string(),
-        );
-        text(
-            commands,
-            document,
-            "motion-database-status",
-            &status(view, &snapshot.diagnostics),
-        );
-        text(
-            commands,
-            document,
+            doc,
             "motion-database-skeleton",
             &asset_path_label(snapshot, view.source.skeleton),
         );
@@ -88,21 +76,20 @@ impl MotionDatabasePanel {
         ] {
             let problem = issue(view, subject);
             let has_issue = format!("motion-database-has-{key}-issue");
-            flag(commands, document, &has_issue, !problem.is_empty());
-            text(commands, document, &format!("motion-database-{key}-issue"), &problem);
+            flag(doc, &has_issue, !problem.is_empty());
+            text(doc, &format!("motion-database-{key}-issue"), &problem);
         }
         for (key, value) in fields(view) {
             let value = self.fields.shown(key, value);
-            text(commands, document, key, &value);
+            text(doc, key, &value);
         }
-        self.publish_rows(commands, document, snapshot, view, collections);
-        self.publish_preview(commands, document, snapshot, view, collections);
+        self.publish_rows(doc, snapshot, view, collections);
+        self.publish_preview(doc, snapshot, view, collections);
     }
 
     fn publish_rows(
         &self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         snapshot: &EditorPanelSnapshot,
         view: &MotionDatabaseEditorSnapshot,
         collections: &mut UICollectionRows,
@@ -114,8 +101,7 @@ impl MotionDatabasePanel {
                 .text("issue", problem)
         };
         collections.publish(
-            commands,
-            document,
+            doc,
             "motion-database-bones",
             view.source
                 .config
@@ -126,8 +112,7 @@ impl MotionDatabasePanel {
                 .collect(),
         );
         collections.publish(
-            commands,
-            document,
+            doc,
             "motion-database-trajectory",
             view.source
                 .config
@@ -145,8 +130,7 @@ impl MotionDatabasePanel {
                 .collect(),
         );
         collections.publish(
-            commands,
-            document,
+            doc,
             "motion-database-clips",
             view.source
                 .clips
@@ -169,8 +153,7 @@ impl MotionDatabasePanel {
 
     fn publish_preview(
         &self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         snapshot: &EditorPanelSnapshot,
         view: &MotionDatabaseEditorSnapshot,
         collections: &mut UICollectionRows,
@@ -180,10 +163,9 @@ impl MotionDatabasePanel {
             "motion-database-time",
             preview.map_or(0.0, |preview| preview.time).to_string(),
         );
-        text(commands, document, "motion-database-time", &time);
+        text(doc, "motion-database-time", &time);
         text(
-            commands,
-            document,
+            doc,
             "motion-database-preview-status",
             &match preview {
                 Ok(preview) => preview_status(preview),
@@ -192,8 +174,7 @@ impl MotionDatabasePanel {
         );
         let preview = preview.ok();
         text(
-            commands,
-            document,
+            doc,
             "motion-database-playback",
             &preview
                 .and_then(|preview| preview.playback.as_ref())
@@ -207,14 +188,12 @@ impl MotionDatabasePanel {
         );
         let query = preview.and_then(|preview| preview.query.as_ref());
         text(
-            commands,
-            document,
+            doc,
             "motion-database-query",
             &query.map_or_else(|| "No search has run yet.".to_owned(), query_status),
         );
         collections.publish(
-            commands,
-            document,
+            doc,
             "motion-database-candidates",
             query.map_or_else(Vec::new, |query| {
                 query

@@ -1,11 +1,11 @@
 use acacia_core::Entity;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
-use acacia_script_rs::{script::ScriptCtx, script::UIListener};
-use acacia_ui_api::UIListenerOptions;
-use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
+use acacia_script_rs::script::ScriptCtx;
+use acacia_ui_api::{UIEvent, UIListenerOptions};
+use acacia_ui_mount::dom::Document;
 
-use crate::{EditorShell, elements::Elements};
+use crate::EditorShell;
 
 mod cursor;
 mod declared;
@@ -16,10 +16,12 @@ mod pointer;
 mod text_input;
 pub(crate) mod toolbar;
 
-pub(crate) fn listen_for_game_keys(ctx: &mut ScriptCtx<'_>, canvas: Entity, element: Entity) {
-    let listener = UIListener::method(ctx, prevent_game_key_default);
-    let _ = ctx.ui_presentation(canvas).add_event_listener(
-        element,
+pub(crate) fn listen_for_game_keys(ctx: &ScriptCtx<'_>, doc: &Document<'_>, element: Entity) {
+    let Some(el) = doc.get_element(element) else {
+        return;
+    };
+    let listener = ctx.ui_listener(prevent_game_key_default);
+    let _ = el.add_event_listener(
         "keydown",
         UIListenerOptions {
             capture: false.into(),
@@ -124,8 +126,7 @@ impl Viewport {
         &mut self,
         event: &UIEvent,
         owner: Option<&DockWindow>,
-        snapshot: &UIPresentationSnapshot,
-        elements: &Elements,
+        doc: &Document<'_>,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let view = View::named(event.authored_id());
@@ -141,11 +142,11 @@ impl Viewport {
             self.release(session);
             return Some(Ok(()));
         }
-        if let Some(result) = self.game.handle(event, snapshot, session) {
+        if let Some(result) = self.game.handle(event, doc, session) {
             return Some(result);
         }
         let view = view?;
-        if Some(event.target()) != elements.get(view.input()) {
+        if Some(event.target()) != doc.get_element_by_id(view.input()).map(|el| el.entity()) {
             return Some(Ok(()));
         }
         match event.event_type() {
@@ -161,7 +162,7 @@ impl Viewport {
             }
             _ => {}
         }
-        if let Some(result) = pointer::handle(view, event, snapshot, session) {
+        if let Some(result) = pointer::handle(view, event, doc, session) {
             return Some(result);
         }
         Some(Ok(()))

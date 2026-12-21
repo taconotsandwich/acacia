@@ -4,10 +4,12 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_script::{UIEvent, UIPresentationCommands};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::Document;
+use acacia_ui_mount::engine::show_popover_at;
 use acacia_window::{WindowMenu, WindowMenuEntry};
 
-use crate::{actions, elements::Elements, menus::model::item, ui_event};
+use crate::{actions, menus::model::item, ui_event};
 
 const COMPONENT: &str = "inspector-component-menu";
 const OVERRIDES: &str = "inspector-overrides-menu";
@@ -46,8 +48,7 @@ impl Menus {
         event: &UIEvent,
         panel: &InspectorPanel,
         session: &SessionHandle,
-        elements: &Elements,
-        commands: &mut UIPresentationCommands,
+        doc: &Document<'_>,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let id = event.authored_id();
         if ui_event::is_popup_close(event) && matches!(id, COMPONENT | OVERRIDES | MORE) {
@@ -97,9 +98,8 @@ impl Menus {
             stamp: panel.target.stamp.clone(),
             target,
         });
-        if let Some(popup) = elements.get(popup) {
-            commands.declare_access(event.target());
-            commands.open_popup(popup, Some(event.target()));
+        if let Some(popup) = doc.get_element_by_id(popup) {
+            let _ = show_popover_at(&popup, Some(event.target()));
         }
         Some(Ok(()))
     }

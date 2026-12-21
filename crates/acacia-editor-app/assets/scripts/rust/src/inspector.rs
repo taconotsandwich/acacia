@@ -5,15 +5,16 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
-use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::{UIEvent, UIPropertyId, presentation::UICollectionKey};
+use acacia_ui_controls::field::FieldEvent;
+use acacia_ui_mount::dom::{Document, UICollectionRows};
+use acacia_ui_mount::engine::show_popover_at;
 
 use crate::{
     actions,
     presentation::{flag, text},
     ui_event,
 };
-use acacia_ui_controls::field::FieldEvent;
 use draft::{Draft, Edit, commit};
 
 mod draft;
@@ -73,16 +74,9 @@ impl Inspector {
         }
     }
 
-    /// Reads the viewport and the width of the field a popup opens from.
-    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, elements: &crate::elements::Elements) -> bool {
-        let measured = self.picker.as_mut().is_some_and(|picker| picker.measure(snapshot));
-        let view = self
-            .picker
-            .as_ref()
-            .filter(|picker| picker.components_open())
-            .and_then(|_| elements.get("component-options"));
-        let icons = self.picker_icons.observe(snapshot, view);
-        self.fields.observe(snapshot, elements) || measured || icons
+    /// Reads the width of the field a popup opens from.
+    pub fn observe(&mut self, doc: &Document<'_>) -> bool {
+        self.picker.as_mut().is_some_and(|picker| picker.measure(doc))
     }
 
     /// The row an event from inside the field list came from.
@@ -115,15 +109,12 @@ impl Inspector {
             self.reset_picker = true;
         }
     }
-    #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         snapshot: &EditorPanelSnapshot,
         gui_heights: &std::collections::BTreeMap<String, f32>,
         collections: &mut UICollectionRows,
-        elements: &crate::elements::Elements,
         follow_up: &mut crate::follow_up::FollowUp,
     ) {
         let structure = AssetStructurePanel::from_snapshot(snapshot);
@@ -131,19 +122,22 @@ impl Inspector {
         if self.picker.as_ref().is_some_and(|picker| !picker.matches(snapshot)) {
             self.picker = None;
         }
+        if let Some(picker) = &mut self.picker {
+            picker.measure(doc);
+        }
         let anchor = self
             .picker
             .as_ref()
             .filter(|picker| !picker.components_open())
             .and_then(|picker| picker.anchor);
         if self.picker_anchor != anchor {
-            if let Some(previous) = self.picker_anchor.take() {
-                commands.set_class(previous, "picker-open", false);
-                commands.release_access(previous);
+            if let Some(previous) = self.picker_anchor.take()
+                && let Some(el) = doc.get_element(previous)
+            {
+                let _ = el.class_list().remove("picker-open");
             }
-            if let Some(anchor) = anchor {
-                commands.declare_access(anchor);
-                follow_up.request(commands, "a field popup's field is measured on the next frame");
+            if anchor.is_some() && self.picker.as_ref().is_some_and(|picker| picker.popup_size().is_none()) {
+                follow_up.request(doc, "a field popup's field is measured on the next frame");
             }
             self.picker_anchor = anchor;
         }
@@ -247,7 +241,7 @@ impl Inspector {
             ("inspector-error", field_error),
             ("inspector-lighting", snapshot.presentation.lighting_status.as_str()),
         ] {
-            text(commands, document, name, value);
+            text(doc, name, value);
         }
         for (name, value) in [
             (
@@ -266,29 +260,19 @@ impl Inspector {
             ("inspector-locked", snapshot.inspector_locked),
             ("inspector-debug", snapshot.inspector_debug),
         ] {
-            flag(commands, document, name, value);
+            flag(doc, name, value);
         }
-        settings_search::publish(commands, document, snapshot);
+        settings_search::publish(doc, snapshot);
         self.fields.publish(
-            commands,
-            document,
+            doc,
             &panel,
             &snapshot.presentation.inspector.field_feedback,
             &snapshot.assets,
             gui_heights,
             collections,
-            elements,
             cx,
         );
-        picker::publish(
-            self.picker.as_ref(),
-            commands,
-            document,
-            snapshot,
-            collections,
-            &mut self.picker_icons,
-            elements,
-        );
+        picker::publish(self.picker.as_ref(), doc, snapshot, collections, &mut self.picker_icons);
         if let Some(picker) = &mut self.picker {
             let (popup, view, filter) = if picker.components_open() {
                 (
@@ -306,43 +290,50 @@ impl Inspector {
                 )
             };
             // A field popup waits for its field's width.
-            if let Some(popup) = elements
-                .get(popup)
+            if let Some(popup_el) = doc
+                .get_element_by_id(popup)
                 .filter(|_| picker.components_open() || picker.popup_size().is_some())
             {
-                if self.reset_picker || self.picker_popup != Some(popup) {
-                    if let Some(open) = self.picker_popup.filter(|open| *open != popup) {
-                        commands.close_popup(open);
+                let popup_entity = popup_el.entity();
+                if self.reset_picker || self.picker_popup != Some(popup_entity) {
+                    if let Some(open) = self.picker_popup.filter(|open| *open != popup_entity)
+                        && let Some(open_el) = doc.get_element(open)
+                    {
+                        let _ = open_el.close();
                     }
                     let anchor = picker
                         .anchor
-                        .or_else(|| self.fields.add_button())
-                        .or_else(|| elements.get("inspector-fields"));
+                        .or_else(|| self.fields.add_button(doc))
+                        .or_else(|| doc.get_element_by_id("inspector-fields").map(|el| el.entity()));
                     if picker.is_combo() {
-                        let selected = picker.selected_combo_value().map(|value| commands.text_key(value));
-                        commands.set_selected_key(popup, selected);
+                        let selected = picker
+                            .selected_combo_value()
+                            .map(|value| UICollectionKey::Text(value.to_owned()));
+                        let _ = popup_el.set_selected_key(selected.as_ref());
                     }
-                    picker.fit(commands, document);
-                    commands.open_popup(popup, anchor);
-                    if let Some(view) = view.and_then(|name| elements.get(name)) {
-                        commands.set_selected_keys(view, &[]);
-                        commands.set_scroll_offset(view, [0.0, 0.0]);
+                    picker.fit(doc);
+                    let _ = show_popover_at(&popup_el, anchor);
+                    if let Some(view_el) = view.and_then(|name| doc.get_element_by_id(name)) {
+                        let _ = view_el.set_selected_keys(&[]);
+                        let _ = view_el.set_scroll_offset([0.0_f32, 0.0].into());
                     }
                     if picker.is_combo() {
-                        commands.focus(popup);
-                    } else if let Some(filter) = filter.and_then(|name| elements.get(name)) {
-                        commands.focus(filter);
+                        let _ = popup_el.focus();
+                    } else if let Some(filter_el) = filter.and_then(|name| doc.get_element_by_id(name)) {
+                        let _ = filter_el.focus();
                     }
-                    self.picker_popup = Some(popup);
+                    self.picker_popup = Some(popup_entity);
                     self.reset_picker = false;
                 } else {
-                    picker.refit(commands, document);
+                    picker.refit(doc);
                 }
             }
-        } else if let Some(popup) = self.picker_popup.take() {
-            commands.close_popup(popup);
+        } else if let Some(popup) = self.picker_popup.take()
+            && let Some(popup_el) = doc.get_element(popup)
+        {
+            let _ = popup_el.close();
         }
-        crate::shell_field::publish_pending_edits(commands, &mut self.replacements, &mut self.clear_focus);
+        crate::shell_field::publish_pending_edits(doc, &mut self.replacements, &mut self.clear_focus);
         self.panel = Some(panel);
     }
 
@@ -350,8 +341,7 @@ impl Inspector {
         &mut self,
         event: &UIEvent,
         session: &SessionHandle,
-        elements: &crate::elements::Elements,
-        commands: &mut UIPresentationCommands,
+        doc: &Document<'_>,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if self.picker.is_some() {
             return picker::handle(&mut self.picker, event, session);
@@ -359,14 +349,14 @@ impl Inspector {
         if let Some(result) = self
             .panel
             .as_ref()
-            .and_then(|panel| self.menus.handle(event, panel, session, elements, commands))
+            .and_then(|panel| self.menus.handle(event, panel, session, doc))
             .or_else(|| settings_search::handle(event, session, &mut self.clear_focus))
         {
             return Some(result);
         }
         if event.authored_id() == range::ID {
             let row = self.row(event).cloned();
-            let value = self.fields.ranges.handle(event, row.as_ref(), commands);
+            let value = self.fields.ranges.handle(event, row.as_ref(), doc);
             return Some(match value.zip(row) {
                 Some((value, row)) => commit(
                     session,

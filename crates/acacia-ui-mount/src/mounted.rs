@@ -774,11 +774,25 @@ impl MountedUIInstance {
     }
 }
 
+/// What one mounted canvas settled on at the end of a frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct UISettledMark {
+    pub(crate) canvas: Entity,
+    pub(crate) instance: UIDocumentInstanceId,
+    pub(crate) generation: u32,
+    pub(crate) revision: u64,
+    pub(crate) focused: Option<Entity>,
+    pub(crate) mount: Option<crate::UICanvasMount>,
+    pub(crate) window: acacia_window::WindowId,
+    pub(crate) frame: Option<([f32; 4], (f32, f32))>,
+}
+
 /// The mounted documents of every canvas in a world.
 pub struct UIDocumentStore {
     canvases: BTreeMap<Entity, Box<MountedUIInstance>>,
     pub(crate) dispatch_queue: Arc<crate::action_events::dispatch::DispatchQueue>,
     pub(crate) accessibility_ids: crate::systems::accessibility::AccessibilityNodeIds,
+    pub(crate) settled_marks: Vec<UISettledMark>,
 }
 
 impl Resource for UIDocumentStore {}
@@ -789,6 +803,7 @@ impl UIDocumentStore {
             canvases: BTreeMap::new(),
             dispatch_queue: Default::default(),
             accessibility_ids: crate::systems::accessibility::AccessibilityNodeIds::new(),
+            settled_marks: Vec::new(),
         }
     }
 

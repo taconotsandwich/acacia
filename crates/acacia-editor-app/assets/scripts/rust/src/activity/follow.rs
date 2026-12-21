@@ -1,7 +1,6 @@
 use acacia_ui_controls::follow_scroll::{Event, FollowScroll};
-use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
-
-use crate::elements::Elements;
+use acacia_ui_mount::dom::Document;
+use acacia_ui_mount::engine::{element_is_shown, element_layout_rect, element_scroll_extent};
 
 #[derive(Clone, Default)]
 pub(super) struct LogFollow {
@@ -14,23 +13,21 @@ pub(super) struct LogFollow {
 }
 
 impl LogFollow {
-    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, elements: &Elements) -> bool {
-        let Some(record) = elements.get("logs").and_then(|element| snapshot.element(element)) else {
+    pub fn observe(&mut self, doc: &Document<'_>) -> bool {
+        let Some(el) = doc.get_element_by_id("logs") else {
             return false;
         };
-        let Some(rect) = record
-            .rect
-            .get()
-            .filter(|rect| record.visible.get() && rect.height.get() > 0.0)
-        else {
+        let Some(rect) = element_layout_rect(&el).filter(|rect| element_is_shown(&el) && rect.height > 0.0) else {
             // A list that is not shown has no rows to judge a move among, and
             // no reader moves it, so a move reported as it hid is forgotten.
             self.geometry = None;
             self.moved = false;
             return false;
         };
-        let previous = std::mem::replace(&mut self.offset, [record.scroll_x, record.scroll_y]);
-        let geometry = [rect.height.get(), record.scroll_extent_y.get(), rect.width.get()];
+        let scroll = el.scroll_offset();
+        let extent = element_scroll_extent(&el);
+        let previous = std::mem::replace(&mut self.offset, [scroll.x, scroll.y]);
+        let geometry = [rect.height, extent.y, rect.width];
         // A scroll is reported the frame it happens and shows here the frame
         // after, when rows may have arrived under it. Slint's `changed
         // viewport-y` judges a move at the offset it left among the rows of
@@ -77,14 +74,14 @@ impl LogFollow {
         }
     }
 
-    pub fn publish(&mut self, rows: usize, commands: &mut UIPresentationCommands, elements: &Elements) {
+    pub fn publish(&mut self, rows: usize, doc: &Document<'_>) {
         if let Some(geometry) = self.geometry {
             self.transition(Event::Rows, rows, geometry);
         }
-        if let (Some(offset), Some(logs)) = (self.pending.take(), elements.get("logs"))
+        if let (Some(offset), Some(logs)) = (self.pending.take(), doc.get_element_by_id("logs"))
             && offset != self.offset[1]
         {
-            commands.set_scroll_offset(logs, [self.offset[0], offset]);
+            let _ = logs.set_scroll_offset([self.offset[0], offset].into());
         }
     }
 }

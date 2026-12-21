@@ -5,11 +5,12 @@ use crate::snapshot::GraphSnapshot;
 use acacia_core::AssetId;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor_host::session_thread::SessionHandle;
+use acacia_editor_ui::presentation::element_hidden;
 use acacia_editor_ui::shell_field::{ShellFieldDraft, ShellFieldOutcome, ShellFieldSession};
 use acacia_editor_ui::ui_event;
-use acacia_ui_api::UIPropertyId;
+use acacia_ui_api::{UIEvent, UIPropertyId};
 use acacia_ui_controls::field::FieldEvent;
-use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_mount::dom::Document;
 
 #[derive(Clone)]
 pub(super) struct Target {
@@ -43,18 +44,14 @@ impl Editing {
         self.fields.cancel_to_bound()
     }
 
-    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, session: &SessionHandle, hidden: bool) -> bool {
+    pub fn observe(&mut self, doc: &Document<'_>, session: &SessionHandle, hidden: bool) -> bool {
         let Some(draft) = &self.fields.draft else {
             return false;
         };
         let state = session.read();
         let graph = state.snapshot.graph_panel().graph_editor.as_ref();
         let current = graph.is_some_and(|graph| draft.target.current(graph));
-        if !current
-            || snapshot
-                .element(draft.source)
-                .is_some_and(|element| !element.visible.get())
-        {
+        if !current || element_hidden(doc, draft.source) {
             let target = &draft.target;
             if let Some(value) = graph.and_then(|graph| shown(graph, &target.owner, &target.property, target.component))
             {
@@ -84,8 +81,8 @@ impl Editing {
         *value = draft.value.clone();
     }
 
-    pub fn publish(&mut self, commands: &mut UIPresentationCommands) {
-        self.fields.publish(commands);
+    pub fn publish(&mut self, doc: &Document<'_>) {
+        self.fields.publish(doc);
     }
 
     pub fn handle(

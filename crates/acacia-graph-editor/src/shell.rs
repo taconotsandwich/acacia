@@ -3,12 +3,14 @@ use crate::graph_surface::{GraphPanel, GraphView};
 use crate::snapshot::GraphSnapshot;
 use acacia_core::Entity;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_script::UIPresentationSnapshot;
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::{
+    dom::{Document, UICollectionRows},
+    engine::{element_is_shown, element_layout_rect},
+};
 
 use acacia_editor_ui::{
     actions::ShellActionError,
-    collection_elements::CollectionElements,
-    elements::Elements,
     panels::{ASSET_CREATE_ITEMS, AssetCreateItems, SHELL_PANELS, ShellPanel, ShellPanelProvider},
     reference_field::ReferenceField,
 };
@@ -28,8 +30,6 @@ mod sliders;
 
 #[derive(Clone, Default)]
 pub struct Graph {
-    document: Option<(acacia_ui_api::UIDocumentInstanceId, u32)>,
-    items: CollectionElements,
     panel: Option<GraphPanel>,
     view: GraphView,
     error: String,
@@ -82,10 +82,6 @@ impl Graph {
         self.menus.cancel(session);
     }
 
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
-        self.items.poll(snapshot)
-    }
-
     /// Seconds from `now` until a rejected port stops flashing or remote live
     /// state polls again.
     pub fn next_expiry(&self, now: f64) -> Option<f64> {
@@ -103,47 +99,36 @@ impl Graph {
 
     pub fn observe(
         &mut self,
-        snapshot: &UIPresentationSnapshot,
+        doc: &Document<'_>,
         frames: &acacia_window::WindowInputFrames,
-        elements: &Elements,
         session: &SessionHandle,
         now: f64,
     ) -> bool {
-        let bounds = elements
-            .get("graph-canvas")
-            .and_then(|element| snapshot.element(element))
-            .filter(|element| element.visible.get())
-            .and_then(|element| element.rect.get())
-            .map(|rect| [rect.x, rect.y, rect.width.get(), rect.height.get()])
+        let bounds = doc
+            .get_element_by_id("graph-canvas")
+            .filter(|el| element_is_shown(el))
+            .and_then(|el| element_layout_rect(&el))
+            .map(|rect| [rect.x, rect.y, rect.width, rect.height])
             .unwrap_or_default();
         let changed = self.bounds != bounds;
         self.bounds = bounds;
-        if let Some(rect) = elements
-            .get("graph-minimap")
-            .and_then(|element| snapshot.element(element))
-            .filter(|element| element.visible.get())
-            .and_then(|element| element.rect.get())
-            .filter(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
+        if let Some(rect) = doc
+            .get_element_by_id("graph-minimap")
+            .filter(|el| element_is_shown(el))
+            .and_then(|el| element_layout_rect(&el))
+            .filter(|rect| rect.width > 0.0 && rect.height > 0.0)
         {
-            self.minimap_size = [rect.width.get(), rect.height.get()];
+            self.minimap_size = [rect.width, rect.height];
         }
         if bounds[2] <= 0.0 || bounds[3] <= 0.0 {
             self.edit_target = None;
         }
-        let cancelled = self.input.observe(snapshot, frames, session, changed, now);
-        let edit_cancelled = self
-            .editing
-            .observe(snapshot, session, bounds[2] <= 0.0 || bounds[3] <= 0.0);
-        let slider_cancelled = self.sliders.observe(
-            snapshot,
-            frames,
-            &self.items,
-            session,
-            bounds[2] <= 0.0 || bounds[3] <= 0.0,
-        );
-        let plane_changed = self
-            .plane
-            .observe(snapshot, frames, elements, session, &mut self.input.access);
+        let cancelled = self.input.observe(doc, frames, session, changed, now);
+        let edit_cancelled = self.editing.observe(doc, session, bounds[2] <= 0.0 || bounds[3] <= 0.0);
+        let slider_cancelled = self
+            .sliders
+            .observe(doc, frames, session, bounds[2] <= 0.0 || bounds[3] <= 0.0);
+        let plane_changed = self.plane.observe(doc, frames, session);
         changed || cancelled || edit_cancelled || slider_cancelled || plane_changed
     }
 
@@ -227,25 +212,20 @@ impl ShellPanel for Graph {
         "graph"
     }
 
-    fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
-        Graph::poll(self, snapshot)
-    }
-
     fn observe(
         &mut self,
-        snapshot: &UIPresentationSnapshot,
+        doc: &Document<'_>,
         frames: &acacia_window::WindowInputFrames,
-        elements: &Elements,
         visible: bool,
         session: &SessionHandle,
         now: f64,
     ) -> Option<Result<(), ShellActionError>> {
-        let observed = Graph::observe(self, snapshot, frames, elements, session, now);
+        let observed = Graph::observe(self, doc, frames, session, now);
         let live_changed = self.live.observe(visible, session, now);
         (observed || live_changed).then_some(Ok(()))
     }
 
-    fn observe_event(&mut self, event: &acacia_ui_script::UIEvent) -> bool {
+    fn observe_event(&mut self, event: &UIEvent) -> bool {
         Graph::observe_event(self, event)
     }
 
@@ -254,37 +234,32 @@ impl ShellPanel for Graph {
         Ok(Graph::cancel(self, session) || live_cancelled)
     }
 
-    fn reference_field(
-        &self,
-        event: &acacia_ui_script::UIEvent,
-        _session: &SessionHandle,
-    ) -> Option<(ReferenceField, Entity)> {
+    fn reference_field(&self, event: &UIEvent, _session: &SessionHandle) -> Option<(ReferenceField, Entity)> {
         Graph::reference_field(self, event)
     }
 
     fn handle_early(
         &mut self,
-        event: &acacia_ui_script::UIEvent,
+        event: &UIEvent,
         owner: Option<&acacia_editor::dock::controller::DockWindow>,
-        snapshot: &UIPresentationSnapshot,
-        elements: &Elements,
+        doc: &Document<'_>,
         session: &SessionHandle,
         now: f64,
     ) -> Option<Result<(), ShellActionError>> {
         if let Some(result) = self.live.handle(event, session) {
             return Some(result);
         }
-        Graph::handle(self, event, owner, snapshot, elements, session, now)
+        Graph::handle(self, event, owner, doc, session, now)
     }
 
     fn keyboard(
         &mut self,
         frames: &acacia_window::WindowInputFrames,
         windows: Option<&acacia_window::Windows>,
-        snapshot: &UIPresentationSnapshot,
+        doc: &Document<'_>,
         session: &SessionHandle,
     ) -> Option<Result<(), ShellActionError>> {
-        Graph::keyboard(self, frames, windows, snapshot, session)
+        Graph::keyboard(self, frames, windows, doc, session)
     }
 
     fn command(
@@ -336,21 +311,11 @@ impl ShellPanel for Graph {
 
     fn publish(
         &mut self,
-        commands: &mut acacia_ui_script::UIPresentationCommands,
-        document: acacia_ui_api::UIDocumentInstanceId,
-        generation: u32,
+        doc: &Document<'_>,
+        _generation: u32,
         snapshot: &acacia_editor::state::EditorPanelSnapshot,
-        elements: &Elements,
-        collections: &mut acacia_ui_script::UICollectionRows,
+        collections: &mut UICollectionRows,
     ) {
-        Graph::publish(
-            self,
-            commands,
-            document,
-            generation,
-            &snapshot.assets,
-            elements,
-            collections,
-        );
+        Graph::publish(self, doc, &snapshot.assets, collections);
     }
 }

@@ -3,12 +3,11 @@
 //! follows the pointer the same way and activates an item on the same
 //! release.
 
-use acacia_ui_api::{UIDocumentInstanceId, UIPointerButton, UIPopupReason};
-use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_api::{UIEvent, UIPointerButton, UIPopupReason};
+use acacia_ui_mount::dom::{Document, UICollectionRows};
 use acacia_window::WindowMenu;
 
 use super::{Level, Menus, model, rows};
-use crate::elements::Elements;
 
 /// Each context menu, then the submenus it opens.
 const CHAINS: [&[&str]; 7] = [
@@ -45,12 +44,7 @@ pub(super) fn group(id: &str) -> Option<&'static str> {
 impl Menus {
     /// A context menu the engine raised becomes the open menu, which takes
     /// focus and the keys as Slint's `show_popup` does.
-    pub(super) fn raised(
-        &mut self,
-        event: &UIEvent,
-        elements: &Elements,
-        commands: &mut UIPresentationCommands,
-    ) -> bool {
+    pub(super) fn raised(&mut self, event: &UIEvent, doc: &Document<'_>) -> bool {
         let Some(opened) = event.as_toggle().filter(|toggle| toggle.is_open) else {
             return false;
         };
@@ -58,37 +52,40 @@ impl Menus {
             return false;
         }
         if self.dismissed_click_away {
-            commands.close_popup(opened.popup);
+            if let Some(popup) = doc.get_element(opened.popup) {
+                let _ = popup.close();
+            }
             return true;
         }
         let Some(root) = CHAINS
             .iter()
             .map(|chain| chain[0])
-            .find(|root| elements.get(root) == Some(opened.popup))
+            .find(|root| doc.get_element_by_id(root).map(|el| el.entity()) == Some(opened.popup))
         else {
             return false;
         };
         // A context menu built disabled does not open, as a Slint
         // `ContextMenuArea` that its area does not show.
         if super::lookup(&self.model, &self.context, root).is_some_and(|menu| !menu.enabled) {
-            commands.close_popup(opened.popup);
+            if let Some(popup) = doc.get_element(opened.popup) {
+                let _ = popup.close();
+            }
             return true;
         }
         if self.levels.first().is_some_and(|open| open.group == root) {
-            self.close_from(1, elements, commands);
+            self.close_from(1, doc);
             self.levels[0] = Level::new(root, self.now);
         } else {
             if self.levels.is_empty() {
                 self.restore = self.focused;
             }
-            self.close_from(0, elements, commands);
+            self.close_from(0, doc);
             self.levels.push(Level::new(root, self.now));
         }
         self.focus = 0;
         self.text_owner = false;
         self.quiet = false;
-        self.anchors_due = true;
-        commands.clear_focus(event.window());
+        let _ = doc.clear_focus();
         true
     }
 
@@ -98,12 +95,7 @@ impl Menus {
     /// opens as the press that raised it lets go, so no release is left over
     /// from that press.
     /// A primary press and release on an item is the click it runs anyway.
-    pub(super) fn released(
-        &mut self,
-        event: &UIEvent,
-        elements: &Elements,
-        commands: &mut UIPresentationCommands,
-    ) -> bool {
+    pub(super) fn released(&mut self, event: &UIEvent, doc: &Document<'_>) -> bool {
         let Some(pointer) = event.as_pointer() else {
             return false;
         };
@@ -117,7 +109,7 @@ impl Menus {
             return false;
         };
         if event.authored_id() == "menu-command" {
-            if pointer.button == UIPointerButton::Primary || self.row_of(event, elements) != Some((level, index)) {
+            if pointer.button == UIPointerButton::Primary || self.row_of(event, doc) != Some((level, index)) {
                 return false;
             }
         } else if self.now - self.levels[level].opened <= RELEASE_AFTER {
@@ -126,20 +118,13 @@ impl Menus {
         let Some(row) = self.enabled_row(group, index) else {
             return false;
         };
-        self.activate(level, row, None, elements, commands);
+        self.activate(level, row, None, doc);
         true
     }
 
     /// Publishes the rows of the context menus, built for what each was
     /// raised on, with the highlighted row marked.
-    pub fn publish_context(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        menus: Vec<WindowMenu>,
-        rows: &mut UICollectionRows,
-        elements: &Elements,
-    ) {
+    pub fn publish_context(&mut self, doc: &Document<'_>, menus: Vec<WindowMenu>, rows: &mut UICollectionRows) {
         self.context = menus;
         for group in CHAINS.iter().flat_map(|chain| chain.iter().copied()) {
             let records = rows::records(
@@ -147,15 +132,7 @@ impl Menus {
                 self.current(group),
                 false,
             );
-            rows.publish(commands, document, group, records);
-        }
-        if std::mem::take(&mut self.anchors_due) {
-            let Some(root) = self.levels.first().map(|open| open.group) else {
-                return;
-            };
-            if let Some(popup) = elements.get(root) {
-                self.request_anchors(commands, popup, root);
-            }
+            rows.publish(doc, group, records);
         }
     }
 }

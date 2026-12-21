@@ -5,8 +5,8 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_graph_editor::session::GraphEditing;
 #[cfg(feature = "graph")]
 use acacia_graph_editor::snapshot::GraphSnapshot;
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use super::pose_layers::{Drafts, PoseLayers};
 use acacia_editor_ui::presentation::{flag, text};
@@ -27,12 +27,11 @@ pub(super) struct PosePreview {
 impl PosePreview {
     pub(super) fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         snapshot: &EditorPanelSnapshot,
         collections: &mut UICollectionRows,
     ) {
-        self.parameters.publish(commands);
+        self.parameters.publish(doc);
         let view = snapshot.extensions.get::<PoseGraphPreviewView>();
         let authored = snapshot
             .graph_panel()
@@ -45,14 +44,9 @@ impl PosePreview {
             ("pose-preview-closed", view.is_none()),
             ("pose-preview-running", view.is_some()),
         ] {
-            flag(commands, document, key, value);
+            flag(doc, key, value);
         }
-        text(
-            commands,
-            document,
-            "pose-preview-status",
-            view.map_or("", |view| view.status.as_str()),
-        );
+        text(doc, "pose-preview-status", view.map_or("", |view| view.status.as_str()));
         let rows = view
             .into_iter()
             .flat_map(|view| &view.channels)
@@ -75,7 +69,7 @@ impl PosePreview {
                 })
             })
             .collect();
-        collections.publish(commands, document, "pose-preview-states", rows);
+        collections.publish(doc, "pose-preview-states", rows);
         let parameters = view
             .into_iter()
             .flat_map(|view| &view.parameters)
@@ -85,8 +79,8 @@ impl PosePreview {
                     .text("value", parameter.value.clone())
             })
             .collect();
-        collections.publish(commands, document, "pose-preview-parameters", parameters);
-        self.layers.publish(commands, document, snapshot, collections);
+        collections.publish(doc, "pose-preview-parameters", parameters);
+        self.layers.publish(doc, snapshot, collections);
     }
 
     pub(super) fn handle(

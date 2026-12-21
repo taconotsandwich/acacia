@@ -1,15 +1,9 @@
-//! What the UI presentation surface looks like to declared script access.
+//! What the UI surface looks like to declared script access.
 //!
-//! A script reaches the UI through three names -- two resources it declares
-//! `resource_read`/`resource_write` on and one event it declares `event_read`
-//! on -- and each of those names has to resolve to the host's own type, with
-//! the host's own layout, or not resolve at all. There is no third answer: a
-//! declared name the host cannot resolve is a hard load error, which is what
-//! makes a player without the UI package refuse a UI script rather than run it
-//! against nothing.
-
-#[cfg(feature = "acacia-ui")]
-use std::any::TypeId;
+//! Scripts reach mounted UI documents through world-exclusive
+//! `ScriptCtx::ui_document(canvas)` rather than declared ECS resources or event
+//! streams, so internal UI store types and legacy presentation resource names
+//! do not resolve through the declared access registries.
 
 use crate::rust_scripts::wiring;
 
@@ -23,36 +17,9 @@ fn a_name_the_host_does_not_expose_resolves_to_nothing() {
         "the allowlist is the whole answer: a resource the host holds but does \
          not expose is not reachable by naming it"
     );
+    assert!(resources.resolve("UIPresentationCommands").is_none());
+    assert!(resources.resolve("UIPresentationSnapshot").is_none());
     assert!(events.resolve("UIPresentationCommands").is_none());
-}
-
-/// The two presentation resources resolve to the host's own types, carrying
-/// the host's `size_of`/`align_of`.
-///
-/// The layout is the point: a plugin's declaration bakes the layout it compiled
-/// against, and resolution compares it with this. Equal layouts are what make
-/// handing a plugin a `&mut` to a host resource sound, and the comparison is
-/// what turns a mismatch into a refusal instead of a corrupted resource.
-#[cfg(feature = "acacia-ui")]
-#[test]
-fn the_presentation_resources_resolve_to_the_hosts_own_types_and_layouts() {
-    use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
-
-    let resources = wiring::build_resource_access_registry();
-
-    let commands = resources
-        .resolve("UIPresentationCommands")
-        .expect("a player with the UI package exposes the command queue");
-    assert_eq!(commands.type_id(), TypeId::of::<UIPresentationCommands>());
-    assert_eq!(commands.size(), size_of::<UIPresentationCommands>());
-    assert_eq!(commands.align(), align_of::<UIPresentationCommands>());
-
-    let snapshot = resources
-        .resolve("UIPresentationSnapshot")
-        .expect("a player with the UI package exposes the published snapshot");
-    assert_eq!(snapshot.type_id(), TypeId::of::<UIPresentationSnapshot>());
-    assert_eq!(snapshot.size(), size_of::<UIPresentationSnapshot>());
-    assert_eq!(snapshot.align(), align_of::<UIPresentationSnapshot>());
 }
 
 #[cfg(feature = "acacia-ui")]
@@ -62,17 +29,13 @@ fn ui_action_event_is_not_exposed_as_an_ecs_event() {
     assert!(events.resolve("UIActionEvent").is_none());
 }
 
-/// Without the UI package there is nothing to name.
-///
-/// A script declaring the presentation surface then fails to load, which is
-/// the intended answer: the player it was packaged for does not have the
-/// package it was written against.
 #[cfg(not(feature = "acacia-ui"))]
 #[test]
-fn without_the_ui_package_the_presentation_names_do_not_resolve() {
+fn without_the_ui_package_ui_names_do_not_resolve() {
     let resources = wiring::build_resource_access_registry();
     let events = wiring::build_event_access_registry();
 
+    assert!(resources.resolve("UIDocumentStore").is_none());
     assert!(resources.resolve("UIPresentationCommands").is_none());
     assert!(resources.resolve("UIPresentationSnapshot").is_none());
     assert!(events.resolve("UIActionEvent").is_none());

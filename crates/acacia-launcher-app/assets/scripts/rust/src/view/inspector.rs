@@ -4,7 +4,7 @@
 use acacia_launcher::presentation::{movable_to_trash, removable_from_list};
 use acacia_launcher::project::ProjectInfo;
 use acacia_launcher::project::checks::ProjectCheck;
-use acacia_ui_script::UICollectionRow;
+use acacia_ui_mount::dom::UICollectionRow;
 
 use super::View;
 use super::projects::display_path;

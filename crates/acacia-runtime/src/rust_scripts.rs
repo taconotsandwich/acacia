@@ -469,15 +469,6 @@ mod wiring {
         // Input state, when the input package is in the graph.
         #[cfg(feature = "acacia-input")]
         resources.register::<acacia_input::InputResource>();
-        // The script-facing presentation surface, when the UI package is in the
-        // graph: the queue a script writes commands into, and the snapshot the
-        // frame publishes back. Neither exposes a document, a node or a style,
-        // so a script reaching the UI reaches exactly these two names.
-        #[cfg(feature = "acacia-ui")]
-        {
-            resources.register::<acacia_ui_script::UIPresentationCommands>();
-            resources.register::<acacia_ui_script::UIPresentationSnapshot>();
-        }
         #[cfg(feature = "acacia-audio")]
         {
             resources.register::<acacia_audio::AudioState>();

@@ -3,12 +3,12 @@ use acacia_core::Entity;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIPointerButton;
-use acacia_ui_script::{UIEvent, UIPresentationSnapshot};
+use acacia_ui_api::{UIEvent, UIPointerButton};
+use acacia_ui_mount::dom::{Document, UICollectionRows};
+use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
 use acacia_window::WindowInputFrames;
 
 use acacia_editor_ui::{
-    elements::Elements,
     panels::{SHELL_PANELS, ShellPanel, ShellPanelProvider},
     reference_field::ReferenceField,
     thumbnails::ThumbnailTarget,
@@ -71,18 +71,16 @@ impl Animation {
 
     pub fn observe(
         &mut self,
-        snapshot: &UIPresentationSnapshot,
+        doc: &Document<'_>,
         frames: &WindowInputFrames,
-        elements: &Elements,
         visible: bool,
         session: &SessionHandle,
     ) -> bool {
-        let bounds = elements
-            .get("animation-ruler")
-            .and_then(|element| snapshot.element(element))
-            .filter(|element| visible && element.visible.get())
-            .and_then(|element| element.rect.get())
-            .map(|rect| [rect.x, rect.y, rect.width.get(), rect.height.get()])
+        let bounds = doc
+            .get_element_by_id("animation-ruler")
+            .filter(|element| visible && element_is_shown(element))
+            .and_then(|element| element_layout_rect(&element))
+            .map(|rect| [rect.x, rect.y, rect.width, rect.height])
             .unwrap_or_default();
         let changed = self.bounds != bounds;
         self.bounds = bounds;
@@ -94,7 +92,7 @@ impl Animation {
         }
         let cancelled = self.capture.as_ref().is_some_and(|capture| {
             changed
-                || acacia_editor_ui::presentation::element_hidden(snapshot, capture.source)
+                || acacia_editor_ui::presentation::element_hidden(doc, capture.source)
                 || acacia_editor_ui::presentation::escape_pressed(frames, capture.window, true)
         });
         if cancelled {
@@ -103,14 +101,8 @@ impl Animation {
         changed || cancelled
     }
 
-    pub fn thumbnails(
-        &self,
-        canvas: acacia_core::Entity,
-        snapshot: &UIPresentationSnapshot,
-        editor: &EditorPanelSnapshot,
-        elements: &Elements,
-    ) -> Vec<ThumbnailTarget> {
-        preview::thumbnails(canvas, snapshot, editor, elements)
+    pub fn thumbnails(&self, doc: &Document<'_>, editor: &EditorPanelSnapshot) -> Vec<ThumbnailTarget> {
+        preview::thumbnails(doc, editor)
     }
 
     /// Keep the previews on what the panel shows and their clocks running.
@@ -298,15 +290,13 @@ impl ShellPanel for Animation {
 
     fn observe(
         &mut self,
-        snapshot: &UIPresentationSnapshot,
+        doc: &Document<'_>,
         frames: &WindowInputFrames,
-        elements: &Elements,
         visible: bool,
         session: &SessionHandle,
         now: f64,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
-        (Animation::observe(self, snapshot, frames, elements, visible, session) | self.update(visible, now, session))
-            .then_some(Ok(()))
+        (Animation::observe(self, doc, frames, visible, session) | self.update(visible, now, session)).then_some(Ok(()))
     }
 
     fn cancel(&mut self, session: &SessionHandle) -> Result<bool, acacia_editor_ui::actions::ShellActionError> {
@@ -340,24 +330,16 @@ impl ShellPanel for Animation {
 
     fn publish(
         &mut self,
-        commands: &mut acacia_ui_script::UIPresentationCommands,
-        document: acacia_ui_api::UIDocumentInstanceId,
+        doc: &Document<'_>,
         generation: u32,
         snapshot: &EditorPanelSnapshot,
-        elements: &Elements,
-        collections: &mut acacia_ui_script::UICollectionRows,
+        collections: &mut UICollectionRows,
     ) {
-        Animation::publish(self, commands, document, generation, snapshot, elements, collections);
+        Animation::publish(self, doc, generation, snapshot, collections);
     }
 
-    fn thumbnails(
-        &self,
-        canvas: acacia_core::Entity,
-        snapshot: &UIPresentationSnapshot,
-        session: &SessionHandle,
-        elements: &Elements,
-    ) -> Vec<ThumbnailTarget> {
-        Animation::thumbnails(self, canvas, snapshot, &session.read().snapshot, elements)
+    fn thumbnails(&self, doc: &Document<'_>, session: &SessionHandle) -> Vec<ThumbnailTarget> {
+        Animation::thumbnails(self, doc, &session.read().snapshot)
     }
 }
 

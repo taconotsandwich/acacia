@@ -3,35 +3,36 @@ use acacia_editor::{
     presentation::{play::play_chrome_state, preview::world_viewport_context},
     state::EditorPanelSnapshot,
 };
-use acacia_ui_api::{UIBindingId, UIDocumentInstanceId, UIValue};
-use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::presentation::UIValue;
+use acacia_ui_api::{DomRect, UIBindingId};
+use acacia_ui_mount::dom::Document;
+use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
 use acacia_window::{WindowId, WindowInputFrames};
 
-pub fn text(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, name: &str, text: &str) {
-    let value = commands.text_value(text);
-    commands.set_binding(document, UIBindingId::from_name(name), value);
+pub fn text(doc: &Document<'_>, name: &str, text: &str) {
+    let _ = doc.set_binding(UIBindingId::from_name(name), UIValue::Text(text.to_owned()));
 }
 
-pub fn flag(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, name: &str, value: bool) {
-    commands.set_binding(document, UIBindingId::from_name(name), UIValue::boolean(value));
+pub fn flag(doc: &Document<'_>, name: &str, value: bool) {
+    let _ = doc.set_binding(UIBindingId::from_name(name), UIValue::Boolean(value));
 }
 
-pub fn number(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, name: &str, value: f64) {
-    commands.set_binding(document, UIBindingId::from_name(name), UIValue::number(value));
+pub fn number(doc: &Document<'_>, name: &str, value: f64) {
+    let _ = doc.set_binding(UIBindingId::from_name(name), UIValue::Number(value));
 }
 
-pub fn rect(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, prefix: &str, rect: [f32; 4]) {
+pub fn rect(doc: &Document<'_>, prefix: &str, rect: [f32; 4]) {
     for (suffix, value) in ["x", "y", "w", "h"].into_iter().zip(rect) {
-        number(commands, document, &format!("{prefix}-{suffix}"), f64::from(value));
+        number(doc, &format!("{prefix}-{suffix}"), f64::from(value));
     }
 }
 
-pub fn size(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, prefix: &str, size: [f32; 2]) {
-    number(commands, document, &format!("{prefix}-w"), f64::from(size[0]));
-    number(commands, document, &format!("{prefix}-h"), f64::from(size[1]));
+pub fn size(doc: &Document<'_>, prefix: &str, size: [f32; 2]) {
+    number(doc, &format!("{prefix}-w"), f64::from(size[0]));
+    number(doc, &format!("{prefix}-h"), f64::from(size[1]));
 }
 
-pub fn publish(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, snapshot: &EditorPanelSnapshot) {
+pub fn publish(doc: &Document<'_>, snapshot: &EditorPanelSnapshot) {
     let play = play_chrome_state(snapshot.play_session_state);
     let (label, detail, _, _) = world_viewport_context(snapshot);
     let context = if detail.is_empty() {
@@ -55,7 +56,7 @@ pub fn publish(commands: &mut UIPresentationCommands, document: UIDocumentInstan
     let warning_count = warnings.to_string();
     let error_count = errors.to_string();
     for (name, value) in [("status-has-warnings", warnings > 0), ("status-has-errors", errors > 0)] {
-        flag(commands, document, name, value);
+        flag(doc, name, value);
     }
     let shortcut = if cfg!(target_os = "macos") { "⌘K" } else { "Ctrl+K" };
     for (name, value) in [
@@ -69,14 +70,12 @@ pub fn publish(commands: &mut UIPresentationCommands, document: UIDocumentInstan
         ("status-warning-count", warning_count.as_str()),
         ("status-error-count", error_count.as_str()),
     ] {
-        let value = commands.text_value(value);
-        commands.set_binding(document, UIBindingId::from_name(name), value);
+        text(doc, name, value);
     }
 }
 
 pub fn publish_transport(
-    commands: &mut UIPresentationCommands,
-    document: UIDocumentInstanceId,
+    doc: &Document<'_>,
     snapshot: &EditorPanelSnapshot,
     workflow: &crate::workflow::EditorWorkflow,
 ) {
@@ -88,17 +87,11 @@ pub fn publish_transport(
         ("transport-can-pause", play.can_pause),
         ("transport-can-step", play.can_step),
     ] {
-        flag(commands, document, name, value);
+        flag(doc, name, value);
     }
+    text(doc, "transport-pause", if play.paused { "active" } else { "" });
     text(
-        commands,
-        document,
-        "transport-pause",
-        if play.paused { "active" } else { "" },
-    );
-    text(
-        commands,
-        document,
+        doc,
         "transport-pause-tooltip",
         if play.paused {
             "Resume play mode"
@@ -108,9 +101,26 @@ pub fn publish_transport(
     );
 }
 
-/// Whether `element` is absent from `snapshot` or currently hidden.
-pub fn element_hidden(snapshot: &UIPresentationSnapshot, element: Entity) -> bool {
-    snapshot.element(element).is_none_or(|element| !element.visible.get())
+/// Whether `element` is absent from `doc` or currently hidden.
+pub fn element_hidden(doc: &Document<'_>, element: Entity) -> bool {
+    doc.get_element(element).is_none_or(|el| !element_is_shown(&el))
+}
+
+/// Whether element `id` is absent from `doc` or currently hidden.
+pub fn element_hidden_by_id(doc: &Document<'_>, id: &str) -> bool {
+    doc.get_element_by_id(id).is_none_or(|el| !element_is_shown(&el))
+}
+
+/// Laid-out bounding rectangle of `element`, or `None` if unmounted or not yet laid out.
+pub fn element_rect(doc: &Document<'_>, element: Entity) -> Option<DomRect> {
+    let el = doc.get_element(element)?;
+    element_layout_rect(&el)
+}
+
+/// Laid-out bounding rectangle of element `id`, or `None` if absent or not yet laid out.
+pub fn element_rect_by_id(doc: &Document<'_>, id: &str) -> Option<DomRect> {
+    let el = doc.get_element_by_id(id)?;
+    element_layout_rect(&el)
 }
 
 /// Whether `Keyboard/Escape` was pressed in `window`, or `cancel_when_missing`

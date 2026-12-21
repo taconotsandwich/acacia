@@ -5,10 +5,8 @@ use std::path::PathBuf;
 
 use acacia_core::Entity;
 use acacia_launcher::presentation::{movable_to_trash, removable_from_list};
-use acacia_ui_api::{
-    UIActionId, UICommandId, UICommandResultValueData, UIDocumentInstanceId, presentation::UICollectionKey,
-};
-use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::{UIActionId, UIEvent, presentation::UICollectionKey};
+use acacia_ui_mount::dom::Document;
 use acacia_window::{WindowContextMenuId, WindowContextMenuResult, WindowMenu, WindowMenuEntry, WindowMenuItem};
 
 use crate::commands;
@@ -31,10 +29,8 @@ pub(crate) enum PopupRequest {
 
 #[derive(Clone, Default)]
 pub(crate) struct Menu {
-    /// The menu popup, once the document has said which element it is.
+    /// The menu popup of the currently mounted document.
     popup: Option<Entity>,
-    /// The question that asks the document for the menu popup.
-    lookup: Option<UICommandId>,
     change: Option<Change>,
     /// True when `#more-actions` initiated the pending popup open.
     button_opened: bool,
@@ -48,22 +44,12 @@ pub(crate) struct Menu {
 }
 
 impl Menu {
-    /// Ask a newly mounted document for its menu popup.
-    pub(crate) fn mount(&mut self, commands: &mut UIPresentationCommands, document: UIDocumentInstanceId) {
+    /// Resolve the menu popup on a newly mounted document.
+    pub(crate) fn mount(&mut self, document: &Document<'_>) {
         *self = Self {
-            lookup: Some(commands.find_element(document, "project-menu")),
+            popup: document.get_element_by_id("project-menu").map(|el| el.entity()),
             ..Self::default()
         };
-    }
-
-    /// Take the menu popup from the snapshot that answers for it.
-    pub(crate) fn poll(&mut self, snapshot: &UIPresentationSnapshot) {
-        if let Some(result) = self.lookup.and_then(|lookup| snapshot.result(lookup)) {
-            if let Ok(UICommandResultValueData::Element(bits)) = result.value.data() {
-                self.popup = Some(crate::wire_to_entity(bits));
-            }
-            self.lookup = None;
-        }
     }
 
     /// Follow one UI event: More opens the menu, asking for the context menu
@@ -167,18 +153,17 @@ impl Menu {
         self.change = Some(Change::Close);
     }
 
-    /// Open or close the menu as asked, once the document has said which
-    /// element it is.
-    pub(crate) fn apply(&mut self, commands: &mut UIPresentationCommands) {
-        let Some(popup) = self.popup else {
+    /// Open or close the menu as asked.
+    pub(crate) fn apply(&mut self, document: &Document<'_>) {
+        let Some(popup) = self.popup.and_then(|entity| document.get_element(entity)) else {
             return;
         };
         match self.change.take() {
             Some(Change::Open(anchor)) => {
-                commands.open_popup(popup, Some(anchor));
+                let _ = acacia_ui_mount::engine::show_popover_at(&popup, Some(anchor));
             }
             Some(Change::Close) => {
-                commands.close_popup(popup);
+                let _ = popup.close();
             }
             None => {}
         }

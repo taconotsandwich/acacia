@@ -12,11 +12,11 @@ impl Viewport {
         &mut self,
         frames: &WindowInputFrames,
         windows: Option<&Windows>,
-        snapshot: &UIPresentationSnapshot,
+        doc: &Document<'_>,
         session: &SessionHandle,
         claimed: &crate::key_claims::KeyClaims,
     ) {
-        if self.hovered.is_some_and(|(_, _, element)| !is_live(snapshot, element)) {
+        if self.hovered.is_some_and(|(_, _, element)| !is_live(doc, element)) {
             self.hovered = None;
         }
         let mut panning_wheel = false;
@@ -50,7 +50,7 @@ impl Viewport {
         let Some(focus) = self.focus.clone() else {
             return;
         };
-        let alive = is_live(snapshot, focus.element);
+        let alive = is_live(doc, focus.element);
         let frame = frames.get(WindowId(focus.window));
         let game_stopped = focus.view == View::Game && !session.read().snapshot.play_session_state.is_active();
         if !alive || game_stopped || frame.is_some_and(|frame| !frame.focused() || frame.focus_lost()) {
@@ -232,13 +232,11 @@ fn forward_text(session: &mut acacia_editor::session::EditorSession, event: Wind
     };
 }
 
-pub(super) fn is_live(snapshot: &UIPresentationSnapshot, element: Entity) -> bool {
-    snapshot.element(element).is_some_and(|element| {
-        element.visible.get()
-            && element.enabled.get()
-            && element
-                .rect
-                .get()
-                .is_some_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
+pub(super) fn is_live(doc: &Document<'_>, element: Entity) -> bool {
+    doc.get_element(element).is_some_and(|el| {
+        acacia_ui_mount::engine::element_is_shown(&el)
+            && el.enabled()
+            && acacia_ui_mount::engine::element_layout_rect(&el)
+                .is_some_and(|rect| rect.width > 0.0 && rect.height > 0.0)
     })
 }

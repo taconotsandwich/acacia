@@ -5,7 +5,7 @@
 use acacia_launcher::launch::progress::StepState;
 use acacia_launcher::presentation::opening::{ItemCount, OpeningPanel, clock, duration, opening_panel, shows_opening};
 use acacia_launcher::project::ProjectInfo;
-use acacia_ui_script::UICollectionRow;
+use acacia_ui_mount::dom::UICollectionRow;
 
 use super::View;
 use crate::state::LauncherState;

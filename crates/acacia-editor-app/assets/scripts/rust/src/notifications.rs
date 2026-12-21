@@ -1,6 +1,6 @@
 use acacia_editor_host::notifications::{AUTO_DISMISS, EditorNotification, NotificationKind, NotificationQueue};
-use acacia_ui_api::{UIActionId, UIDocumentInstanceId};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_api::{UIActionId, UIEvent};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use crate::ui_event;
 
@@ -77,22 +77,11 @@ impl Notifications {
         true
     }
 
-    pub fn publish(
-        &self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        rows: &mut UICollectionRows,
-    ) {
-        crate::presentation::flag(commands, document, "has-unread-notifications", self.unread > 0);
-        crate::presentation::text(
-            commands,
-            document,
-            "unread-notification-count",
-            &self.unread.to_string(),
-        );
+    pub fn publish(&self, doc: &Document<'_>, rows: &mut UICollectionRows) {
+        crate::presentation::flag(doc, "has-unread-notifications", self.unread > 0);
+        crate::presentation::text(doc, "unread-notification-count", &self.unread.to_string());
         rows.publish(
-            commands,
-            document,
+            doc,
             "notifications",
             self.queue
                 .entries()

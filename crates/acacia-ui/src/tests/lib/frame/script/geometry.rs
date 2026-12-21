@@ -13,149 +13,159 @@ const GEOMETRY: &str = concat!(
 );
 
 #[test]
-fn focus_within_queries_and_snapshots_follow_focus_ancestry() {
-    let (mut world, canvas) = world(r#"<!DOCTYPE html><html><body>
+fn focus_within_queries_follow_focus_ancestry() {
+    let (mut world, canvas) = world(
+        r#"<!DOCTYPE html><html><body>
         <div id="pane"><button id="inside">Inside</button></div>
         <button id="outside">Outside</button>
-        </body></html>"#);
-    let pane = element(&world, canvas, "pane");
-    let inside = element(&world, canvas, "inside");
-    let outside = element(&world, canvas, "outside");
-    let read = queue(&mut world, |commands| {
-        for element in [pane, inside, outside] {
-            commands.declare_access(element);
-        }
-        commands.focus(inside);
-        commands.get_focus_within(pane)
-    });
-    frame(&mut world);
-    assert!(served_bool(&world, read));
+        </body></html>"#,
+    );
+
     {
-        let published = snapshot(&world);
-        assert!(published.element(pane).unwrap().focus_within.get());
-        assert!(published.element(inside).unwrap().focus_within.get());
-        assert!(!published.element(outside).unwrap().focus_within.get());
+        let doc = document_from_world(&mut world, canvas);
+        let pane = doc.get_element_by_id("pane").unwrap();
+        let inside = doc.get_element_by_id("inside").unwrap();
+        let outside = doc.get_element_by_id("outside").unwrap();
+        assert_eq!(inside.focus(), Ok(true));
+        assert!(element_focus_within(&pane));
+        assert!(element_focus_within(&inside));
+        assert!(!element_focus_within(&outside));
     }
-    let read = queue(&mut world, |commands| {
-        commands.focus(outside);
-        commands.get_focus_within(pane)
-    });
     frame(&mut world);
-    assert!(!served_bool(&world, read));
-    assert!(!snapshot(&world).element(pane).unwrap().focus_within.get());
-    assert!(snapshot(&world).element(outside).unwrap().focus_within.get());
-    queue(&mut world, |commands| commands.clear_focus(WINDOW));
+
+    {
+        let doc = document_from_world(&mut world, canvas);
+        let pane = doc.get_element_by_id("pane").unwrap();
+        let inside = doc.get_element_by_id("inside").unwrap();
+        let outside = doc.get_element_by_id("outside").unwrap();
+        assert!(element_focus_within(&pane));
+        assert!(element_focus_within(&inside));
+        assert!(!element_focus_within(&outside));
+
+        assert_eq!(outside.focus(), Ok(true));
+        assert!(!element_focus_within(&pane));
+        assert!(element_focus_within(&outside));
+    }
     frame(&mut world);
-    assert!(!snapshot(&world).element(outside).unwrap().focus_within.get());
+
+    {
+        let doc = document_from_world(&mut world, canvas);
+        let pane = doc.get_element_by_id("pane").unwrap();
+        let outside = doc.get_element_by_id("outside").unwrap();
+        assert!(!element_focus_within(&pane));
+        assert!(element_focus_within(&outside));
+
+        assert_eq!(doc.clear_focus(), Ok(true));
+        assert!(!element_focus_within(&outside));
+    }
+    frame(&mut world);
+
+    let doc = document_from_world(&mut world, canvas);
+    assert!(!element_focus_within(&doc.get_element_by_id("outside").unwrap()));
 }
 
 #[test]
-fn focus_is_taken_cleared_and_moved_through_the_queue() {
+fn focus_is_taken_cleared_and_moved_through_the_document() {
     let (mut world, canvas) = world(CONTROLS);
-    let field = element(&world, canvas, "field");
 
-    let taken = queue(&mut world, |commands| {
-        commands.declare_access(field);
-        commands.focus(field)
-    });
+    let field_entity = {
+        let doc = document_from_world(&mut world, canvas);
+        let field = doc.get_element_by_id("field").unwrap();
+        assert_eq!(field.focus(), Ok(true));
+        assert_eq!(
+            doc.active_element().map(|el| el.entity()),
+            Some(field.entity()),
+            "active_element names the element focus just landed on"
+        );
+        field.entity()
+    };
     frame(&mut world);
-    assert_eq!(served(&world, taken), UICommandResultValueData::None);
-    assert_eq!(
-        snapshot(&world).documents()[0].focused,
-        Some(field),
-        "the snapshot names the element the frame left focused"
-    );
 
-    queue(&mut world, |commands| commands.clear_focus(WINDOW));
+    {
+        let doc = document_from_world(&mut world, canvas);
+        assert_eq!(doc.active_element().map(|el| el.entity()), Some(field_entity));
+        assert_eq!(doc.clear_focus(), Ok(true));
+        assert!(doc.active_element().is_none());
+    }
     frame(&mut world);
-    assert_eq!(snapshot(&world).documents()[0].focused, None);
 
-    let moved = queue(&mut world, |commands| {
-        commands.move_focus(WINDOW, UIFocusDirection::Next)
-    });
-    frame(&mut world);
-    assert!(
-        matches!(
-            served(&world, moved),
-            UICommandResultValueData::Element(_) | UICommandResultValueData::None
-        ),
-        "moving focus answers with where it landed, or with nothing when the \
-         window had nowhere to put it"
-    );
+    {
+        let doc = document_from_world(&mut world, canvas);
+        assert!(doc.active_element().is_none());
+        let moved = doc.move_focus(UIFocusDirection::Next).map(|el| el.entity());
+        assert!(
+            moved.is_some(),
+            "moving focus on a document with focusable controls lands on one"
+        );
+        assert_eq!(doc.active_element().map(|el| el.entity()), moved);
+    }
 }
 
 #[test]
 fn focusing_an_element_that_cannot_hold_focus_is_refused() {
     let (mut world, canvas) = world(CONTROLS);
-    let caption = element(&world, canvas, "caption");
-
-    let refusal = queue(&mut world, |commands| commands.focus(caption));
-    frame(&mut world);
+    let doc = document_from_world(&mut world, canvas);
+    let caption = doc.get_element_by_id("caption").unwrap();
 
     assert_eq!(
-        refused(&world, refusal),
-        UICommandError::PropertyNotWritable,
+        caption.focus(),
+        Err(UICommandError::PropertyNotWritable),
         "a label is not somewhere keyboard focus can sit, and asking is \
          refused rather than quietly ignored"
     );
 }
 
 #[test]
-fn a_window_command_naming_no_mounted_window_is_refused() {
+fn a_canvas_command_naming_no_mounted_canvas_is_refused() {
     let (mut world, _canvas) = world(CONTROLS);
 
-    let refusal = queue(&mut world, |commands| commands.clear_focus(WINDOW + 9));
-    frame(&mut world);
-
-    assert_eq!(refused(&world, refusal), UICommandError::UnknownElement);
+    assert_eq!(
+        document_from_world(&mut world, Entity::PLACEHOLDER).clear_focus(),
+        Err(UICommandError::UnknownElement)
+    );
+    assert!(
+        acacia_ui_mount::presentation_hit_test_window(
+            &world,
+            &world.resource::<UIDocumentStore>(),
+            acacia_window::WindowId(WINDOW + 9),
+            [0.0, 0.0],
+        )
+        .is_none()
+    );
 }
 
 #[test]
 fn an_element_rect_is_the_box_this_frame_laid_out() {
     let (mut world, canvas) = world(GEOMETRY);
-    let far = element(&world, canvas, "far");
+    let doc = document_from_world(&mut world, canvas);
+    let far = doc.get_element_by_id("far").unwrap();
 
-    let placed = queue(&mut world, |commands| commands.get_element_rect(far));
-    frame(&mut world);
-
-    let UIPropertyValueData::Rect(rect) = served_property(&world, placed) else {
-        panic!("a rect query answers with a rect");
-    };
-    assert_eq!(rect.window, WINDOW);
-    assert_eq!(
-        [rect.x, rect.y, rect.width.get(), rect.height.get()],
-        [16.0, 16.0, 16.0, 16.0]
-    );
+    let rect = far.get_bounding_client_rect();
+    assert_eq!(document_window(&doc), Some(WINDOW));
+    assert_eq!([rect.x, rect.y, rect.width, rect.height], [16.0, 16.0, 16.0, 16.0]);
+    assert_eq!(element_layout_rect(&far), Some(rect));
 }
 
 #[test]
-fn a_hit_test_answers_for_the_window_and_names_what_is_under_the_point() {
+fn a_hit_test_answers_for_the_document_and_names_what_is_under_the_point() {
     let (mut world, canvas) = world(GEOMETRY);
-    let near = element(&world, canvas, "near");
-    let far = element(&world, canvas, "far");
+    let doc = document_from_world(&mut world, canvas);
+    let near = doc.get_element_by_id("near").unwrap();
+    let far = doc.get_element_by_id("far").unwrap();
 
-    let (on_near, on_far, off_canvas) = queue(&mut world, |commands| {
-        (
-            commands.hit_test_window(WINDOW, 4.0, 4.0),
-            commands.hit_test_window(WINDOW, 20.0, 20.0),
-            commands.hit_test_window(WINDOW, 500.0, 500.0),
-        )
-    });
-    frame(&mut world);
-
-    assert_eq!(hit_element(&world, on_near), Some(near));
-    assert_eq!(hit_element(&world, on_far), Some(far));
-
-    let UICommandResultValueData::HitTest(empty) = served(&world, off_canvas) else {
-        panic!("a hit test answers with a hit test result");
-    };
-    assert_eq!(empty.element, 0);
     assert_eq!(
-        [empty.window, WINDOW],
-        [WINDOW, WINDOW],
-        "a point over nothing is an answer about the window, not a refusal"
+        doc.element_from_point(4.0, 4.0).map(|el| el.entity()),
+        Some(near.entity())
     );
-    assert_eq!([empty.window_x, empty.window_y], [500.0, 500.0]);
+    assert_eq!(
+        doc.element_from_point(20.0, 20.0).map(|el| el.entity()),
+        Some(far.entity())
+    );
+    assert!(
+        doc.element_from_point(500.0, 500.0).is_none(),
+        "a point over nothing hits no element"
+    );
+    assert!(doc.element_from_point(f32::NAN, 4.0).is_none());
 }
 
 #[test]
@@ -164,63 +174,57 @@ fn a_hit_test_reaches_the_canvas_drawn_over_the_others() {
     let over = add_canvas(&mut world, GEOMETRY, 5);
     frame(&mut world);
 
-    let hit = queue(&mut world, |commands| {
-        commands.hit_test_window(WINDOW, 4.0, 4.0)
-    });
-    frame(&mut world);
-
-    let above = element(&world, over, "near");
-    let below = element(&world, under, "near");
+    let above = document_from_world(&mut world, over)
+        .get_element_by_id("near")
+        .unwrap()
+        .entity();
+    let below = document_from_world(&mut world, under)
+        .get_element_by_id("near")
+        .unwrap()
+        .entity();
     assert_ne!(above, below, "two mounts hand out disjoint identities");
+
+    let hit = acacia_ui_mount::presentation_hit_test_window(
+        &world,
+        &world.resource::<UIDocumentStore>(),
+        PRIMARY_WINDOW_ID,
+        [4.0, 4.0],
+    )
+    .expect("the window holds mounted canvases");
     assert_eq!(
-        hit_element(&world, hit),
-        Some(above),
+        acacia_events::u64_to_entity(hit.element),
+        above,
         "a window query meets the canvases in the order a click would"
+    );
+    assert_eq!(
+        document_from_world(&mut world, over)
+            .element_from_point(4.0, 4.0)
+            .map(|el| el.entity()),
+        Some(above)
     );
 }
 
 #[test]
 fn geometry_read_on_the_frame_a_document_mounts_answers_with_that_frames_layout() {
-    // No frame has run: the document has never been laid out when the reads
-    // are written, so only the layout of the frame they are written in can
-    // answer them.
+    // Before the first frame runs, the document has never been laid out.
     let (mut world, canvas) = bare_world(GEOMETRY, 0);
-    let near = element(&world, canvas, "near");
-    let far = element(&world, canvas, "far");
+    {
+        let doc = document_from_world(&mut world, canvas);
+        let far = doc.get_element_by_id("far").unwrap();
+        assert_eq!(element_layout_rect(&far), None);
+        assert_eq!(doc.clear_focus(), Ok(false));
+        assert!(doc.element_from_point(4.0, 4.0).is_none());
+    }
 
-    let (placed, cleared, hit) = queue(&mut world, |commands| {
-        (
-            commands.get_element_rect(far),
-            commands.clear_focus(WINDOW),
-            commands.hit_test_window(WINDOW, 4.0, 4.0),
-        )
-    });
     frame(&mut world);
 
-    let UIPropertyValueData::Rect(rect) = served_property(&world, placed) else {
-        panic!("a rect query answers with a rect");
-    };
+    let doc = document_from_world(&mut world, canvas);
+    let near = doc.get_element_by_id("near").unwrap();
+    let far = doc.get_element_by_id("far").unwrap();
+    let rect = element_layout_rect(&far).expect("layout settles on the mount frame");
+    assert_eq!([rect.x, rect.y, rect.width, rect.height], [16.0, 16.0, 16.0, 16.0]);
     assert_eq!(
-        [rect.x, rect.y, rect.width.get(), rect.height.get()],
-        [16.0, 16.0, 16.0, 16.0]
+        doc.element_from_point(4.0, 4.0).map(|el| el.entity()),
+        Some(near.entity())
     );
-    assert_eq!(hit_element(&world, hit), Some(near));
-    let order: Vec<UICommandId> = snapshot(&world)
-        .command_results()
-        .iter()
-        .map(|result| result.command)
-        .collect();
-    assert_eq!(
-        order,
-        [placed, cleared, hit],
-        "a held read is answered in the place it was written"
-    );
-}
-
-/// The element a served hit test names, if it named one.
-fn hit_element(world: &World, command: UICommandId) -> Option<Entity> {
-    match served(world, command) {
-        UICommandResultValueData::HitTest(hit) => (hit.element != 0).then(|| u64_to_entity(hit.element)),
-        other => panic!("expected a hit test result, got {other:?}"),
-    }
 }

@@ -3,16 +3,17 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIPropertyId;
-use acacia_ui_script::{UIEvent, UIPresentationCommands};
+use acacia_ui_api::presentation::UICollectionKey;
+use acacia_ui_api::{UIEvent, UIPropertyId};
+use acacia_ui_mount::dom::Document;
 
-use crate::{actions, elements::Elements, ui_event};
+use crate::{actions, ui_event};
 
 #[derive(Clone, Default)]
 pub struct Rename {
     active: Option<RenameSession>,
     draft: Option<String>,
-    clear_focus: Option<u64>,
+    clear_focus: bool,
 }
 
 impl Rename {
@@ -37,7 +38,7 @@ impl Rename {
                 // Enter takes the field down as Escape does, so it lets go of
                 // the keyboard too; a blur has already moved focus on.
                 if event.event_type() == "submit" {
-                    self.clear_focus = Some(event.window());
+                    self.clear_focus = true;
                 }
                 let text = self.draft.take().unwrap_or_else(|| edit.text.clone());
                 return Some(actions::result(session.command(move |session| match edit.kind {
@@ -51,7 +52,7 @@ impl Rename {
             // Slint's FlatField does once the field closes.
             "cancel" => {
                 self.draft = None;
-                self.clear_focus = Some(event.window());
+                self.clear_focus = true;
                 session.with_session(move |session| session.cancel_rename(edit.kind, &edit.target))?;
             }
             _ => return None,
@@ -59,14 +60,9 @@ impl Rename {
         Some(Ok(()))
     }
 
-    pub fn publish(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        snapshot: &EditorPanelSnapshot,
-        elements: &Elements,
-    ) {
-        if let Some(window) = self.clear_focus.take() {
-            commands.clear_focus(window);
+    pub fn publish(&mut self, doc: &Document<'_>, snapshot: &EditorPanelSnapshot) {
+        if std::mem::take(&mut self.clear_focus) {
+            let _ = doc.clear_focus();
         }
         let edit = current(snapshot);
         if self.active.as_ref() == edit {
@@ -81,12 +77,12 @@ impl Rename {
             RenameKind::Node => ("hierarchy", "hierarchy-rename-input"),
             RenameKind::AssetElement => ("asset-structure", "structure-rename-input"),
         };
-        let Some(tree) = elements.get(tree) else {
+        let Some(tree) = doc.get_element_by_id(tree) else {
             return;
         };
         self.active = Some(edit.clone());
-        let key = commands.text_key(&edit.target);
-        commands.try_focus_collection_item(tree, key, input);
+        let key = UICollectionKey::Text(edit.target.clone());
+        let _ = doc.focus_collection_item(&tree, &key, input);
     }
 }
 

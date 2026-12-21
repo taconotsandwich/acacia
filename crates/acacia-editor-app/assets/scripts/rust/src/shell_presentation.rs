@@ -1,7 +1,6 @@
 use super::*;
 
 pub(super) struct PresentationFrame {
-    pub found: Vec<Entity>,
     pub changed: bool,
     pub dock_frame: Option<dock::DockFrame>,
     /// Whether the document's layout fits its window.
@@ -13,7 +12,6 @@ pub(super) struct PresentationFrame {
 impl EditorShell {
     pub(super) fn publish_shell(&mut self, cx: &mut ScriptCtx, session: &SessionHandle, frame: PresentationFrame) {
         let PresentationFrame {
-            found,
             mut changed,
             dock_frame,
             settled,
@@ -21,14 +19,8 @@ impl EditorShell {
             text_focused,
         } = frame;
         changed |= self.notifications.take_dirty();
-        let document = cx.resource::<UIPresentationSnapshot>().and_then(|snapshot| {
-            snapshot
-                .documents()
-                .iter()
-                .find(|document| document.canvas == cx.entity())
-                .map(|document| (document.document_instance, document.generation))
-        });
-        let Some((document, generation)) = document else {
+        let doc = cx.ui_document(cx.entity());
+        let (Some(document), Some(generation)) = (doc.document_instance(), document_generation(&doc)) else {
             return;
         };
         if self.document != Some((document, generation)) {
@@ -70,11 +62,7 @@ impl EditorShell {
             })
             .unwrap_or(1.0)
             .max(1.0e-3);
-        let game_stage = viewport::game_view::GameView::stage(
-            cx.resource::<UIPresentationSnapshot>().as_deref(),
-            &self.elements,
-            game_display_scale,
-        );
+        let game_stage = viewport::game_view::GameView::stage(&doc, game_display_scale);
         let focused_panel = dock_frame.as_ref().and_then(|frame| self.panel_focus.panel(frame));
         let playing = session.read().snapshot.play_session_state.is_active();
         if self.document == Some((document, generation))
@@ -87,19 +75,15 @@ impl EditorShell {
             && self.viewport.game.shows(self.viewport.game_cursor())
             && !changed
             && !self.palette.is_dirty()
-            && found.is_empty()
             && self.workflow == workflow
             && self.dock.matches(dock_frame.as_ref(), focused_panel, playing)
             && (self.presented || !settled)
         {
             // Profiler updates stream in on every tick while it records, and
             // change nothing but the profiler panel.
-            if !self.profiler.current(&profiler)
-                && let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>()
-            {
+            if !self.profiler.current(&profiler) {
                 self.profiler.publish(
-                    &mut commands,
-                    document,
+                    &doc,
                     &profiler,
                     &session.read().snapshot.presentation.profiler,
                     &mut self.collections,
@@ -178,13 +162,8 @@ impl EditorShell {
             }
             surfaces.ui_designer.clone()
         });
-        let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() else {
-            return;
-        };
         if self.document != Some((document, generation)) {
-            self.inspector.fields.clear(&mut commands);
-            self.inspector.picker_icons.clear(&mut commands);
-            self.hierarchy.icons.clear(&mut commands);
+            self.hierarchy.icons.clear();
             self.inspector = inspector::Inspector::default();
             self.collections.clear();
             self.menus = menus::Menus::default();
@@ -199,54 +178,33 @@ impl EditorShell {
             self.presented_playing = false;
         }
         if let Some(window) = window {
-            self.projects
-                .publish(&mut commands, document, window.0, &self.elements, &mut self.collections);
+            self.projects.publish(&doc, window.0, &mut self.collections);
         }
-        self.elements.mount(document, generation, &mut commands);
-        for element in found {
-            commands.declare_access(element);
-        }
-        presentation::publish(&mut commands, document, &snapshot.snapshot);
+        presentation::publish(&doc, &snapshot.snapshot);
         viewport::toolbar::publish(
-            &mut commands,
-            document,
+            &doc,
             &snapshot.snapshot,
             viewport_view.0,
             viewport_follows_game_camera_effects,
         );
-        self.viewport.tools.publish(
-            &mut commands,
-            document,
-            &snapshot.snapshot,
-            viewport_view.0.0,
-            &mut self.collections,
-            &self.elements,
-        );
-        viewport::overlays::publish(
-            &mut commands,
-            document,
-            &self.authoring.declarations.overlays,
-            &mut self.collections,
-        );
+        self.viewport
+            .tools
+            .publish(&doc, &snapshot.snapshot, viewport_view.0.0, &mut self.collections);
+        viewport::overlays::publish(&doc, &self.authoring.declarations.overlays, &mut self.collections);
         presentation::flag(
-            &mut commands,
-            document,
+            &doc,
             "settings-page-visible",
             self.authoring.declarations.settings_page.is_some(),
         );
         let game_cursor = self.viewport.game_cursor();
         self.viewport.game.publish(
-            &mut commands,
-            document,
+            &doc,
             &snapshot.snapshot,
             &viewport_view.1,
             game_cursor,
             &mut self.collections,
-            &self.elements,
         );
-        self.viewport
-            .game
-            .fit(&mut commands, document, &snapshot.snapshot, game_stage);
+        self.viewport.game.fit(&doc, &snapshot.snapshot, game_stage);
         // A floating panel window keeps its menus, so their shortcuts still
         // work there, but only the main window shows a menu bar.
         let floating = dock_frame
@@ -254,8 +212,7 @@ impl EditorShell {
             .is_some_and(|frame| matches!(frame.owner, acacia_editor::dock::controller::DockWindow::Floating(_)));
         let switcher_menu = menus::model::switcher(&snapshot.snapshot);
         self.menus.publish(
-            &mut commands,
-            document,
+            &doc,
             &menu_model,
             &switcher_menu,
             !native_menus && !floating,
@@ -281,123 +238,80 @@ impl EditorShell {
                 .filter_map(move |popup| panel.context_menu(popup))
         });
         self.menus.publish_context(
-            &mut commands,
-            document,
+            &doc,
             context.into_iter().flatten().chain(packages).collect(),
             &mut self.collections,
-            &self.elements,
         );
-        self.notifications
-            .publish(&mut commands, document, &mut self.collections);
+        self.notifications.publish(&doc, &mut self.collections);
         browser::publish(
-            &mut commands,
-            document,
+            &doc,
             &snapshot.snapshot,
             self.tree_drag.hierarchy_press(),
             &mut self.collections,
             &mut self.hierarchy.icons,
-            &self.elements,
         );
         asset_structure::publish(
-            &mut commands,
-            document,
+            &doc,
             &snapshot.snapshot,
             self.tree_drag.structure_press(),
             &mut self.collections,
         );
-        self.assets.publish(
-            &mut commands,
-            document,
-            generation,
-            &snapshot.snapshot,
-            &self.elements,
-            &mut self.collections,
-        );
-        self.asset_drag.publish(&mut commands);
-        self.rename.publish(&mut commands, &snapshot.snapshot, &self.elements);
+        self.assets.publish(&doc, &snapshot.snapshot, &mut self.collections);
+        self.asset_drag.publish(&doc);
+        self.rename.publish(&doc, &snapshot.snapshot);
         let skeleton = self
             .panels
             .iter()
             .any(|panel| panel.preview_shows_skeleton(&snapshot.snapshot));
-        self.asset_preview
-            .publish(&mut commands, document, &snapshot.snapshot, skeleton);
+        self.asset_preview.publish(&doc, &snapshot.snapshot, skeleton);
         if let Some(bridge) = designer_bridge.as_ref() {
             for panel in self.panels.iter_mut() {
                 panel.publish_preview(
-                    &mut commands,
-                    document,
+                    &doc,
                     preview_visible,
                     preview_bounds,
                     preview_scale,
                     preview_pan,
                     &snapshot.snapshot,
-                    &self.elements,
                     bridge,
                 );
             }
             self.ui_designer_generation = bridge.snapshot.generation;
         }
         for panel in self.panels.iter_mut() {
-            panel.publish(
-                &mut commands,
-                document,
-                generation,
-                &snapshot.snapshot,
-                &self.elements,
-                &mut self.collections,
-            );
+            panel.publish(&doc, generation, &snapshot.snapshot, &mut self.collections);
         }
         self.inspector.park(&snapshot.snapshot, window, text_focused);
         self.inspector.publish(
-            &mut commands,
-            document,
+            &doc,
             &snapshot.snapshot,
             &gui_heights,
             &mut self.collections,
-            &self.elements,
             &mut self.follow_up,
         );
         self.palette.publish(
-            &mut commands,
-            document,
+            &doc,
             window.map(|window| window.0),
-            &self.elements,
             &mut self.collections,
             &mut self.follow_up,
         );
-        presentation::publish_transport(&mut commands, document, &snapshot.snapshot, &workflow);
-        self.build.publish(
-            &mut commands,
-            document,
-            &snapshot.snapshot,
-            &workflow,
-            &mut self.collections,
-            &self.elements,
-        );
-        self.activity.publish(
-            &mut commands,
-            document,
-            &snapshot.snapshot,
-            &mut self.collections,
-            &self.elements,
-        );
+        presentation::publish_transport(&doc, &snapshot.snapshot, &workflow);
+        self.build
+            .publish(&doc, &snapshot.snapshot, &workflow, &mut self.collections);
+        self.activity.publish(&doc, &snapshot.snapshot, &mut self.collections);
         self.profiler.publish(
-            &mut commands,
-            document,
+            &doc,
             &profiler,
             &snapshot.snapshot.presentation.profiler,
             &mut self.collections,
         );
         if let Some(frame) = &dock_frame {
             self.dock.publish(
-                &mut commands,
-                document,
-                generation,
+                &doc,
                 frame,
                 focused,
                 snapshot.snapshot.play_session_state.is_active(),
                 &self.authoring.declarations.windows,
-                &self.elements,
                 &mut self.collections,
             );
         }
@@ -405,11 +319,11 @@ impl EditorShell {
         let log_shown = dock_frame
             .as_ref()
             .is_some_and(|frame| frame.leaves.iter().any(|leaf| leaf.selected_panel == "log"));
-        self.activity.reveal(&mut commands, log_shown, &self.elements);
+        self.activity.reveal(&doc, log_shown);
         let playing = snapshot.snapshot.play_session_state.is_active();
         if settled && (!self.presented || self.presented_playing != playing) {
             let class = if playing { "playing" } else { "presented" };
-            presentation::text(&mut commands, document, "editor-class", class);
+            presentation::text(&doc, "editor-class", class);
             self.presented = true;
             self.presented_playing = playing;
         }

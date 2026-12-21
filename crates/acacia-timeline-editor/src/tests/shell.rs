@@ -1,19 +1,41 @@
+use std::sync::Arc;
+
 use super::*;
+use acacia_ecs::World;
 use acacia_editor::state::{EditorState, TimelineClipView, TimelineTrackView};
-use acacia_editor_ui::elements::Elements;
-use acacia_ui_api::{
-    AbiType, UICollectionFieldId, UICollectionFieldValue, UICollectionId, UICollectionRecord, UIDocumentInstanceId,
-    UIPresentationCommandData, UIValueData,
-};
-use acacia_ui_script::{UICollectionRows, UIPresentationCommands};
+use acacia_events::EngineEventQueue;
+use acacia_ui_api::{UICollectionFieldId, UICollectionId};
+use acacia_ui_mount::engine::document_from_world;
+use acacia_ui_mount::{MountedUIInstance, UIDocumentStore, presentation_collection};
+
+const TIMELINE_CLIPS_MARKUP: &str = r#"<!DOCTYPE html>
+<html>
+<body>
+  <template name="timeline-clip">
+    <div id="timeline-clip" class="timeline-clip" acacia-item-key="$key" acacia-bind-class="$item.class" style="--left: 0; --top: 0; --w: 3" acacia-bind-style="--left: $item.left; --top: $item.top; --w: $item.width">
+      <button id="timeline-clip-body" class="timeline-clip-body" acacia-bind-text="$item.label" acacia-focusable="false"></button>
+      <button id="timeline-clip-start" class="timeline-clip-grip start" acacia-focusable="false" acacia-bind-hidden="!$item.trimmable" aria-label="Trim clip start"></button>
+      <button id="timeline-clip-end" class="timeline-clip-grip end" acacia-focusable="false" acacia-bind-hidden="!$item.trimmable" aria-label="Trim clip end"></button>
+    </div>
+  </template>
+  <div id="timeline-clips" acacia-items="timeline-clips" acacia-item-template="timeline-clip"></div>
+</body>
+</html>"#;
 
 #[test]
 fn publish_clamps_extreme_negative_clip_start_to_finite_pixels() {
+    let mut world = World::new();
+    acacia_ui_mount::register_ui_element_components(&mut world);
+    world.insert_resource(EngineEventQueue::new());
+    let canvas = world.spawn();
+    let doc_asset = Arc::new(acacia_ui_mount::test_support::document(TIMELINE_CLIPS_MARKUP));
+    let instance = MountedUIInstance::mount(&mut world, canvas, doc_asset, None);
+    let mut store = UIDocumentStore::new();
+    store.insert(canvas, instance);
+    world.insert_resource(store);
+
     let mut timeline = Timeline::default();
-    let mut commands = UIPresentationCommands::default();
     let mut collections = UICollectionRows::default();
-    let elements = Elements::default();
-    let document = UIDocumentInstanceId::new(1);
 
     let mut snapshot = EditorState::default().snapshot();
     snapshot.timeline_panel = Some(TimelinePanelView {
@@ -53,39 +75,21 @@ fn publish_clamps_extreme_negative_clip_start_to_finite_pixels() {
         markers: Vec::new(),
     });
 
-    timeline.publish(&mut commands, document, 1, &snapshot, &elements, &mut collections);
+    {
+        let doc = document_from_world(&mut world, canvas);
+        timeline.publish(&doc, 1, &snapshot, &mut collections);
+    }
 
-    let clips_collection = UICollectionId::from_name("timeline-clips");
-    let records_ref = commands
-        .commands()
-        .iter()
-        .find_map(|command| match command.data().ok()? {
-            UIPresentationCommandData::ReplaceCollection(args) if args.collection == clips_collection => {
-                Some(args.records)
-            }
-            _ => None,
-        })
-        .expect("timeline-clips ReplaceCollection command");
+    let store = world.resource::<UIDocumentStore>();
+    let instance = store.get(canvas).expect("mounted timeline document");
+    let records = presentation_collection(instance, UICollectionId::from_name("timeline-clips"))
+        .expect("timeline-clips collection");
+    assert_eq!(records.len(), 1);
+    let left = records[0]
+        .field(UICollectionFieldId::from_name("left"))
+        .and_then(|value| value.as_number())
+        .expect("numeric left field on published clip");
 
-    let arena = commands.arena();
-    let record_start = records_ref.offset() as usize;
-    let record_size = <UICollectionRecord as AbiType>::ABI_SIZE as usize;
-    let record = UICollectionRecord::abi_read(&arena[record_start..record_start + record_size]).unwrap();
-
-    let field_start = record.fields.offset() as usize;
-    let field_size = <UICollectionFieldValue as AbiType>::ABI_SIZE as usize;
-    let left_id = UICollectionFieldId::from_name("left");
-    let left_field = (0..record.fields.count() as usize)
-        .map(|i| {
-            UICollectionFieldValue::abi_read(&arena[field_start + i * field_size..field_start + (i + 1) * field_size])
-                .unwrap()
-        })
-        .find(|field| field.field == left_id)
-        .expect("left field on published clip");
-
-    let UIValueData::Number(left) = left_field.value.data().unwrap() else {
-        panic!("expected numeric left value");
-    };
     let expected = f64::from(GUTTER + (-f64::from(f32::MAX) / 4.0) as f32);
     assert!(left.is_finite(), "clamped left pixel must stay finite, got {left}");
     assert_eq!(left, expected);

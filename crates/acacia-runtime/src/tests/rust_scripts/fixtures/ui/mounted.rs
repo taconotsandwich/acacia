@@ -1,23 +1,20 @@
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 use acacia_core::Entity;
-use acacia_events::u64_to_entity;
+use acacia_events::{entity_to_u64, u64_to_entity};
 use acacia_script_rs::script::{ScriptCtx, Update, script};
-use acacia_ui_api::{
-    UIBindingId, UICollectionFieldId, UICollectionFieldValue, UICollectionId, UICollectionKey, UICommandError,
-    UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIValueData,
-};
-use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot, arena_str};
+use acacia_ui_api::presentation::{UICollectionField, UICollectionKey, UICollectionRecord, UIValue};
+use acacia_ui_api::{UIBindingId, UICollectionId, UIDocumentInstanceId};
 
 static STAGE: AtomicU32 = AtomicU32::new(0);
 static INSTANCE: AtomicU64 = AtomicU64::new(0);
+static OLD_ITEM: AtomicU64 = AtomicU64::new(0);
 
-#[script(access(resource_read(UIPresentationSnapshot), resource_write(UIPresentationCommands)))]
+#[script]
 #[derive(Default, Clone)]
 struct MountedDriver {
     stage: u32,
     instance: Option<UIDocumentInstanceId>,
-    pending: Vec<UICommandId>,
     title: Option<Entity>,
     view: Option<Entity>,
     input: Option<Entity>,
@@ -25,140 +22,88 @@ struct MountedDriver {
     new_item: Option<Entity>,
 }
 
-fn element(value: UICommandResultValueData) -> Entity {
-    match value {
-        UICommandResultValueData::Element(value) => u64_to_entity(value),
-        other => panic!("expected an element result, got {other:?}"),
-    }
-}
-
 impl Update for MountedDriver {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        if self.stage == 6 {
+        if self.stage == 4 {
             return;
         }
-        let snapshot = cx.resource::<UIPresentationSnapshot>().unwrap();
-        let answers: Vec<_> = self
-            .pending
-            .iter()
-            .map(|id| {
-                let result = snapshot.result(*id).expect("the preceding frame retired the command");
-                (result.error.get(), result.value.data().unwrap())
-            })
-            .collect();
-        for (index, (error, _)) in answers.iter().enumerate() {
-            let expected = (self.stage == 4 && index == 1).then_some(UICommandError::StaleGeneration);
-            assert_eq!(*error, expected, "stage {} command {index}", self.stage);
-        }
+        let doc = cx.ui_document(cx.entity());
         match self.stage {
             0 => {
-                let Some(document) = snapshot.documents().first() else {
+                let Some(instance) = doc.document_instance() else {
                     return;
                 };
-                self.instance = Some(document.document_instance);
-                INSTANCE.store(document.document_instance.value(), Ordering::SeqCst);
-            }
-            1 => {
-                self.title = Some(element(answers[0].1));
-                self.view = Some(element(answers[1].1));
-                self.input = Some(element(answers[2].1));
-            }
-            2 => {
-                let title = snapshot.element(self.title.unwrap()).unwrap();
-                let UIValueData::Text(text) = title.value.data().unwrap() else {
-                    panic!("bound title publishes text");
-                };
-                assert_eq!(arena_str(snapshot.arena(), text), Some("bound in the plugin"));
-                let document = snapshot
-                    .documents()
-                    .iter()
-                    .find(|document| Some(document.document_instance) == self.instance)
-                    .unwrap();
-                assert_eq!(document.focused, self.input);
-            }
-            3 => self.old_item = Some(element(answers[0].1)),
-            4 => self.new_item = Some(element(answers[2].1)),
-            5 => {
-                let old = self.old_item.unwrap();
-                assert!(snapshot.element(old).is_none());
-                let record = snapshot.element(self.new_item.unwrap()).unwrap();
-                let UIValueData::Text(text) = record.value.data().unwrap() else {
-                    panic!("replacement item publishes text");
-                };
-                assert_eq!(arena_str(snapshot.arena(), text), Some("written after recycling"));
-                let rect = record.rect.get().expect("the full UI plugin laid out the item");
-                assert!(rect.width.get() > 0.0 && rect.height.get() > 0.0);
-                assert_ne!(old, u64_to_entity(record.element));
-            }
-            _ => unreachable!(),
-        }
-        drop(snapshot);
-        let mut commands = cx.resource_mut::<UIPresentationCommands>().unwrap();
-        let instance = self.instance.unwrap();
-        self.pending.clear();
-        match self.stage {
-            0 => {
-                for name in ["title", "view", "input"] {
-                    self.pending.push(commands.find_element(instance, name));
-                }
-            }
-            1 => {
-                for id in [self.title.unwrap(), self.view.unwrap(), self.input.unwrap()] {
-                    commands.declare_access(id);
-                }
-                let value = commands.text_value("bound in the plugin");
-                self.pending
-                    .push(commands.set_binding(instance, UIBindingId::from_name("caption"), value));
+                self.instance = Some(instance);
+                INSTANCE.store(instance.value(), Ordering::SeqCst);
+                let title = doc.get_element_by_id("title").expect("title element mounted");
+                let view = doc.get_element_by_id("view").expect("view element mounted");
+                let input = doc.get_element_by_id("input").expect("input element mounted");
+                self.title = Some(title.entity());
+                self.view = Some(view.entity());
+                self.input = Some(input.entity());
+
+                doc.set_binding(
+                    UIBindingId::from_name("caption"),
+                    UIValue::Text("bound in the plugin".into()),
+                )
+                .unwrap();
                 let records: Vec<_> = [0, 1]
                     .into_iter()
                     .map(|key| {
-                        let value = commands.text_value("original row");
-                        commands.record(
-                            UICollectionKey::integer(key),
-                            &[UICollectionFieldValue {
-                                field: UICollectionFieldId::from_name("label"),
-                                value,
-                            }],
+                        UICollectionRecord::new(
+                            UICollectionKey::Integer(key),
+                            vec![UICollectionField::new("label", "original row")],
                         )
                     })
                     .collect();
-                self.pending
-                    .push(commands.replace_collection(instance, UICollectionId::from_name("rows"), &records));
-                self.pending.push(commands.focus(self.input.unwrap()));
+                doc.replace_collection(UICollectionId::from_name("rows"), &records)
+                    .unwrap();
+                input.focus().unwrap();
+            }
+            1 => {
+                assert_eq!(doc.document_instance(), self.instance);
+                let title = doc.get_element(self.title.unwrap()).expect("title remains mounted");
+                assert_eq!(title.text_content(), "bound in the plugin");
+                assert_eq!(doc.active_element().map(|el| el.entity()), self.input);
+                let view = doc.get_element(self.view.unwrap()).expect("view remains mounted");
+                let old = doc
+                    .find_collection_item(&view, &UICollectionKey::Integer(0), "label")
+                    .expect("row 0 materialized");
+                assert_eq!(old.text_content(), "original row");
+                self.old_item = Some(old.entity());
+                OLD_ITEM.store(entity_to_u64(old.entity()), Ordering::SeqCst);
+
+                let record = UICollectionRecord::new(
+                    UICollectionKey::Integer(2),
+                    vec![UICollectionField::new("label", "replacement row")],
+                );
+                doc.replace_collection(UICollectionId::from_name("rows"), &[record])
+                    .unwrap();
+                let _ = old.set_text_content("must be refused");
             }
             2 => {
-                self.pending.push(commands.find_collection_item(
-                    self.view.unwrap(),
-                    UICollectionKey::integer(0),
-                    "label",
-                ));
+                assert_eq!(doc.document_instance(), self.instance);
+                let old = self.old_item.unwrap();
+                assert!(doc.get_element(old).is_none());
+                let view = doc.get_element(self.view.unwrap()).expect("view remains mounted");
+                let new = doc
+                    .find_collection_item(&view, &UICollectionKey::Integer(2), "label")
+                    .expect("row 2 materialized");
+                assert_eq!(new.text_content(), "replacement row");
+                assert_ne!(old, new.entity());
+                self.new_item = Some(new.entity());
+                new.set_text_content("written after recycling").unwrap();
             }
             3 => {
+                assert_eq!(doc.document_instance(), self.instance);
                 let old = self.old_item.unwrap();
-                commands.declare_access(old);
-                let value = commands.text_value("replacement row");
-                let record = commands.record(
-                    UICollectionKey::integer(2),
-                    &[UICollectionFieldValue {
-                        field: UICollectionFieldId::from_name("label"),
-                        value,
-                    }],
-                );
-                self.pending
-                    .push(commands.replace_collection(instance, UICollectionId::from_name("rows"), &[record]));
-                self.pending.push(commands.set_text(old, "must be refused"));
-                self.pending.push(commands.find_collection_item(
-                    self.view.unwrap(),
-                    UICollectionKey::integer(2),
-                    "label",
-                ));
+                assert!(doc.get_element(old).is_none());
+                let new = doc.get_element(self.new_item.unwrap()).expect("row 2 remains mounted");
+                assert_eq!(new.text_content(), "written after recycling");
+                let rect = new.get_bounding_client_rect();
+                assert!(rect.width > 0.0 && rect.height > 0.0);
+                assert_ne!(old, new.entity());
             }
-            4 => {
-                let new = self.new_item.unwrap();
-                commands.declare_access(new);
-                self.pending.push(commands.set_text(new, "written after recycling"));
-            }
-            5 => {}
             _ => unreachable!(),
         }
         self.stage += 1;
@@ -174,7 +119,12 @@ pub(crate) fn script_ui_plugin_mounted_instance() -> u64 {
     INSTANCE.load(Ordering::SeqCst)
 }
 
+pub(crate) fn script_ui_plugin_mounted_old_item() -> Entity {
+    u64_to_entity(OLD_ITEM.load(Ordering::SeqCst))
+}
+
 pub(super) fn reset() {
     STAGE.store(0, Ordering::SeqCst);
     INSTANCE.store(0, Ordering::SeqCst);
+    OLD_ITEM.store(0, Ordering::SeqCst);
 }

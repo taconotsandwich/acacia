@@ -16,7 +16,7 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_script::UIEvent;
+use acacia_ui_api::UIEvent;
 
 use acacia_editor_ui::reference_field::{ReferenceField, ReferenceTarget};
 

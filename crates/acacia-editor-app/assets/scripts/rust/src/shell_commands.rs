@@ -151,16 +151,8 @@ impl EditorShell {
         session: &SessionHandle,
         metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
-        let window = cx
-            .resource::<UIPresentationSnapshot>()
-            .and_then(|snapshot| {
-                snapshot
-                    .element(self.elements.get("dock-area")?)?
-                    .rect
-                    .get()
-                    .map(|rect| rect.window)
-            })
-            .unwrap_or(0);
+        let doc = cx.ui_document(cx.entity());
+        let window = acacia_ui_mount::engine::document_window(&doc).unwrap_or(0);
         if cx
             .resource_mut::<EditorPlatform>()
             .is_some_and(|mut platform| projects::Projects::command(action, window, &mut platform, session))
@@ -191,10 +183,8 @@ impl EditorShell {
             if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
                 platform.notifications.push(notification);
             }
-            if let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() {
-                self.follow_up
-                    .request(&mut commands, "the save notification shows on the next frame");
-            }
+            self.follow_up
+                .request(&doc, "the save notification shows on the next frame");
             return Some(Ok(()));
         }
         if action == acacia_ui_api::UIActionId::from_name("--add-component") {

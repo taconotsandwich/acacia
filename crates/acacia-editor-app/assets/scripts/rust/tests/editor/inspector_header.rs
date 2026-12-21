@@ -154,20 +154,13 @@ fn visible(app: &App, entity: Entity, element: Entity) -> bool {
 fn section_headers_stay_inside_the_fields_list() {
     let (_temp, mut app, thread, entity) = header_fixture();
     run_until_idle(&mut app);
-    let fields = app
-        .world
-        .resource::<UIDocumentStore>()
-        .get(entity)
-        .unwrap()
-        .element_handle(&app.world, "inspector-fields")
-        .unwrap();
-    let snapshot = app.world.resource::<acacia_ui_script::UIPresentationSnapshot>();
-    assert_eq!(
-        snapshot.element(fields).unwrap().scroll_extent_x.get(),
-        0.0,
-        "section headers must not create a horizontal scrollbar"
-    );
-    drop(snapshot);
+    let extent_x = {
+        let store = app.world.resource::<UIDocumentStore>();
+        let state = store.get(entity).unwrap();
+        let fields = state.element_handle(&app.world, "inspector-fields").unwrap();
+        acacia_ui_mount::dom::ops::scroll_extent(&app.world, state, fields).unwrap()[0]
+    };
+    assert_eq!(extent_x, 0.0, "section headers must not create a horizontal scrollbar");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

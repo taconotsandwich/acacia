@@ -3,9 +3,9 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_api::UIEvent;
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use crate::presentation;
 
@@ -82,8 +82,7 @@ pub(crate) fn rows(snapshot: &EditorPanelSnapshot) -> (AssetStructurePanel, Vec<
 /// Publishes the structure rows as Slint paints them. `press` is the row a
 /// pointer press holds and, once it drags, where it would drop.
 pub fn publish(
-    commands: &mut UIPresentationCommands,
-    document: UIDocumentInstanceId,
+    doc: &Document<'_>,
     snapshot: &EditorPanelSnapshot,
     press: Option<(&str, Option<TreeDropTarget>)>,
     collections: &mut UICollectionRows,
@@ -133,7 +132,7 @@ pub fn publish(
                 .flag("drop-after", zone == Some(TreeDropZone::After))
         })
         .collect();
-    collections.publish(commands, document, "structure-rows", records);
+    collections.publish(doc, "structure-rows", records);
     let filter = &snapshot.presentation.asset_structure.filter;
     // Slint's rows show the grab cursor only where a drag may start.
     let drag = if !panel.authorable || !filter.is_empty() {
@@ -148,9 +147,9 @@ pub fn publish(
     } else {
         format!("{} | {}", panel.kind.label(), panel.name)
     };
-    presentation::text(commands, document, "structure-drag", drag);
-    presentation::text(commands, document, "structure-detail", &detail);
-    presentation::text(commands, document, "structure-filter", filter);
+    presentation::text(doc, "structure-drag", drag);
+    presentation::text(doc, "structure-detail", &detail);
+    presentation::text(doc, "structure-filter", filter);
 }
 
 pub fn handle(event: &UIEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
@@ -167,10 +166,10 @@ pub fn handle(event: &UIEvent, session: &SessionHandle) -> Option<Result<(), cra
 /// Escape in the filter lets go of the keyboard and keeps the filter, as
 /// Slint's `FlatField` does: it puts back its bound text, which its own
 /// edits set.
-pub fn cancel(event: &UIEvent, commands: &mut UIPresentationCommands) -> bool {
+pub fn cancel(event: &UIEvent, doc: &Document<'_>) -> bool {
     let cancel = event.event_type() == "cancel" && event.authored_id() == "structure-filter";
     if cancel {
-        commands.clear_focus(event.window());
+        let _ = doc.clear_focus();
     }
     cancel
 }

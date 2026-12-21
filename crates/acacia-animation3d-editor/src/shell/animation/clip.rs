@@ -8,8 +8,8 @@ use crate::{
 use acacia_core::{Asset, Entity};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use acacia_editor_ui::{
     presentation::{flag, text},
@@ -140,37 +140,21 @@ fn selected_clip_label(snapshot: &EditorPanelSnapshot) -> &str {
         .map_or("Choose clip", |asset| asset.name.as_str())
 }
 
-pub(super) fn publish(
-    commands: &mut UIPresentationCommands,
-    document: UIDocumentInstanceId,
-    snapshot: &EditorPanelSnapshot,
-    collections: &mut UICollectionRows,
-) {
-    flag(commands, document, "animation-clip-choosable", true);
-    text(
-        commands,
-        document,
-        "animation-clip-label",
-        selected_clip_label(snapshot),
-    );
+pub(super) fn publish(doc: &Document<'_>, snapshot: &EditorPanelSnapshot, collections: &mut UICollectionRows) {
+    flag(doc, "animation-clip-choosable", true);
+    text(doc, "animation-clip-label", selected_clip_label(snapshot));
     let preview = selected_clip_preview(snapshot);
-    flag(commands, document, "animation-clip-preview", preview.is_some());
+    flag(doc, "animation-clip-preview", preview.is_some());
     let play = preview.is_some_and(|preview| preview.playing);
-    text(
-        commands,
-        document,
-        "animation-play-label",
-        if play { "Pause" } else { "Play" },
-    );
+    text(doc, "animation-play-label", if play { "Pause" } else { "Play" });
     let time = preview.map_or(String::new(), |preview| {
         format!("{:.3} / {:.3} s", preview.frame.time, preview.facts.duration)
     });
-    text(commands, document, "animation-preview-time", &time);
+    text(doc, "animation-preview-time", &time);
     let skeleton = preview.map_or(String::new(), |preview| clip_skeleton_label(snapshot, preview));
-    text(commands, document, "animation-preview-skeleton", &skeleton);
+    text(doc, "animation-preview-skeleton", &skeleton);
     collections.publish(
-        commands,
-        document,
+        doc,
         "animation-outputs",
         clip_output_rows(snapshot)
             .iter()

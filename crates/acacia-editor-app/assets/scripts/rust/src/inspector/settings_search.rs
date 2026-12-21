@@ -3,23 +3,19 @@
 
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
-use acacia_ui_script::{UIEvent, UIPresentationCommands};
+use acacia_ui_api::{UIEvent, UIPropertyId};
+use acacia_ui_mount::dom::Document;
 
 use crate::presentation::{flag, text};
 use crate::ui_event;
 
 const SEARCH: &str = "settings-search";
 
-pub(super) fn publish(
-    commands: &mut UIPresentationCommands,
-    document: UIDocumentInstanceId,
-    snapshot: &EditorPanelSnapshot,
-) {
+pub(super) fn publish(doc: &Document<'_>, snapshot: &EditorPanelSnapshot) {
     let search = &snapshot.presentation.inspector.settings_search;
-    text(commands, document, SEARCH, search);
+    text(doc, SEARCH, search);
     let visible = snapshot.inspector_target_type == "project-settings";
-    flag(commands, document, "settings-search-visible", visible);
+    flag(doc, "settings-search-visible", visible);
 }
 
 /// The search filters as it is typed; Escape empties it and leaves it, as

@@ -3,44 +3,39 @@ use acacia_editor::{
     presentation::animation::animation_keys,
     state::{AnimationPanelView, AnimationPreviewView, EditorPanelSnapshot},
 };
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use crate::montage_authoring::MontageEditorSnapshot;
 use crate::motion_database_authoring::MotionDatabaseEditorSnapshot;
 use crate::retarget_authoring::RetargetEditorSnapshot;
-use acacia_editor_ui::{
-    elements::Elements,
-    presentation::{flag, number, text},
-};
+use acacia_editor_ui::presentation::{flag, number, text};
 
 impl Animation {
     pub fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         generation: u32,
         snapshot: &EditorPanelSnapshot,
-        _elements: &Elements,
         collections: &mut UICollectionRows,
     ) {
-        if self.document != Some((document, generation)) {
+        let current_document = doc.document_instance().map(|id| (id, generation));
+        if self.document != current_document {
             self.editing = Default::default();
             self.retarget.cancel();
             self.montage.cancel();
             self.motion_database.cancel();
             #[cfg(feature = "graph")]
             self.ik.cancel();
-            self.document = Some((document, generation));
+            self.document = current_document;
         }
-        self.retarget.publish(commands, document, snapshot, collections);
-        self.montage.publish(commands, document, snapshot, collections);
-        self.motion_database.publish(commands, document, snapshot, collections);
+        self.retarget.publish(doc, snapshot, collections);
+        self.montage.publish(doc, snapshot, collections);
+        self.motion_database.publish(doc, snapshot, collections);
         #[cfg(feature = "graph")]
-        super::ik::publish(commands, document, snapshot, collections);
-        super::clip::publish(commands, document, snapshot, collections);
+        super::ik::publish(doc, snapshot, collections);
+        super::clip::publish(doc, snapshot, collections);
         #[cfg(feature = "graph")]
-        self.pose_preview.publish(commands, document, snapshot, collections);
+        self.pose_preview.publish(doc, snapshot, collections);
         let view = snapshot.animation_panel.as_ref();
         let selection = &snapshot.animation_selection;
         self.context = selection.context.clone();
@@ -105,7 +100,7 @@ impl Animation {
             ),
             ("animation-duration-readonly", !selection.key_duration_editable),
         ] {
-            flag(commands, document, name, value);
+            flag(doc, name, value);
         }
         for (name, value) in [
             ("animation-title", view.map_or("Animation", |view| &view.asset_name)),
@@ -139,13 +134,12 @@ impl Animation {
                 if selection.clip_editable { "clip-tools" } else { "" },
             ),
         ] {
-            text(commands, document, name, value);
+            text(doc, name, value);
         }
         for direction in ["forward", "ping_pong", "reverse", "ping_pong_reverse"] {
             let active = view.is_some_and(|view| view.direction == direction);
             text(
-                commands,
-                document,
+                doc,
                 &format!("animation-direction-{direction}-class"),
                 if active { "active" } else { "" },
             );
@@ -169,15 +163,14 @@ impl Animation {
                 key.map_or(String::new(), |key| format!("{}  |  {}", key.value, key.source)),
             ),
         ] {
-            text(commands, document, name, &value);
+            text(doc, name, &value);
         }
-        self.editing.publish(commands, document, snapshot);
+        self.editing.publish(doc, snapshot);
 
         let scale = self.scale(snapshot);
         let lane_height = acacia_editor_theme::LANE_HEIGHT;
         collections.publish(
-            commands,
-            document,
+            doc,
             "animation-lanes",
             lanes
                 .iter()
@@ -192,8 +185,7 @@ impl Animation {
                 .collect(),
         );
         collections.publish(
-            commands,
-            document,
+            doc,
             "animation-keys",
             keys.iter()
                 .filter_map(|key| {
@@ -220,9 +212,9 @@ impl Animation {
         );
         let playhead = GUTTER + selection.playhead * scale;
         let middle = GUTTER + duration * scale / 2.0;
-        number(commands, document, "animation-marker-x", f64::from(playhead - 4.5));
-        number(commands, document, "animation-playhead-x", f64::from(playhead));
-        number(commands, document, "animation-middle-x", f64::from(middle));
+        number(doc, "animation-marker-x", f64::from(playhead - 4.5));
+        number(doc, "animation-playhead-x", f64::from(playhead));
+        number(doc, "animation-middle-x", f64::from(middle));
     }
 }
 

@@ -9,8 +9,8 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 #[cfg(feature = "graph")]
 use acacia_graph_editor::snapshot::GraphSnapshot;
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIEvent, UIPresentationCommands};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 use acacia_window::WindowInputFrames;
 
 use acacia_editor_ui::presentation::{flag, text};
@@ -47,31 +47,21 @@ fn stamp(view: &IKPanelView) -> String {
     format!("{}/{node}/{}", view.asset_id, view.revision)
 }
 
-pub(super) fn publish(
-    commands: &mut UIPresentationCommands,
-    document: UIDocumentInstanceId,
-    snapshot: &EditorPanelSnapshot,
-    collections: &mut UICollectionRows,
-) {
+pub(super) fn publish(doc: &Document<'_>, snapshot: &EditorPanelSnapshot, collections: &mut UICollectionRows) {
     let view = snapshot.extensions.get::<IKPanelView>();
-    flag(commands, document, "ik-can-open", can_open(snapshot));
-    flag(commands, document, "ik-open", view.is_some());
-    flag(
-        commands,
-        document,
-        "ik-moved",
-        view.is_some_and(|view| !view.moved.is_empty()),
-    );
+    flag(doc, "ik-can-open", can_open(snapshot));
+    flag(doc, "ik-open", view.is_some());
+    flag(doc, "ik-moved", view.is_some_and(|view| !view.moved.is_empty()));
     let limit = view.and_then(|view| view.limit);
-    flag(commands, document, "ik-limited", limit.is_some());
-    text(commands, document, "ik-limit", limit.unwrap_or_default());
+    flag(doc, "ik-limited", limit.is_some());
+    text(doc, "ik-limit", limit.unwrap_or_default());
     let title = match view {
         Some(view) if view.node.is_some() => view.title.as_str(),
         _ => "Select an inverse kinematics node in the graph.",
     };
-    text(commands, document, "ik-title", title);
+    text(doc, "ik-title", title);
     let rows = view.map_or_else(Vec::new, |view| view.rows.iter().map(|row| item(view, row)).collect());
-    collections.publish(commands, document, "ik-rows", rows);
+    collections.publish(doc, "ik-rows", rows);
     let issues = view.map_or_else(Vec::new, |view| {
         view.issues
             .iter()
@@ -79,7 +69,7 @@ pub(super) fn publish(
             .map(|(index, issue)| UICollectionRow::new(index.to_string()).text("message", issue.message.clone()))
             .collect()
     });
-    collections.publish(commands, document, "ik-issues", issues);
+    collections.publish(doc, "ik-issues", issues);
 }
 
 fn item(view: &IKPanelView, row: &IKRow) -> UICollectionRow {

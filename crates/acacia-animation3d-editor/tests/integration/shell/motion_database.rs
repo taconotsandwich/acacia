@@ -6,7 +6,6 @@ use acacia_animation3d_editor::{
 };
 use acacia_core::{Asset, AssetId, Entity};
 use acacia_editor::session::EditorSession;
-use acacia_ui_script::UIPresentationCommands;
 
 use super::skeletal_clip::rig;
 
@@ -144,10 +143,11 @@ impl Panel {
     }
 
     fn scroll(&mut self, panel: Entity, offset: f32) {
-        self.app
-            .world
-            .resource_mut::<UIPresentationCommands>()
-            .set_scroll_offset(panel, [0.0, offset]);
+        {
+            let doc = acacia_ui_mount::engine::document_from_world(&mut self.app.world, self.entity);
+            let element = doc.get_element(panel).unwrap();
+            element.set_scroll_offset(glam::Vec2::new(0.0, offset)).unwrap();
+        }
         run_until_idle(&mut self.app);
     }
 

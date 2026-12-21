@@ -1,34 +1,21 @@
-use acacia_core::Entity;
 use acacia_editor::state::{EditorPanelSnapshot, ToolIcon};
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::presentation::UICollectionKey;
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
-use crate::{
-    collection_elements::CollectionElements,
-    elements::Elements,
-    thumbnails::{ThumbnailTarget, clip, shown},
-};
+use crate::thumbnails::{ThumbnailTarget, clip, shown};
 
 #[derive(Clone, Default)]
 pub(crate) struct DeclaredTools {
-    items: CollectionElements,
     icons: Vec<(String, String)>,
 }
 
 impl DeclaredTools {
-    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
-        self.items.poll(snapshot)
-    }
-
-    #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         snapshot: &EditorPanelSnapshot,
         view: i32,
         rows: &mut UICollectionRows,
-        elements: &Elements,
     ) {
         let dimension = snapshot.tool_dimension(view);
         let tools: Vec<_> = snapshot
@@ -38,9 +25,8 @@ impl DeclaredTools {
             .filter(|tool| tool.id.builtin().is_none())
             .filter(|tool| tool.supports_dimension(dimension))
             .collect();
-        let changed = rows.publish(
-            commands,
-            document,
+        rows.publish(
+            doc,
             "viewport-declared-tools",
             tools
                 .iter()
@@ -61,7 +47,7 @@ impl DeclaredTools {
                 })
                 .collect(),
         );
-        crate::presentation::flag(commands, document, "viewport-has-declared-tools", !tools.is_empty());
+        crate::presentation::flag(doc, "viewport-has-declared-tools", !tools.is_empty());
         self.icons = tools
             .iter()
             .filter_map(|tool| {
@@ -77,44 +63,23 @@ impl DeclaredTools {
                 Some((tool.id.as_str().to_owned(), asset))
             })
             .collect();
-        let Some(collection) = elements.get("viewport-declared-tools") else {
-            return;
-        };
-        self.items.retain(commands, |slot, _| {
-            tools.iter().any(|tool| {
-                slot.strip_prefix("image:").or_else(|| slot.strip_prefix("button:")) == Some(tool.id.as_str())
-            })
-        });
-        for tool in tools {
-            for (kind, local) in [("image", "declared-tool-icon"), ("button", "declared-tool")] {
-                self.items.request(
-                    commands,
-                    collection,
-                    format!("{kind}:{}", tool.id.as_str()),
-                    tool.id.as_str(),
-                    local,
-                    changed,
-                );
-            }
-        }
     }
 
-    pub fn thumbnails(
-        &self,
-        canvas: acacia_core::Entity,
-        snapshot: &UIPresentationSnapshot,
-        elements: &Elements,
-        project: &str,
-    ) -> Vec<ThumbnailTarget> {
-        let Some(clip) = clip(snapshot, elements.get("world-input")) else {
+    pub fn thumbnails(&self, doc: &Document<'_>, project: &str) -> Vec<ThumbnailTarget> {
+        let Some(clip) = clip(doc, doc.get_element_by_id("world-input").map(|el| el.entity())) else {
             return Vec::new();
         };
+        let Some(view) = doc.get_element_by_id("viewport-declared-tools") else {
+            return Vec::new();
+        };
+        let canvas = doc.canvas();
         self.icons
             .iter()
             .filter_map(|(tool, asset)| {
-                let image = self.items.get(&format!("image:{tool}"))?;
-                let container = self.items.get(&format!("button:{tool}"))?;
-                shown(snapshot, &clip, container).then(|| ThumbnailTarget {
+                let key = UICollectionKey::Text(tool.clone());
+                let image = doc.find_collection_item(&view, &key, "declared-tool-icon")?.entity();
+                let container = doc.find_collection_item(&view, &key, "declared-tool")?.entity();
+                shown(doc, &clip, container).then(|| ThumbnailTarget {
                     canvas,
                     image,
                     container,

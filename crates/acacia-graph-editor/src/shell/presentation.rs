@@ -1,16 +1,11 @@
 use acacia_core::Rect;
-use std::collections::BTreeSet;
 
 use crate::graph_projection::minimap_fit_region;
 use acacia_editor::state::AssetEntry;
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands};
+use acacia_ui_mount::dom::{Document, UICollectionRow, UICollectionRows};
 
 use super::{Graph, geometry, regions, rows, side};
-use acacia_editor_ui::{
-    elements::Elements,
-    presentation::{flag, number, text},
-};
+use acacia_editor_ui::presentation::{flag, number, text};
 
 pub(super) struct PortStyle {
     pub border_width: f32,
@@ -49,41 +44,18 @@ pub(super) fn item_style_fields(
 }
 
 impl Graph {
-    pub fn publish(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        generation: u32,
-        assets: &[AssetEntry],
-        elements: &Elements,
-        collections: &mut UICollectionRows,
-    ) {
-        if self.document != Some((document, generation)) {
-            self.items.clear(commands);
-            self.document = Some((document, generation));
+    pub fn publish(&mut self, doc: &Document<'_>, assets: &[AssetEntry], collections: &mut UICollectionRows) {
+        self.editing.publish(doc);
+        self.menus.publish(doc, collections, self.bounds);
+        self.live.publish(doc, collections);
+        if let Some(canvas) = self.input.focus_canvas.take()
+            && let Some(el) = doc.get_element(canvas)
+        {
+            let _ = el.focus();
         }
-        self.editing.publish(commands);
-        self.menus
-            .publish(commands, document, elements, collections, self.bounds);
-        self.live.publish(commands, document, elements, collections);
-        for (element, captured) in self.input.access.drain(..) {
-            if captured {
-                commands.declare_access(element);
-            } else {
-                commands.release_access(element);
-            }
-        }
-        if let Some(canvas) = self.input.focus_canvas.take() {
-            commands.focus(canvas);
-        }
-        flag(
-            commands,
-            document,
-            "graph-marquee",
-            self.input.preview.marquee.is_some(),
-        );
+        flag(doc, "graph-marquee", self.input.preview.marquee.is_some());
         if let Some(rect) = self.input.preview.marquee {
-            geometry::rect(commands, document, "graph-marquee", rect);
+            geometry::rect(doc, "graph-marquee", rect);
         }
         let panel = self.panel.as_ref();
         for (name, value) in [
@@ -97,7 +69,7 @@ impl Graph {
         .into_iter()
         .chain(side::flags(panel))
         {
-            flag(commands, document, name, value);
+            flag(doc, name, value);
         }
         for (name, value) in [
             (
@@ -125,11 +97,10 @@ impl Graph {
                 }),
             ),
         ] {
-            text(commands, document, name, value);
+            text(doc, name, value);
         }
         text(
-            commands,
-            document,
+            doc,
             "graph-zoom",
             &format!("{}%", (panel.map_or(1.0, |panel| panel.zoom) * 100.0).round()),
         );
@@ -147,48 +118,35 @@ impl Graph {
             .into_iter()
             .chain(side::COLLECTIONS)
             {
-                collections.publish(commands, document, name, Vec::new());
+                collections.publish(doc, name, Vec::new());
             }
-            self.items.retain(commands, |_, _| false);
             return;
         };
-        collections.publish(commands, document, "graph-crumbs", regions::crumbs(panel));
+        collections.publish(doc, "graph-crumbs", regions::crumbs(panel));
         let mut projection = panel.projection.clone();
         self.editing.preserve(&mut projection.properties);
         let projection = &projection;
         for (name, rows) in side::rows(&self.editing, &self.sliders, panel, projection, assets) {
-            collections.publish(commands, document, name, rows);
+            collections.publish(doc, name, rows);
         }
         collections.publish(
-            commands,
-            document,
+            doc,
             "graph-plane-points",
             self.plane.points(panel.point_plane.as_ref(), assets),
         );
         let pan = self.input.preview.pan.unwrap_or(panel.pan);
         let zoom = panel.zoom;
         let inv_zoom = if zoom > 0.0 { 1.0 / zoom } else { 1.0 };
-        number(
-            commands,
-            document,
-            "graph-surface-w",
-            f64::from(projection.surface_size[0]),
-        );
-        number(
-            commands,
-            document,
-            "graph-surface-h",
-            f64::from(projection.surface_size[1]),
-        );
-        number(commands, document, "graph-surface-pan-x", f64::from(pan[0]));
-        number(commands, document, "graph-surface-pan-y", f64::from(pan[1]));
-        number(commands, document, "graph-surface-zoom", f64::from(zoom));
-        number(commands, document, "graph-surface-inv-zoom", f64::from(inv_zoom));
+        number(doc, "graph-surface-w", f64::from(projection.surface_size[0]));
+        number(doc, "graph-surface-h", f64::from(projection.surface_size[1]));
+        number(doc, "graph-surface-pan-x", f64::from(pan[0]));
+        number(doc, "graph-surface-pan-y", f64::from(pan[1]));
+        number(doc, "graph-surface-zoom", f64::from(zoom));
+        number(doc, "graph-surface-inv-zoom", f64::from(inv_zoom));
 
         let grid = geometry::grid_paths(pan, zoom, [self.bounds[2], self.bounds[3]]);
         collections.publish(
-            commands,
-            document,
+            doc,
             "graph-grid",
             grid.iter()
                 .map(|path| {
@@ -242,7 +200,7 @@ impl Graph {
                 )
             })
             .collect();
-        collections.publish(commands, document, "graph-backdrops", backdrops);
+        collections.publish(doc, "graph-backdrops", backdrops);
 
         let live_active = self.live.is_active();
         let live_stale = self.live.is_stale();
@@ -309,7 +267,7 @@ impl Graph {
                 brighter(wire.tint),
             ));
         }
-        collections.publish(commands, document, "graph-wires", wires);
+        collections.publish(doc, "graph-wires", wires);
 
         let guides = self
             .input
@@ -336,9 +294,8 @@ impl Graph {
                 )
             })
             .collect();
-        collections.publish(commands, document, "graph-guides", guides);
+        collections.publish(doc, "graph-guides", guides);
 
-        let mut keep = BTreeSet::new();
         let mut slider_keys = Vec::new();
         let mut records = Vec::new();
         for item in rows::items(projection, zoom, assets) {
@@ -430,20 +387,9 @@ impl Graph {
             let row = item_style_fields(item.row, item.rect, &item_class, port_style, item.swatch);
             records.push(self.sliders.row(&item.key, property, row));
         }
-        collections.publish(commands, document, "graph-items", records);
-        if let Some(view) = elements.get("graph-items") {
-            for key in &slider_keys {
-                for local in super::sliders::ELEMENTS {
-                    let slot = format!("graph-items/{key}/{local}");
-                    keep.insert(slot.clone());
-                    // Value changes must not release handles that an in-progress
-                    // slider gesture still owns.
-                    self.items.request(commands, view, slot, key, local, false);
-                }
-            }
-        }
+        collections.publish(doc, "graph-items", records);
         for key in &slider_keys {
-            self.sliders.paint(key, commands, &self.items);
+            self.sliders.paint(key, doc);
         }
 
         let viewport = Rect {
@@ -474,14 +420,12 @@ impl Graph {
                 )
             })
             .collect();
-        collections.publish(commands, document, "graph-minimap-nodes", minimap_nodes);
+        collections.publish(doc, "graph-minimap-nodes", minimap_nodes);
         geometry::rect(
-            commands,
-            document,
+            doc,
             "graph-minimap-viewport",
             geometry::minimap_rect(transform, viewport),
         );
-        self.items.retain(commands, |slot, _| keep.contains(slot));
     }
 }
 

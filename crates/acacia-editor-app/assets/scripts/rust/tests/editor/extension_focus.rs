@@ -45,12 +45,14 @@ fn item(app: &App, entity: Entity, collection: &str, key: &str, id: &str) -> Ent
 }
 
 fn focused(app: &App, entity: Entity) -> Option<Entity> {
-    app.world
-        .resource::<acacia_ui_script::UIPresentationSnapshot>()
-        .documents()
-        .iter()
-        .find(|document| document.canvas == entity)
-        .and_then(|document| document.focused)
+    let store = app.world.resource::<UIDocumentStore>();
+    if let Some(focused) = store.get(entity).and_then(|document| document.focused_node) {
+        return Some(focused);
+    }
+    acacia_ui_mount::presentation::focus_paths(&app.world, &store)
+        .into_iter()
+        .find(|path| path.contains_canvas(entity))
+        .map(|path| path.focused)
 }
 
 fn focus(app: &mut App, entity: Entity, element: Entity) {

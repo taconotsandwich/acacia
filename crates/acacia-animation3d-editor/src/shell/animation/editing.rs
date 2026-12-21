@@ -2,9 +2,9 @@ use crate::session::{AnimationEditing, AnimationKeys, SpriteFrames, SpritePrevie
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::shell_field::{ShellFieldDraft, ShellFieldOutcome, ShellFieldSession};
-use acacia_ui_api::{UIDocumentInstanceId, UIPropertyId};
+use acacia_ui_api::{UIEvent, UIPropertyId};
 use acacia_ui_controls::field::FieldEvent;
-use acacia_ui_script::{UIEvent, UIPresentationCommands};
+use acacia_ui_mount::dom::Document;
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -103,12 +103,7 @@ impl Editing {
         self.fields.cancel_with(|target| target.kind.field(snapshot).value)
     }
 
-    pub(super) fn publish(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        snapshot: &EditorPanelSnapshot,
-    ) {
+    pub(super) fn publish(&mut self, doc: &Document<'_>, snapshot: &EditorPanelSnapshot) {
         if self.fields.draft.as_ref().is_some_and(|draft| {
             let field = draft.target.kind.field(snapshot);
             !field.editable || field.stamp != draft.target.stamp
@@ -130,10 +125,10 @@ impl Editing {
                 .as_ref()
                 .filter(|draft| draft.target.kind == kind)
                 .map_or(field.value.as_str(), |draft| draft.value.as_str());
-            text(commands, document, id, value);
-            flag(commands, document, &format!("{id}-editable"), field.editable);
+            text(doc, id, value);
+            flag(doc, &format!("{id}-editable"), field.editable);
         }
-        self.fields.publish(commands);
+        self.fields.publish(doc);
     }
 
     pub(super) fn handle(

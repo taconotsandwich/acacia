@@ -5,13 +5,15 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::{
     actions::ShellActionError,
-    elements::Elements,
     panels::{ASSET_CREATE_ITEMS, AssetCreateItems, SHELL_PANELS, ShellPanel, ShellPanelProvider},
     surfaces::EditorSurfaces,
     ui_designer::{UIDesignerBridge, UIDesignerElementBox},
 };
-use acacia_ui_api::{UIActionModifiers, UIDocumentInstanceId, UIPointerButton};
-use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::{UIActionModifiers, UIEvent, UIPointerButton};
+use acacia_ui_mount::{
+    dom::{Document, UICollectionRows},
+    engine::request_frame_after,
+};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, Windows};
 
 use crate::authoring_source::{is_ui_document_asset, ui_document_source_path};
@@ -82,7 +84,7 @@ impl ShellPanel for GameUI {
         &mut self,
         frames: &WindowInputFrames,
         windows: Option<&Windows>,
-        _snapshot: &UIPresentationSnapshot,
+        _doc: &Document<'_>,
         _session: &SessionHandle,
     ) -> Option<Result<(), ShellActionError>> {
         if !self.controller.is_dragging() {
@@ -300,18 +302,16 @@ impl ShellPanel for GameUI {
 
     fn publish_preview(
         &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
+        doc: &Document<'_>,
         visible: bool,
         bounds: [f32; 4],
         scale: f32,
         pan: [f32; 2],
         snapshot: &EditorPanelSnapshot,
-        elements: &Elements,
         bridge: &UIDesignerBridge,
     ) {
         if self.needs_world_sync {
-            commands.request_frame_after(std::time::Duration::ZERO);
+            request_frame_after(doc, std::time::Duration::ZERO);
             self.needs_world_sync = false;
         }
         let can_design = bridge.request.active && visible;
@@ -327,18 +327,16 @@ impl ShellPanel for GameUI {
         self.stage = stage;
 
         acacia_editor_ui::presentation::text(
-            commands,
-            document,
+            doc,
             "preview-surface-class",
             if ui_designer_visible { "hidden" } else { "" },
         );
-        acacia_editor_ui::presentation::flag(commands, document, "ui-designer-active", ui_designer_visible);
+        acacia_editor_ui::presentation::flag(doc, "ui-designer-active", ui_designer_visible);
 
         if ui_designer_visible && let Some(stage) = stage {
-            publish_stage_geometry(commands, document, stage);
+            publish_stage_geometry(doc, stage);
             publish_overlays(
-                commands,
-                document,
+                doc,
                 stage,
                 &bridge.snapshot.elements,
                 &self.selected_id,
@@ -346,25 +344,16 @@ impl ShellPanel for GameUI {
                 self.pending_commit.as_ref(),
                 self.controller.is_dragging(),
             );
-            set_preview_cursor(commands, document, self.overlay.cursor);
+            set_preview_cursor(doc, self.overlay.cursor);
         } else {
-            acacia_editor_ui::presentation::flag(commands, document, "ui-designer-selection-visible", false);
-            acacia_editor_ui::presentation::flag(commands, document, "ui-designer-hover-visible", false);
-            acacia_editor_ui::presentation::flag(commands, document, "ui-designer-drop-visible", false);
-            set_preview_cursor(commands, document, "default");
+            acacia_editor_ui::presentation::flag(doc, "ui-designer-selection-visible", false);
+            acacia_editor_ui::presentation::flag(doc, "ui-designer-hover-visible", false);
+            acacia_editor_ui::presentation::flag(doc, "ui-designer-drop-visible", false);
+            set_preview_cursor(doc, "default");
         }
-        let _ = elements;
     }
 
-    fn publish(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        _: u32,
-        snapshot: &EditorPanelSnapshot,
-        _: &Elements,
-        _: &mut UICollectionRows,
-    ) {
+    fn publish(&mut self, doc: &Document<'_>, _: u32, snapshot: &EditorPanelSnapshot, _: &mut UICollectionRows) {
         for mode in [
             UIDocumentPreviewMode::Document,
             UIDocumentPreviewMode::Overlay,
@@ -372,8 +361,7 @@ impl ShellPanel for GameUI {
             UIDocumentPreviewMode::World2D,
         ] {
             acacia_editor_ui::presentation::flag(
-                commands,
-                document,
+                doc,
                 &format!("preview-mode-{}", mode.key()),
                 snapshot.presentation.ui_preview_mode == mode,
             );
@@ -462,31 +450,23 @@ fn sync_overlay_to_request(surfaces: &mut EditorSurfaces, overlay: &DesignerOver
     request.cursor = overlay.cursor;
 }
 
-fn publish_stage_geometry(
-    commands: &mut UIPresentationCommands,
-    document: UIDocumentInstanceId,
-    stage: StageTransform,
-) {
+fn publish_stage_geometry(doc: &Document<'_>, stage: StageTransform) {
     acacia_editor_ui::presentation::rect(
-        commands,
-        document,
+        doc,
         "ui-designer-canvas",
         [stage.origin[0], stage.origin[1], stage.reference[0], stage.reference[1]],
     );
-    acacia_editor_ui::presentation::number(commands, document, "ui-designer-canvas-scale", f64::from(stage.scale));
+    acacia_editor_ui::presentation::number(doc, "ui-designer-canvas-scale", f64::from(stage.scale));
     let rect = stage.stage_rect();
     acacia_editor_ui::presentation::rect(
-        commands,
-        document,
+        doc,
         "ui-designer-canvas-frame",
         [rect[0] - 1.0, rect[1] - 1.0, rect[2] + 2.0, rect[3] + 2.0],
     );
 }
 
-#[allow(clippy::too_many_arguments)]
 fn publish_overlays(
-    commands: &mut UIPresentationCommands,
-    document: UIDocumentInstanceId,
+    doc: &Document<'_>,
     stage: StageTransform,
     bridge_elements: &[UIDesignerElementBox],
     selected_id: &str,
@@ -509,15 +489,10 @@ fn publish_overlays(
         });
 
     if let Some(rect) = selection_canvas_rect {
-        acacia_editor_ui::presentation::rect(
-            commands,
-            document,
-            "ui-designer-selection",
-            stage.canvas_rect_to_host(rect),
-        );
-        acacia_editor_ui::presentation::flag(commands, document, "ui-designer-selection-visible", true);
+        acacia_editor_ui::presentation::rect(doc, "ui-designer-selection", stage.canvas_rect_to_host(rect));
+        acacia_editor_ui::presentation::flag(doc, "ui-designer-selection-visible", true);
     } else {
-        acacia_editor_ui::presentation::flag(commands, document, "ui-designer-selection-visible", false);
+        acacia_editor_ui::presentation::flag(doc, "ui-designer-selection-visible", false);
     }
 
     let hover_rect = (!dragging)
@@ -528,27 +503,27 @@ fn publish_overlays(
         .filter(|el| el.visible)
         .map(|el| el.rect);
     if let Some(rect) = hover_rect {
-        acacia_editor_ui::presentation::rect(commands, document, "ui-designer-hover", stage.canvas_rect_to_host(rect));
-        acacia_editor_ui::presentation::flag(commands, document, "ui-designer-hover-visible", true);
+        acacia_editor_ui::presentation::rect(doc, "ui-designer-hover", stage.canvas_rect_to_host(rect));
+        acacia_editor_ui::presentation::flag(doc, "ui-designer-hover-visible", true);
     } else {
-        acacia_editor_ui::presentation::flag(commands, document, "ui-designer-hover-visible", false);
+        acacia_editor_ui::presentation::flag(doc, "ui-designer-hover-visible", false);
     }
 
     if let Some(rect) = overlay.live_drop_rect {
-        acacia_editor_ui::presentation::rect(commands, document, "ui-designer-drop", stage.canvas_rect_to_host(rect));
-        acacia_editor_ui::presentation::flag(commands, document, "ui-designer-drop-visible", true);
+        acacia_editor_ui::presentation::rect(doc, "ui-designer-drop", stage.canvas_rect_to_host(rect));
+        acacia_editor_ui::presentation::flag(doc, "ui-designer-drop-visible", true);
     } else {
-        acacia_editor_ui::presentation::flag(commands, document, "ui-designer-drop-visible", false);
+        acacia_editor_ui::presentation::flag(doc, "ui-designer-drop-visible", false);
     }
 }
 
-fn set_preview_cursor(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, cursor: &str) {
+fn set_preview_cursor(doc: &Document<'_>, cursor: &str) {
     let class = if cursor.is_empty() || cursor == "default" {
         String::new()
     } else {
         format!("cursor-{cursor}")
     };
-    acacia_editor_ui::presentation::text(commands, document, "asset-preview-cursor-class", &class);
+    acacia_editor_ui::presentation::text(doc, "asset-preview-cursor-class", &class);
 }
 
 #[cfg(test)]

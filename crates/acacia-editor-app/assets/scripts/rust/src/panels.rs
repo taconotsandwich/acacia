@@ -7,13 +7,11 @@
 use acacia_core::Entity;
 use acacia_editor::{dock::controller::DockWindow, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIActionId, UIDocumentInstanceId};
-use acacia_ui_script::{UICollectionRows, UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::{UIActionId, UIEvent};
+use acacia_ui_mount::dom::{Document, UICollectionRows};
 use acacia_window::{WindowInputFrames, WindowMenu, Windows};
 
-use crate::{
-    actions::ShellActionError, elements::Elements, reference_field::ReferenceField, thumbnails::ThumbnailTarget,
-};
+use crate::{actions::ShellActionError, reference_field::ReferenceField, thumbnails::ThumbnailTarget};
 
 /// A package's panel in the shell. Every hook but the first two does nothing
 /// unless the panel takes that step.
@@ -24,18 +22,12 @@ pub trait ShellPanel: Send + Sync {
     /// `visible` its observe hears, and only a shown panel refreshes.
     fn dock_panel(&self) -> &'static str;
 
-    /// The elements it found in this snapshot, which the document grants it.
-    fn poll(&mut self, _snapshot: &UIPresentationSnapshot) -> Vec<Entity> {
-        Vec::new()
-    }
-
     /// Follows this frame's layout and input. `Some` when something changed,
     /// with what failed to report.
     fn observe(
         &mut self,
-        _snapshot: &UIPresentationSnapshot,
+        _doc: &Document<'_>,
         _frames: &WindowInputFrames,
-        _elements: &Elements,
         _visible: bool,
         _session: &SessionHandle,
         _now: f64,
@@ -64,8 +56,7 @@ pub trait ShellPanel: Send + Sync {
         &mut self,
         _event: &UIEvent,
         _owner: Option<&DockWindow>,
-        _snapshot: &UIPresentationSnapshot,
-        _elements: &Elements,
+        _doc: &Document<'_>,
         _session: &SessionHandle,
         _now: f64,
     ) -> Option<Result<(), ShellActionError>> {
@@ -95,7 +86,7 @@ pub trait ShellPanel: Send + Sync {
     }
 
     /// Updates shared editor surfaces (such as the visual UI designer bridge)
-    /// ahead of publishing presentation commands.
+    /// ahead of publishing DOM updates.
     #[allow(clippy::too_many_arguments)]
     fn sync_preview_surfaces(
         &mut self,
@@ -109,18 +100,16 @@ pub trait ShellPanel: Send + Sync {
     ) {
     }
 
-    /// Writes preview-specific overlay presentation commands from `bridge`.
+    /// Writes preview-specific overlay DOM updates from `bridge`.
     #[allow(clippy::too_many_arguments)]
     fn publish_preview(
         &mut self,
-        _commands: &mut UIPresentationCommands,
-        _document: UIDocumentInstanceId,
+        _doc: &Document<'_>,
         _visible: bool,
         _bounds: [f32; 4],
         _scale: f32,
         _pan: [f32; 2],
         _snapshot: &EditorPanelSnapshot,
-        _elements: &Elements,
         _bridge: &crate::ui_designer::UIDesignerBridge,
     ) {
     }
@@ -135,7 +124,7 @@ pub trait ShellPanel: Send + Sync {
         &mut self,
         _frames: &WindowInputFrames,
         _windows: Option<&Windows>,
-        _snapshot: &UIPresentationSnapshot,
+        _doc: &Document<'_>,
         _session: &SessionHandle,
     ) -> Option<Result<(), ShellActionError>> {
         None
@@ -188,23 +177,15 @@ pub trait ShellPanel: Send + Sync {
     /// Writes its presentation.
     fn publish(
         &mut self,
-        _commands: &mut UIPresentationCommands,
-        _document: UIDocumentInstanceId,
+        _doc: &Document<'_>,
         _generation: u32,
         _snapshot: &EditorPanelSnapshot,
-        _elements: &Elements,
         _collections: &mut UICollectionRows,
     ) {
     }
 
     /// The thumbnails it shows.
-    fn thumbnails(
-        &self,
-        _canvas: acacia_core::Entity,
-        _snapshot: &UIPresentationSnapshot,
-        _session: &SessionHandle,
-        _elements: &Elements,
-    ) -> Vec<ThumbnailTarget> {
+    fn thumbnails(&self, _doc: &Document<'_>, _session: &SessionHandle) -> Vec<ThumbnailTarget> {
         Vec::new()
     }
 

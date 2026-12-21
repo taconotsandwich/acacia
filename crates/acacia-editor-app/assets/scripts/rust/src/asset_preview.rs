@@ -7,11 +7,12 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UIDocumentInstanceId, UIPointerButton};
+use acacia_ui_api::{UIEvent, UIPointerButton};
 use acacia_ui_controls::preview::{Context, Event, Preview};
-use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_mount::dom::Document;
+use acacia_ui_mount::engine::{element_is_shown, element_layout_rect};
 
-use crate::{elements::Elements, presentation};
+use crate::presentation;
 
 #[derive(Clone, Default)]
 pub struct AssetPreview {
@@ -24,13 +25,12 @@ pub struct AssetPreview {
 }
 
 impl AssetPreview {
-    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, elements: &Elements) -> bool {
-        let bounds = elements
-            .get("asset-preview-input")
-            .and_then(|element| snapshot.element(element))
-            .filter(|element| element.visible.get())
-            .and_then(|element| element.rect.get())
-            .map(|rect| [rect.x, rect.y, rect.width.get(), rect.height.get()])
+    pub fn observe(&mut self, doc: &Document<'_>) -> bool {
+        let bounds = doc
+            .get_element_by_id("asset-preview-input")
+            .filter(|el| element_is_shown(el))
+            .and_then(|el| element_layout_rect(&el))
+            .map(|rect| [rect.x, rect.y, rect.width, rect.height])
             .unwrap_or_default();
         let changed = self.bounds != bounds;
         self.bounds = bounds;
@@ -164,13 +164,7 @@ impl AssetPreview {
         Ok(())
     }
 
-    pub fn publish(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        snapshot: &EditorPanelSnapshot,
-        skeleton: bool,
-    ) {
+    pub fn publish(&mut self, doc: &Document<'_>, snapshot: &EditorPanelSnapshot, skeleton: bool) {
         let structure = AssetStructurePanel::from_snapshot(snapshot);
         let (label, detail, message, has_preview) = asset_preview_context(snapshot, &structure);
         let asset = selected_asset(snapshot);
@@ -203,7 +197,7 @@ impl AssetPreview {
             ),
             ("preview-source", source.as_deref().unwrap_or_default()),
         ] {
-            presentation::text(commands, document, key, value);
+            presentation::text(doc, key, value);
         }
         for (key, value) in [
             ("preview-ui", self.selectable),
@@ -215,11 +209,10 @@ impl AssetPreview {
             // Zoom In stays enabled, as in Slint; the control caps the scale.
             ("preview-zoom-out", self.control.scale > 1.0),
         ] {
-            presentation::flag(commands, document, key, value);
+            presentation::flag(doc, key, value);
         }
         presentation::text(
-            commands,
-            document,
+            doc,
             "preview-scale",
             &format!("{}%", (self.control.scale * 100.0).round() as u32),
         );
@@ -230,6 +223,6 @@ impl AssetPreview {
             size[0],
             size[1],
         ];
-        presentation::rect(commands, document, "asset-preview", rect);
+        presentation::rect(doc, "asset-preview", rect);
     }
 }

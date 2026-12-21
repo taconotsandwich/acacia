@@ -4,12 +4,12 @@ use std::time::Duration;
 
 use acacia_core::Entity;
 use acacia_ecs::{World, WorldAccess};
-use acacia_ui_api::UICommandError;
+use acacia_ui_api::{DomRect, UICommandError};
 use glam::Vec2;
 
 use crate::UIDocumentStore;
 use crate::dom::api::{Document, Element, PushDomOp};
-use crate::dom::ops::{show_modal, show_popover};
+use crate::dom::ops::{get_bounding_client_rect, show_modal, show_popover};
 use crate::presentation::{presentation_number, set_presentation_number};
 
 /// Construct a direct [`Document`] over exclusive `&mut World` access.
@@ -36,6 +36,14 @@ pub fn document_window(document: &Document<'_>) -> Option<u64> {
 /// Whether `element` is shown after display/visibility/hidden resolution.
 pub fn element_is_shown(element: &Element<'_, '_>) -> bool {
     element.is_shown_internal()
+}
+
+/// Bounding rectangle in logical window coordinates, or `None` before layout.
+pub fn element_layout_rect(element: &Element<'_, '_>) -> Option<DomRect> {
+    element
+        .doc
+        .with_instance(|world, state| get_bounding_client_rect(world, state, element.entity).ok())
+        .flatten()
 }
 
 /// Scroll extent `(width, height)` of `element` in logical pixels.

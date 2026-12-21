@@ -19,9 +19,9 @@ use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
 use acacia_ui::UIPlugin;
 use acacia_ui_mount::UIDocumentStore;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use acacia_ui_mount::engine::document_from_world;
 use acacia_ui_paint::UIGpuBuffers;
 use acacia_ui_paint::feature::AcaciaUIOverlayFeature;
-use acacia_ui_script::UIPresentationCommands;
 use acacia_value::Value;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
@@ -410,9 +410,12 @@ fn material_instance_renders_writes_properties_applies_opacity_and_clips() {
     assert_pixel(&pixels_initial, [48, 16], [0, 0, 0, 255], 1);
 
     // 2. Switching to `.green` switches shader output to green.
-    app.world
-        .resource_mut::<UIPresentationCommands>()
-        .set_class(fx, "green", true);
+    document_from_world(&mut app.world, canvas)
+        .get_element(fx)
+        .unwrap()
+        .class_list()
+        .add("green")
+        .unwrap();
     app.update();
     acacia_ui_paint::ui_gpu_upload_system(&mut app.world);
     let pixels_green = render_overlay(&gpu, &app.world);
@@ -421,9 +424,10 @@ fn material_instance_renders_writes_properties_applies_opacity_and_clips() {
 
     // 3. Removing `.green` restores red default, and adding `.half` applies opacity=0.5 once.
     {
-        let cmds = app.world.resource_mut::<UIPresentationCommands>();
-        cmds.set_class(fx, "green", false);
-        cmds.set_class(fx, "half", true);
+        let doc = document_from_world(&mut app.world, canvas);
+        let el = doc.get_element(fx).unwrap();
+        el.class_list().remove("green").unwrap();
+        el.class_list().add("half").unwrap();
     }
     app.update();
     acacia_ui_paint::ui_gpu_upload_system(&mut app.world);
@@ -567,9 +571,12 @@ fn material_texture_property_samples_default_and_script_override() {
     let blue_pixels = render_overlay(&gpu, &app.world);
     assert_pixel(&blue_pixels, [32, 32], [0, 0, 255, 255], 1);
 
-    app.world
-        .resource_mut::<UIPresentationCommands>()
-        .set_class(fx, "green", true);
+    document_from_world(&mut app.world, canvas)
+        .get_element(fx)
+        .unwrap()
+        .class_list()
+        .add("green")
+        .unwrap();
     app.update();
     acacia_ui_paint::ui_gpu_upload_system(&mut app.world);
 

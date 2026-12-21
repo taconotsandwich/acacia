@@ -6,8 +6,8 @@ use acacia_editor_ui::{
     ui_event,
 };
 use acacia_tweening_editor::session::{TweenControls as _, TweenPreviewing};
-use acacia_ui_api::UIDocumentInstanceId;
-use acacia_ui_script::{UIEvent, UIPresentationCommands};
+use acacia_ui_api::UIEvent;
+use acacia_ui_mount::dom::Document;
 
 const KINDS: [&str; 9] = [
     "Float",
@@ -61,12 +61,7 @@ impl TweenControls {
         Ok(())
     }
 
-    pub(super) fn publish(
-        &mut self,
-        commands: &mut UIPresentationCommands,
-        document: UIDocumentInstanceId,
-        snapshot: &EditorPanelSnapshot,
-    ) {
+    pub(super) fn publish(&mut self, doc: &Document<'_>, snapshot: &EditorPanelSnapshot) {
         let view = snapshot.timeline_panel.as_ref().filter(|view| view.is_tween);
         let asset = view.map_or("", |view| view.asset_id.as_str());
         if self.asset != asset {
@@ -76,17 +71,16 @@ impl TweenControls {
             };
         }
         self.revision = view.map_or(String::new(), |view| view.revision.clone());
-        flag(commands, document, "timeline-tween", view.is_some());
+        flag(doc, "timeline-tween", view.is_some());
         flag(
-            commands,
-            document,
+            doc,
             "timeline-ordinary",
             snapshot.timeline_panel.as_ref().is_some_and(|view| !view.is_tween),
         );
-        text(commands, document, "tween-kind", KINDS[self.kind]);
-        text(commands, document, "tween-parent", &snapshot.timeline_selection.track);
-        text(commands, document, "tween-offset", &self.offset);
-        text(commands, document, "tween-time", &self.time);
+        text(doc, "tween-kind", KINDS[self.kind]);
+        text(doc, "tween-parent", &snapshot.timeline_selection.track);
+        text(doc, "tween-offset", &self.offset);
+        text(doc, "tween-time", &self.time);
     }
 
     pub(super) fn handle(&mut self, event: &UIEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {

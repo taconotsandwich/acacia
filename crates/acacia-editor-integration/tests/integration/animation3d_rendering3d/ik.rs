@@ -20,7 +20,6 @@ use acacia_graph::{
 };
 use acacia_graph_editor::session::GraphEditing;
 use acacia_rendering_editor::viewport::ViewportRenderer;
-use acacia_ui_script::UIPresentationCommands;
 use std::{cell::RefCell, rc::Rc};
 
 use super::*;
@@ -182,11 +181,11 @@ impl Panel {
     }
 
     fn scroll_panel(&mut self, offset: f32) {
-        let panel = self.element("ik-panel");
-        self.app
-            .world
-            .resource_mut::<UIPresentationCommands>()
-            .set_scroll_offset(panel, [0.0, offset]);
+        acacia_ui_mount::engine::document_from_world(&mut self.app.world, self.entity)
+            .get_element_by_id("ik-panel")
+            .unwrap()
+            .set_scroll_offset(glam::Vec2::new(0.0, offset))
+            .unwrap();
         for _ in 0..8 {
             self.app.update();
         }

@@ -1,7 +1,6 @@
 // -----------------------------------------------------------------------
 // Frame demand: an on-demand host draws only when something asks it to, so
-// what a script is still owed asks for the frame that hands it over, and a
-// settled frame asks for nothing.
+// explicit frame requests reach the host and a settled frame asks for nothing.
 // -----------------------------------------------------------------------
 
 use std::time::Duration;
@@ -41,39 +40,41 @@ fn a_settled_frame_asks_for_no_other() {
 }
 
 #[test]
-fn a_binding_write_asks_for_the_frame_its_result_is_read_on() {
+fn a_zero_delay_frame_request_asks_for_one_frame() {
     let (mut world, canvas) = world(BOUND);
     let demand = on_demand(&mut world);
 
-    let document_instance = collection_instance(&world, canvas);
-    queue(&mut world, |commands| {
-        let value = commands.text_value("9");
-        commands.set_binding(document_instance, UIBindingId::from_name("score"), value)
-    });
+    {
+        let doc = document_from_world(&mut world, canvas);
+        doc.set_binding(UIBindingId::from_name("score"), UIValue::Text("9".into()))
+            .unwrap();
+        request_frame_after(&doc, Duration::ZERO);
+    }
     frame(&mut world);
     assert_eq!(
         demand.take_work(),
         ONE_FRAME,
-        "the script reads the result, and the screen shows the text, on the next frame"
+        "a zero-delay request asks the on-demand host for one frame"
     );
 
     frame(&mut world);
     assert_eq!(
         demand.take_work(),
         NO_FRAME,
-        "once the result is read nothing more is owed"
+        "once the requested frame is taken nothing more is owed"
     );
 }
 
 #[test]
 fn a_frame_a_script_asks_for_ahead_reaches_the_host_once() {
-    let (mut world, _canvas) = world(BOUND);
+    let (mut world, canvas) = world(BOUND);
     let demand = on_demand(&mut world);
 
-    queue(&mut world, |commands| {
-        commands.request_frame_after(Duration::from_secs(9));
-        commands.request_frame_after(Duration::from_secs(3));
-    });
+    {
+        let doc = document_from_world(&mut world, canvas);
+        request_frame_after(&doc, Duration::from_secs(9));
+        request_frame_after(&doc, Duration::from_secs(3));
+    }
     frame(&mut world);
     let remaining = demand
         .time_until_timed_frame()
@@ -86,10 +87,5 @@ fn a_frame_a_script_asks_for_ahead_reaches_the_host_once() {
         demand.take_work(),
         NO_FRAME,
         "nothing is owed before the delay runs out"
-    );
-    assert_eq!(
-        queue(&mut world, |commands| commands.take_frame_request()),
-        None,
-        "the request is handed over once"
     );
 }

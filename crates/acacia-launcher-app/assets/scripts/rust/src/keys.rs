@@ -13,10 +13,8 @@ use std::path::Path;
 
 use acacia_core::Entity;
 use acacia_launcher::presentation::list::ProjectRow;
-use acacia_ui_api::{
-    UIActionId, UICommandId, UICommandResultValueData, UIDocumentInstanceId, presentation::UICollectionKey,
-};
-use acacia_ui_script::{UIEvent, UIPresentationCommands, UIPresentationSnapshot};
+use acacia_ui_api::{UIActionId, UIEvent, presentation::UICollectionKey};
+use acacia_ui_mount::dom::Document;
 use acacia_window::{WindowKeyModifiers, WindowKeyPress};
 
 use crate::commands;
@@ -26,31 +24,19 @@ use crate::state::{LauncherState, Tab};
 pub(crate) struct Keys {
     /// The project row focus is on, when it is on one.
     row: Option<Entity>,
-    /// The filter field, once the document has said which element it is.
+    /// The filter field of the currently mounted document.
     filter: Option<Entity>,
-    /// The question that asks the document for the filter field.
-    lookup: Option<UICommandId>,
     /// Whether `/` asked for the filter field and it has not had focus yet.
     find: bool,
 }
 
 impl Keys {
-    /// Ask a newly mounted document for its filter field.
-    pub(crate) fn mount(&mut self, commands: &mut UIPresentationCommands, document: UIDocumentInstanceId) {
+    /// Resolve the filter field on a newly mounted document.
+    pub(crate) fn mount(&mut self, document: &Document<'_>) {
         *self = Self {
-            lookup: Some(commands.find_element(document, "project-filter")),
+            filter: document.get_element_by_id("project-filter").map(|el| el.entity()),
             ..Self::default()
         };
-    }
-
-    /// Take the filter field from the snapshot that answers for it.
-    pub(crate) fn poll(&mut self, snapshot: &UIPresentationSnapshot) {
-        if let Some(result) = self.lookup.and_then(|lookup| snapshot.result(lookup)) {
-            if let Ok(UICommandResultValueData::Element(bits)) = result.value.data() {
-                self.filter = Some(crate::wire_to_entity(bits));
-            }
-            self.lookup = None;
-        }
     }
 
     /// Follow one UI event: focus that lands on a project row selects it,
@@ -136,11 +122,14 @@ impl Keys {
         }
     }
 
-    /// Focus the filter field when `/` asked for it and the document has said
-    /// which element it is.
-    pub(crate) fn focus(&mut self, commands: &mut UIPresentationCommands) {
-        if let Some(filter) = self.filter.filter(|_| self.find) {
-            commands.focus(filter);
+    /// Focus the filter field when `/` asked for it.
+    pub(crate) fn focus(&mut self, document: &Document<'_>) {
+        if let Some(filter) = self
+            .filter
+            .filter(|_| self.find)
+            .and_then(|entity| document.get_element(entity))
+        {
+            let _ = filter.focus();
             self.find = false;
         }
     }

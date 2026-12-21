@@ -4,13 +4,11 @@ use acacia_app::App;
 use acacia_editor::session::EditorSession;
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_editor_ui::{panels::ShellPanel, surfaces::EditorSurfaces};
-use acacia_ui_api::{UIBindingId, UIPresentationCommandData, UIValueData};
+use acacia_ui_api::{UIBindingId, presentation::UIValue};
 use acacia_ui_mount::{
     MountedUIInstance, UIDocumentStore,
+    engine::document_from_world,
     systems::{layout::ui_layout_system, style::ui_style_resolution_system},
-};
-use acacia_ui_script::{
-    UIPresentationCommands, UIPresentationSnapshot, UIScriptCommandResults, ui_script_command_system,
 };
 use acacia_ui_style::LengthPercentageAuto;
 
@@ -22,9 +20,6 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
     crate::initialize_editor_registry();
     let mut app = App::new();
     app.world.insert_resource(UIDocumentStore::new());
-    app.world.insert_resource(UIPresentationCommands::new());
-    app.world.insert_resource(UIPresentationSnapshot::new());
-    app.world.insert_resource(UIScriptCommandResults::default());
 
     let doc = acacia_editor_test_support::ui_documents::document(
         r#"<!DOCTYPE html><html><body><div id="box"></div></body></html>"#,
@@ -71,9 +66,6 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
 fn publish_stage_geometry_places_frame_with_one_pixel_border() {
     let mut app = App::new();
     app.world.insert_resource(UIDocumentStore::new());
-    app.world.insert_resource(UIPresentationCommands::new());
-    app.world.insert_resource(UIPresentationSnapshot::new());
-    app.world.insert_resource(UIScriptCommandResults::default());
 
     let doc = acacia_editor_test_support::ui_documents::document(concat!(
         "<!DOCTYPE html><html><head><style>",
@@ -89,7 +81,6 @@ fn publish_stage_geometry_places_frame_with_one_pixel_border() {
     ));
     let canvas = app.world.spawn();
     let mounted = MountedUIInstance::mount(&mut app.world, canvas, Arc::new(doc), None);
-    let instance = mounted.document_instance();
     app.world.resource_mut::<UIDocumentStore>().insert(canvas, mounted);
 
     let stage = StageTransform {
@@ -98,28 +89,19 @@ fn publish_stage_geometry_places_frame_with_one_pixel_border() {
         origin: [10.0, 20.0],
         scale: 1.0,
     };
-    let commands = app.world.resource_mut::<UIPresentationCommands>();
-    publish_stage_geometry(commands, instance, stage);
-
-    let frame_x = UIBindingId::from_name("ui-designer-canvas-frame-x");
-    let frame_y = UIBindingId::from_name("ui-designer-canvas-frame-y");
-    let mut found_left = None;
-    let mut found_top = None;
-    for cmd in commands.commands() {
-        if let Ok(UIPresentationCommandData::TrySetBinding(binding)) = cmd.data()
-            && binding.document_instance == instance
-        {
-            if binding.binding == frame_x {
-                found_left = Some(binding.value);
-            } else if binding.binding == frame_y {
-                found_top = Some(binding.value);
-            }
-        }
+    {
+        let doc = document_from_world(&mut app.world, canvas);
+        publish_stage_geometry(&doc, stage);
+        assert_eq!(
+            doc.get_binding(UIBindingId::from_name("ui-designer-canvas-frame-x")),
+            Ok(Some(UIValue::Number(9.0)))
+        );
+        assert_eq!(
+            doc.get_binding(UIBindingId::from_name("ui-designer-canvas-frame-y")),
+            Ok(Some(UIValue::Number(19.0)))
+        );
     }
-    assert_eq!(found_left.expect("frame-x bound").data(), Ok(UIValueData::Number(9.0)));
-    assert_eq!(found_top.expect("frame-y bound").data(), Ok(UIValueData::Number(19.0)));
 
-    ui_script_command_system(&mut app.world);
     ui_style_resolution_system(&mut app.world);
     let store = app.world.resource::<UIDocumentStore>();
     let mounted = store.get(canvas).unwrap();

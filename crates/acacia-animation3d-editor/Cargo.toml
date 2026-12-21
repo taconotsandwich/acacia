@@ -54,7 +54,6 @@ shell = [
     "dep:acacia-editor-theme",
     "dep:acacia-editor-ui",
     "dep:acacia-script-rs",
-    "dep:acacia-ui-script",
     "dep:acacia-ui-mount",
     "dep:acacia-ui-api",
     "dep:acacia-ui-controls",
@@ -85,7 +84,6 @@ acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "development"], optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
-acacia-ui-script = { path = "../acacia-ui-script", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-api = { path = "../acacia-ui-api", optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls", optional = true }

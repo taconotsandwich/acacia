@@ -38,7 +38,7 @@ fn push_text(world: &mut World, canvas: Entity, source: Entity, text: &str) {
         WINDOW,
         UIEventKey::change(UIPropertyId::TEXT),
         UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text))),
+        UIActionPayload::new(UIActionPayloadData::Value(acacia_ui_api::UIValue::text(text))),
     );
     assert!(pushed, "the stream accepts a well-formed action");
 }
@@ -75,7 +75,7 @@ fn row_context_survives_retirement_of_the_producing_frame() {
         WINDOW,
         UIEventKey::change(UIPropertyId::TEXT),
         UIActionModifiers::EMPTY,
-        UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text)))
+        UIActionPayload::new(UIActionPayloadData::Value(acacia_ui_api::UIValue::text(text)))
     ));
     let events = published(&world);
     for _ in 0..UI_RETAINED_ACTION_FRAMES + 1 {

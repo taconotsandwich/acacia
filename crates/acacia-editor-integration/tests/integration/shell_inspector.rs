@@ -74,16 +74,11 @@ fn element(app: &App, entity: acacia_core::Entity, row: &InspectorRow, local: &s
 }
 
 fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
-    let view = app
-        .world
-        .resource::<UIDocumentStore>()
-        .get(entity)
+    acacia_ui_mount::engine::document_from_world(&mut app.world, entity)
+        .get_element_by_id("inspector-fields")
         .unwrap()
-        .element_handle(&app.world, "inspector-fields")
+        .set_scroll_offset(glam::Vec2::new(0.0, offset))
         .unwrap();
-    app.world
-        .resource_mut::<acacia_ui_script::UIPresentationCommands>()
-        .set_scroll_offset(view, [0.0, offset]);
     for _ in 0..8 {
         app.update();
     }
@@ -147,23 +142,26 @@ fn component_picker_reopens_at_the_top_of_its_list() {
     run_until_idle(&mut app);
     open_picker(&mut app, &thread, entity);
     let options = named(&app, entity, "component-options");
-    let offset = |app: &App| {
-        app.world
-            .resource::<acacia_ui_script::UIPresentationSnapshot>()
-            .element(options)
+    let offset = |app: &mut App| {
+        acacia_ui_mount::engine::document_from_world(&mut app.world, entity)
+            .get_element(options)
             .unwrap()
-            .scroll_y
+            .scroll_offset()
+            .y
     };
-    app.world
-        .resource_mut::<acacia_ui_script::UIPresentationCommands>()
-        .set_scroll_offset(options, [0.0, 76.0]);
+    acacia_ui_mount::engine::document_from_world(&mut app.world, entity)
+        .get_element(options)
+        .unwrap()
+        .set_scroll_offset(glam::Vec2::new(0.0, 76.0))
+        .unwrap();
     run_until_idle(&mut app);
-    assert!(offset(&app) > 0.0, "the list must scroll: {}", offset(&app));
+    let scrolled = offset(&mut app);
+    assert!(scrolled > 0.0, "the list must scroll: {scrolled}");
     let close = menu_point(&app, entity, "component-cancel", None);
     click_at(&mut app, close);
     assert!(!popup_open(&app, entity, "component-picker-popup"));
     open_picker(&mut app, &thread, entity);
-    assert_eq!(offset(&app), 0.0);
+    assert_eq!(offset(&mut app), 0.0);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

@@ -1,37 +1,57 @@
 // -----------------------------------------------------------------------
-// The script-facing presentation surface
+// The script-facing DOM surface
 //
-// Every test here drives a real world through the three passes the plugin
-// schedules: actions publish in the early half of the frame, the commands a
-// script wrote apply before style and layout, and the snapshot publishes once
-// the frame has settled. Nothing reaches inside a mounted instance to arrange
-// an outcome -- a test says what a script would say, runs the frame, and reads
-// the snapshot back.
+// Every test here drives a real world through the passes the plugin schedules:
+// actions publish in the early half of the frame, scripts read and write the
+// mounted DOM directly through `Document` / `Element`, and style, layout,
+// shaping, popups, and semantics settle in the same frame.
 // -----------------------------------------------------------------------
-
-use acacia_text::{FontSystem, GlyphAtlas};
-use acacia_ui_api::{
-    UIBindingId, UIBindingUpdate, UICollectionKey, UICommandError, UICommandId, UICommandResultValueData,
-    UIFocusDirection, UILengthPercentage, UIPosition2, UIPropertyValue, UIPropertyValueData, UIValue, UIValueData,
-};
-use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_events::{entity_to_u64, u64_to_entity};
-use acacia_ui_mount::UIActionQueueExt;
-use acacia_ui_mount::mounted::UIDocumentStore;
-use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIWorldViews};
-use acacia_ui_script::test_support::*;
-use acacia_ui_script::*;
-use {
-    acacia_ui_input::test_support::step_ui_input, acacia_ui_input::ui_event_dispatch_system,
-    acacia_ui_mount::systems::UIFrameContext, acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
-    acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
-    acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
-    acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
-    acacia_ui_mount::systems::ui_selection_actions_flush_system,
+use acacia_text::{FontSystem, GlyphAtlas};
+use acacia_ui_api::presentation::{
+    UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionRecord, UIValue,
 };
+use acacia_ui_api::{
+    UIBindingId, UICollectionId, UICommandError, UIEvent, UIFocusDirection, UIPointerButton, UIPointerButtons,
+    UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
+};
+use acacia_ui_input::test_support::step_ui_input;
+use acacia_ui_input::ui_event_dispatch_system;
+use acacia_ui_mount::engine::{
+    document_from_world, document_generation, document_window, element_focus_within, element_is_shown,
+    element_layout_rect, element_number, element_scroll_extent, request_frame_after, set_element_number, show_modal_at,
+    show_popover_at,
+};
+use acacia_ui_mount::mounted::UIDocumentStore;
+use acacia_ui_mount::systems::UIFrameContext;
+use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::systems::layout::ui_layout_system;
+use acacia_ui_mount::systems::style::ui_style_resolution_system;
+use acacia_ui_mount::systems::text::ui_text_shaping_system;
+use acacia_ui_mount::systems::ui_frame_context_system;
+use acacia_ui_mount::systems::ui_selection_actions_flush_system;
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UIWorldViews};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
+use glam::Vec2;
+
+const WINDOW: u64 = PRIMARY_WINDOW_ID.0;
+
+fn facts() -> UIPointerFacts {
+    UIPointerFacts {
+        pointer: UIPointerId::new(1),
+        pointer_type: UIPointerType::Mouse,
+        button: UIPointerButton::Primary,
+        buttons: UIPointerButtons::EMPTY,
+        window_x: 1.0,
+        window_y: 2.0,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        pressure: UIUnitScalar::ZERO,
+        click_count: 1,
+    }
+}
 
 include!("commands.rs");
 include!("scroll.rs");
@@ -47,16 +67,26 @@ include!("draw.rs");
 include!("parity.rs");
 include!("keyed.rs");
 include!("frame_demand.rs");
-include!("proxy.rs");
 include!("visibility.rs");
 include!("properties.rs");
 include!("text_selection.rs");
 include!("query.rs");
 include!("prevent_default.rs");
 
-/// One canvas mounting `html` in a world wired the way the plugin wires one:
-/// the presentation resources present, the action event registered, and one
-/// frame already run so layout has settled.
+mod proxy {
+    use super::{
+        Entity, UICommandError, UIDocumentStore, World, add_canvas, element, frame, push_click, push_text, world,
+    };
+    use acacia_events::{entity_to_u64, u64_to_entity};
+    use acacia_ui_api::{UICommandId, UICommandResultValueData};
+    use acacia_ui_script::test_support::{batch, set_text, write_text};
+    use acacia_ui_script::{UIPresentationForwarder, UIPresentationProxy, UIProxyError, apply_presentation_messages};
+
+    include!("proxy.rs");
+}
+
+/// One canvas mounting `html` in a world wired the way the plugin wires one,
+/// with one frame already run so layout has settled.
 fn world(html: &str) -> (World, Entity) {
     let (mut world, entity) = bare_world(html, 0);
     frame(&mut world);
@@ -80,9 +110,6 @@ fn bare_world(html: &str, sort_order: i16) -> (World, Entity) {
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
-    world.insert_resource(UIPresentationCommands::new());
-    world.insert_resource(UIPresentationSnapshot::new());
-    world.insert_resource(UIScriptCommandResults::default());
 
     let document = acacia_ui_mount::test_support::document(html);
     let entity = world.spawn();
@@ -146,26 +173,20 @@ fn add_canvas(world: &mut World, html: &str, sort_order: i16) -> Entity {
 }
 
 /// Run one frame in the order the plugin schedules it.
-///
-/// The event swap at the top is the frame boundary the scheduler crosses; the
-/// rest is the UI's own sequence, with the point a script's `Update` runs
-/// marked between the pass that publishes actions and the pass that reads the
-/// command queue.
 fn frame(world: &mut World) {
     frame_with(world, |_| {});
 }
 
 /// [`frame`], running `script` where a script's `Update` runs: after the
-/// frame's actions are published and before the commands it writes apply.
+/// frame's actions are published and before style and layout settle.
 fn frame_with(world: &mut World, script: impl FnOnce(&mut World)) {
     world.swap_events();
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     ui_selection_actions_flush_system(world);
     ui_frame_context_system(world);
     step_ui_input(world);
-    // A script's `Update` runs here: it writes into the command queue.
+    // A script's `Update` runs here: it reads and writes through the DOM API.
     script(world);
-    ui_script_command_system(world);
     ui_event_dispatch_system(world);
     acacia_ui_mount::systems::popup::ui_popup_state_system(world);
     ui_style_resolution_system(world);
@@ -173,12 +194,7 @@ fn frame_with(world: &mut World, script: impl FnOnce(&mut World)) {
     ui_text_shaping_system(world);
     acacia_ui_mount::systems::popup::ui_popup_placement_system(world);
     acacia_ui_mount::systems::semantics::ui_semantics_system(world);
-    ui_script_snapshot_system(world);
-}
-
-/// Write into the command queue the way a script's `Update` writes into it.
-fn queue<T>(world: &mut World, write: impl FnOnce(&mut UIPresentationCommands) -> T) -> T {
-    write(world.resource_mut::<UIPresentationCommands>())
+    ui_selection_actions_flush_system(world);
 }
 
 /// The identity of the element an authored id names on `canvas`.
@@ -189,73 +205,4 @@ fn element(world: &World, canvas: Entity, authored_id: &str) -> Entity {
         .expect("the canvas is mounted")
         .element_handle(world, authored_id)
         .expect("the test document authors this id")
-}
-
-/// The snapshot the last frame published.
-fn snapshot(world: &World) -> acacia_ecs::Borrow<'_, UIPresentationSnapshot> {
-    world.resource::<UIPresentationSnapshot>()
-}
-
-/// What the frame published for one command.
-fn outcome(world: &World, command: UICommandId) -> (Option<UICommandError>, UICommandResultValueData) {
-    let published = snapshot(world);
-    let result = published
-        .result(command)
-        .unwrap_or_else(|| panic!("every queued command is answered; {command:?} was not"));
-    (
-        result.error.get(),
-        result.value.data().expect("a published result decodes"),
-    )
-}
-
-/// The value one served command produced.
-fn served(world: &World, command: UICommandId) -> UICommandResultValueData {
-    let (error, value) = outcome(world, command);
-    assert_eq!(error, None, "the command was refused");
-    value
-}
-
-/// Why one command was refused.
-fn refused(world: &World, command: UICommandId) -> UICommandError {
-    let (error, value) = outcome(world, command);
-    assert_eq!(
-        value,
-        UICommandResultValueData::None,
-        "a refused command carries no value"
-    );
-    error.expect("the command was served")
-}
-
-/// The decoded runtime value a served command produced. A property read
-/// answers with a property value, which says the same thing as a scalar.
-fn served_value(world: &World, command: UICommandId) -> UIValueData {
-    let value = match served(world, command) {
-        UICommandResultValueData::Value(value) => value,
-        UICommandResultValueData::Property(value) => value.to_value().expect("the property value is a scalar"),
-        other => panic!("expected a value, got {other:?}"),
-    };
-    value.data().expect("a value decodes")
-}
-
-/// The text a served result carries, read out of the snapshot's own arena.
-fn served_text(world: &World, command: UICommandId) -> String {
-    let published = snapshot(world);
-    match served_value(world, command) {
-        UIValueData::Text(text) => arena_str(published.arena(), text)
-            .expect("published text names the snapshot's own arena")
-            .to_owned(),
-        other => panic!("expected text, got {other:?}"),
-    }
-}
-
-/// Whether a served boolean result is true.
-fn served_bool(world: &World, command: UICommandId) -> bool {
-    match served(world, command) {
-        UICommandResultValueData::Boolean(value) => bool::from(value),
-        UICommandResultValueData::Property(value) => match value.data() {
-            Ok(UIPropertyValueData::Boolean(value)) => bool::from(value),
-            other => panic!("expected a boolean, got {other:?}"),
-        },
-        other => panic!("expected a boolean, got {other:?}"),
-    }
 }
