@@ -1,0 +1,555 @@
+use acacia_core::Entity;
+use acacia_ecs::World;
+
+use super::{
+    read_component, read_resource, write_component, write_component_with_status, write_resource,
+    write_resource_with_status,
+};
+use crate::error_buffer::{peek_last_error, set_last_error};
+use crate::ffi::world_ptr::enter_world;
+use crate::script_commands;
+use crate::status::StatusCode;
+
+const COUNTER_OVERLAY: &str = "test.checked_write.counter";
+const SETTINGS_OVERLAY: &str = "test.checked_write.settings";
+const MISSING_COMPONENT: &str = "counter component not found";
+const MISSING_RESOURCE: &str = "settings resource not found";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Counter {
+    value: i32,
+    max: i32,
+}
+
+impl acacia_ecs::Component for Counter {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
+    fn name() -> &'static str {
+        "TestCheckedWriteCounter"
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Settings {
+    volume: i32,
+    limit: i32,
+}
+
+impl acacia_ecs::Resource for Settings {}
+
+#[derive(Debug, PartialEq, Eq)]
+enum WriteError {
+    Negative(i32),
+    ExceedsMax { next: i32, max: i32 },
+}
+
+impl core::fmt::Display for WriteError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Negative(value) => write!(f, "value {value} must be non-negative"),
+            Self::ExceedsMax { next, max } => write!(f, "value {next} exceeds max {max}"),
+        }
+    }
+}
+
+fn check_add(current: &Counter, delta: i32) -> Result<i32, WriteError> {
+    let next = current.value + delta;
+    if next < 0 {
+        return Err(WriteError::Negative(next));
+    }
+    if next > current.max {
+        return Err(WriteError::ExceedsMax { next, max: current.max });
+    }
+    Ok(delta)
+}
+
+fn apply_add(target: &mut Counter, delta: i32) {
+    target.value += delta;
+}
+
+fn check_set_volume(current: &Settings, next: i32) -> Result<i32, WriteError> {
+    if next < 0 {
+        return Err(WriteError::Negative(next));
+    }
+    if next > current.limit {
+        return Err(WriteError::ExceedsMax {
+            next,
+            max: current.limit,
+        });
+    }
+    Ok(next)
+}
+
+fn apply_set_volume(target: &mut Settings, next: i32) {
+    target.volume = next;
+}
+
+fn map_error(error: &WriteError) -> StatusCode {
+    match error {
+        WriteError::Negative(_) => StatusCode::InvalidArgument,
+        WriteError::ExceedsMax { .. } => StatusCode::NotReady,
+    }
+}
+
+fn reset_thread_state() {
+    while script_commands::is_deferred() {
+        script_commands::exit_deferred();
+    }
+    script_commands::end_script_overlay();
+    script_commands::clear_commands();
+    set_last_error("");
+}
+
+struct DeferredGuard;
+
+impl DeferredGuard {
+    fn enter() -> Self {
+        script_commands::begin_script_overlay();
+        script_commands::enter_deferred();
+        Self
+    }
+}
+
+impl Drop for DeferredGuard {
+    fn drop(&mut self) {
+        script_commands::exit_deferred();
+        script_commands::end_script_overlay();
+        script_commands::clear_commands();
+    }
+}
+
+fn world_with_counter() -> (World, Entity) {
+    let mut world = World::new();
+    world.register_component::<Counter>("Counter");
+    let entity = world.spawn();
+    world.add_component(entity, Counter { value: 2, max: 10 });
+    world.insert_resource(Settings { volume: 3, limit: 10 });
+    (world, entity)
+}
+
+#[test]
+fn immediate_component_write_checks_and_applies() {
+    reset_thread_state();
+    let (mut world, entity) = world_with_counter();
+
+    enter_world(&mut world, |_scope| {
+        assert_eq!(
+            write_component(
+                entity,
+                COUNTER_OVERLAY,
+                MISSING_COMPONENT,
+                |current: &Counter| check_add(current, 4),
+                apply_add,
+            ),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            read_component::<Counter>(entity, COUNTER_OVERLAY, MISSING_COMPONENT),
+            Ok(Counter { value: 6, max: 10 })
+        );
+
+        assert_eq!(
+            write_component(
+                entity,
+                COUNTER_OVERLAY,
+                MISSING_COMPONENT,
+                |current: &Counter| check_add(current, -9),
+                apply_add,
+            ),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "value -3 must be non-negative");
+        assert_eq!(
+            write_component_with_status(
+                entity,
+                COUNTER_OVERLAY,
+                MISSING_COMPONENT,
+                |current: &Counter| check_add(current, 9),
+                apply_add,
+                map_error,
+            ),
+            StatusCode::NotReady
+        );
+        assert_eq!(peek_last_error(), "value 15 exceeds max 10");
+        assert_eq!(
+            read_component::<Counter>(entity, COUNTER_OVERLAY, MISSING_COMPONENT),
+            Ok(Counter { value: 6, max: 10 })
+        );
+    })
+    .unwrap();
+    assert_eq!(world.get_component::<Counter>(entity).unwrap().value, 6);
+}
+
+#[test]
+fn immediate_resource_write_checks_and_applies() {
+    reset_thread_state();
+    let (mut world, _entity) = world_with_counter();
+
+    enter_world(&mut world, |_scope| {
+        assert_eq!(
+            write_resource(
+                SETTINGS_OVERLAY,
+                MISSING_RESOURCE,
+                |current: &Settings| check_set_volume(current, 7),
+                apply_set_volume,
+            ),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+            Ok(Settings { volume: 7, limit: 10 })
+        );
+
+        assert_eq!(
+            write_resource(
+                SETTINGS_OVERLAY,
+                MISSING_RESOURCE,
+                |current: &Settings| check_set_volume(current, -1),
+                apply_set_volume,
+            ),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "value -1 must be non-negative");
+        assert_eq!(
+            write_resource_with_status(
+                SETTINGS_OVERLAY,
+                MISSING_RESOURCE,
+                |current: &Settings| check_set_volume(current, 12),
+                apply_set_volume,
+                map_error,
+            ),
+            StatusCode::NotReady
+        );
+        assert_eq!(peek_last_error(), "value 12 exceeds max 10");
+        assert_eq!(
+            read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+            Ok(Settings { volume: 7, limit: 10 })
+        );
+    })
+    .unwrap();
+    assert_eq!(world.get_resource::<Settings>().unwrap().volume, 7);
+}
+
+#[test]
+fn deferred_component_write_uses_overlay_for_subsequent_reads_and_checks_then_flushes() {
+    reset_thread_state();
+    let (mut world, entity) = world_with_counter();
+
+    let commands = enter_world(&mut world, |_scope| {
+        let _deferred = DeferredGuard::enter();
+
+        assert_eq!(
+            write_component(
+                entity,
+                COUNTER_OVERLAY,
+                MISSING_COMPONENT,
+                |current: &Counter| check_add(current, 5),
+                apply_add,
+            ),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            read_component::<Counter>(entity, COUNTER_OVERLAY, MISSING_COMPONENT),
+            Ok(Counter { value: 7, max: 10 })
+        );
+
+        assert_eq!(
+            write_component_with_status(
+                entity,
+                COUNTER_OVERLAY,
+                MISSING_COMPONENT,
+                |current: &Counter| check_add(current, 4),
+                apply_add,
+                map_error,
+            ),
+            StatusCode::NotReady
+        );
+        assert_eq!(peek_last_error(), "value 11 exceeds max 10");
+        assert_eq!(
+            read_component::<Counter>(entity, COUNTER_OVERLAY, MISSING_COMPONENT),
+            Ok(Counter { value: 7, max: 10 })
+        );
+
+        assert_eq!(
+            write_component(
+                entity,
+                COUNTER_OVERLAY,
+                MISSING_COMPONENT,
+                |current: &Counter| check_add(current, 3),
+                apply_add,
+            ),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            read_component::<Counter>(entity, COUNTER_OVERLAY, MISSING_COMPONENT),
+            Ok(Counter { value: 10, max: 10 })
+        );
+
+        script_commands::take_commands()
+    })
+    .unwrap();
+
+    assert_eq!(commands.len(), 2);
+    assert_eq!(world.get_component::<Counter>(entity).unwrap().value, 2);
+    assert_eq!(
+        script_commands::apply_core_commands(&mut world, commands),
+        StatusCode::Ok
+    );
+    assert_eq!(world.get_component::<Counter>(entity).unwrap().value, 10);
+}
+
+#[test]
+fn deferred_resource_write_uses_overlay_for_subsequent_reads_and_checks_then_flushes() {
+    reset_thread_state();
+    let (mut world, _entity) = world_with_counter();
+
+    let commands = enter_world(&mut world, |_scope| {
+        let _deferred = DeferredGuard::enter();
+
+        assert_eq!(
+            write_resource(
+                SETTINGS_OVERLAY,
+                MISSING_RESOURCE,
+                |current: &Settings| Ok::<_, WriteError>(current.volume + 4),
+                apply_set_volume,
+            ),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+            Ok(Settings { volume: 7, limit: 10 })
+        );
+
+        assert_eq!(
+            write_resource_with_status(
+                SETTINGS_OVERLAY,
+                MISSING_RESOURCE,
+                |current: &Settings| check_set_volume(current, current.volume + 4),
+                apply_set_volume,
+                map_error,
+            ),
+            StatusCode::NotReady
+        );
+        assert_eq!(peek_last_error(), "value 11 exceeds max 10");
+        assert_eq!(
+            read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+            Ok(Settings { volume: 7, limit: 10 })
+        );
+
+        assert_eq!(
+            write_resource(
+                SETTINGS_OVERLAY,
+                MISSING_RESOURCE,
+                |current: &Settings| check_set_volume(current, current.volume + 2),
+                apply_set_volume,
+            ),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+            Ok(Settings { volume: 9, limit: 10 })
+        );
+
+        script_commands::take_commands()
+    })
+    .unwrap();
+
+    assert_eq!(commands.len(), 2);
+    assert_eq!(world.get_resource::<Settings>().unwrap().volume, 3);
+    assert_eq!(
+        script_commands::apply_core_commands(&mut world, commands),
+        StatusCode::Ok
+    );
+    assert_eq!(world.get_resource::<Settings>().unwrap().volume, 9);
+}
+
+#[test]
+fn deferred_error_leaves_overlay_and_queue_empty() {
+    reset_thread_state();
+    let (mut world, entity) = world_with_counter();
+
+    enter_world(&mut world, |_scope| {
+        let _deferred = DeferredGuard::enter();
+
+        assert_eq!(
+            write_component(
+                entity,
+                COUNTER_OVERLAY,
+                MISSING_COMPONENT,
+                |current: &Counter| check_add(current, -5),
+                apply_add,
+            ),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            script_commands::overlay_get_value::<Counter>(entity, COUNTER_OVERLAY),
+            None
+        );
+
+        assert_eq!(
+            write_resource(
+                SETTINGS_OVERLAY,
+                MISSING_RESOURCE,
+                |current: &Settings| check_set_volume(current, -2),
+                apply_set_volume,
+            ),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            script_commands::overlay_get_value::<Settings>(Entity::PLACEHOLDER, SETTINGS_OVERLAY),
+            None
+        );
+
+        assert!(script_commands::take_commands().is_empty());
+    })
+    .unwrap();
+}
+
+#[test]
+fn dead_entity_and_missing_targets_and_unbound_world_return_errors() {
+    reset_thread_state();
+    let (mut world, _entity) = world_with_counter();
+    let dead = world.spawn();
+    assert!(world.despawn(dead));
+    let bare = world.spawn();
+
+    assert_eq!(
+        read_component::<Counter>(bare, COUNTER_OVERLAY, MISSING_COMPONENT),
+        Err(StatusCode::InternalError)
+    );
+    assert_eq!(peek_last_error(), "no world pointer set");
+    assert_eq!(
+        write_component(
+            bare,
+            COUNTER_OVERLAY,
+            MISSING_COMPONENT,
+            |current: &Counter| check_add(current, 1),
+            apply_add,
+        ),
+        StatusCode::InternalError
+    );
+    assert_eq!(
+        read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+        Err(StatusCode::InternalError)
+    );
+    assert_eq!(
+        write_resource(
+            SETTINGS_OVERLAY,
+            MISSING_RESOURCE,
+            |current: &Settings| check_set_volume(current, 1),
+            apply_set_volume,
+        ),
+        StatusCode::InternalError
+    );
+
+    let mut empty_world = World::new();
+    empty_world.register_component::<Counter>("Counter");
+    let empty_entity = empty_world.spawn();
+    let dead_in_empty = empty_world.spawn();
+    assert!(empty_world.despawn(dead_in_empty));
+
+    for deferred in [false, true] {
+        enter_world(&mut empty_world, |_scope| {
+            let _guard = deferred.then(DeferredGuard::enter);
+
+            assert_eq!(
+                read_component::<Counter>(dead_in_empty, COUNTER_OVERLAY, MISSING_COMPONENT),
+                Err(StatusCode::EntityDead)
+            );
+            assert_eq!(peek_last_error(), "entity is not alive");
+            assert_eq!(
+                write_component(
+                    dead_in_empty,
+                    COUNTER_OVERLAY,
+                    MISSING_COMPONENT,
+                    |current: &Counter| check_add(current, 1),
+                    apply_add,
+                ),
+                StatusCode::EntityDead
+            );
+
+            assert_eq!(
+                read_component::<Counter>(empty_entity, COUNTER_OVERLAY, MISSING_COMPONENT),
+                Err(StatusCode::ComponentNotFound)
+            );
+            assert_eq!(peek_last_error(), MISSING_COMPONENT);
+            assert_eq!(
+                write_component(
+                    empty_entity,
+                    COUNTER_OVERLAY,
+                    MISSING_COMPONENT,
+                    |current: &Counter| check_add(current, 1),
+                    apply_add,
+                ),
+                StatusCode::ComponentNotFound
+            );
+
+            assert_eq!(
+                read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+                Err(StatusCode::InternalError)
+            );
+            assert_eq!(peek_last_error(), MISSING_RESOURCE);
+            assert_eq!(
+                write_resource(
+                    SETTINGS_OVERLAY,
+                    MISSING_RESOURCE,
+                    |current: &Settings| check_set_volume(current, 1),
+                    apply_set_volume,
+                ),
+                StatusCode::InternalError
+            );
+        })
+        .unwrap();
+    }
+}
+
+#[test]
+fn deferred_component_write_skips_entity_despawned_before_flush() {
+    reset_thread_state();
+    let (mut world, entity) = world_with_counter();
+
+    let commands = enter_world(&mut world, |_scope| {
+        let _deferred = DeferredGuard::enter();
+        assert_eq!(
+            write_component(
+                entity,
+                COUNTER_OVERLAY,
+                MISSING_COMPONENT,
+                |current: &Counter| check_add(current, 1),
+                apply_add,
+            ),
+            StatusCode::Ok
+        );
+        script_commands::take_commands()
+    })
+    .unwrap();
+
+    assert!(world.despawn(entity));
+    assert_eq!(
+        script_commands::apply_core_commands(&mut world, commands),
+        StatusCode::Ok
+    );
+}
+
+#[test]
+fn read_ignores_stale_overlay_outside_deferred_dispatch() {
+    reset_thread_state();
+    let (mut world, entity) = world_with_counter();
+
+    enter_world(&mut world, |_scope| {
+        script_commands::begin_script_overlay();
+        script_commands::overlay_record_value(entity, COUNTER_OVERLAY, Counter { value: 9, max: 10 });
+        script_commands::overlay_record_value(Entity::PLACEHOLDER, SETTINGS_OVERLAY, Settings { volume: 9, limit: 10 });
+
+        assert_eq!(
+            read_component::<Counter>(entity, COUNTER_OVERLAY, MISSING_COMPONENT),
+            Ok(Counter { value: 2, max: 10 })
+        );
+        assert_eq!(
+            read_resource::<Settings>(SETTINGS_OVERLAY, MISSING_RESOURCE),
+            Ok(Settings { volume: 3, limit: 10 })
+        );
+        script_commands::end_script_overlay();
+    })
+    .unwrap();
+}

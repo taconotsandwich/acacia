@@ -162,3 +162,13 @@ Assume a system or render pass runs every frame unless it says otherwise.
 39. **Features (N51, N52).** Look for a long `cfg` expression copied again,
     and feature lists copied by hand between editor packages. Fix: one named
     feature or alias, and build the feature combinations you add.
+
+## Script types and plugin images
+
+40. **Process-global state in script-type methods.** Methods on script
+    types, and every `check_*` and `apply_*` helper, must touch only `self`
+    and their arguments. Never read or store process-global statics, ids,
+    revisions, or queues in them: a Rust plugin dylib links its own copy of
+    every static, so state diverges silently between the host and plugin
+    images. Pass ids, revisions, and queues from the host through
+    `ScriptCtx` seams, or assign them in engine systems running in the host.
