@@ -11,6 +11,29 @@ public class UIEvent
 
     private bool _passive;
 
+    /// <summary>Construct a synthetic (untrusted) DOM event for <see cref="Element.DispatchEvent"/>.</summary>
+    public UIEvent(string eventType, bool bubbles = false, bool cancelable = false)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(eventType);
+        EventType = eventType;
+        Target = Element.FromWire(0);
+        CurrentTarget = Element.FromWire(0);
+        DispatchPhase = UIDispatchPhase.Target;
+        Bubbles = bubbles;
+        Cancelable = cancelable;
+        Composed = false;
+        IsTrusted = false;
+        Frame = 0;
+        Sequence = 0;
+        Window = 0;
+        Modifiers = UIActionModifiers.None;
+        AuthoredId = string.Empty;
+        CollectionView = null;
+        CollectionKey = null;
+        Subject = 0;
+        ScrollDelta = null;
+    }
+
     internal UIEvent(in UIEventInit init)
     {
         EventType = init.EventType;

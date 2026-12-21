@@ -20,15 +20,15 @@ public sealed class PresentationProbeWindow : EditorWindow
         gui.OnAction("probe-apply", action =>
         {
             if (action.EventType != "click") return;
-            var ui = gui.Presentation;
-            ui.TryFindElement("probe-note", out var note);
-            ui.TryFindElement("probe-gain", out var gain);
-            ui.TryFindElement("probe-mute", out var mute);
-            ui.TryFindElement("probe-status", out var status);
-            var took = ui.TrySetBinding(UIBindingId.FromName("note-width"), new UIValue.Number(137));
-            took &= ui.TrySetClass(note, "tall", true);
-            took &= ui.TrySetState(note, ui.ResolveState("armed"), true);
-            took &= ui.TrySetBinding(UIBindingId.FromName("caption"), new UIValue.Text("managed title"));
+            var ui = gui.Document;
+            var note = ui.GetElementById("probe-note")!;
+            var gain = ui.GetElementById("probe-gain")!;
+            var mute = ui.GetElementById("probe-mute")!;
+            var status = ui.GetElementById("probe-status")!;
+            var took = ui.SetBinding(UIBindingId.FromName("note-width"), new UIValue.Number(137));
+            took &= note.ClassList.Add("tall");
+            took &= note.SetState("armed", true);
+            took &= ui.SetBinding(UIBindingId.FromName("caption"), new UIValue.Text("managed title"));
             took &= ui.ApplyBindings([new UIBindingWrite(UIBindingId.FromName("detail"), new UIValue.Text("managed detail"))]);
             took &= ui.ReplaceCollection(Rows, [Row(Key(1), "row 1"), Row(Key(2), "row 2"), Row(Key(3), "row 3")]);
             took &= ui.ApplyCollectionDiff(Rows, [
@@ -37,28 +37,28 @@ public sealed class PresentationProbeWindow : EditorWindow
                 UICollectionChange.Move(Key(3)),
                 UICollectionChange.Remove(Key(1)),
             ]);
-            took &= ui.TrySetValue(gain, 0.25);
-            took &= ui.TrySetChecked(mute, true);
-            took &= ui.TrySetEnabled(mute, false);
-            if (took) ui.TrySetText(status, "applied");
+            gain.ValueAsNumber = 0.25;
+            mute.Checked = true;
+            mute.Enabled = false;
+            if (took) status.TextContent = "applied";
         });
         gui.OnAction("probe-restore", action =>
         {
             if (action.EventType != "click") return;
-            var ui = gui.Presentation;
-            ui.TryFindElement("probe-note", out var note);
-            ui.TryFindElement("probe-gain", out var gain);
-            ui.TrySetBinding(UIBindingId.FromName("note-width"), new UIValue.Number(180));
-            ui.TrySetClass(note, "tall", false);
-            ui.TrySetState(note, ui.ResolveState("armed"), false);
-            ui.TrySetHidden(gain, true);
+            var ui = gui.Document;
+            var note = ui.GetElementById("probe-note")!;
+            var gain = ui.GetElementById("probe-gain")!;
+            ui.SetBinding(UIBindingId.FromName("note-width"), new UIValue.Number(180));
+            note.ClassList.Remove("tall");
+            note.SetState("armed", false);
+            gain.Hidden = true;
             ui.ApplyCollectionDiff(Rows, [UICollectionChange.Clear()]);
         });
         gui.OnAction("probe-refused", action =>
         {
             if (action.EventType != "click") return;
-            var ui = gui.Presentation;
-            ui.TrySetBinding(UIBindingId.FromName("note-width"), new UIValue.Text("not-a-number"));
+            var ui = gui.Document;
+            ui.SetBinding(UIBindingId.FromName("note-width"), new UIValue.Text("not-a-number"));
             ui.ReplaceCollection(Rows, [Row(Key(1), "kept")]);
             ui.ApplyCollectionDiff(Rows, [
                 UICollectionChange.Update(Key(1), [Label("lost")]),

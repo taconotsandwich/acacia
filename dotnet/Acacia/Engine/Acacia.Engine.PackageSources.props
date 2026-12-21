@@ -2073,27 +2073,40 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="UI/CommandEvent.cs" />
+    <Compile Include="UI/CssStyleDeclaration.cs" />
+    <Compile Include="UI/Document.cs" />
+    <Compile Include="UI/DomRect.cs" />
+    <Compile Include="UI/DomTokenList.cs" />
     <Compile Include="UI/DragEvent.cs" />
     <Compile Include="UI/FocusEvent.cs" />
     <Compile Include="UI/InputEvent.cs" />
     <Compile Include="UI/KeyboardEvent.cs" />
     <Compile Include="UI/PointerEvent.cs" />
     <Compile Include="UI/ToggleEvent.cs" />
-    <Compile Include="UI/UIWire.cs" />
     <Compile Include="UI/UIActionModifiers.cs" />
     <Compile Include="UI/UICollectionKey.cs" />
     <Compile Include="UI/UICollectionKeyKind.cs" />
+    <Compile Include="UI/UICommandError.cs" />
+    <Compile Include="UI/UIDispatchPhase.cs" />
+    <Compile Include="UI/UIDomInterop.cs" />
     <Compile Include="UI/Element.cs" />
+    <Compile Include="UI/Element.Controls.cs" />
     <Compile Include="UI/UIEvent.cs" />
+    <Compile Include="UI/UIEventCodec.cs" />
     <Compile Include="UI/UIEventInit.cs" />
     <Compile Include="UI/WheelEvent.cs" />
     <Compile Include="UI/UIListener.cs" />
     <Compile Include="UI/UIListenerId.cs" />
     <Compile Include="UI/UIListenerOptions.cs" />
+    <Compile Include="UI/UIPointerButton.cs" />
+    <Compile Include="UI/UIPointerButtons.cs" />
     <Compile Include="UI/UIPointerFacts.cs" />
+    <Compile Include="UI/UIPointerType.cs" />
     <Compile Include="UI/UIPopupReason.cs" />
     <Compile Include="UI/UIValue.cs" />
+    <Compile Include="UI/UIValueCodec.cs" />
     <Compile Include="UI/UIValueKind.cs" />
+    <Compile Include="UI/UIWheelDeltaMode.cs" />
     <Compile Include="UI/CascadingStyleSheetsAsset.cs" />
     <Compile Include="UI/CanvasScaleMode.cs" />
     <Compile Include="UI/CanvasScreenMatchMode.cs" />
@@ -2111,24 +2124,17 @@
     <Compile Include="UI/UIDocumentInstanceId.cs" />
     <Compile Include="UI/UIStateId.cs" />
     <Compile Include="UI/UIActionId.cs" />
-    <Compile Include="UI/UIPresentation.cs" />
-    <Compile Include="UI/UIPresentationHit.cs" />
-    <Compile Include="UI/UISelector.cs" />
     <Compile Include="UI/UIBindingWrite.cs" />
     <Compile Include="UI/UIDrawItem.cs" />
     <Compile Include="UI/UIDrawKind.cs" />
-    <Compile Include="UI/UIElementRect.cs" />
     <Compile Include="UI/UIFocusDirection.cs" />
     <Compile Include="UI/UIScrollAlignment.cs" />
     <Compile Include="UI/UIWorldPlacement.cs" />
-    <Compile Include="UI/UIMessageBuilder.cs" />
     <Compile Include="UI/UIPropertyId.g.cs" />
-    <Compile Include="UI/UIPropertyValue.cs" />
-    <Compile Include="UI/UIPropertyValueLayout.cs" />
     <Compile Include="UI/UIFillRule.cs" />
     <Compile Include="UI/UILengthPercentage.cs" />
+    <Compile Include="UI/UILengthPercentageUnit.cs" />
     <Compile Include="UI/UIPosition2.cs" />
-    <Compile Include="UI/UIStyleWire.cs" />
     <Compile Include="UI/UITextRange.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO;'))))">

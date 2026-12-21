@@ -38,10 +38,6 @@ using Acacia;
     "C# throws InvalidOperationException with the native message."
 )]
 [assembly: NoCSharpTwin(
-    "acacia_script_rs::UIListener::method",
-    "Rust registers a closure pointer by method name; C# subscribes with events and delegates."
-)]
-[assembly: NoCSharpTwin(
     "acacia_render::AcaciaRenderFeatureScript",
     "C# script features subclass AcaciaRenderFeatureAsset and override AddPasses."
 )]

@@ -855,10 +855,6 @@
     <Compile Include="UICanvasImageTests.cs" />
     <Compile Include="UICanvasMountTests.cs" />
     <Compile Include="UIPresentationApiValidationTests.cs" />
-    <Compile Include="UICanonicalMessageTests.cs" />
-    <Compile Include="UIEventIdTests.cs" />
-    <Compile Include="UIPropertyReadTests.cs" />
-    <Compile Include="UIPropertyValueTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO;'))))">
     <Compile Include="VideoApiTests.cs" />

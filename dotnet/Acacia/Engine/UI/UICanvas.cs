@@ -17,14 +17,15 @@ namespace Acacia.Engine.UI;
 /// </summary>
 public sealed partial class UICanvas : Component
 {
-    private UIPresentation? _presentation;
+    private Document? _document;
 
     internal UICanvas(Entity entity)
     {
         Entity = entity;
     }
 
-    public UIPresentation Presentation => _presentation ??= new UIPresentation(Entity);
+    /// <summary>Thin DOM document view over this canvas.</summary>
+    public Document Document => _document ??= new Document(Entity);
 
     /// <summary>
     /// Add a UICanvas component to an entity at runtime. The document asset is

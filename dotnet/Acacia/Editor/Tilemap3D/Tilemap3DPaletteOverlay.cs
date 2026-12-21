@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Viewports;
 using Acacia.Engine.Tilemap3D;
@@ -32,8 +33,8 @@ internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
             else
                 return;
             Refresh();
-            if (_mounted && content.Presentation.TryFindElement("tiles", out var tiles))
-                content.Presentation.TrySetScrollOffset(tiles, UIPosition2.Pixels(0, 0));
+            if (_mounted && content.Document.GetElementById("tiles") is { } tiles)
+                tiles.ScrollOffset = Vector2.Zero;
         });
         _gui.OnAction("tile", Select);
         foreach (var mode in Enum.GetValues<Tilemap3DPaintMode>())
@@ -105,15 +106,16 @@ internal sealed class Tilemap3DPaletteOverlay : EditorOverlay
                 ]
             ))
             .ToArray();
-        _gui.Presentation.ReplaceCollection(UICollectionId.FromName("tiles"), rows);
-        if (_gui.Presentation.TryFindElement("floor-level", out var floor))
-            _gui.Presentation.TrySetValue(floor, brush.FloorLevel);
+        var doc = _gui.Document;
+        doc.ReplaceCollection(UICollectionId.FromName("tiles"), rows);
+        if (doc.GetElementById("floor-level") is { } floor)
+            floor.ValueAsNumber = brush.FloorLevel;
         foreach (var mode in Enum.GetValues<Tilemap3DPaintMode>())
-            if (_gui.Presentation.TryFindElement("mode-" + mode.ToString().ToLowerInvariant(), out var button))
-                _gui.Presentation.TrySetClass(button, "selected", brush.Mode == mode);
+            if (doc.GetElementById("mode-" + mode.ToString().ToLowerInvariant()) is { } button)
+                button.ClassList.Toggle("selected", brush.Mode == mode);
         foreach (var axis in new[] { CellAxis.PositiveX, CellAxis.PositiveY, CellAxis.PositiveZ })
-            if (_gui.Presentation.TryFindElement("floor-" + axis, out var button))
-                _gui.Presentation.TrySetClass(button, "selected", brush.FloorAxis == axis);
+            if (doc.GetElementById("floor-" + axis) is { } button)
+                button.ClassList.Toggle("selected", brush.FloorAxis == axis);
     }
 
     private static UICollectionField Field(string name, UIValue value) =>

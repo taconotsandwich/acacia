@@ -5,12 +5,12 @@ using Acacia.Engine.UI;
 namespace ScriptTestAssembly;
 
 /// <summary>
-/// Drives the presentation surface from a thread that holds no world, only a
-/// proxy for canvases presented from the thread that does.
+/// Drives the DOM document surface from a thread that holds no world, only a
+/// fallback proxy for canvases presented from the thread that does.
 /// </summary>
 public static class UIPresentationProxyProbe
 {
-    private static UIPresentation? _presented;
+    private static Document? _presented;
     private static Element? _note;
     private static readonly UIBindingId Caption = UIBindingId.FromName("caption");
 
@@ -35,7 +35,7 @@ public static class UIPresentationProxyProbe
 
     private static void Require(bool condition, string operation)
     {
-        if (!condition) throw new InvalidOperationException($"{operation}; last error: {_presented?.LastCommandError}");
+        if (!condition) throw new InvalidOperationException(operation);
     }
 
     private static void RequireThrows<T>(Action call, string operation) where T : Exception
@@ -47,16 +47,17 @@ public static class UIPresentationProxyProbe
 
     private static void Write(ulong unpresentedBits, ulong presentedBits)
     {
-        var ui = new UICanvas(new Entity(presentedBits)).Presentation;
+        var ui = new UICanvas(new Entity(presentedBits)).Document;
         _presented = ui;
-        Require(ui.TryGetDocumentInstance(out _), "document instance from forwarded facts");
-        Require(ui.TryFindElement("note", out _note), "element lookup from forwarded facts");
-        Require(!ui.TryFindElement("missing", out _), "an unauthored id names nothing");
-        Require(ui.ResolveState("proxied").Value != 0, "custom state resolved without the world");
-        Require(ui.TrySetText(_note!, "proxied note"), "recorded text write");
-        Require(ui.TrySetBinding(Caption, new UIValue.Text("proxied title")), "recorded binding write");
-        RequireThrows<InvalidOperationException>(() => ui.TryGetText(_note!, out _), "a live read without the world");
-        var unpresented = new UICanvas(new Entity(unpresentedBits)).Presentation;
-        RequireThrows<InvalidEntityException>(() => unpresented.TryGetDocumentInstance(out _), "a canvas nobody presented");
+        Require(ui.IsMounted && ui.DocumentInstance is not null, "document instance from forwarded facts");
+        _note = ui.GetElementById("note");
+        Require(_note is not null, "element lookup from forwarded facts");
+        Require(ui.GetElementById("missing") is null, "an unauthored id names nothing");
+        Require(ui.ResolveState("proxied") is { Value: > 0 }, "custom state resolved without the world");
+        _note!.TextContent = "proxied note";
+        Require(ui.SetBinding(Caption, new UIValue.Text("proxied title")), "recorded binding write");
+        RequireThrows<InvalidOperationException>(() => _ = _note.TextContent, "a live read without the world");
+        var unpresented = new UICanvas(new Entity(unpresentedBits)).Document;
+        Require(!unpresented.IsMounted && unpresented.DocumentInstance is null, "a canvas nobody presented");
     }
 }

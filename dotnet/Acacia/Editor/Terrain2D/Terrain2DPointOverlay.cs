@@ -93,7 +93,7 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             return;
         try
         {
-            var presentation = _gui.Presentation;
+            var doc = _gui.Document;
             SetText("point-x", next.Point.Position.X.ToString("R", CultureInfo.InvariantCulture));
             SetText("point-y", next.Point.Position.Y.ToString("R", CultureInfo.InvariantCulture));
             SetText("point-height", next.Point.Height.ToString("R", CultureInfo.InvariantCulture));
@@ -101,15 +101,15 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             foreach (string field in Fields)
                 SetEnabled(field, next.Editable);
             for (int index = 0; index < Modes.Length; index++)
-                if (presentation.TryFindElement(Modes[index], out var mode))
+                if (doc.GetElementById(Modes[index]) is { } mode)
                 {
-                    presentation.TrySetClass(mode, "selected", index == (int)next.Point.Mode);
-                    presentation.TrySetEnabled(mode, next.Editable);
+                    mode.ClassList.Toggle("selected", index == (int)next.Point.Mode);
+                    mode.Enabled = next.Editable;
                 }
-            if (presentation.TryFindElement("point-corner", out var corner))
+            if (doc.GetElementById("point-corner") is { } corner)
             {
-                presentation.TrySetChecked(corner, next.Point.Corner);
-                presentation.TrySetEnabled(corner, next.Editable);
+                corner.Checked = next.Point.Corner;
+                corner.Enabled = next.Editable;
             }
         }
         catch (InvalidEntityException)
@@ -122,14 +122,14 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
 
     private void SetText(string id, string value)
     {
-        if (_gui!.Presentation.TryFindElement(id, out var element))
-            _gui.Presentation.TrySetText(element, value);
+        if (_gui!.Document.GetElementById(id) is { } element)
+            element.TextContent = value;
     }
 
     private void SetEnabled(string id, bool enabled)
     {
-        if (_gui!.Presentation.TryFindElement(id, out var element))
-            _gui.Presentation.TrySetEnabled(element, enabled);
+        if (_gui!.Document.GetElementById(id) is { } element)
+            element.Enabled = enabled;
     }
 
     private Target? CanEdit(UIEvent action)
@@ -141,7 +141,7 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             || _gui is null
             || _target is not { Editable: true } current
             || previous != current
-            || !_gui.Presentation.TryFindElement(action.AuthoredId, out var element)
+            || _gui.Document.GetElementById(action.AuthoredId) is not { } element
             || element != action.CurrentTarget
         )
             return null;

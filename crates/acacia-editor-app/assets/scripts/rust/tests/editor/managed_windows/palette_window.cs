@@ -14,11 +14,11 @@ public sealed class PaletteWindow : EditorWindow
     {
         gui!.Load(path.Replace(".acaciadata", ".html"));
         gui.RequestRepaint();
-        UIPresentation presentation;
-        try { presentation = gui.Presentation; }
+        Document doc;
+        try { doc = gui.Document; }
         catch (InvalidOperationException) { return; }
-        if (presentation.TryFindElement("swatch-status", out var status))
-            presentation.TrySetText(status, $"{assetId} {path}");
+        if (doc.GetElementById("swatch-status") is { } status)
+            status.TextContent = $"{assetId} {path}";
     }
 
     protected override void CreateGui(EditorGui gui)
@@ -27,8 +27,8 @@ public sealed class PaletteWindow : EditorWindow
         gui.Load("assets/editor/Palette.html");
         gui.OnAction("palette-apply", action =>
         {
-            if (action.EventType == "click" && gui.Presentation.TryFindElement("palette-status", out var status))
-                gui.Presentation.TrySetText(status, "applied");
+            if (action.EventType == "click" && gui.Document.GetElementById("palette-status") is { } status)
+                status.TextContent = "applied";
         });
         gui.OnAction("palette-new", action =>
         {

@@ -7,8 +7,8 @@ namespace ScriptTestAssembly;
 
 public static class UIPresentationProbe
 {
-    private static UIPresentation? _primary;
-    private static UIPresentation? _secondary;
+    private static Document? _primary;
+    private static Document? _secondary;
     private static Element? _primaryNote;
     private static Element? _title;
     private static Element? _note;
@@ -42,7 +42,14 @@ public static class UIPresentationProbe
 
     private static void Require(bool condition, string operation)
     {
-        if (!condition) throw new InvalidOperationException($"{operation}; last error: {_secondary?.LastCommandError}");
+        if (!condition) throw new InvalidOperationException(operation);
+    }
+
+    private static void RequireThrows<T>(Action call, string operation) where T : Exception
+    {
+        try { call(); }
+        catch (T) { return; }
+        throw new InvalidOperationException($"{operation} did not throw {typeof(T).Name}");
     }
 
     private static UICollectionKey Key(long value) => new(UICollectionKeyKind.Integer, value, string.Empty);
@@ -52,80 +59,71 @@ public static class UIPresentationProbe
 
     private static void MountAndWrite(ulong primaryBits, ulong secondaryBits)
     {
-        _primary = new UICanvas(new Entity(primaryBits)).Presentation;
-        _secondary = new UICanvas(new Entity(secondaryBits)).Presentation;
-        Require(_primary.TryGetDocumentInstance(out var first), "primary mount");
-        Require(_secondary.TryGetDocumentInstance(out var second) && first != second, "distinct document instances");
-        Require(_primary.TryFindElement("note", out _primaryNote), "primary note lookup");
-        Require(_secondary.TryFindElement("title", out _title), "title lookup");
-        Require(_secondary.TryFindElement("note", out _note), "note lookup");
+        _primary = new UICanvas(new Entity(primaryBits)).Document;
+        _secondary = new UICanvas(new Entity(secondaryBits)).Document;
+        Require(_primary.DocumentInstance is { } first && _secondary.DocumentInstance is { } second && first != second, "distinct document instances");
+        _primaryNote = _primary.GetElementById("note") ?? throw new InvalidOperationException("primary note lookup");
+        _title = _secondary.GetElementById("title") ?? throw new InvalidOperationException("title lookup");
+        _note = _secondary.GetElementById("note") ?? throw new InvalidOperationException("note lookup");
         Require(
             _note is Node && _note.IsAlive && _note.Dimension == NodeDimension.General,
             "live element is a general Node"
         );
         Require(
-            _note!.Entity.TryGetNode(out var noteNode) && _note.Equals(noteNode),
+            _note.Entity.TryGetNode(out var noteNode) && _note.Equals(noteNode),
             "Entity.TryGetNode round-trips Element"
         );
-        var listener = _secondary.AddEventListener(
-            _note!, "click", new(Passive: true), static evt => evt.StopPropagation())
-            ?? throw new InvalidOperationException($"register live listener: {_secondary.LastCommandError}");
-        Require(_secondary.RemoveEventListener(_note!, listener), "remove live listener");
-        Require(!_secondary.RemoveEventListener(_note!, listener), "removed listener is absent");
-        Require(_secondary.TryFindElement("view", out _view), "collection view lookup");
-        Require(_secondary.TrySetText(_note!, "managed café 樹"), "UTF-8 text write");
-        Require(_secondary.TryGetText(_note!, out var text) && text == "managed café 樹", "owned native text result");
-        Require(_secondary.TrySetClass(_note!, "narrow", true), "authored class width write");
-        Require(_secondary.TrySetBinding(Caption, new UIValue.Text("managed title")), "document binding write");
-        Require(_secondary.TryGetBinding(Caption, out var bound) && bound == new UIValue.Text("managed title"), "binding readback");
-        Require(_primary.TryGetBinding(Caption, out var untouched) && untouched is UIValue.None, "binding isolation");
+        var listener = _note.AddEventListener("click", new(Passive: true), static evt => evt.StopPropagation());
+        Require(_note.RemoveEventListener(listener), "remove live listener");
+        Require(!_note.RemoveEventListener(listener), "removed listener is absent");
+        _view = _secondary.GetElementById("view") ?? throw new InvalidOperationException("collection view lookup");
+        _note.TextContent = "managed café 樹";
+        Require(_note.TextContent == "managed café 樹", "owned native text result");
+        Require(_note.ClassList.Add("narrow"), "authored class width write");
+        Require(_secondary.SetBinding(Caption, new UIValue.Text("managed title")), "document binding write");
+        Require(_secondary.GetBinding(Caption) == new UIValue.Text("managed title"), "binding readback");
+        Require(_primary.GetBinding(Caption) is null or UIValue.None, "binding isolation");
         var records = Enumerable.Range(0, 40).Select(index => Row(index)).ToArray();
         Require(_secondary.ReplaceCollection(Rows, records), "replace keyed collection");
-        Require(_secondary.TryGetCollectionCount(Rows, out var count) && count == 40, "collection count");
-        Require(_primary.TryGetCollectionCount(Rows, out var empty) && empty == 0, "collection isolation");
-        Require(_secondary.TryFocusCollectionItem(_view!, Key(30), "edit", out _focused), "command 41 materializes keyed focus");
-        Require(_secondary.TryFindCollectionItem(_view!, Key(30), "edit", out var found) && found == _focused, "focused handle readback");
+        Require(_secondary.GetCollectionCount(Rows) == 40, "collection count");
+        Require(_primary.GetCollectionCount(Rows) == 0, "collection isolation");
+        _focused = _secondary.FocusCollectionItem(_view, Key(30), "edit");
+        Require(_secondary.FindCollectionItem(_view, Key(30), "edit") == _focused, "focused handle readback");
     }
 
     private static void CheckLayoutAndRecycle()
     {
-        var primary = _primary!;
         var ui = _secondary!;
-        Require(primary.TryGetRect(_primaryNote!, out var first) && first.Size.X == 180 && first.Window != 27, "1x authored layout");
-        Require(ui.TryGetRect(_note!, out var second) && second.Size.X == 137 && second.Window == 27, "2x logical typed layout");
-        Require(ui.TryGetRect(_focused!, out var focused) && focused.Size.Y > 0 && focused.Window == 27, "keyed focus layout");
-        Require(ui.TryGetText(_title!, out var title) && title == "managed title", "bound title after frame");
+        Require(_primaryNote!.GetBoundingClientRect().Width == 180, "1x authored layout");
+        Require(_note!.GetBoundingClientRect().Width == 137, "2x logical typed layout");
+        Require(_focused!.GetBoundingClientRect().Height > 0, "keyed focus layout");
+        Require(_title!.TextContent == "managed title", "bound title after frame");
         Require(ui.ReplaceCollection(Rows, [Row(100)]), "replace focused collection occupant");
-        Require(!ui.TrySetText(_focused!, "must not apply") && ui.LastCommandError == UICommandError.StaleGeneration, "stale generation write refusal");
-        Require(ui.TryGetText(_title!, out title) && title == "managed title" && ui.LastCommandError is null, "successful command clears last error");
-        Require(!ui.TryGetText(_focused!, out _) && ui.LastCommandError == UICommandError.StaleGeneration, "stale generation read refusal");
-        Require(ui.TryFindCollectionItem(_view!, Key(100), "edit", out _replacement) && _replacement != _focused && ui.LastCommandError is null, "new occupant has a fresh handle");
-        Require(ui.TrySetText(_replacement!, "after recycling"), "write replacement occupant");
+        RequireThrows<InvalidEntityException>(() => _focused.TextContent = "must not apply", "stale generation write refusal");
+        Require(_title.TextContent == "managed title", "successful read after stale refusal");
+        RequireThrows<InvalidEntityException>(() => _ = _focused.TextContent, "stale generation read refusal");
+        _replacement = ui.FindCollectionItem(_view!, Key(100), "edit");
+        Require(_replacement is not null && _replacement != _focused, "new occupant has a fresh handle");
+        _replacement!.TextContent = "after recycling";
     }
 
     private static void CheckRecycledValueAndClearStyle()
     {
         var ui = _secondary!;
-        Require(ui.TryGetText(_replacement!, out var text) && text == "after recycling", "replacement value survived frame");
-        Require(!ui.TryFindElement("missing", out _) && ui.LastCommandError == UICommandError.UnknownElement, "missing authored ID refusal");
-        Require(ui.TryGetText(_note!, out text) && text == "managed café 樹" && ui.LastCommandError is null, "clear lookup error on text read");
-        Require(
-            !ui.TrySetChecked(_note!, true)
-                && ui.LastCommandError == UICommandError.PropertyNotWritable,
-            "non-checkbox checked refusal");
-        Require(
-            !ui.TrySetBinding(Caption, new UIValue.Color(new(1, 0, 0, 1)))
-                && ui.LastCommandError == UICommandError.WrongValueKind,
-            "wrong binding kind refusal");
-        Require(ui.TrySetClass(_note!, "narrow", false) && ui.LastCommandError is null, "clear authored class width");
+        Require(_replacement!.TextContent == "after recycling", "replacement value survived frame");
+        Require(ui.GetElementById("missing") is null, "missing authored ID returns null");
+        Require(_note!.TextContent == "managed café 樹", "text read after missing lookup");
+        RequireThrows<ArgumentException>(() => _note.Checked = true, "non-checkbox checked refusal");
+        RequireThrows<ArgumentException>(() => ui.SetBinding(Caption, new UIValue.Color(new(1, 0, 0, 1))), "wrong binding kind refusal");
+        Require(_note.ClassList.Remove("narrow"), "clear authored class width");
     }
 
     private static void CheckRestoredLayout()
     {
         var ui = _secondary!;
-        Require(ui.TryGetRect(_note!, out var rect) && rect.Size.X == 180, "authored width restored after frame");
-        Require(ui.TryGetCollectionCount(Rows, out var count) && count == 1, "replacement collection count");
-        Require(_primary!.TryGetText(_primaryNote!, out var text) && text == "authored note", "other document still unchanged");
+        Require(_note!.GetBoundingClientRect().Width == 180, "authored width restored after frame");
+        Require(ui.GetCollectionCount(Rows) == 1, "replacement collection count");
+        Require(_primaryNote!.TextContent == "authored note", "other document still unchanged");
         _primary = null;
         _secondary = null;
     }
