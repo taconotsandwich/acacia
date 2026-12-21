@@ -1,72 +1,164 @@
-//! The graph domains the running Rust editors declare, installed into the
-//! session: each schema as data, and hooks that ask the declaring editor
-//! about connections and validation.
+//! The graph schemas, live adapters, and node preview providers running editor
+//! extensions declare, installed into the editor session.
 
-use crate::session::GraphEditing;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use crate::session::schemas::{GraphChoiceRequest, GraphConnectionProposal, GraphSchemaHookError, GraphSchemaHooks};
 use acacia_editor::session::EditorSession;
-use acacia_graph::{
-    ConnectionDecision, GraphActionOutcome, GraphChoice, GraphContextAction, GraphContextTarget, GraphDiagnostic,
-    GraphDocument, GraphSchema, GraphSubgraphDescriptor, NodeKindDescriptor,
-};
-use serde_json::{Value, json};
-
 use acacia_editor_host::extension_hooks::EditorExtensionHooks;
 use acacia_editor_host::managed_editor::rust_editor::BoundRustEditor;
 use acacia_editor_host::managed_editor::{ExtensionInvocations, ExtensionProvider, RustEditor};
+use acacia_graph::{
+    ConnectionDecision, GraphActionOutcome, GraphChoice, GraphContextAction, GraphContextTarget, GraphDiagnostic,
+    GraphDocument, GraphLiveContext, GraphLiveReading, GraphLiveRecord, GraphLiveRevision, GraphLiveSnapshot,
+    GraphNodePreviewAnswer, GraphNodePreviewPayload, GraphNodePreviewProvider, GraphNodePreviewRequest, GraphSchema,
+    GraphSubgraphDescriptor, NodeKindDescriptor,
+};
+use acacia_inspection::InspectionSnapshot;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use crate::live::DynamicGraphLiveAdapter;
+use crate::session::GraphEditing;
+use crate::session::schemas::{GraphChoiceRequest, GraphConnectionProposal, GraphSchemaHookError, GraphSchemaHooks};
 
 const HOOKS: EditorExtensionHooks = EditorExtensionHooks {
-    install: install_graph_schemas,
-    reset: reset_graph_schemas,
+    install: install_graph_extensions,
+    reset: reset_graph_extensions,
 };
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(HOOKS);
 }
 
-fn reset_graph_schemas(session: &mut EditorSession) {
-    session.graphs_mut().replace_graph_schemas(Vec::new(), None);
+fn reset_graph_extensions(session: &mut EditorSession) {
+    let mut graphs = session.graphs_mut();
+    graphs.replace_graph_schemas(Vec::new(), None);
+    graphs.clear_dynamic_live_adapters();
+    graphs.clear_node_preview_providers();
 }
 
-/// Read the schema of every domain the running `rust` editors declare and
-/// install them with hooks into those editors. Returns why any schema could
-/// not be read.
-fn install_graph_schemas(
+/// Read the graph schemas, live adapters, and node preview providers every
+/// running Rust editor declares and install them into `session`. Returns why
+/// any declared item could not be read.
+fn install_graph_extensions(
     session: &mut EditorSession,
     invocations: &ExtensionInvocations,
     rust: &[RustEditor],
 ) -> Vec<String> {
     let executable: Vec<_> = rust.iter().map(RustEditor::provider).collect();
-    let providers: BTreeMap<String, ExtensionProvider> = invocations
+    let schema_providers: BTreeMap<String, ExtensionProvider> = invocations
         .graph_schemas(&executable)
         .map(|(domain, provider)| (domain.to_owned(), provider))
         .collect();
+    let live_providers: BTreeMap<String, ExtensionProvider> = invocations
+        .graph_live_adapters(&executable)
+        .map(|(domain, provider)| (domain.to_owned(), provider))
+        .collect();
+    let preview_providers: BTreeMap<String, ExtensionProvider> = invocations
+        .graph_node_preview_providers(&executable)
+        .map(|(domain, provider)| (domain.to_owned(), provider))
+        .collect();
+
     let mut schemas = Vec::new();
+    let mut live_adapters: Vec<Arc<dyn DynamicGraphLiveAdapter>> = Vec::new();
+    let mut node_previews: Vec<Arc<dyn GraphNodePreviewProvider>> = Vec::new();
     let mut failures = Vec::new();
-    let mut bound = BTreeMap::new();
+    let mut bound: BTreeMap<ExtensionProvider, Arc<BoundRustEditor>> = BTreeMap::new();
+
     for editor in rust {
         let provider = editor.provider();
-        if !providers.values().any(|owner| *owner == provider) {
+        let owns_schema = schema_providers.values().any(|owner| *owner == provider);
+        let owns_live = live_providers.values().any(|owner| *owner == provider);
+        let owns_preview = preview_providers.values().any(|owner| *owner == provider);
+        if !owns_schema && !owns_live && !owns_preview {
             continue;
         }
-        match read_schemas(editor) {
-            Ok((read, reported)) => {
-                schemas.extend(
-                    read.into_iter()
-                        .filter(|schema| providers.get(schema.domain.key.as_str()) == Some(&provider)),
-                );
-                failures.extend(reported);
-                bound.insert(provider, BoundRustEditor::bind(editor));
+        let editor_handle = Arc::clone(
+            bound
+                .entry(provider)
+                .or_insert_with(|| Arc::new(BoundRustEditor::bind(editor))),
+        );
+
+        if owns_schema {
+            match read_schemas(editor) {
+                Ok((read, reported)) => {
+                    schemas.extend(
+                        read.into_iter()
+                            .filter(|schema| schema_providers.get(schema.domain.key.as_str()) == Some(&provider)),
+                    );
+                    failures.extend(reported);
+                }
+                Err(error) => failures.push(format!("The graph schemas are unavailable: {error}")),
             }
-            Err(error) => failures.push(format!("The graph schemas are unavailable: {error}")),
+        }
+
+        if owns_live {
+            match read_live_adapters(editor) {
+                Ok((read, reported)) => {
+                    for descriptor in read {
+                        if live_providers.get(descriptor.domain.as_str()) == Some(&provider) {
+                            live_adapters.push(Arc::new(RustPluginLiveAdapter {
+                                domain: descriptor.domain,
+                                inspection_domain: descriptor.inspection_domain,
+                                editor: Arc::clone(&editor_handle),
+                            }));
+                        }
+                    }
+                    failures.extend(reported);
+                }
+                Err(error) => failures.push(format!("The graph live adapters are unavailable: {error}")),
+            }
+        }
+
+        if owns_preview {
+            match read_node_preview_providers(editor) {
+                Ok((read, reported)) => {
+                    for descriptor in read {
+                        if preview_providers.get(descriptor.domain.as_str()) == Some(&provider) {
+                            node_previews.push(Arc::new(RustPluginNodePreviewProvider {
+                                domain: descriptor.domain,
+                                editor: Arc::clone(&editor_handle),
+                            }));
+                        }
+                    }
+                    failures.extend(reported);
+                }
+                Err(error) => failures.push(format!("The graph node preview providers are unavailable: {error}")),
+            }
         }
     }
-    let hooks = (!schemas.is_empty())
-        .then(|| Box::new(ExtensionGraphSchemas { providers, rust: bound }) as Box<dyn GraphSchemaHooks + Send>);
-    session.graphs_mut().replace_graph_schemas(schemas, hooks);
+
+    let hooks = (!schemas.is_empty()).then(|| {
+        Box::new(ExtensionGraphSchemas {
+            providers: schema_providers,
+            rust: bound,
+        }) as Box<dyn GraphSchemaHooks + Send>
+    });
+    let mut graphs = session.graphs_mut();
+    graphs.replace_graph_schemas(schemas, hooks);
+    graphs.clear_dynamic_live_adapters();
+    for adapter in live_adapters {
+        graphs.register_live_adapter(adapter);
+    }
+    graphs.clear_node_preview_providers();
+    for provider in node_previews {
+        graphs.register_node_preview_provider(provider);
+    }
     failures
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LiveAdapterEntry {
+    domain: String,
+    inspection_domain: String,
+}
+
+#[derive(Deserialize)]
+struct NodePreviewProviderEntry {
+    domain: String,
 }
 
 fn read_schemas(editor: &RustEditor) -> Result<(Vec<GraphSchema>, Vec<String>), String> {
@@ -78,10 +170,118 @@ fn read_schemas(editor: &RustEditor) -> Result<(Vec<GraphSchema>, Vec<String>), 
     Ok((schemas, failures))
 }
 
+fn read_live_adapters(editor: &RustEditor) -> Result<(Vec<LiveAdapterEntry>, Vec<String>), String> {
+    let reply = editor
+        .call("graphLiveAdapters", Value::Null)
+        .map_err(|error| error.to_string())?;
+    let adapters = serde_json::from_value(reply["adapters"].clone()).map_err(|error| error.to_string())?;
+    let failures = serde_json::from_value(reply["failures"].clone()).map_err(|error| error.to_string())?;
+    Ok((adapters, failures))
+}
+
+fn read_node_preview_providers(editor: &RustEditor) -> Result<(Vec<NodePreviewProviderEntry>, Vec<String>), String> {
+    let reply = editor
+        .call("graphNodePreviewProviders", Value::Null)
+        .map_err(|error| error.to_string())?;
+    let providers = serde_json::from_value(reply["providers"].clone()).map_err(|error| error.to_string())?;
+    let failures = serde_json::from_value(reply["failures"].clone()).map_err(|error| error.to_string())?;
+    Ok((providers, failures))
+}
+
+fn to_live_snapshot(snapshot: &InspectionSnapshot) -> GraphLiveSnapshot {
+    GraphLiveSnapshot {
+        session: snapshot.session.to_string().parse::<Uuid>().unwrap_or(Uuid::nil()),
+        domain: snapshot.domain.clone(),
+        frame: snapshot.frame,
+        records: snapshot
+            .records
+            .iter()
+            .map(|record| GraphLiveRecord {
+                entity: record.identity.entity,
+                graph_revision: record.identity.graph_revision.map(|revision| GraphLiveRevision {
+                    graph: revision.graph,
+                    revision: revision.revision,
+                }),
+                execution: record.identity.execution,
+                source_node: record.identity.source_node,
+                payload: record.payload.clone(),
+            })
+            .collect(),
+    }
+}
+
+struct RustPluginLiveAdapter {
+    domain: String,
+    inspection_domain: String,
+    editor: Arc<BoundRustEditor>,
+}
+
+impl DynamicGraphLiveAdapter for RustPluginLiveAdapter {
+    fn graph_domain(&self) -> &str {
+        &self.domain
+    }
+
+    fn inspection_domain(&self) -> &str {
+        &self.inspection_domain
+    }
+
+    fn map_snapshot(
+        &self,
+        context: &GraphLiveContext<'_>,
+        snapshot: &InspectionSnapshot,
+    ) -> Result<GraphLiveReading, String> {
+        let live_snapshot = to_live_snapshot(snapshot);
+        let reply = self
+            .editor
+            .call(
+                "graphLiveMapSnapshot",
+                json!({
+                    "domain": self.domain,
+                    "assetId": context.asset_id,
+                    "document": context.document,
+                    "snapshot": live_snapshot,
+                }),
+            )
+            .map_err(|error| error.to_string())?;
+        serde_json::from_value(reply).map_err(|error| error.to_string())
+    }
+}
+
+struct RustPluginNodePreviewProvider {
+    domain: String,
+    editor: Arc<BoundRustEditor>,
+}
+
+impl GraphNodePreviewProvider for RustPluginNodePreviewProvider {
+    fn graph_domain(&self) -> &str {
+        &self.domain
+    }
+
+    fn preview(&self, request: &GraphNodePreviewRequest) -> GraphNodePreviewAnswer {
+        let reply = self.editor.call(
+            "graphNodePreview",
+            json!({
+                "domain": self.domain,
+                "request": request,
+            }),
+        );
+        match reply.and_then(|value| {
+            serde_json::from_value::<GraphNodePreviewAnswer>(value)
+                .map_err(acacia_editor_host::managed_editor::RustEditorCallError::DecodeDeclarations)
+        }) {
+            Ok(answer) => answer,
+            Err(_) => GraphNodePreviewAnswer {
+                node: request.node,
+                payload: GraphNodePreviewPayload::Unavailable,
+            },
+        }
+    }
+}
+
 #[derive(Debug)]
 struct ExtensionGraphSchemas {
     providers: BTreeMap<String, ExtensionProvider>,
-    rust: BTreeMap<ExtensionProvider, BoundRustEditor>,
+    rust: BTreeMap<ExtensionProvider, Arc<BoundRustEditor>>,
 }
 
 impl ExtensionGraphSchemas {
@@ -89,6 +289,7 @@ impl ExtensionGraphSchemas {
         self.providers
             .get(domain)
             .and_then(|provider| self.rust.get(provider))
+            .map(Arc::as_ref)
             .ok_or_else(|| GraphSchemaHookError::DomainUnavailable {
                 domain: domain.to_owned(),
             })

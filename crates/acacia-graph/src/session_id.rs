@@ -10,6 +10,8 @@ use uuid::Uuid;
 pub struct GraphSessionId(Uuid);
 
 impl GraphSessionId {
+    pub const NIL: Self = Self(Uuid::nil());
+
     pub fn new() -> Self {
         Self(Uuid::new_v4())
     }
@@ -20,6 +22,10 @@ impl GraphSessionId {
 
     pub const fn as_uuid(self) -> Uuid {
         self.0
+    }
+
+    pub const fn is_nil(self) -> bool {
+        self.0.is_nil()
     }
 }
 

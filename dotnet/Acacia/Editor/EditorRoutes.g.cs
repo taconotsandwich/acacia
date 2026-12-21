@@ -191,6 +191,7 @@ internal static class EditorRoutes
     internal const string AUTHORING_GRAPH_OPEN_NEW = "Acacia.Editor.Authoring.Graph.OpenNew";
     internal const string AUTHORING_GRAPH_LIST_SESSIONS = "Acacia.Editor.Authoring.Graph.ListSessions";
     internal const string AUTHORING_GRAPH_SET_ACTIVE_SESSION = "Acacia.Editor.Authoring.Graph.SetActiveSession";
+    internal const string AUTHORING_GRAPH_EMBED_IN_WINDOW = "Acacia.Editor.Authoring.Graph.EmbedInWindow";
     internal const string AUTHORING_GRAPH_RELOAD = "Acacia.Editor.Authoring.Graph.Reload";
     internal const string AUTHORING_GRAPH_CLOSE = "Acacia.Editor.Authoring.Graph.Close";
     internal const string AUTHORING_GRAPH_SNAPSHOT = "Acacia.Editor.Authoring.Graph.Snapshot";

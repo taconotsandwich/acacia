@@ -9,8 +9,9 @@ use acacia_script_manifest::editor::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration, ComponentEditorDeclaration,
     ComponentTypeDeclaration, DeclarationLevel, EDITOR_HOOK_KINDS, EditorHookDeclaration, EditorOverlayDeclaration,
     EditorSettingsPageDeclaration, EditorToolDeclaration, EditorWindowDeclaration, GizmoDrawerDeclaration,
-    GraphSchemaDeclaration, ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
-    NodeCreationDeclaration, ShortcutDeclaration,
+    GraphLiveAdapterDeclaration, GraphNodePreviewProviderDeclaration, GraphSchemaDeclaration,
+    ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration,
+    ShortcutDeclaration,
 };
 use alloc::borrow::Cow;
 
@@ -99,6 +100,18 @@ pub fn declarations_from(entries: &[EditorDeclaration], level: DeclarationLevel)
                     domain: schema.domain.to_string(),
                 });
             }
+            EditorDeclarationKind::GraphLiveAdapter(adapter) => {
+                document.graph_live_adapters.push(GraphLiveAdapterDeclaration {
+                    domain: adapter.domain.to_string(),
+                });
+            }
+            EditorDeclarationKind::GraphNodePreviewProvider(provider) => {
+                document
+                    .graph_node_preview_providers
+                    .push(GraphNodePreviewProviderDeclaration {
+                        domain: provider.domain.to_string(),
+                    });
+            }
         }
     }
 
@@ -142,6 +155,8 @@ fn ordering_key(entry: &EditorDeclaration) -> (u8, Cow<'static, str>, &'static s
         EditorDeclarationKind::SettingsPage(page) => (14, page.path, ""),
         EditorDeclarationKind::FieldDrawer(drawer) => (15, drawer.attribute, drawer.drawer_type),
         EditorDeclarationKind::GraphSchema(schema) => (16, schema.domain, ""),
+        EditorDeclarationKind::GraphLiveAdapter(adapter) => (18, adapter.domain, ""),
+        EditorDeclarationKind::GraphNodePreviewProvider(provider) => (19, provider.domain, ""),
     };
     let primary = match entry.kind {
         EditorDeclarationKind::FieldDrawer(drawer) => {

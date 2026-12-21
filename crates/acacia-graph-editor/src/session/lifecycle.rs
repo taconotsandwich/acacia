@@ -26,6 +26,11 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
             .collect()
     }
 
+    /// Identifier of the graph session embedded in `window_id`, if any.
+    pub fn embedded_session_for_window(&self, window_id: &str) -> Option<GraphSessionId> {
+        self.graph().embedded_windows.get(window_id).copied()
+    }
+
     /// Snapshot one open graph session by id, or `None` if `session_id` is not
     /// open.
     pub fn snapshot_for_session(&self, session_id: GraphSessionId) -> Option<GraphEditorSnapshot> {
@@ -159,6 +164,33 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         self.graph_mut().active = Some(session_id);
         EditorCommandResult::succeeded(
             format!("Activated Graph session {session_id}."),
+            "graph",
+            GRAPH_REFRESH_HINTS.to_vec(),
+        )
+    }
+
+    /// Bind an open graph session to an editor window id and make it active.
+    pub fn embed_session_in_window(&mut self, session_id: GraphSessionId, window_id: &str) -> EditorCommandResult {
+        let trimmed = window_id.trim();
+        if trimmed.is_empty() || trimmed != window_id {
+            return self.report_graph_error(
+                "Embed Graph session failed",
+                GraphAuthoringError::InvalidEdit(
+                    "window id must be non-empty without surrounding whitespace".to_string(),
+                ),
+            );
+        }
+        if !self.graph().sessions.contains_key(&session_id) {
+            return self.report_graph_error(
+                "Embed Graph session failed",
+                GraphAuthoringError::UnknownSession(session_id),
+            );
+        }
+        let domain = self.graph_mut();
+        domain.embedded_windows.insert(window_id.to_owned(), session_id);
+        domain.active = Some(session_id);
+        EditorCommandResult::succeeded(
+            format!("Embedded Graph session {session_id} in window {window_id}."),
             "graph",
             GRAPH_REFRESH_HINTS.to_vec(),
         )
@@ -301,6 +333,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         let domain = self.graph_mut();
         domain.debug_targets.remove(&session_id);
         domain.last_live_sessions.remove(&session_id);
+        domain.embedded_windows.retain(|_, embedded| *embedded != session_id);
         let Some(session) = domain.sessions.remove(&session_id) else {
             return false;
         };

@@ -46,3 +46,27 @@ pub use acacia_script_host::ctx::PersistenceRegistry;
 pub use acacia_script_host::editor::EditorToolDescriptor;
 #[cfg(feature = "plugin")]
 pub use acacia_tree::TreeObject;
+
+#[cfg(feature = "graph")]
+pub use crate::{
+    GraphContextActionExecution, GraphEditOutcome, GraphEditor, GraphEditorError, GraphEditorSnapshot,
+    GraphImportState, GraphNodeCreateOption, GraphSessionHandle, GraphSessionSummary, GraphViewState,
+    graph_live_adapter, graph_node_preview_provider, graph_schema,
+};
+#[cfg(feature = "graph")]
+pub use acacia_core::{DiagnosticSeverity, PortCapacity, PortDirection, VariableScope};
+#[cfg(feature = "graph")]
+pub use acacia_graph::{
+    ConnectionDecision, ConnectionEnd, DescriptorId, DescriptorKey, DescriptorRef, DynamicPortPolicy, EdgeId,
+    EdgeKindDescriptor, GraphActionError, GraphActionOutcome, GraphAssetValue, GraphCapabilities, GraphChoice,
+    GraphCommand, GraphContextAction, GraphContextTarget, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge,
+    GraphEdgeLiveState, GraphElementId, GraphEndpoint, GraphFragment, GraphGroup, GraphId, GraphListValue,
+    GraphLiveAdapter, GraphLiveContext, GraphLiveReading, GraphLiveRecord, GraphLiveRevision, GraphLiveSnapshot,
+    GraphLiveState, GraphLiveStatus, GraphLiveTarget, GraphLiveTargetReading, GraphMapValue, GraphNode,
+    GraphNodeLiveState, GraphNodePreviewAnswer, GraphNodePreviewMode, GraphNodePreviewPayload,
+    GraphNodePreviewProvider, GraphNodePreviewRequest, GraphNodePreviewSpec, GraphNote, GraphPointSurface, GraphPort,
+    GraphQuickFix, GraphSchema, GraphSchemaProvider, GraphSessionId, GraphSubgraphDescriptor, GraphSubgraphPort,
+    GraphSubgraphSpec, GraphTemplate, GraphTypeDescriptor, GraphValue, GraphVariable, GroupId, NodeCapabilities,
+    NodeId, NodeKindDescriptor, NoteId, PortDescriptor, PortFlags, PortId, PortOrientation, PropertyChoice,
+    PropertyChoiceSource, PropertyDescriptor, TransactionId, VariableId, VariableTypeDescriptor,
+};

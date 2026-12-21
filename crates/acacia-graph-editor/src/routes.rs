@@ -115,6 +115,32 @@ acacia_editor_protocol::route_group! {
         ],
         notes: ["Changing the active session never modifies any authored Graph."],
     }
+    AUTHORING_GRAPH_EMBED_IN_WINDOW => EmbedInWindow {
+        api: "Acacia.Editor.Authoring.Graph.EmbedInWindow",
+        kind: CommandValue,
+        binding: acacia_editor_protocol::routes::RouteBinding::Host(
+            acacia_editor_protocol::routes::HostRoute::Package(
+                acacia_editor_protocol::routes::PackageRoute {
+                    package: "acacia-graph",
+                    operation: "EmbedInWindow",
+                },
+            ),
+        ),
+        description: "Bind an open editor Graph session to a custom editor window and make it active.",
+        arguments: [
+            ("session", "string", true, "Open graph session UUID to embed."),
+            ("window", "string", true, "Target editor window id."),
+        ],
+        result: "Graph snapshot object with sessionId",
+        requirements: [
+            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-graph"),
+        ],
+        refresh: [
+            acacia_editor_protocol::routes::RefreshTarget::Graph,
+            acacia_editor_protocol::routes::RefreshTarget::Dock,
+        ],
+        notes: ["Window embedding is transient editor state and never modifies the authored Graph."],
+    }
     AUTHORING_GRAPH_RELOAD => Reload {
         api: "Acacia.Editor.Authoring.Graph.Reload",
         kind: CommandValue,

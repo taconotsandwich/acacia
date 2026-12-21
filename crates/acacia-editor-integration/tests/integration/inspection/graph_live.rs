@@ -34,10 +34,10 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_editor_runtime::{ControlledClock, RuntimePlayBackend};
 use acacia_graph::{
     DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompiler,
-    GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphListValue, GraphMapValue, GraphNode, GraphPort, GraphSchema,
-    GraphSchemaProvider, GraphSourceDocument, GraphTargetProfile, GraphValue, NodeId, PortId, descriptor,
+    GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphListValue, GraphLiveStatus, GraphMapValue, GraphNode,
+    GraphPort, GraphSchema, GraphSchemaProvider, GraphSourceDocument, GraphTargetProfile, GraphValue, NodeId, PortId,
+    STALE_GRAPH_MESSAGE, descriptor,
 };
-use acacia_graph_editor::live::{GraphLiveStatus, STALE_GRAPH_MESSAGE};
 use acacia_graph_editor::routes::api;
 use acacia_graph_editor::session::GraphEditing;
 use acacia_inspection::{

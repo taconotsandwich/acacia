@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 229,
-  "registeredRouteCount": 229,
+  "describedRouteCount": 230,
+  "registeredRouteCount": 230,
   "replay": {
     "entryCount": 7,
     "formatVersion": 0,
@@ -4194,6 +4194,33 @@ expression: value
       "refresh": [
         "graph",
         "inspector"
+      ],
+      "requirements": [
+        "acacia-graph"
+      ],
+      "result": "Graph snapshot object with sessionId",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.Authoring.Graph.EmbedInWindow",
+      "arguments": [
+        {
+          "name": "session",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "window",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "graph",
+        "dock"
       ],
       "requirements": [
         "acacia-graph"

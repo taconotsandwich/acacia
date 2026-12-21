@@ -15,14 +15,6 @@ fn choose_debug_target_prefers_pin_then_hierarchy_then_first() {
     assert_eq!(choose_debug_target(&[], Some(a), &[a]), None);
 }
 
-#[test]
-fn status_names_match_wire_spelling() {
-    assert_eq!(GraphLiveStatus::Inactive.as_str(), "inactive");
-    assert_eq!(GraphLiveStatus::Active.as_str(), "active");
-    assert_eq!(GraphLiveStatus::Succeeded.as_str(), "succeeded");
-    assert_eq!(GraphLiveStatus::Failed.as_str(), "failed");
-}
-
 struct OwnedLiveAdapter {
     domain: String,
     inspection: String,

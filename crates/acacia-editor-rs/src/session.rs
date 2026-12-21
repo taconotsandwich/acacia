@@ -188,6 +188,14 @@ impl EditorPluginSession {
             }
             #[cfg(feature = "graph")]
             "graphSearchEntries" => crate::graph_schemas::search_entries(self.context.plugins(), arguments),
+            #[cfg(feature = "graph")]
+            "graphLiveAdapters" => Ok(crate::graph_schemas::live_adapters(self.context.plugins())),
+            #[cfg(feature = "graph")]
+            "graphLiveMapSnapshot" => crate::graph_schemas::live_map_snapshot(self.context.plugins(), arguments),
+            #[cfg(feature = "graph")]
+            "graphNodePreviewProviders" => Ok(crate::graph_schemas::node_preview_providers(self.context.plugins())),
+            #[cfg(feature = "graph")]
+            "graphNodePreview" => crate::graph_schemas::node_preview(self.context.plugins(), arguments),
             "hooks" => Ok(serde_json::json!(
                 self.run_hooks(
                     arguments

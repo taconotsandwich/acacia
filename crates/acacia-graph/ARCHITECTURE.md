@@ -15,9 +15,11 @@ Package: `acacia-graph`. Zone: runtime.
 - Owns the editing model: `GraphCommand`, `GraphTransaction`, the change
   sets editors redraw from, and core validation.
 - Defines the contracts a domain implements: `GraphSchemaProvider` (what
-  authors see, extra rules, connection policy) and `GraphCompiler` (graph
-  to runtime bytes). Domains live elsewhere: `acacia-animation3d`,
-  `acacia-behavior`, `acacia-shader`, `acacia-audio-source-graph`.
+  authors see, extra rules, connection policy), `GraphLiveAdapter` (live
+  runtime overlay mapping), `GraphNodePreviewProvider` (inline node
+  previews) and `GraphCompiler` (graph to runtime bytes). Domains live
+  elsewhere: `acacia-animation3d`, `acacia-behavior`, `acacia-shader`,
+  `acacia-audio-source-graph`.
 - Depends on no runtime, scripting, bindgen, editor, import or UI crate
   (`acacia-dev-policy` `dependency_contract::boundaries`).
 
@@ -31,6 +33,7 @@ Package: `acacia-graph`. Zone: runtime.
 | `validation`, `diagnostics` | `validate_core` and `validate_core_result`; `GraphDiagnostic` codes and `GraphQuickFix` |
 | `source` | `GraphSourceDocument`: original bytes, `toml_edit` syntax, `GraphSourceIndex` spans; `GraphSourceEdit` splices; `apply_document_change` (`src/source/splices.rs`, `src/source/empty_arrays.rs`) |
 | `clipboard` | `GraphFragment` under `GRAPH_CLIPBOARD_MIME`, cut from a selection and pasted back |
+| `session_id`, `live`, `preview` | `GraphSessionId` open-session handle; live-state overlay types (`GraphLiveState`, `GraphLiveStatus`, `GraphNodeLiveState`, `GraphEdgeLiveState`, `GraphLiveSnapshot`, `GraphLiveReading`) and plugin `GraphLiveAdapter`; inline node preview types (`GraphNodePreviewRequest`, `GraphNodePreviewPayload`, `GraphNodePreviewAnswer`) and `GraphNodePreviewProvider` |
 | `compiler` | `GraphCompiler`, `GraphCompileContext` (target, asset resolver, dependencies, diagnostics), `GraphCompileOutput`, `GraphCompilerRegistry` |
 
 ## Key types
@@ -104,8 +107,8 @@ Package: `acacia-graph`. Zone: runtime.
   (with `proptest`), transactions (hierarchy, paste), compiler contracts,
   source round-trips and splices. Fixtures
   in `tests/fixtures/` (`minimal`, `rich`, `unknown`, `corrupt`).
-- `src/tests/ids`, `src/tests/change`, `src/tests/schema` and
-  `src/tests/action` are unit tests.
+- `src/tests/ids`, `src/tests/change`, `src/tests/schema`, `src/tests/action`,
+  `src/tests/live` and `src/tests/preview` are unit tests.
 - Steps: `breadth.acacia-graph`.
 
 ## Entry points

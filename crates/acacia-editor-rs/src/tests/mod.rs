@@ -214,6 +214,8 @@ mod curve;
 mod gizmos;
 #[cfg(feature = "graph")]
 mod graph_schemas;
+#[cfg(feature = "graph")]
+mod graphs;
 mod input;
 mod linked;
 mod presentation_writes;

@@ -1,10 +1,10 @@
 use crate::graph_projection::{GraphProjection, GraphPropertyProjection};
-use crate::live::{GraphLiveStatus, GraphNodeLiveState};
 use acacia_core::{PortDirection, Rect};
 use acacia_editor::{
     presentation::inspector::{ArrayActions, asset_reference_label},
     state::AssetEntry,
 };
+use acacia_graph::{GraphLiveStatus, GraphNodeLiveState};
 use acacia_ui_mount::dom::UICollectionRow;
 
 pub(super) struct Item {

@@ -8,7 +8,7 @@ use super::*;
 /// surface the contract claims to cover. `the_pinned_document_covers_every_field`
 /// fails the moment the struct and the list disagree, so a renamed, dropped,
 /// added or reordered field cannot slip past the snapshots unnoticed.
-const DOCUMENT_FIELDS: [&str; 19] = [
+const DOCUMENT_FIELDS: [&str; 21] = [
     "agenticTools",
     "windows",
     "commands",
@@ -27,6 +27,8 @@ const DOCUMENT_FIELDS: [&str; 19] = [
     "gizmos",
     "settingsPages",
     "graphSchemas",
+    "graphLiveAdapters",
+    "graphNodePreviewProviders",
     "loadedPluginAssemblies",
 ];
 
@@ -89,6 +91,12 @@ fn sorted_document(document: &ManagedEditorDeclarations) -> ManagedEditorDeclara
         .sort_by(|left, right| left.path.cmp(&right.path));
     document
         .graph_schemas
+        .sort_by(|left, right| left.domain.cmp(&right.domain));
+    document
+        .graph_live_adapters
+        .sort_by(|left, right| left.domain.cmp(&right.domain));
+    document
+        .graph_node_preview_providers
         .sort_by(|left, right| left.domain.cmp(&right.domain));
     document.loaded_plugin_assemblies.sort();
     document

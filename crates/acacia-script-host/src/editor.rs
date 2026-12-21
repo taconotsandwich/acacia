@@ -100,6 +100,10 @@ pub enum EditorDeclarationKind {
     SettingsPage(EditorSettingsPage),
     /// The schema of a graph domain.
     GraphSchema(EditorGraphSchema),
+    /// A live runtime overlay adapter for a graph domain.
+    GraphLiveAdapter(EditorGraphLiveAdapter),
+    /// An inline node preview provider for a graph domain.
+    GraphNodePreviewProvider(EditorGraphNodePreviewProvider),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -364,6 +368,20 @@ pub struct EditorSettingsPage {
 /// provides.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EditorGraphSchema {
+    /// The domain's descriptor key, as in `acacia.shader`.
+    pub domain: &'static str,
+}
+
+/// A graph domain whose live runtime overlay adapter a plugin provides.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorGraphLiveAdapter {
+    /// The domain's descriptor key, as in `acacia.shader`.
+    pub domain: &'static str,
+}
+
+/// A graph domain whose inline node preview provider a plugin provides.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorGraphNodePreviewProvider {
     /// The domain's descriptor key, as in `acacia.shader`.
     pub domain: &'static str,
 }

@@ -1,0 +1,7 @@
+error: #[graph_node_preview_provider] takes the graph domain's descriptor key, as in #[graph_node_preview_provider("acacia.shader")]
+ --> tests/fixtures/graph_node_preview_provider_without_domain.rs:6:1
+  |
+6 | #[graph_node_preview_provider]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the attribute macro `graph_node_preview_provider` (in Nightly builds, run with -Z macro-backtrace for more info)

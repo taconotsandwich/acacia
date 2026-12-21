@@ -1,4 +1,3 @@
-use crate::GraphSessionId;
 use crate::graph_authoring::GraphAuthoringError;
 use crate::routes::GraphRoute;
 use crate::session::GraphEditing;
@@ -15,6 +14,7 @@ use acacia_editor::{
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::PackageRoute,
 };
+use acacia_graph::GraphSessionId;
 
 mod encoding;
 use encoding::{
@@ -55,6 +55,7 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
         GraphRoute::OpenNew => session.graph_open_new_route(request),
         GraphRoute::ListSessions => session.graph_list_sessions_route(),
         GraphRoute::SetActiveSession => session.graph_set_active_session_route(request),
+        GraphRoute::EmbedInWindow => session.graph_embed_in_window_route(request),
         GraphRoute::Reload => session.graph_reload_route(request),
         GraphRoute::Close => session.graph_close_route(request),
         GraphRoute::Snapshot => session.graph_snapshot_route(request),
@@ -88,6 +89,7 @@ trait GraphRoutes {
     fn graph_open_new_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
     fn graph_list_sessions_route(&self) -> EditorHostResponse;
     fn graph_set_active_session_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+    fn graph_embed_in_window_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
     fn graph_find_document_route(&self, request: &EditorHostRequest) -> EditorHostResponse;
     fn graph_reveal_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
     fn graph_reload_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
@@ -212,6 +214,19 @@ impl GraphRoutes for EditorSession {
             Err(response) => return response,
         };
         let result = self.graphs_mut().set_active_session(session_id);
+        self.graph_snapshot_command_response(Some(session_id), result)
+    }
+
+    fn graph_embed_in_window_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let session_id = match required_session_arg(request) {
+            Ok(session_id) => session_id,
+            Err(response) => return response,
+        };
+        let window_id = match string_arg(request, "window") {
+            Ok(window_id) => window_id,
+            Err(response) => return response,
+        };
+        let result = self.graphs_mut().embed_session_in_window(session_id, &window_id);
         self.graph_snapshot_command_response(Some(session_id), result)
     }
 

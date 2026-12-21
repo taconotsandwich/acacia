@@ -336,10 +336,10 @@ impl Graph {
             }
             if live_active && item.key.starts_with("node:") {
                 let status_class = match item.live_status {
-                    Some(crate::live::GraphLiveStatus::Active) => "live-active",
-                    Some(crate::live::GraphLiveStatus::Succeeded) => "live-succeeded",
-                    Some(crate::live::GraphLiveStatus::Failed) => "live-failed",
-                    Some(crate::live::GraphLiveStatus::Inactive) | None => "live-inactive",
+                    Some(acacia_graph::GraphLiveStatus::Active) => "live-active",
+                    Some(acacia_graph::GraphLiveStatus::Succeeded) => "live-succeeded",
+                    Some(acacia_graph::GraphLiveStatus::Failed) => "live-failed",
+                    Some(acacia_graph::GraphLiveStatus::Inactive) | None => "live-inactive",
                 };
                 classes.push(status_class);
                 if live_stale {

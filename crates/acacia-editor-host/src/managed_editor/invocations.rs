@@ -53,6 +53,8 @@ pub struct ExtensionInvocations {
     settings_pages: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
     field_drawers: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
     graph_schemas: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
+    graph_live_adapters: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
+    graph_node_preview_providers: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
     asset_preview_providers: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
 }
 
@@ -101,6 +103,16 @@ impl LoadedEditorDeclarations {
         for schema in &document.graph_schemas {
             insert(&mut invocations.graph_schemas, &schema.domain, Ok(provider));
         }
+        for adapter in &document.graph_live_adapters {
+            insert(&mut invocations.graph_live_adapters, &adapter.domain, Ok(provider));
+        }
+        for preview in &document.graph_node_preview_providers {
+            insert(
+                &mut invocations.graph_node_preview_providers,
+                &preview.domain,
+                Ok(provider),
+            );
+        }
         for preview in &document.asset_preview_providers {
             insert(&mut invocations.asset_preview_providers, &preview.id, Ok(provider));
         }
@@ -146,6 +158,12 @@ impl LoadedEditorDeclarations {
         }
         for (domain, provider) in other.invocations.graph_schemas {
             insert(&mut self.invocations.graph_schemas, &domain, provider);
+        }
+        for (domain, provider) in other.invocations.graph_live_adapters {
+            insert(&mut self.invocations.graph_live_adapters, &domain, provider);
+        }
+        for (domain, provider) in other.invocations.graph_node_preview_providers {
+            insert(&mut self.invocations.graph_node_preview_providers, &domain, provider);
         }
         for (id, provider) in other.invocations.asset_preview_providers {
             insert(&mut self.invocations.asset_preview_providers, &id, provider);
@@ -275,6 +293,28 @@ impl ExtensionInvocations {
         executable: &'a [ExtensionProvider],
     ) -> impl Iterator<Item = (&'a str, ExtensionProvider)> {
         self.graph_schemas
+            .iter()
+            .filter(move |(_, provider)| runs(provider, executable))
+            .filter_map(|(domain, provider)| Some((domain.as_str(), *provider.as_ref().ok()?)))
+    }
+
+    /// The graph live-adapter domains whose provider can run, with that provider.
+    pub fn graph_live_adapters<'a>(
+        &'a self,
+        executable: &'a [ExtensionProvider],
+    ) -> impl Iterator<Item = (&'a str, ExtensionProvider)> {
+        self.graph_live_adapters
+            .iter()
+            .filter(move |(_, provider)| runs(provider, executable))
+            .filter_map(|(domain, provider)| Some((domain.as_str(), *provider.as_ref().ok()?)))
+    }
+
+    /// The graph node-preview-provider domains whose provider can run, with that provider.
+    pub fn graph_node_preview_providers<'a>(
+        &'a self,
+        executable: &'a [ExtensionProvider],
+    ) -> impl Iterator<Item = (&'a str, ExtensionProvider)> {
+        self.graph_node_preview_providers
             .iter()
             .filter(move |(_, provider)| runs(provider, executable))
             .filter_map(|(domain, provider)| Some((domain.as_str(), *provider.as_ref().ok()?)))

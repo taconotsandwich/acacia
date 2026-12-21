@@ -133,6 +133,18 @@ fn declaration_identities(
                 .iter()
                 .map(|entry| ("graph schema", Cow::Borrowed(entry.domain.as_str()))),
         )
+        .chain(
+            declarations
+                .graph_live_adapters
+                .iter()
+                .map(|entry| ("graph live adapter", Cow::Borrowed(entry.domain.as_str()))),
+        )
+        .chain(
+            declarations
+                .graph_node_preview_providers
+                .iter()
+                .map(|entry| ("graph node preview provider", Cow::Borrowed(entry.domain.as_str()))),
+        )
 }
 
 /// Two spellings of one chord are one chord, and the same chord in two

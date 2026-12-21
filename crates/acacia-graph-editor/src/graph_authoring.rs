@@ -9,11 +9,10 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::GraphSessionId;
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphCommandOutcome, GraphDiagnostic, GraphDocument, GraphElementId, GraphId, GraphSchema, GraphSourceDocument,
-    GraphSourceError, NodeId,
+    GraphCommandOutcome, GraphDiagnostic, GraphDocument, GraphElementId, GraphId, GraphSchema, GraphSessionId,
+    GraphSourceDocument, GraphSourceError, NodeId,
 };
 
 use acacia_editor::EditorTransactionId;

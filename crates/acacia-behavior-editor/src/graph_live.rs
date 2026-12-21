@@ -6,11 +6,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_behavior::authoring::{BEHAVIOR_GRAPH_DOMAIN_KEY, BehaviorGraphDescriptorKeys as Keys, authored_revision};
 use acacia_behavior::inspection::{BEHAVIOR_INSPECTION_DOMAIN, BEHAVIOR_RECORD_PAYLOAD, BehaviorRecord};
 use acacia_binary::typed_payload;
-use acacia_graph::{EdgeId, GraphDocument, GraphValue, NodeId};
-use acacia_graph_editor::live::{
-    GRAPH_LIVE_ADAPTERS, GraphEdgeLiveState, GraphLiveAdapter, GraphLiveContext, GraphLiveReading, GraphLiveStatus,
-    GraphLiveTargetReading, GraphNodeLiveState, STALE_GRAPH_MESSAGE,
+use acacia_graph::{
+    EdgeId, GraphDocument, GraphEdgeLiveState, GraphLiveContext, GraphLiveReading, GraphLiveStatus,
+    GraphLiveTargetReading, GraphNodeLiveState, GraphValue, NodeId, STALE_GRAPH_MESSAGE,
 };
+use acacia_graph_editor::live::{GRAPH_LIVE_ADAPTERS, GraphLiveAdapter};
 use acacia_inspection::InspectionSnapshot;
 use uuid::Uuid;
 

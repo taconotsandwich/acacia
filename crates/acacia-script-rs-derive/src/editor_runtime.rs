@@ -3,7 +3,7 @@ use quote::quote;
 use syn::{Expr, ItemImpl, parse::Parser};
 
 use crate::editor::{Args, declaration, named_argument, string_value};
-use crate::paths::SCRIPT_API;
+use crate::paths::{EDITOR_API, SCRIPT_API};
 use crate::syn_ext::{expand_keeping_item, non_empty_trimmed_str_lit, order_value, parse_concrete_impl};
 
 pub fn tool(attr: TokenStream, item: TokenStream) -> TokenStream {
@@ -113,33 +113,98 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
 
 pub fn graph_schema(attr: TokenStream, item: TokenStream) -> TokenStream {
     expand_keeping_item(&item, || {
-        let registration = graph_schema_registration(attr, &item)?;
+        let registration = graph_domain_registration(
+            attr,
+            &item,
+            GraphDomainSpec {
+                trait_name: "GraphSchemaProvider",
+                usage_error: "#[graph_schema] takes the graph domain's descriptor key, as in #[graph_schema(\"acacia.shader\")]",
+                decl_variant: quote!(GraphSchema),
+                decl_struct: quote!(EditorGraphSchema),
+                slice_name: quote!(EDITOR_GRAPH_SCHEMAS),
+                factory_name: quote!(GraphSchemaFactory),
+            },
+        )?;
         Ok(quote!(#item #registration))
     })
 }
 
-fn graph_schema_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStream> {
-    let input = implementation(item, "GraphSchemaProvider")?;
+pub fn graph_live_adapter(attr: TokenStream, item: TokenStream) -> TokenStream {
+    expand_keeping_item(&item, || {
+        let registration = graph_domain_registration(
+            attr,
+            &item,
+            GraphDomainSpec {
+                trait_name: "GraphLiveAdapter",
+                usage_error: concat!(
+                    "#[graph_live_adapter] takes the graph domain's descriptor key, ",
+                    "as in #[graph_live_adapter(\"acacia.shader\")]",
+                ),
+                decl_variant: quote!(GraphLiveAdapter),
+                decl_struct: quote!(EditorGraphLiveAdapter),
+                slice_name: quote!(EDITOR_GRAPH_LIVE_ADAPTERS),
+                factory_name: quote!(GraphLiveAdapterFactory),
+            },
+        )?;
+        Ok(quote!(#item #registration))
+    })
+}
+
+pub fn graph_node_preview_provider(attr: TokenStream, item: TokenStream) -> TokenStream {
+    expand_keeping_item(&item, || {
+        let registration = graph_domain_registration(
+            attr,
+            &item,
+            GraphDomainSpec {
+                trait_name: "GraphNodePreviewProvider",
+                usage_error: concat!(
+                    "#[graph_node_preview_provider] takes the graph domain's descriptor key, ",
+                    "as in #[graph_node_preview_provider(\"acacia.shader\")]",
+                ),
+                decl_variant: quote!(GraphNodePreviewProvider),
+                decl_struct: quote!(EditorGraphNodePreviewProvider),
+                slice_name: quote!(EDITOR_GRAPH_NODE_PREVIEW_PROVIDERS),
+                factory_name: quote!(GraphNodePreviewProviderFactory),
+            },
+        )?;
+        Ok(quote!(#item #registration))
+    })
+}
+
+struct GraphDomainSpec {
+    trait_name: &'static str,
+    usage_error: &'static str,
+    decl_variant: TokenStream,
+    decl_struct: TokenStream,
+    slice_name: TokenStream,
+    factory_name: TokenStream,
+}
+
+fn graph_domain_registration(attr: TokenStream, item: &TokenStream, spec: GraphDomainSpec) -> syn::Result<TokenStream> {
+    let input = implementation(item, spec.trait_name)?;
     let ty = &input.self_ty;
     let mut args = Args::parse_terminated.parse2(attr.clone())?.into_iter();
     let domain = match (args.next().as_ref().and_then(non_empty_trimmed_str_lit), args.next()) {
         (Some(domain), None) => domain,
-        _ => {
-            return Err(syn::Error::new_spanned(
-                attr,
-                "#[graph_schema] takes the graph domain's descriptor key, as in #[graph_schema(\"acacia.shader\")]",
-            ));
-        }
+        _ => return Err(syn::Error::new_spanned(attr, spec.usage_error)),
     };
-    let data = declaration(quote! {
-        GraphSchema(#SCRIPT_API::EditorGraphSchema { domain: #domain })
-    });
+    let decl_variant = spec.decl_variant;
+    let decl_struct = spec.decl_struct;
+    let slice_name = spec.slice_name;
+    let factory_name = spec.factory_name;
     Ok(quote! {
-        #data
         const _: () = {
-            #[#SCRIPT_API::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_GRAPH_SCHEMAS)]
-            #[linkme(crate = #SCRIPT_API::linkme)]
-            static FACTORY: ::acacia_editor_rs::__private::GraphSchemaFactory = ::acacia_editor_rs::__private::GraphSchemaFactory {
+            #[#EDITOR_API::linkme::distributed_slice(#EDITOR_API::EDITOR_DECLARATIONS)]
+            #[linkme(crate = #EDITOR_API::linkme)]
+            static DECLARATION: #EDITOR_API::EditorDeclaration = #EDITOR_API::EditorDeclaration {
+                plugin: ::core::env!("CARGO_CRATE_NAME"),
+                kind: #EDITOR_API::EditorDeclarationKind::#decl_variant(#EDITOR_API::#decl_struct { domain: #domain }),
+            };
+        };
+        const _: () = {
+            #[#EDITOR_API::linkme::distributed_slice(#EDITOR_API::#slice_name)]
+            #[linkme(crate = #EDITOR_API::linkme)]
+            static FACTORY: #EDITOR_API::#factory_name = #EDITOR_API::#factory_name {
                 domain: #domain, plugin: ::core::env!("CARGO_CRATE_NAME"),
                 create: || ::std::boxed::Box::new(<#ty as ::core::default::Default>::default()),
             };

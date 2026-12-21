@@ -197,6 +197,12 @@ pub enum EditorSessionError {
     GraphSchemaNotFound {
         domain: String,
     },
+    GraphLiveAdapterNotFound {
+        domain: String,
+    },
+    GraphNodePreviewProviderNotFound {
+        domain: String,
+    },
     PanelFailures(JoinedFailuresError),
     PanelNoGui {
         kind: &'static str,
@@ -253,6 +259,12 @@ impl fmt::Display for EditorSessionError {
             Self::GraphPortNotFound { port } => write!(f, "The graph has no port {port}"),
             Self::GraphSchemaNotFound { domain } => {
                 write!(f, "No graph schema provides the domain '{domain}'")
+            }
+            Self::GraphLiveAdapterNotFound { domain } => {
+                write!(f, "No graph live adapter handles the domain '{domain}'")
+            }
+            Self::GraphNodePreviewProviderNotFound { domain } => {
+                write!(f, "No graph node preview provider handles the domain '{domain}'")
             }
             Self::PanelFailures(error) => fmt::Display::fmt(error, f),
             Self::PanelNoGui { kind } => write!(f, "The {kind} has no GUI"),

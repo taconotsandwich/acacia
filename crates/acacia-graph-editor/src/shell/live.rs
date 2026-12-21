@@ -15,7 +15,9 @@ use acacia_ui_mount::{
     engine::show_modal_at,
 };
 
-use crate::live::{GraphLiveState, STALE_GRAPH_MESSAGE, has_live_adapter};
+use acacia_graph::{GraphLiveState, STALE_GRAPH_MESSAGE};
+
+use crate::live::has_live_adapter;
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 
@@ -61,10 +63,9 @@ impl Live {
         let graph_panel = snapshot.snapshot.graph_panel();
         let eligible = visible
             && graph_panel.live_inspection_active
-            && graph_panel
-                .graph_editor
-                .as_ref()
-                .is_some_and(|graph| has_live_adapter(graph.document.domain.key.as_str()));
+            && graph_panel.graph_editor.as_ref().is_some_and(|graph| {
+                graph_panel.live_adapter_available || has_live_adapter(graph.document.domain.key.as_str())
+            });
 
         if eligible {
             let became_eligible = !self.eligible;

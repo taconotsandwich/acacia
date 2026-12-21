@@ -15,8 +15,11 @@ mod descriptor;
 mod diagnostics;
 mod document;
 mod ids;
+mod live;
+mod preview;
 mod registry;
 mod schema;
+mod session_id;
 mod source;
 mod transaction;
 mod validation;
@@ -43,6 +46,12 @@ pub use document::{
     GraphEndpoint, GraphGroup, GraphNode, GraphNote, GraphPort, GraphVariable,
 };
 pub use ids::{EdgeId, GraphElementId, GraphId, GroupId, NodeId, NoteId, PortId, TransactionId, VariableId};
+pub use live::{
+    GraphEdgeLiveState, GraphLiveAdapter, GraphLiveContext, GraphLiveReading, GraphLiveRecord, GraphLiveRevision,
+    GraphLiveSnapshot, GraphLiveState, GraphLiveStatus, GraphLiveTarget, GraphLiveTargetReading, GraphNodeLiveState,
+    STALE_GRAPH_MESSAGE,
+};
+pub use preview::{GraphNodePreviewAnswer, GraphNodePreviewPayload, GraphNodePreviewProvider, GraphNodePreviewRequest};
 pub use registry::{
     EdgeKindRegistry, GraphRegistryError, GraphSchemaRegistry, GraphTypeRegistry, NodeKindRegistry, RegisterOutcome,
 };
@@ -50,6 +59,7 @@ pub use schema::{
     GraphNodePreviewMode, GraphNodePreviewSpec, GraphPointSurface, GraphSchema, GraphSubgraphDescriptor,
     GraphSubgraphPort, GraphSubgraphSpec, GraphTemplate, VariableTypeDescriptor,
 };
+pub use session_id::GraphSessionId;
 pub use source::{
     GraphDocumentApplyError, GraphSourceDocument, GraphSourceEdit, GraphSourceEditError, GraphSourceError,
     GraphSourceIndex, GraphSourceSplice, SourceSpan,

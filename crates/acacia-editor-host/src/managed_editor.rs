@@ -48,8 +48,9 @@ pub use bootstrap::load_startup_declarations;
 pub use declarations::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration, ComponentEditorDeclaration,
     ComponentTypeDeclaration, EditorOverlayDeclaration, EditorSettingsPageDeclaration, EditorToolDeclaration,
-    EditorWindowDeclaration, FieldDrawerDeclaration, ManagedEditorDeclarations, ManagedTypeDeclaration,
-    MenuItemDeclaration, NodeCreationDeclaration, ShortcutChord, ShortcutDeclaration,
+    EditorWindowDeclaration, FieldDrawerDeclaration, GraphLiveAdapterDeclaration, GraphNodePreviewProviderDeclaration,
+    GraphSchemaDeclaration, ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
+    NodeCreationDeclaration, ShortcutChord, ShortcutDeclaration,
 };
 
 pub use producer::{CoreClrDeclarationProducer, DeclarationProducer, NativeLibraries, default_declaration_producer};

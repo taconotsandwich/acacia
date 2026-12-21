@@ -1,4 +1,3 @@
-pub use crate::GraphSessionId;
 use crate::graph_authoring::{
     GraphAuthoringError, GraphContextActionExecution, GraphEditOutcome, GraphEditorSession, GraphEditorSnapshot,
     GraphEnumOption, GraphImportState, GraphNodeCreateOption, GraphSessionSummary,
@@ -14,8 +13,8 @@ use acacia_editor::session::{
 };
 use acacia_editor::state::AssetLifecycleState;
 use acacia_graph::{
-    CoalesceKey, EdgeId, GraphCommand, GraphEdge, GraphElementId, GraphEndpoint, GraphNode, GraphTransaction,
-    GraphTransactionError, GraphValue, NodeId, PortId, descriptor,
+    CoalesceKey, EdgeId, GraphCommand, GraphEdge, GraphElementId, GraphEndpoint, GraphNode, GraphSessionId,
+    GraphTransaction, GraphTransactionError, GraphValue, NodeId, PortId, descriptor,
 };
 use schemas::GraphConnectionProposal;
 use std::borrow::{Borrow, BorrowMut};
@@ -47,6 +46,7 @@ const GRAPH_REFRESH_HINTS: &[EditorRefreshHint] = &[
 struct GraphDomain {
     sessions: BTreeMap<GraphSessionId, GraphEditorSession>,
     active: Option<GraphSessionId>,
+    embedded_windows: BTreeMap<String, GraphSessionId>,
     clipboard: Option<acacia_graph::GraphFragment>,
     schemas: schemas::GraphSchemas,
     debug_targets: BTreeMap<GraphSessionId, uuid::Uuid>,
@@ -87,19 +87,26 @@ impl SessionDomain for GraphDomain {
                 Some((id, (snap, options)))
             })
             .collect();
+        let graph_editor = graphs.graph_snapshot();
+        let live_adapter_available = graph_editor
+            .as_ref()
+            .is_some_and(|graph| graphs.has_live_adapter(graph.document.domain.key.as_str()));
         snapshot.extensions.insert(crate::snapshot::GraphPanelSnapshot {
             active_session_id: graphs.active_session_id(),
-            graph_editor: graphs.graph_snapshot(),
+            graph_editor,
             graph_node_create_options: graphs.graph_node_create_options(),
             graph_sessions,
+            embedded_windows: self.embedded_windows.clone(),
             graph_templates: graphs.graph_templates(),
             live_inspection_active: graphs.live_inspection_active(),
+            live_adapter_available,
         });
     }
 
     fn reset_project(&mut self) -> bool {
         self.sessions.clear();
         self.active = None;
+        self.embedded_windows.clear();
         self.clipboard = None;
         self.debug_targets.clear();
         self.last_live_sessions.clear();

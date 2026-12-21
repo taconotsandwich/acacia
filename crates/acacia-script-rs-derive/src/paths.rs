@@ -27,6 +27,27 @@ fn script_api_root(facade: bool) -> TokenStream {
     }
 }
 
+/// `acacia_editor_rs::__private` as the crate being expanded names it. A
+/// crate that depends on the `acacia` facade (an editor plugin) reaches it as
+/// `acacia::__private::editor`; any other crate names `acacia-editor-rs` itself.
+pub(crate) struct EditorApi;
+
+pub(crate) const EDITOR_API: EditorApi = EditorApi;
+
+impl ToTokens for EditorApi {
+    fn to_tokens(&self, tokens: &mut TokenStream) {
+        tokens.extend(editor_api_root(expanding_through_facade()));
+    }
+}
+
+fn editor_api_root(facade: bool) -> TokenStream {
+    if facade {
+        quote!(::acacia::__private::editor)
+    } else {
+        quote!(::acacia_editor_rs::__private)
+    }
+}
+
 fn expanding_through_facade() -> bool {
     std::env::var_os("CARGO_MANIFEST_DIR")
         .and_then(|dir| std::fs::read_to_string(Path::new(&dir).join("Cargo.toml")).ok())
