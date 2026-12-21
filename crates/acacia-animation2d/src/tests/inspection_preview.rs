@@ -30,7 +30,7 @@ fn playing(clip: &Handle<SpriteAnimationClip>) -> SpriteAnimationPreview {
     preview.animator_mut().play_owned(
         clip.clone(),
         SpritePlayOptions {
-            owner: PlaybackOwner::from_raw(9),
+            owner: acacia_core::engine::playback_owner_from_raw(9),
             ..SpritePlayOptions::default()
         },
     );
@@ -63,7 +63,7 @@ fn time_moves_only_when_stepped_and_the_reading_says_how_far() {
     assert_eq!(rows.len(), 1);
     let row = &rows[0];
     assert_eq!(row.handle, handle);
-    assert_eq!(row.owner, PlaybackOwner::from_raw(9));
+    assert_eq!(row.owner, acacia_core::engine::playback_owner_from_raw(9));
     assert_eq!(row.asset, Some(clip.id()));
     assert_eq!(row.time, Some(3.0 * DT));
     assert_eq!(row.progress, Some(0.75));
@@ -73,7 +73,7 @@ fn time_moves_only_when_stepped_and_the_reading_says_how_far() {
         events(&preview),
         [PlaybackHistoryEvent::Started {
             handle,
-            owner: PlaybackOwner::from_raw(9),
+            owner: acacia_core::engine::playback_owner_from_raw(9),
             asset: Some(clip.id()),
         }]
     );

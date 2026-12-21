@@ -16,14 +16,9 @@ mod ui_selection;
 fn world_space_canvas_2d_surface_detects_local_placement_before_tick() {
     let mut r = ContributionView::new(256, 256);
     let placement = r.app.world.spawn();
-    r.app.world.add_component(
-        placement,
-        acacia_ecs::Transform2D {
-            position: glam::Vec2::ZERO,
-            rotation: 0.0,
-            scale: glam::Vec2::ONE,
-        },
-    );
+    r.app
+        .world
+        .add_component(placement, acacia_ecs::Transform2D::identity());
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,

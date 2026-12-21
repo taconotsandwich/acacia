@@ -17,7 +17,7 @@ fn deferred_read_your_writes_position_2d() {
             let live = world
                 .get_component::<Transform2D>(acacia_core::Entity::from(entity))
                 .unwrap();
-            assert_eq!(live.position, Vec2::ZERO, "live world must not be mutated");
+            assert_eq!(live.local_position(), Vec2::ZERO, "live world must not be mutated");
         });
 
         end_script_overlay();
@@ -43,7 +43,7 @@ fn deferred_read_your_writes_rotation_2d() {
             let live = world
                 .get_component::<Transform2D>(acacia_core::Entity::from(entity))
                 .unwrap();
-            assert_eq!(live.rotation, 1.0, "live rotation must not be mutated");
+            assert_eq!(live.local_rotation(), 1.0, "live rotation must not be mutated");
         });
 
         end_script_overlay();
@@ -163,7 +163,7 @@ fn deferred_write_becomes_live_after_flush_2d() {
         scope.with_mut(|world| {
             let before = world.get_component::<Transform2D>(e).unwrap();
             assert_eq!(
-                before.position,
+                before.local_position(),
                 Vec2::ZERO,
                 "live world must not be mutated before flush"
             );
@@ -180,18 +180,19 @@ fn deferred_write_becomes_live_after_flush_2d() {
 
     let after = world.get_component::<Transform2D>(e).unwrap();
     assert_eq!(
-        after.position,
+        after.local_position(),
         Vec2::new(5.0, 6.0),
         "next phase must observe the flushed write"
     );
     // Other fields are preserved by the SetPosition2D flush.
     assert_eq!(
-        after.scale,
+        after.local_scale(),
         Vec2::new(2.0, 3.0),
         "scale must be unchanged by a position-only write"
     );
     assert_eq!(
-        after.rotation, 1.0,
+        after.local_rotation(),
+        1.0,
         "rotation must be unchanged by a position-only write"
     );
 }
@@ -222,9 +223,9 @@ fn deferred_set_transform_replaces_after_flush_2d() {
     crate::script_commands::flush_core_commands(&mut world);
 
     let after = world.get_component::<Transform2D>(e).unwrap();
-    assert_eq!(after.position, Vec2::new(7.0, 8.0));
-    assert_eq!(after.rotation, 0.5);
-    assert_eq!(after.scale, Vec2::new(4.0, 5.0));
+    assert_eq!(after.local_position(), Vec2::new(7.0, 8.0));
+    assert_eq!(after.local_rotation(), 0.5);
+    assert_eq!(after.local_scale(), Vec2::new(4.0, 5.0));
 }
 
 /// Non-deferred (editor) path is unchanged: set writes the live world
@@ -246,8 +247,8 @@ fn non_deferred_writes_are_immediate_2d() {
             let live = world
                 .get_component::<Transform2D>(acacia_core::Entity::from(entity))
                 .unwrap();
-            assert_eq!(live.position, Vec2::new(3.0, 4.0));
-            assert_eq!(live.rotation, 0.75);
+            assert_eq!(live.local_position(), Vec2::new(3.0, 4.0));
+            assert_eq!(live.local_rotation(), 0.75);
         });
         // No command was buffered in the immediate path.
         assert!(take_commands().is_empty(), "immediate path must not defer");

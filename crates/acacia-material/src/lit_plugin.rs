@@ -62,9 +62,9 @@ fn area_light(
     range: f32,
     params: [u32; 4],
 ) -> GpuLight3D {
-    let pos = transform.position;
-    let normal = transform.rotation * Vec3::Z;
-    let axis_x = transform.rotation * Vec3::X * half_extents.x;
+    let pos = transform.position();
+    let normal = transform.rotation() * Vec3::Z;
+    let axis_x = transform.rotation() * Vec3::X * half_extents.x;
     GpuLight3D {
         position_range: [pos.x, pos.y, pos.z, range],
         direction_type: [normal.x, normal.y, normal.z, light_type],
@@ -114,7 +114,7 @@ pub fn prepare_lights(
             break;
         }
         // Forward direction is +Z in local space, rotated by the entity's rotation
-        let direction = transform.rotation * Vec3::Z;
+        let direction = transform.rotation() * Vec3::Z;
         lights.push(with_shadow(
             entity,
             lights.len() as u32,
@@ -144,7 +144,7 @@ pub fn prepare_lights(
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
-        let pos = transform.position;
+        let pos = transform.position();
         lights.push(with_shadow(
             entity,
             lights.len() as u32,
@@ -169,8 +169,8 @@ pub fn prepare_lights(
         if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
-        let pos = transform.position;
-        let direction = transform.rotation * Vec3::Z;
+        let pos = transform.position();
+        let direction = transform.rotation() * Vec3::Z;
         lights.push(with_shadow(
             entity,
             lights.len() as u32,

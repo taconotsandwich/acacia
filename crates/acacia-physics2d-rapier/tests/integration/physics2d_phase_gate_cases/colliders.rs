@@ -156,7 +156,7 @@ fn physics_material_2d_restitution_affects_bounce_height() {
         let mut hit_floor = false;
         for _ in 0..240 {
             app.update();
-            let y = app.world.get::<WorldTransform2D>(ball).unwrap().position.y;
+            let y = app.world.get::<WorldTransform2D>(ball).unwrap().position().y;
             if !hit_floor {
                 min_y_seen = min_y_seen.min(y);
                 // Heuristic: once the ball's y has stopped dropping
@@ -228,7 +228,7 @@ fn physics_material_2d_friction_affects_deceleration() {
         for _ in 0..60 {
             app.update();
         }
-        let start_x = app.world.get::<WorldTransform2D>(ball).unwrap().position.x;
+        let start_x = app.world.get::<WorldTransform2D>(ball).unwrap().position().x;
 
         // Apply a horizontal impulse along +X.
         app.world
@@ -240,7 +240,7 @@ fn physics_material_2d_friction_affects_deceleration() {
         for _ in 0..120 {
             app.update();
         }
-        let end_x = app.world.get::<WorldTransform2D>(ball).unwrap().position.x;
+        let end_x = app.world.get::<WorldTransform2D>(ball).unwrap().position().x;
         end_x - start_x
     }
 
@@ -308,7 +308,7 @@ fn ccd_prevents_tunneling_through_thin_kinematic_collider() {
             .set_linear_velocity(ball, Vec2::new(200.0, 0.0));
         app.update();
 
-        let pos_x = app.world.get::<WorldTransform2D>(ball).unwrap().position.x;
+        let pos_x = app.world.get::<WorldTransform2D>(ball).unwrap().position().x;
         let collided = collision_events_for_pair(&app, ball, wall)
             .iter()
             .any(|(_, _, k)| *k == "Enter");
@@ -389,11 +389,7 @@ fn compound_collider_two_children_form_one_body() {
     app.world.insert(child_a, Collider2D::circle(0.3));
     app.world.insert(
         child_a,
-        Transform2D {
-            position: Vec2::new(0.5, 0.0),
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        Transform2D::identity().with_local_position(Vec2::new(0.5, 0.0)),
     );
     app.world.insert(child_a, WorldTransform2D::default());
     app.world.set_parent(child_a, parent);
@@ -402,11 +398,7 @@ fn compound_collider_two_children_form_one_body() {
     app.world.insert(child_b, Collider2D::circle(0.3));
     app.world.insert(
         child_b,
-        Transform2D {
-            position: Vec2::new(-0.5, 0.0),
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        Transform2D::identity().with_local_position(Vec2::new(-0.5, 0.0)),
     );
     app.world.insert(child_b, WorldTransform2D::default());
     app.world.set_parent(child_b, parent);
@@ -441,7 +433,7 @@ fn compound_collider_two_children_form_one_body() {
     // The parent body must have fallen — it should land near y=0.5 + radius
     // = 0.8 (floor half-extent + circle radius). Just check it dropped from
     // its initial y=5.
-    let parent_y = app.world.get::<WorldTransform2D>(parent).unwrap().position.y;
+    let parent_y = app.world.get::<WorldTransform2D>(parent).unwrap().position().y;
     assert!(
         parent_y < 5.0,
         "compound parent body should have fallen, got y={}",
@@ -495,14 +487,8 @@ fn compound_collider_rotates_with_parent_body() {
     // Child collider offset at (1, 0) in body-local space.
     let child = app.world.spawn();
     app.world.insert(child, Collider2D::circle(0.1));
-    app.world.insert(
-        child,
-        Transform2D {
-            position: Vec2::new(1.0, 0.0),
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
-    );
+    app.world
+        .insert(child, Transform2D::identity().with_local_position(Vec2::new(1.0, 0.0)));
     app.world.insert(child, WorldTransform2D::default());
     app.world.set_parent(child, parent);
 

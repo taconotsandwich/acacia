@@ -110,16 +110,14 @@ fn live_apply_restores_a_failed_component_and_leaves_the_rest_of_the_node() {
     world.register_component::<acacia_ecs::WorldTransform2D>("WorldTransform2D");
     world.register_component::<AtomicFirstComponent>("AtomicFirstComponent");
     world.register_component::<AtomicLateFailureComponent>("AtomicLateFailureComponent");
-    let original_3d = Transform3D {
-        position: Vec3::new(1.0, 2.0, 3.0),
-        rotation: Quat::from_rotation_y(0.25),
-        scale: Vec3::splat(2.0),
-    };
-    let original_2d = Transform2D {
-        position: Vec2::new(4.0, 5.0),
-        rotation: 0.5,
-        scale: Vec2::splat(3.0),
-    };
+    let original_3d = Transform3D::identity()
+        .with_local_position(Vec3::new(1.0, 2.0, 3.0))
+        .with_local_rotation(Quat::from_rotation_y(0.25))
+        .with_local_scale(Vec3::splat(2.0));
+    let original_2d = Transform2D::identity()
+        .with_local_position(Vec2::new(4.0, 5.0))
+        .with_local_rotation(0.5)
+        .with_local_scale(Vec2::splat(3.0));
     world.add_component(entity, original_3d);
     world.add_component(entity, original_2d);
     world.add_component(entity, AtomicFirstComponent { value: 1 });

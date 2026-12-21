@@ -18,6 +18,7 @@ use alloc::string::String;
 
 pub mod binary_io;
 pub mod binary_value;
+pub mod script;
 pub mod typed_payload;
 pub mod value;
 

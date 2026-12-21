@@ -44,11 +44,7 @@ fn spawn_zone(world: &mut World, profile: ZoneProfile, weight: f32) {
     );
     world.add_component(
         zone,
-        WorldTransform3D {
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE),
     );
 }
 

@@ -169,7 +169,7 @@ pub struct Tags {
 }
 
 impl Tags {
-    pub fn register(world: &mut World) -> acacia_core::ComponentTypeId {
+    pub(crate) fn register_in(world: &mut World) -> acacia_core::ComponentTypeId {
         world.register_component::<Self>("Tags")
     }
 
@@ -280,7 +280,7 @@ impl World {
             .ok_or(TagError::RegistryNotInstalled)?;
         let tags = Tags::from_names(&registry, names)?;
         drop(registry);
-        Tags::register(self);
+        Tags::register_in(self);
         self.add_component(entity, tags);
         Ok(())
     }

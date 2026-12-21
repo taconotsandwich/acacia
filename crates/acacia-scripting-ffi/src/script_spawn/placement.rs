@@ -126,15 +126,14 @@ pub(super) fn root_placement(
             // pose's own flips.
             let (scale, rotation, position) = decompose_affine_2d(
                 affine.inverse() * pose.affine(),
-                (parent_pose.scale.y < 0.0) != (pose.scale.y < 0.0),
+                (parent_pose.scale().y < 0.0) != (pose.local_scale().y < 0.0),
             );
             let local = acacia_node::load::validate_root_transform_2d_override(
                 root.id,
-                Transform2D {
-                    position,
-                    rotation,
-                    scale,
-                },
+                Transform2D::identity()
+                    .with_local_position(position)
+                    .with_local_rotation(rotation)
+                    .with_local_scale(scale),
             )
             .map_err(|e| failure(StatusCode::InvalidArgument, &e.to_string()))?;
             Ok(Some(NodeRootPlacement::D2(local)))
@@ -151,9 +150,9 @@ pub(super) fn root_placement(
                 .get_component::<WorldTransform3D>(parent)
                 .ok_or_else(|| failure(StatusCode::ComponentNotFound, "spawn parent has no 3D world pose"))?;
             let affine = glam::Affine3A::from_scale_rotation_translation(
-                parent_pose.scale,
-                parent_pose.rotation,
-                parent_pose.position,
+                parent_pose.scale(),
+                parent_pose.rotation(),
+                parent_pose.position(),
             );
             if !affine.is_finite() || affine.matrix3.determinant() == 0.0 {
                 return Err(failure(
@@ -161,15 +160,18 @@ pub(super) fn root_placement(
                     "spawn parent world pose is singular",
                 ));
             }
-            let desired = glam::Affine3A::from_scale_rotation_translation(pose.scale, pose.rotation, pose.position);
+            let desired = glam::Affine3A::from_scale_rotation_translation(
+                pose.local_scale(),
+                pose.local_rotation(),
+                pose.local_position(),
+            );
             let (scale, rotation, position) = (affine.inverse() * desired).to_scale_rotation_translation();
             let local = acacia_node::load::validate_root_transform_override(
                 root.id,
-                Transform3D {
-                    position,
-                    rotation,
-                    scale,
-                },
+                Transform3D::identity()
+                    .with_local_position(position)
+                    .with_local_rotation(rotation)
+                    .with_local_scale(scale),
             )
             .map_err(|e| failure(StatusCode::InvalidArgument, &e.to_string()))?;
             Ok(Some(NodeRootPlacement::D3(local)))

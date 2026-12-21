@@ -89,11 +89,11 @@ fn check_rgba32_sky_copy(gpu: &GpuDevice) {
             local.x > 2.0 && local.y < 0.01 && local.z < 0.01,
             "{config}: local probe proves live atlas consumer: {local:?}"
         );
-        scene
+        let global = scene
             .world_mut()
             .get_component_mut::<WorldTransform3D>(baked[0].entity)
-            .unwrap()
-            .position = Vec3::X * 100.0;
+            .unwrap();
+        *global = acacia_ecs::engine::world_transform_3d(Vec3::X * 100.0, global.rotation(), global.scale());
         assert!(
             center(&mut scene).max_element() < 0.0001,
             "{config}: outside local influence selects black sky layer zero"

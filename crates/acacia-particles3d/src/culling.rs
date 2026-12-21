@@ -23,7 +23,7 @@ impl CameraView3D {
     pub(crate) fn resolve<'a>(cameras: impl IntoIterator<Item = (&'a Camera3D, &'a WorldTransform3D)>) -> Option<Self> {
         let (camera, transform) = cameras.into_iter().max_by_key(|(camera, _)| camera.priority())?;
         Some(Self {
-            position: transform.position,
+            position: transform.position(),
             frustum: camera.frustum(transform),
         })
     }

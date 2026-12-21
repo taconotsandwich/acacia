@@ -99,16 +99,8 @@ fn install_nav_mesh(app: &mut App, width: usize, depth: usize) {
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = Transform3D {
-        position,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
-    let global = WorldTransform3D {
-        position,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let local = Transform3D::identity().with_local_position(position);
+    let global = acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE);
     app.world.insert(entity, local);
     app.world.insert(entity, global);
     app.world.insert(entity, agent);
@@ -160,8 +152,8 @@ fn two_agents_walking_through_each_other_avoid() {
     let mut min_dist = f32::INFINITY;
     for _ in 0..480 {
         tick(&mut app);
-        let pa = app.world.get_component::<Transform3D>(a).unwrap().position;
-        let pb = app.world.get_component::<Transform3D>(b).unwrap().position;
+        let pa = app.world.get_component::<Transform3D>(a).unwrap().local_position();
+        let pb = app.world.get_component::<Transform3D>(b).unwrap().local_position();
         let d = ((pa.x - pb.x).powi(2) + (pa.z - pb.z).powi(2)).sqrt();
         if d < min_dist {
             min_dist = d;

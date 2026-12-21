@@ -46,7 +46,7 @@ pub extern "C" fn acacia_nav_agent2d_move_by(entity: FfiEntity, offset: FfiVec2)
     acacia_ffi_abi::guard(|| {
         let off = vec2_from_ffi(offset);
         agent_move::<NavMeshAgent2D, Transform2D>(entity, MISSING_AGENT, "entity has no Transform2D", |local| {
-            local.position += off;
+            local.set_local_position(local.local_position() + off);
         })
     })
 }

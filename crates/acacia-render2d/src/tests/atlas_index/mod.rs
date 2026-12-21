@@ -166,10 +166,7 @@ fn collect_sprites_keeps_stable_atlas_index_when_earlier_atlas_culls_out() {
     world.add_component(e_a, SpriteRenderer::new(sprite_a));
     world.add_component(
         e_a,
-        WorldTransform2D {
-            position: Vec2::new(5000.0, 0.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(5000.0, 0.0), 0.0, glam::Vec2::ONE),
     );
     let e_b = world.spawn();
     world.add_component(e_b, SpriteRenderer::new(sprite_b));

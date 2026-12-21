@@ -17,10 +17,12 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
     let view = guide.view_proj;
     world.query_each::<(&ReflectionProbe, &WorldTransform3D, Entity), Active, ()>(|(probe, transform, entity)| {
         let color = guide.color(entity);
-        let center = transform.position + transform.rotation * probe.center();
+        let center = transform.position() + transform.rotation() * probe.center();
         let mut segment = |from, to| painter.segment_3d(from, to, view, color);
         match probe.influence() {
-            ReflectionProbeInfluence::Box => geometry::wire_box(center, transform.rotation, probe.size(), &mut segment),
+            ReflectionProbeInfluence::Box => {
+                geometry::wire_box(center, transform.rotation(), probe.size(), &mut segment)
+            }
             ReflectionProbeInfluence::Sphere => geometry::wire_sphere(center, probe.radius(), &mut segment),
         }
         if guide.selected(entity) {
@@ -28,7 +30,7 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
             match probe.influence() {
                 ReflectionProbeInfluence::Box => geometry::wire_box(
                     center,
-                    transform.rotation,
+                    transform.rotation(),
                     (probe.size() - Vec3::splat(blend * 2.0)).max(Vec3::ZERO),
                     &mut segment,
                 ),
@@ -44,7 +46,7 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
         }
         let color = guide.color(entity);
         let size = volume.size();
-        geometry::wire_box(transform.position, transform.rotation, size, &mut |from, to| {
+        geometry::wire_box(transform.position(), transform.rotation(), size, &mut |from, to| {
             painter.segment_3d(from, to, view, color)
         });
         if !guide.selected(entity) {
@@ -63,8 +65,8 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
                     let mut to = from;
                     to[axis] = half[axis];
                     painter.segment_3d(
-                        transform.position + transform.rotation * from,
-                        transform.position + transform.rotation * to,
+                        transform.position() + transform.rotation() * from,
+                        transform.position() + transform.rotation() * to,
                         view,
                         color,
                     );
@@ -90,7 +92,7 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
                             y as f32 / (counts[1] - 1) as f32,
                             z as f32 / (counts[2] - 1) as f32,
                         );
-                let center = transform.position + transform.rotation * local;
+                let center = transform.position() + transform.rotation() * local;
                 let color = if sample.validity > 0.0 {
                     rgba_u8(guide.palette.ok)
                 } else {
@@ -131,7 +133,7 @@ fn draw_texel_density(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePai
         return;
     };
     let matrix =
-        glam::Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
+        glam::Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());
     let Ok(density) = acacia_lightbake::lightmap_density(
         &mesh,
         matrix,

@@ -7,3 +7,4 @@ pub use crate::NearestResult;
 pub use crate::RayHit;
 pub use crate::SpatialHandle;
 pub use crate::SpatialMap;
+pub use crate::SpatialMapConfig;

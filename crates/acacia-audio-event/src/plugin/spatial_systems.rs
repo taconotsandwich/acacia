@@ -131,7 +131,7 @@ pub(super) fn audio_source_spatial_update(
                 entity,
                 AudioSourceDomain::Source3D,
                 source.settings(),
-                (transform.position, transform.rotation),
+                (transform.position(), transform.rotation()),
                 dt,
             );
         }
@@ -147,8 +147,8 @@ pub(super) fn audio_source_spatial_update(
                 AudioSourceDomain::Source2D,
                 source.settings(),
                 (
-                    glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
-                    glam::Quat::from_rotation_z(transform.rotation),
+                    glam::Vec3::new(transform.position().x, transform.position().y, 0.0),
+                    glam::Quat::from_rotation_z(transform.rotation()),
                 ),
                 dt,
             );
@@ -169,7 +169,7 @@ pub(super) fn audio_source_spatial_update(
                         &mut velocity_cache,
                         entity,
                         AudioSourceDomain::Source3D,
-                        (transform.position, transform.rotation),
+                        (transform.position(), transform.rotation()),
                     );
                 }
             }
@@ -189,8 +189,8 @@ pub(super) fn audio_source_spatial_update(
                         entity,
                         AudioSourceDomain::Source2D,
                         (
-                            glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
-                            glam::Quat::from_rotation_z(transform.rotation),
+                            glam::Vec3::new(transform.position().x, transform.position().y, 0.0),
+                            glam::Quat::from_rotation_z(transform.rotation()),
                         ),
                     );
                 }

@@ -202,10 +202,13 @@ pub(crate) fn apply_transform_animation_targets(
         };
         let position = transform.translation * target.import_scale;
         let scale = transform.scale * target.import_scale;
-        if local.position != position || local.rotation != transform.rotation || local.scale != scale {
-            local.position = position;
-            local.rotation = transform.rotation;
-            local.scale = scale;
+        if local.local_position() != position
+            || local.local_rotation() != transform.rotation
+            || local.local_scale() != scale
+        {
+            local.set_local_position(position);
+            local.set_local_rotation(transform.rotation);
+            local.set_local_scale(scale);
         }
     }
 

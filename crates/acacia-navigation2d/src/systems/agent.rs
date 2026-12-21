@@ -44,7 +44,7 @@ pub fn update_nav_mesh_agents_2d(
             agent.radius,
             agent.speed,
             agent.avoidance_priority,
-            transform.position,
+            transform.position(),
         );
 
         let destination = match agent.state.destination {
@@ -62,7 +62,7 @@ pub fn update_nav_mesh_agents_2d(
         }
 
         if agent.state.path.is_empty() {
-            agent.state.path = nav_world.find_path(transform.position, destination, agent.agent_type_id);
+            agent.state.path = nav_world.find_path(transform.position(), destination, agent.agent_type_id);
             agent.state.waypoint_index = 0;
             agent.state.path_generation = current_generation;
             if agent.state.path.is_empty() {
@@ -73,7 +73,7 @@ pub fn update_nav_mesh_agents_2d(
 
         if advance_agent_waypoints(
             &mut agent.state,
-            transform.position,
+            transform.position(),
             agent.stopping_distance,
             entity,
             rvo,
@@ -86,7 +86,7 @@ pub fn update_nav_mesh_agents_2d(
         let last_index = waypoints.len() - 1;
         let index = agent.state.waypoint_index.min(last_index);
         let waypoint = waypoints[index];
-        let distance = transform.position.distance(waypoint);
+        let distance = transform.position().distance(waypoint);
         let preferred_speed = auto_braking_speed(
             agent.speed,
             distance,
@@ -95,7 +95,7 @@ pub fn update_nav_mesh_agents_2d(
             index == last_index,
         );
         let direction = if distance > 1e-5 {
-            (waypoint - transform.position) / distance
+            (waypoint - transform.position()) / distance
         } else {
             Vec2::ZERO
         };

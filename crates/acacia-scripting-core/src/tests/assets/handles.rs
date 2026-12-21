@@ -11,14 +11,14 @@ use crate::assets::{
 fn loaded_text_handle(text: &str) -> u64 {
     let handle = Handle::<Text>::new(AssetId::new());
     handle.set_loading();
-    assert!(handle.set_loaded(Text { text: text.to_string() }));
+    assert!(handle.set_loaded(Text::new(text.to_string())));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }
 
 fn loaded_bytes_handle(bytes: &[u8]) -> u64 {
     let handle = Handle::<Bytes>::new(AssetId::new());
     handle.set_loading();
-    assert!(handle.set_loaded(Bytes { bytes: bytes.to_vec() }));
+    assert!(handle.set_loaded(Bytes::new(bytes.to_vec())));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }
 
@@ -91,8 +91,8 @@ fn a_payload_read_answers_only_for_its_own_asset_type() {
     let text = loaded_text_handle("story");
     let binary = loaded_bytes_handle(&[1, 2, 3, 4]);
 
-    assert_eq!(text_asset(text).unwrap().text, "story");
-    assert_eq!(binary_asset(binary).unwrap().bytes, vec![1, 2, 3, 4]);
+    assert_eq!(text_asset(text).unwrap().text(), "story");
+    assert_eq!(binary_asset(binary).unwrap().bytes(), vec![1, 2, 3, 4]);
     assert_eq!(binary_asset_len(binary).unwrap(), 4);
 
     // Reading a text asset as binary, or the other way round, is a refusal that

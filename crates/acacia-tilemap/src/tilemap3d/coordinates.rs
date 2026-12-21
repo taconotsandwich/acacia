@@ -12,7 +12,7 @@ use super::orientation::CellOrientation;
 use super::tilemap::Tilemap3D;
 
 pub(super) fn world_from_local(transform: &WorldTransform3D) -> Affine3A {
-    Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
+    Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position())
 }
 
 impl Tilemap3D {

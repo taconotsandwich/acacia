@@ -96,7 +96,7 @@ impl EditorState {
             name: "Root".into(),
             order: 0,
             parent: None,
-            dimension: Some(root_dimension.as_serialized_key().into()),
+            dimension: Some(acacia_node::engine::node_dimension_as_serialized_key(root_dimension).into()),
             transform_3d: match root_dimension {
                 NodeDimension::D3 => Some(TransformData3D::default()),
                 NodeDimension::D2 | NodeDimension::General => None,

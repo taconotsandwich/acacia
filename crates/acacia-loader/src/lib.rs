@@ -79,4 +79,5 @@ pub use provider::{AssetProvider, LocalProvider, MemoryProvider, PackedMemoryPro
 #[cfg(feature = "std")]
 pub use server::{AssetEvent, AssetServer};
 
+pub mod engine;
 pub mod script;

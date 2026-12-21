@@ -100,7 +100,7 @@ fn assembled_world() -> World {
 #[test]
 fn renderer_feature_exports_round_trip_and_validate() {
     let mut world = assembled_world();
-    let nil = AssetId::NIL.as_bytes();
+    let nil = acacia_core::engine::asset_id_as_bytes(&AssetId::NIL);
 
     enter_world(&mut world, |_| {
         // SAFETY: all pointers reference valid stack/static buffers for the duration of each call.

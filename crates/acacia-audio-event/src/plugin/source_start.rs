@@ -89,7 +89,7 @@ fn start_sources(
                 domain: AudioSourceDomain::Source3D,
             },
             &mut source.settings,
-            transform.map(|transform| (transform.position, transform.rotation)),
+            transform.map(|transform| (transform.position(), transform.rotation())),
         );
     }
     #[cfg(feature = "dimension-2d")]
@@ -105,8 +105,8 @@ fn start_sources(
             &mut source.settings,
             transform.map(|transform| {
                 (
-                    transform.position.extend(0.0),
-                    glam::Quat::from_rotation_z(transform.rotation),
+                    transform.position().extend(0.0),
+                    glam::Quat::from_rotation_z(transform.rotation()),
                 )
             }),
         );

@@ -24,8 +24,8 @@ pub(crate) fn node_pose_2d(world: &acacia_ecs::world::World, entity: acacia_ecs:
         (glam::Vec3::ZERO, glam::Quat::IDENTITY),
         |transform| {
             (
-                transform.position.extend(0.0),
-                glam::Quat::from_rotation_z(transform.rotation),
+                transform.position().extend(0.0),
+                glam::Quat::from_rotation_z(transform.rotation()),
             )
         },
     )

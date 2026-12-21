@@ -55,7 +55,7 @@ fn finalize_camera_draws_for_view(world: &mut acacia_ecs::World, job: Option<&Ca
             world,
             &frustum,
             job.camera.culling_mask(),
-            job.transform.position,
+            job.transform.position(),
         );
     } else if let Some(batches) = world.get_resource_mut::<crate::opaque_batches::OpaqueBatches>() {
         batches.clear();

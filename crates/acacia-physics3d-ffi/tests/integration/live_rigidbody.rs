@@ -30,11 +30,7 @@ fn setup_world_with_physics() -> World {
 }
 
 fn make_global(pos: Vec3) -> WorldTransform3D {
-    WorldTransform3D {
-        position: pos,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    }
+    acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE)
 }
 
 /// Register a live physics body for `e` from neutral components -- the same

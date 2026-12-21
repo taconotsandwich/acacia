@@ -248,17 +248,16 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 if world.is_alive(entity)
                     && let Some(lt) = world.get_component_mut::<acacia_ecs::transform3d::Transform3D>(entity)
                 {
-                    lt.position = glam::Vec3::new(position[0], position[1], position[2]);
+                    lt.set_local_position(glam::Vec3::new(position[0], position[1], position[2]));
                 }
             }
             #[cfg(all(feature = "managed", feature = "dimension-2d"))]
             CoreCommand::SetTransform2D { entity, transform } => {
                 if world.is_alive(entity) {
-                    let lt = acacia_ecs::transform2d::Transform2D {
-                        position: Vec2::new(transform.position.x, transform.position.y),
-                        rotation: transform.rotation,
-                        scale: Vec2::new(transform.scale.x, transform.scale.y),
-                    };
+                    let lt = acacia_ecs::transform2d::Transform2D::identity()
+                        .with_local_position(Vec2::new(transform.position.x, transform.position.y))
+                        .with_local_rotation(transform.rotation)
+                        .with_local_scale(Vec2::new(transform.scale.x, transform.scale.y));
                     if let Some(existing) = world.get_component_mut::<acacia_ecs::transform2d::Transform2D>(entity) {
                         *existing = lt;
                     } else if acacia_script_fields::node_guard::transform_insert_allowed(
@@ -278,7 +277,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 if world.is_alive(entity)
                     && let Some(lt) = world.get_component_mut::<acacia_ecs::transform2d::Transform2D>(entity)
                 {
-                    lt.position = Vec2::new(position[0], position[1]);
+                    lt.set_local_position(Vec2::new(position[0], position[1]));
                 }
             }
             #[cfg(all(feature = "managed", feature = "dimension-2d"))]
@@ -286,7 +285,7 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 if world.is_alive(entity)
                     && let Some(lt) = world.get_component_mut::<acacia_ecs::transform2d::Transform2D>(entity)
                 {
-                    lt.rotation = rotation;
+                    lt.set_local_rotation(rotation);
                 }
             }
             #[cfg(feature = "managed")]

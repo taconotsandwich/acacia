@@ -78,7 +78,7 @@ pub fn camera_3d_zone_query(
     let layers = acacia_zone::ZoneLayerMask::new(camera.zone_layers);
     if let Some(anchor) = camera.zone_anchor {
         if let Some(anchor_tx) = world.query_one::<&WorldTransform3D, acacia_ecs::Active, ()>(anchor) {
-            let pos = anchor_tx.get().position;
+            let pos = anchor_tx.get().position();
             match Zones::query_3d(world, pos, layers) {
                 Ok(query) => return (Some(acacia_zone::ZoneQuery::Query3D(query)), Some(anchor)),
                 Err(err) => {
@@ -104,7 +104,7 @@ pub fn camera_3d_zone_query(
     let camera_pos = camera_position.or_else(|| {
         world
             .query_one::<&WorldTransform3D, acacia_ecs::Active, ()>(entity)
-            .map(|tx| tx.get().position)
+            .map(|tx| tx.get().position())
     });
     let Some(pos) = camera_pos else {
         return (None, None);

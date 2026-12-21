@@ -23,19 +23,11 @@ fn make_app() -> App {
 }
 
 fn local(pos: Vec2) -> Transform2D {
-    Transform2D {
-        position: pos,
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    }
+    Transform2D::identity().with_local_position(pos)
 }
 
 fn global(pos: Vec2) -> WorldTransform2D {
-    WorldTransform2D {
-        position: pos,
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    }
+    acacia_ecs::engine::world_transform_2d(pos, 0.0, Vec2::ONE)
 }
 
 fn spawn_dynamic(app: &mut App, pos: Vec2) -> Entity {
@@ -52,14 +44,14 @@ fn spawn_dynamic(app: &mut App, pos: Vec2) -> Entity {
 fn body_pos(app: &App, e: Entity) -> Vec2 {
     app.world
         .get_component::<WorldTransform2D>(e)
-        .map(|gt| gt.position)
+        .map(|gt| gt.position())
         .unwrap_or(Vec2::ZERO)
 }
 
 fn body_rot(app: &App, e: Entity) -> f32 {
     app.world
         .get_component::<WorldTransform2D>(e)
-        .map(|gt| gt.rotation)
+        .map(|gt| gt.rotation())
         .unwrap_or(0.0)
 }
 

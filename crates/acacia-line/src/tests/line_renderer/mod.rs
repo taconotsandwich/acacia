@@ -75,10 +75,8 @@ fn rebuild_ribbon_transforms_local_points() {
         ..Default::default()
     };
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
-    let transform = WorldTransform3D {
-        position: Vec3::new(10.0, 0.0, 0.0),
-        ..Default::default()
-    };
+    let transform =
+        acacia_ecs::engine::world_transform_3d(Vec3::new(10.0, 0.0, 0.0), glam::Quat::IDENTITY, glam::Vec3::ONE);
 
     assert!(line.rebuild_ribbon(Some(&transform)));
 
@@ -94,14 +92,9 @@ fn rebuild_ribbon_refreshes_local_points_when_transform_changes() {
         ..Default::default()
     };
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
-    let first_transform = WorldTransform3D {
-        position: Vec3::ZERO,
-        ..Default::default()
-    };
-    let second_transform = WorldTransform3D {
-        position: Vec3::new(10.0, 0.0, 0.0),
-        ..Default::default()
-    };
+    let first_transform = acacia_ecs::engine::world_transform_3d(Vec3::ZERO, glam::Quat::IDENTITY, glam::Vec3::ONE);
+    let second_transform =
+        acacia_ecs::engine::world_transform_3d(Vec3::new(10.0, 0.0, 0.0), glam::Quat::IDENTITY, glam::Vec3::ONE);
 
     assert!(line.rebuild_ribbon(Some(&first_transform)));
     let first_revision = line.state.ribbon.revision();
@@ -120,10 +113,11 @@ fn rebuild_ribbon_uses_transformed_z_axis_for_transform_z_alignment() {
         ..Default::default()
     };
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
-    let transform = WorldTransform3D {
-        rotation: glam::Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-        ..Default::default()
-    };
+    let transform = acacia_ecs::engine::world_transform_3d(
+        glam::Vec3::ZERO,
+        glam::Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+        glam::Vec3::ONE,
+    );
 
     assert!(line.rebuild_ribbon(Some(&transform)));
 
@@ -146,10 +140,11 @@ fn rebuild_ribbon_refreshes_transform_z_world_space_when_transform_changes() {
     };
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
     let first_transform = WorldTransform3D::default();
-    let second_transform = WorldTransform3D {
-        rotation: glam::Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-        ..Default::default()
-    };
+    let second_transform = acacia_ecs::engine::world_transform_3d(
+        glam::Vec3::ZERO,
+        glam::Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+        glam::Vec3::ONE,
+    );
 
     assert!(line.rebuild_ribbon(Some(&first_transform)));
     let first_revision = line.state.ribbon.revision();

@@ -88,9 +88,9 @@ fn sync(
                 owner: Owner { dimension: 0, entity },
                 listener: AudioListener {
                     state: ListenerState {
-                        position: transform.position,
-                        forward: transform.rotation * glam::Vec3::Z,
-                        up: transform.rotation * glam::Vec3::Y,
+                        position: transform.position(),
+                        forward: transform.rotation() * glam::Vec3::Z,
+                        up: transform.rotation() * glam::Vec3::Y,
                         velocity: glam::Vec3::ZERO,
                     },
                     volume: listener.volume,
@@ -113,7 +113,7 @@ fn sync(
                 owner: Owner { dimension: 1, entity },
                 listener: AudioListener {
                     state: ListenerState {
-                        position: transform.position.extend(0.0),
+                        position: transform.position().extend(0.0),
                         forward: glam::Vec3::NEG_Z,
                         up: glam::Vec3::Y,
                         velocity: glam::Vec3::ZERO,

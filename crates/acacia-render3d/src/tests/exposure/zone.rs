@@ -8,11 +8,7 @@ use glam::{Quat, Vec3};
 use super::*;
 
 fn placed(position: Vec3) -> WorldTransform3D {
-    WorldTransform3D {
-        position,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    }
+    acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE)
 }
 
 fn zoned_world() -> World {

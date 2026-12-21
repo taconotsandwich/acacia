@@ -159,9 +159,9 @@ pub(crate) fn save_node_with_root_policy(
                         ));
                     }
                     transform_2d_data = Some(TransformData2D {
-                        position: [lt2.position.x, lt2.position.y],
-                        rotation: lt2.rotation,
-                        scale: [lt2.scale.x, lt2.scale.y],
+                        position: [lt2.local_position().x, lt2.local_position().y],
+                        rotation: lt2.local_rotation(),
+                        scale: [lt2.local_scale().x, lt2.local_scale().y],
                     });
                 }
                 #[cfg(not(feature = "dimension-2d"))]
@@ -190,9 +190,14 @@ pub(crate) fn save_node_with_root_policy(
                         ));
                     }
                     transform_3d_data = Some(TransformData3D {
-                        position: [lt.position.x, lt.position.y, lt.position.z],
-                        rotation: [lt.rotation.x, lt.rotation.y, lt.rotation.z, lt.rotation.w],
-                        scale: [lt.scale.x, lt.scale.y, lt.scale.z],
+                        position: [lt.local_position().x, lt.local_position().y, lt.local_position().z],
+                        rotation: [
+                            lt.local_rotation().x,
+                            lt.local_rotation().y,
+                            lt.local_rotation().z,
+                            lt.local_rotation().w,
+                        ],
+                        scale: [lt.local_scale().x, lt.local_scale().y, lt.local_scale().z],
                     });
                 }
                 #[cfg(not(feature = "dimension-3d"))]

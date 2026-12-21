@@ -551,5 +551,5 @@ fn truncate_influence(influence: &ModelInfluence) -> SkinInfluence {
             weights[slot] = weight / total;
         }
     }
-    SkinInfluence::from_arrays(joints, weights)
+    acacia_core::engine::skin_influence_from_arrays(joints, weights)
 }

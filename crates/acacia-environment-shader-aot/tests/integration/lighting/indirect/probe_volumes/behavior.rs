@@ -286,12 +286,9 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
         attach_source(&mut scene, entity, Some(id), 0);
         for (masked, z_shift) in [(false, 0.0), (false, 0.75), (true, 0.0)] {
             change_data(&mut scene, entity, usize::from(masked));
-            scene
-                .world_mut()
-                .get_component_mut::<WorldTransform3D>(entity)
-                .unwrap()
-                .position
-                .z = z_shift;
+            let global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
+            let pos = Vec3::new(global.position().x, global.position().y, z_shift);
+            *global = acacia_ecs::engine::world_transform_3d(pos, global.rotation(), global.scale());
             let frame = scene.render();
             for y in [12, 32, 52] {
                 for x in [16, 32, 48] {
@@ -342,11 +339,7 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
         scene.orient_receiver(rotation, u32::MAX);
         let entity = scene.spawn(
             volume(0).with_size(Vec3::new(4.0, 8.0, 2.0)),
-            WorldTransform3D {
-                position: Vec3::new(0.25, 0.0, 0.0),
-                rotation,
-                scale: Vec3::new(0.01, 7.0, 2.0),
-            },
+            acacia_ecs::engine::world_transform_3d(Vec3::new(0.25, 0.0, 0.0), rotation, Vec3::new(0.01, 7.0, 2.0)),
         );
         attach_source(&mut scene, entity, Some(id), 3);
         let before_exposure = expect_diffuse(
@@ -354,17 +347,11 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
             Vec3::new(0.6, 0.7, 1.5),
             "rotated volume uses world normal SH and ignores node scale",
         );
-        scene
-            .world_mut()
-            .get_component_mut::<WorldTransform3D>(entity)
-            .unwrap()
-            .position = Vec3::new(100.0, 0.0, 0.0);
+        let global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
+        *global = acacia_ecs::engine::world_transform_3d(Vec3::new(100.0, 0.0, 0.0), global.rotation(), global.scale());
         expect_diffuse(&mut scene, sky, "outside transformed box falls back to sky");
-        scene
-            .world_mut()
-            .get_component_mut::<WorldTransform3D>(entity)
-            .unwrap()
-            .position = Vec3::new(0.25, 0.0, 0.0);
+        let global = scene.world_mut().get_component_mut::<WorldTransform3D>(entity).unwrap();
+        *global = acacia_ecs::engine::world_transform_3d(Vec3::new(0.25, 0.0, 0.0), global.rotation(), global.scale());
         scene.set_exposure(2.0);
         let after_exposure = expect_diffuse(
             &mut scene,

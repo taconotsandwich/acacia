@@ -37,7 +37,7 @@ pub struct TransformValidator2D;
 #[cfg(feature = "dimension-2d")]
 impl NetworkValidator for Transform2D {
     fn validate(&self, prev: &Self, dt: f32, ctx: &ValidationCtx<'_>) -> Result<(), ViolationKind> {
-        let dist = (self.position - prev.position).length();
+        let dist = (self.local_position() - prev.local_position()).length();
         if dt <= 0.0 {
             if dist > 0.0 {
                 return Err(ViolationKind::SpeedHack);
@@ -62,7 +62,7 @@ pub struct TransformValidator3D;
 #[cfg(feature = "dimension-3d")]
 impl NetworkValidator for Transform3D {
     fn validate(&self, prev: &Self, dt: f32, ctx: &ValidationCtx<'_>) -> Result<(), ViolationKind> {
-        let dist = (self.position - prev.position).length();
+        let dist = (self.local_position() - prev.local_position()).length();
         // dt can be zero on the very first validation tick (or in
         // synthetic tests). A zero dt with any nonzero displacement is
         // physically impossible -- treat it as a speed hack.

@@ -54,12 +54,7 @@ fn cull_visible_entity() {
     let cam_transform = WorldTransform3D::identity();
     let frustum = camera.frustum(&cam_transform);
 
-    let entity_transform = WorldTransform3D {
-        // +Z is in front of the camera under the node-forward convention.
-        position: Vec3::new(0.0, 0.0, 5.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let entity_transform = acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), Quat::IDENTITY, Vec3::ONE);
     let mesh_handle = make_unit_mesh_handle();
     let mesh = mesh_handle.get().unwrap();
     let (center, radius) = bounding_sphere(&mesh.bounds(), &entity_transform);
@@ -75,12 +70,8 @@ fn cull_entity_behind_camera() {
     let cam_transform = WorldTransform3D::identity();
     let frustum = camera.frustum(&cam_transform);
 
-    let entity_transform = WorldTransform3D {
-        // -Z is behind the camera under the node-forward convention.
-        position: Vec3::new(0.0, 0.0, -50.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let entity_transform =
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, -50.0), Quat::IDENTITY, Vec3::ONE);
     let mesh_handle = make_unit_mesh_handle();
     let mesh = mesh_handle.get().unwrap();
     let (center, radius) = bounding_sphere(&mesh.bounds(), &entity_transform);
@@ -96,11 +87,8 @@ fn cull_entity_beyond_far_plane() {
     let cam_transform = WorldTransform3D::identity();
     let frustum = camera.frustum(&cam_transform);
 
-    let entity_transform = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, -200.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let entity_transform =
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, -200.0), Quat::IDENTITY, Vec3::ONE);
     let mesh_handle = make_unit_mesh_handle();
     let mesh = mesh_handle.get().unwrap();
     let (center, radius) = bounding_sphere(&mesh.bounds(), &entity_transform);
@@ -116,11 +104,8 @@ fn cull_entity_far_left() {
     let cam_transform = WorldTransform3D::identity();
     let frustum = camera.frustum(&cam_transform);
 
-    let entity_transform = WorldTransform3D {
-        position: Vec3::new(-1000.0, 0.0, -5.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let entity_transform =
+        acacia_ecs::engine::world_transform_3d(Vec3::new(-1000.0, 0.0, -5.0), Quat::IDENTITY, Vec3::ONE);
     let mesh_handle = make_unit_mesh_handle();
     let mesh = mesh_handle.get().unwrap();
     let (center, radius) = bounding_sphere(&mesh.bounds(), &entity_transform);
@@ -188,11 +173,7 @@ fn culling_mask_rejects_non_intersecting_layers() {
     let cam_transform = WorldTransform3D::identity();
     let frustum = camera.frustum(&cam_transform);
 
-    let entity_transform = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, -5.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let entity_transform = acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, -5.0), Quat::IDENTITY, Vec3::ONE);
     let mesh_handle = make_unit_mesh_handle();
     let mesh = mesh_handle.get().unwrap();
     let (center, radius) = bounding_sphere(&mesh.bounds(), &entity_transform);
@@ -219,11 +200,7 @@ fn cull_world() -> (acacia_ecs::World, acacia_core::Entity, acacia_core::Entity)
     let renderable = world.spawn();
     world.add_component(
         renderable,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 5.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), Quat::IDENTITY, Vec3::ONE),
     );
     world.add_component(
         renderable,
@@ -279,11 +256,7 @@ fn cull_reads_the_exclusive_camera_over_a_higher_priority_one() {
     );
     world.add_component(
         ahead,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 200.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 200.0), Quat::IDENTITY, Vec3::ONE),
     );
     run_cull(&mut world);
     assert!(!world.resource::<VisibilityBitset3D>().test(renderable.index()));
@@ -305,33 +278,21 @@ fn cull_marks_billboards_inside_main_view_visible_and_culls_outside_or_masked() 
     let inside = world.spawn();
     world.add_component(
         inside,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 5.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), Quat::IDENTITY, Vec3::ONE),
     );
     world.add_component(inside, BillboardRenderer::default());
 
     let outside = world.spawn();
     world.add_component(
         outside,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, -50.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, -50.0), Quat::IDENTITY, Vec3::ONE),
     );
     world.add_component(outside, BillboardRenderer::default());
 
     let masked = world.spawn();
     world.add_component(
         masked,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 5.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), Quat::IDENTITY, Vec3::ONE),
     );
     world.add_component(masked, BillboardRenderer::default());
     world.add_component(masked, RenderLayers(0b0100));
@@ -374,11 +335,7 @@ fn cull_selects_main_base_camera_over_higher_priority_overlay() {
     );
     world.add_component(
         overlay,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 200.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 200.0), Quat::IDENTITY, Vec3::ONE),
     );
     run_cull(&mut world);
     assert!(

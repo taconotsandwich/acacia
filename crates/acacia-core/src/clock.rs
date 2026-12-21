@@ -189,7 +189,7 @@ impl AsRef<str> for ClockId {
 impl FromStr for ClockId {
     type Err = ClockIdError;
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
+    fn from_str(s: &str) -> Result<Self, ClockIdError> {
         Self::new(s)
     }
 }
@@ -197,7 +197,7 @@ impl FromStr for ClockId {
 impl TryFrom<&str> for ClockId {
     type Error = ClockIdError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn try_from(value: &str) -> Result<Self, ClockIdError> {
         Self::new(value)
     }
 }

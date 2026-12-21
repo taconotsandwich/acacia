@@ -62,7 +62,7 @@ fn add_tilemap(
     };
     // The chunk build bakes the scale into tilemap-local vertices; rotation
     // and position then place them in the world.
-    let placement = Affine3A::from_rotation_translation(transform.rotation, transform.position);
+    let placement = Affine3A::from_rotation_translation(transform.rotation(), transform.position());
     for key in keys {
         let chunk = cells.chunk_by_key(key).expect("listed chunk keys exist");
         let areas: BTreeSet<Option<u8>> = chunk
@@ -75,7 +75,7 @@ fn add_tilemap(
         let built: Result<Vec<_>, _> = areas
             .into_iter()
             .map(|area| {
-                build_chunk(tilemap, &tileset, server, transform.scale, key, chunk, |tile| {
+                build_chunk(tilemap, &tileset, server, transform.scale(), key, chunk, |tile| {
                     navigation_shape(tile, area)
                 })
                 .map(|mesh| (area, mesh))

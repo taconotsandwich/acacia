@@ -94,7 +94,7 @@ impl<T: Asset> Handle<T> {
 
     /// Current state of this handle.
     pub fn state(&self) -> AssetState {
-        AssetState::from_u8(self.inner.state.load(Ordering::Acquire))
+        acacia_core::engine::asset_state_from_u8(self.inner.state.load(Ordering::Acquire))
     }
 
     /// Returns the loaded asset data, or `None` if not yet loaded.

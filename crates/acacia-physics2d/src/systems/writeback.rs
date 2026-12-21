@@ -61,9 +61,9 @@ pub fn physics_writeback_2d(
             continue;
         };
 
-        let prev_pos = global_transform.position;
-        let prev_rot = global_transform.rotation;
-        let prev_scale = global_transform.scale;
+        let prev_pos = global_transform.position();
+        let prev_rot = global_transform.rotation();
+        let prev_scale = global_transform.scale();
 
         // Transform2D is parent-relative whenever the entity has an ECS
         // parent. Prefer the parent rapier body when available, otherwise
@@ -85,15 +85,19 @@ pub fn physics_writeback_2d(
             [prev_pos.x, prev_pos.y, prev_rot],
             [world_pos.x, world_pos.y, world_angle],
         ) || !acacia_physics_core::f32_slice_bits_equal(
-            [transform.position.x, transform.position.y, transform.rotation],
+            [
+                transform.local_position().x,
+                transform.local_position().y,
+                transform.local_rotation(),
+            ],
             [local_pos.x, local_pos.y, local_rot],
         ) {
             // Update WorldTransform2D so the next FixedUpdate's sync reads
             // the current rapier-driven position.
-            global_transform.position = world_pos;
-            global_transform.rotation = world_angle;
-            transform.position = local_pos;
-            transform.rotation = local_rot;
+            *global_transform =
+                acacia_ecs::engine::world_transform_2d(world_pos, world_angle, global_transform.scale());
+            transform.set_local_position(local_pos);
+            transform.set_local_rotation(local_rot);
         }
         write_prev(&mut commands, entity, maybe_prev, prev_pos, prev_rot, prev_scale);
     }
@@ -122,7 +126,7 @@ fn local_from_parent_pose(parent_pos: Vec2, parent_rot: f32, world_pos: Vec2, wo
 fn local_from_parent_global(parent: &WorldTransform2D, world_pos: Vec2, world_angle: f32) -> (Vec2, f32) {
     (
         parent.affine().inverse().transform_point2(world_pos),
-        world_angle - parent.rotation,
+        world_angle - parent.rotation(),
     )
 }
 
@@ -180,21 +184,16 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
             .get_component::<WorldTransform2D>(entity)
             .map(|transform| *transform)
             .unwrap_or(WorldTransform2D::identity());
-        let new_global = WorldTransform2D {
-            position: world_pos,
-            rotation: world_angle,
-            scale: prev_gt.scale,
-        };
+        let new_global = acacia_ecs::engine::world_transform_2d(world_pos, world_angle, prev_gt.scale());
 
         let parent_entity = world.get_component::<Parent>(entity).map(|p| p.0);
         let new_local = if let Some(pe) = parent_entity {
             if let Some((parent_pos, parent_rot)) = w.body_pose(pe) {
                 let (position, rotation) = local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle);
-                Transform2D {
-                    position,
-                    rotation,
-                    scale: prev_gt.scale,
-                }
+                Transform2D::identity()
+                    .with_local_position(position)
+                    .with_local_rotation(rotation)
+                    .with_local_scale(prev_gt.scale())
             } else {
                 match world
                     .get_component::<WorldTransform2D>(pe)
@@ -202,31 +201,28 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
                 {
                     Some(parent_global) => {
                         let (position, rotation) = local_from_parent_global(&parent_global, world_pos, world_angle);
-                        Transform2D {
-                            position,
-                            rotation,
-                            scale: prev_gt.scale,
-                        }
+                        Transform2D::identity()
+                            .with_local_position(position)
+                            .with_local_rotation(rotation)
+                            .with_local_scale(prev_gt.scale())
                     }
-                    _ => Transform2D {
-                        position: world_pos,
-                        rotation: world_angle,
-                        scale: prev_gt.scale,
-                    },
+                    _ => Transform2D::identity()
+                        .with_local_position(world_pos)
+                        .with_local_rotation(world_angle)
+                        .with_local_scale(prev_gt.scale()),
                 }
             }
         } else {
-            Transform2D {
-                position: world_pos,
-                rotation: world_angle,
-                scale: prev_gt.scale,
-            }
+            Transform2D::identity()
+                .with_local_position(world_pos)
+                .with_local_rotation(world_angle)
+                .with_local_scale(prev_gt.scale())
         };
 
         let new_prev = PrevWorldTransform2D {
-            position: prev_gt.position,
-            rotation: prev_gt.rotation,
-            scale: prev_gt.scale,
+            position: prev_gt.position(),
+            rotation: prev_gt.rotation(),
+            scale: prev_gt.scale(),
         };
 
         out.push((entity, new_global, new_local, new_prev));

@@ -14,9 +14,10 @@ fn writeback_updates_global_transform() {
     let pw = worlds.get(WorldId2D(0)).unwrap();
     let (pose_pos, _pose_angle) = pw.body_pose(e).unwrap();
     assert!(
-        (gt_after_tick.position.x - pose_pos.x).abs() < 1e-4 && (gt_after_tick.position.y - pose_pos.y).abs() < 1e-4,
+        (gt_after_tick.position().x - pose_pos.x).abs() < 1e-4
+            && (gt_after_tick.position().y - pose_pos.y).abs() < 1e-4,
         "WorldTransform2D must match rapier body pose after writeback: gt={:?}, pose=({}, {})",
-        gt_after_tick.position,
+        gt_after_tick.position(),
         pose_pos.x,
         pose_pos.y
     );
@@ -59,21 +60,21 @@ fn writeback_local_space_under_parent() {
         .map(|transform| *transform)
         .unwrap();
     assert!(
-        (child_global.position.x - 10.0).abs() < 1e-3,
+        (child_global.position().x - 10.0).abs() < 1e-3,
         "child x should stay at 10, was {}",
-        child_global.position.x
+        child_global.position().x
     );
     assert!(
-        child_local.position.y < 0.0,
+        child_local.local_position().y < 0.0,
         "child local y should be negative (relative to static parent), was {}",
-        child_local.position.y
+        child_local.local_position().y
     );
     // Parent-relative x is zero (no horizontal motion); both parent and
     // child are at x=10 in world space.
     assert!(
-        child_local.position.x.abs() < 1e-3,
+        child_local.local_position().x.abs() < 1e-3,
         "child local x should be ~0, was {}",
-        child_local.position.x
+        child_local.local_position().x
     );
 }
 
@@ -120,19 +121,19 @@ fn writeback_with_no_physics_parent() {
         w.body_pose(child).unwrap().0
     };
     assert!(
-        (cg.position - body_pos).length() < 1e-4,
+        (cg.position() - body_pos).length() < 1e-4,
         "global should stay at the rapier body pose. global={:?} body={:?}",
-        cg.position,
+        cg.position(),
         body_pos
     );
     assert!(
-        ((pg.position + cl.position) - cg.position).length() < 1e-4,
+        ((pg.position() + cl.local_position()) - cg.position()).length() < 1e-4,
         "local should be parent-relative. parent={:?} local={:?} global={:?}",
-        pg.position,
-        cl.position,
-        cg.position
+        pg.position(),
+        cl.local_position(),
+        cg.position()
     );
-    assert!(cg.position.y < 10.0, "child should have fallen");
+    assert!(cg.position().y < 10.0, "child should have fallen");
 }
 
 /// Entities whose `T` changed since `cursor`.
@@ -184,12 +185,12 @@ fn writeback_rewrites_a_resting_body_under_a_falling_parent() {
     let parent_y = app
         .world
         .get_component::<WorldTransform2D>(parent)
-        .map(|transform| transform.position.y)
+        .map(|transform| transform.position().y)
         .unwrap();
     let child_local = app
         .world
         .get_component::<Transform2D>(child)
-        .map(|transform| transform.position)
+        .map(|transform| transform.local_position())
         .unwrap();
     assert!(parent_y < 10.0, "parent should have fallen, y was {parent_y}");
     assert!(

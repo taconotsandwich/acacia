@@ -1,6 +1,11 @@
 use acacia::{
-    app::{AppExit, Time}, core::AssetId, ecs::CollisionFilter, mathematics::Vec3, node::NodeAsset,
+    app::{AppExit, Time},
+    core::AssetId,
+    ecs::CollisionFilter,
+    mathematics::Vec3,
+    node::NodeAsset,
     plugin::PluginHost,
+    tree::RangeInt,
 };
 
 fn main() {
@@ -11,5 +16,6 @@ fn main() {
     let _ = std::any::TypeId::of::<Vec3>();
     let _ = std::any::TypeId::of::<NodeAsset>();
     let _ = std::any::TypeId::of::<PluginHost>();
+    let _ = std::any::TypeId::of::<RangeInt>();
     println!("acacia-rust-facade-core-ok");
 }

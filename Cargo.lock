@@ -65,6 +65,7 @@ dependencies = [
  "acacia-terrain",
  "acacia-text",
  "acacia-tilemap",
+ "acacia-tree",
  "acacia-tween",
  "acacia-ui",
  "acacia-vfx",

@@ -81,7 +81,7 @@ impl EcsIrNode {
 
     pub(super) fn encode(&self, output: &mut Vec<u8>) {
         output.extend_from_slice(&self.entity.value().to_le_bytes());
-        output.push(self.dimension.as_u8());
+        output.push(acacia_node::engine::node_dimension_as_u8(self.dimension));
         output.extend_from_slice(&self.parent.map_or(0, NetworkEntityId::value).to_le_bytes());
         output.push(u8::from(self.source.is_some()));
         if let Some(source) = self.source {
@@ -123,8 +123,8 @@ impl EcsIrNode {
 
     pub(super) fn decode(cursor: &mut Cursor<'_>) -> Result<Self, EcsIrWireError> {
         let entity = NetworkEntityId::new(cursor.read_u64()?).ok_or(EcsIrWireError::InvalidHeader)?;
-        let dimension =
-            NodeDimension::from_u8(cursor.read_array::<1>()?[0]).ok_or(EcsIrWireError::InvalidNodeDimension)?;
+        let dimension = acacia_node::engine::node_dimension_from_u8(cursor.read_array::<1>()?[0])
+            .ok_or(EcsIrWireError::InvalidNodeDimension)?;
         let parent = NetworkEntityId::new(cursor.read_u64()?);
         let source = match cursor.read_array::<1>()?[0] {
             0 => None,

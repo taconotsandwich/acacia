@@ -161,7 +161,8 @@ pub fn physics_sync_3d(
                 physics_world.remove_collider(entity);
             }
 
-            let local_position = body_transform.rotation.inverse() * (transform.position - body_transform.position);
+            let local_position =
+                body_transform.rotation().inverse() * (transform.position() - body_transform.position());
             physics_world.sync_child_collider(
                 entity,
                 body_entity,

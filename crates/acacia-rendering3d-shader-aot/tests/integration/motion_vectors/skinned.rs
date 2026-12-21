@@ -39,7 +39,7 @@ fn skin_cube(app: &mut App, entity: Entity) {
     let mut skin = SkinnedMeshRenderer::default();
     skin.set_skinning(
         vec![Mat4::IDENTITY],
-        vec![SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count],
+        vec![acacia_core::engine::skin_influence_from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count],
     );
     app.world.add_component(entity, skin);
 }
@@ -109,7 +109,7 @@ fn skinned_motion_preserves_previous_deformation_for_each_output() {
         app.world
             .get_component_mut::<WorldTransform3D>(other)
             .unwrap()
-            .position
+            .position()
             .x += 4.0;
         let (_, moved) = render_probed(&mut app, &target, &gpu);
         assert_motion(&moved, scale, Some(Vec2::new(4.0, -2.0)));

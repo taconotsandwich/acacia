@@ -153,10 +153,7 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     let mut place = |at: [f32; 3]| {
         let entity = world.spawn();
-        let transform = WorldTransform3D {
-            position: at.into(),
-            ..Default::default()
-        };
+        let transform = acacia_ecs::engine::world_transform_3d(at.into(), glam::Quat::IDENTITY, glam::Vec3::ONE);
         world.add_component(entity, transform);
         entity
     };

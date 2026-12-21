@@ -206,7 +206,7 @@ impl AssetLoader for AudioSnapshotLoader {
     type Asset = AudioSnapshot;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AudioSnapshot, AssetError> {
-        let value = binary_value::decode(bytes)?;
+        let value = binary_value::decode(bytes).map_err(acacia_loader::engine::asset_error_from_binary)?;
         AudioSnapshot::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 

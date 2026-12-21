@@ -87,7 +87,10 @@ pub(super) fn valid_deformation_inputs(mesh: &Mesh, renderer: &SkinnedMeshRender
         && renderer.influences().len() == mesh.positions().len()
         && renderer.influences().iter().all(|influence| {
             let mut total = 0.0;
-            for (joint, weight) in influence.joints().into_iter().zip(influence.weights()) {
+            for (joint, weight) in acacia_core::engine::skin_influence_joints(influence)
+                .into_iter()
+                .zip(acacia_core::engine::skin_influence_weights(influence))
+            {
                 if !weight.is_finite() {
                     return false;
                 }
@@ -107,7 +110,7 @@ pub(super) fn pack_influences(influences: &[SkinInfluence]) -> Vec<u32> {
     for influence in influences {
         words.push(u32::from(influence.joint0) + (u32::from(influence.joint1) << 16));
         words.push(u32::from(influence.joint2) + (u32::from(influence.joint3) << 16));
-        words.extend(influence.weights().map(f32::to_bits));
+        words.extend(acacia_core::engine::skin_influence_weights(influence).map(f32::to_bits));
     }
     words
 }

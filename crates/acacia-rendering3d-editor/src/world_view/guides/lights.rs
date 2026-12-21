@@ -50,10 +50,10 @@ struct Frame {
 impl Frame {
     fn of(transform: &WorldTransform3D) -> Self {
         Self {
-            position: transform.position,
-            right: transform.rotation * Vec3::X,
-            up: transform.rotation * Vec3::Y,
-            forward: transform.rotation * Vec3::Z,
+            position: transform.position(),
+            right: transform.rotation() * Vec3::X,
+            up: transform.rotation() * Vec3::Y,
+            forward: transform.rotation() * Vec3::Z,
         }
     }
 }
@@ -80,8 +80,8 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
         };
         let color = color(entity);
         point_light(
-            transform.position,
-            transform.rotation,
+            transform.position(),
+            transform.rotation(),
             light.range(),
             view_proj,
             &mut |from, to| painter.segment_3d(from, to, view_proj, color),
@@ -121,7 +121,7 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
         };
         let color = color(entity);
         let mut segment = |from, to| painter.segment_3d(from, to, view_proj, color);
-        geometry::wire_rect(transform.position, transform.rotation, light.size(), &mut segment);
+        geometry::wire_rect(transform.position(), transform.rotation(), light.size(), &mut segment);
         area_direction(Frame::of(&transform), &mut segment);
     });
     world.for_each_instance::<DiscLight>(Active, |entity, light| {

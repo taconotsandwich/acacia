@@ -132,7 +132,7 @@ impl ImportManifest {
 
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     pub fn from_toml(source: &str) -> Result<Self, AssetRegistryError> {
-        let schema: ManifestSchema = toml::from_str(source)?;
+        let schema: ManifestSchema = toml::from_str(source).map_err(AssetRegistryError::from_toml_de)?;
         if schema.schema != IMPORT_MANIFEST_SCHEMA {
             return Err(AssetRegistryError::UnsupportedSchema {
                 kind: "import manifest",
@@ -141,7 +141,7 @@ impl ImportManifest {
             });
         }
 
-        let file: ManifestFile = toml::from_str(source)?;
+        let file: ManifestFile = toml::from_str(source).map_err(AssetRegistryError::from_toml_de)?;
         let mut manifest = Self::new(file.target);
         for record in file.records {
             manifest.insert_new(record)?;
@@ -166,13 +166,14 @@ impl ImportManifest {
         });
         let compiled_outputs = self.compiled_outputs.values().cloned().collect();
         let shader_library = self.shader_library.clone();
-        Ok(toml::to_string(&ManifestFile {
+        toml::to_string(&ManifestFile {
             schema: IMPORT_MANIFEST_SCHEMA,
             target: self.target.clone(),
             records,
             compiled_outputs,
             shader_library,
-        })?)
+        })
+        .map_err(AssetRegistryError::from_toml_ser)
     }
 
     pub fn upsert(&mut self, record: ImportRecord) -> Result<Option<ImportRecord>, AssetRegistryError> {

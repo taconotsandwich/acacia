@@ -48,7 +48,7 @@ pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
         if lights.len() >= MAX_LIGHTS_2D {
             return;
         }
-        let position = transform.position;
+        let position = transform.position();
         if viewport
             .as_ref()
             .is_some_and(|viewport| !point_light_intersects_viewport(position.x, position.y, light.radius, viewport))

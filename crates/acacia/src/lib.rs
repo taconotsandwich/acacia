@@ -34,6 +34,7 @@ pub use acacia_dylib::script as plugin;
 pub use acacia_ecs::script as ecs;
 pub use acacia_loader::script as loader;
 pub use acacia_node::script as node;
+pub use acacia_tree::script as tree;
 pub mod profiler;
 #[cfg(feature = "script")]
 pub use acacia_script_rs::script;
@@ -110,11 +111,14 @@ pub mod editor {
     pub mod assets {
         #[cfg(feature = "editor-assets")]
         pub use acacia_asset::script::{
-            AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalysisError, ImportAnalyzeRequest,
-            ImportAssetDependency, ImportExecuteRequest, ImportOutput, ImportPrimaryInput, ImportProgressSink,
-            ImportProgressUpdate, ImportResult, ImportSourceInput, ImportStage, ImportTarget,
-            ImportValidateSettingsRequest, Importer, ImporterMetadata, ImporterRequest, ImporterResponse,
-            ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsSchema, invoke_importer,
+            AssetKey, AssetRegistryError, AssetUriError, ImportActionIdentity, ImportActionIdentityError,
+            ImportAnalysis, ImportAnalysisError, ImportAnalyzeRequest, ImportAnalyzeRequestError,
+            ImportAssetDependency, ImportExecuteRequest, ImportExecuteRequestError, ImportOutput, ImportPrimaryInput,
+            ImportProgressSink, ImportProgressUpdate, ImportProgressUpdateError, ImportResult, ImportRole,
+            ImportSourceInput, ImportStage, ImportTarget, ImportValidateSettingsRequest, Importer,
+            ImporterActionIdentity, ImporterImplementation, ImporterMetadata, ImporterRequest, ImporterResponse,
+            ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsError, ImporterSettingsSchema,
+            RuntimeRole, Sha256Digest, Sha256DigestParseError, TextureFormatOverride, invoke_importer,
         };
         #[cfg(feature = "editor")]
         pub use acacia_editor_rs::script::AssetPostprocessor;

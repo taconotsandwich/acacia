@@ -10,7 +10,7 @@ pub(super) use acacia_ecs::transform3d::Transform3D;
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(super) use glam::Vec2;
 #[cfg(feature = "dimension-3d")]
-pub(super) use glam::{Quat, Vec3};
+pub(super) use glam::Vec3;
 pub(super) use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, acacia_ecs::Component)]

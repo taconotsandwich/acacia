@@ -56,8 +56,7 @@ pub struct BehaviorGraph {
 }
 
 impl BehaviorGraph {
-    #[doc(hidden)]
-    pub fn source(&self) -> Option<&GraphSource> {
+    pub(crate) fn source(&self) -> Option<&GraphSource> {
         self.source.as_ref()
     }
 
@@ -73,26 +72,22 @@ impl BehaviorGraph {
         self.root_region
     }
 
-    #[doc(hidden)]
-    pub fn regions(&self) -> &[Region] {
+    pub(crate) fn regions(&self) -> &[Region] {
         &self.regions
     }
 
-    #[doc(hidden)]
-    pub fn region(&self, id: RegionId) -> &Region {
+    pub(crate) fn region(&self, id: RegionId) -> &Region {
         &self.regions[id.value()]
     }
 
-    #[doc(hidden)]
-    pub fn region_id(&self, name: &str) -> Option<RegionId> {
+    pub(crate) fn region_id(&self, name: &str) -> Option<RegionId> {
         self.regions
             .iter()
             .position(|region| region.name == name)
             .map(RegionId::from_index)
     }
 
-    #[doc(hidden)]
-    pub fn required_leaves(&self) -> &[LeafRequirement] {
+    pub(crate) fn required_leaves(&self) -> &[LeafRequirement] {
         &self.required_leaves
     }
 }
@@ -249,7 +244,7 @@ impl BtNode {
         &self.children
     }
 
-    pub fn leaf_name(&self) -> Option<LeafId> {
+    pub(crate) fn leaf_name(&self) -> Option<LeafId> {
         self.leaf
     }
 

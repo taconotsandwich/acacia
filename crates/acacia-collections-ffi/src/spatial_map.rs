@@ -12,11 +12,11 @@ use super::{aabb_from_ffi, fill, validate_aabb, validate_non_negative_radius, ve
 static MAPS: SyncHandleTable<SpatialMap<u64>> = SyncHandleTable::new();
 
 fn spatial_handle_from_ffi(h: FfiSpatialHandle) -> SpatialHandle {
-    SpatialHandle::from_raw_parts(h.index, h.generation)
+    acacia_collections::engine::spatial_handle_from_raw_parts(h.index, h.generation)
 }
 
 fn spatial_handle_to_ffi(h: SpatialHandle) -> FfiSpatialHandle {
-    let (index, generation) = h.into_raw_parts();
+    let (index, generation) = acacia_collections::engine::spatial_handle_into_raw_parts(h);
     FfiSpatialHandle { index, generation }
 }
 

@@ -49,7 +49,7 @@ pub fn physics_debug_draw(query: DebugQuery<'_>, config: Res<PhysicsDebugConfig>
         let body_type = rb.map(|r| r.body_type()).unwrap_or(BodyType::Static);
         let is_trigger = props.is_some_and(|p| p.is_trigger);
         let offset = props.map_or(Vec3::ZERO, |p| p.offset);
-        let center = transform.position + offset;
+        let center = transform.local_position() + offset;
 
         if flags.contains(PhysicsDebugFlags::COLLIDER_SHAPES)
             && let Some(collider) = collider
@@ -104,7 +104,7 @@ pub fn physics_debug_draw(query: DebugQuery<'_>, config: Res<PhysicsDebugConfig>
             match &cc.shape {
                 CharacterShape3D::Capsule { half_height, radius } => {
                     buffer.push(DebugDrawCommand::WireCapsule {
-                        center: transform.position,
+                        center: transform.local_position(),
                         half_height: *half_height,
                         radius: *radius,
                         color: COLOR_CHARACTER,
@@ -112,7 +112,7 @@ pub fn physics_debug_draw(query: DebugQuery<'_>, config: Res<PhysicsDebugConfig>
                 }
                 CharacterShape3D::Box { half_extents } => {
                     buffer.push(DebugDrawCommand::WireCube {
-                        center: transform.position,
+                        center: transform.local_position(),
                         half_extents: *half_extents,
                         color: COLOR_CHARACTER,
                     });

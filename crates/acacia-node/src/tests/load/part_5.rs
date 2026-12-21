@@ -8,9 +8,7 @@ fn load_node_with_resolver_accepts_native_scripted_instances_without_field_map()
     NodeInstance::register(&mut world);
     NodeInstanceSource::register(&mut world);
     let mut reference_fields = acacia_script_fields::ScriptReferenceFieldRegistry::new();
-    reference_fields
-        .register_script("game::Enemy", Vec::new())
-        .unwrap();
+    reference_fields.register_script("game::Enemy", Vec::new()).unwrap();
     world.insert_resource(reference_fields);
     let registry = setup_registry();
 
@@ -74,16 +72,9 @@ speed = 9
 "#
     );
 
-    let result = load_node_with_resolver(
-        &mut world,
-        &registry,
-        &world_toml,
-        &mut StaticResolver(source),
-    )
-    .expect("native-only scripted instance must load without a field map");
-    let entity = world
-        .lookup_by_id(instance_id)
-        .expect("instance root spawned");
+    let result = load_node_with_resolver(&mut world, &registry, &world_toml, &mut StaticResolver(source))
+        .expect("native-only scripted instance must load without a field map");
+    let entity = world.lookup_by_id(instance_id).expect("instance root spawned");
     assert!(result.all_entities.contains(&entity));
 
     // The native script was staged with the instance's override merged in.
@@ -124,7 +115,8 @@ fn fully_qualified_descriptor_key_loads_without_short_alias_fallback() {
     );
     registry.register_with_component_descriptor::<Speed>("Speed", descriptor);
     let mut world = setup_world();
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Descriptor Key"
@@ -143,7 +135,8 @@ scale = [1.0, 1.0, 1.0]
 
 [node.components."acacia.node.Speed"]
 value = 2.5
-"#);
+"#
+    );
 
     let result = load_node(&mut world, &registry, toml_str).expect("descriptor key loads");
     let entity = result.all_entities[0];
@@ -158,7 +151,8 @@ value = 2.5
 fn unregistered_short_component_alias_is_rejected() {
     let registry = setup_registry();
     let mut world = setup_world();
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Alias Rejection"
@@ -177,7 +171,8 @@ scale = [1.0, 1.0, 1.0]
 
 [node.components.SpeedAlias]
 value = 2.5
-"#);
+"#
+    );
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(
@@ -198,19 +193,9 @@ fn ten_entity_integration() {
     world.assign_id(root1);
     world.add_component(
         root1,
-        Transform3D {
-            position: Vec3::new(1.0, 0.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(1.0, 0.0, 0.0)),
     );
-    world.add_component(
-        root1,
-        Health {
-            hp: 100,
-            max_hp: 100,
-        },
-    );
+    world.add_component(root1, Health { hp: 100, max_hp: 100 });
 
     let root2 = world.spawn();
     world.assign_id(root2);
@@ -225,18 +210,9 @@ fn ten_entity_integration() {
         world.assign_id(child);
         world.add_component(
             child,
-            Transform3D {
-                position: Vec3::new(0.0, i as f32, 0.0),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            Transform3D::identity().with_local_position(Vec3::new(0.0, i as f32, 0.0)),
         );
-        world.add_component(
-            child,
-            Speed {
-                value: i as f32 * 2.0,
-            },
-        );
+        world.add_component(child, Speed { value: i as f32 * 2.0 });
         world.set_parent(child, root1);
         entities.push(child);
     }
@@ -247,11 +223,7 @@ fn ten_entity_integration() {
         world.assign_id(child);
         world.add_component(
             child,
-            Transform3D {
-                position: Vec3::new(0.0, 0.0, i as f32),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            Transform3D::identity().with_local_position(Vec3::new(0.0, 0.0, i as f32)),
         );
         world.set_parent(child, root2);
         entities.push(child);
@@ -264,11 +236,7 @@ fn ten_entity_integration() {
         world.assign_id(grandchild);
         world.add_component(
             grandchild,
-            Transform3D {
-                position: Vec3::new(i as f32, 0.0, 0.0),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            Transform3D::identity().with_local_position(Vec3::new(i as f32, 0.0, 0.0)),
         );
         world.add_component(grandchild, Health { hp: 50, max_hp: 50 });
         world.set_parent(grandchild, first_child);
@@ -302,24 +270,16 @@ fn ten_entity_integration() {
 
         // Verify transforms match
         let orig_lt = world.get_component::<Transform3D>(entity).unwrap();
-        let loaded_lt = world2
-            .get_component::<Transform3D>(loaded_entity)
-            .unwrap();
-        assert_eq!(orig_lt.position, loaded_lt.position);
-        assert_eq!(orig_lt.scale, loaded_lt.scale);
+        let loaded_lt = world2.get_component::<Transform3D>(loaded_entity).unwrap();
+        assert_eq!(orig_lt.local_position(), loaded_lt.local_position());
+        assert_eq!(orig_lt.local_scale(), loaded_lt.local_scale());
     }
 
     // Verify components round-tripped
     let root1_uuid = world.get_entity_id(root1).unwrap();
     let loaded_root1 = world2.lookup_by_id(root1_uuid).unwrap();
     let health = world2.get_component::<Health>(loaded_root1).unwrap();
-    assert_eq!(
-        *health,
-        Health {
-            hp: 100,
-            max_hp: 100
-        }
-    );
+    assert_eq!(*health, Health { hp: 100, max_hp: 100 });
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -333,43 +293,22 @@ fn round_trip_identity() {
     world1.add_component(root, NodeDimension::D3);
     world1.add_component(
         root,
-        Transform3D {
-            position: Vec3::new(1.0, 2.0, 3.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(1.0, 2.0, 3.0)),
     );
-    world1.add_component(
-        root,
-        Health {
-            hp: 42,
-            max_hp: 100,
-        },
-    );
+    world1.add_component(root, Health { hp: 42, max_hp: 100 });
 
     let child = world1.spawn();
     world1.assign_id(child);
     world1.add_component(child, NodeDimension::D3);
     world1.add_component(
         child,
-        Transform3D {
-            position: Vec3::new(4.0, 5.0, 6.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(4.0, 5.0, 6.0)),
     );
     world1.add_component(child, Speed { value: 3.5 });
     world1.set_parent(child, root);
 
     let node_file_id = Uuid::new_v4();
-    let tree1 = save_node(
-        &world1,
-        &registry,
-        node_file_id,
-        "RoundTrip",
-        &[root, child],
-    )
-    .unwrap();
+    let tree1 = save_node(&world1, &registry, node_file_id, "RoundTrip", &[root, child]).unwrap();
     let toml1 = to_toml_string(&tree1).unwrap();
 
     // Load into world2
@@ -377,14 +316,7 @@ fn round_trip_identity() {
     let result = load_node(&mut world2, &registry, &toml1).unwrap();
 
     // Save world2
-    let tree2 = save_node(
-        &world2,
-        &registry,
-        node_file_id,
-        "RoundTrip",
-        &result.all_entities,
-    )
-    .unwrap();
+    let tree2 = save_node(&world2, &registry, node_file_id, "RoundTrip", &result.all_entities).unwrap();
     let toml2 = to_toml_string(&tree2).unwrap();
 
     assert_eq!(toml1, toml2);
@@ -395,7 +327,8 @@ fn round_trip_identity() {
 fn missing_parent_errors_without_spawning() {
     let registry = setup_registry();
     let missing_parent = "00000000-0000-0000-0000-fffffffffff0";
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Missing Parent Test"
@@ -412,7 +345,8 @@ parent = "00000000-0000-0000-0000-fffffffffff0"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#);
+"#
+    );
 
     let mut world = setup_world();
     let result = load_node(&mut world, &registry, toml_str);
@@ -428,7 +362,8 @@ scale = [1.0, 1.0, 1.0]
 #[test]
 fn non_finite_transform_errors_without_spawning() {
     let registry = setup_registry();
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Invalid Transform Test"
@@ -444,7 +379,8 @@ dimension = "3d"
 position = [nan, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#);
+"#
+    );
 
     let mut world = setup_world();
     let result = load_node(&mut world, &registry, toml_str);
@@ -461,7 +397,8 @@ scale = [1.0, 1.0, 1.0]
 #[test]
 fn zero_length_rotation_errors_without_spawning() {
     let registry = setup_registry();
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Invalid Rotation Test"
@@ -477,7 +414,8 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 0.0]
 scale = [1.0, 1.0, 1.0]
-"#);
+"#
+    );
 
     let mut world = setup_world();
     let result = load_node(&mut world, &registry, toml_str);

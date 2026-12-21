@@ -1,7 +1,6 @@
 //! The ground grid the 3D view draws under the world.
 
 use acacia_core::{Aabb3D, Color};
-use acacia_ecs::WorldTransform3D;
 use acacia_editor_theme::viewport::{
     AXIS_X, AXIS_Z, CANVAS_BG, GRID_3D_FADE_OUTER_FRACTION, GRID_AXIS_ALPHA, GRID_MINOR_ALPHA, rgba_u8,
 };
@@ -76,11 +75,7 @@ pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entit
         .add_component(grid_entity, MeshRenderer::default().with_material(grid_material));
     app.world.add_component(
         grid_entity,
-        WorldTransform3D {
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE),
     );
     grid_entity
 }

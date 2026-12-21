@@ -36,7 +36,7 @@ pub(super) const COLLIDER_2D_POLYGON_KEY: &str = "acacia.collider2d.polygon";
 pub(super) const JOINT_2D_KEY: &str = "acacia.joint2d.value";
 
 fn body_type_from_ffi(value: FfiBodyType) -> Result<BodyType, StatusCode> {
-    BodyType::from_u8(value.0).map_or_else(|| invalid_arg("invalid BodyType"), Ok)
+    acacia_core::engine::body_type_from_u8(value.0).map_or_else(|| invalid_arg("invalid BodyType"), Ok)
 }
 
 fn body_type_to_ffi(value: BodyType) -> FfiBodyType {

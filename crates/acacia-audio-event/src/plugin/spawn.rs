@@ -100,10 +100,10 @@ pub fn spawn_2d(
         SpawnTarget2D::Create(position) => {
             let entity = acacia_node::create_node(world, acacia_node::NodeDimension::D2);
             if let Some(transform) = world.get_component_mut::<acacia_ecs::Transform2D>(entity) {
-                transform.position = position;
+                transform.set_local_position(position);
             }
             if let Some(transform) = world.get_component_mut::<acacia_ecs::WorldTransform2D>(entity) {
-                transform.position = position;
+                *transform = acacia_ecs::engine::world_transform_2d(position, transform.rotation(), transform.scale());
             }
             let mut source = AudioSource2D::default();
             source.settings_mut().sound_id = Some(sound.id());
@@ -128,11 +128,14 @@ pub fn spawn_2d(
     if let Some(clip) = clip {
         let (position, rotation) = world
             .get_component::<acacia_ecs::WorldTransform2D>(entity)
-            .map(|t| (t.position.extend(0.0), glam::Quat::from_rotation_z(t.rotation)))
+            .map(|t| (t.position().extend(0.0), glam::Quat::from_rotation_z(t.rotation())))
             .or_else(|| {
-                world
-                    .get_component::<acacia_ecs::Transform2D>(entity)
-                    .map(|t| (t.position.extend(0.0), glam::Quat::from_rotation_z(t.rotation)))
+                world.get_component::<acacia_ecs::Transform2D>(entity).map(|t| {
+                    (
+                        t.local_position().extend(0.0),
+                        glam::Quat::from_rotation_z(t.local_rotation()),
+                    )
+                })
             })
             .unwrap_or((glam::Vec3::ZERO, glam::Quat::IDENTITY));
         let mut playback = options.playback.clone();
@@ -232,10 +235,10 @@ pub fn spawn_3d(
         SpawnTarget3D::Create(position) => {
             let entity = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
             if let Some(transform) = world.get_component_mut::<acacia_ecs::Transform3D>(entity) {
-                transform.position = position;
+                transform.set_local_position(position);
             }
             if let Some(transform) = world.get_component_mut::<acacia_ecs::WorldTransform3D>(entity) {
-                transform.position = position;
+                *transform = acacia_ecs::engine::world_transform_3d(position, transform.rotation(), transform.scale());
             }
             let mut source = AudioSource3D::default();
             source.settings_mut().sound_id = Some(sound.id());
@@ -260,11 +263,11 @@ pub fn spawn_3d(
     if let Some(clip) = clip {
         let (position, rotation) = world
             .get_component::<acacia_ecs::WorldTransform3D>(entity)
-            .map(|t| (t.position, t.rotation))
+            .map(|t| (t.position(), t.rotation()))
             .or_else(|| {
                 world
                     .get_component::<acacia_ecs::Transform3D>(entity)
-                    .map(|t| (t.position, t.rotation))
+                    .map(|t| (t.local_position(), t.local_rotation()))
             })
             .unwrap_or((glam::Vec3::ZERO, glam::Quat::IDENTITY));
         let mut playback = options.playback.clone();

@@ -72,7 +72,7 @@ pub(crate) fn prepare_shadows(
     let spot_resolution = spot_array_resolution(&config);
 
     if let Some((_, (_, _, transform))) = csm_light {
-        state.light_direction = (transform.rotation * Vec3::Z).normalize();
+        state.light_direction = (transform.rotation() * Vec3::Z).normalize();
     }
     if cascade_count > 0
         && let Some((light_index, (sun, _, _))) = csm_light
@@ -100,8 +100,8 @@ pub(crate) fn prepare_shadows(
         }
         for face_index in 0..POINT_SHADOW_FACE_COUNT {
             state.local_shadows.push(LocalShadowData {
-                view_proj: compute_point_cube_face_view_proj(transform.position, face_index, light.range()),
-                world_position: transform.position,
+                view_proj: compute_point_cube_face_view_proj(transform.position(), face_index, light.range()),
+                world_position: transform.position(),
                 viewport: [0, 0, point_resolution, point_resolution],
                 uv_rect: [0.0; 4],
                 light_index,
@@ -121,7 +121,7 @@ pub(crate) fn prepare_shadows(
             &mut uploads,
             &buffers,
             next_cube,
-            transform.position,
+            transform.position(),
             light.range(),
         );
         next_slot += POINT_SHADOW_FACE_COUNT;
@@ -176,10 +176,10 @@ pub(crate) fn prepare_shadows(
             continue;
         }
         let view_proj =
-            compute_spot_light_view_proj(transform.position, transform.rotation * Vec3::Z, outer_angle, range);
+            compute_spot_light_view_proj(transform.position(), transform.rotation() * Vec3::Z, outer_angle, range);
         state.local_shadows.push(LocalShadowData {
             view_proj,
-            world_position: transform.position,
+            world_position: transform.position(),
             viewport: [0, 0, spot_resolution, spot_resolution],
             uv_rect: [next_spot as f32, 0.0, 0.0, 0.0],
             light_index,

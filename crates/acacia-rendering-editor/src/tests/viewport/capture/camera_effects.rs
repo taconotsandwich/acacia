@@ -27,11 +27,7 @@ pub fn game_camera(renderer: &mut ViewportRenderer, focus: f32) -> Entity {
     );
     renderer.app.world.add_component(
         camera,
-        WorldTransform3D {
-            position: Vec3::new(20.0, 5.0, 1.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(20.0, 5.0, 1.0), Quat::IDENTITY, Vec3::ONE),
     );
     camera
 }

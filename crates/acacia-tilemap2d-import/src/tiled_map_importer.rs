@@ -129,7 +129,7 @@ impl Importer for TiledMapImporter {
             parent: None,
             // Strict v1 requires the `dimension` key on every node; every node
             // this importer produces carries a 2D transform.
-            dimension: Some(NodeDimension::D2.as_serialized_key().into()),
+            dimension: Some(acacia_node::engine::node_dimension_as_serialized_key(NodeDimension::D2).into()),
             transform_3d: None,
             transform_2d: Some(TransformData2D::default()),
             components: acacia_binary::Table::new(),
@@ -174,7 +174,7 @@ impl Importer for TiledMapImporter {
                 name: info.node_name.as_str().into(),
                 order: idx as i32,
                 parent: Some(root_uuid),
-                dimension: Some(NodeDimension::D2.as_serialized_key().into()),
+                dimension: Some(acacia_node::engine::node_dimension_as_serialized_key(NodeDimension::D2).into()),
                 transform_3d: None,
                 transform_2d: Some(TransformData2D {
                     position: [info.offset_x as f32, info.offset_y as f32],
@@ -287,7 +287,7 @@ impl Importer for TiledMapImporter {
                     },
                     order: obj_node_idx as i32,
                     parent: Some(root_uuid),
-                    dimension: Some(NodeDimension::D2.as_serialized_key().into()),
+                    dimension: Some(acacia_node::engine::node_dimension_as_serialized_key(NodeDimension::D2).into()),
                     transform_3d: None,
                     transform_2d: Some(TransformData2D {
                         position: [pos_x as f32, pos_y as f32],

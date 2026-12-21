@@ -104,7 +104,7 @@ fn point_light_range_handle(
     entity: Entity,
 ) -> Option<acacia_editor_host::world_view::light_handles::LightHandle> {
     use acacia_editor_host::world_view::light_handles::{LightDrag, LightHandle};
-    let position = world.get_component::<WorldTransform3D>(entity)?.position;
+    let position = world.get_component::<WorldTransform3D>(entity)?.position();
     let range = world.get_component::<PointLight3D>(entity)?.range();
     Some(LightHandle {
         component: "PointLight3D",
@@ -168,10 +168,10 @@ pub(super) fn install_test_view_3d_with_hydrated_materials(
                     near,
                     far,
                 } => {
-                    let forward = transform.rotation * Vec3::Z;
-                    let up = transform.rotation * Vec3::Y;
+                    let forward = transform.rotation() * Vec3::Z;
+                    let up = transform.rotation() * Vec3::Y;
                     let view =
-                        glam::camera::rh::view::look_at_mat4(transform.position, transform.position + forward, up);
+                        glam::camera::rh::view::look_at_mat4(transform.position(), transform.position() + forward, up);
                     glam::camera::rh::proj::directx::perspective(fov_y, aspect, near, far) * view
                 }
                 ViewPose::Flat(_) => Mat4::IDENTITY,

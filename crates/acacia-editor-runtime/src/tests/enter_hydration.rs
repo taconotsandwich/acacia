@@ -47,7 +47,7 @@ fn play_app_frames_complete_assets_with_loaded_dependencies() {
         assert_eq!(parent_handle.state(), AssetState::Loading);
         app.update();
         assert_eq!(parent_handle.state(), AssetState::Loaded, "scripting={scripting}");
-        assert_eq!(parent_handle.get().unwrap().bytes, b"parent");
+        assert_eq!(parent_handle.get().unwrap().bytes(), b"parent");
         app.shutdown().unwrap();
     }
 }

@@ -103,9 +103,9 @@ fn kinematic_move_position() {
 
     let target = Vec3::new(5.0, 0.0, 0.0);
     let t = app.world.get_mut::<Transform3D>(entity).unwrap();
-    t.position = target;
+    t.set_local_position(target);
     let gt = app.world.get_mut::<WorldTransform3D>(entity).unwrap();
-    gt.position = target;
+    *gt = acacia_ecs::engine::world_transform_3d(target, gt.rotation(), gt.scale());
 
     for _ in 0..5 {
         app.update();
@@ -113,9 +113,9 @@ fn kinematic_move_position() {
 
     let final_t = app.world.get::<Transform3D>(entity).unwrap();
     assert!(
-        (final_t.position.x - 5.0).abs() < 0.1,
+        (final_t.local_position().x - 5.0).abs() < 0.1,
         "kinematic body should be near x=5 after ECS transform update, got x={}",
-        final_t.position.x
+        final_t.local_position().x
     );
 }
 
@@ -153,9 +153,9 @@ fn trigger_enter_exit_cycle() {
     assert!(entered, "trigger Enter event should fire when mover overlaps sensor");
 
     let t = app.world.get_mut::<Transform3D>(mover).unwrap();
-    t.position = Vec3::new(100.0, 0.0, 0.0);
+    t.set_local_position(Vec3::new(100.0, 0.0, 0.0));
     let gt = app.world.get_mut::<WorldTransform3D>(mover).unwrap();
-    gt.position = Vec3::new(100.0, 0.0, 0.0);
+    *gt = acacia_ecs::engine::world_transform_3d(Vec3::new(100.0, 0.0, 0.0), gt.rotation(), gt.scale());
 
     let mut exited = false;
     for _ in 0..10 {

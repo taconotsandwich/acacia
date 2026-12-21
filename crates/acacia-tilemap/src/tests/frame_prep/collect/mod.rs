@@ -33,10 +33,7 @@ fn spawn_tilemap(world: &mut World, tileset: &Handle<Tileset2D>, x: f32) -> Enti
     world.add_component(entity, tilemap);
     world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::new(x, 0.0),
-            ..WorldTransform2D::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(x, 0.0), 0.0, glam::Vec2::ONE),
     );
     entity
 }
@@ -97,7 +94,8 @@ fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
     };
 
     let first = prepared(&mut world);
-    world.get_component_mut::<WorldTransform2D>(camera).unwrap().position = Vec2::new(30.0, 20.0);
+    let global = world.get_component_mut::<WorldTransform2D>(camera).unwrap();
+    *global = acacia_ecs::engine::world_transform_2d(Vec2::new(30.0, 20.0), global.rotation(), global.scale());
     let panned = prepared(&mut world);
     world.resource_mut::<TilemapFramePrepCache>().clear();
     let fresh = prepared(&mut world);

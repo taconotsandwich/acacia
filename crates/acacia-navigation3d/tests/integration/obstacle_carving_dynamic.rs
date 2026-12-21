@@ -77,16 +77,8 @@ fn make_test_app() -> App {
 
 fn spawn_obstacle(app: &mut App, pos: Vec3, obstacle: NavMeshObstacle3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = Transform3D {
-        position: pos,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
-    let global = WorldTransform3D {
-        position: pos,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let local = Transform3D::identity().with_local_position(pos);
+    let global = acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE);
     app.world.insert(entity, local);
     app.world.insert(entity, global);
     app.world.insert(entity, obstacle);
@@ -95,10 +87,10 @@ fn spawn_obstacle(app: &mut App, pos: Vec3, obstacle: NavMeshObstacle3D) -> acac
 
 fn move_obstacle(app: &mut App, entity: acacia_core::Entity, new_pos: Vec3) {
     if let Some(local) = app.world.get_component_mut::<Transform3D>(entity) {
-        local.position = new_pos;
+        local.set_local_position(new_pos);
     }
     if let Some(global) = app.world.get_component_mut::<WorldTransform3D>(entity) {
-        global.position = new_pos;
+        *global = acacia_ecs::engine::world_transform_3d(new_pos, global.rotation(), global.scale());
     }
 }
 

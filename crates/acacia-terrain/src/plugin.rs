@@ -171,8 +171,8 @@ fn terrain_streaming_with_sources(world: &mut World) {
 fn terrain_streaming_source_positions(world: &World) -> Vec<Vec3> {
     let mut sources = Vec::new();
     world.query_each::<(&TerrainStreamingSource, &WorldTransform3D), Active, ()>(|(_, transform)| {
-        if transform.position.is_finite() {
-            sources.push(transform.position);
+        if transform.position().is_finite() {
+            sources.push(transform.position());
         }
     });
     sources

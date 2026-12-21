@@ -119,11 +119,7 @@ impl EditorCamera {
     /// forward points exactly at `pivot`.
     #[doc(hidden)]
     pub fn world_transform(&self) -> WorldTransform3D {
-        WorldTransform3D {
-            position: self.eye(),
-            rotation: self.rotation(),
-            scale: Vec3::ONE,
-        }
+        acacia_ecs::engine::world_transform_3d(self.eye(), self.rotation(), Vec3::ONE)
     }
 
     /// Alt+LMB orbit: yaw/pitch by a mouse delta in pixels.

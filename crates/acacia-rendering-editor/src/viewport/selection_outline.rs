@@ -105,7 +105,9 @@ impl ViewportRenderer {
         view.mesh_triangles(&self.app.world, entity)
             .into_iter()
             .map(|triangle| {
-                triangle.map(|corner| (transform.position + transform.rotation * (corner * transform.scale)).to_array())
+                triangle.map(|corner| {
+                    (transform.position() + transform.rotation() * (corner * transform.scale())).to_array()
+                })
             })
             .collect()
     }

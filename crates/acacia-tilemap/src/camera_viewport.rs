@@ -9,7 +9,7 @@ pub(crate) fn camera_viewport(world: &World, camera: &RenderCamera2D) -> Aabb2D 
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)
         .unwrap_or_default();
-    viewport_rect(&camera.camera, camera.transform.position, &screen, &ppu)
+    viewport_rect(&camera.camera, camera.transform.position(), &screen, &ppu)
 }
 
 #[cfg(test)]

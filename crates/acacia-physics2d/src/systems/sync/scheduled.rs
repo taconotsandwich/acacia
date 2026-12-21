@@ -34,7 +34,14 @@ pub fn physics_sync_2d(
 
     for (entity, rb, gt, collider, props) in &scratch.routing {
         let w = worlds.get_or_default(WorldId2D(rb.world_id()));
-        w.sync_entity(*entity, rb, gt.position, gt.rotation, collider.as_ref(), props.as_ref());
+        w.sync_entity(
+            *entity,
+            rb,
+            gt.position(),
+            gt.rotation(),
+            collider.as_ref(),
+            props.as_ref(),
+        );
     }
 
     // Rebuild backend colliders whose ECS `Collider2D` changed shape.
@@ -87,14 +94,21 @@ pub fn physics_sync_2d(
             if w.has_body(*entity) {
                 w.remove_body(*entity);
             }
-            w.sync_child_collider(*entity, body_entity, collider, props.as_ref(), lt.position, lt.rotation);
+            w.sync_child_collider(
+                *entity,
+                body_entity,
+                collider,
+                props.as_ref(),
+                lt.local_position(),
+                lt.local_rotation(),
+            );
         } else {
             remove_entity_from_other_worlds(&mut worlds, WorldId2D(0), *entity, &mut scratch.stale_migrations);
             worlds.get_or_default(WorldId2D(0)).sync_entity(
                 *entity,
                 &static_rigidbody,
-                gt.position,
-                gt.rotation,
+                gt.position(),
+                gt.rotation(),
                 Some(collider),
                 props.as_ref(),
             );

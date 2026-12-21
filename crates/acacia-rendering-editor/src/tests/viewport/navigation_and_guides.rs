@@ -39,11 +39,7 @@ fn canvas2d_rect_paints_all_four_corners_with_non_zero_view_min() {
     let renderer = ViewportRenderer::new_without_gpu(32, 32);
     let mut marks = OverlayMarks::new(32, 32);
     let view_rect = acacia_core::Aabb2D::new(Vec2::new(2.0, 2.0), Vec2::new(10.0, 10.0));
-    let transform = acacia_ecs::WorldTransform2D {
-        position: Vec2::new(6.0, 6.0),
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    };
+    let transform = acacia_ecs::engine::world_transform_2d(Vec2::new(6.0, 6.0), 0.0, Vec2::ONE);
     renderer.draw_canvas2d_rect(&mut marks, view_rect, &transform, [4.0, 4.0], [255, 0, 0, 255]);
     let mut pixels = vec![0_u8; 32 * 32 * 4];
     marks.paint(&mut pixels, None);
@@ -59,11 +55,7 @@ fn canvas2d_rect_rotates_corners_using_cosine_on_y() {
     let renderer = ViewportRenderer::new_without_gpu(64, 64);
     let mut marks = OverlayMarks::new(64, 64);
     let view_rect = acacia_core::Aabb2D::new(Vec2::splat(-8.0), Vec2::splat(8.0));
-    let transform = acacia_ecs::WorldTransform2D {
-        position: Vec2::ZERO,
-        rotation: std::f32::consts::FRAC_PI_3,
-        scale: Vec2::ONE,
-    };
+    let transform = acacia_ecs::engine::world_transform_2d(Vec2::ZERO, std::f32::consts::FRAC_PI_3, Vec2::ONE);
     renderer.draw_canvas2d_rect(&mut marks, view_rect, &transform, [4.0, 4.0], [255, 0, 0, 255]);
     let mut pixels = vec![0_u8; 64 * 64 * 4];
     marks.paint(&mut pixels, None);
@@ -304,11 +296,7 @@ fn world_view_guides_2d_picking_bounds_and_trait_delegates() {
     let node_entity = renderer.app.world.spawn();
     renderer.app.world.add_component(
         node_entity,
-        Transform2D {
-            position: Vec2::new(4.0, 6.0),
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        },
+        Transform2D::identity().with_local_position(Vec2::new(4.0, 6.0)),
     );
     renderer.entity_to_node.insert(node_entity, "node-2d".into());
     assert!(renderer.frame_node_bounds("node-2d", Vec3::new(2.0, 0.0, 0.0), Vec3::ONE));

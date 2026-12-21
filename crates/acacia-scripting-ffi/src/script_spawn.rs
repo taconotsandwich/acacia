@@ -97,7 +97,7 @@ pub fn enqueue_node_file(
     let command = WorldCommand::new(reservations.entities.clone(), move |world| {
         apply_spawn(world, asset_id, &file, options, dimension, &targets)
     })
-    .with_node_dimension(root, dimension.as_u8());
+    .with_node_dimension(root, acacia_node::engine::node_dimension_as_u8(dimension));
     script_commands::push_command(CoreCommand::World(command));
     reservations.queued = true;
     Ok(root)

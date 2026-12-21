@@ -35,11 +35,11 @@ fn pixels_per_unit(world: &World) -> PixelsPerUnit {
 fn camera_position(world: &World, entity: Entity) -> Vec2 {
     world
         .get_component::<WorldTransform2D>(entity)
-        .map(|transform| transform.position)
+        .map(|transform| transform.position())
         .or_else(|| {
             world
                 .get_component::<Transform2D>(entity)
-                .map(|transform| transform.position)
+                .map(|transform| transform.local_position())
         })
         .unwrap_or(Vec2::ZERO)
 }
@@ -108,9 +108,7 @@ impl WorldView2d for Editor2dView {
             camera.set_background_color(background);
         }
         if let Some(transform) = world.get_component_mut::<WorldTransform2D>(self.camera) {
-            transform.position = self.position;
-            transform.rotation = 0.0;
-            transform.scale = Vec2::ONE;
+            *transform = acacia_ecs::engine::world_transform_2d(self.position, 0.0, Vec2::ONE);
         }
     }
 
@@ -125,7 +123,7 @@ impl WorldView2d for Editor2dView {
         }
         let position = world
             .get_component::<WorldTransform2D>(self.camera)
-            .map(|transform| transform.position)?;
+            .map(|transform| transform.position())?;
         Some(acacia_render2d::viewport_rect(
             &camera,
             position,
@@ -240,7 +238,7 @@ impl WorldView2d for Editor2dView {
 
     fn camera_bounds(&self, world: &World, entity: Entity, size: [u32; 2]) -> Option<Aabb2D> {
         let camera = world.get_component::<Camera2D>(entity)?;
-        let position = world.get_component::<WorldTransform2D>(entity)?.position;
+        let position = world.get_component::<WorldTransform2D>(entity)?.position();
         Some(acacia_render2d::viewport_rect(
             &camera,
             position,

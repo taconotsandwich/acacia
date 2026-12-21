@@ -249,11 +249,7 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
             pw.sync_entity(
                 acacia_core::Entity::from(trigger_entity),
                 &static_rb,
-                &WorldTransform3D {
-                    position: Vec3::new(0.0, -5.0, 0.0),
-                    rotation: Quat::IDENTITY,
-                    scale: Vec3::ONE,
-                },
+                &acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, -5.0, 0.0), Quat::IDENTITY, Vec3::ONE),
                 Some(&Collider3D::sphere(0.5)),
                 Some(&trigger_props),
                 &config,
@@ -261,11 +257,7 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
             pw.sync_entity(
                 acacia_core::Entity::from(center_target),
                 &static_rb,
-                &WorldTransform3D {
-                    position: Vec3::new(2.0, 1.0, 2.0),
-                    rotation: Quat::IDENTITY,
-                    scale: Vec3::ONE,
-                },
+                &acacia_ecs::engine::world_transform_3d(Vec3::new(2.0, 1.0, 2.0), Quat::IDENTITY, Vec3::ONE),
                 Some(&Collider3D::sphere(0.5)),
                 Some(&solid_props),
                 &config,
@@ -273,11 +265,7 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
             pw.sync_entity(
                 acacia_core::Entity::from(horiz_target),
                 &static_rb,
-                &WorldTransform3D {
-                    position: Vec3::new(1.0, 20.0, 2.0),
-                    rotation: Quat::IDENTITY,
-                    scale: Vec3::ONE,
-                },
+                &acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 20.0, 2.0), Quat::IDENTITY, Vec3::ONE),
                 Some(&Collider3D::sphere(0.25)),
                 Some(&solid_props),
                 &config,

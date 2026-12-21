@@ -46,7 +46,7 @@ fn force_buffer_impulse_produces_analytical_delta_v() {
     }
 
     // Observe integrated position via WorldTransform2D (same as gravity_trace).
-    let pos = app.world.get::<WorldTransform2D>(e).unwrap().position;
+    let pos = app.world.get::<WorldTransform2D>(e).unwrap().position();
     assert!(
         (pos.x - expected_x).abs() < 1e-3,
         "impulse drift x ≈ (j/m)·N·dt should be {}, got x={}",
@@ -104,7 +104,7 @@ fn force_buffer_force_produces_analytical_delta_v() {
         app.update();
     }
 
-    let pos = app.world.get::<WorldTransform2D>(e).unwrap().position;
+    let pos = app.world.get::<WorldTransform2D>(e).unwrap().position();
     let rel_err = (pos.x - expected_x).abs() / expected_x;
     assert!(
         rel_err < rel_tol,
@@ -156,8 +156,8 @@ fn multi_world_bodies_are_isolated() {
         app.update();
     }
 
-    let p0 = app.world.get::<WorldTransform2D>(e0).unwrap().position;
-    let p1 = app.world.get::<WorldTransform2D>(e1).unwrap().position;
+    let p0 = app.world.get::<WorldTransform2D>(e0).unwrap().position();
+    let p1 = app.world.get::<WorldTransform2D>(e1).unwrap().position();
 
     // World-0 body must have fallen (gravity at -9.81).
     assert!(p0.y < 5.0, "world-0 body should fall under gravity, y was {}", p0.y);
@@ -318,11 +318,11 @@ fn interpolation_publish_writes_previous_global_each_tick() {
     insert_transform_2d(&mut app.world, b, Vec2::new(5.0, 10.0));
 
     app.update();
-    let g_a_1 = app.world.get::<WorldTransform2D>(a).unwrap().position.y;
-    let g_b_1 = app.world.get::<WorldTransform2D>(b).unwrap().position.y;
+    let g_a_1 = app.world.get::<WorldTransform2D>(a).unwrap().position().y;
+    let g_b_1 = app.world.get::<WorldTransform2D>(b).unwrap().position().y;
     app.update();
-    let g_a_2 = app.world.get::<WorldTransform2D>(a).unwrap().position.y;
-    let g_b_2 = app.world.get::<WorldTransform2D>(b).unwrap().position.y;
+    let g_a_2 = app.world.get::<WorldTransform2D>(a).unwrap().position().y;
+    let g_b_2 = app.world.get::<WorldTransform2D>(b).unwrap().position().y;
 
     // Both bodies must have a PrevWorldTransform2D shadow (it's inserted
     // unconditionally — see lib.rs comment and writeback.rs:10-51).
@@ -388,8 +388,8 @@ fn two_worlds_step_independently_in_one_app() {
         app.update();
     }
 
-    let y0 = app.world.get::<WorldTransform2D>(e_w0).unwrap().position.y;
-    let y7 = app.world.get::<WorldTransform2D>(e_w7).unwrap().position.y;
+    let y0 = app.world.get::<WorldTransform2D>(e_w0).unwrap().position().y;
+    let y7 = app.world.get::<WorldTransform2D>(e_w7).unwrap().position().y;
 
     assert!(y0 < 10.0, "world 0 body should fall, y was {}", y0);
     assert!(y7 < 10.0, "world 7 body should fall, y was {}", y7);

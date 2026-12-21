@@ -67,7 +67,7 @@ pub fn update_nav_mesh_agents_3d(
             agent.radius,
             agent.speed,
             agent.avoidance_priority,
-            Vec2::new(transform.position.x, transform.position.z),
+            Vec2::new(transform.position().x, transform.position().z),
         );
 
         if agent.on_off_mesh_link {
@@ -96,7 +96,7 @@ pub fn update_nav_mesh_agents_3d(
             agent.state.waypoint_index = 0;
         }
         if agent.state.path.is_empty() {
-            agent.state.path = nav_world.find_path(transform.position, destination, agent.agent_type_id);
+            agent.state.path = nav_world.find_path(transform.position(), destination, agent.agent_type_id);
             agent.state.waypoint_index = 0;
             agent.state.path_generation = current_generation;
             agent.last_tiled_generation = current_tiled_generation;
@@ -113,7 +113,7 @@ pub fn update_nav_mesh_agents_3d(
 
         if advance_agent_waypoints(
             &mut agent.state,
-            transform.position,
+            transform.position(),
             agent.stopping_distance,
             entity,
             rvo,
@@ -127,7 +127,7 @@ pub fn update_nav_mesh_agents_3d(
             .map(|q| q.nav_mesh().off_mesh_links())
             .unwrap_or(&[]);
 
-        let agent_pos = transform.position;
+        let agent_pos = transform.position();
         let mut entered_link: Option<(OffMeshLink, Vec3, Vec3)> = None;
         for link in nav_mesh_links.iter().chain(component_links.iter()) {
             let trigger_start = horizontal_distance(agent_pos, link.start) <= OFF_MESH_LINK_TRIGGER_RADIUS;

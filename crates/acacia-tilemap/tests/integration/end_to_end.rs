@@ -146,17 +146,11 @@ fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
     app.world.add_component(entity, tilemap);
     app.world.add_component(
         entity,
-        Transform2D {
-            position: Vec2::new(100.0, 100.0),
-            ..Default::default()
-        },
+        Transform2D::identity().with_local_position(Vec2::new(100.0, 100.0)),
     );
     app.world.add_component(
         entity,
-        WorldTransform2D {
-            position: Vec2::new(100.0, 100.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(100.0, 100.0), 0.0, glam::Vec2::ONE),
     );
 
     app.run_once();

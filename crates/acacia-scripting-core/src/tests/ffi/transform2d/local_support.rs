@@ -16,11 +16,10 @@ fn setup() -> (World, FfiEntity) {
     let entity = world.spawn();
     world.add_component(
         entity,
-        Transform2D {
-            position: Vec2::new(0.0, 0.0),
-            rotation: 1.0,
-            scale: Vec2::new(2.0, 3.0),
-        },
+        Transform2D::identity()
+            .with_local_position(Vec2::new(0.0, 0.0))
+            .with_local_rotation(1.0)
+            .with_local_scale(Vec2::new(2.0, 3.0)),
     );
     (world, FfiEntity::from(entity))
 }

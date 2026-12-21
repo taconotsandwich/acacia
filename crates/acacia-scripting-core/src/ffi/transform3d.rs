@@ -33,13 +33,13 @@ impl TransformOverlayOps for Transform3dOps {
 
     fn apply_pending(local: &mut Transform3D, pending: &PendingTransform3D) {
         if let Some(p) = pending.position {
-            local.position = p;
+            local.set_local_position(p);
         }
         if let Some(r) = pending.rotation {
-            local.rotation = r;
+            local.set_local_rotation(r);
         }
         if let Some(s) = pending.scale {
-            local.scale = s;
+            local.set_local_scale(s);
         }
     }
 
@@ -61,9 +61,9 @@ impl TransformOverlayOps for Transform3dOps {
 
     fn global_to_ffi(global: WorldTransform3D) -> FfiTransform3D {
         FfiTransform3D {
-            position: FfiVec3::from(global.position),
-            rotation: FfiQuat::from(global.rotation),
-            scale: FfiVec3::from(global.scale),
+            position: FfiVec3::from(global.position()),
+            rotation: FfiQuat::from(global.rotation()),
+            scale: FfiVec3::from(global.scale()),
         }
     }
 

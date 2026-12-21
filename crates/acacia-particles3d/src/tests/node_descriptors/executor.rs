@@ -13,11 +13,7 @@ fn node_pose_3d_reads_transform_or_defaults_to_origin() {
     let rotation = Quat::from_rotation_y(0.7);
     world.add_component(
         transformed,
-        WorldTransform3D {
-            position: Vec3::new(1.0, 2.0, -3.0),
-            rotation,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(1.0, 2.0, -3.0), rotation, Vec3::ONE),
     );
 
     assert_eq!(node_pose_3d(&world, plain), (Vec3::ZERO, Quat::IDENTITY));

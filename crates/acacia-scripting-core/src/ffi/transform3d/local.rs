@@ -114,7 +114,10 @@ pub unsafe extern "C" fn acacia_transform3d_set_batch(
 pub extern "C" fn acacia_transform3d_get_position(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         tracing::trace!("acacia_transform3d_get_position called entity={:?}", entity);
-        write_checked_out(out, local_transform_3d(entity).map(|lt| FfiVec3::from(lt.position)))
+        write_checked_out(
+            out,
+            local_transform_3d(entity).map(|lt| FfiVec3::from(lt.local_position())),
+        )
     })
 }
 
@@ -140,7 +143,7 @@ fn set_position_3d(entity: FfiEntity, pos: FfiVec3) -> StatusCode {
             entity: e,
             position: [pos.x, pos.y, pos.z],
         },
-        |lt| lt.position = pos.into(),
+        |lt| lt.set_local_position(pos.into()),
     )
 }
 
@@ -169,7 +172,7 @@ pub unsafe extern "C" fn acacia_transform3d_get_position_batch(
         // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
         unsafe {
             get_batch(entities, out, statuses, count, |entity| {
-                local_transform_3d(entity).map(|lt| FfiVec3::from(lt.position))
+                local_transform_3d(entity).map(|lt| FfiVec3::from(lt.local_position()))
             })
         }
     })

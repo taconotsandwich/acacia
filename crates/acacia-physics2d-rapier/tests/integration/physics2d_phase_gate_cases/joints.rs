@@ -15,7 +15,7 @@ fn spawn_dynamic_body(app: &mut App, pos: Vec2) -> Entity {
 fn body_global(app: &App, e: Entity) -> Vec2 {
     app.world
         .get_component::<WorldTransform2D>(e)
-        .map(|t| t.position)
+        .map(|t| t.position())
         .unwrap_or(Vec2::ZERO)
 }
 

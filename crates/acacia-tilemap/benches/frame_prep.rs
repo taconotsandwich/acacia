@@ -54,10 +54,11 @@ impl Fixture {
         let room = Vec2::splat((self.side * TILE) as f32) - view;
         let travel = PAN * self.frame as f32;
         let position = view * 0.5 + Vec2::new(travel.x % room.x, travel.y % room.y);
-        self.world
+        let global = self
+            .world
             .get_component_mut::<WorldTransform2D>(self.camera)
-            .expect("fixture retains its camera")
-            .position = position;
+            .expect("fixture retains its camera");
+        *global = acacia_ecs::engine::world_transform_2d(position, global.rotation(), global.scale());
     }
 
     fn prepare(&mut self) -> usize {

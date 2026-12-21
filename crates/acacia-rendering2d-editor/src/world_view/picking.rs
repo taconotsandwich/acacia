@@ -37,7 +37,7 @@ fn consider_sprites(
                     context.world,
                     entity,
                     sprite_renderer,
-                    quad.transform.position,
+                    quad.transform.position(),
                     &atlas,
                     0,
                 );

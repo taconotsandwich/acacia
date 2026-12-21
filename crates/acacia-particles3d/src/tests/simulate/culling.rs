@@ -72,10 +72,7 @@ fn world_3d(effect_id: AssetId, effect: &ParticleEffect) -> World {
 }
 
 fn transform_3d(position: Vec3) -> WorldTransform3D {
-    WorldTransform3D {
-        position,
-        ..WorldTransform3D::identity()
-    }
+    acacia_ecs::engine::world_transform_3d(position, glam::Quat::IDENTITY, glam::Vec3::ONE)
 }
 
 /// Add a camera at `position`. An identity rotation looks down **+Z** (the
@@ -222,8 +219,16 @@ fn simulate_3d_measures_distance_from_the_highest_priority_camera() {
     *acacia_vfx::engine::effect::lod_mut(&mut effect) = Some(bands());
 
     let mut world = world_3d(effect_id, &effect);
-    spawn_camera_3d(&mut world, Vec3::new(0.0, 0.0, -990.0), Camera3D::default().with_priority(0));
-    spawn_camera_3d(&mut world, Vec3::new(0.0, 0.0, 5.0), Camera3D::default().with_priority(10));
+    spawn_camera_3d(
+        &mut world,
+        Vec3::new(0.0, 0.0, -990.0),
+        Camera3D::default().with_priority(0),
+    );
+    spawn_camera_3d(
+        &mut world,
+        Vec3::new(0.0, 0.0, 5.0),
+        Camera3D::default().with_priority(10),
+    );
     let emitter = spawn_emitter_3d(&mut world, effect_id, Vec3::new(0.0, 0.0, 10.0));
     run_simulate_3d(&mut world);
 

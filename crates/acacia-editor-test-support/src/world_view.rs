@@ -12,11 +12,7 @@ use uuid::Uuid;
 pub const TEST_CAPTURE_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub fn at(position: Vec3) -> WorldTransform3D {
-    WorldTransform3D {
-        position,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    }
+    acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE)
 }
 
 pub fn test_world(nodes: Vec<NodeData>) -> NodeFile {

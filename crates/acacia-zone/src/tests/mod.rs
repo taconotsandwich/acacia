@@ -85,11 +85,7 @@ fn global(density: f32) -> Zone3D {
 }
 
 fn transform(position: Vec3) -> WorldTransform3D {
-    WorldTransform3D {
-        position,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    }
+    acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE)
 }
 
 /// Spawn `zone` placed by `transform`, or unplaced when `None`.

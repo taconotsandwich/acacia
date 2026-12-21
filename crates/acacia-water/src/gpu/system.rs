@@ -275,7 +275,7 @@ pub(crate) fn update_gpu_water(world: &mut World) {
     let time = world.get_resource::<WaterSurfaces>().map_or(0.0, |water| water.time());
     let mut surfaces = Vec::new();
     world.query_each::<(Entity, &WaterSurface, &WorldTransform3D), Active, ()>(|(entity, authored, transform)| {
-        surfaces.push((entity, authored.clone(), transform.position));
+        surfaces.push((entity, authored.clone(), transform.position()));
     });
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;

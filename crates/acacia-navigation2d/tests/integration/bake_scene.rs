@@ -71,10 +71,7 @@ fn scene_bake_collects_active_transformed_surfaces_and_static_obstacles() {
         .add_component(surface, NavMeshSurface2D::default().with_outline(outline()));
     app.world.add_component(
         surface,
-        WorldTransform2D {
-            position: Vec2::new(10.0, 20.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, 20.0), 0.0, glam::Vec2::ONE),
     );
     let obstacle = app.world.spawn();
     app.world.add_component(
@@ -87,10 +84,7 @@ fn scene_bake_collects_active_transformed_surfaces_and_static_obstacles() {
     );
     app.world.add_component(
         obstacle,
-        WorldTransform2D {
-            position: Vec2::new(14.0, 24.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(14.0, 24.0), 0.0, glam::Vec2::ONE),
     );
     engine::bake_scene(&mut app.world, 0).unwrap();
     let mesh = engine::query(&app.world.resource::<NavigationWorld2D>(), 0)

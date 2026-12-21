@@ -66,11 +66,10 @@ fn normalize_rotation(node_id: Uuid, rotation: [f32; 4]) -> Result<Quat, NodeErr
 pub fn transform_from_data(node_id: Uuid, transform: &TransformData3D) -> Result<Transform3D, NodeError> {
     validate_finite_array(node_id, "Transform3D", "position", &transform.position)?;
     validate_finite_array(node_id, "Transform3D", "scale", &transform.scale)?;
-    Ok(Transform3D {
-        position: Vec3::from_array(transform.position),
-        rotation: normalize_rotation(node_id, transform.rotation)?,
-        scale: Vec3::from_array(transform.scale),
-    })
+    Ok(Transform3D::identity()
+        .with_local_position(Vec3::from_array(transform.position))
+        .with_local_rotation(normalize_rotation(node_id, transform.rotation)?)
+        .with_local_scale(Vec3::from_array(transform.scale)))
 }
 
 #[cfg(feature = "dimension-2d")]
@@ -84,11 +83,10 @@ pub fn transform_2d_from_data(node_id: Uuid, transform: &TransformData2D) -> Res
             format!("rotation must be finite, got {}", transform.rotation),
         ));
     }
-    Ok(Transform2D {
-        position: Vec2::from_array(transform.position),
-        rotation: transform.rotation,
-        scale: Vec2::from_array(transform.scale),
-    })
+    Ok(Transform2D::identity()
+        .with_local_position(Vec2::from_array(transform.position))
+        .with_local_rotation(transform.rotation)
+        .with_local_scale(Vec2::from_array(transform.scale)))
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -97,19 +95,15 @@ pub fn validate_root_transform_override(node_id: Uuid, transform: Transform3D) -
         node_id,
         "Transform3D",
         "root_transform.position",
-        &transform.position.to_array(),
+        &transform.local_position().to_array(),
     )?;
     validate_finite_array(
         node_id,
         "Transform3D",
         "root_transform.scale",
-        &transform.scale.to_array(),
+        &transform.local_scale().to_array(),
     )?;
-    Ok(Transform3D {
-        position: transform.position,
-        rotation: normalize_rotation(node_id, transform.rotation.to_array())?,
-        scale: transform.scale,
-    })
+    Ok(transform.with_local_rotation(normalize_rotation(node_id, transform.local_rotation().to_array())?))
 }
 
 #[cfg(feature = "dimension-2d")]
@@ -118,19 +112,22 @@ pub fn validate_root_transform_2d_override(node_id: Uuid, transform: Transform2D
         node_id,
         "Transform2D",
         "root_transform.position",
-        &transform.position.to_array(),
+        &transform.local_position().to_array(),
     )?;
     validate_finite_array(
         node_id,
         "Transform2D",
         "root_transform.scale",
-        &transform.scale.to_array(),
+        &transform.local_scale().to_array(),
     )?;
-    if !transform.rotation.is_finite() {
+    if !transform.local_rotation().is_finite() {
         return Err(transform_error(
             node_id,
             "Transform2D",
-            format!("root_transform.rotation must be finite, got {}", transform.rotation),
+            format!(
+                "root_transform.rotation must be finite, got {}",
+                transform.local_rotation()
+            ),
         ));
     }
     Ok(transform)

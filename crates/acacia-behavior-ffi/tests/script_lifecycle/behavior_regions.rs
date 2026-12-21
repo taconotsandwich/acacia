@@ -196,7 +196,7 @@ impl NativelyDriven {
     }
 
     fn leaf_result(&mut self, index: u32, kind: LeafKind, conditions: i32) -> LeafResult {
-        let name = self.vm.graph().required_leaves()[index as usize].name();
+        let name = acacia_behavior::engine::behavior_graph_required_leaves(&self.vm.graph())[index as usize].name();
         match kind {
             LeafKind::Action => LeafResult::Action,
             LeafKind::Condition => LeafResult::Condition(

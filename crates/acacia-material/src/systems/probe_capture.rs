@@ -89,11 +89,11 @@ pub(crate) fn plan_probe_face(
     face: u32,
 ) -> ProbeFace {
     let (direction, up) = face_axes(face);
-    let transform = WorldTransform3D {
+    let transform = acacia_ecs::engine::world_transform_3d(
         position,
-        rotation: Quat::from_mat3(&Mat3::from_cols(up.cross(direction), up, direction)),
-        scale: Vec3::ONE,
-    };
+        Quat::from_mat3(&Mat3::from_cols(up.cross(direction), up, direction)),
+        Vec3::ONE,
+    );
     let camera = Camera3D::default()
         .with_projection_type(ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,

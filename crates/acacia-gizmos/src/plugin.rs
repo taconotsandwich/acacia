@@ -124,7 +124,7 @@ fn collect_renderers_3d(world: &mut World, config: &GizmoConfigStore, out: &mut 
         if !renderer.enabled || renderer.asset.is_empty() {
             return;
         }
-        let matrix = glam::Mat4::from_scale_rotation_translation(tf.scale, tf.rotation, tf.position);
+        let matrix = glam::Mat4::from_scale_rotation_translation(tf.scale(), tf.rotation(), tf.position());
         out.extend_filtered(
             &renderer.asset.batch,
             &crate::stream::GizmoBatchTransform {

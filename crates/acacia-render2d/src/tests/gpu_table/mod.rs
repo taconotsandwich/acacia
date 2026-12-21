@@ -136,11 +136,7 @@ fn build_gpu_sprite_record_populates_affine_uv_flags_and_previous() {
         .with_color(Color::new(1.0, 0.5, 0.25, 0.5));
     renderer.flags.set(crate::renderer::FLAG_FLIP_X, true);
     renderer.flags.set(crate::renderer::FLAG_FLIP_Y, false);
-    let tx = WorldTransform2D {
-        position: Vec2::new(10.0, 20.0),
-        rotation: 0.0,
-        scale: Vec2::new(2.0, 3.0),
-    };
+    let tx = acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, 20.0), 0.0, Vec2::new(2.0, 3.0));
     let prev = ([1.0, 0.0, -5.0], [0.0, 1.0, -6.0], 0x1234_5678);
     let rec = build_gpu_sprite_record(
         entity,
@@ -219,7 +215,8 @@ fn sync_cpu_tracks_changes_removals_slot_reuse_and_layer_counts() {
     assert_eq!(table.dirty_slot_count(), 0);
 
     // Move e1: only e1's slot is dirty and preserves previous transform.
-    world.get_component_mut::<WorldTransform2D>(e1).unwrap().position = Vec2::new(12.0, 4.0);
+    let global = world.get_component_mut::<WorldTransform2D>(e1).unwrap();
+    *global = acacia_ecs::engine::world_transform_2d(Vec2::new(12.0, 4.0), global.rotation(), global.scale());
     table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
     assert_eq!(table.dirty_slot_count(), 1);
     let slot_e1 = *table.entity_to_slot.get(&e1).unwrap() as usize;

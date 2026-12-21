@@ -24,7 +24,7 @@ fn set_transform_2d_batch_deferred_reads_through_and_flushes() {
         assert_eq!(get_transform(entity), transforms[0]);
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<Transform2D>(e).unwrap().position,
+                world.get_component::<Transform2D>(e).unwrap().local_position(),
                 Vec2::ZERO,
                 "deferred batch write must not touch the live world before flush"
             );
@@ -36,9 +36,9 @@ fn set_transform_2d_batch_deferred_reads_through_and_flushes() {
 
         scope.with_mut(|world| {
             let live = world.get_component::<Transform2D>(e).unwrap();
-            assert_eq!(live.position, Vec2::new(8.0, 9.0));
-            assert_eq!(live.rotation, 1.5);
-            assert_eq!(live.scale, Vec2::new(3.0, 4.0));
+            assert_eq!(live.local_position(), Vec2::new(8.0, 9.0));
+            assert_eq!(live.local_rotation(), 1.5);
+            assert_eq!(live.local_scale(), Vec2::new(3.0, 4.0));
         });
     })
     .expect("no world is bound");
@@ -52,11 +52,7 @@ fn get_global_transform_2d_batch_reports_partial_statuses() {
     let missing_global = world.spawn();
     world.add_component(
         e,
-        WorldTransform2D {
-            position: Vec2::new(11.0, 12.0),
-            rotation: 2.0,
-            scale: Vec2::new(5.0, 6.0),
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(11.0, 12.0), 2.0, Vec2::new(5.0, 6.0)),
     );
     enter_world(&mut world, |_| {
         let entities = [entity, FfiEntity::from(missing_global)];
@@ -127,14 +123,14 @@ fn set_position_and_rotation_2d_batches_deferred_read_through_and_flush() {
         assert_eq!(get_rotation(entity), 2.25);
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<Transform2D>(e).unwrap().position,
+                world.get_component::<Transform2D>(e).unwrap().local_position(),
                 Vec2::ZERO,
                 "deferred batch write must not touch the live world before flush"
             );
         });
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<Transform2D>(e).unwrap().rotation,
+                world.get_component::<Transform2D>(e).unwrap().local_rotation(),
                 1.0,
                 "deferred batch write must not touch the live world before flush"
             );
@@ -147,10 +143,10 @@ fn set_position_and_rotation_2d_batches_deferred_read_through_and_flush() {
     crate::script_commands::flush_core_commands(&mut world);
 
     let live = world.get_component::<Transform2D>(e).unwrap();
-    assert_eq!(live.position, Vec2::new(14.0, 15.0));
-    assert_eq!(live.rotation, 2.25);
+    assert_eq!(live.local_position(), Vec2::new(14.0, 15.0));
+    assert_eq!(live.local_rotation(), 2.25);
     assert_eq!(
-        live.scale,
+        live.local_scale(),
         Vec2::new(2.0, 3.0),
         "granular batch writes must preserve other fields"
     );
@@ -193,14 +189,8 @@ fn get_position_and_rotation_2d_batches_report_partial_statuses() {
 
         assert_eq!(position_status, StatusCode::ComponentNotFound);
         assert_eq!(rotation_status, StatusCode::ComponentNotFound);
-        assert_eq!(
-            position_statuses,
-            [StatusCode::Ok, StatusCode::ComponentNotFound]
-        );
-        assert_eq!(
-            rotation_statuses,
-            [StatusCode::Ok, StatusCode::ComponentNotFound]
-        );
+        assert_eq!(position_statuses, [StatusCode::Ok, StatusCode::ComponentNotFound]);
+        assert_eq!(rotation_statuses, [StatusCode::Ok, StatusCode::ComponentNotFound]);
         assert_eq!(positions[0], FfiVec2 { x: 0.0, y: 0.0 });
         assert_eq!(rotations[0], 1.0);
         assert!(
@@ -219,11 +209,7 @@ fn get_global_position_and_rotation_2d_batches_report_partial_statuses() {
     let missing_global = world.spawn();
     world.add_component(
         e,
-        WorldTransform2D {
-            position: Vec2::new(21.0, 22.0),
-            rotation: 2.5,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(21.0, 22.0), 2.5, Vec2::ONE),
     );
     enter_world(&mut world, |_| {
         let entities = [entity, FfiEntity::from(missing_global)];
@@ -258,14 +244,8 @@ fn get_global_position_and_rotation_2d_batches_report_partial_statuses() {
 
         assert_eq!(position_status, StatusCode::ComponentNotFound);
         assert_eq!(rotation_status, StatusCode::ComponentNotFound);
-        assert_eq!(
-            position_statuses,
-            [StatusCode::Ok, StatusCode::ComponentNotFound]
-        );
-        assert_eq!(
-            rotation_statuses,
-            [StatusCode::Ok, StatusCode::ComponentNotFound]
-        );
+        assert_eq!(position_statuses, [StatusCode::Ok, StatusCode::ComponentNotFound]);
+        assert_eq!(rotation_statuses, [StatusCode::Ok, StatusCode::ComponentNotFound]);
         assert_eq!(positions[0], FfiVec2 { x: 21.0, y: 22.0 });
         assert_eq!(rotations[0], 2.5);
         assert!(
@@ -280,19 +260,13 @@ fn get_global_position_and_rotation_2d_batches_report_partial_statuses() {
 fn single_value_arguments_report_uniform_errors() {
     let (mut world, entity) = setup();
     enter_world(&mut world, |_| {
-        assert_eq!(
-            acacia_transform2d_get(entity, Out::null()),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_transform2d_get(entity, Out::null()), StatusCode::InvalidArgument);
         assert_eq!(crate::error_buffer::peek_last_error(), "out: null pointer");
         assert_eq!(
             acacia_transform2d_set_position(entity, None),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            crate::error_buffer::peek_last_error(),
-            "position: null pointer"
-        );
+        assert_eq!(crate::error_buffer::peek_last_error(), "position: null pointer");
         assert_eq!(
             acacia_transform2d_get_world_rotation(entity, Out::null()),
             StatusCode::InvalidArgument
@@ -309,24 +283,14 @@ fn batch_arguments_report_uniform_errors() {
         let null_entities = std::ptr::null();
         // SAFETY: a null buffer with a zero count is an empty batch.
         let status = unsafe {
-            acacia_transform2d_get_position_batch(
-                null_entities,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                0,
-            )
+            acacia_transform2d_get_position_batch(null_entities, std::ptr::null_mut(), std::ptr::null_mut(), 0)
         };
         assert_eq!(status, StatusCode::Ok);
 
         let entities = [entity];
         // SAFETY: `entities` holds one item; the null `out` is rejected unread.
         let status = unsafe {
-            acacia_transform2d_get_position_batch(
-                entities.as_ptr(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                1,
-            )
+            acacia_transform2d_get_position_batch(entities.as_ptr(), std::ptr::null_mut(), std::ptr::null_mut(), 1)
         };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(
@@ -338,32 +302,18 @@ fn batch_arguments_report_uniform_errors() {
         let misaligned = storage.as_ptr().cast::<u8>().wrapping_add(1).cast::<f32>();
         // SAFETY: `entities` holds one item; the misaligned pointer is
         // rejected unread.
-        let status = unsafe {
-            acacia_transform2d_set_rotation_batch(
-                entities.as_ptr(),
-                misaligned,
-                std::ptr::null_mut(),
-                1,
-            )
-        };
+        let status =
+            unsafe { acacia_transform2d_set_rotation_batch(entities.as_ptr(), misaligned, std::ptr::null_mut(), 1) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(
             crate::error_buffer::peek_last_error(),
-            format!(
-                "rotations: misaligned pointer for alignment {}",
-                align_of::<f32>()
-            )
+            format!("rotations: misaligned pointer for alignment {}", align_of::<f32>())
         );
 
         let rotations = [0.5f32];
         // SAFETY: both buffers hold one item; null `statuses` records none.
         let status = unsafe {
-            acacia_transform2d_set_rotation_batch(
-                entities.as_ptr(),
-                rotations.as_ptr(),
-                std::ptr::null_mut(),
-                1,
-            )
+            acacia_transform2d_set_rotation_batch(entities.as_ptr(), rotations.as_ptr(), std::ptr::null_mut(), 1)
         };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(get_rotation(entity), 0.5);

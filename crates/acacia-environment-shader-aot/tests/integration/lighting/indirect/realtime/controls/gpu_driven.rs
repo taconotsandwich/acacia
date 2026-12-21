@@ -87,11 +87,11 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
             MeshRenderer::default()
                 .with_material(material)
                 .with_casts_shadows(false),
-            WorldTransform3D {
-                position: Vec3::new(-0.75, 0.0, 0.25),
-                scale: Vec3::new(1.0, 3.0, 0.125),
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_3d(
+                Vec3::new(-0.75, 0.0, 0.25),
+                glam::Quat::IDENTITY,
+                Vec3::new(1.0, 3.0, 0.125),
+            ),
         );
         scene
             .world_mut()
@@ -102,11 +102,11 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
             MeshRenderer::default()
                 .with_material(generic_material)
                 .with_casts_shadows(false),
-            WorldTransform3D {
-                position: Vec3::new(0.75, 0.0, 0.5),
-                scale: Vec3::new(0.5, 0.5, 0.125),
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_3d(
+                Vec3::new(0.75, 0.0, 0.5),
+                glam::Quat::IDENTITY,
+                Vec3::new(0.5, 0.5, 0.125),
+            ),
         );
         scene
             .world_mut()

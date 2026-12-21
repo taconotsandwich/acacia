@@ -9,21 +9,10 @@ use acacia_physics3d_rapier::{PhysicsPlugin3D, RapierBackend3D};
 use glam::{Quat, Vec3};
 
 fn insert_transform(world: &mut World, entity: Entity, pos: Vec3) {
+    world.insert(entity, Transform3D::identity().with_local_position(pos));
     world.insert(
         entity,
-        Transform3D {
-            position: pos,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
-    );
-    world.insert(
-        entity,
-        WorldTransform3D {
-            position: pos,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE),
     );
 }
 

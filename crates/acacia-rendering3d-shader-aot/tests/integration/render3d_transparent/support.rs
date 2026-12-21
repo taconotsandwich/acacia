@@ -117,11 +117,7 @@ impl TestScene {
         let entity = self.app.world.spawn();
         self.app.world.add_component(
             entity,
-            WorldTransform3D {
-                position: pos,
-                rotation: Quat::IDENTITY,
-                scale: Vec3::splat(scale),
-            },
+            acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::splat(scale)),
         );
         self.app.world.add_component(entity, MeshFilter::new(mesh));
         self.app.world.add_component(
@@ -147,11 +143,7 @@ impl TestScene {
         let entity = self.app.world.spawn();
         self.app.world.add_component(
             entity,
-            WorldTransform3D {
-                position: pos,
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE),
         );
         self.app.world.add_component(
             entity,
@@ -319,7 +311,7 @@ pub(super) fn cpu_reference_order(
             {
                 return None;
             }
-            let delta = item.pos - transform.position;
+            let delta = item.pos - transform.position();
             let dist_sq = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
             Some((item, dist_sq))
         })

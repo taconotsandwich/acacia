@@ -54,9 +54,3 @@ impl AssetError {
         }
     }
 }
-
-impl From<acacia_binary::BinaryError> for AssetError {
-    fn from(e: acacia_binary::BinaryError) -> Self {
-        AssetError::Deserialize(e.to_string())
-    }
-}

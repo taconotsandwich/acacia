@@ -152,9 +152,9 @@ fn update_tilemap(world: &World, entity: Entity, state: &mut TilemapBatches, cha
     let placement = Placement {
         tileset,
         world_from_local: Affine3A::from_scale_rotation_translation(
-            transform.scale,
-            transform.rotation,
-            transform.position,
+            transform.scale(),
+            transform.rotation(),
+            transform.position(),
         ),
         cell_size: tilemap.cell_size(),
         tile_anchor: tilemap.tile_anchor(),

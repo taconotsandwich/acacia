@@ -2,7 +2,8 @@
 #[test]
 fn non_unit_rotation_is_normalized_on_load() {
     let registry = setup_registry();
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Normalize Rotation Test"
@@ -18,22 +19,24 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 2.0]
 scale = [1.0, 1.0, 1.0]
-"#);
+"#
+    );
 
     let mut world = setup_world();
     let result = load_node(&mut world, &registry, toml_str).unwrap();
     let entity = result.all_entities[0];
     let transform = world.get_component::<Transform3D>(entity).unwrap();
 
-    assert!((transform.rotation.length() - 1.0).abs() < 1e-6);
-    assert!(transform.rotation.abs_diff_eq(Quat::IDENTITY, 1e-6));
+    assert!((transform.local_rotation().length() - 1.0).abs() < 1e-6);
+    assert!(transform.local_rotation().abs_diff_eq(Quat::IDENTITY, 1e-6));
 }
 
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn instantiate_node_asset_rejects_invalid_root_transform_override() {
     let registry = setup_registry();
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Root Override Test"
@@ -49,18 +52,17 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#);
+"#
+    );
 
     let mut world = setup_world();
     let result = instantiate_node_asset(
         &mut world,
         &registry,
         toml_str,
-        Some(NodeRootPlacement::D3(Transform3D {
-            position: Vec3::new(f32::INFINITY, 0.0, 0.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        })),
+        Some(NodeRootPlacement::D3(
+            Transform3D::identity().with_local_position(Vec3::new(f32::INFINITY, 0.0, 0.0)),
+        )),
     );
 
     assert!(matches!(
@@ -76,7 +78,8 @@ scale = [1.0, 1.0, 1.0]
 fn instantiate_node_asset_rejects_duplicate_source_uuids_without_spawning() {
     let registry = setup_registry();
     let duplicate_id = "00000000-0000-0000-0000-000000000010";
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Duplicate NodeAsset Node Test"
@@ -103,7 +106,8 @@ dimension = "3d"
 position = [1.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#);
+"#
+    );
 
     let mut world = setup_world();
     let result = instantiate_node_asset(&mut world, &registry, toml_str, None);
@@ -119,7 +123,8 @@ scale = [1.0, 1.0, 1.0]
 #[test]
 fn instantiate_node_asset_rejects_multiple_roots_without_spawning() {
     let registry = setup_registry();
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Multi Root NodeAsset Test"
@@ -146,7 +151,8 @@ dimension = "3d"
 position = [1.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#);
+"#
+    );
 
     let mut world = setup_world();
     let result = instantiate_node_asset(&mut world, &registry, toml_str, None);
@@ -198,7 +204,8 @@ scale = [1.0, 1.0, 1.0]
 #[test]
 fn invalid_node_name_errors_without_spawning() {
     let registry = setup_registry();
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Invalid Name Test"
@@ -214,7 +221,8 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#);
+"#
+    );
 
     let mut world = setup_world();
     let result = load_node(&mut world, &registry, toml_str);
@@ -283,7 +291,8 @@ fn short_component_alias_is_rejected() {
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Speed>("Speed");
 
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Short Alias Test"
@@ -302,7 +311,8 @@ scale = [1.0, 1.0, 1.0]
 
 [node.components.ParticleSystem]
 value = 3.5
-"#);
+"#
+    );
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(
@@ -316,7 +326,8 @@ value = 3.5
 #[test]
 fn load_attaches_pending_script_fields() {
     let registry = setup_registry();
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Script Fields Test"
@@ -339,7 +350,8 @@ Target = [10.0, 0.0, 0.0]
 Waypoints = [[1.0, 0.0, 0.0], [2.0, 0.0, 0.0]]
 Tags = ["patrol", "melee"]
 Ranges = []
-"#);
+"#
+    );
 
     let mut world = setup_world();
     world.register_component::<PendingScriptFields>("PendingScriptFields");
@@ -351,21 +363,16 @@ Ranges = []
         .expect("entity must have PendingScriptFields");
 
     assert!(pending.scripts.contains_key("EnemyAI"));
-    let parsed =
-        acacia_binary::binary_value::decode_table(&pending.scripts["EnemyAI"]).unwrap();
+    let parsed = acacia_binary::binary_value::decode_table(&pending.scripts["EnemyAI"]).unwrap();
     assert_eq!(parsed["Speed"], acacia_binary::Value::Float(5.0));
 
     // Authored arrays survive the staging encode as arrays, and read back as the
     // list fields a script declares - including an empty one, which stays a value
     // rather than collapsing to "unauthored".
-    let fields =
-        acacia_script_fields::AuthoredScriptFields::parse(&pending.scripts["EnemyAI"]).unwrap();
+    let fields = acacia_script_fields::AuthoredScriptFields::parse(&pending.scripts["EnemyAI"]).unwrap();
     assert_eq!(
         fields.read_list::<glam::Vec3>("Waypoints"),
-        Ok(Some(vec![
-            glam::Vec3::X,
-            glam::Vec3::X * 2.0,
-        ]))
+        Ok(Some(vec![glam::Vec3::X, glam::Vec3::X * 2.0,]))
     );
     assert_eq!(
         fields.read_list::<String>("Tags"),
@@ -379,7 +386,8 @@ Ranges = []
 #[test]
 fn load_stages_disabled_pending_script_fields_without_losing_attachment_state() {
     let registry = setup_registry();
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Disabled Script Test"
@@ -404,7 +412,8 @@ Speed = 7.0
 
 [node.scripts.DisabledAI.__acacia]
 enabled = false
-"#);
+"#
+    );
 
     let mut world = setup_world();
     world.register_component::<PendingScriptFields>("PendingScriptFields");
@@ -419,13 +428,9 @@ enabled = false
     assert!(pending.scripts.contains_key("DisabledAI"));
     assert_eq!(pending.is_enabled("EnabledAI"), Some(true));
     assert_eq!(pending.is_enabled("DisabledAI"), Some(false));
-    let parsed =
-        acacia_binary::binary_value::decode_table(&pending.scripts["EnabledAI"])
-            .unwrap();
+    let parsed = acacia_binary::binary_value::decode_table(&pending.scripts["EnabledAI"]).unwrap();
     assert!(!parsed.contains_key(crate::file::COMPONENT_METADATA_TABLE));
-    let parsed =
-        acacia_binary::binary_value::decode_table(&pending.scripts["DisabledAI"])
-            .unwrap();
+    let parsed = acacia_binary::binary_value::decode_table(&pending.scripts["DisabledAI"]).unwrap();
     assert_eq!(parsed["Speed"], acacia_binary::Value::Float(7.0));
     assert!(!parsed.contains_key(crate::file::COMPONENT_METADATA_TABLE));
 }
@@ -434,7 +439,8 @@ enabled = false
 #[test]
 fn load_no_scripts_no_pending_component() {
     let registry = setup_registry();
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "No Scripts"
@@ -450,7 +456,8 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#);
+"#
+    );
 
     let mut world = setup_world();
     world.register_component::<PendingScriptFields>("PendingScriptFields");
@@ -467,7 +474,8 @@ scale = [1.0, 1.0, 1.0]
 #[test]
 fn save_preserves_pending_script_fields() {
     let registry = setup_registry();
-    let toml_str = &*format!(r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Script Round Trip"
@@ -486,7 +494,8 @@ scale = [1.0, 1.0, 1.0]
 
 [node.scripts.EnemyAI]
 Speed = 5.0
-"#);
+"#
+    );
 
     let mut world = setup_world();
     world.register_component::<PendingScriptFields>("PendingScriptFields");
@@ -502,10 +511,7 @@ Speed = 5.0
     )
     .unwrap();
 
-    assert!(
-        !tree.nodes[0].scripts.is_empty(),
-        "scripts table must be preserved"
-    );
+    assert!(!tree.nodes[0].scripts.is_empty(), "scripts table must be preserved");
     assert!(tree.nodes[0].scripts.contains_key("EnemyAI"));
 
     let enemy = &tree.nodes[0].scripts["EnemyAI"];
@@ -548,9 +554,7 @@ fn world_with_reference_registry(owned: &[&str]) -> World {
     world.register_component::<PendingScriptFields>("PendingScriptFields");
     let mut reference_fields = acacia_script_fields::ScriptReferenceFieldRegistry::new();
     for script in owned {
-        reference_fields
-            .register_script(*script, Vec::new())
-            .unwrap();
+        reference_fields.register_script(*script, Vec::new()).unwrap();
     }
     world.insert_resource(reference_fields);
     world
@@ -580,10 +584,7 @@ fn load_warns_for_managed_script_absent_from_the_reference_registry() {
     let warning = &result.warnings[0];
     assert!(warning.contains("Game.MissingAI"), "{warning}");
     assert!(warning.contains("Enemy"), "{warning}");
-    assert!(
-        warning.contains("00000000-0000-0000-0000-000000000010"),
-        "{warning}"
-    );
+    assert!(warning.contains("00000000-0000-0000-0000-000000000010"), "{warning}");
 
     // The authored data is preserved so routing succeeds once the script is back.
     let entity = result.all_entities[0];

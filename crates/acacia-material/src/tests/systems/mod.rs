@@ -358,11 +358,7 @@ fn partial_camera_viewport_does_not_cover_whole_target() {
 #[test]
 fn camera_uniforms_computation() {
     let camera = make_camera();
-    let transform = WorldTransform3D {
-        position: Vec3::new(0.0, 5.0, 10.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let transform = acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 5.0, 10.0), Quat::IDENTITY, Vec3::ONE);
 
     let pre_exposure = camera.exposure().exposure_multiplier_at(camera.exposure().ev100);
     let view = acacia_render3d::current_render_view_from_camera_3d(Entity::new(1, 0), &camera, &transform);
@@ -390,11 +386,7 @@ fn camera_uniforms_computation() {
 #[test]
 fn camera_uniforms_draw_through_the_jittered_view_and_keep_the_previous_frame() {
     let camera = make_camera();
-    let transform = WorldTransform3D {
-        position: Vec3::new(0.0, 5.0, 10.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let transform = acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 5.0, 10.0), Quat::IDENTITY, Vec3::ONE);
     let unjittered = camera.projection_matrix() * camera.view_matrix(&transform);
     let previous = Mat4::from_translation(Vec3::new(0.5, 0.0, 0.0)) * unjittered;
     let jitter = Vec2::new(0.01, -0.02);
@@ -584,10 +576,7 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
     let billboard = world.spawn();
     world.add_component(
         billboard,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 4.0),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 4.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
     world.add_component(
         billboard,
@@ -665,11 +654,11 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
     assert_eq!(world.resource::<InstanceTable>().pending_upload_count(), 0);
 
     let orbited_job = CameraRenderJob {
-        transform: WorldTransform3D {
-            position: Vec3::new(1.5, -0.5, -1.0),
-            rotation: Quat::from_rotation_y(-0.25),
-            scale: Vec3::ONE,
-        },
+        transform: acacia_ecs::engine::world_transform_3d(
+            Vec3::new(1.5, -0.5, -1.0),
+            Quat::from_rotation_y(-0.25),
+            Vec3::ONE,
+        ),
         ..job.clone()
     };
     assert!(camera_collection::collect_draw_lists_for_camera(
@@ -751,7 +740,10 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
     let mut skinned_renderer = SkinnedMeshRenderer::default();
     skinned_renderer.set_skinning(
         vec![Mat4::IDENTITY],
-        vec![acacia_core::SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0])],
+        vec![acacia_core::engine::skin_influence_from_arrays(
+            [0; 4],
+            [1.0, 0.0, 0.0, 0.0],
+        )],
     );
     world.add_component(skinned, skinned_renderer);
 

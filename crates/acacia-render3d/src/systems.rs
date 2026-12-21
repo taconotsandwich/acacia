@@ -123,8 +123,8 @@ pub fn frustum_cull_system(
         if !entity_layers.intersects(camera.culling_mask) {
             continue;
         }
-        let radius = billboard_bounding_radius(billboard.size, transform.scale);
-        if frustum.contains_sphere(transform.position, radius) {
+        let radius = billboard_bounding_radius(billboard.size, transform.scale());
+        if frustum.contains_sphere(transform.position(), radius) {
             visibility.set(entity.index(), true);
         }
     }

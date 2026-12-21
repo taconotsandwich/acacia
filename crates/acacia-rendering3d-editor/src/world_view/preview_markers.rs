@@ -2,7 +2,7 @@
 //! preview, drawn by the normal GPU mesh path.
 
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{World, WorldTransform3D};
+use acacia_ecs::World;
 use acacia_editor::package::PreviewMarkers;
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
@@ -52,11 +52,11 @@ pub(super) fn spawn(world: &mut World, markers: &PreviewMarkers) -> Vec<Entity> 
         );
         world.add_component(
             entity,
-            WorldTransform3D {
-                position: Vec3::from_array(marker.position),
-                rotation: Quat::from_array(marker.rotation),
-                scale: Vec3::from_array(marker.scale),
-            },
+            acacia_ecs::engine::world_transform_3d(
+                Vec3::from_array(marker.position),
+                Quat::from_array(marker.rotation),
+                Vec3::from_array(marker.scale),
+            ),
         );
         spawned.push(entity);
     }

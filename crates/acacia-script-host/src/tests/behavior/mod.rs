@@ -607,7 +607,7 @@ fn asset_handle_ready_waits_for_loading_and_resumes_immediately_when_done() {
         assert_eq!(f.tick(1, BehaviorPhase::Update).steps, 0);
         assert_eq!(running.status(), BehaviorStatus::Running);
 
-        assert!(loader.set_loaded(Text { text: "arrived".into() }));
+        assert!(loader.set_loaded(Text::new("arrived")));
         let r2 = f.tick(2, BehaviorPhase::Update);
         assert!(r2.failures.is_empty());
         assert_eq!(r2.steps, 1);

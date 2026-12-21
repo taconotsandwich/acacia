@@ -95,18 +95,19 @@ pub(super) fn snapshot(
         } else {
             world
                 .get_component::<WorldTransform2D>(entity)
-                .map(|pose| Transform2D {
-                    position: pose.position,
-                    rotation: pose.rotation,
-                    scale: pose.scale,
+                .map(|pose| {
+                    Transform2D::identity()
+                        .with_local_position(pose.position())
+                        .with_local_rotation(pose.rotation())
+                        .with_local_scale(pose.scale())
                 })
                 .or_else(|| world.get_component::<Transform2D>(entity).map(|pose| *pose))
         }
         .ok_or(EcsIrServerError::MissingNodePose { entity })?;
         node.local_pose = Some(SpawnPlacement::D2(acacia_core::NodePose2D::new(
-            pose.position,
-            pose.rotation,
-            pose.scale,
+            pose.local_position(),
+            pose.local_rotation(),
+            pose.local_scale(),
         )));
     }
     #[cfg(feature = "dimension-3d")]
@@ -117,18 +118,19 @@ pub(super) fn snapshot(
         } else {
             world
                 .get_component::<WorldTransform3D>(entity)
-                .map(|pose| Transform3D {
-                    position: pose.position,
-                    rotation: pose.rotation,
-                    scale: pose.scale,
+                .map(|pose| {
+                    Transform3D::identity()
+                        .with_local_position(pose.position())
+                        .with_local_rotation(pose.rotation())
+                        .with_local_scale(pose.scale())
                 })
                 .or_else(|| world.get_component::<Transform3D>(entity).map(|pose| *pose))
         }
         .ok_or(EcsIrServerError::MissingNodePose { entity })?;
         node.local_pose = Some(SpawnPlacement::D3(acacia_core::NodePose3D::new(
-            pose.position,
-            pose.rotation,
-            pose.scale,
+            pose.local_position(),
+            pose.local_rotation(),
+            pose.local_scale(),
         )));
     }
     Ok(Some(node))

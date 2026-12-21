@@ -126,12 +126,14 @@ fn behavior_dimension_requires_match() {
 fn node_dimension_serialized_key_round_trips() {
     for dimension in [NodeDimension::General, NodeDimension::D2, NodeDimension::D3] {
         assert_eq!(
-            NodeDimension::from_serialized_key(dimension.as_serialized_key()),
+            acacia_node::engine::node_dimension_from_serialized_key(
+                acacia_node::engine::node_dimension_as_serialized_key(dimension)
+            ),
             Some(dimension)
         );
     }
-    assert_eq!(NodeDimension::from_serialized_key("invalid"), None);
-    assert_eq!(NodeDimension::from_serialized_key(""), None);
+    assert_eq!(acacia_node::engine::node_dimension_from_serialized_key("invalid"), None);
+    assert_eq!(acacia_node::engine::node_dimension_from_serialized_key(""), None);
 }
 
 #[test]

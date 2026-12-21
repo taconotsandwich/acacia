@@ -36,7 +36,7 @@ pub fn register_tags_descriptor(registry: &mut NodeComponentRegistry) {
                 .collect::<Result<Vec<_>, _>>()?,
         };
         if names.is_empty() {
-            Tags::register(world);
+            acacia_ecs::engine::register_tags(world);
             world.add_component(entity, Tags::default());
             Ok(())
         } else {

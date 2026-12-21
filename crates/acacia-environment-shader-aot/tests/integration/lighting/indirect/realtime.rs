@@ -30,12 +30,7 @@ fn check_realtime_capture(gpu: &GpuDevice) {
         );
         let emitter = scene.spawn(
             MeshRenderer::default().with_material(material),
-            WorldTransform3D {
-                // Entirely behind the ordinary camera at z3, facing the probe.
-                position: Vec3::Z * 6.0,
-                scale: Vec3::new(2.0, 2.0, 0.125),
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_3d(Vec3::Z * 6.0, glam::Quat::IDENTITY, Vec3::new(2.0, 2.0, 0.125)),
         );
         scene
             .world_mut()
@@ -54,10 +49,7 @@ fn check_realtime_capture(gpu: &GpuDevice) {
                 .with_time_sliced(false)
                 .with_blend_distance(0.0)
                 .with_box_projection(false),
-            WorldTransform3D {
-                position: Vec3::Z,
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_3d(Vec3::Z, glam::Quat::IDENTITY, glam::Vec3::ONE),
         );
         let got = center(&mut scene);
         assert!(
@@ -101,11 +93,7 @@ fn emitter(scene: &mut LitScene, position: Vec3, rotation: Quat, scale: Vec3, co
     repaint(scene, material, color);
     let entity = scene.spawn(
         MeshRenderer::default().with_material(material),
-        WorldTransform3D {
-            position,
-            rotation,
-            scale,
-        },
+        acacia_ecs::engine::world_transform_3d(position, rotation, scale),
     );
     scene
         .world_mut()
@@ -176,7 +164,7 @@ fn check_policies(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component::<WorldTransform3D>(entity)
                 .unwrap()
-                .position,
+                .position(),
             Vec3::ZERO
         );
         repaint(&mut scene, card, Vec3::Y);

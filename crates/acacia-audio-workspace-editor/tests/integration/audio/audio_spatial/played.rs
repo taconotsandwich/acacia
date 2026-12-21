@@ -111,10 +111,7 @@ impl Played {
         let entity = world.spawn();
         world.add_component(
             entity,
-            WorldTransform3D {
-                position: at.into(),
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_3d(at.into(), glam::Quat::IDENTITY, glam::Vec3::ONE),
         );
         entity
     }

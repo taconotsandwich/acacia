@@ -54,11 +54,7 @@ fn loaded_sprite(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
 }
 
 fn make_global(position: Vec2) -> WorldTransform2D {
-    WorldTransform2D {
-        position,
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    }
+    acacia_ecs::engine::world_transform_2d(position, 0.0, Vec2::ONE)
 }
 
 fn one_frame_clip(frame: Handle<Sprite>) -> Handle<SpriteAnimationClip> {

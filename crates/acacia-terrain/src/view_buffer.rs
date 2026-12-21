@@ -40,7 +40,7 @@ pub fn active_camera_world_position(world: &World) -> Vec3 {
     {
         return Vec3::ZERO;
     }
-    render_camera_3d(world).map_or(Vec3::ZERO, |(_, _, transform)| transform.position)
+    render_camera_3d(world).map_or(Vec3::ZERO, |(_, _, transform)| transform.position())
 }
 
 /// `PreRender` system: walk every [`Terrain3D`] entity and ensure
@@ -93,7 +93,7 @@ fn active_camera_view_uniform(world: &World) -> Option<ViewUniform> {
         || camera.projection_matrix() * camera.view_matrix(&transform),
         |view| view.view_projection,
     );
-    let position = transform.position;
+    let position = transform.position();
     Some(ViewUniform {
         view_projection: view_projection.to_cols_array_2d(),
         camera_world: [position.x, position.y, position.z, 1.0],

@@ -49,9 +49,9 @@ fn nearest_recursive<T>(nodes: &[Node<T>], idx: u32, query: Vec3, best: &mut Opt
     }
 }
 
-pub(super) fn k_nearest<'a, T>(tree: &'a KdTree<T>, query: Vec3, k: usize) -> SmallVec<[NearestResult<'a, T>; 8]> {
+pub(super) fn k_nearest<'a, T>(tree: &'a KdTree<T>, query: Vec3, k: usize) -> Vec<NearestResult<'a, T>> {
     if k == 0 || tree.root == NIL {
-        return SmallVec::new();
+        return Vec::new();
     }
     // Max-heap keyed by squared distance: the root holds the *farthest* of
     // the current best k, so once the heap is full a new candidate can be
@@ -60,7 +60,7 @@ pub(super) fn k_nearest<'a, T>(tree: &'a KdTree<T>, query: Vec3, k: usize) -> Sm
     k_nearest_recursive(&tree.nodes, tree.root, query, &mut heap);
 
     let mut sorted = heap.into_sorted_ascending();
-    let mut out: SmallVec<[NearestResult<'a, T>; 8]> = SmallVec::with_capacity(sorted.len());
+    let mut out: Vec<NearestResult<'a, T>> = Vec::with_capacity(sorted.len());
     for (idx, d2) in sorted.drain(..) {
         let node = &tree.nodes[idx as usize];
         out.push(NearestResult {

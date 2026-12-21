@@ -289,10 +289,7 @@ fn system_samples_transform_position() {
     world.add_component(entity, TrailRenderer::default());
     world.add_component(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(2.0, 3.0, 4.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(2.0, 3.0, 4.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
 
     let mut system = trail_renderer_update.into_system();

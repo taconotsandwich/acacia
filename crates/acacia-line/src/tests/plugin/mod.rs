@@ -83,10 +83,8 @@ fn plugin_builds_and_collects_trail_ribbon() {
     app.world.add_component(entity, WorldTransform3D::default());
 
     app.update();
-    app.world
-        .get_component_mut::<WorldTransform3D>(entity)
-        .unwrap()
-        .position = Vec3::X;
+    let global = app.world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+    *global = acacia_ecs::engine::world_transform_3d(Vec3::X, global.rotation(), global.scale());
     app.update();
 
     let trail = app.world.get_component::<TrailRenderer>(entity).unwrap();

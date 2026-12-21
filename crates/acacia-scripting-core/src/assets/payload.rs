@@ -12,7 +12,7 @@ pub fn binary_asset(handle: u64) -> Result<Arc<Bytes>, AssetOpError> {
 
 /// The byte length of the loaded binary asset a handle stands for.
 pub fn binary_asset_len(handle: u64) -> Result<usize, AssetOpError> {
-    Ok(binary_asset(handle)?.bytes.len())
+    Ok(binary_asset(handle)?.bytes().len())
 }
 
 /// The loaded text asset a handle stands for.

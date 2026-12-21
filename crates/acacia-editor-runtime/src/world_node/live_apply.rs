@@ -130,21 +130,19 @@ fn apply_transform(world: &mut World, entity: Entity, node: &NodeData) {
     if let Some(transform) = &node.transform_3d {
         world.add_component(
             entity,
-            Transform3D {
-                position: Vec3::from_array(transform.position),
-                rotation: Quat::from_array(transform.rotation).normalize(),
-                scale: Vec3::from_array(transform.scale),
-            },
+            Transform3D::identity()
+                .with_local_position(Vec3::from_array(transform.position))
+                .with_local_rotation(Quat::from_array(transform.rotation).normalize())
+                .with_local_scale(Vec3::from_array(transform.scale)),
         );
     }
     if let Some(transform) = &node.transform_2d {
         world.add_component(
             entity,
-            Transform2D {
-                position: Vec2::from_array(transform.position),
-                rotation: transform.rotation,
-                scale: Vec2::from_array(transform.scale),
-            },
+            Transform2D::identity()
+                .with_local_position(Vec2::from_array(transform.position))
+                .with_local_rotation(transform.rotation)
+                .with_local_scale(Vec2::from_array(transform.scale)),
         );
     }
 }

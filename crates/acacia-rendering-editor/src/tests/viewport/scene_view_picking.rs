@@ -22,11 +22,7 @@ pub fn spawn_cube_node(r: &mut ViewportRenderer, id: &str, position: Vec3, size:
     r.app.world.add_component(entity, MeshFilter::new(mesh));
     r.app.world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::splat(size),
-        },
+        acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::splat(size)),
     );
     r.entity_to_node.insert(entity, id.to_string());
     entity

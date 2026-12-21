@@ -41,7 +41,7 @@ fn resolve_attached(entity: FfiEntity, dimension: u8) -> Result<AudioPlacement, 
         if dimension == 3 {
             let pose = world
                 .get_component::<acacia_ecs::WorldTransform3D>(entity)
-                .map(|transform| (transform.position, transform.rotation));
+                .map(|transform| (transform.position(), transform.rotation()));
             if let Some((position, rotation)) = pose {
                 world
                     .get_resource_mut::<acacia_audio_device::AudioState>()
@@ -64,8 +64,8 @@ fn resolve_attached(entity: FfiEntity, dimension: u8) -> Result<AudioPlacement, 
                 .get_component::<acacia_ecs::WorldTransform2D>(entity)
                 .map(|transform| {
                     (
-                        transform.position.extend(0.0),
-                        glam::Quat::from_rotation_z(transform.rotation),
+                        transform.position().extend(0.0),
+                        glam::Quat::from_rotation_z(transform.rotation()),
                     )
                 });
             if let Some((position, rotation)) = pose {

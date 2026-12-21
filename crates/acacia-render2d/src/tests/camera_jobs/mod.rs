@@ -33,10 +33,7 @@ fn spawn_camera(world: &mut World, camera: Camera2D, position: Vec2) -> Entity {
     world.add_component(entity, camera);
     world.add_component(
         entity,
-        WorldTransform2D {
-            position,
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(position, 0.0, glam::Vec2::ONE),
     );
     entity
 }
@@ -196,7 +193,7 @@ fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
         culling_mask: 0b10,
     };
     let view = |world: &World| match render_2d_view(world) {
-        Some(Render2DView::Camera2D(camera)) => Some(Ok((camera.entity, camera.transform.position))),
+        Some(Render2DView::Camera2D(camera)) => Some(Ok((camera.entity, camera.transform.position()))),
         Some(Render2DView::World3D {
             culling_mask,
             view_projection,
@@ -343,10 +340,7 @@ fn camera2d_zone_anchor_selects_anchor_transform_and_falls_back_when_invalid() {
     let anchor = world.spawn();
     world.add_component(
         anchor,
-        WorldTransform2D {
-            position: Vec2::new(25.0, -8.0),
-            ..Default::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(25.0, -8.0), 0.0, glam::Vec2::ONE),
     );
     let _entity = spawn_camera(
         &mut world,

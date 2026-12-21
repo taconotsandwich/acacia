@@ -66,13 +66,13 @@ impl Default for VisibilityBitset3D {
 
 /// Compute a world-space bounding sphere from an AABB and a WorldTransform3D.
 pub fn bounding_sphere(bounds: &Aabb3D, transform: &WorldTransform3D) -> (Vec3, f32) {
-    let center = transform.position + transform.rotation * (bounds.center() * transform.scale);
+    let center = transform.position() + transform.rotation() * (bounds.center() * transform.scale());
     let max_scale = transform
-        .scale
+        .scale()
         .x
         .abs()
-        .max(transform.scale.y.abs())
-        .max(transform.scale.z.abs());
+        .max(transform.scale().y.abs())
+        .max(transform.scale().z.abs());
     let radius = bounds.half_extents().length() * max_scale;
     (center, radius)
 }
@@ -90,7 +90,7 @@ pub fn render_bounding_sphere(
         Some(skinned) => skinned
             .local_bounds(bounds)
             .map(|bounds| bounding_sphere(&bounds, transform))
-            .unwrap_or((transform.position, f32::INFINITY)),
+            .unwrap_or((transform.position(), f32::INFINITY)),
     }
 }
 

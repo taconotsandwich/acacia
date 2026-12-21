@@ -125,11 +125,11 @@ pub fn window_mode_from_u8(mode: u8) -> Option<WindowMode> {
 }
 
 pub fn cursor_lock_to_u8(mode: CursorLockMode) -> u8 {
-    mode.as_u8()
+    acacia_core::engine::cursor_lock_mode_as_u8(mode)
 }
 
 pub fn cursor_lock_from_u8(mode: u8) -> Option<CursorLockMode> {
-    CursorLockMode::try_from_u8(mode)
+    acacia_core::engine::cursor_lock_mode_try_from_u8(mode)
 }
 
 pub fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {

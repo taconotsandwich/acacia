@@ -126,16 +126,8 @@ fn make_app_with_grid() -> App {
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
     let entity = app.world.spawn();
-    let local = Transform3D {
-        position,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
-    let global = WorldTransform3D {
-        position,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
+    let local = Transform3D::identity().with_local_position(position);
+    let global = acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE);
     app.world.insert(entity, local);
     app.world.insert(entity, global);
     app.world.insert(entity, agent);
@@ -362,7 +354,7 @@ fn app_with_navigation_plugin_added_twice_does_not_register_twice() {
 
     tick(&mut app, 1);
 
-    let pos = app.world.get_component::<Transform3D>(entity).unwrap().position;
+    let pos = app.world.get_component::<Transform3D>(entity).unwrap().local_position();
     let dx = pos.x - 1.0;
     // Single tick at speed=1.0 with dt=1/60 ~ 0.0167 m. If the agent system
     // is duplicated, the integration runs twice and dx jumps to ~0.024 m.

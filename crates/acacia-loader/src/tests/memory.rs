@@ -84,7 +84,7 @@ fn failed_load_and_reload_do_not_publish_or_replace_allocations() {
     let before = server.resident_memory();
     assert!(server.perform_reload(id, &[255]).is_err());
     assert_eq!(server.resident_memory(), before);
-    assert_eq!(handle.get().unwrap().text, "still valid");
+    assert_eq!(handle.get().unwrap().text(), "still valid");
 }
 
 #[test]
@@ -93,7 +93,7 @@ fn unspecified_external_replacement_is_unknown_not_zero_measured() {
     server.register_loader(BytesLoader);
     let id = AssetId::new();
     let handle = server.load_from_bytes::<Bytes>(id, &[1; 8]);
-    assert!(handle.reload_with(Bytes { bytes: vec![2; 99] }));
+    assert!(handle.reload_with(Bytes::new(vec![2; 99])));
     assert_eq!(server.resident_footprint(id), Some(ResidentFootprint::Unknown));
     assert_eq!(server.resident_memory().unknown_allocations(), 1);
     assert_eq!(server.resident_memory().referenced.measured_bytes, 0);
@@ -121,7 +121,7 @@ fn declared_and_serialized_estimates_are_distinct() {
     impl AssetLoader for DeclaredLoader {
         type Asset = Bytes;
         fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<Bytes, AssetError> {
-            Ok(Bytes { bytes: bytes.to_vec() })
+            Ok(Bytes::new(bytes.to_vec()))
         }
         fn extensions(&self) -> &[&str] {
             &[]

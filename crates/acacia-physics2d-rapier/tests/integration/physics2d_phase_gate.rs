@@ -37,19 +37,11 @@ fn new_app() -> App {
 }
 
 fn local(pos: Vec2) -> Transform2D {
-    Transform2D {
-        position: pos,
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    }
+    Transform2D::identity().with_local_position(pos)
 }
 
 fn global(pos: Vec2) -> WorldTransform2D {
-    WorldTransform2D {
-        position: pos,
-        rotation: 0.0,
-        scale: Vec2::ONE,
-    }
+    acacia_ecs::engine::world_transform_2d(pos, 0.0, Vec2::ONE)
 }
 
 fn insert_transform_2d(world: &mut World, entity: Entity, pos: Vec2) {

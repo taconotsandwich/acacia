@@ -100,7 +100,7 @@ macro_rules! field_conversion {
         }
         impl TryFrom<SettingValue> for $ty {
             type Error = SettingError;
-            fn try_from(value: SettingValue) -> Result<Self, Self::Error> {
+            fn try_from(value: SettingValue) -> Result<Self, SettingError> {
                 match value {
                     SettingValue::$variant(value) => Ok(value),
                     _ => Err(SettingError::new(SettingErrorCode::InvalidValue, "field value kind differs from codec")),

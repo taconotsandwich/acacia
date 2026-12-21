@@ -125,11 +125,7 @@ impl Scene {
         let entity = self.world.spawn();
         self.world.add_component(
             entity,
-            WorldTransform3D {
-                position,
-                rotation,
-                scale: Vec3::ONE,
-            },
+            acacia_ecs::engine::world_transform_3d(position, rotation, Vec3::ONE),
         );
         self.world.add_component(
             entity,
@@ -145,11 +141,7 @@ impl Scene {
         let entity = self.world.spawn();
         self.world.add_component(
             entity,
-            WorldTransform2D {
-                position,
-                rotation,
-                scale: Vec2::ONE,
-            },
+            acacia_ecs::engine::world_transform_2d(position, rotation, Vec2::ONE),
         );
         self.world.add_component(
             entity,

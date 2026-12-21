@@ -64,7 +64,7 @@ pub extern "C" fn acacia_nav_agent3d_move_by(entity: FfiEntity, offset: FfiVec3)
     acacia_ffi_abi::guard(|| {
         let off = vec3_from_ffi(offset);
         agent_move::<NavMeshAgent3D, Transform3D>(entity, MISSING_AGENT, "entity has no Transform3D", |local| {
-            local.position += off;
+            local.set_local_position(local.local_position() + off);
         })
     })
 }

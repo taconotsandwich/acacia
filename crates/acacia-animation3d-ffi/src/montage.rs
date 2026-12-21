@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acacia_animation3d::engine;
 use acacia_animation3d::montage::{Montage, MontagePlayOptions, MontageSectionError};
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
-use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
+use acacia_core::playback::PlaybackHandle;
 use acacia_ffi_abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -52,12 +52,12 @@ pub extern "C" fn acacia_animator3d_play_montage(
         let Some(replacement) = engine::slot_replacement_from_raw(replacement) else {
             return invalid_argument("unknown slot replacement policy");
         };
-        let Some(on_owner_exit) = PlaybackStop::from_raw(on_owner_exit) else {
+        let Some(on_owner_exit) = acacia_core::engine::playback_stop_from_raw(on_owner_exit) else {
             return invalid_argument("unknown playback stop mode");
         };
         let options = MontagePlayOptions {
             speed,
-            owner: PlaybackOwner::from_raw(owner),
+            owner: acacia_core::engine::playback_owner_from_raw(owner),
             replacement,
             on_owner_exit,
         };
@@ -93,7 +93,7 @@ pub extern "C" fn acacia_animator3d_play_montage_authored(
         };
         let options = MontagePlayOptions {
             speed,
-            owner: PlaybackOwner::from_raw(owner),
+            owner: acacia_core::engine::playback_owner_from_raw(owner),
             ..MontagePlayOptions::authored(&montage)
         };
         play_montage(entity, montage, montage_id, options, out)

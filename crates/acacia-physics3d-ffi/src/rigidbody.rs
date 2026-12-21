@@ -201,9 +201,9 @@ pub extern "C" fn acacia_rigidbody3d_get_center_of_mass(entity: FfiEntity, out: 
             match world.get_component::<acacia_ecs::transform3d::Transform3D>(e) {
                 Some(t) => {
                     out.write(FfiVec3 {
-                        x: t.position.x,
-                        y: t.position.y,
-                        z: t.position.z,
+                        x: t.local_position().x,
+                        y: t.local_position().y,
+                        z: t.local_position().z,
                     });
                 }
                 _ => {

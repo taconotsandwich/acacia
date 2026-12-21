@@ -119,7 +119,7 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
         .unwrap_or_default();
     let placement = CollisionPlacement {
         tileset,
-        scale: transform.scale,
+        scale: transform.scale(),
         cell_size: tilemap.cell_size(),
         tile_anchor: tilemap.tile_anchor(),
         props: world.get_component::<ColliderProps3D>(entity).map(|props| *props),
@@ -149,7 +149,7 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
             &tilemap,
             &plan.placement.tileset,
             server.as_deref(),
-            transform.scale,
+            transform.scale(),
             key,
             chunk,
             |tile| Some(&tile.collision),

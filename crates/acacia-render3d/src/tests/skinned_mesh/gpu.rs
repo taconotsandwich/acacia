@@ -8,7 +8,7 @@ fn test_renderer() -> SkinnedMeshRenderer {
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
         vec![glam::Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
-        vec![SkinInfluence::from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 3],
+        vec![acacia_core::engine::skin_influence_from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 3],
     );
     renderer
 }
@@ -39,11 +39,14 @@ fn packed_layout_is_tightly_partitioned() {
 
 #[test]
 fn influence_packing_preserves_joint_and_weight_bits() {
-    let influence = SkinInfluence::from_arrays([1, 2, 65_534, 65_535], [0.1, 0.2, 0.3, 0.4]);
+    let influence = acacia_core::engine::skin_influence_from_arrays([1, 2, 65_534, 65_535], [0.1, 0.2, 0.3, 0.4]);
     let words = pack_influences(&[influence]);
     assert_eq!(words[0], 1 | (2 << 16));
     assert_eq!(words[1], 65_534 | (65_535 << 16));
-    assert_eq!(&words[2..], &influence.weights().map(f32::to_bits));
+    assert_eq!(
+        &words[2..],
+        &acacia_core::engine::skin_influence_weights(&influence).map(f32::to_bits)
+    );
 }
 
 #[test]
@@ -158,14 +161,14 @@ fn layout_bytes_and_input_validation_boundaries() {
     // Zero-weight influence slots may carry an out-of-range joint index safely.
     renderer.set_skinning(
         vec![glam::Mat4::IDENTITY],
-        vec![SkinInfluence::from_arrays([0, 99, 99, 99], [1.0, 0.0, 0.0, 0.0]); 3],
+        vec![acacia_core::engine::skin_influence_from_arrays([0, 99, 99, 99], [1.0, 0.0, 0.0, 0.0]); 3],
     );
     assert!(valid_deformation_inputs(&mesh, &renderer));
 
     // Total influence weight must be strictly greater than f32::EPSILON.
     renderer.set_skinning(
         vec![glam::Mat4::IDENTITY],
-        vec![SkinInfluence::from_arrays([0, 0, 0, 0], [f32::EPSILON, 0.0, 0.0, 0.0]); 3],
+        vec![acacia_core::engine::skin_influence_from_arrays([0, 0, 0, 0], [f32::EPSILON, 0.0, 0.0, 0.0]); 3],
     );
     assert!(!valid_deformation_inputs(&mesh, &renderer));
 }
@@ -367,7 +370,13 @@ fn skinned_input_state_and_empty_store_preserve_revisions_on_missing_buffers() {
         layout,
         &renderer,
     );
-    renderer.set_skin_influences(vec![SkinInfluence::from_arrays([0, 0, 0, 0], [0.5, 0.5, 0.0, 0.0]); 3]);
+    renderer.set_skin_influences(vec![
+        acacia_core::engine::skin_influence_from_arrays(
+            [0, 0, 0, 0],
+            [0.5, 0.5, 0.0, 0.0]
+        );
+        3
+    ]);
     assert!(update_skinned_input_state(&mut influence_state, 3, &renderer, &buffers, &mut uploads).is_err());
     assert_ne!(influence_state.influences_revision, renderer.influences_revision());
 

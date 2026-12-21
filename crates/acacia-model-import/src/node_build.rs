@@ -57,7 +57,7 @@ pub(crate) fn build_node_file(
         parent: None,
         // The canonical node format requires `dimension` on every node;
         // imported model content is always 3D.
-        dimension: Some(NodeDimension::D3.as_serialized_key().into()),
+        dimension: Some(acacia_node::engine::node_dimension_as_serialized_key(NodeDimension::D3).into()),
         transform_3d: Some(TransformData3D::default()),
         transform_2d: None,
         components: acacia_binary::Table::new(),
@@ -103,7 +103,7 @@ pub(crate) fn build_node_file(
             name: names[order].as_str().into(),
             order: order as i32,
             parent: Some(parent),
-            dimension: Some(NodeDimension::D3.as_serialized_key().into()),
+            dimension: Some(acacia_node::engine::node_dimension_as_serialized_key(NodeDimension::D3).into()),
             transform_3d: Some(transform_data(model.transform)),
             transform_2d: None,
             components: acacia_binary::Table::new(),

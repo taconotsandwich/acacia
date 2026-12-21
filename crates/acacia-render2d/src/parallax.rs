@@ -41,7 +41,7 @@ pub fn parallax_offset_system(world: &mut World) {
     let Some((_, _, camera_transform)) = active_camera_2d_with_transform(world) else {
         return;
     };
-    prepare_parallax(world, camera_transform.position);
+    prepare_parallax(world, camera_transform.position());
 }
 
 pub(crate) fn prepare_parallax(world: &mut World, cam_pos: Vec2) {

@@ -19,7 +19,10 @@ pub(super) fn apply_live_node_transform(
                 name: node.name.to_string(),
             });
         };
-        if target.position != live.position || target.rotation != live.rotation || target.scale != live.scale {
+        if target.local_position() != live.local_position()
+            || target.local_rotation() != live.local_rotation()
+            || target.local_scale() != live.local_scale()
+        {
             *target = live;
             changed = true;
         }
@@ -33,7 +36,10 @@ pub(super) fn apply_live_node_transform(
                 name: node.name.to_string(),
             });
         };
-        if target.position != live.position || target.rotation != live.rotation || target.scale != live.scale {
+        if target.local_position() != live.local_position()
+            || target.local_rotation() != live.local_rotation()
+            || target.local_scale() != live.local_scale()
+        {
             *target = live;
             changed = true;
         }
@@ -62,11 +68,14 @@ fn local_transform_3d_from_data(
             name: node.name.to_string(),
         });
     }
-    Ok(Transform3D {
-        position: Vec3::new(transform.position[0], transform.position[1], transform.position[2]),
-        rotation: rotation.normalize(),
-        scale: Vec3::new(transform.scale[0], transform.scale[1], transform.scale[2]),
-    })
+    Ok(Transform3D::identity()
+        .with_local_position(Vec3::new(
+            transform.position[0],
+            transform.position[1],
+            transform.position[2],
+        ))
+        .with_local_rotation(rotation.normalize())
+        .with_local_scale(Vec3::new(transform.scale[0], transform.scale[1], transform.scale[2])))
 }
 
 fn transform_2d_from_data(node: &NodeData, transform: &TransformData2D) -> Result<Transform2D, RuntimeSnapshotError> {
@@ -78,11 +87,10 @@ fn transform_2d_from_data(node: &NodeData, transform: &TransformData2D) -> Resul
             name: node.name.to_string(),
         });
     }
-    Ok(Transform2D {
-        position: Vec2::new(transform.position[0], transform.position[1]),
-        rotation: transform.rotation,
-        scale: Vec2::new(transform.scale[0], transform.scale[1]),
-    })
+    Ok(Transform2D::identity()
+        .with_local_position(Vec2::new(transform.position[0], transform.position[1]))
+        .with_local_rotation(transform.rotation)
+        .with_local_scale(Vec2::new(transform.scale[0], transform.scale[1])))
 }
 
 fn validate_finite<const N: usize>(

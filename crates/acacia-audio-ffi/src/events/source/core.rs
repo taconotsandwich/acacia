@@ -62,13 +62,13 @@ impl AudioSourceFfiDomain for AudioSource3DDomain {
     fn position(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec3 {
         world
             .get_component::<acacia_ecs::WorldTransform3D>(entity)
-            .map_or(Vec3::ZERO, |transform| transform.position)
+            .map_or(Vec3::ZERO, |transform| transform.position())
     }
 
     fn rotation(world: &acacia_ecs::World, entity: acacia_core::Entity) -> glam::Quat {
         world
             .get_component::<acacia_ecs::WorldTransform3D>(entity)
-            .map_or(glam::Quat::IDENTITY, |transform| transform.rotation)
+            .map_or(glam::Quat::IDENTITY, |transform| transform.rotation())
     }
 
     fn placement(entity: acacia_core::Entity) -> AudioPlacement {
@@ -93,7 +93,7 @@ impl AudioSourceFfiDomain for AudioSource2DDomain {
         world
             .get_component::<acacia_ecs::WorldTransform2D>(entity)
             .map_or(Vec3::ZERO, |transform| {
-                Vec3::new(transform.position.x, transform.position.y, 0.0)
+                Vec3::new(transform.position().x, transform.position().y, 0.0)
             })
     }
 
@@ -101,7 +101,7 @@ impl AudioSourceFfiDomain for AudioSource2DDomain {
         world
             .get_component::<acacia_ecs::WorldTransform2D>(entity)
             .map_or(glam::Quat::IDENTITY, |transform| {
-                glam::Quat::from_rotation_z(transform.rotation)
+                glam::Quat::from_rotation_z(transform.rotation())
             })
     }
 

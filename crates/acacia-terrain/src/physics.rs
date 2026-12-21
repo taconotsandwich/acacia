@@ -403,14 +403,7 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
         ColliderActionKind::Insert(collider, origin, props) => {
             world.add_component(action.entity, collider);
             world.add_component(action.entity, props);
-            world.add_component(
-                action.entity,
-                Transform3D {
-                    position: origin,
-                    rotation: Quat::IDENTITY,
-                    scale: Vec3::ONE,
-                },
-            );
+            world.add_component(action.entity, Transform3D::identity().with_local_position(origin));
             world.add_component(action.entity, TerrainCollider);
             // First-time insert already reads the freshest tile
             // data, so drop any stale rebuild latch the tile may

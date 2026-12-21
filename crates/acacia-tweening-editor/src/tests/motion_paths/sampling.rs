@@ -59,11 +59,11 @@ fn sampling_evaluates_the_clip_at_evenly_spaced_times_and_restores_the_node() {
     assert_eq!(path[64], Vec3::new(10.0, 0.0, 0.0));
     assert!(path.windows(2).all(|pair| pair[0].x < pair[1].x));
     assert_eq!(
-        app.world.get_component::<Transform3D>(entity).unwrap().position,
+        app.world.get_component::<Transform3D>(entity).unwrap().local_position(),
         Vec3::ZERO
     );
     assert_eq!(
-        app.world.get_component::<WorldTransform3D>(entity).unwrap().position,
+        app.world.get_component::<WorldTransform3D>(entity).unwrap().position(),
         Vec3::ZERO
     );
 }

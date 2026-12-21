@@ -73,9 +73,9 @@ pub(crate) struct ReflectionLighting {
 impl Resource for ReflectionLighting {}
 
 fn valid(probe: &ReflectionProbe, transform: &WorldTransform3D) -> bool {
-    transform.position.is_finite()
-        && transform.rotation.is_finite()
-        && transform.rotation.length_squared() > 0.001
+    transform.position().is_finite()
+        && transform.rotation().is_finite()
+        && transform.rotation().length_squared() > 0.001
         && probe.center().is_finite()
         && probe.size().is_finite()
         && probe.radius().is_finite()
@@ -87,14 +87,14 @@ fn valid(probe: &ReflectionProbe, transform: &WorldTransform3D) -> bool {
 }
 
 fn record(probe: &ReflectionProbe, transform: &WorldTransform3D, layer: i32) -> GpuReflectionProbe {
-    let rotation = transform.rotation.normalize();
-    let inverse = Mat4::from_rotation_translation(rotation, transform.position).inverse();
+    let rotation = transform.rotation().normalize();
+    let inverse = Mat4::from_rotation_translation(rotation, transform.position()).inverse();
     let half = probe.size() * 0.5;
     let radius = match probe.influence() {
         ReflectionProbeInfluence::Box => half.length(),
         ReflectionProbeInfluence::Sphere => probe.radius(),
     };
-    let center = transform.position + rotation * probe.center();
+    let center = transform.position() + rotation * probe.center();
     GpuReflectionProbe {
         world_to_probe: [
             inverse.row(0).to_array(),

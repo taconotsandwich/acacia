@@ -84,6 +84,7 @@ pub use slot_map::SlotTable;
 
 pub use __private::set_fresh_id_seed;
 
+pub mod engine;
 pub mod script;
 
 #[cfg(test)]

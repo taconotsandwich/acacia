@@ -31,7 +31,7 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `server` | `AssetServer`, `AssetEvent`; child modules `core` (handle issue), `loading` (load path and dependencies), `reload`, `residency` (release and eviction), and under `authoring` `project_imports` (dependency-first project import refreshes over `published_outputs`) |
 | `handle` | `Handle`, `UntypedHandle` and the payload slot; `src/handle/create.rs`, `src/handle/erased.rs` |
-| `loader` | `AssetLoader`, `LoadContext`, `Bytes`, `Text` and their loaders; `ArtifactReader`, the imported bytes a hydrator reads outside the server and where it hands back those that do not decode |
+| `loader` | `AssetLoader`, `LoadContext`, `Bytes`, `Text` (private payload fields behind accessors) and their loaders; `ArtifactReader` |
 | `catalog`, `binary_catalog`, `compress` | Catalog trait, layering, TOML catalog; packed catalog codec; group compression |
 | `provider` | Provider traits and implementations; `src/provider/group_reads.rs` shares overlapping reads of one group file |
 | `eviction`, `memory` | Priority tiers, the unreferenced pool and the budget; footprints and the allocation ledger in `src/memory/ledger.rs` |
@@ -39,7 +39,7 @@ Package: `acacia-core`. Zone: runtime.
 | `hot_reload` (`hot-reload`), `development` (`development`) | `HotReloadRequest`, `hot_reload_system`; `DevelopmentCatalog`, `DevelopmentProvider`, exact-target import snapshot mounts over `published_outputs` (`mount_project_imports`, rejecting absent manifests while accepting published empty ones) and the published objects of loads that did not decode (`decode_failures`) in `src/development/project_import.rs` |
 | `binary_manifest`, `content_image` | `RuntimeManifest`, `GraphicsManifest`, `RendererManifest` (baked renderers, defaults, `BakedQualityLevel`s); `ContentImage`, `ContentImageBuilder` |
 | `inspection`, `registry` | The `acacia.loader` inspection provider, which `AssetLoaderPlugin` registers under `std`; private maps and queues |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `engine`, `src/script.rs` | Cross-crate `asset_error_from_binary` helper; explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -144,4 +144,4 @@ runs `enforce_memory_budget` every 30 frames.
 ## Entry points
 
 - `AssetLoaderPlugin`; `AssetServer::{add_catalog,add_provider,register_loader,loader_type_names,load,load_key}`; `Handle::{get,state}`; `AssetEvent`.
-- `script`: opt-in script surface re-exporting `Bytes` and `Text` asset types.
+- `script`: opt-in script surface re-exporting `AssetError`, `Handle`, `Bytes` and `Text`.

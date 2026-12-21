@@ -46,7 +46,7 @@ impl AsRef<str> for Sha256Digest {
 impl FromStr for Sha256Digest {
     type Err = Sha256DigestParseError;
 
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
+    fn from_str(value: &str) -> Result<Self, Sha256DigestParseError> {
         Self::try_from(value)
     }
 }
@@ -54,7 +54,7 @@ impl FromStr for Sha256Digest {
 impl TryFrom<&str> for Sha256Digest {
     type Error = Sha256DigestParseError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn try_from(value: &str) -> Result<Self, Sha256DigestParseError> {
         if value.len() == 64
             && value
                 .bytes()
@@ -72,7 +72,7 @@ impl TryFrom<&str> for Sha256Digest {
 impl TryFrom<String> for Sha256Digest {
     type Error = Sha256DigestParseError;
 
-    fn try_from(value: String) -> Result<Self, Self::Error> {
+    fn try_from(value: String) -> Result<Self, Sha256DigestParseError> {
         if value.len() == 64
             && value
                 .bytes()

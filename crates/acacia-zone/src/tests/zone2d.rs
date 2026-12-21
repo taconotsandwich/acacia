@@ -69,10 +69,7 @@ fn circle(radius: f32, blend_distance: f32, density: f32) -> Zone2D {
 }
 
 fn at(position: Vec2) -> WorldTransform2D {
-    WorldTransform2D {
-        position,
-        ..WorldTransform2D::identity()
-    }
+    acacia_ecs::engine::world_transform_2d(position, 0.0, glam::Vec2::ONE)
 }
 
 /// Spawn `zone` placed by `transform`, or unplaced when `None`.
@@ -142,11 +139,11 @@ fn a_rect_zone_follows_rotation_and_scale() {
     spawn_2d(
         &mut world,
         rect(Vec2::new(4.0, 1.0), 0.0, 1.0),
-        Some(WorldTransform2D {
-            position: Vec2::ZERO,
-            rotation: std::f32::consts::FRAC_PI_2,
-            scale: Vec2::new(1.0, 3.0),
-        }),
+        Some(acacia_ecs::engine::world_transform_2d(
+            Vec2::ZERO,
+            std::f32::consts::FRAC_PI_2,
+            Vec2::new(1.0, 3.0),
+        )),
     );
 
     // A quarter turn lays the long local X axis along world Y, and the local
@@ -163,10 +160,11 @@ fn a_circle_zone_applies_inside_and_not_outside_scaled_by_the_larger_axis() {
     spawn_2d(
         &mut world,
         circle(1.0, 0.0, 1.0),
-        Some(WorldTransform2D {
-            scale: Vec2::new(1.0, 2.0),
-            ..at(Vec2::new(0.0, 10.0))
-        }),
+        Some(acacia_ecs::engine::world_transform_2d(
+            Vec2::new(0.0, 10.0),
+            0.0,
+            Vec2::new(1.0, 2.0),
+        )),
     );
 
     assert_eq!(density_at_2d(&mut world, Vec2::new(0.0, 10.0)), 1.0);

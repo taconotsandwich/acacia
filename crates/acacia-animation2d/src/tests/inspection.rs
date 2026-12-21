@@ -63,7 +63,7 @@ impl Scene {
         self.animator().play_owned(
             clip,
             SpritePlayOptions {
-                owner: PlaybackOwner::from_raw(owner),
+                owner: acacia_core::engine::playback_owner_from_raw(owner),
                 ..SpritePlayOptions::default()
             },
         )
@@ -105,7 +105,7 @@ fn an_owned_play_reads_its_owner_clip_time_and_result() {
     scene.tick(1);
 
     let row = scene.row(handle);
-    assert_eq!(row.owner, PlaybackOwner::from_raw(9));
+    assert_eq!(row.owner, acacia_core::engine::playback_owner_from_raw(9));
     assert_eq!(row.asset, Some(once.id()));
     assert_eq!(row.source_node, None);
     assert_eq!(row.time, Some(DT));
@@ -231,7 +231,9 @@ fn a_play_its_owner_ended_between_two_readings_tells_how_it_ended() {
     let mut scene = scene(first.clone());
     let handle = scene.play(first, 9);
     scene.tick(1);
-    scene.animator().release_owner(PlaybackOwner::from_raw(9));
+    scene
+        .animator()
+        .release_owner(acacia_core::engine::playback_owner_from_raw(9));
     scene.tick(1);
 
     let ended = PlaybackHistoryEvent::Ended {

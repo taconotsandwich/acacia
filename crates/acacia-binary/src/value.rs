@@ -260,14 +260,14 @@ impl From<Table> for Value {
 impl Index<&str> for Value {
     type Output = Value;
 
-    fn index(&self, index: &str) -> &Self::Output {
+    fn index(&self, index: &str) -> &Value {
         self.get(index)
             .unwrap_or_else(|| panic!("Acacia value has no table key '{index}'"))
     }
 }
 
 impl IndexMut<&str> for Value {
-    fn index_mut(&mut self, index: &str) -> &mut Self::Output {
+    fn index_mut(&mut self, index: &str) -> &mut Value {
         self.get_mut(index)
             .unwrap_or_else(|| panic!("Acacia value has no table key '{index}'"))
     }
@@ -276,7 +276,7 @@ impl IndexMut<&str> for Value {
 impl Index<usize> for Value {
     type Output = Value;
 
-    fn index(&self, index: usize) -> &Self::Output {
+    fn index(&self, index: usize) -> &Value {
         &self
             .as_array()
             .unwrap_or_else(|| panic!("Acacia value is not an array"))[index]
@@ -284,7 +284,7 @@ impl Index<usize> for Value {
 }
 
 impl IndexMut<usize> for Value {
-    fn index_mut(&mut self, index: usize) -> &mut Self::Output {
+    fn index_mut(&mut self, index: usize) -> &mut Value {
         &mut self
             .as_array_mut()
             .unwrap_or_else(|| panic!("Acacia value is not an array"))[index]

@@ -90,7 +90,7 @@ pub(crate) fn lighting_status(view: &dyn WorldView, profile: &LightingBakeProfil
         return String::new();
     };
     let matrix =
-        glam::Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
+        glam::Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());
     let mode = match renderer.global_illumination() {
         GlobalIllumination::Lightmap => "Lightmap",
         GlobalIllumination::ProbeVolumes => "Probe volumes",

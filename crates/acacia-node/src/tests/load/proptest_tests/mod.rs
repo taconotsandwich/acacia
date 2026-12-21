@@ -6,7 +6,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
-use glam::{Quat, Vec3};
+use glam::Vec3;
 use proptest::prelude::*;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -60,11 +60,7 @@ fn build_random_tree(
         let pos = positions.get(i).copied().unwrap_or((0.0, 0.0, 0.0));
         world.add_component(
             e,
-            Transform3D {
-                position: Vec3::new(pos.0, pos.1, pos.2),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            Transform3D::identity().with_local_position(Vec3::new(pos.0, pos.1, pos.2)),
         );
 
         if let Some(&speed) = speeds.get(i)

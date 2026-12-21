@@ -63,7 +63,7 @@ fn definition_rebinds_across_worlds_and_running_playback_outlives_definition() {
             let lease = definition.play(&bindings(entity, observer + 1), observer).unwrap();
             assert_eq!(acacia_tween_advance(0.5, 2, 0), StatusCode::Ok);
             assert_eq!(
-                scope.with_mut(|world| world.get_component::<Transform3D>(entity).unwrap().position.x),
+                scope.with_mut(|world| world.get_component::<Transform3D>(entity).unwrap().local_position().x),
                 2.5
             );
             assert_eq!(lease.control(4, 0.), StatusCode::Ok);

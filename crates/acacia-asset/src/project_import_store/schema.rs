@@ -43,7 +43,9 @@ impl HeadFile {
             schema: u32,
         }
 
-        let version = toml::from_str::<HeadSchema>(source)?.schema;
+        let version = toml::from_str::<HeadSchema>(source)
+            .map_err(AssetRegistryError::from_toml_de)?
+            .schema;
         if version != STORE_SCHEMA {
             return Err(AssetRegistryError::Import(format!(
                 "project import store {} has unsupported schema version {version}, expected {STORE_SCHEMA}",
@@ -51,8 +53,8 @@ impl HeadFile {
             )));
         }
 
-        let head: Self = toml::from_str(source)?;
-        if toml::to_string(&head)? != source {
+        let head: Self = toml::from_str(source).map_err(AssetRegistryError::from_toml_de)?;
+        if toml::to_string(&head).map_err(AssetRegistryError::from_toml_ser)? != source {
             return Err(AssetRegistryError::Import(
                 "project import HEAD is not canonical".to_owned(),
             ));
@@ -61,7 +63,9 @@ impl HeadFile {
     }
 
     pub(super) fn canonical_bytes(&self) -> Result<Vec<u8>, AssetRegistryError> {
-        Ok(toml::to_string(self)?.into_bytes())
+        Ok(toml::to_string(self)
+            .map_err(AssetRegistryError::from_toml_ser)?
+            .into_bytes())
     }
 }
 
@@ -80,10 +84,10 @@ impl GenerationFile {
     }
 
     pub(super) fn parse(source: &str) -> Result<Self, AssetRegistryError> {
-        let generation: Self = toml::from_str(source)?;
+        let generation: Self = toml::from_str(source).map_err(AssetRegistryError::from_toml_de)?;
         check_schema("project import generation", generation.schema)?;
         validate_manifest_entries(&generation.manifests)?;
-        if toml::to_string(&generation)? != source {
+        if toml::to_string(&generation).map_err(AssetRegistryError::from_toml_ser)? != source {
             return Err(AssetRegistryError::Import(
                 "project import generation descriptor is not canonical".to_owned(),
             ));
@@ -92,7 +96,9 @@ impl GenerationFile {
     }
 
     pub(super) fn canonical_bytes(&self) -> Result<Vec<u8>, AssetRegistryError> {
-        Ok(toml::to_string(self)?.into_bytes())
+        Ok(toml::to_string(self)
+            .map_err(AssetRegistryError::from_toml_ser)?
+            .into_bytes())
     }
 
     pub(super) fn sha256(&self) -> Result<Sha256Digest, AssetRegistryError> {

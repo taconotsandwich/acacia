@@ -2,7 +2,7 @@ use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::engine;
 use acacia_core::__private::playback::handle_from_raw;
 use acacia_core::Entity;
-use acacia_core::playback::{PlaybackOwner, PlaybackStop};
+use acacia_core::playback::PlaybackOwner;
 use acacia_ffi_abi::{In, Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -25,7 +25,7 @@ pub extern "C" fn acacia_animator3d_stop_playback(
     stop: u8,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let Some(stop) = PlaybackStop::from_raw(stop) else {
+        let Some(stop) = acacia_core::engine::playback_stop_from_raw(stop) else {
             set_last_error("unknown playback stop mode");
             return StatusCode::InvalidArgument;
         };
@@ -76,7 +76,7 @@ pub extern "C" fn acacia_animator3d_release_playback(entity: FfiEntity, handle: 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_release_playback_owner(entity: FfiEntity, owner: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let owner = PlaybackOwner::from_raw(owner);
+        let owner = acacia_core::engine::playback_owner_from_raw(owner);
         dispatch_component_command(
             entity,
             |entity| {
@@ -88,7 +88,7 @@ pub extern "C" fn acacia_animator3d_release_playback_owner(entity: FfiEntity, ow
 }
 
 fn set_owned(entity: FfiEntity, owner: u64, name: &str, value: Value) -> StatusCode {
-    let owner = PlaybackOwner::from_raw(owner);
+    let owner = acacia_core::engine::playback_owner_from_raw(owner);
     if owner == PlaybackOwner::NONE {
         set_last_error("a parameter override needs an owner");
         return StatusCode::InvalidArgument;

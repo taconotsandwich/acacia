@@ -26,13 +26,7 @@ fn the_highest_priority_camera2d_is_described_where_it_stands() {
     world.register_component::<Transform2D>("Transform2D");
     let placed = world.spawn();
     world.add_component(placed, Camera2D::default());
-    world.add_component(
-        placed,
-        Transform2D {
-            position: [1.5, -2.0].into(),
-            ..Transform2D::identity()
-        },
-    );
+    world.add_component(placed, Transform2D::identity().with_local_position([1.5, -2.0].into()));
     assert_eq!(
         (camera2d().describe)(&world, 320, 240).as_deref(),
         Some("Camera2D | pos (1.50, -2.00) | priority 0 | zoom 1.00")

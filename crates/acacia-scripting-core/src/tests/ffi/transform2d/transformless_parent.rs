@@ -14,11 +14,7 @@ mod transformless_parent_read_through_tests2d {
     use glam::Vec2;
 
     fn at(x: f32, y: f32) -> Transform2D {
-        Transform2D {
-            position: Vec2::new(x, y),
-            rotation: 0.0,
-            scale: Vec2::ONE,
-        }
+        Transform2D::identity().with_local_position(Vec2::new(x, y))
     }
 
     /// A same-frame move of a 2D node above the transformless parent does not

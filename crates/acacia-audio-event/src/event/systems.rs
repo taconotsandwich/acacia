@@ -55,12 +55,12 @@ pub(crate) fn audio_event_update(
             acacia_audio_mixer::state::options::AudioPlacement::Attached3D(entity) => positions_3d
                 .iter()
                 .find(|(id, _)| *id == entity)
-                .map(|(_, transform)| transform.position),
+                .map(|(_, transform)| transform.position()),
             #[cfg(feature = "dimension-2d")]
             acacia_audio_mixer::state::options::AudioPlacement::Attached2D(entity) => positions_2d
                 .iter()
                 .find(|(id, _)| *id == entity)
-                .map(|(_, transform)| transform.position.extend(0.0)),
+                .map(|(_, transform)| transform.position().extend(0.0)),
         },
     );
     events.update(

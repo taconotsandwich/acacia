@@ -269,8 +269,7 @@ fn world_round_trips_cells_in_both_projections() {
         let entity = spawn_tilemap(tileset, UVec2::new(4, 4), vec![TileCell2D::EMPTY; 16]);
         let e = acacia_core::Entity::from(entity);
         with_world_mut(|w| {
-            let mut transform = WorldTransform2D::identity();
-            transform.position = Vec2::new(3.0, -1.5);
+            let transform = acacia_ecs::engine::world_transform_2d(Vec2::new(3.0, -1.5), 0.0, Vec2::ONE);
             w.add_component(e, transform);
         });
 

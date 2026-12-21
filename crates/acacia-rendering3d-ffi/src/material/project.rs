@@ -242,7 +242,7 @@ pub extern "C" fn acacia_project_material_get_texture(
                     }
                 }
             };
-            out_asset_id.write(*texture.id().as_bytes());
+            out_asset_id.write(*acacia_core::engine::asset_id_as_bytes(&texture.id()));
             StatusCode::Ok
         })
         .unwrap_or_else(|| {

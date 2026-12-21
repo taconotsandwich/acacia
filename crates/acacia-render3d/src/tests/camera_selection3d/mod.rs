@@ -170,10 +170,8 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
         target_texture: 7,
         ..Default::default()
     };
-    let transform = WorldTransform3D {
-        position: glam::Vec3::new(2.0, 3.0, 4.0),
-        ..Default::default()
-    };
+    let transform =
+        acacia_ecs::engine::world_transform_3d(glam::Vec3::new(2.0, 3.0, 4.0), glam::Quat::IDENTITY, glam::Vec3::ONE);
     let view = crate::current_render_view_from_camera_3d(probe, &camera, &transform);
     world.resource_mut::<CurrentRenderCamera>().target_texture = Some(7);
     world.insert_resource(view);
@@ -188,7 +186,7 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
     assert_eq!(camera.target_texture, 7);
     assert!(world.get_component::<Camera3D>(probe).is_none());
     assert_eq!(
-        world.get_component::<WorldTransform3D>(probe).unwrap().position,
+        world.get_component::<WorldTransform3D>(probe).unwrap().position(),
         glam::Vec3::ZERO
     );
     world.resource_mut::<CurrentRenderCamera>().target_texture = Some(8);

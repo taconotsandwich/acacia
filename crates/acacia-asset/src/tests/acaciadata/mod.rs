@@ -1,7 +1,7 @@
 use super::*;
 
 fn type_header_of(contents: &str) -> Result<String, AssetRegistryError> {
-    let document = DeTable::parse(contents)?;
+    let document = DeTable::parse(contents).map_err(AssetRegistryError::from_toml_de)?;
     type_header(document.get_ref()).map(str::to_owned)
 }
 

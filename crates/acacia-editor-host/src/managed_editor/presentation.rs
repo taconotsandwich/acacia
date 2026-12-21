@@ -64,7 +64,7 @@ fn node_create_entry_supported(
     entry: &super::NodeCreationDeclaration,
     manifest: &acacia_api_manifest::DescriptorManifest,
 ) -> bool {
-    let supports_dimension = match acacia_editor::state::NodeDimension::from_serialized_key(&entry.dimension) {
+    let supports_dimension = match acacia_node::engine::node_dimension_from_serialized_key(&entry.dimension) {
         Some(acacia_editor::state::NodeDimension::General) => true,
         Some(acacia_editor::state::NodeDimension::D2) => manifest_has_component(manifest, "Transform2D"),
         Some(acacia_editor::state::NodeDimension::D3) => manifest_has_component(manifest, "Transform3D"),

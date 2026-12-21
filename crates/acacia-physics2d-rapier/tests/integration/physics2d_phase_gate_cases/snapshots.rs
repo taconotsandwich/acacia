@@ -21,7 +21,7 @@ fn gravity_trace_snapshot() {
     for _ in 1..=20_u32 {
         app.update();
         let gt = app.world.get::<WorldTransform2D>(entity).unwrap();
-        trace.push((gt.position.y * 100.0).round() / 100.0);
+        trace.push((gt.position().y * 100.0).round() / 100.0);
     }
 
     // Sanity: under gravity y must decrease monotonically while still in free fall.

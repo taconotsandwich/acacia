@@ -356,7 +356,8 @@ impl GizmoCommandEncoder {
     pub fn icon(&mut self, position: Vec3, asset_id: AssetId, size_px: f32, tint: Color) {
         self.push_op(GizmoOpcode::Icon);
         self.push_vec3(position);
-        self.buf.extend_from_slice(asset_id.as_bytes());
+        self.buf
+            .extend_from_slice(acacia_core::engine::asset_id_as_bytes(&asset_id));
         self.push_f32(size_px);
         self.push_color(tint);
     }

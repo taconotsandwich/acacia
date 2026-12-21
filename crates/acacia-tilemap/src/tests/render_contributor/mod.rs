@@ -17,10 +17,7 @@ fn contributor_has_tilemap_identity() {
 }
 
 fn transform(x: f32) -> WorldTransform2D {
-    WorldTransform2D {
-        position: Vec2::new(x, 0.0),
-        ..WorldTransform2D::default()
-    }
+    acacia_ecs::engine::world_transform_2d(Vec2::new(x, 0.0), 0.0, glam::Vec2::ONE)
 }
 
 fn world_with_tilemap() -> (World, Entity) {

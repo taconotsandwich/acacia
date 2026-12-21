@@ -43,7 +43,7 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
 
     let creation = document.node_creations.first().unwrap();
     assert_eq!(
-        acacia_editor::state::NodeDimension::from_serialized_key(&creation.dimension),
+        acacia_node::engine::node_dimension_from_serialized_key(&creation.dimension),
         Some(acacia_editor::state::NodeDimension::D2)
     );
     assert_eq!(creation.menu_title(), "Fixture Sprite");

@@ -18,7 +18,7 @@ const MOVED: [Vec2; 2] = [Vec2::new(8.75, 8.25), Vec2::new(8.75, 40.25)];
 
 /// The CPU reference for the model matrix of `pose`.
 fn reference(pose: &WorldTransform3D) -> Mat4 {
-    Mat4::from_translation(pose.position) * Mat4::from_quat(pose.rotation) * Mat4::from_scale(pose.scale)
+    Mat4::from_translation(pose.position()) * Mat4::from_quat(pose.rotation()) * Mat4::from_scale(pose.scale())
 }
 
 fn assert_close(got: [[f32; 4]; 4], want: Mat4, case: &str) {
@@ -135,11 +135,10 @@ fn cubes_that_stop_or_teleport_hold_still_after() {
     }
     for jumper in jumpers {
         let pose = *app.world.get_component::<WorldTransform3D>(jumper).unwrap();
-        let destination = Transform3D {
-            position: pose.position - Vec3::X * 4.0,
-            rotation: pose.rotation,
-            scale: pose.scale,
-        };
+        let destination = Transform3D::identity()
+            .with_local_position(pose.position() - Vec3::X * 4.0)
+            .with_local_rotation(pose.rotation())
+            .with_local_scale(pose.scale());
         app.world.teleport_transform_3d(jumper, destination).unwrap();
     }
     let (_, motion) = render_probed(&mut app, &target, &gpu);
@@ -165,7 +164,7 @@ fn cubes_that_stop_or_teleport_hold_still_after() {
         app.world
             .get_component_mut::<WorldTransform3D>(jumper)
             .unwrap()
-            .position
+            .position()
             .x += 1.0;
     }
     let (_, motion) = render_probed(&mut app, &target, &gpu);

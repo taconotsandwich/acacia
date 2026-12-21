@@ -37,7 +37,7 @@ fn parses_managed_node_declarations() {
     validate_declarations(&declarations).unwrap();
     let creation = declarations.node_creations.first().unwrap();
     assert_eq!(
-        acacia_editor::state::NodeDimension::from_serialized_key(&creation.dimension),
+        acacia_node::engine::node_dimension_from_serialized_key(&creation.dimension),
         Some(acacia_editor::state::NodeDimension::D2)
     );
     assert_eq!(creation.menu_title(), "Camera2D");
@@ -149,7 +149,7 @@ fn a_producer_yields_the_same_declarations_as_the_direct_parse() {
     assert_eq!(produced.windows.len(), 1);
     assert_eq!(produced.commands.len(), 1);
     assert_eq!(
-        acacia_editor::state::NodeDimension::from_serialized_key(&produced.node_creations.first().unwrap().dimension),
+        acacia_node::engine::node_dimension_from_serialized_key(&produced.node_creations.first().unwrap().dimension),
         Some(acacia_editor::state::NodeDimension::D2)
     );
     assert_eq!(produced.loaded_plugin_assemblies, vec!["Acacia.Editor"]);

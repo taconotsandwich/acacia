@@ -25,7 +25,7 @@ pub(crate) fn node_pose_3d(world: &acacia_ecs::world::World, entity: acacia_ecs:
     world
         .get_component::<acacia_ecs::WorldTransform3D>(entity)
         .map_or((Vec3::ZERO, Quat::IDENTITY), |transform| {
-            (transform.position, transform.rotation)
+            (transform.position(), transform.rotation())
         })
 }
 

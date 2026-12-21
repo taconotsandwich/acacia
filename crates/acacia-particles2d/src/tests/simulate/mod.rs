@@ -93,10 +93,7 @@ fn screen_800x600() -> ScreenSize {
 }
 
 fn transform_2d(position: Vec2) -> WorldTransform2D {
-    WorldTransform2D {
-        position,
-        ..WorldTransform2D::identity()
-    }
+    acacia_ecs::engine::world_transform_2d(position, 0.0, glam::Vec2::ONE)
 }
 
 fn spawn_camera_2d(world: &mut World, position: Vec2) -> Entity {

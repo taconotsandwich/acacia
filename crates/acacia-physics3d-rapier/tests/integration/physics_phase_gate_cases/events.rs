@@ -157,7 +157,7 @@ fn gravity_trace_snapshot() {
         app.update();
         if tick % 50 == 0 {
             let t = app.world.get::<Transform3D>(entity).unwrap();
-            trace.push((t.position.y * 100.0).round() / 100.0);
+            trace.push((t.local_position().y * 100.0).round() / 100.0);
         }
     }
 

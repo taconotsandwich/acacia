@@ -6,7 +6,7 @@ impl super::EditorPanelSnapshot {
         self.nodes
             .iter()
             .find(|node| node.id == self.selected_node_id)
-            .map(|node| node.dimension.as_serialized_key())
+            .map(|node| acacia_node::engine::node_dimension_as_serialized_key(node.dimension))
             .unwrap_or(if view == 1 { "2d" } else { "3d" })
     }
 }

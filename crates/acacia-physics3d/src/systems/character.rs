@@ -104,16 +104,16 @@ pub fn character_move_3d(
     for (entity, controller, transform) in query.iter_mut() {
         let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vec3::ZERO);
         let (new_position, flags, ground_entity, ground_normal) =
-            resolve_motion(controller, transform.position, motion, &physics_world);
+            resolve_motion(controller, transform.local_position(), motion, &physics_world);
         update_character_controller_state(
             controller,
-            transform.position,
+            transform.local_position(),
             new_position,
             flags,
             ground_entity,
             ground_normal,
         );
-        transform.position = new_position;
+        transform.set_local_position(new_position);
     }
     motion_buffer.motion_map.clear();
 }

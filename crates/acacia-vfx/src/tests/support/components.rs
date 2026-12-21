@@ -33,7 +33,7 @@ pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::World) {
         |world, entity| {
             world
                 .get_component::<acacia_ecs::WorldTransform3D>(entity)
-                .map_or((Vec3::ZERO, Quat::IDENTITY), |t| (t.position, t.rotation))
+                .map_or((Vec3::ZERO, Quat::IDENTITY), |t| (t.position(), t.rotation()))
         },
         |_| u32::MAX,
     );
@@ -55,7 +55,7 @@ pub(crate) fn register_view(world: &mut acacia_ecs::World) {
             emitter_position: |world, entity| {
                 world
                     .get_component::<acacia_ecs::WorldTransform3D>(entity)
-                    .map_or(Vec3::ZERO, |t| t.position)
+                    .map_or(Vec3::ZERO, |t| t.position())
             },
             prepare_draw_order: |_| {},
         },
@@ -205,7 +205,7 @@ pub(crate) fn register_view_2d(world: &mut acacia_ecs::World) {
             emitter_position: |world, entity| {
                 world
                     .get_component::<acacia_ecs::WorldTransform2D>(entity)
-                    .map_or(Vec3::ZERO, |t| t.position.extend(0.0))
+                    .map_or(Vec3::ZERO, |t| t.position().extend(0.0))
             },
             prepare_draw_order: |_| {},
         },

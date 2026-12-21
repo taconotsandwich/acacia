@@ -44,7 +44,7 @@ fn renderer() -> SkinnedMeshRenderer {
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
         vec![Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
-        vec![SkinInfluence::from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 2],
+        vec![acacia_core::engine::skin_influence_from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 2],
     );
     renderer
 }
@@ -82,7 +82,7 @@ fn triangle_renderer() -> SkinnedMeshRenderer {
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
         vec![Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
-        vec![SkinInfluence::from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 3],
+        vec![acacia_core::engine::skin_influence_from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 3],
     );
     renderer
 }

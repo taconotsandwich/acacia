@@ -57,9 +57,9 @@ pub(super) fn local_transform_passes(
             return false;
         };
         match property {
-            LocalPosition3D => transform.position.is_finite(),
-            LocalScale3D => transform.scale.is_finite(),
-            _ => transform.rotation.is_finite() && transform.rotation.length_squared() > 0.,
+            LocalPosition3D => transform.local_position().is_finite(),
+            LocalScale3D => transform.local_scale().is_finite(),
+            _ => transform.local_rotation().is_finite() && transform.local_rotation().length_squared() > 0.,
         }
     }
     #[cfg(not(feature = "dimension-3d"))]
@@ -408,28 +408,28 @@ impl ResolvedTarget {
             #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
             TargetBinding::Transform { entity, property } => match property {
                 #[cfg(feature = "dimension-2d")]
-                TransformProperty::LocalPosition2D => {
-                    Some(Value::Vec2(world.get_component::<Transform2D>(*entity)?.position))
-                }
+                TransformProperty::LocalPosition2D => Some(Value::Vec2(
+                    world.get_component::<Transform2D>(*entity)?.local_position(),
+                )),
                 #[cfg(feature = "dimension-2d")]
-                TransformProperty::LocalRotation2D => {
-                    Some(Value::from_f32(world.get_component::<Transform2D>(*entity)?.rotation))
-                }
+                TransformProperty::LocalRotation2D => Some(Value::from_f32(
+                    world.get_component::<Transform2D>(*entity)?.local_rotation(),
+                )),
                 #[cfg(feature = "dimension-2d")]
                 TransformProperty::LocalScale2D => {
-                    Some(Value::Vec2(world.get_component::<Transform2D>(*entity)?.scale))
+                    Some(Value::Vec2(world.get_component::<Transform2D>(*entity)?.local_scale()))
                 }
                 #[cfg(feature = "dimension-3d")]
-                TransformProperty::LocalPosition3D => {
-                    Some(Value::Vec3(world.get_component::<Transform3D>(*entity)?.position))
-                }
+                TransformProperty::LocalPosition3D => Some(Value::Vec3(
+                    world.get_component::<Transform3D>(*entity)?.local_position(),
+                )),
                 #[cfg(feature = "dimension-3d")]
-                TransformProperty::LocalRotation3D => {
-                    Some(Value::Quat(world.get_component::<Transform3D>(*entity)?.rotation))
-                }
+                TransformProperty::LocalRotation3D => Some(Value::Quat(
+                    world.get_component::<Transform3D>(*entity)?.local_rotation(),
+                )),
                 #[cfg(feature = "dimension-3d")]
                 TransformProperty::LocalScale3D => {
-                    Some(Value::Vec3(world.get_component::<Transform3D>(*entity)?.scale))
+                    Some(Value::Vec3(world.get_component::<Transform3D>(*entity)?.local_scale()))
                 }
                 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
                 _ => self.read_world(world, *entity, *property),
@@ -524,27 +524,27 @@ impl ResolvedTarget {
                 match (*property, value) {
                     #[cfg(feature = "dimension-2d")]
                     (TransformProperty::LocalPosition2D, &Value::Vec2(v)) => {
-                        world.get_component_mut::<Transform2D>(*entity)?.position = v
+                        world.get_component_mut::<Transform2D>(*entity)?.set_local_position(v)
                     }
                     #[cfg(feature = "dimension-2d")]
-                    (TransformProperty::LocalRotation2D, Value::Float(v)) => {
-                        world.get_component_mut::<Transform2D>(*entity)?.rotation = *v as f32
-                    }
+                    (TransformProperty::LocalRotation2D, Value::Float(v)) => world
+                        .get_component_mut::<Transform2D>(*entity)?
+                        .set_local_rotation(*v as f32),
                     #[cfg(feature = "dimension-2d")]
                     (TransformProperty::LocalScale2D, &Value::Vec2(v)) => {
-                        world.get_component_mut::<Transform2D>(*entity)?.scale = v
+                        world.get_component_mut::<Transform2D>(*entity)?.set_local_scale(v)
                     }
                     #[cfg(feature = "dimension-3d")]
                     (TransformProperty::LocalPosition3D, &Value::Vec3(v)) => {
-                        world.get_component_mut::<Transform3D>(*entity)?.position = v
+                        world.get_component_mut::<Transform3D>(*entity)?.set_local_position(v)
                     }
                     #[cfg(feature = "dimension-3d")]
                     (TransformProperty::LocalRotation3D, &Value::Quat(v)) => {
-                        world.get_component_mut::<Transform3D>(*entity)?.rotation = v
+                        world.get_component_mut::<Transform3D>(*entity)?.set_local_rotation(v)
                     }
                     #[cfg(feature = "dimension-3d")]
                     (TransformProperty::LocalScale3D, &Value::Vec3(v)) => {
-                        world.get_component_mut::<Transform3D>(*entity)?.scale = v
+                        world.get_component_mut::<Transform3D>(*entity)?.set_local_scale(v)
                     }
                     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
                     _ => return self.write_world(world, *entity, *property, value.clone()),

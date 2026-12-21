@@ -598,15 +598,15 @@ fn entity_position(
     let is_2d = matches!(desc_dim, acacia_api_desc::ComponentDimension::Requires2D);
     if is_2d {
         if let Some(tx) = world.get_component::<WorldTransform2D>(entity) {
-            return (ZoneDebugDimension::TwoD, [tx.position.x, tx.position.y, 0.0]);
+            return (ZoneDebugDimension::TwoD, [tx.position().x, tx.position().y, 0.0]);
         }
         return (ZoneDebugDimension::TwoD, [0.0, 0.0, 0.0]);
     }
     if let Some(tx) = world.get_component::<WorldTransform3D>(entity) {
-        return (ZoneDebugDimension::ThreeD, tx.position.to_array());
+        return (ZoneDebugDimension::ThreeD, tx.position().to_array());
     }
     if let Some(tx) = world.get_component::<WorldTransform2D>(entity) {
-        return (ZoneDebugDimension::TwoD, [tx.position.x, tx.position.y, 0.0]);
+        return (ZoneDebugDimension::TwoD, [tx.position().x, tx.position().y, 0.0]);
     }
     (ZoneDebugDimension::ThreeD, [0.0, 0.0, 0.0])
 }

@@ -11,7 +11,7 @@ pub fn body_type_to_ffi(bt: BodyType) -> FfiBodyType {
 }
 
 pub fn body_type_from_ffi(bt: FfiBodyType) -> Result<BodyType, StatusCode> {
-    BodyType::from_u8(bt.0).map_or_else(|| invalid_arg("invalid BodyType"), Ok)
+    acacia_core::engine::body_type_from_u8(bt.0).map_or_else(|| invalid_arg("invalid BodyType"), Ok)
 }
 
 pub fn rigidbody_to_ffi(rb: Rigidbody3D) -> FfiRigidbody3D {

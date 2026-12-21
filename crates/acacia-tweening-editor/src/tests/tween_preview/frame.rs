@@ -21,7 +21,7 @@ fn fixture() -> (App, Entity, TweenFramePreview) {
     app.world.add_component(entity, WorldTransform3D::default());
     app.world.insert_resource(Observations::default());
     app.add_exclusive_system(Phase::Update, move |world: &mut World| {
-        let value = world.get_component::<Transform3D>(entity).map(|t| t.position);
+        let value = world.get_component::<Transform3D>(entity).map(|t| t.local_position());
         if let Some(value) = value {
             world.resource_mut::<Observations>().updates.push(value);
         }
@@ -30,7 +30,7 @@ fn fixture() -> (App, Entity, TweenFramePreview) {
         world.propagate_transforms_3d();
     });
     app.add_exclusive_system(Phase::Render, move |world: &mut World| {
-        let value = world.get_component::<WorldTransform3D>(entity).map(|t| t.position);
+        let value = world.get_component::<WorldTransform3D>(entity).map(|t| t.position());
         if let Some(value) = value {
             world.resource_mut::<Observations>().renders.push(value);
         }
@@ -71,11 +71,11 @@ fn native_sample_is_visible_during_render_and_restored_before_next_update() {
     for _ in 0..3 {
         preview.render(&mut app).unwrap();
         assert_eq!(
-            app.world.get_component::<Transform3D>(entity).unwrap().position,
+            app.world.get_component::<Transform3D>(entity).unwrap().local_position(),
             Vec3::ZERO
         );
         assert_eq!(
-            app.world.get_component::<WorldTransform3D>(entity).unwrap().position,
+            app.world.get_component::<WorldTransform3D>(entity).unwrap().position(),
             Vec3::ZERO
         );
     }
@@ -98,7 +98,7 @@ fn render_panic_restores_original_values_before_reporting_failure() {
     let error = preview.render(&mut app).unwrap_err();
     assert!(matches!(error, TweenFrameError::Engine(TickPanic { message }) if message == "render failed"));
     assert_eq!(
-        app.world.get_component::<Transform3D>(entity).unwrap().position,
+        app.world.get_component::<Transform3D>(entity).unwrap().local_position(),
         Vec3::ZERO
     );
 }
@@ -116,7 +116,7 @@ fn invalid_new_sample_does_not_change_world() {
     let (mut app, entity, preview) = fixture();
     assert!(TweenFramePreview::new(&mut app.world, preview.clip, preview.bindings, f64::NAN).is_err());
     assert_eq!(
-        app.world.get_component::<Transform3D>(entity).unwrap().position,
+        app.world.get_component::<Transform3D>(entity).unwrap().local_position(),
         Vec3::ZERO
     );
 }

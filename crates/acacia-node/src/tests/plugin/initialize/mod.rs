@@ -27,10 +27,7 @@ fn hydration_preserves_transform_and_rejects_dimension_changes() {
     let mut world = World::new();
     register_node_runtime_components(&mut world);
     let entity = world.spawn();
-    let transform = Transform2D {
-        position: glam::Vec2::new(13.0, 21.0),
-        ..Transform2D::identity()
-    };
+    let transform = Transform2D::identity().with_local_position(glam::Vec2::new(13.0, 21.0));
     world.add_component(entity, transform);
     assert_eq!(
         initialize_node(&mut world, entity, NodeDimension::General),

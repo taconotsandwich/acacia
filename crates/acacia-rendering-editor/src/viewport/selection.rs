@@ -62,22 +62,22 @@ impl ViewportRenderer {
         self.app
             .world
             .get_component::<WorldTransform3D>(entity)
-            .map(|t| NodePose3D::new(t.position, t.rotation, t.scale))
+            .map(|t| NodePose3D::new(t.position(), t.rotation(), t.scale()))
             .or_else(|| {
                 self.app.world.get_component::<WorldTransform2D>(entity).map(|t| {
                     NodePose3D::new(
-                        Vec3::new(t.position.x, t.position.y, 0.0),
-                        Quat::from_rotation_z(t.rotation),
-                        Vec3::new(t.scale.x, t.scale.y, 1.0),
+                        Vec3::new(t.position().x, t.position().y, 0.0),
+                        Quat::from_rotation_z(t.rotation()),
+                        Vec3::new(t.scale().x, t.scale().y, 1.0),
                     )
                 })
             })
             .or_else(|| {
                 self.app.world.get_component::<Transform2D>(entity).map(|t| {
                     NodePose3D::new(
-                        Vec3::new(t.position.x, t.position.y, 0.0),
-                        Quat::from_rotation_z(t.rotation),
-                        Vec3::new(t.scale.x, t.scale.y, 1.0),
+                        Vec3::new(t.local_position().x, t.local_position().y, 0.0),
+                        Quat::from_rotation_z(t.local_rotation()),
+                        Vec3::new(t.local_scale().x, t.local_scale().y, 1.0),
                     )
                 })
             })
@@ -148,17 +148,17 @@ impl ViewportRenderer {
         let world = &self.app.world;
         if let Some(transform) = world.get_component::<WorldTransform3D>(entity) {
             return Some((
-                transform.position + transform.rotation * (center * transform.scale),
-                (extents * transform.scale.abs()).length(),
+                transform.position() + transform.rotation() * (center * transform.scale()),
+                (extents * transform.scale().abs()).length(),
             ));
         }
         let (position, rotation, scale) = world
             .get_component::<WorldTransform2D>(entity)
-            .map(|t| (t.position, t.rotation, t.scale))
+            .map(|t| (t.position(), t.rotation(), t.scale()))
             .or_else(|| {
                 world
                     .get_component::<Transform2D>(entity)
-                    .map(|t| (t.position, t.rotation, t.scale))
+                    .map(|t| (t.local_position(), t.local_rotation(), t.local_scale()))
             })?;
         let offset = Vec2::from_angle(rotation).rotate(center.truncate() * scale);
         Some((
@@ -180,8 +180,8 @@ impl ViewportRenderer {
             .world
             .get_component::<WorldTransform3D>(entity)
             .map(|transform| *transform)?;
-        let center = transform.position + transform.rotation * ((min + max) * 0.5 * transform.scale);
-        let radius = ((max - min) * 0.5 * transform.scale.abs()).length().max(0.5);
+        let center = transform.position() + transform.rotation() * ((min + max) * 0.5 * transform.scale());
+        let radius = ((max - min) * 0.5 * transform.scale().abs()).length().max(0.5);
         Some((center, radius))
     }
 

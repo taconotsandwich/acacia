@@ -205,12 +205,12 @@ fn cpu_reference_billboard_model_matrix(
     transform_scale: Vec3,
     camera_transform: &WorldTransform3D,
 ) -> Mat4 {
-    let camera_forward = camera_transform.rotation * Vec3::Z;
+    let camera_forward = camera_transform.rotation() * Vec3::Z;
     let normal = cpu_safe_normalize(
-        camera_transform.position - center,
+        camera_transform.position() - center,
         cpu_safe_normalize(-camera_forward, Vec3::Z),
     );
-    let up_hint = camera_transform.rotation * Vec3::Y;
+    let up_hint = camera_transform.rotation() * Vec3::Y;
     let fallback_up = if normal.y.abs() < 0.95 { Vec3::Y } else { Vec3::X };
     let fallback_right = cpu_safe_normalize(fallback_up.cross(normal), Vec3::X);
     let right = cpu_safe_normalize(up_hint.cross(normal), fallback_right);
@@ -252,13 +252,13 @@ fn build_camera_uniforms(camera: &Camera3D, transform: &WorldTransform3D) -> (Ca
     let view_matrix = camera.view_matrix(transform);
     let proj = camera.projection_matrix();
     let view_proj = proj * view_matrix;
-    let view = CurrentRenderView::new(None, RenderViewSpace::World3D, view_proj, transform.rotation, None);
+    let view = CurrentRenderView::new(None, RenderViewSpace::World3D, view_proj, transform.rotation(), None);
     let uniforms = CameraUniforms {
         view: view_matrix.to_cols_array_2d(),
         proj: proj.to_cols_array_2d(),
         view_proj: view_proj.to_cols_array_2d(),
         inv_view_proj: view_proj.inverse().to_cols_array_2d(),
-        camera_position: transform.position.to_array(),
+        camera_position: transform.position().to_array(),
         near: camera.near(),
         far: camera.far(),
         frame_index: 1,
@@ -353,11 +353,11 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
             expected_model: Box::new(|cam| {
                 cpu_reference_billboard_model_matrix(Vec3::new(0.0, 0.0, 4.0), Vec2::new(2.0, 3.0), Vec3::ONE, cam)
             }),
-            camera_transform: WorldTransform3D {
-                position: Vec3::new(0.0, 0.0, -6.0),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            camera_transform: acacia_ecs::engine::world_transform_3d(
+                Vec3::new(0.0, 0.0, -6.0),
+                Quat::IDENTITY,
+                Vec3::ONE,
+            ),
         },
         Case {
             label: "off_axis_rolled_non_uniform_scale",
@@ -374,11 +374,11 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
                     cam,
                 )
             }),
-            camera_transform: WorldTransform3D {
-                position: Vec3::new(7.5, -3.2, -4.0),
-                rotation: Quat::from_euler(EulerRot::YXZ, -0.6, 0.35, 0.42),
-                scale: Vec3::ONE,
-            },
+            camera_transform: acacia_ecs::engine::world_transform_3d(
+                Vec3::new(7.5, -3.2, -4.0),
+                Quat::from_euler(EulerRot::YXZ, -0.6, 0.35, 0.42),
+                Vec3::ONE,
+            ),
         },
         Case {
             label: "steep_vertical_fallback_up_x",
@@ -386,12 +386,11 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
             expected_model: Box::new(|cam| {
                 cpu_reference_billboard_model_matrix(Vec3::new(2.0, 1.0, -3.0), Vec2::new(3.0, 1.5), Vec3::ONE, cam)
             }),
-            camera_transform: WorldTransform3D {
-                position: Vec3::new(2.0, 15.0, -3.0),
-                // Camera up_hint = rotation * +Y = +Y, parallel to normal = +Y (|normal.y| == 1.0 >= 0.95).
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
+            camera_transform: acacia_ecs::engine::world_transform_3d(
+                Vec3::new(2.0, 15.0, -3.0),
+                Quat::IDENTITY,
+                Vec3::ONE,
+            ),
         },
         Case {
             label: "collinear_up_hint_shallow_fallback_up_y",
@@ -399,12 +398,11 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
             expected_model: Box::new(|cam| {
                 cpu_reference_billboard_model_matrix(Vec3::new(2.0, 1.0, 3.0), Vec2::new(1.2, 2.4), Vec3::ONE, cam)
             }),
-            camera_transform: WorldTransform3D {
-                position: Vec3::new(2.0, 1.0, 9.0),
-                // Camera up_hint = rotation * +Y = +Z, parallel to normal = +Z (|normal.y| == 0.0 < 0.95).
-                rotation: Quat::from_rotation_x(FRAC_PI_2),
-                scale: Vec3::ONE,
-            },
+            camera_transform: acacia_ecs::engine::world_transform_3d(
+                Vec3::new(2.0, 1.0, 9.0),
+                Quat::from_rotation_x(FRAC_PI_2),
+                Vec3::ONE,
+            ),
         },
         Case {
             label: "coincident_camera_center_forward_fallback",
@@ -417,11 +415,11 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
                     cam,
                 )
             }),
-            camera_transform: WorldTransform3D {
-                position: Vec3::new(-4.0, 2.0, 5.0),
-                rotation: Quat::from_euler(EulerRot::YXZ, 0.5, -0.25, 0.1),
-                scale: Vec3::ONE,
-            },
+            camera_transform: acacia_ecs::engine::world_transform_3d(
+                Vec3::new(-4.0, 2.0, 5.0),
+                Quat::from_euler(EulerRot::YXZ, 0.5, -0.25, 0.1),
+                Vec3::ONE,
+            ),
         },
         Case {
             label: "sanitized_negative_and_zero_extents",
@@ -438,11 +436,11 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
                     cam,
                 )
             }),
-            camera_transform: WorldTransform3D {
-                position: Vec3::new(-1.0, 0.75, -2.0),
-                rotation: Quat::from_euler(EulerRot::YXZ, 0.2, -0.1, -0.3),
-                scale: Vec3::ONE,
-            },
+            camera_transform: acacia_ecs::engine::world_transform_3d(
+                Vec3::new(-1.0, 0.75, -2.0),
+                Quat::from_euler(EulerRot::YXZ, 0.2, -0.1, -0.3),
+                Vec3::ONE,
+            ),
         },
         Case {
             label: "ordinary_mesh_passthrough",
@@ -453,11 +451,11 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
                 ..InstanceData::zeroed()
             },
             expected_model: Box::new(move |_| mesh_pose),
-            camera_transform: WorldTransform3D {
-                position: Vec3::new(3.0, 2.0, -5.0),
-                rotation: Quat::from_euler(EulerRot::YXZ, -0.4, 0.2, 0.15),
-                scale: Vec3::ONE,
-            },
+            camera_transform: acacia_ecs::engine::world_transform_3d(
+                Vec3::new(3.0, 2.0, -5.0),
+                Quat::from_euler(EulerRot::YXZ, -0.4, 0.2, 0.15),
+                Vec3::ONE,
+            ),
         },
     ];
 
@@ -648,11 +646,7 @@ fn live_app_billboards_face_orbiting_cameras_without_instance_rewrites() {
     );
     app.world.add_component(
         billboard,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, 30.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 30.0), Quat::IDENTITY, Vec3::ONE),
     );
 
     // Front view (+Z): the blue billboard covers the center over the red clear color.
@@ -681,11 +675,11 @@ fn live_app_billboards_face_orbiting_cameras_without_instance_rewrites() {
     // Orbit the camera 90 degrees to (+30, 0, 30) looking -X toward (0, 0, 30).
     // An unoriented XY quad would be edge-on and invisible; the vertex shader
     // rotates the billboard toward the view while leaving its GPU record untouched.
-    *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D {
-        position: Vec3::new(30.0, 0.0, 30.0),
-        rotation: Quat::from_rotation_y(-FRAC_PI_2),
-        scale: Vec3::ONE,
-    };
+    *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(30.0, 0.0, 30.0),
+        Quat::from_rotation_y(-FRAC_PI_2),
+        Vec3::ONE,
+    );
 
     let side_pixels = render(&mut app, &target, &gpu);
     assert!(

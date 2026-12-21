@@ -5,13 +5,34 @@
 //! bounds-checked primitives from [`acacia_binary::binary_io`]. Parsing rejects a bad
 //! magic, an unknown version, unknown enum tags, and any trailing bytes.
 
+use crate::engine::asset_error_from_binary;
 use crate::error::AssetError;
-use acacia_binary::binary_io::{read_opt_str, read_str, read_str_vec, read_u16, read_u32};
+use acacia_binary::binary_io;
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::{
     BinaryError,
     binary_io::{checked_u16_len, checked_u32_len, write_opt_str, write_str, write_str_vec, write_u16, write_u32},
 };
+
+fn read_opt_str(bytes: &[u8], pos: &mut usize) -> Result<Option<String>, AssetError> {
+    binary_io::read_opt_str(bytes, pos).map_err(asset_error_from_binary)
+}
+
+fn read_str<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, AssetError> {
+    binary_io::read_str(bytes, pos).map_err(asset_error_from_binary)
+}
+
+fn read_str_vec(bytes: &[u8], pos: &mut usize) -> Result<Vec<String>, AssetError> {
+    binary_io::read_str_vec(bytes, pos).map_err(asset_error_from_binary)
+}
+
+fn read_u16(bytes: &[u8], pos: &mut usize) -> Result<u16, AssetError> {
+    binary_io::read_u16(bytes, pos).map_err(asset_error_from_binary)
+}
+
+fn read_u32(bytes: &[u8], pos: &mut usize) -> Result<u32, AssetError> {
+    binary_io::read_u32(bytes, pos).map_err(asset_error_from_binary)
+}
 use acacia_core::{AssetId, DevicePreference, SoftwareAdapterPolicy};
 use acacia_engine_identity::EngineBuildIdentity;
 use alloc::borrow::ToOwned;

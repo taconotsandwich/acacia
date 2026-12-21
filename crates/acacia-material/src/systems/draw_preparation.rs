@@ -278,7 +278,7 @@ pub(super) fn camera_uniforms(
         proj: proj.to_cols_array_2d(),
         view_proj: view_proj.to_cols_array_2d(),
         inv_view_proj: view_proj.inverse().to_cols_array_2d(),
-        camera_position: transform.position.to_array(),
+        camera_position: transform.position().to_array(),
         near: camera.near(),
         far: camera.far(),
         // The index wraps after 2^32 frames, as the shaders read it.

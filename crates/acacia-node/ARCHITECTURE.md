@@ -41,7 +41,7 @@ Package: `acacia-core`. Zone: runtime.
 | `policy`, `name`, `error`, `instance` | `NodeLoadPolicy`; the name contract; `NodeError`; `NodeAsset`, `NodeAssetLoader`, `NodeInstanceSource` |
 | `save`, `merge`, `canonicalize`, `lazy` (`authoring`) | TOML writing, three-way merge, descriptor-id form, skeleton reads |
 | `reference_persistence` (`managed-scripting`) | Script reference tables |
-| `src/script.rs` | Explicit opt-in script API re-exports |
+| `engine`, `src/script.rs` | Cross-crate `NodeDimension` wire/serialized conversions; opt-in script API re-exports |
 
 ## Key types
 

@@ -39,10 +39,11 @@ fn qualify(gpu: &GpuDevice) {
                     .with_color(Vec3::Y)
                     .with_intensity(1000.0)
                     .with_casts_shadows(false),
-                WorldTransform3D {
-                    rotation: Quat::from_rotation_arc(Vec3::Z, -towards_sun),
-                    ..Default::default()
-                },
+                acacia_ecs::engine::world_transform_3d(
+                    glam::Vec3::ZERO,
+                    Quat::from_rotation_arc(Vec3::Z, -towards_sun),
+                    glam::Vec3::ONE,
+                ),
             );
             let cloud = scene.spawn(
                 VolumetricClouds::default()

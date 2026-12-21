@@ -103,7 +103,7 @@ impl InspectorTarget {
                 target.has_selection = true;
                 target.id = node.id.clone();
                 target.name = node.name.clone();
-                target.kind = node.dimension.as_serialized_key().into();
+                target.kind = acacia_node::engine::node_dimension_as_serialized_key(node.dimension).into();
                 target.icon = "node".into();
                 target.source = format!("Node Asset: {}", asset.name);
                 target.target_type = "node-asset".into();

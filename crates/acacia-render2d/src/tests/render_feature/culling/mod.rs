@@ -28,11 +28,7 @@ fn turned_bar_is_drawn(pivot: Vec2, position: impl FnOnce(Aabb2D) -> Vec2) -> bo
     world.add_component(entity, SpriteRenderer::new(bar(pivot)));
     world.add_component(
         entity,
-        WorldTransform2D {
-            position: position(view),
-            rotation: FRAC_PI_4,
-            scale: Vec2::ONE,
-        },
+        acacia_ecs::engine::world_transform_2d(position(view), FRAC_PI_4, Vec2::ONE),
     );
     !collect_sprites(&world).sprites.is_empty()
 }

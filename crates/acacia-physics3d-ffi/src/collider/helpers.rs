@@ -18,7 +18,8 @@ pub(super) const COLLIDER_CYLINDER_KEY: &str = "acacia.collider3d.cylinder";
 pub(super) const COLLIDER_CONE_KEY: &str = "acacia.collider3d.cone";
 
 fn u8_to_combine_mode(v: u8) -> Result<CombineMode, StatusCode> {
-    CombineMode::from_u8(v).map_or_else(|| invalid_arg("invalid collider material combine mode"), Ok)
+    acacia_core::engine::combine_mode_from_u8(v)
+        .map_or_else(|| invalid_arg("invalid collider material combine mode"), Ok)
 }
 
 impl From<ColliderProps3D> for FfiColliderProps {

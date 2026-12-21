@@ -6,19 +6,11 @@ use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_physics3d::{Collider3D, PhysicsWorld3D, Rigidbody3D};
 
 fn make_transform(pos: Vec3) -> Transform3D {
-    Transform3D {
-        position: pos,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    }
+    Transform3D::identity().with_local_position(pos)
 }
 
 fn make_global_transform(pos: Vec3) -> WorldTransform3D {
-    WorldTransform3D {
-        position: pos,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    }
+    acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE)
 }
 
 #[test]

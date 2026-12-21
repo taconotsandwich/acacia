@@ -17,13 +17,13 @@ use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::layers::RenderLayers;
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_ecs::transform2d::{WorldTransform2D, Transform2D};
+use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::transform3d::{WorldTransform3D, Transform3D};
+use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_loader::{AssetLoaderPlugin, AssetServer};
 use alloc::sync::Arc;
 #[cfg(feature = "dimension-3d")]
-use glam::{Quat, Vec3};
+use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -55,11 +55,7 @@ fn node_plugin_full_round_trip() {
     app.world.add_component(root, NodeDimension::D3);
     app.world.add_component(
         root,
-        Transform3D {
-            position: Vec3::new(1.0, 2.0, 3.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(1.0, 2.0, 3.0)),
     );
     app.world.add_component(root, CustomComponent { value: 42.0 });
 
@@ -68,11 +64,7 @@ fn node_plugin_full_round_trip() {
     app.world.add_component(child, NodeDimension::D3);
     app.world.add_component(
         child,
-        Transform3D {
-            position: Vec3::new(4.0, 5.0, 6.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        Transform3D::identity().with_local_position(Vec3::new(4.0, 5.0, 6.0)),
     );
     app.world.set_parent(child, root);
 

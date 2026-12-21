@@ -43,8 +43,7 @@ impl SkinInfluence {
     }
 
     /// Creates an influence from packed `[joint0..joint3]` and `[weight0..weight3]` arrays.
-    #[doc(hidden)]
-    pub const fn from_arrays(joints: [u16; 4], weights: [f32; 4]) -> Self {
+    pub(crate) const fn from_arrays(joints: [u16; 4], weights: [f32; 4]) -> Self {
         Self {
             joint0: joints[0],
             joint1: joints[1],
@@ -58,14 +57,12 @@ impl SkinInfluence {
     }
 
     /// Joint palette indices `[joint0, joint1, joint2, joint3]`.
-    #[doc(hidden)]
-    pub const fn joints(self) -> [u16; 4] {
+    pub(crate) const fn joints(self) -> [u16; 4] {
         [self.joint0, self.joint1, self.joint2, self.joint3]
     }
 
     /// Blend weights `[weight0, weight1, weight2, weight3]`.
-    #[doc(hidden)]
-    pub const fn weights(self) -> [f32; 4] {
+    pub(crate) const fn weights(self) -> [f32; 4] {
         [self.weight0, self.weight1, self.weight2, self.weight3]
     }
 }

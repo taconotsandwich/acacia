@@ -272,7 +272,10 @@ impl AnimationCheckpoint {
             return invalid("invalid animation pose, morph, root motion or ragdoll state");
         }
         for transform in self.local.map(|local| local.to_world()).into_iter().chain(self.global) {
-            if !transform.position.is_finite() || !transform.scale.is_finite() || !unit_rotation(transform.rotation) {
+            if !transform.position().is_finite()
+                || !transform.scale().is_finite()
+                || !unit_rotation(transform.rotation())
+            {
                 return invalid("invalid animation node transform");
             }
         }

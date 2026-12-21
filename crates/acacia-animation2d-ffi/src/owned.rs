@@ -1,6 +1,6 @@
 use acacia_animation2d::{Animator2D, SpritePlayOptions, engine};
 use acacia_core::__private::playback::{handle_from_raw, handle_value};
-use acacia_core::playback::{PlaybackHandle, PlaybackOwner};
+use acacia_core::playback::PlaybackHandle;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, IdIn, Out, required};
@@ -79,7 +79,7 @@ pub extern "C" fn acacia_animator2d_play_owned(
         };
         let options = SpritePlayOptions {
             speed,
-            owner: PlaybackOwner::from_raw(owner),
+            owner: acacia_core::engine::playback_owner_from_raw(owner),
             replacement,
         };
         let entity = Entity::from(entity);
@@ -172,7 +172,7 @@ pub extern "C" fn acacia_animator2d_release_playback(entity: FfiEntity, handle: 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_release_playback_owner(entity: FfiEntity, owner: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let owner = PlaybackOwner::from_raw(owner);
+        let owner = acacia_core::engine::playback_owner_from_raw(owner);
         dispatch_component_command(
             entity,
             |entity| {

@@ -6,11 +6,7 @@ use crate::backend::RapierBackend3D;
 use acacia_physics_rapier::dim3::isometry_from_rapier;
 
 fn make_transform(pos: Vec3) -> acacia_ecs::Transform3D {
-    acacia_ecs::Transform3D {
-        position: pos,
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    }
+    acacia_ecs::Transform3D::identity().with_local_position(pos)
 }
 
 #[test]
@@ -55,10 +51,10 @@ fn writeback_updates_dynamic_body_position() {
 
     let mut transform = make_transform(Vec3::new(0.0, 10.0, 0.0));
     let (new_pos, new_rot) = isometry_from_rapier(rapier_body.position());
-    transform.position = new_pos;
-    transform.rotation = new_rot;
+    transform.set_local_position(new_pos);
+    transform.set_local_rotation(new_rot);
 
-    assert!(transform.position.y < 10.0);
+    assert!(transform.local_position().y < 10.0);
 }
 
 #[test]

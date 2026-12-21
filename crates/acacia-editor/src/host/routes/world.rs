@@ -17,7 +17,7 @@ use crate::{
         bool_arg, command_response, i32_arg, object_field, object_string_field, optional_string_arg, quat_arg,
         queries::world as snapshot_queries, string_arg, vec3_arg,
     },
-    state::{NewNodeParent, NodeDimension},
+    state::NewNodeParent,
 };
 
 pub(in crate::host) fn dispatch(
@@ -106,7 +106,7 @@ impl EditorSession {
         // wire vocabulary as the file format ("general" | "2d" | "3d"). An
         // omitted or unrecognized value is a clean argument error.
         let dimension = match object_string_field(options, "dimension") {
-            Some(key) => match NodeDimension::from_serialized_key(&key) {
+            Some(key) => match acacia_node::engine::node_dimension_from_serialized_key(&key) {
                 Some(dimension) => dimension,
                 None => {
                     return EditorHostResponse::error(

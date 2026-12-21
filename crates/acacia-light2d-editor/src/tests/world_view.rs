@@ -99,14 +99,8 @@ impl Scene {
 
     fn node(&mut self, id: &str, position: Vec2) -> Entity {
         let entity = self.world.spawn();
-        self.world.add_component(
-            entity,
-            WorldTransform2D {
-                position,
-                rotation: 0.0,
-                scale: Vec2::ONE,
-            },
-        );
+        self.world
+            .add_component(entity, acacia_ecs::engine::world_transform_2d(position, 0.0, Vec2::ONE));
         self.nodes.insert(entity, id.to_owned());
         entity
     }

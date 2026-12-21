@@ -28,8 +28,7 @@ fn server_with_loaded_effect(id: AssetId, effect: &ParticleEffect) -> AssetServe
     let mut server = AssetServer::new();
     server.register_loader(crate::loader::ParticleEffectLoader);
     let value = acacia_binary::to_value(effect).expect("test effect serializes");
-    let handle =
-        server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
+    let handle = server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
     assert_eq!(
         handle.state(),
         AssetState::Loaded,
@@ -60,10 +59,7 @@ fn world_fixture(effect_id: AssetId, effect: &ParticleEffect) -> World {
 }
 
 fn fixture_transform(position: Vec3) -> WorldTransform3D {
-    WorldTransform3D {
-        position,
-        ..WorldTransform3D::identity()
-    }
+    acacia_ecs::engine::world_transform_3d(position, glam::Quat::IDENTITY, glam::Vec3::ONE)
 }
 
 fn spawn_fixture(world: &mut World, effect_id: AssetId, position: Vec3) -> Entity {
@@ -80,9 +76,7 @@ fn run_simulate_fixture(world: &mut World) {
 }
 
 fn fixture_emitter(world: &World, entity: Entity) -> acacia_ecs::Borrow<'_, TestCpuSystem> {
-    world
-        .get_component::<TestCpuSystem>(entity)
-        .expect("emitter component")
+    world.get_component::<TestCpuSystem>(entity).expect("emitter component")
 }
 
 #[test]
@@ -91,23 +85,15 @@ fn bounding_radius_is_the_distance_to_the_farthest_particle() {
         particles: ParticleBuffer::with_capacity(4),
         ..Default::default()
     };
-    core.particles
-        .push(Vec3::new(3.0, 4.0, 0.0), Vec3::ZERO, 1.0);
-    core.particles
-        .push(Vec3::new(1.0, 0.0, 0.0), Vec3::ZERO, 1.0);
+    core.particles.push(Vec3::new(3.0, 4.0, 0.0), Vec3::ZERO, 1.0);
+    core.particles.push(Vec3::new(1.0, 0.0, 0.0), Vec3::ZERO, 1.0);
     assert_eq!(emitter_bounding_radius(&core, Vec3::ZERO), 5.0);
     // Measured from the emitter, not the origin.
-    assert_eq!(
-        emitter_bounding_radius(&core, Vec3::new(-3.0, -4.0, 0.0)),
-        10.0
-    );
+    assert_eq!(emitter_bounding_radius(&core, Vec3::new(-3.0, -4.0, 0.0)), 10.0);
     // Local-space particles are measured from the emitter they are stored
     // relative to, wherever it is.
     core.local = true;
-    assert_eq!(
-        emitter_bounding_radius(&core, Vec3::new(-3.0, -4.0, 0.0)),
-        5.0
-    );
+    assert_eq!(emitter_bounding_radius(&core, Vec3::new(-3.0, -4.0, 0.0)), 5.0);
     // An emitter that has not spawned yet is a point.
     assert_eq!(
         emitter_bounding_radius(
@@ -122,9 +108,7 @@ fn bounding_radius_is_the_distance_to_the_farthest_particle() {
 fn gpu_effect_bound_radius_sums_shape_speed_and_gravity() {
     let mut effect = ParticleEffect {
         shape: EmitterShapeDesc::Sphere { radius: 3.0 },
-        modifiers: vec![ModifierDesc::Gravity(GravityModifier::new(Vec3::new(
-            0.0, -6.0, 0.0,
-        )))],
+        modifiers: vec![ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -6.0, 0.0)))],
         ..Default::default()
     };
     effect.initial.speed = ParticleValue::constant(4.0);
@@ -136,9 +120,7 @@ fn gpu_effect_bound_radius_sums_shape_speed_and_gravity() {
 
 #[test]
 fn gpu_effect_bound_radius_is_infinite_for_unbounded_effects() {
-    use crate::effect::{
-        ForceModifier, InheritModeDesc, InheritVelocityModifier, NoiseModifier, VelocityModifier,
-    };
+    use crate::effect::{ForceModifier, InheritModeDesc, InheritVelocityModifier, NoiseModifier, VelocityModifier};
 
     let mesh_effect = ParticleEffect {
         shape: EmitterShapeDesc::MeshSurface {
@@ -152,9 +134,10 @@ fn gpu_effect_bound_radius_is_infinite_for_unbounded_effects() {
     );
 
     let variable_gravity = ParticleEffect {
-        modifiers: vec![ModifierDesc::Gravity(GravityModifier::new(
-            ParticleValue::range(Vec3::ZERO, Vec3::NEG_Y),
-        ))],
+        modifiers: vec![ModifierDesc::Gravity(GravityModifier::new(ParticleValue::range(
+            Vec3::ZERO,
+            Vec3::NEG_Y,
+        )))],
         ..Default::default()
     };
     assert_eq!(

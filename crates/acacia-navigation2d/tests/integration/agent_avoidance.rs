@@ -35,10 +35,7 @@ fn spawn_agent_2d(app: &mut App, position: Vec2) -> Entity {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        WorldTransform2D {
-            position,
-            ..WorldTransform2D::default()
-        },
+        acacia_ecs::engine::world_transform_2d(position, 0.0, glam::Vec2::ONE),
     );
     app.world.insert(entity, NavMeshAgent2D::default());
     entity
@@ -123,19 +120,11 @@ fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
 fn move_by_offsets_transform_without_clearing_destination() {
     let mut app = make_app();
     let entity = app.world.spawn();
+    app.world
+        .insert(entity, Transform2D::identity().with_local_position(Vec2::new(2.0, 3.0)));
     app.world.insert(
         entity,
-        Transform2D {
-            position: Vec2::new(2.0, 3.0),
-            ..Transform2D::default()
-        },
-    );
-    app.world.insert(
-        entity,
-        WorldTransform2D {
-            position: Vec2::new(2.0, 3.0),
-            ..WorldTransform2D::default()
-        },
+        acacia_ecs::engine::world_transform_2d(Vec2::new(2.0, 3.0), 0.0, glam::Vec2::ONE),
     );
     let mut agent = NavMeshAgent2D::default();
     agent.set_destination(Vec2::new(8.0, 9.0));
@@ -146,7 +135,7 @@ fn move_by_offsets_transform_without_clearing_destination() {
     tick(&mut app);
 
     assert_eq!(
-        app.world.get_component::<Transform2D>(entity).unwrap().position,
+        app.world.get_component::<Transform2D>(entity).unwrap().local_position(),
         Vec2::new(4.0, 2.0)
     );
     assert_eq!(
@@ -157,7 +146,7 @@ fn move_by_offsets_transform_without_clearing_destination() {
     // Subsequent ticks do not re-apply the consumed offset.
     tick(&mut app);
     assert_eq!(
-        app.world.get_component::<Transform2D>(entity).unwrap().position,
+        app.world.get_component::<Transform2D>(entity).unwrap().local_position(),
         Vec2::new(4.0, 2.0)
     );
 }

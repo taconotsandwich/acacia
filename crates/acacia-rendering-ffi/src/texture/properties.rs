@@ -1,4 +1,3 @@
-use acacia_core::TextureWrapMode;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
 use acacia_rhi::Handle;
@@ -109,7 +108,7 @@ pub extern "C" fn acacia_runtime_texture_set_filter_mode(handle: u64, mode: u8) 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_texture_set_wrap_mode(handle: u64, mode: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let wrap = match TextureWrapMode::from_u8(mode) {
+        let wrap = match acacia_core::engine::texture_wrap_mode_from_u8(mode) {
             Some(w) => w,
             None => {
                 set_last_error("invalid wrap mode");

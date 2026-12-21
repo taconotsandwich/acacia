@@ -292,12 +292,15 @@ fn world_points<'a>(
     let Some(transform) = transform.filter(|_| !use_world_space) else {
         return Cow::Borrowed(points);
     };
-    let affine = Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
+    let affine =
+        Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());
     points.iter().map(|point| affine.transform_point3(*point)).collect()
 }
 
 fn transform_z_axis(transform: Option<&WorldTransform3D>) -> Vec3 {
-    transform.map_or(Vec3::Z, |transform| (transform.rotation * Vec3::Z).normalize_or_zero())
+    transform.map_or(Vec3::Z, |transform| {
+        (transform.rotation() * Vec3::Z).normalize_or_zero()
+    })
 }
 
 /// Rebuild the ribbons of changed lines before rendering.
@@ -317,7 +320,7 @@ pub(crate) fn active_camera_position(
         cameras
             .iter()
             .filter(|(entity, _, _)| acacia_render3d::ExclusiveCamera3D::admits(exclusive, *entity))
-            .map(|(entity, camera, transform)| (entity, camera.clone(), transform.position)),
+            .map(|(entity, camera, transform)| (entity, camera.clone(), transform.position())),
     )
     .map_or(Vec3::new(0.0, 0.0, 1.0), |(_, _, position)| position)
 }

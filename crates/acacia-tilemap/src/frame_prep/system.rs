@@ -248,7 +248,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         |(entity, transform, layers)| {
             // A tilemap without `RenderLayers` sits on the default layer.
             if layers.copied().unwrap_or_default().intersects(culling_mask) {
-                scratch.candidates.push((entity, transform.position));
+                scratch.candidates.push((entity, transform.position()));
             }
         },
     );

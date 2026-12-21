@@ -468,9 +468,9 @@ impl Camera3D {
     }
 
     pub fn view_matrix(&self, transform: &WorldTransform3D) -> Mat4 {
-        let forward = transform.rotation * Vec3::Z;
-        let up = transform.rotation * Vec3::Y;
-        look_at_mat4(transform.position, transform.position + forward, up)
+        let forward = transform.rotation() * Vec3::Z;
+        let up = transform.rotation() * Vec3::Y;
+        look_at_mat4(transform.position(), transform.position() + forward, up)
     }
 
     pub fn frustum(&self, transform: &WorldTransform3D) -> Frustum {
@@ -547,7 +547,7 @@ pub fn current_render_view_from_camera_3d(
         Some(entity),
         RenderViewSpace::World3D,
         camera.projection_matrix() * camera.view_matrix(transform),
-        transform.rotation,
+        transform.rotation(),
         (camera.target_texture != 0).then_some(camera.target_texture),
     )
 }

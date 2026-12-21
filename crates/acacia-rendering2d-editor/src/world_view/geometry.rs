@@ -11,15 +11,15 @@ pub(super) fn canvas2d_world_hit(world_pt: Vec2, transform: &WorldTransform2D, w
     if half.x <= f32::EPSILON || half.y <= f32::EPSILON {
         return false;
     }
-    if transform.scale.x.abs() <= f32::EPSILON || transform.scale.y.abs() <= f32::EPSILON {
+    if transform.scale().x.abs() <= f32::EPSILON || transform.scale().y.abs() <= f32::EPSILON {
         return false;
     }
 
-    let rel = world_pt - transform.position;
-    let cos_r = transform.rotation.cos();
-    let sin_r = transform.rotation.sin();
+    let rel = world_pt - transform.position();
+    let cos_r = transform.rotation().cos();
+    let sin_r = transform.rotation().sin();
     let local_scaled = Vec2::new(cos_r * rel.x + sin_r * rel.y, -sin_r * rel.x + cos_r * rel.y);
-    let local = local_scaled / transform.scale;
+    let local = local_scaled / transform.scale();
     (-half.x..=half.x).contains(&local.x) && (-half.y..=half.y).contains(&local.y)
 }
 
@@ -70,9 +70,9 @@ impl SpriteQuad {
     pub(super) fn contains(&self, world_pt: Vec2) -> bool {
         sprite_world_hit(
             world_pt,
-            self.transform.position,
-            self.transform.rotation,
-            self.transform.scale,
+            self.transform.position(),
+            self.transform.rotation(),
+            self.transform.scale(),
             self.size,
             self.pivot,
         )
@@ -81,10 +81,10 @@ impl SpriteQuad {
     /// The quad's world corners, counter-clockwise from the unit quad's
     /// origin.
     pub(super) fn corners(&self) -> [Vec2; 4] {
-        let rotation = Vec2::from_angle(self.transform.rotation);
-        let scale = self.transform.scale * self.size;
+        let rotation = Vec2::from_angle(self.transform.rotation());
+        let scale = self.transform.scale() * self.size;
         [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y]
-            .map(|corner| self.transform.position + rotation.rotate((corner - self.pivot) * scale))
+            .map(|corner| self.transform.position() + rotation.rotate((corner - self.pivot) * scale))
     }
 }
 

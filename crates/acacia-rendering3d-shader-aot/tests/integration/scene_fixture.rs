@@ -129,11 +129,8 @@ pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
             near: 0.1,
             far: 1000.0,
         });
-    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 111.0),
-        rotation: Quat::from_rotation_y(PI),
-        scale: Vec3::ONE,
-    };
+    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() =
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 111.0), Quat::from_rotation_y(PI), Vec3::ONE);
 }
 
 pub(crate) fn render(app: &mut App, target: &FrameTarget, gpu: &GpuDevice) -> Vec<u8> {

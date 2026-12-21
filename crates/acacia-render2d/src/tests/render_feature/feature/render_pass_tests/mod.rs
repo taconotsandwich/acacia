@@ -71,10 +71,7 @@ fn build_cull_params_sets_viewport_and_cull_bounds_by_view_kind() {
             culling_mask: 0b101,
             ..Default::default()
         },
-        transform: WorldTransform2D {
-            position: Vec2::new(10.0, -4.0),
-            ..Default::default()
-        },
+        transform: acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, -4.0), 0.0, glam::Vec2::ONE),
     };
     let cam_params = build_cull_params(&world, Render2DView::Camera2D(camera), 42, true);
     assert_eq!(cam_params.cull_bounds, 1);

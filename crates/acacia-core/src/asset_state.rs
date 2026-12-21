@@ -20,8 +20,7 @@ pub enum AssetState {
 impl AssetState {
     /// Converts a raw byte discriminant back into an [`AssetState`],
     /// defaulting out-of-range values to [`AssetState::NotLoaded`].
-    #[doc(hidden)]
-    pub const fn from_u8(v: u8) -> Self {
+    pub(crate) const fn from_u8(v: u8) -> Self {
         match v {
             0 => Self::NotLoaded,
             1 => Self::Loading,

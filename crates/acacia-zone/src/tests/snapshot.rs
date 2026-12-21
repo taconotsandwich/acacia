@@ -153,7 +153,10 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     assert_eq!(crate::engine::snapshot_3d(&world).revision(), rev1);
 
     // Ancestor movement + propagation invalidates snapshot.
-    world.get_component_mut::<Transform3D>(parent).unwrap().position = Vec3::new(100.0, 0.0, 0.0);
+    world
+        .get_component_mut::<Transform3D>(parent)
+        .unwrap()
+        .set_local_position(Vec3::new(100.0, 0.0, 0.0));
     world.propagate_transforms_3d();
     Zones::prepare(&mut world);
     let snap2 = crate::engine::snapshot_3d(&world);

@@ -25,11 +25,11 @@ fn describe(world: &World, _width: u32, _height: u32) -> Option<String> {
     let (entity, camera, ()) = acacia_render2d::select_active_camera_2d(cameras)?;
     let position = world
         .get_component::<WorldTransform2D>(entity)
-        .map(|transform| transform.position)
+        .map(|transform| transform.position())
         .or_else(|| {
             world
                 .get_component::<Transform2D>(entity)
-                .map(|transform| transform.position)
+                .map(|transform| transform.local_position())
         })
         .unwrap_or_default();
     Some(format!(

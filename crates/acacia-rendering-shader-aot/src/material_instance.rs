@@ -193,7 +193,10 @@ fn value_digest(shader: &MaterialShader, uniform_words: &[u32], textures: &[Mate
             TextureColorSpace::Linear => 1,
         };
         acacia_shader_aot::sha256_hash_field(&mut hasher, &[color_space]);
-        acacia_shader_aot::sha256_hash_field(&mut hasher, texture.texture.id().as_bytes());
+        acacia_shader_aot::sha256_hash_field(
+            &mut hasher,
+            acacia_core::engine::asset_id_as_bytes(&texture.texture.id()),
+        );
     }
     let mut digest: [u8; 32] = hasher.finalize().into();
     if digest == [0; 32] {

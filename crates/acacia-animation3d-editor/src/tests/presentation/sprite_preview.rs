@@ -56,7 +56,7 @@ pub(crate) fn panel(durations: &[f32], repeat_count: &str, direction: &str) -> A
     }
 }
 
-const OWNER: PlaybackOwner = PlaybackOwner::from_raw(7);
+const OWNER: PlaybackOwner = acacia_core::engine::playback_owner_from_raw(7);
 
 fn begun(view: &AnimationPanelView) -> Player {
     let mut player = Player::new(AssetId::new(), view);

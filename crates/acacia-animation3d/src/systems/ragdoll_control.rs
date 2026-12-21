@@ -102,8 +102,8 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
             if let Some(global) = global {
                 let parent = parent_global(world, body);
                 let local = world.get_component_mut::<Transform3D>(body).unwrap();
-                local.position = parent.inverse().transform_point3(global.position);
-                local.rotation = BoneTransform::from_mat4(&parent).rotation.inverse() * global.rotation;
+                local.set_local_position(parent.inverse().transform_point3(global.position()));
+                local.set_local_rotation(BoneTransform::from_mat4(&parent).rotation.inverse() * global.rotation());
             }
         }
     }
@@ -198,8 +198,7 @@ fn plan(
             let simulated = (!entering).then(|| physics.body_pose(body)).flatten();
             let (position, rotation) =
                 simulated.unwrap_or((target.world_from_body.translation, target.world_from_body.rotation));
-            global.position = position;
-            global.rotation = rotation;
+            global = acacia_ecs::engine::world_transform_3d(position, rotation, global.scale());
         }
         bodies.push((
             body,
@@ -229,12 +228,13 @@ fn parent_global(world: &World, entity: Entity) -> Mat4 {
 
 fn reanchor(world: &mut World, plan: &ControlPlan) {
     let entity = plan.entity;
-    let mut global = *world.get_component::<WorldTransform3D>(entity).unwrap();
+    let global = *world.get_component::<WorldTransform3D>(entity).unwrap();
     let local_shift = global_transform_to_mat4(global).inverse().transform_vector3(plan.shift);
-    global.position += plan.shift;
+    let global =
+        acacia_ecs::engine::world_transform_3d(global.position() + plan.shift, global.rotation(), global.scale());
     let parent = parent_global(world, entity);
     if let Some(local) = world.get_component_mut::<Transform3D>(entity) {
-        local.position = parent.inverse().transform_point3(global.position);
+        local.set_local_position(parent.inverse().transform_point3(global.position()));
     }
     world.insert(entity, global);
     let rebase = |pose: &mut [BoneTransform]| {

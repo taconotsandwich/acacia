@@ -145,7 +145,7 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
     }
     let view = active_render_camera_2d(world).map(Render2DView::Camera2D);
     if let Some(Render2DView::Camera2D(camera)) = view {
-        crate::parallax::prepare_parallax(world, camera.transform.position);
+        crate::parallax::prepare_parallax(world, camera.transform.position());
     }
     prepare_sprite_frame(world, view.as_ref(), true);
 }

@@ -14,7 +14,7 @@ fn runtime_snapshot_updates_loaded_2d_transform_without_reloading_world() {
     assert_eq!(renderer.world_entity_count(), before_count);
     let entity = renderer.app.world.lookup_by_id(id).unwrap();
     let transform = renderer.app.world.get_component::<Transform2D>(entity).unwrap();
-    assert_eq!(transform.position, Vec2::new(4.0, 5.0));
+    assert_eq!(transform.local_position(), Vec2::new(4.0, 5.0));
 }
 
 #[test]
@@ -32,7 +32,7 @@ fn runtime_snapshot_applies_every_known_node_and_reports_an_unknown_one_once() {
             .world
             .get_component::<Transform2D>(entity)
             .unwrap()
-            .position
+            .local_position()
     };
 
     let err = renderer
@@ -162,14 +162,14 @@ fn runtime_snapshot_updates_2d_rotation_and_scale_individually() {
         .unwrap();
     let entity = renderer.app.world.lookup_by_id(id).unwrap();
     let rotated = renderer.app.world.get_component::<Transform2D>(entity).unwrap();
-    assert!((rotated.rotation - 0.5).abs() < 1e-6);
+    assert!((rotated.local_rotation() - 0.5).abs() < 1e-6);
     drop(rotated);
 
     renderer
         .apply_runtime_snapshot(&test_world(vec![scaled_node]).nodes, &[])
         .unwrap();
     let scaled = renderer.app.world.get_component::<Transform2D>(entity).unwrap();
-    assert_eq!(scaled.scale, Vec2::new(2.0, 3.0));
+    assert_eq!(scaled.local_scale(), Vec2::new(2.0, 3.0));
 }
 
 #[test]
@@ -188,5 +188,5 @@ fn runtime_snapshot_updates_3d_position_without_changing_rotation_or_scale() {
         .world
         .get_component::<acacia_ecs::Transform3D>(entity)
         .unwrap();
-    assert_eq!(transform.position, Vec3::new(4.0, 5.0, 6.0));
+    assert_eq!(transform.local_position(), Vec3::new(4.0, 5.0, 6.0));
 }

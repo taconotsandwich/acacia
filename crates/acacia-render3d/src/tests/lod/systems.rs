@@ -20,10 +20,7 @@ fn make_lod_world() -> acacia_ecs::World {
 
 /// Build a mesh handle with the given AABB and immediately mark it loaded.
 #[cfg(test)]
-fn make_mesh_handle_with_bounds(
-    min: [f32; 3],
-    max: [f32; 3],
-) -> acacia_loader::Handle<acacia_mesh::Mesh> {
+fn make_mesh_handle_with_bounds(min: [f32; 3], max: [f32; 3]) -> acacia_loader::Handle<acacia_mesh::Mesh> {
     use acacia_core::{Aabb3D, AssetId};
     use acacia_loader::Handle;
 
@@ -89,11 +86,7 @@ fn spawn_test_camera(world: &mut acacia_ecs::World) -> acacia_core::Entity {
     );
     world.add_component(
         camera,
-        WorldTransform3D {
-            position: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE),
     );
     camera
 }
@@ -115,22 +108,10 @@ fn spawn_visible_lod_entity(
     let entity = world.spawn();
     world.add_component(
         entity,
-        WorldTransform3D {
-            position,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE),
     );
-    world.add_component(
-        entity,
-        MeshFilter {
-            mesh,
-            lod_meshes: lods,
-        },
-    );
-    world
-        .resource_mut::<VisibilityBitset3D>()
-        .set(entity.index(), true);
+    world.add_component(entity, MeshFilter { mesh, lod_meshes: lods });
+    world.resource_mut::<VisibilityBitset3D>().set(entity.index(), true);
     entity
 }
 
@@ -274,11 +255,7 @@ fn lod_select_skips_entities_whose_mesh_is_not_yet_loaded() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(0.0, 0.0, -50.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, -50.0), Quat::IDENTITY, Vec3::ONE),
     );
     world.add_component(
         entity,
@@ -287,9 +264,7 @@ fn lod_select_skips_entities_whose_mesh_is_not_yet_loaded() {
             lod_meshes: lods,
         },
     );
-    world
-        .resource_mut::<VisibilityBitset3D>()
-        .set(entity.index(), true);
+    world.resource_mut::<VisibilityBitset3D>().set(entity.index(), true);
 
     run_lod_select(&mut world);
 
@@ -344,9 +319,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
     system.run(&mut world);
     system.flush_commands(&mut world);
 
-    let filter = world
-        .get_component::<MeshFilter>(entity)
-        .expect("MeshFilter present");
+    let filter = world.get_component::<MeshFilter>(entity).expect("MeshFilter present");
     assert_eq!(
         filter.lod_meshes.len(),
         3,
@@ -540,11 +513,16 @@ fn lod_select_computes_distance_relative_to_offset_camera() {
     let mut world = make_lod_world();
     insert_frame_target(&mut world, 1920, 1080);
     let cam = spawn_test_camera(&mut world);
-    world.get_component_mut::<WorldTransform3D>(cam).unwrap().position = glam::Vec3::new(0.0, 0.0, 10.0);
+    let global = world.get_component_mut::<WorldTransform3D>(cam).unwrap();
+    *global =
+        acacia_ecs::engine::world_transform_3d(glam::Vec3::new(0.0, 0.0, 10.0), global.rotation(), global.scale());
 
     let mesh = make_unit_mesh_handle_with_thresholds(&[]);
     let entity = spawn_visible_lod_entity(&mut world, glam::Vec3::new(0.0, 0.0, 14.0), mesh, 3);
     run_lod_select(&mut world);
 
-    assert_eq!(world.get_component::<LodIndex>(entity).expect("LodIndex is written").0, 0);
+    assert_eq!(
+        world.get_component::<LodIndex>(entity).expect("LodIndex is written").0,
+        0
+    );
 }

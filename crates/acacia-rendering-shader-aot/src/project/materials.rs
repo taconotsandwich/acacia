@@ -700,7 +700,7 @@ fn hash_material_shader_input(
     sha256_hash_field(&mut hasher, &abi_digest);
     sha256_hash_field(&mut hasher, &raw_sha256);
     sha256_hash_field(&mut hasher, virtual_path.as_bytes());
-    sha256_hash_field(&mut hasher, wgsl_id.as_bytes());
+    sha256_hash_field(&mut hasher, acacia_core::engine::asset_id_as_bytes(&wgsl_id));
     match shader_state {
         Some(ShaderCompileState::Ready {
             composed_wgsl_sha256,
@@ -740,7 +740,7 @@ fn hash_material_instance_input(
     sha256_hash_field(&mut hasher, &mat_compiler_fp);
     sha256_hash_field(&mut hasher, &raw_sha256);
     sha256_hash_field(&mut hasher, virtual_path.as_bytes());
-    sha256_hash_field(&mut hasher, shader_id.as_bytes());
+    sha256_hash_field(&mut hasher, acacia_core::engine::asset_id_as_bytes(&shader_id));
     match material_shader_state {
         Some(MaterialShaderCompileState::Ready { compiled }) => {
             sha256_hash_field(&mut hasher, b"ready");

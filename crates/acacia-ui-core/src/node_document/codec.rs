@@ -284,7 +284,7 @@ pub(crate) fn decode_node_file(file: &NodeFile) -> Result<UINodeDocument, UINode
         let is_general = node
             .dimension
             .as_deref()
-            .is_some_and(|dim| dim == NodeDimension::General.as_serialized_key());
+            .is_some_and(|dim| dim == acacia_node::engine::node_dimension_as_serialized_key(NodeDimension::General));
         if !is_general {
             return Err(UINodeDocumentError::InvalidNodeDimension {
                 node: node.id,

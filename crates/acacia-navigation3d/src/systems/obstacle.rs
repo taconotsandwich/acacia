@@ -62,14 +62,14 @@ pub fn collect_nav_mesh_obstacles_3d(
 ) -> Vec<ObservedObstacle3D> {
     let mut observed = Vec::new();
     for (entity, obstacle, transform) in obstacles.iter() {
-        for (start, end) in footprint_segments(transform.position, &obstacle.shape) {
+        for (start, end) in footprint_segments(transform.position(), &obstacle.shape) {
             rvo.add_static_obstacle(start, end);
         }
         observed.push(ObservedObstacle3D {
             entity,
             obstacle: obstacle.clone(),
-            position: transform.position,
-            rotation: transform.rotation,
+            position: transform.position(),
+            rotation: transform.rotation(),
         });
     }
     observed

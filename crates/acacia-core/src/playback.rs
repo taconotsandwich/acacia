@@ -41,8 +41,7 @@ pub struct PlaybackOwner(u64);
 impl PlaybackOwner {
     pub const NONE: Self = Self(0);
 
-    #[doc(hidden)]
-    pub const fn from_raw(id: u64) -> Self {
+    pub(crate) const fn from_raw(id: u64) -> Self {
         Self(id)
     }
 
@@ -98,8 +97,7 @@ pub enum PlaybackStop {
 }
 
 impl PlaybackStop {
-    #[doc(hidden)]
-    pub const fn from_raw(raw: u8) -> Option<Self> {
+    pub(crate) const fn from_raw(raw: u8) -> Option<Self> {
         match raw {
             0 => Some(Self::BlendOut),
             1 => Some(Self::Immediate),

@@ -11,9 +11,9 @@ fn typed_field_wire_uses_registered_native_accessors_and_rejects_forged_types() 
     TweenBinding::register_native::<Transform3D>(
         &mut world,
         "position",
-        core::mem::offset_of!(Transform3D, position) as u32,
-        |t| t.position,
-        |t, value| t.position = value,
+        acacia_ecs::engine::TRANSFORM_3D_POSITION_OFFSET as u32,
+        |t| t.local_position(),
+        |t, value| t.set_local_position(value),
     )
     .unwrap();
     let e = world.spawn();
@@ -26,7 +26,7 @@ fn typed_field_wire_uses_registered_native_accessors_and_rejects_forged_types() 
                 acacia_tween_binding_resolve(id.value() as u32, b"position".as_ptr(), 8, 4, Out::from(&mut offset)),
                 StatusCode::Ok
             );
-            assert_eq!(offset as usize, core::mem::offset_of!(Transform3D, position));
+            assert_eq!(offset as usize, acacia_ecs::engine::TRANSFORM_3D_POSITION_OFFSET);
             assert_eq!(
                 acacia_tween_binding_resolve(id.value() as u32, b"position".as_ptr(), 8, 6, Out::from(&mut offset)),
                 StatusCode::InvalidArgument
@@ -43,7 +43,7 @@ fn typed_field_wire_uses_registered_native_accessors_and_rejects_forged_types() 
         let lease = Lease::play(&wire, 81).unwrap();
         assert_eq!(lease.control(5, 0.5), StatusCode::Ok);
         assert_eq!(
-            scope.with_mut(|world| world.get_component::<Transform3D>(e).unwrap().position.x),
+            scope.with_mut(|world| world.get_component::<Transform3D>(e).unwrap().local_position().x),
             5.
         );
         wire["nodes"][0]["to"] = serde_json::json!({"quat": [0, 0, 0, 1]});

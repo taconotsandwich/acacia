@@ -188,10 +188,7 @@ fn lod_world() -> Option<LodScene> {
     materials.insert(lit, LitMaterial::default());
     materials.insert(unlit, UnlitMaterial::default());
 
-    let at = WorldTransform3D {
-        position: Vec3::new(0.0, 0.0, 5.0),
-        ..WorldTransform3D::identity()
-    };
+    let at = acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), glam::Quat::IDENTITY, glam::Vec3::ONE);
     let mut spawn = |material: MaterialId, level: u8, crossfade: f32, lod_meshes: Vec<acacia_loader::Handle<_>>| {
         let entity = world.spawn();
         world.add_component(entity, at);

@@ -27,11 +27,11 @@ fn build_view_uniform_identity_camera_basis() {
 fn build_view_uniform_rotated_camera_basis() {
     // Rotate the camera 90 deg about +Y: world right (+X) maps to -Z.
     let cam = test_camera();
-    let xf = WorldTransform3D {
-        position: Vec3::ZERO,
-        rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
-        scale: Vec3::ONE,
-    };
+    let xf = acacia_ecs::engine::world_transform_3d(
+        Vec3::ZERO,
+        Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+        Vec3::ONE,
+    );
     let u = build_view_uniform(&cam, &xf);
     // right = rot * X = (0, 0, -1).
     assert!(u.camera_right[0].abs() < 1e-5, "right.x");

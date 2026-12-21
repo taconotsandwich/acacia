@@ -42,10 +42,7 @@ fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
     let entity = world.spawn();
     world.insert(
         entity,
-        WorldTransform3D {
-            position: Vec3::new(100.0, 0.0, 5.0),
-            ..WorldTransform3D::identity()
-        },
+        acacia_ecs::engine::world_transform_3d(Vec3::new(100.0, 0.0, 5.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
     world.insert(entity, MeshFilter::new(loaded_mesh_handle(3)));
     world.insert(entity, MeshRenderer::default());
@@ -70,7 +67,10 @@ fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
     let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
         vec![Mat4::from_translation(Vec3::new(-100.0, 0.0, 0.0))],
-        vec![acacia_core::SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0])],
+        vec![acacia_core::engine::skin_influence_from_arrays(
+            [0; 4],
+            [1.0, 0.0, 0.0, 0.0],
+        )],
     );
     world.insert(entity, renderer);
     run_step(&mut world);

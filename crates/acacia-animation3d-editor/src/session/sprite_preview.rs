@@ -3,7 +3,6 @@
 //! presentation owns.
 
 use acacia_core::AssetId;
-use acacia_core::playback::PlaybackOwner;
 
 use crate::presentation::sprite_preview::{FollowingPlayer, Player};
 use acacia_editor::session::{
@@ -98,7 +97,7 @@ impl SpritePreviewing for EditorSession {
                     }),
                 );
                 if let Some((_, preview)) = self.preview_mut::<SpriteClipPreview>() {
-                    let owner = PlaybackOwner::from_raw(owner.value());
+                    let owner = acacia_core::engine::playback_owner_from_raw(owner.value());
                     preview.player.get_mut().begin(owner);
                 }
             }

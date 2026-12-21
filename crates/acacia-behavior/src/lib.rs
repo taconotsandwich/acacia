@@ -32,4 +32,5 @@ pub use vm::{
     InspectedTask, LeafRequest, LeafResult, SourceRevision, TaskExit, VmError, VmFeedback, VmStateChange, VmYield,
 };
 
+pub mod engine;
 pub mod script;

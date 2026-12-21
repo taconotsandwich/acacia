@@ -35,11 +35,8 @@ fn default_camera_setup() -> (Camera3D, WorldTransform3D) {
         near: 0.1,
         far: 100.0,
     });
-    let transform = WorldTransform3D {
-        position: Vec3::ZERO,
-        rotation: Quat::from_rotation_y(std::f32::consts::PI),
-        scale: Vec3::ONE,
-    };
+    let transform =
+        acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::from_rotation_y(std::f32::consts::PI), Vec3::ONE);
     (camera, transform)
 }
 

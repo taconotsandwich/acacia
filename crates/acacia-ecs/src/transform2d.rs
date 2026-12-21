@@ -20,19 +20,58 @@ use crate::world::World;
 /// Parent-relative 2D transform, written by gameplay code.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 pub struct Transform2D {
-    pub position: Vec2,
+    pub(crate) position: Vec2,
     /// Rotation in radians. C# bindings expose this as degrees.
-    pub rotation: f32,
-    pub scale: Vec2,
+    pub(crate) rotation: f32,
+    pub(crate) scale: Vec2,
 }
 
 impl Transform2D {
-    pub fn identity() -> Self {
+    pub const fn identity() -> Self {
         Self {
             position: Vec2::ZERO,
             rotation: 0.0,
             scale: Vec2::ONE,
         }
+    }
+
+    pub const fn local_position(&self) -> Vec2 {
+        self.position
+    }
+
+    pub fn set_local_position(&mut self, position: Vec2) {
+        self.position = position;
+    }
+
+    pub const fn with_local_position(mut self, position: Vec2) -> Self {
+        self.position = position;
+        self
+    }
+
+    pub const fn local_rotation(&self) -> f32 {
+        self.rotation
+    }
+
+    pub fn set_local_rotation(&mut self, rotation: f32) {
+        self.rotation = rotation;
+    }
+
+    pub const fn with_local_rotation(mut self, rotation: f32) -> Self {
+        self.rotation = rotation;
+        self
+    }
+
+    pub const fn local_scale(&self) -> Vec2 {
+        self.scale
+    }
+
+    pub fn set_local_scale(&mut self, scale: Vec2) {
+        self.scale = scale;
+    }
+
+    pub const fn with_local_scale(mut self, scale: Vec2) -> Self {
+        self.scale = scale;
+        self
     }
 
     /// Build the 2x3 affine matrix for this local transform.
@@ -59,18 +98,38 @@ impl Default for Transform2D {
 /// World-space 2D transform, computed by the engine. Never written by gameplay.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 pub struct WorldTransform2D {
-    pub position: Vec2,
-    pub rotation: f32,
-    pub scale: Vec2,
+    pub(crate) position: Vec2,
+    pub(crate) rotation: f32,
+    pub(crate) scale: Vec2,
 }
 
 impl WorldTransform2D {
-    pub fn identity() -> Self {
+    pub const fn identity() -> Self {
         Self {
             position: Vec2::ZERO,
             rotation: 0.0,
             scale: Vec2::ONE,
         }
+    }
+
+    pub(crate) const fn from_parts(position: Vec2, rotation: f32, scale: Vec2) -> Self {
+        Self {
+            position,
+            rotation,
+            scale,
+        }
+    }
+
+    pub const fn position(&self) -> Vec2 {
+        self.position
+    }
+
+    pub const fn rotation(&self) -> f32 {
+        self.rotation
+    }
+
+    pub const fn scale(&self) -> Vec2 {
+        self.scale
     }
 
     /// Build the 2x3 affine matrix for this global transform.

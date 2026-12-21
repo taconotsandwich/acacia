@@ -10,19 +10,20 @@ const WORLD_TRANSFORM: WorldTransform2DProvider = WorldTransform2DProvider {
 /// Compose a 2D chain with the runtime's own transform math, so the editor
 /// reports the world transform the game computes.
 fn compose(chain: &[TransformData2D]) -> TransformData2D {
-    let mut locals = chain.iter().map(|local| Transform2D {
-        position: local.position.into(),
-        rotation: local.rotation,
-        scale: local.scale.into(),
+    let mut locals = chain.iter().map(|local| {
+        Transform2D::identity()
+            .with_local_position(local.position.into())
+            .with_local_rotation(local.rotation)
+            .with_local_scale(local.scale.into())
     });
     let mut global = locals.next().expect("the chain holds the target").to_world();
     for local in locals {
         global = global.combined_with_local(&local);
     }
     TransformData2D {
-        position: global.position.to_array(),
-        rotation: global.rotation,
-        scale: global.scale.to_array(),
+        position: global.position().to_array(),
+        rotation: global.rotation(),
+        scale: global.scale().to_array(),
     }
 }
 

@@ -372,7 +372,7 @@ pub fn viewport_rect_from_transform(
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
 ) -> Aabb2D {
-    viewport_rect(cam2d, transform.position, screen, ppu)
+    viewport_rect(cam2d, transform.position(), screen, ppu)
 }
 
 /// Return the active `Camera2D`'s `background_color`, picking the entity with

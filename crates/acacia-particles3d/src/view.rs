@@ -17,7 +17,7 @@ pub(crate) fn register(world: &mut World) {
             emitter_position: |world, entity| {
                 world
                     .get_component::<WorldTransform3D>(entity)
-                    .map_or(Vec3::ZERO, |transform| transform.position)
+                    .map_or(Vec3::ZERO, |transform| transform.position())
             },
             prepare_draw_order: |_| {},
         },
@@ -45,8 +45,8 @@ fn camera(world: &World) -> VfxViewCamera {
             depth_view_projection: None,
         },
         |(_, camera, transform)| VfxViewCamera {
-            position: transform.position,
-            facing: (transform.rotation * Vec3::Z).normalize_or_zero(),
+            position: transform.position(),
+            facing: (transform.rotation() * Vec3::Z).normalize_or_zero(),
             mask,
             depth_view_projection: Some(camera.projection_matrix() * camera.view_matrix(&transform)),
         },
@@ -55,8 +55,8 @@ fn camera(world: &World) -> VfxViewCamera {
 
 pub(crate) fn build_view_uniform(camera: &Camera3D, transform: &WorldTransform3D) -> VfxViewUniform {
     let vp = camera.projection_matrix() * camera.view_matrix(transform);
-    let right = (transform.rotation * Vec3::X).normalize_or_zero();
-    let up = (transform.rotation * Vec3::Y).normalize_or_zero();
+    let right = (transform.rotation() * Vec3::X).normalize_or_zero();
+    let up = (transform.rotation() * Vec3::Y).normalize_or_zero();
     VfxViewUniform {
         view_projection: vp.to_cols_array_2d(),
         camera_right: [right.x, right.y, right.z, 0.0],

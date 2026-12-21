@@ -111,8 +111,7 @@ fn wire_range_error(label: &str) -> StatusCode {
 }
 
 fn wire_leaf_kind(vm: &BehaviorVm, index: u32) -> Result<u8, StatusCode> {
-    vm.graph()
-        .required_leaves()
+    acacia_behavior::engine::behavior_graph_required_leaves(&vm.graph())
         .get(index as usize)
         .map(|leaf| leaf.kind() as u8)
         .ok_or_else(|| wire_leaf_error(index))

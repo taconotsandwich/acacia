@@ -120,7 +120,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
     let (culling_mask, viewport) = match view {
         Render2DView::Camera2D(camera) => {
             let screen = camera_2d_target_size(world, &camera.camera);
-            let viewport = viewport_rect(&camera.camera, camera.transform.position, &screen, &ppu);
+            let viewport = viewport_rect(&camera.camera, camera.transform.position(), &screen, &ppu);
             (camera.camera.culling_mask, Some(viewport))
         }
         Render2DView::World3D { culling_mask, .. } => (*culling_mask, None),
@@ -151,12 +151,12 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
             return;
         };
         let parallax = parallax.map_or(Vec2::ZERO, |offset| offset.0);
-        let effective_position = transform.position + parallax;
+        let effective_position = transform.position() + parallax;
         if let Some(viewport) = viewport {
             let affine = compose_affine(
                 effective_position,
-                transform.rotation,
-                transform.scale,
+                transform.rotation(),
+                transform.scale(),
                 sprite_size_world(&sprite),
             );
             if !quad_bounds(affine, effective_pivot(renderer, &sprite)).intersects_open(&viewport) {
@@ -200,14 +200,14 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         let Some(atlas) = resolve_atlas(&sprite.atlas) else {
             continue;
         };
-        let effective_position = transform.position + parallax.map_or(Vec2::ZERO, |offset| offset.0);
+        let effective_position = transform.position() + parallax.map_or(Vec2::ZERO, |offset| offset.0);
         let atlas_index = *atlas_index_by_id.get(&sprite.atlas.id()).unwrap_or(&0);
-        let sort_key = sprite_sort_key(world, entity, renderer, transform.position, &atlas, atlas_index);
+        let sort_key = sprite_sort_key(world, entity, renderer, transform.position(), &atlas, atlas_index);
         let instance = build_instance(
             renderer,
             effective_position,
-            transform.rotation,
-            transform.scale,
+            transform.rotation(),
+            transform.scale(),
             &sprite,
             &atlas,
             atlas_index,

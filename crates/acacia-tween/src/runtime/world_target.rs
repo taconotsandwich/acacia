@@ -60,18 +60,18 @@ impl ResolvedTarget {
             WorldPosition3D | WorldRotation3D | WorldScale3D => {
                 let global = self.global_3d(world, entity)?;
                 Some(match property {
-                    WorldPosition3D => Value::Vec3(global.position),
-                    WorldRotation3D => Value::Quat(global.rotation),
-                    _ => Value::Vec3(global.scale),
+                    WorldPosition3D => Value::Vec3(global.position()),
+                    WorldRotation3D => Value::Quat(global.rotation()),
+                    _ => Value::Vec3(global.scale()),
                 })
             }
             #[cfg(feature = "dimension-2d")]
             WorldPosition2D | WorldRotation2D | WorldScale2D => {
                 let global = self.global_2d(world, entity)?;
                 Some(match property {
-                    WorldPosition2D => Value::Vec2(global.position),
-                    WorldRotation2D => Value::from_f32(global.rotation),
-                    _ => Value::Vec2(global.scale),
+                    WorldPosition2D => Value::Vec2(global.position()),
+                    WorldRotation2D => Value::from_f32(global.rotation()),
+                    _ => Value::Vec2(global.scale()),
                 })
             }
             _ => None,
@@ -96,22 +96,22 @@ impl ResolvedTarget {
                     None => WorldTransform3D::identity(),
                 };
                 // A singular parent has no unambiguous world-to-local mapping.
-                if !parent.scale.is_finite() || parent.scale.cmpeq(glam::Vec3::ZERO).any() {
+                if !parent.scale().is_finite() || parent.scale().cmpeq(glam::Vec3::ZERO).any() {
                     return None;
                 }
                 let value = value_ops::validated(match (property, value) {
                     (WorldPosition3D, Value::Vec3(v)) => {
-                        Value::Vec3((parent.rotation.inverse() * (v - parent.position)) / parent.scale)
+                        Value::Vec3((parent.rotation().inverse() * (v - parent.position())) / parent.scale())
                     }
-                    (WorldRotation3D, Value::Quat(v)) => Value::Quat(parent.rotation.inverse() * v),
-                    (WorldScale3D, Value::Vec3(v)) => Value::Vec3(v / parent.scale),
+                    (WorldRotation3D, Value::Quat(v)) => Value::Quat(parent.rotation().inverse() * v),
+                    (WorldScale3D, Value::Vec3(v)) => Value::Vec3(v / parent.scale()),
                     _ => return None,
                 })?;
                 let local = world.get_component_mut::<Transform3D>(entity)?;
                 match (property, value) {
-                    (WorldPosition3D, Value::Vec3(v)) => local.position = v,
-                    (WorldRotation3D, Value::Quat(v)) => local.rotation = v,
-                    (WorldScale3D, Value::Vec3(v)) => local.scale = v,
+                    (WorldPosition3D, Value::Vec3(v)) => local.set_local_position(v),
+                    (WorldRotation3D, Value::Quat(v)) => local.set_local_rotation(v),
+                    (WorldScale3D, Value::Vec3(v)) => local.set_local_scale(v),
                     _ => return None,
                 }
             }
@@ -122,22 +122,22 @@ impl ResolvedTarget {
                     Some(p) => self.global_2d(world, p)?,
                     None => WorldTransform2D::identity(),
                 };
-                if !parent.scale.is_finite() || parent.scale.cmpeq(glam::Vec2::ZERO).any() {
+                if !parent.scale().is_finite() || parent.scale().cmpeq(glam::Vec2::ZERO).any() {
                     return None;
                 }
                 let value = value_ops::validated(match (property, value) {
-                    (WorldPosition2D, Value::Vec2(v)) => {
-                        Value::Vec2(glam::Mat2::from_angle(-parent.rotation) * (v - parent.position) / parent.scale)
-                    }
-                    (WorldRotation2D, Value::Float(v)) => Value::from_f32(v as f32 - parent.rotation),
-                    (WorldScale2D, Value::Vec2(v)) => Value::Vec2(v / parent.scale),
+                    (WorldPosition2D, Value::Vec2(v)) => Value::Vec2(
+                        glam::Mat2::from_angle(-parent.rotation()) * (v - parent.position()) / parent.scale(),
+                    ),
+                    (WorldRotation2D, Value::Float(v)) => Value::from_f32(v as f32 - parent.rotation()),
+                    (WorldScale2D, Value::Vec2(v)) => Value::Vec2(v / parent.scale()),
                     _ => return None,
                 })?;
                 let local = world.get_component_mut::<Transform2D>(entity)?;
                 match (property, value) {
-                    (WorldPosition2D, Value::Vec2(v)) => local.position = v,
-                    (WorldRotation2D, Value::Float(v)) => local.rotation = v as f32,
-                    (WorldScale2D, Value::Vec2(v)) => local.scale = v,
+                    (WorldPosition2D, Value::Vec2(v)) => local.set_local_position(v),
+                    (WorldRotation2D, Value::Float(v)) => local.set_local_rotation(v as f32),
+                    (WorldScale2D, Value::Vec2(v)) => local.set_local_scale(v),
                     _ => return None,
                 }
             }

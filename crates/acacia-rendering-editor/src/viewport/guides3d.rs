@@ -30,7 +30,7 @@ impl ViewportRenderer {
             Vec3::new(-half_w, half_h, 0.0),
         ];
         let points = local.map(|point| {
-            let world = transform.position + transform.rotation * (point * transform.scale);
+            let world = transform.position() + transform.rotation() * (point * transform.scale());
             project_world_point(world, view_proj, self.width.max(1) as f32, self.height.max(1) as f32)
         });
         marks.projected_polyline(&points, color);

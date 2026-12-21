@@ -116,7 +116,7 @@ fn camera_movement_blurs_static_objects() {
         .world
         .get_component_mut::<WorldTransform3D>(view.camera)
         .unwrap()
-        .position
+        .position()
         .x += 8.0;
     let moving = view.frame(&gpu);
     let edge = pixel(&moving, 24);

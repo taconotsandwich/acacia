@@ -34,10 +34,11 @@ fn static_scene(count: usize) -> (World, Vec<Entity>) {
             let entity = world.spawn();
             world.add_component(
                 entity,
-                WorldTransform3D {
-                    position: Vec3::new(index as f32, 0.0, 0.0),
-                    ..Default::default()
-                },
+                acacia_ecs::engine::world_transform_3d(
+                    Vec3::new(index as f32, 0.0, 0.0),
+                    glam::Quat::IDENTITY,
+                    glam::Vec3::ONE,
+                ),
             );
             world.add_component(entity, MeshFilter::new(mesh.clone()));
             world.add_component(entity, MeshRenderer::default().with_material(material));
@@ -56,7 +57,9 @@ fn mostly_static(bencher: &mut Bencher<'_, acacia_benchmark_support::Instruction
     bencher.iter(|| {
         frame += 1;
         for &entity in entities.iter().skip(frame % MOVING_EVERY).step_by(MOVING_EVERY) {
-            world.get_component_mut::<WorldTransform3D>(entity).unwrap().position.y = frame as f32;
+            let global = world.get_component_mut::<WorldTransform3D>(entity).unwrap();
+            let pos = Vec3::new(global.position().x, frame as f32, global.position().z);
+            *global = acacia_ecs::engine::world_transform_3d(pos, global.rotation(), global.scale());
         }
         sync_instance_table(&mut world);
         black_box(world.resource::<InstanceTable>().pending_upload_count());
@@ -89,7 +92,12 @@ impl MorphTargetSource for SyntheticTarget {
 fn synthetic_skinning() -> (Vec<Mat4>, Vec<SkinInfluence>) {
     let matrices = vec![Mat4::IDENTITY; JOINT_COUNT];
     let influences = (0..VERTEX_COUNT)
-        .map(|index| SkinInfluence::from_arrays([(index % JOINT_COUNT) as u16, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]))
+        .map(|index| {
+            acacia_core::engine::skin_influence_from_arrays(
+                [(index % JOINT_COUNT) as u16, 0, 0, 0],
+                [1.0, 0.0, 0.0, 0.0],
+            )
+        })
         .collect();
     (matrices, influences)
 }

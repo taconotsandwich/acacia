@@ -96,15 +96,15 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
         let entity = app.world.spawn();
         app.world.add_component(
             entity,
-            WorldTransform3D {
-                position: centre.extend(depth),
-                rotation: Quat::IDENTITY,
-                scale: if billboards {
+            acacia_ecs::engine::world_transform_3d(
+                centre.extend(depth),
+                Quat::IDENTITY,
+                if billboards {
                     Vec3::ONE
                 } else {
                     Vec3::splat(spacing * 0.8)
                 },
-            },
+            ),
         );
         if billboards {
             app.world.add_component(
@@ -144,8 +144,11 @@ fn measure_orbit(
                 .world
                 .get_component_mut::<WorldTransform3D>(camera)
                 .expect("bench camera");
-            cam_transform.position = Vec3::new(-52.0 * angle.sin(), elevation, 52.0 * (1.0 - angle.cos()));
-            cam_transform.rotation = Quat::from_rotation_y(angle) * Quat::from_rotation_z(roll);
+            *cam_transform = acacia_ecs::engine::world_transform_3d(
+                Vec3::new(-52.0 * angle.sin(), elevation, 52.0 * (1.0 - angle.cos())),
+                Quat::from_rotation_y(angle) * Quat::from_rotation_z(roll),
+                cam_transform.scale(),
+            );
             Instructions.start();
             app.run_frame(FrameExecution::UpdateAndRender);
             Instructions.end(());

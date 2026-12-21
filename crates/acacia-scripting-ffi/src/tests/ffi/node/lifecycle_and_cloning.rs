@@ -21,7 +21,9 @@ struct UnclonableNodeComponent;
 
 /// Create a 3D node through the FFI export under test, asserting it succeeds.
 fn create_3d_node_ffi() -> FfiEntity {
-    acacia_node_create_with_dimension(acacia_node::NodeDimension::D3.as_u8())
+    acacia_node_create_with_dimension(acacia_node::engine::node_dimension_as_u8(
+        acacia_node::NodeDimension::D3,
+    ))
 }
 
 fn add_loaded_graph(world: &mut World) -> (FfiEntity, FfiEntity, uuid::Uuid) {
@@ -280,11 +282,10 @@ fn node_clone_2d_preserves_2d_transform() {
 
     let mut world = setup_node_world();
     let source = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D2);
-    let local = Transform2D {
-        position: Vec2::new(3.0, -7.0),
-        rotation: 1.25,
-        scale: Vec2::new(2.0, 0.5),
-    };
+    let local = Transform2D::identity()
+        .with_local_position(Vec2::new(3.0, -7.0))
+        .with_local_rotation(1.25)
+        .with_local_scale(Vec2::new(2.0, 0.5));
     world.add_component(source, local);
     let (out, status) = enter_world(&mut world, |_| {
         // `clone_node` never sets has_transform_3d, as a 2D clone requires.

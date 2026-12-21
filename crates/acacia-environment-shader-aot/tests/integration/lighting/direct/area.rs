@@ -232,10 +232,7 @@ fn coat_hair_and_eye_area_lights_add_their_individual_hdr_contributions() {
                 .with_color(Vec3::new(0.3, 0.6, 1.0))
                 .with_intensity(100.0)
                 .with_casts_shadows(false),
-            WorldTransform3D {
-                position: Vec3::new(0.1, 0.4, 1.2),
-                ..Default::default()
-            },
+            acacia_ecs::engine::world_transform_3d(Vec3::new(0.1, 0.4, 1.2), glam::Quat::IDENTITY, glam::Vec3::ONE),
         )
     };
     let render = |scene: &mut LitScene| {
@@ -355,8 +352,11 @@ fn diffuse_area_integral_preserves_rotated_front_and_horizon_receivers() {
                         .enumerate()
                     {
                         let mut lamp = *source;
-                        lamp.transform.position = rotation * Vec3::new(0.0, 1.0, z);
-                        lamp.transform.rotation = rotation * Quat::from_rotation_x(std::f32::consts::PI - 0.7);
+                        lamp.transform = acacia_ecs::engine::world_transform_3d(
+                            rotation * Vec3::new(0.0, 1.0, z),
+                            rotation * Quat::from_rotation_x(std::f32::consts::PI - 0.7),
+                            lamp.transform.scale(),
+                        );
                         let white = centre_light(&mut scene, &lamp, iris_material(Standard, false, false));
                         let black = centre_light(&mut scene, &lamp, iris_material(Standard, false, true));
                         scene
